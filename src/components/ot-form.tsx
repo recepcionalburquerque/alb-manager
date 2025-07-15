@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getEstimatedDuration } from '@/lib/actions';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -25,6 +25,10 @@ const availableTasks = [
 const historicalDataExample = `1. Motor, Bobinado, 50HP, 1500RPM, 16 horas.
 2. Motor, Bobinado, 60HP, 1500RPM, 18 horas.
 3. Bomba, Armado, 20HP, 3000RPM, 4 horas.`;
+
+interface OtFormProps {
+    onSubmit: (data: any) => void;
+}
 
 function SubmitButton() {
     const { pending } = useFormStatus();
@@ -45,11 +49,28 @@ function EstimateButton() {
     );
 }
 
-
-export function OtForm() {
+export function OtForm({ onSubmit }: OtFormProps) {
     const { toast } = useToast();
     const [state, formAction] = useFormState(getEstimatedDuration, null);
     const formRef = useRef<HTMLFormElement>(null);
+    const estimationFormRef = useRef<HTMLFormElement>(null);
+    const [isPending, startTransition] = useTransition();
+
+
+    const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        const data = {
+            id: formData.get('ot-number') as string,
+            type: formData.get('ot-type') as string,
+            power: formData.get('powerHp') as string,
+            rpm: formData.get('rpm') as string,
+            tension: formData.get('ot-voltage') as string,
+        };
+        startTransition(() => {
+            onSubmit(data);
+        });
+    };
 
     useEffect(() => {
         if(state?.message && state?.message !== 'Estimación exitosa.') {
@@ -62,15 +83,15 @@ export function OtForm() {
     }, [state, toast]);
 
     return (
-        <form className="grid gap-6">
+        <form ref={formRef} onSubmit={handleFormSubmit} className="grid gap-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="ot-number">Número de OT</Label>
-                    <Input id="ot-number" placeholder="Ej: OT-12345" />
+                    <Input id="ot-number" name="ot-number" placeholder="Ej: OT-12345" />
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="ot-type">Tipo</Label>
-                    <Select>
+                    <Select name="ot-type">
                         <SelectTrigger id="ot-type"><SelectValue placeholder="Seleccione un tipo" /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value="motor">Motor</SelectItem>
@@ -84,11 +105,11 @@ export function OtForm() {
                      <Select name="powerHp">
                         <SelectTrigger id="ot-power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="10">10 HP</SelectItem>
-                            <SelectItem value="20">20 HP</SelectItem>
-                            <SelectItem value="50">50 HP</SelectItem>
-                            <SelectItem value="75">75 HP</SelectItem>
-                            <SelectItem value="100">100 HP</SelectItem>
+                            <SelectItem value="10 HP">10 HP</SelectItem>
+                            <SelectItem value="20 HP">20 HP</SelectItem>
+                            <SelectItem value="50 HP">50 HP</SelectItem>
+                            <SelectItem value="75 HP">75 HP</SelectItem>
+                            <SelectItem value="100 HP">100 HP</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -105,7 +126,7 @@ export function OtForm() {
                 </div>
                  <div className="grid gap-2 md:col-span-2">
                     <Label htmlFor="ot-voltage">Tensión</Label>
-                    <Input id="ot-voltage" placeholder="Ej: 380V" />
+                    <Input name="ot-voltage" id="ot-voltage" placeholder="Ej: 380V" />
                 </div>
             </div>
             
@@ -123,7 +144,7 @@ export function OtForm() {
 
             <div className="grid gap-3 rounded-lg border p-4">
                 <h4 className="font-semibold text-sm">Asistente de Estimación IA</h4>
-                 <form action={formAction} ref={formRef}>
+                 <form action={formAction} ref={estimationFormRef}>
                      <div className="grid gap-3">
                         <div className="grid gap-2">
                              <Label htmlFor="taskType" className="text-xs">Tarea a Estimar</Label>
