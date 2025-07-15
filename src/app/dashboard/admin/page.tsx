@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 
 const users = [
     { id: 'admin01', name: 'Admin', role: 'Administrador' },
-    ...Array.from({ length: 10 }, (_, i) => ({
+    ...Array.from({ length: 15 }, (_, i) => ({
         id: `user${String(i + 1).padStart(2, '0')}`,
         name: `Operario ${i + 1}`,
         role: 'Operario',
@@ -34,7 +34,7 @@ const tasks = [
     { id: 'barnizado', label: 'Barnizado' }
 ];
 
-const ots = Array.from({ length: 20 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
+const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
 const hpOptions = [
     '0.5 HP', '0.75 HP', '1 HP', '1.5 HP', '2 HP', '3 HP', '4 HP', '5.5 HP', 
     '7.5 HP', '10 HP', '13.5 HP', '15 HP', '20 HP', '25 HP', '30 HP', '40 HP', 
@@ -46,7 +46,7 @@ const hpOptions = [
 const generateUserTasks = () => {
     let allTasks: any[] = [];
     users.slice(1).forEach(user => { // All users except admin
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 20; i++) { // Increased to 20 tasks per user for a month's data
             const task = tasks[Math.floor(Math.random() * tasks.length)];
             const otNumber = ots[Math.floor(Math.random() * ots.length)];
             const hp = hpOptions[Math.floor(Math.random() * hpOptions.length)];
@@ -91,10 +91,13 @@ const liveTasks = [
     { userId: 'user07', otNumber: 'OT-002', taskName: 'Pintura', status: 'Pausada', performance: 'Lento', startTime: '09:01', sector: 'Pintura' },
     { userId: 'user02', otNumber: 'OT-003', taskName: 'Barnizado', status: 'En curso', performance: 'Eficiente', startTime: '09:30', sector: 'Pintura' },
     { userId: 'user05', otNumber: 'OT-008', taskName: 'Cortado y Aislado', status: 'En curso', performance: 'Normal', startTime: '08:45', sector: 'Bobinado' },
+    { userId: 'user11', otNumber: 'OT-015', taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:12', sector: 'Bobinado' },
+    { userId: 'user14', otNumber: 'OT-021', taskName: 'Limpieza / Armado / Ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:30', sector: 'Mecánica' },
+    { userId: 'user09', otNumber: 'OT-018', taskName: 'Pintura', status: 'En curso', performance: 'Lento', startTime: '09:05', sector: 'Pintura' },
 
 ];
 
-const workOrders = ots.slice(0, 10).map(otId => {
+const workOrders = ots.map(otId => {
     const otTasks = completedTasks.filter(t => t.otNumber === otId);
     if (otTasks.length === 0) return null;
 
@@ -271,7 +274,8 @@ export default function AdminDashboardPage() {
                 );
             case 'usuario':
                  const tasksByUser: Record<string, typeof liveTasks> = liveTasks.reduce((acc, task) => {
-                    (acc[task.userName] = acc[task.userName] || []).push(task);
+                    const userName = users.find(u => u.id === task.userId)?.name || 'Desconocido';
+                    (acc[userName] = acc[userName] || []).push(task);
                     return acc;
                 }, {});
                  return (

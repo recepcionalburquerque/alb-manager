@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 
 // --- MOCK DATA (re-using some logic from admin page for consistency) ---
 
-const users = Array.from({ length: 10 }, (_, i) => ({
+const users = Array.from({ length: 15 }, (_, i) => ({
     id: `user${String(i + 1).padStart(2, '0')}`,
     name: `Operario ${i + 1}`,
     role: 'Operario',
@@ -26,11 +26,11 @@ const getPerformanceColor = (performance: string) => {
 };
 
 const summaryData = {
-    period: "10/07/2024 - 17/07/2024",
+    period: "01/07/2024 - 31/07/2024",
     overallPerformance: "Normal",
     performanceChange: 5, // percentage
-    totalOts: 15,
-    completedOts: 12,
+    totalOts: 50,
+    completedOts: 42,
     mostEfficient: { name: "Operario 4", efficiency: 82 }, // percentage below expected time
     leastEfficient: { name: "Operario 7", efficiency: 125 }, // percentage above expected time
     topOt: { id: "OT-005", performance: "Eficiente", realTime: 25.5, expectedTime: 29.0 },
@@ -39,9 +39,9 @@ const summaryData = {
 
 const operatorPerformance = users.map(user => ({
     ...user,
-    tasksCompleted: Math.floor(Math.random() * 8 + 5),
+    tasksCompleted: Math.floor(Math.random() * 15 + 10), // More tasks for a month
     avgPerformance: ['Eficiente', 'Normal', 'Lento'][Math.floor(Math.random() * 3)],
-    totalHours: (Math.random() * 20 + 20).toFixed(1)
+    totalHours: (Math.random() * 100 + 60).toFixed(1) // More hours for a month
 }));
 
 // --- END MOCK DATA ---
@@ -50,7 +50,7 @@ export default function ReportsPage() {
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div>
-                <h1 className="text-3xl font-headline font-bold">Informe Semanal de Rendimiento</h1>
+                <h1 className="text-3xl font-headline font-bold">Informe Mensual de Rendimiento</h1>
                 <p className="text-muted-foreground">
                     Resumen de la actividad y eficiencia de la planta para el período: {summaryData.period}
                 </p>
@@ -69,7 +69,7 @@ export default function ReportsPage() {
                             {summaryData.performanceChange}%
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            vs. la semana anterior
+                            vs. el mes anterior
                         </p>
                     </CardContent>
                 </Card>
@@ -93,7 +93,7 @@ export default function ReportsPage() {
                     <CardContent>
                         <div className="text-2xl font-bold">{summaryData.mostEfficient.name}</div>
                         <p className="text-xs text-muted-foreground">
-                           Más eficiente de la semana
+                           Más eficiente del mes
                         </p>
                     </CardContent>
                 </Card>
@@ -155,7 +155,7 @@ export default function ReportsPage() {
              <Card>
                 <CardHeader>
                     <CardTitle>Órdenes de Trabajo Destacadas</CardTitle>
-                    <CardDescription>Las OTs con mejor y peor rendimiento de la semana.</CardDescription>
+                    <CardDescription>Las OTs con mejor y peor rendimiento del mes.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid md:grid-cols-2 gap-6">
                     <div className="p-4 rounded-lg bg-green-50 border border-green-200">
