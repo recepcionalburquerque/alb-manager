@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
 
 const navItems = [
   { href: '/dashboard/tasks', label: 'Mis Tareas', icon: ClipboardCheck },
+  { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
 ];
 
 const adminNavItems = [
@@ -20,9 +21,6 @@ const adminNavItems = [
 export function DashboardNav() {
   const pathname = usePathname();
   const isAdminPath = pathname.startsWith('/dashboard/admin');
-
-  // To highlight the main admin link as well when on sub-routes
-  const isAdminRootActive = pathname === '/dashboard/admin';
 
   const items = isAdminPath ? adminNavItems : navItems;
 
@@ -40,7 +38,7 @@ export function DashboardNav() {
           <SidebarMenuItem key={item.href}>
             <Link href={item.href}>
               <SidebarMenuButton
-                isActive={pathname.startsWith(item.href) && (item.href !== '/dashboard/admin' || isAdminRootActive)}
+                isActive={pathname.startsWith(item.href) && !(item.href === '/dashboard/admin' && pathname.split('/').length > 3)}
                 className={cn(
                   'w-full justify-start',
                 )}
