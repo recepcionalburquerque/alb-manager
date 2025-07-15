@@ -3,12 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { LayoutDashboard, ClipboardCheck } from 'lucide-react';
+import { ClipboardCheck } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
 
 const navItems = [
-  { href: '/dashboard', label: 'Mi Panel', icon: LayoutDashboard },
   { href: '/dashboard/tasks', label: 'Mis Tareas', icon: ClipboardCheck },
 ];
 
@@ -29,10 +28,10 @@ export function DashboardNav() {
           <SidebarMenuItem key={item.href}>
             <Link href={item.href}>
               <SidebarMenuButton
-                isActive={pathname === item.href}
+                isActive={pathname.startsWith(item.href)}
                 className={cn(
                   'w-full justify-start',
-                  pathname === item.href ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'hover:bg-sidebar-accent'
+                  pathname.startsWith(item.href) ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'hover:bg-sidebar-accent'
                 )}
               >
                 <item.icon className="h-5 w-5 mr-3" />

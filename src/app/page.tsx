@@ -30,7 +30,7 @@ export default function LoginPage() {
               </div>
               <Input id="password" type="password" required />
             </div>
-            <Link href="/dashboard" passHref className="w-full">
+            <Link href="/dashboard/tasks" passHref className="w-full">
               <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
                 Ingresar
               </Button>
