@@ -32,27 +32,27 @@ const availableTasks = [
 ];
 
 const suggestedTimes: Record<string, Record<string, string>> = {
-  '0,5 HP': { 'cortado_aislado': '1.5h', 'bobinado': '3.5h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
-  '0,75 HP': { 'cortado_aislado': '1.5h', 'bobinado': '3.5h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
-  '1 HP': { 'cortado_aislado': '1.5h', 'bobinado': '3.5h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
-  '1,5 HP': { 'cortado_aislado': '1.5h', 'bobinado': '4.0h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
-  '2 HP': { 'cortado_aislado': '1.5h', 'bobinado': '4.0h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
-  '3 HP': { 'cortado_aislado': '2.0h', 'bobinado': '4.5h', 'limpieza_armado_ensayos': '2.0h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.67h', 'barnizado': '0.33h' },
-  '4 HP': { 'cortado_aislado': '2.0h', 'bobinado': '4.5h', 'limpieza_armado_ensayos': '2.0h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.67h', 'barnizado': '0.33h' },
-  '5,5 HP': { 'cortado_aislado': '2.0h', 'bobinado': '5.0h', 'limpieza_armado_ensayos': '2.0h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.67h', 'barnizado': '0.50h' },
-  '7,5 HP': { 'cortado_aislado': '2.0h', 'bobinado': '5.0h', 'limpieza_armado_ensayos': '2.5h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.67h', 'barnizado': '0.50h' },
-  '10 HP': { 'cortado_aislado': '2.5h', 'bobinado': '6.0h', 'limpieza_armado_ensayos': '2.5h', 'raspado_armado_bornera': '0.83h', 'pintura': '1.0h', 'barnizado': '0.67h' },
-  '13,5 HP': { 'cortado_aislado': '2.5h', 'bobinado': '6.0h', 'limpieza_armado_ensayos': '2.5h', 'raspado_armado_bornera': '0.83h', 'pintura': '1.0h', 'barnizado': '0.67h' },
-  '15 HP': { 'cortado_aislado': '3.0h', 'bobinado': '6.5h', 'limpieza_armado_ensayos': '3.0h', 'raspado_armado_bornera': '1.0h', 'pintura': '1.5h', 'barnizado': '0.83h' },
-  '20 HP': { 'cortado_aislado': '3.0h', 'bobinado': '6.5h', 'limpieza_armado_ensayos': '3.0h', 'raspado_armado_bornera': '1.0h', 'pintura': '1.5h', 'barnizado': '0.83h' },
-  '25 HP': { 'cortado_aislado': '3.5h', 'bobinado': '8.0h', 'limpieza_armado_ensayos': '3.5h', 'raspado_armado_bornera': '1.0h', 'pintura': '1.5h', 'barnizado': '1.0h' },
-  '30 HP': { 'cortado_aislado': '3.5h', 'bobinado': '8.0h', 'limpieza_armado_ensayos': '3.5h', 'raspado_armado_bornera': '1.0h', 'pintura': '1.5h', 'barnizado': '1.0h' },
-  '40 HP': { 'cortado_aislado': '4.5h', 'bobinado': '9.0h', 'limpieza_armado_ensayos': '4.5h', 'raspado_armado_bornera': '1.5h', 'pintura': '2.0h', 'barnizado': '1.5h' },
-  '50 HP': { 'cortado_aislado': '7.0h', 'bobinado': '13.0h', 'limpieza_armado_ensayos': '6.0h', 'raspado_armado_bornera': '2.0h', 'pintura': '2.5h', 'barnizado': '1.5h' },
-  '60 HP': { 'cortado_aislado': '7.0h', 'bobinado': '13.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.0h', 'pintura': '2.5h', 'barnizado': '1.5h' },
-  '75 HP': { 'cortado_aislado': '8.0h', 'bobinado': '15.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.5h', 'pintura': '2.5h', 'barnizado': '2.0h' },
-  '100 HP': { 'cortado_aislado': '10.0h', 'bobinado': '18.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.5h', 'pintura': '3.0h', 'barnizado': '2.0h' },
-  '125 HP': { 'cortado_aislado': '10.0h', 'bobinado': '18.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.5h', 'pintura': '3.0h', 'barnizado': '2.0h' },
+  '0,5 HP': { 'presupuesto': '0.50h', 'cortado_aislado': '1.5h', 'bobinado': '3.5h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '0,75 HP': { 'presupuesto': '0.50h', 'cortado_aislado': '1.5h', 'bobinado': '3.5h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '1 HP': { 'presupuesto': '0.50h', 'cortado_aislado': '1.5h', 'bobinado': '3.5h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '1,5 HP': { 'presupuesto': '0.50h', 'cortado_aislado': '1.5h', 'bobinado': '4.0h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '2 HP': { 'presupuesto': '0.50h', 'cortado_aislado': '1.5h', 'bobinado': '4.0h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '3 HP': { 'presupuesto': '0.67h', 'cortado_aislado': '2.0h', 'bobinado': '4.5h', 'limpieza_armado_ensayos': '2.0h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.58h', 'barnizado': '0.33h' },
+  '4 HP': { 'presupuesto': '0.67h', 'cortado_aislado': '2.0h', 'bobinado': '4.5h', 'limpieza_armado_ensayos': '2.0h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.58h', 'barnizado': '0.33h' },
+  '5,5 HP': { 'presupuesto': '1.00h', 'cortado_aislado': '2.0h', 'bobinado': '4.5h', 'limpieza_armado_ensayos': '2.0h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.67h', 'barnizado': '0.33h' },
+  '7,5 HP': { 'presupuesto': '1.00h', 'cortado_aislado': '2.0h', 'bobinado': '5.0h', 'limpieza_armado_ensayos': '2.5h', 'raspado_armado_bornera': '0.75h', 'pintura': '0.67h', 'barnizado': '0.50h' },
+  '10 HP': { 'presupuesto': '1.00h', 'cortado_aislado': '2.5h', 'bobinado': '5.0h', 'limpieza_armado_ensayos': '2.5h', 'raspado_armado_bornera': '0.75h', 'pintura': '0.67h', 'barnizado': '0.50h' },
+  '13,5 HP': { 'presupuesto': '1.00h', 'cortado_aislado': '2.5h', 'bobinado': '5.5h', 'limpieza_armado_ensayos': '2.5h', 'raspado_armado_bornera': '0.75h', 'pintura': '0.67h', 'barnizado': '0.50h' },
+  '15 HP': { 'presupuesto': '1.5h', 'cortado_aislado': '3.0h', 'bobinado': '6.5h', 'limpieza_armado_ensayos': '3.0h', 'raspado_armado_bornera': '1.00h', 'pintura': '1.00h', 'barnizado': '0.50h' },
+  '20 HP': { 'presupuesto': '1.5h', 'cortado_aislado': '3.0h', 'bobinado': '6.5h', 'limpieza_armado_ensayos': '3.0h', 'raspado_armado_bornera': '1.00h', 'pintura': '1.00h', 'barnizado': '0.50h' },
+  '25 HP': { 'presupuesto': '1.5h', 'cortado_aislado': '3.5h', 'bobinado': '9.0h', 'limpieza_armado_ensayos': '3.5h', 'raspado_armado_bornera': '1.00h', 'pintura': '1.00h', 'barnizado': '0.67h' },
+  '30 HP': { 'presupuesto': '1.5h', 'cortado_aislado': '3.5h', 'bobinado': '9.0h', 'limpieza_armado_ensayos': '3.5h', 'raspado_armado_bornera': '1.00h', 'pintura': '1.00h', 'barnizado': '0.67h' },
+  '40 HP': { 'presupuesto': '2.5h', 'cortado_aislado': '4.5h', 'bobinado': '10.0h', 'limpieza_armado_ensayos': '4.5h', 'raspado_armado_bornera': '1.50h', 'pintura': '1.50h', 'barnizado': '0.67h' },
+  '50 HP': { 'presupuesto': '2.5h', 'cortado_aislado': '7.0h', 'bobinado': '12.0h', 'limpieza_armado_ensayos': '4.5h', 'raspado_armado_bornera': '1.50h', 'pintura': '1.50h', 'barnizado': '0.83h' },
+  '60 HP': { 'presupuesto': '2.5h', 'cortado_aislado': '7.0h', 'bobinado': '12.0h', 'limpieza_armado_ensayos': '5.0h', 'raspado_armado_bornera': '1.50h', 'pintura': '1.50h', 'barnizado': '0.83h' },
+  '75 HP': { 'presupuesto': '3.5h', 'cortado_aislado': '8.0h', 'bobinado': '15.0h', 'limpieza_armado_ensayos': '6.0h', 'raspado_armado_bornera': '2.50h', 'pintura': '2.00h', 'barnizado': '1.5h' },
+  '100 HP': { 'presupuesto': '3.5h', 'cortado_aislado': '10.0h', 'bobinado': '18.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.50h', 'pintura': '2.00h', 'barnizado': '1.5h' },
+  '125 HP': { 'presupuesto': '3.5h', 'cortado_aislado': '10.0h', 'bobinado': '18.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.50h', 'pintura': '2.00h', 'barnizado': '1.5h' },
 };
 
 interface OTDetails {
@@ -74,8 +74,7 @@ export default function TasksPage() {
 
   const suggestedTime = useMemo(() => {
     if (formData.power && formData.task) {
-      const time = suggestedTimes[formData.power]?.[formData.task] || 'N/A';
-      return time;
+      return suggestedTimes[formData.power]?.[formData.task] || 'N/A';
     }
     return 'N/A';
   }, [formData.power, formData.task]);
@@ -84,9 +83,10 @@ export default function TasksPage() {
   const handleStartTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.otNumber && formData.power && formData.rpm && formData.tension && formData.task) {
+      const time = suggestedTimes[formData.power]?.[formData.task] || 'N/A';
       setCurrentTaskInfo({ 
         details: formData as OTDetails, 
-        suggestedTime: suggestedTime 
+        suggestedTime: time 
       });
     }
   };
@@ -191,3 +191,5 @@ export default function TasksPage() {
     </div>
   );
 }
+
+    
