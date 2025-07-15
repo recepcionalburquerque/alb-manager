@@ -3,26 +3,40 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Settings } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
 
-const navItems = [
-  { href: '/dashboard/tasks', label: 'Mis Tareas', icon: ClipboardCheck },
-  { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
-];
-
-const adminNavItems = [
+const navItems = {
+  operario: [
+    { href: '/dashboard/tasks', label: 'Mis Tareas', icon: ClipboardCheck },
+  ],
+  coordinador: [
+    { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
+  ],
+  admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
     { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
     { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
-];
+  ],
+};
+
+const getRoleFromPath = (path: string): keyof typeof navItems => {
+  if (path.startsWith('/dashboard/admin')) return 'admin';
+  if (path.startsWith('/dashboard/ots')) return 'coordinador';
+  return 'operario';
+}
 
 export function DashboardNav() {
   const pathname = usePathname();
-  const isAdminPath = pathname.startsWith('/dashboard/admin');
+  const role = getRoleFromPath(pathname);
+  const items = navItems[role];
 
-  const items = isAdminPath ? adminNavItems : navItems;
+  // Logic to prevent showing the wrong menu during route transition
+  const isTransitioningToDifferentRole = (href: string) => {
+    const nextRole = getRoleFromPath(href);
+    return role !== nextRole;
+  }
 
   return (
     <>
@@ -36,9 +50,15 @@ export function DashboardNav() {
       <SidebarMenu className="flex-1 p-2">
         {items.map((item) => (
           <SidebarMenuItem key={item.href}>
-            <Link href={item.href}>
+            <Link href={item.href} onClick={(e) => {
+                // This is a bit of a hack to ensure the right menu is shown on navigation
+                if (isTransitioningToDifferentRole(item.href)) {
+                  setTimeout(() => window.location.assign(item.href), 10);
+                  e.preventDefault();
+                }
+            }}>
               <SidebarMenuButton
-                isActive={pathname.startsWith(item.href) && !(item.href === '/dashboard/admin' && pathname.split('/').length > 3)}
+                isActive={pathname === item.href || (pathname.startsWith(item.href) && item.href !== '/dashboard/admin' && item.href !== '/dashboard/tasks')}
                 className={cn(
                   'w-full justify-start',
                 )}

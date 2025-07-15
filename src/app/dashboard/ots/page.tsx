@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2 } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { Badge } from "@/components/ui/badge";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import QRCode from 'qrcode.react';
 
 interface OT {
   id: string;
@@ -16,23 +17,34 @@ interface OT {
   power: string;
   rpm: string;
   tension: string;
-  status: string;
+  status: 'Ingresado' | 'En Proceso' | 'Finalizado';
 }
 
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [selectedOt, setSelectedOt] = useState<OT | null>(null);
 
   const addOt = (newOt: Omit<OT, 'status' | 'id'>) => {
-    const newId = `OT-${(ots.length + 1).toString().padStart(3, '0')}`;
+    // In a real app, the ID would come from a database.
+    const newId = newOt.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
     setOts(prevOts => [...prevOts, { ...newOt, id: newId, status: 'Ingresado' }]);
-    setDialogOpen(false); // Close dialog after submission
+    setDialogOpen(false);
+  };
+
+  const handleGenerateQr = (ot: OT) => {
+    setSelectedOt(ot);
+    setQrDialogOpen(true);
   };
 
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-headline font-bold">Órdenes de Trabajo</h1>
+        <div>
+            <h1 className="text-3xl font-headline font-bold">Gestión de Órdenes de Trabajo</h1>
+            <p className="text-muted-foreground">Cree y administre las OTs de la planta.</p>
+        </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
@@ -61,18 +73,18 @@ export default function OTsPage() {
                 <TableHead>Tipo</TableHead>
                 <TableHead>Especificaciones</TableHead>
                 <TableHead>Estado</TableHead>
-                <TableHead><span className="sr-only">Acciones</span></TableHead>
+                <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {ots.length > 0 ? (
                 ots.map((ot) => (
                   <TableRow key={ot.id}>
-                    <TableCell className="font-medium">{ot.id}</TableCell>
+                    <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
                     <TableCell>{ot.type}</TableCell>
                     <TableCell>{ot.power} / {ot.rpm} RPM / {ot.tension}</TableCell>
                     <TableCell><Badge variant={ot.status === 'Finalizado' ? 'default' : 'outline'} className={ot.status === 'Finalizado' ? 'bg-green-600 text-white' : ''}>{ot.status}</Badge></TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button aria-haspopup="true" size="icon" variant="ghost">
@@ -82,8 +94,19 @@ export default function OTsPage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                          <DropdownMenuItem>Ver Detalles</DropdownMenuItem>
-                          <DropdownMenuItem>Asignar Tareas</DropdownMenuItem>
+                           <DropdownMenuSeparator />
+                          <DropdownMenuItem onClick={() => handleGenerateQr(ot)}>
+                            <QrCode className="mr-2 h-4 w-4" />
+                            Generar QR
+                          </DropdownMenuItem>
+                          <DropdownMenuItem>
+                            <FileEdit className="mr-2 h-4 w-4" />
+                            Editar
+                          </DropdownMenuItem>
+                           <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50">
+                             <Trash2 className="mr-2 h-4 w-4" />
+                            Eliminar
+                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -100,6 +123,22 @@ export default function OTsPage() {
           </Table>
         </CardContent>
       </Card>
+
+        {/* QR Code Dialog */}
+        <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Código QR para {selectedOt?.id}</DialogTitle>
+                    <DialogDescription>
+                        Este código puede ser escaneado por los operarios para iniciar una tarea rápidamente.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="flex items-center justify-center p-4">
+                    {selectedOt && <QRCode value={selectedOt.id} size={256} />}
+                </div>
+            </DialogContent>
+        </Dialog>
+
     </div>
   );
 }

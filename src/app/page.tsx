@@ -9,13 +9,21 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Logo } from '@/components/logo';
 
-type Role = 'operario' | 'admin';
+type Role = 'operario' | 'admin' | 'coordinador';
 
 export default function LoginPage() {
   const [role, setRole] = useState<Role>('operario');
 
   const getRedirectPath = () => {
-    return role === 'admin' ? '/dashboard/admin' : '/dashboard/tasks';
+    switch (role) {
+      case 'admin':
+        return '/dashboard/admin';
+      case 'coordinador':
+        return '/dashboard/ots';
+      case 'operario':
+      default:
+        return '/dashboard/tasks';
+    }
   };
 
   return (
@@ -42,14 +50,18 @@ export default function LoginPage() {
             </div>
              <div className="grid gap-2">
                 <Label>Perfil</Label>
-                <RadioGroup defaultValue="operario" onValueChange={(value: Role) => setRole(value)}>
+                <RadioGroup defaultValue="operario" onValueChange={(value: Role) => setRole(value)} className="grid grid-cols-2 gap-2">
                   <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="operario" id="r1" />
-                    <Label htmlFor="r1">Operario</Label>
+                    <RadioGroupItem value="operario" id="r-operario" />
+                    <Label htmlFor="r-operario">Operario</Label>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="admin" id="r2" />
-                    <Label htmlFor="r2">Administrador</Label>
+                    <RadioGroupItem value="coordinador" id="r-coordinador" />
+                    <Label htmlFor="r-coordinador">Coordinador</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="admin" id="r-admin" />
+                    <Label htmlFor="r-admin">Administrador</Label>
                   </div>
                 </RadioGroup>
               </div>

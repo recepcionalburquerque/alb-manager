@@ -21,11 +21,12 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: 'Administrador' | 'Operario';
+  role: 'Administrador' | 'Operario' | 'Coordinador';
 }
 
 const initialUsers: User[] = [
     { id: 'admin01', name: 'Admin Principal', email: 'admin@alburquerque.com', role: 'Administrador' },
+    { id: 'coord01', name: 'Coordinador Taller', email: 'coordinador@taller.com', role: 'Coordinador' },
     ...Array.from({ length: 15 }, (_, i) => ({
         id: `user${String(i + 1).padStart(2, '0')}`,
         name: `Operario ${i + 1}`,
@@ -88,6 +89,15 @@ export default function UsersPage() {
         });
     }
 
+    const getBadgeVariant = (role: User['role']): 'default' | 'secondary' | 'outline' => {
+        switch (role) {
+            case 'Administrador': return 'default';
+            case 'Coordinador': return 'secondary';
+            case 'Operario': return 'outline';
+            default: return 'outline';
+        }
+    }
+
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div className="flex items-center justify-between">
@@ -122,6 +132,7 @@ export default function UsersPage() {
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="Operario">Operario</SelectItem>
+                                        <SelectItem value="Coordinador">Coordinador</SelectItem>
                                         <SelectItem value="Administrador">Administrador</SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -147,7 +158,7 @@ export default function UsersPage() {
                             {users.map((user) => (
                                 <TableRow key={user.id}>
                                     <TableCell>
-                                        <Link href={`/dashboard/admin/users/${user.id}`} className="flex items-center gap-3 hover:underline">
+                                        <Link href={user.role === 'Operario' ? `/dashboard/admin/users/${user.id}` : '#'} className={`flex items-center gap-3 ${user.role === 'Operario' ? 'hover:underline' : 'cursor-default'}`}>
                                             <Avatar>
                                                  <AvatarImage src={`https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
                                                  <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
@@ -157,12 +168,12 @@ export default function UsersPage() {
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">{user.email}</TableCell>
                                     <TableCell>
-                                        <Badge variant={user.role === 'Administrador' ? 'default' : 'secondary'}>
+                                        <Badge variant={getBadgeVariant(user.role)}>
                                             {user.role}
                                         </Badge>
                                     </TableCell>
                                     <TableCell className="text-right">
-                                         {user.role !== 'Administrador' && (
+                                         {user.id !== 'admin01' && (
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
                                                     <Button aria-haspopup="true" size="icon" variant="ghost">
@@ -233,6 +244,7 @@ export default function UsersPage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Operario">Operario</SelectItem>
+                                    <SelectItem value="Coordinador">Coordinador</SelectItem>
                                     <SelectItem value="Administrador">Administrador</SelectItem>
                                 </SelectContent>
                             </Select>
