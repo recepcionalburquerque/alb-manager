@@ -2,13 +2,16 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { TaskTracker } from "@/components/task-tracker";
 import { Label } from "@/components/ui/label";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit } from 'lucide-react';
+import { QrScanner } from '@/components/qr-scanner';
+import { useToast } from '@/hooks/use-toast';
+import type { QrCodeSuccessCallback } from 'html5-qrcode';
 
 const hpOptions = [
     '0,5 HP', '0,75 HP', '1 HP', '1,5 HP', '2 HP', '3 HP', '4 HP', '5,5 HP', 
@@ -17,18 +20,16 @@ const hpOptions = [
 ];
 
 const rpmOptions = ['600', '750', '1000', '1500', '3000', 'Otras'];
-
 const tensionOptions = ['220V', '380V', 'Otras'];
 
 const availableTasks = [
     { id: 'presupuesto', label: 'Presupuesto' },
     { id: 'cortado_aislado', label: 'Cortado y Aislado' },
     { id: 'bobinado', label: 'Bobinado' },
-    { id: 'barnizado', label: 'Barnizado' },
-    { id: 'armado', label: 'Armado' },
-    { id: 'pintura', label: 'Pintura' },
     { id: 'limpieza_armado_ensayos', label: 'Limpieza / Armado / Ensayos'},
-    { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera'}
+    { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera'},
+    { id: 'pintura', label: 'Pintura' },
+    { id: 'barnizado', label: 'Barnizado' }
 ];
 
 const suggestedTimes: Record<string, Record<string, string>> = {
@@ -68,9 +69,13 @@ interface CurrentTaskInfo {
   suggestedTime: string;
 }
 
+type Mode = 'selection' | 'manual' | 'qr';
+
 export default function TasksPage() {
+  const [mode, setMode] = useState<Mode>('selection');
   const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
   const [formData, setFormData] = useState<Partial<OTDetails>>({});
+  const { toast } = useToast();
 
   const suggestedTime = useMemo(() => {
     if (formData.power && formData.task) {
@@ -83,10 +88,9 @@ export default function TasksPage() {
   const handleStartTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.otNumber && formData.power && formData.rpm && formData.tension && formData.task) {
-      const time = suggestedTimes[formData.power]?.[formData.task] || 'N/A';
       setCurrentTaskInfo({ 
         details: formData as OTDetails, 
-        suggestedTime: time 
+        suggestedTime: suggestedTime
       });
     }
   };
@@ -95,84 +99,24 @@ export default function TasksPage() {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
   
+  const handleScanSuccess: QrCodeSuccessCallback = (decodedText, result) => {
+    toast({ title: "QR Escaneado", description: `OT: ${decodedText}` });
+    // Aquí puedes agregar lógica para buscar la OT con el decodedText
+    // y luego llenar el formulario o iniciar la tarea.
+    // Por ahora, solo volvemos al modo manual con el número de OT.
+    setFormData({ otNumber: decodedText });
+    setMode('manual');
+  };
+
+  const handleScanError = (errorMessage: string) => {
+    // console.error(errorMessage);
+  };
+  
   const selectedTaskLabel = availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
 
-  return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-headline font-bold">Registro de Tareas</h1>
-        <p className="text-muted-foreground">
-          Complete los datos de la OT y la tarea para iniciar el registro de tiempo.
-        </p>
-      </div>
-
-      {!currentTaskInfo ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Iniciar Nueva Tarea</CardTitle>
-            <CardDescription>
-              Ingrese los detalles de la Orden de Trabajo y seleccione la tarea a realizar.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleStartTask} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="ot-number">Número de OT</Label>
-                  <Input id="ot-number" name="ot-number" placeholder="Ej: OT-12345" required onChange={(e) => handleFormChange('otNumber', e.target.value)} />
-                </div>
-                 <div className="grid gap-2">
-                    <Label htmlFor="task">Tarea a Realizar</Label>
-                    <Select name="task" required onValueChange={(value) => handleFormChange('task', value)}>
-                        <SelectTrigger id="task"><SelectValue placeholder="Seleccione una tarea" /></SelectTrigger>
-                        <SelectContent>
-                            {availableTasks.map(task => (
-                                <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="power">Potencia (HP)</Label>
-                  <Select name="power" required onValueChange={(value) => handleFormChange('power', value)}>
-                    <SelectTrigger id="power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
-                    <SelectContent>
-                      {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="rpm">RPM</Label>
-                  <Select name="rpm" required onValueChange={(value) => handleFormChange('rpm', value)}>
-                    <SelectTrigger id="rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
-                    <SelectContent>
-                      {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm} RPM</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="tension">Tensión</Label>
-                   <Select name="tension" required onValueChange={(value) => handleFormChange('tension', value)}>
-                    <SelectTrigger id="tension"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
-                    <SelectContent>
-                      {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="grid gap-2 items-center">
-                    <Label>Tiempo Sugerido</Label>
-                    <div className="h-10 flex items-center px-3 rounded-md border border-input bg-background text-sm">
-                        {suggestedTime}
-                    </div>
-                </div>
-              </div>
-              <Button type="submit" className="w-full sm:w-auto">
-                Comenzar Tarea <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      ) : (
+  const renderContent = () => {
+    if (currentTaskInfo) {
+      return (
         <div>
             <Card className='mb-4'>
                 <CardHeader>
@@ -187,9 +131,145 @@ export default function TasksPage() {
                 onFinishTask={() => setCurrentTaskInfo(null)}
             />
         </div>
-      )}
+      );
+    }
+    
+    switch (mode) {
+      case 'manual':
+        return (
+            <Card>
+            <CardHeader>
+                <div className="flex items-center gap-4">
+                     <Button variant="ghost" size="icon" onClick={() => setMode('selection')}>
+                        <ArrowLeft />
+                    </Button>
+                    <div>
+                        <CardTitle>Iniciar Nueva Tarea</CardTitle>
+                        <CardDescription>
+                        Ingrese los detalles de la Orden de Trabajo y seleccione la tarea a realizar.
+                        </CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <form onSubmit={handleStartTask} className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                    <Label htmlFor="ot-number">Número de OT</Label>
+                    <Input id="ot-number" name="ot-number" placeholder="Ej: OT-12345" required onChange={(e) => handleFormChange('otNumber', e.target.value)} value={formData.otNumber || ''} />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="task">Tarea a Realizar</Label>
+                        <Select name="task" required onValueChange={(value) => handleFormChange('task', value)}>
+                            <SelectTrigger id="task"><SelectValue placeholder="Seleccione una tarea" /></SelectTrigger>
+                            <SelectContent>
+                                {availableTasks.map(task => (
+                                    <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                    <Label htmlFor="power">Potencia (HP)</Label>
+                    <Select name="power" required onValueChange={(value) => handleFormChange('power', value)}>
+                        <SelectTrigger id="power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
+                        <SelectContent>
+                        {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    </div>
+                    <div className="grid gap-2">
+                    <Label htmlFor="rpm">RPM</Label>
+                    <Select name="rpm" required onValueChange={(value) => handleFormChange('rpm', value)}>
+                        <SelectTrigger id="rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
+                        <SelectContent>
+                        {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm} RPM</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    </div>
+                    <div className="grid gap-2">
+                    <Label htmlFor="tension">Tensión</Label>
+                    <Select name="tension" required onValueChange={(value) => handleFormChange('tension', value)}>
+                        <SelectTrigger id="tension"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
+                        <SelectContent>
+                        {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    </div>
+                    <div className="grid gap-2 items-center">
+                        <Label>Tiempo Sugerido</Label>
+                        <div className="h-10 flex items-center px-3 rounded-md border border-input bg-background text-sm">
+                            {suggestedTime}
+                        </div>
+                    </div>
+                </div>
+                <Button type="submit" className="w-full sm:w-auto">
+                    Comenzar Tarea <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+                </form>
+            </CardContent>
+            </Card>
+        );
+      case 'qr':
+        return (
+            <Card>
+                 <CardHeader>
+                    <div className="flex items-center gap-4">
+                        <Button variant="ghost" size="icon" onClick={() => setMode('selection')}>
+                            <ArrowLeft />
+                        </Button>
+                        <div>
+                            <CardTitle>Escanear Código QR</CardTitle>
+                            <CardDescription>
+                            Apunte la cámara al QR de la Orden de Trabajo para cargar los datos.
+                            </CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="flex flex-col items-center justify-center p-6">
+                    <div className="w-full max-w-sm border-2 border-dashed rounded-lg p-4">
+                        <QrScanner onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
+                    </div>
+                </CardContent>
+            </Card>
+        );
+      case 'selection':
+      default:
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <Card className="hover:shadow-lg transition-shadow">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Edit /> Ingreso Manual</CardTitle>
+                    <CardDescription>Complete los datos de la OT y la tarea para iniciar el registro.</CardDescription>
+                </CardHeader>
+                <CardFooter>
+                    <Button className="w-full" onClick={() => setMode('manual')}>Iniciar Tarea Manualmente</Button>
+                </CardFooter>
+            </Card>
+             <Card className="hover:shadow-lg transition-shadow">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><QrCode /> Escanear QR</CardTitle>
+                    <CardDescription>Escanee el código QR de la OT para cargar los datos automáticamente.</CardDescription>
+                </CardHeader>
+                 <CardFooter>
+                    <Button className="w-full" variant="outline" onClick={() => setMode('qr')}>Escanear Código QR</Button>
+                </CardFooter>
+            </Card>
+          </div>
+        );
+    }
+  }
+
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-3xl font-headline font-bold">Registro de Tareas</h1>
+        <p className="text-muted-foreground">
+         {mode === 'selection' ? 'Seleccione un método para iniciar el registro de tiempo.' : 'Complete los datos para continuar.'}
+        </p>
+      </div>
+      {renderContent()}
     </div>
   );
 }
-
-    
