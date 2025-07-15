@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -5,13 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2 } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
+import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import QRCode from 'qrcode.react';
+import { useToast } from '@/hooks/use-toast';
 
-interface OT {
+export interface OT {
   id: string;
   type: string;
   power: string;
@@ -24,14 +27,31 @@ export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
+  const { toast } = useToast();
 
-  const addOt = (newOt: Omit<OT, 'status' | 'id'>) => {
+  const addOt = (newOt: Omit<OT, 'status'>) => {
     // In a real app, the ID would come from a database.
     const newId = newOt.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
     setOts(prevOts => [...prevOts, { ...newOt, id: newId, status: 'Ingresado' }]);
     setDialogOpen(false);
   };
+  
+  const addImportedOts = (importedOts: Omit<OT, 'status'>[]) => {
+    const newOts = importedOts.map((ot, index) => ({
+        ...ot,
+        id: ot.id || `OT-${(ots.length + index + 1).toString().padStart(5, '0')}`,
+        status: 'Ingresado' as const
+    }));
+
+    setOts(prevOts => [...prevOts, ...newOts]);
+    setImportDialogOpen(false);
+    toast({
+        title: "Importación Exitosa",
+        description: `${newOts.length} nuevas órdenes de trabajo han sido añadidas.`,
+    });
+  }
 
   const handleGenerateQr = (ot: OT) => {
     setSelectedOt(ot);
@@ -40,28 +60,47 @@ export default function OTsPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 className="text-3xl font-headline font-bold">Gestión de Órdenes de Trabajo</h1>
-            <p className="text-muted-foreground">Cree y administre las OTs de la planta.</p>
+            <p className="text-muted-foreground">Cree, importe y administre las OTs de la planta.</p>
         </div>
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Crear Nueva OT
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[625px]">
-            <DialogHeader>
-              <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
-              <DialogDescription>
-                Complete los detalles de la nueva orden de trabajo.
-              </DialogDescription>
-            </DialogHeader>
-            <OtForm onSubmit={addOt} />
-          </DialogContent>
-        </Dialog>
+        <div className="flex items-center gap-2">
+           <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+              <DialogTrigger asChild>
+                 <Button variant="outline">
+                    <FileUp className="mr-2 h-4 w-4" />
+                    Importar desde Excel
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[625px]">
+                <DialogHeader>
+                  <DialogTitle className="font-headline">Importar Órdenes de Trabajo</DialogTitle>
+                  <DialogDescription>
+                    Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
+                  </DialogDescription>
+                </DialogHeader>
+                <OtImporter onImport={addImportedOts} />
+              </DialogContent>
+            </Dialog>
+            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Crear Nueva OT
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[625px]">
+                <DialogHeader>
+                  <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
+                  <DialogDescription>
+                    Complete los detalles de la nueva orden de trabajo.
+                  </DialogDescription>
+                </DialogHeader>
+                <OtForm onSubmit={addOt} />
+              </DialogContent>
+            </Dialog>
+        </div>
       </div>
 
       <Card>
