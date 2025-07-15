@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
 
@@ -14,11 +14,15 @@ const navItems = [
 const adminNavItems = [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
     { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
+    { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
 ];
 
 export function DashboardNav() {
   const pathname = usePathname();
   const isAdminPath = pathname.startsWith('/dashboard/admin');
+
+  // To highlight the main admin link as well when on sub-routes
+  const isAdminRootActive = pathname === '/dashboard/admin';
 
   const items = isAdminPath ? adminNavItems : navItems;
 
@@ -36,10 +40,9 @@ export function DashboardNav() {
           <SidebarMenuItem key={item.href}>
             <Link href={item.href}>
               <SidebarMenuButton
-                isActive={pathname === item.href}
+                isActive={pathname.startsWith(item.href) && (item.href !== '/dashboard/admin' || isAdminRootActive)}
                 className={cn(
                   'w-full justify-start',
-                  pathname.startsWith(item.href) ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'hover:bg-sidebar-accent'
                 )}
               >
                 <item.icon className="h-5 w-5 mr-3" />

@@ -1,0 +1,244 @@
+'use client';
+
+import { useState } from 'react';
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PlusCircle, MoreHorizontal, User, Trash2, Edit } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useToast } from '@/hooks/use-toast';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: 'Administrador' | 'Operario';
+}
+
+const initialUsers: User[] = [
+    { id: 'admin01', name: 'Admin Principal', email: 'admin@alburquerque.com', role: 'Administrador' },
+    ...Array.from({ length: 15 }, (_, i) => ({
+        id: `user${String(i + 1).padStart(2, '0')}`,
+        name: `Operario ${i + 1}`,
+        email: `operario${i+1}@taller.com`,
+        role: 'Operario' as const,
+    })),
+];
+
+
+export default function UsersPage() {
+    const [users, setUsers] = useState<User[]>(initialUsers);
+    const [dialogOpen, setDialogOpen] = useState(false);
+    const [editUser, setEditUser] = useState<User | null>(null);
+    const { toast } = useToast();
+
+    const handleInviteUser = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        const email = formData.get('email') as string;
+        const role = formData.get('role') as User['role'];
+
+        const newUser: User = {
+            id: `user${String(users.length + 1).padStart(2, '0')}`,
+            name: `Nuevo Usuario (${email.split('@')[0]})`,
+            email,
+            role,
+        };
+
+        setUsers(prev => [...prev, newUser]);
+        toast({
+            title: "Usuario Invitado",
+            description: `Se ha enviado una invitación a ${email}.`,
+        });
+        setDialogOpen(false);
+    };
+    
+    const handleEditUser = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+         if (!editUser) return;
+
+        const formData = new FormData(event.currentTarget);
+        const role = formData.get('role') as User['role'];
+
+        setUsers(prev => prev.map(u => u.id === editUser.id ? { ...u, role } : u));
+        
+        toast({
+            title: "Usuario Actualizado",
+            description: `El rol de ${editUser.name} ha sido actualizado a ${role}.`,
+        });
+        setEditUser(null);
+    }
+    
+    const handleDeleteUser = (userId: string) => {
+        const userToDelete = users.find(u => u.id === userId);
+        setUsers(prev => prev.filter(u => u.id !== userId));
+        toast({
+            title: "Usuario Eliminado",
+            description: `El usuario ${userToDelete?.name} ha sido eliminado.`,
+            variant: "destructive"
+        });
+    }
+
+    return (
+        <div className="space-y-8 p-4 md:p-6 lg:p-8">
+            <div className="flex items-center justify-between">
+                <div>
+                    <h1 className="text-3xl font-headline font-bold">Gestión de Usuarios</h1>
+                    <p className="text-muted-foreground">Invita, edita y gestiona los roles de los usuarios de la plataforma.</p>
+                </div>
+                <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Invitar Nuevo Usuario
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px]">
+                        <DialogHeader>
+                            <DialogTitle>Invitar Nuevo Usuario</DialogTitle>
+                            <DialogDescription>
+                                Ingresa el email y asigna un rol. El usuario recibirá una invitación para unirse.
+                            </DialogDescription>
+                        </DialogHeader>
+                         <form onSubmit={handleInviteUser} className="grid gap-4 py-4">
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="email" className="text-right">Email</Label>
+                                <Input id="email" name="email" type="email" required className="col-span-3" />
+                            </div>
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="role" className="text-right">Rol</Label>
+                                <Select name="role" defaultValue="Operario">
+                                    <SelectTrigger className="col-span-3">
+                                        <SelectValue placeholder="Selecciona un rol" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Operario">Operario</SelectItem>
+                                        <SelectItem value="Administrador">Administrador</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <Button type="submit" className="w-full mt-4">Enviar Invitación</Button>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+            </div>
+
+            <Card>
+                <CardContent className="p-0">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Usuario</TableHead>
+                                <TableHead>Email</TableHead>
+                                <TableHead>Rol</TableHead>
+                                <TableHead><span className="sr-only">Acciones</span></TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {users.map((user) => (
+                                <TableRow key={user.id}>
+                                    <TableCell>
+                                        <div className="flex items-center gap-3">
+                                            <Avatar>
+                                                 <AvatarImage src={`https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
+                                                 <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+                                            </Avatar>
+                                            <span className="font-medium">{user.name}</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-muted-foreground">{user.email}</TableCell>
+                                    <TableCell>
+                                        <Badge variant={user.role === 'Administrador' ? 'default' : 'secondary'}>
+                                            {user.role}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button aria-haspopup="true" size="icon" variant="ghost">
+                                                    <MoreHorizontal className="h-4 w-4" />
+                                                    <span className="sr-only">Toggle menu</span>
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem onClick={() => setEditUser(user)}>
+                                                    <Edit className="mr-2 h-4 w-4" />
+                                                    Editar Rol
+                                                </DropdownMenuItem>
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <DropdownMenuItem 
+                                                            onSelect={(e) => e.preventDefault()}
+                                                            className="text-red-600 focus:text-red-600 focus:bg-red-50"
+                                                        >
+                                                            <Trash2 className="mr-2 h-4 w-4" />
+                                                            Eliminar
+                                                        </DropdownMenuItem>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>¿Estás seguro de eliminar a {user.name}?</AlertDialogTitle>
+                                                            <AlertDialogDescription>
+                                                                Esta acción no se puede deshacer. Se eliminará permanentemente al usuario y todos sus datos asociados.
+                                                            </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={() => handleDeleteUser(user.id)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+            
+            {/* Edit User Dialog */}
+            <Dialog open={!!editUser} onOpenChange={(open) => !open && setEditUser(null)}>
+                <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle>Editar Usuario</DialogTitle>
+                        <DialogDescription>
+                            Cambia el rol de {editUser?.name}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleEditUser} className="grid gap-4 py-4">
+                        <div className="grid grid-cols-4 items-center gap-4">
+                             <Label className="text-right">Email</Label>
+                             <Input readOnly disabled value={editUser?.email || ''} className="col-span-3"/>
+                        </div>
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="role-edit" className="text-right">Rol</Label>
+                            <Select name="role" defaultValue={editUser?.role}>
+                                <SelectTrigger id="role-edit" className="col-span-3">
+                                    <SelectValue placeholder="Selecciona un rol" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Operario">Operario</SelectItem>
+                                    <SelectItem value="Administrador">Administrador</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <Button type="submit" className="w-full mt-4">Guardar Cambios</Button>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+        </div>
+    );
+}
