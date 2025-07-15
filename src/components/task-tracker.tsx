@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useRef } from "react";
@@ -14,7 +15,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 interface TaskTrackerProps {
   taskName: string;
   suggestedTime: string;
-  onFinishTask: () => void;
+  onFinishTask: (finalTime: number) => void;
 }
 
 type TaskStatus = 'Pendiente' | 'En curso' | 'Pausada' | 'Finalizada';
@@ -42,7 +43,8 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
   const handleResume = () => setStatus('En curso');
   const handleFinish = () => {
       setStatus('Finalizada');
-      onFinishTask();
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      onFinishTask(time);
   }
 
 
@@ -181,3 +183,5 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
     </Card>
   );
 }
+
+    
