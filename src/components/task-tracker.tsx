@@ -2,40 +2,49 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Button } from "./ui/button";
-import { Card, CardContent } from "./ui/card";
-import { Play, Square, Clock, Plus, Save } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Play, Square, Clock, Plus, Save, Pause, SkipForward } from "lucide-react";
 import { Textarea } from "./ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Label } from "./ui/label";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
 
 interface TaskTrackerProps {
   taskName: string;
-  taskStatus: 'Pendiente' | 'En curso' | 'Finalizada';
+  suggestedTime: string;
+  onFinishTask: () => void;
 }
 
-export function TaskTracker({ taskName, taskStatus }: TaskTrackerProps) {
-  const [isActive, setIsActive] = useState(taskStatus === 'En curso');
+type TaskStatus = 'Pendiente' | 'En curso' | 'Pausada' | 'Finalizada';
+
+export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrackerProps) {
+  const [status, setStatus] = useState<TaskStatus>('Pendiente');
   const [time, setTime] = useState(0);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    if (isActive) {
+    if (status === 'En curso') {
       intervalRef.current = setInterval(() => {
         setTime((prevTime) => prevTime + 1);
       }, 1000);
-    } else if (!isActive && time !== 0) {
+    } else {
       if (intervalRef.current) clearInterval(intervalRef.current);
     }
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [isActive, time]);
+  }, [status]);
 
-  const handleToggle = () => {
-    setIsActive(!isActive);
-  };
+  const handleStart = () => setStatus('En curso');
+  const handlePause = () => setStatus('Pausada');
+  const handleResume = () => setStatus('En curso');
+  const handleFinish = () => {
+      setStatus('Finalizada');
+      onFinishTask();
+  }
+
 
   const formatTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
@@ -43,71 +52,133 @@ export function TaskTracker({ taskName, taskStatus }: TaskTrackerProps) {
     const s = (seconds % 60).toString().padStart(2, '0');
     return `${h}:${m}:${s}`;
   };
+  
+  const getStatusBadgeVariant = () => {
+      switch(status) {
+          case 'En curso': return 'default';
+          case 'Pausada': return 'destructive';
+          case 'Finalizada': return 'secondary';
+          default: return 'outline';
+      }
+  }
 
   return (
-    <Card className="bg-card/50">
-      <CardContent className="p-4 flex flex-col md:flex-row items-start md:items-center gap-4">
-        <div className="flex-1">
-          <div className="flex items-center gap-3">
-            <h4 className="font-semibold">{taskName}</h4>
-            <Badge variant="outline">{taskStatus}</Badge>
-          </div>
-          <p className="text-muted-foreground text-sm">Controle el tiempo de ejecución para esta tarea.</p>
-        </div>
-
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <div className="flex items-center gap-2 bg-background border rounded-md px-3 py-2">
-            <Clock className="h-5 w-5 text-primary" />
-            <span className="text-lg font-mono font-semibold w-[80px]">{formatTime(time)}</span>
-          </div>
-
-          <Button onClick={handleToggle} variant={isActive ? "destructive" : "default"} size="icon" className="w-12 h-12">
-            {isActive ? <Square className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-          </Button>
-        </div>
-        
-        <div className="w-full md:w-auto">
-            <Popover>
-                <PopoverTrigger asChild>
-                    <Button variant="outline" className="w-full md:w-auto">
-                        <Plus className="mr-2 h-4 w-4" /> Carga Manual
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-80">
-                    <div className="grid gap-4">
-                        <div className="space-y-2">
-                            <h4 className="font-medium leading-none">Carga Manual de Tiempo</h4>
-                            <p className="text-sm text-muted-foreground">
-                                Registre un período de trabajo manualmente.
-                            </p>
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="start-time">Hora Inicio</Label>
-                            <Input id="start-time" type="time" />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="end-time">Hora Fin</Label>
-                            <Input id="end-time" type="time" />
-                        </div>
-                         <div className="grid gap-2">
-                            <Label htmlFor="reason">Motivo</Label>
-                            <Input id="reason" placeholder="Ej: Olvido de registro" />
-                        </div>
-                        <Button variant="default">Guardar Tiempo</Button>
+    <Card>
+        <CardHeader>
+            <div className="flex justify-between items-center">
+                <div>
+                    <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                        <Clock className="h-4 w-4" />
+                        <span>Tiempo Sugerido: {suggestedTime}</span>
+                        <span className="text-gray-300">|</span>
+                        <span>Promedio Tarea: 6h 15m</span>
                     </div>
-                </PopoverContent>
-            </Popover>
+                </div>
+                <Badge variant={getStatusBadgeVariant()}>{status}</Badge>
+            </div>
+        </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="border bg-background rounded-lg p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">Tiempo Real de Ejecución:</span>
+                <span className="text-2xl font-mono font-semibold w-[100px] text-primary">{formatTime(time)}</span>
+            </div>
+            <div className="flex items-center gap-2">
+                {status === 'Pendiente' && (
+                    <Button onClick={handleStart} size="lg"><Play className="mr-2"/> Iniciar Tarea</Button>
+                )}
+                {status === 'En curso' && (
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                            <AlertDialogTitle>Justificación de la Pausa</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Por favor, ingrese el motivo por el cual está pausando la tarea. Esto quedará registrado.
+                            </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <div className="grid gap-2">
+                               <Label htmlFor="pause-reason" className="sr-only">Motivo</Label>
+                               <Textarea id="pause-reason" placeholder="Ej: Faltante de material, consulta técnica, etc." />
+                            </div>
+                            <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction onClick={handlePause}>Confirmar Pausa</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                )}
+                 {status === 'Pausada' && (
+                    <Button onClick={handleResume}><Play className="mr-2"/> Reanudar Tarea</Button>
+                )}
+                {(status === 'En curso' || status === 'Pausada') && (
+                     <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                           <Button variant="destructive"><SkipForward className="mr-2"/> Finalizar Tarea</Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>¿Está seguro que desea finalizar la tarea?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Esta acción no se puede deshacer. Se registrará la hora de finalización y el tiempo total.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleFinish}>Sí, Finalizar</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                )}
+            </div>
         </div>
 
-        <div className="flex-1 w-full md:w-auto">
-            <Textarea placeholder="Notas adicionales sobre la tarea..." className="min-h-[48px]" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-2">
+                <Label htmlFor="task-notes">Notas Adicionales</Label>
+                <Textarea id="task-notes" placeholder="Agregue notas sobre el proceso, materiales, o cualquier observación relevante..." className="mt-2 min-h-[120px]" />
+            </div>
+            <div className="space-y-2">
+                 <Label>Carga Manual</Label>
+                 <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" className="w-full justify-start text-left font-normal">
+                            <Plus className="mr-2 h-4 w-4" /> Agregar Tiempo Manual
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-80">
+                        <div className="grid gap-4">
+                            <div className="space-y-2">
+                                <h4 className="font-medium leading-none">Carga Manual de Tiempo</h4>
+                                <p className="text-sm text-muted-foreground">
+                                    Registre un período de trabajo manualmente.
+                                </p>
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="start-time">Hora Inicio</Label>
+                                <Input id="start-time" type="time" />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="end-time">Hora Fin</Label>
+                                <Input id="end-time" type="time" />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="reason">Motivo</Label>
+                                <Input id="reason" placeholder="Ej: Olvido de registro" />
+                            </div>
+                            <Button variant="default">Guardar Tiempo</Button>
+                        </div>
+                    </PopoverContent>
+                </Popover>
+                 <Button className="w-full mt-2" variant="default">
+                    <Save className="mr-2 h-4 w-4" /> Guardar Progreso y Notas
+                </Button>
+            </div>
         </div>
-        
-        <div className="w-full md:w-auto">
-            <Button className="w-full md:w-auto" variant="outline">
-                <Save className="mr-2 h-4 w-4" /> Guardar Progreso
-            </Button>
-        </div>
+
       </CardContent>
     </Card>
   );
