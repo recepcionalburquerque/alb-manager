@@ -30,9 +30,11 @@ export default function LoginPage() {
               </div>
               <Input id="password" type="password" required />
             </div>
-            <Button asChild type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
-              <Link href="/dashboard">Ingresar</Link>
-            </Button>
+            <Link href="/dashboard" passHref className="w-full">
+              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
+                Ingresar
+              </Button>
+            </Link>
           </div>
         </CardContent>
       </Card>
