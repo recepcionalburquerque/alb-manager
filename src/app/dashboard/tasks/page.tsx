@@ -66,15 +66,22 @@ export default function TasksPage() {
   const [currentTask, setCurrentTask] = useState<OTDetails | null>(null);
   const [formData, setFormData] = useState<Partial<OTDetails>>({});
 
+  const suggestedTime = useMemo(() => {
+    if (formData.power && formData.task) {
+      return suggestedTimes[formData.power]?.[formData.task] || 'N/A';
+    }
+    return 'N/A';
+  }, [formData.power, formData.task]);
+
   const handleStartTask = (e: React.FormEvent) => {
     e.preventDefault();
-    const form = new FormData(e.target as HTMLFormElement);
+    const formEl = new FormData(e.target as HTMLFormElement);
     const data: OTDetails = {
-      otNumber: form.get('ot-number') as string,
-      power: form.get('power') as string,
-      rpm: form.get('rpm') as string,
-      tension: form.get('tension') as string,
-      task: form.get('task') as string,
+      otNumber: formEl.get('ot-number') as string,
+      power: formEl.get('power') as string,
+      rpm: formEl.get('rpm') as string,
+      tension: formEl.get('tension') as string,
+      task: formEl.get('task') as string,
     };
     
     if (data.otNumber && data.power && data.rpm && data.tension && data.task) {
@@ -87,14 +94,6 @@ export default function TasksPage() {
   };
   
   const selectedTaskLabel = availableTasks.find(t => t.id === currentTask?.task)?.label || '';
-
-  const suggestedTime = useMemo(() => {
-    if (formData.power && formData.task) {
-      return suggestedTimes[formData.power]?.[formData.task] || 'N/A';
-    }
-    return 'N/A';
-  }, [formData.power, formData.task]);
-
 
   return (
     <div className="space-y-8">
@@ -182,7 +181,7 @@ export default function TasksPage() {
             <TaskTracker
                 key={currentTask.task}
                 taskName={selectedTaskLabel}
-                suggestedTime={suggestedTimes[currentTask.power]?.[currentTask.task] || 'N/A'}
+                suggestedTime={suggestedTime}
                 onFinishTask={() => setCurrentTask(null)}
             />
         </div>

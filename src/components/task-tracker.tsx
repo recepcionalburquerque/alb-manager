@@ -71,8 +71,6 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
                     <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                         <Clock className="h-4 w-4" />
                         <span>Tiempo Sugerido: {suggestedTime}</span>
-                        <span className="text-gray-300">|</span>
-                        <span>Promedio Tarea: 6h 15m</span>
                     </div>
                 </div>
                 <Badge variant={getStatusBadgeVariant()}>{status}</Badge>
