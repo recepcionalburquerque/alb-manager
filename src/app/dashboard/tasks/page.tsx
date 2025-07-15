@@ -27,7 +27,6 @@ interface OTDetails {
 }
 
 export default function TasksPage() {
-  const [otDetails, setOtDetails] = useState<OTDetails | null>(null);
   const [currentTask, setCurrentTask] = useState<OTDetails | null>(null);
 
   const handleStartTask = (e: React.FormEvent) => {
@@ -113,7 +112,7 @@ export default function TasksPage() {
                     <SelectTrigger id="tension"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="220V">220V</SelectItem>
-                      <SelectItem value="380V">380V</"SelectItem>
+                      <SelectItem value="380V">380V</SelectItem>
                       <SelectItem value="440V">440V</SelectItem>
                     </SelectContent>
                   </Select>
