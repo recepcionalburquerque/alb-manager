@@ -16,16 +16,11 @@ import { Input } from '@/components/ui/input';
 
 const users = [
     { id: 'admin01', name: 'Admin', role: 'Administrador' },
-    { id: 'user01', name: 'Juan Perez', role: 'Operario' },
-    { id: 'user02', name: 'Maria Garcia', role: 'Operario' },
-    { id: 'user03', name: 'Carlos Lopez', role: 'Operario' },
-    { id: 'user04', name: 'Ana Martinez', role: 'Operario' },
-    { id: 'user05', name: 'Luis Rodriguez', role: 'Operario' },
-    { id: 'user06', name: 'Elena Sanchez', role: 'Operario' },
-    { id: 'user07', name: 'David Gomez', role: 'Operario' },
-    { id: 'user08', name: 'Laura Fernandez', role: 'Operario' },
-    { id: 'user09', name: 'Miguel Diaz', role: 'Operario' },
-    { id: 'user10', name: 'Sofia Moreno', role: 'Operario' },
+    ...Array.from({ length: 10 }, (_, i) => ({
+        id: `user${String(i + 1).padStart(2, '0')}`,
+        name: `Operario ${i + 1}`,
+        role: 'Operario',
+    })),
 ];
 
 const tasks = [
