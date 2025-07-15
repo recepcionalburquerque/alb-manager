@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaskTracker } from "@/components/task-tracker";
 import { Label } from "@/components/ui/label";
@@ -9,6 +9,16 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowRight } from 'lucide-react';
 
+const hpOptions = [
+    '0,5 HP', '0,75 HP', '1 HP', '1,5 HP', '2 HP', '3 HP', '4 HP', '5,5 HP', 
+    '7,5 HP', '10 HP', '13,5 HP', '15 HP', '20 HP', '25 HP', '30 HP', '40 HP', 
+    '50 HP', '60 HP', '75 HP', '100 HP', '125 HP'
+];
+
+const rpmOptions = ['600', '750', '1000', '1500', '3000', 'Otras'];
+
+const tensionOptions = ['220V', '380V', 'Otras'];
+
 const availableTasks = [
     { id: 'presupuesto', label: 'Presupuesto' },
     { id: 'cortado_aislado', label: 'Cortado y Aislado' },
@@ -16,7 +26,33 @@ const availableTasks = [
     { id: 'barnizado', label: 'Barnizado' },
     { id: 'armado', label: 'Armado' },
     { id: 'pintura', label: 'Pintura' },
+    { id: 'limpieza_armado_ensayos', label: 'Limpieza / Armado / Ensayos'},
+    { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera'}
 ];
+
+const suggestedTimes: Record<string, Record<string, string>> = {
+  '0,5 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '2.5 - 3.5h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.33 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
+  '0,75 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '2.5 - 3.5h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.33 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
+  '1 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '2.5 - 3.5h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.42 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
+  '1,5 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '3.0 - 4.0h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.42 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
+  '2 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '3.0 - 4.0h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.42 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
+  '3 HP': { 'cortado_aislado': '1.5 - 2.0h', 'bobinado': '3.5 - 4.5h', 'limpieza_armado_ensayos': '1.5 - 2.0h', 'raspado_armado_bornera': '0.50 - 0.67h', 'pintura': '0.50 - 0.67h', 'barnizado': '0.33 - 0.33h' },
+  '4 HP': { 'cortado_aislado': '1.5 - 2.0h', 'bobinado': '3.5 - 4.5h', 'limpieza_armado_ensayos': '1.5 - 2.0h', 'raspado_armado_bornera': '0.50 - 0.67h', 'pintura': '0.50 - 0.67h', 'barnizado': '0.33 - 0.33h' },
+  '5,5 HP': { 'cortado_aislado': '1.5 - 2.0h', 'bobinado': '4.0 - 5.0h', 'limpieza_armado_ensayos': '1.5 - 2.0h', 'raspado_armado_bornera': '0.50 - 0.67h', 'pintura': '0.50 - 0.67h', 'barnizado': '0.33 - 0.50h' },
+  '7,5 HP': { 'cortado_aislado': '1.5 - 2.0h', 'bobinado': '4.0 - 5.0h', 'limpieza_armado_ensayos': '2.0 - 2.5h', 'raspado_armado_bornera': '0.50 - 0.67h', 'pintura': '0.50 - 0.67h', 'barnizado': '0.33 - 0.50h' },
+  '10 HP': { 'cortado_aislado': '1.5 - 2.5h', 'bobinado': '4.5 - 6.0h', 'limpieza_armado_ensayos': '2.0 - 2.5h', 'raspado_armado_bornera': '0.58 - 0.83h', 'pintura': '0.67 - 1.0h', 'barnizado': '0.50 - 0.67h' },
+  '13,5 HP': { 'cortado_aislado': '1.5 - 2.5h', 'bobinado': '4.5 - 6.0h', 'limpieza_armado_ensayos': '2.0 - 2.5h', 'raspado_armado_bornera': '0.58 - 0.83h', 'pintura': '0.67 - 1.0h', 'barnizado': '0.50 - 0.67h' },
+  '15 HP': { 'cortado_aislado': '2.0 - 3.0h', 'bobinado': '5.0 - 6.5h', 'limpieza_armado_ensayos': '2.5 - 3.0h', 'raspado_armado_bornera': '0.67 - 1.0h', 'pintura': '1.0 - 1.5h', 'barnizado': '0.67 - 0.83h' },
+  '20 HP': { 'cortado_aislado': '2.0 - 3.0h', 'bobinado': '5.0 - 6.5h', 'limpieza_armado_ensayos': '2.5 - 3.0h', 'raspado_armado_bornera': '0.67 - 1.0h', 'pintura': '1.0 - 1.5h', 'barnizado': '0.67 - 0.83h' },
+  '25 HP': { 'cortado_aislado': '2.5 - 3.5h', 'bobinado': '6.0 - 8.0h', 'limpieza_armado_ensayos': '3.0 - 3.5h', 'raspado_armado_bornera': '0.75 - 1.0h', 'pintura': '1.0 - 1.5h', 'barnizado': '0.67 - 1.0h' },
+  '30 HP': { 'cortado_aislado': '2.5 - 3.5h', 'bobinado': '6.0 - 8.0h', 'limpieza_armado_ensayos': '3.0 - 3.5h', 'raspado_armado_bornera': '0.75 - 1.0h', 'pintura': '1.0 - 1.5h', 'barnizado': '0.67 - 1.0h' },
+  '40 HP': { 'cortado_aislado': '3.5 - 4.5h', 'bobinado': '7.0 - 9.0h', 'limpieza_armado_ensayos': '3.5 - 4.5h', 'raspado_armado_bornera': '1.0 - 1.5h', 'pintura': '1.5 - 2.0h', 'barnizado': '0.83 - 1.5h' },
+  '50 HP': { 'cortado_aislado': '5.0 - 7.0h', 'bobinado': '10.0 - 13.0h', 'limpieza_armado_ensayos': '5.0 - 6.0h', 'raspado_armado_bornera': '1.5 - 2.0h', 'pintura': '2.0 - 2.5h', 'barnizado': '1.0 - 1.5h' },
+  '60 HP': { 'cortado_aislado': '5.0 - 7.0h', 'bobinado': '10.0 - 13.0h', 'limpieza_armado_ensayos': '6.0 - 8.0h', 'raspado_armado_bornera': '1.5 - 2.0h', 'pintura': '2.0 - 2.5h', 'barnizado': '1.0 - 1.5h' },
+  '75 HP': { 'cortado_aislado': '6.0 - 8.0h', 'bobinado': '12.0 - 15.0h', 'limpieza_armado_ensayos': '6.0 - 8.0h', 'raspado_armado_bornera': '1.5 - 2.5h', 'pintura': '2.0 - 2.5h', 'barnizado': '1.0 - 2.0h' },
+  '100 HP': { 'cortado_aislado': '6.0 - 10.0h', 'bobinado': '14.0 - 18.0h', 'limpieza_armado_ensayos': '6.0 - 8.0h', 'raspado_armado_bornera': '1.5 - 2.5h', 'pintura': '2.0 - 3.0h', 'barnizado': '1.5 - 2.0h' },
+  '125 HP': { 'cortado_aislado': '6.0 - 10.0h', 'bobinado': '14.0 - 18.0h', 'limpieza_armado_ensayos': '6.0 - 8.0h', 'raspado_armado_bornera': '1.5 - 2.5h', 'pintura': '2.0 - 3.0h', 'barnizado': '1.5 - 2.0h' },
+};
 
 interface OTDetails {
   otNumber: string;
@@ -28,24 +64,37 @@ interface OTDetails {
 
 export default function TasksPage() {
   const [currentTask, setCurrentTask] = useState<OTDetails | null>(null);
+  const [formData, setFormData] = useState<Partial<OTDetails>>({});
 
   const handleStartTask = (e: React.FormEvent) => {
     e.preventDefault();
-    const formData = new FormData(e.target as HTMLFormElement);
+    const form = new FormData(e.target as HTMLFormElement);
     const data: OTDetails = {
-      otNumber: formData.get('ot-number') as string,
-      power: formData.get('power') as string,
-      rpm: formData.get('rpm') as string,
-      tension: formData.get('tension') as string,
-      task: formData.get('task') as string,
+      otNumber: form.get('ot-number') as string,
+      power: form.get('power') as string,
+      rpm: form.get('rpm') as string,
+      tension: form.get('tension') as string,
+      task: form.get('task') as string,
     };
     
     if (data.otNumber && data.power && data.rpm && data.tension && data.task) {
         setCurrentTask(data);
     }
   };
+
+  const handleFormChange = (field: keyof OTDetails, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
   
   const selectedTaskLabel = availableTasks.find(t => t.id === currentTask?.task)?.label || '';
+
+  const suggestedTime = useMemo(() => {
+    if (formData.power && formData.task) {
+      return suggestedTimes[formData.power]?.[formData.task] || 'N/A';
+    }
+    return 'N/A';
+  }, [formData.power, formData.task]);
+
 
   return (
     <div className="space-y-8">
@@ -73,7 +122,7 @@ export default function TasksPage() {
                 </div>
                  <div className="grid gap-2">
                     <Label htmlFor="task">Tarea a Realizar</Label>
-                    <Select name="task" required>
+                    <Select name="task" required onValueChange={(value) => handleFormChange('task', value)}>
                         <SelectTrigger id="task"><SelectValue placeholder="Seleccione una tarea" /></SelectTrigger>
                         <SelectContent>
                             {availableTasks.map(task => (
@@ -84,14 +133,10 @@ export default function TasksPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="power">Potencia (HP)</Label>
-                  <Select name="power" required>
+                  <Select name="power" required onValueChange={(value) => handleFormChange('power', value)}>
                     <SelectTrigger id="power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="10 HP">10 HP</SelectItem>
-                      <SelectItem value="20 HP">20 HP</SelectItem>
-                      <SelectItem value="50 HP">50 HP</SelectItem>
-                      <SelectItem value="75 HP">75 HP</SelectItem>
-                      <SelectItem value="100 HP">100 HP</SelectItem>
+                      {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -100,22 +145,24 @@ export default function TasksPage() {
                   <Select name="rpm" required>
                     <SelectTrigger id="rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="750">750 RPM</SelectItem>
-                      <SelectItem value="1500">1500 RPM</SelectItem>
-                      <SelectItem value="3000">3000 RPM</SelectItem>
+                      {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm} RPM</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="grid gap-2 md:col-span-2">
+                <div className="grid gap-2">
                   <Label htmlFor="tension">Tensión</Label>
                    <Select name="tension" required>
                     <SelectTrigger id="tension"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="220V">220V</SelectItem>
-                      <SelectItem value="380V">380V</SelectItem>
-                      <SelectItem value="440V">440V</SelectItem>
+                      {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="grid gap-2 items-center">
+                    <Label>Tiempo Sugerido</Label>
+                    <div className="h-10 flex items-center px-3 rounded-md border border-input bg-background text-sm">
+                        {suggestedTime}
+                    </div>
                 </div>
               </div>
               <Button type="submit" className="w-full sm:w-auto">
@@ -135,7 +182,7 @@ export default function TasksPage() {
             <TaskTracker
                 key={currentTask.task}
                 taskName={selectedTaskLabel}
-                suggestedTime="8h 30m" 
+                suggestedTime={suggestedTimes[currentTask.power]?.[currentTask.task] || 'N/A'}
                 onFinishTask={() => setCurrentTask(null)}
             />
         </div>
