@@ -1,13 +1,23 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Logo } from '@/components/logo';
 
+type Role = 'operario' | 'admin';
+
 export default function LoginPage() {
+  const [role, setRole] = useState<Role>('operario');
+
+  const getRedirectPath = () => {
+    return role === 'admin' ? '/dashboard/admin' : '/dashboard/tasks';
+  };
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm mx-auto">
@@ -16,7 +26,7 @@ export default function LoginPage() {
             <Logo className="w-16 h-16 text-primary" />
           </div>
           <CardTitle className="font-headline text-2xl">OT Manager</CardTitle>
-          <CardDescription>Ingrese a su cuenta para continuar</CardDescription>
+          <CardDescription>Seleccione su perfil para continuar</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4">
@@ -30,7 +40,20 @@ export default function LoginPage() {
               </div>
               <Input id="password" type="password" required />
             </div>
-            <Link href="/dashboard/tasks" passHref className="w-full">
+             <div className="grid gap-2">
+                <Label>Perfil</Label>
+                <RadioGroup defaultValue="operario" onValueChange={(value: Role) => setRole(value)}>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="operario" id="r1" />
+                    <Label htmlFor="r1">Operario</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="admin" id="r2" />
+                    <Label htmlFor="r2">Administrador</Label>
+                  </div>
+                </RadioGroup>
+              </div>
+            <Link href={getRedirectPath()} passHref className="w-full">
               <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
                 Ingresar
               </Button>
