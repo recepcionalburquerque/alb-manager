@@ -1,7 +1,9 @@
 
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getEstimatedDuration } from '@/lib/actions';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useState } from 'react';
+import { useFormState } from 'react-dom';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -19,19 +22,36 @@ interface OtFormProps {
     onSubmit: (data: any) => void;
 }
 
-function SubmitButton() {
-    const { pending } = useFormStatus();
-    return (
-        <Button type="submit" disabled={pending} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
-            {pending ? 'Guardando...' : 'Guardar OT'}
-        </Button>
-    );
-}
+const otFormSchema = z.object({
+    id: z.string().optional(),
+    type: z.string().min(1, 'El tipo es requerido.'),
+    power: z.string().min(1, 'La potencia es requerida.'),
+    rpm: z.string().min(1, 'Las RPM son requeridas.'),
+    customRpm: z.string().optional(),
+    tension: z.string().min(1, 'La tensión es requerida.'),
+    tasks: z.array(z.string()).optional(),
+}).refine(data => {
+    if (data.rpm === 'Otras') {
+        return !!data.customRpm && !isNaN(parseInt(data.customRpm, 10));
+    }
+    return true;
+}, {
+    message: 'Ingrese un valor de RPM personalizado.',
+    path: ['customRpm'],
+});
+
+type OtFormData = z.infer<typeof otFormSchema>;
 
 function EstimateButton() {
-     const { pending } = useFormStatus();
+     const [pending, setPending] = useState(false);
+     const handleClick = () => {
+         setPending(true);
+         // This is a simplified way to handle pending state for the estimation form
+         // A more complex solution would be needed for a full form submission lifecycle
+         setTimeout(() => setPending(false), 2000); 
+     }
     return (
-        <Button type="submit" variant="outline" size="sm" disabled={pending}>
+        <Button type="submit" variant="outline" size="sm" disabled={pending} onClick={handleClick}>
             <Bot className="mr-2 h-4 w-4" />
             {pending ? 'Estimando...' : 'Estimar Duración con IA'}
         </Button>
@@ -40,81 +60,121 @@ function EstimateButton() {
 
 export function OtForm({ onSubmit }: OtFormProps) {
     const { toast } = useToast();
-    const [state, formAction] = useFormState(getEstimatedDuration, null);
-    const formRef = useRef<HTMLFormElement>(null);
-    const estimationFormRef = useRef<HTMLFormElement>(null);
-    const [isPending, startTransition] = useTransition();
+    const [estimationState, formAction] = useFormState(getEstimatedDuration, null);
+    
+    const { register, handleSubmit, control, watch, formState: { errors } } = useForm<OtFormData>({
+        resolver: zodResolver(otFormSchema),
+        defaultValues: {
+            id: '',
+            type: '',
+            power: '',
+            rpm: '',
+            customRpm: '',
+            tension: '',
+            tasks: []
+        }
+    });
 
+    const watchRpm = watch('rpm');
 
-    const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const formData = new FormData(event.currentTarget);
-        const data = {
-            id: formData.get('ot-number') as string,
-            type: formData.get('ot-type') as string,
-            power: formData.get('powerHp') as string,
-            rpm: formData.get('rpm') as string,
-            tension: formData.get('ot-voltage') as string,
-        };
-        startTransition(() => {
-            onSubmit(data);
-        });
+    const handleFormSubmit = (data: OtFormData) => {
+        onSubmit(data);
     };
 
     useEffect(() => {
-        if(state?.message && state?.message !== 'Estimación exitosa.') {
+        if(estimationState?.message && estimationState?.message !== 'Estimación exitosa.') {
             toast({
                 title: "Error en la estimación",
-                description: state.message,
+                description: estimationState.message,
                 variant: "destructive",
             });
         }
-    }, [state, toast]);
+    }, [estimationState, toast]);
 
     return (
-        <form ref={formRef} onSubmit={handleFormSubmit} className="grid gap-6">
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="grid gap-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="ot-number">Número de OT</Label>
-                    <Input id="ot-number" name="ot-number" placeholder="Ej: OT-12345" />
+                    <Input id="ot-number" {...register('id')} placeholder="Ej: OT-12345" />
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="ot-type">Tipo</Label>
-                    <Select name="ot-type">
-                        <SelectTrigger id="ot-type"><SelectValue placeholder="Seleccione un tipo" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="motor">Motor</SelectItem>
-                            <SelectItem value="bomba">Bomba</SelectItem>
-                            <SelectItem value="reductor">Reductor</SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <Controller
+                        name="type"
+                        control={control}
+                        render={({ field }) => (
+                             <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <SelectTrigger id="ot-type"><SelectValue placeholder="Seleccione un tipo" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="motor">Motor</SelectItem>
+                                    <SelectItem value="bomba">Bomba</SelectItem>
+                                    <SelectItem value="reductor">Reductor</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                    {errors.type && <p className="text-sm text-destructive">{errors.type.message}</p>}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="ot-power">Potencia en HP</Label>
-                     <Select name="powerHp">
-                        <SelectTrigger id="ot-power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
-                        <SelectContent>
-                            {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
+                    <Controller
+                        name="power"
+                        control={control}
+                        render={({ field }) => (
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <SelectTrigger id="ot-power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
+                                <SelectContent>
+                                    {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                    {errors.power && <p className="text-sm text-destructive">{errors.power.message}</p>}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="ot-rpm">RPM</Label>
-                    <Select name="rpm">
-                        <SelectTrigger id="ot-rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
-                        <SelectContent>
-                            {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm} RPM</SelectItem>)}
-                        </SelectContent>
-                    </Select>
+                    <Controller
+                        name="rpm"
+                        control={control}
+                        render={({ field }) => (
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <SelectTrigger id="ot-rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
+                                <SelectContent>
+                                    {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'Otras' ? rpm : `${rpm} RPM`}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                    {errors.rpm && <p className="text-sm text-destructive">{errors.rpm.message}</p>}
                 </div>
-                 <div className="grid gap-2 md:col-span-2">
+                {watchRpm === 'Otras' && (
+                    <div className="grid gap-2">
+                        <Label htmlFor="custom-rpm">RPM Personalizadas</Label>
+                        <Input 
+                            id="custom-rpm" 
+                            type="number" 
+                            {...register('customRpm')} 
+                            placeholder="Ej: 2500" 
+                        />
+                        {errors.customRpm && <p className="text-sm text-destructive">{errors.customRpm.message}</p>}
+                    </div>
+                )}
+                 <div className="grid gap-2">
                     <Label htmlFor="ot-voltage">Tensión</Label>
-                     <Select name="ot-voltage">
-                        <SelectTrigger id="ot-voltage"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
-                        <SelectContent>
-                            {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
+                     <Controller
+                        name="tension"
+                        control={control}
+                        render={({ field }) => (
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <SelectTrigger id="ot-voltage"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
+                                <SelectContent>
+                                    {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                    {errors.tension && <p className="text-sm text-destructive">{errors.tension.message}</p>}
                 </div>
             </div>
             
@@ -123,16 +183,17 @@ export function OtForm({ onSubmit }: OtFormProps) {
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2 rounded-lg border p-4">
                     {availableTasks.map(task => (
                         <div key={task.id} className="flex items-center space-x-2">
-                            <Checkbox id={`task-${task.id}`} name="tasks" value={task.id} />
+                            <input type="checkbox" id={`task-${task.id}`} {...register('tasks')} value={task.id} className="peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground" />
                             <Label htmlFor={`task-${task.id}`} className="text-sm font-normal">{task.label}</Label>
                         </div>
                     ))}
                 </div>
+                 {errors.tasks && <p className="text-sm text-destructive">{errors.tasks.message}</p>}
             </div>
 
             <div className="grid gap-3 rounded-lg border p-4">
                 <h4 className="font-semibold text-sm">Asistente de Estimación IA</h4>
-                 <form action={formAction} ref={estimationFormRef}>
+                 <form action={formAction}>
                      <div className="grid gap-3">
                         <div className="grid gap-2">
                              <Label htmlFor="taskType" className="text-xs">Tarea a Estimar</Label>
@@ -145,6 +206,8 @@ export function OtForm({ onSubmit }: OtFormProps) {
                                 </SelectContent>
                             </Select>
                         </div>
+                        <input type="hidden" name="powerHp" value={watch('power')} />
+                        <input type="hidden" name="rpm" value={watchRpm === 'Otras' ? watch('customRpm') : watchRpm} />
                         <div className="grid gap-2">
                             <Label htmlFor="historical-data" className="text-xs">Datos Históricos de Referencia</Label>
                             <Textarea id="historical-data" name="historicalData" placeholder="Ingrese datos históricos aquí..." rows={4} defaultValue={historicalDataExample}/>
@@ -153,7 +216,7 @@ export function OtForm({ onSubmit }: OtFormProps) {
                     </div>
                 </form>
 
-                {state?.estimation && (
+                {estimationState?.estimation && (
                     <Alert className="mt-4 bg-primary/5 border-primary/20">
                       <Terminal className="h-4 w-4" />
                       <AlertTitle className="font-headline text-primary">Estimación de IA Generada</AlertTitle>
@@ -161,17 +224,19 @@ export function OtForm({ onSubmit }: OtFormProps) {
                         <div className="flex items-center gap-2">
                           <Clock className="h-4 w-4 text-primary"/>
                           <strong>Duración Estimada:</strong>
-                          <span>{state.estimation.estimatedDuration}</span>
+                          <span>{estimationState.estimation.estimatedDuration}</span>
                         </div>
                         <p>
-                          <strong>Justificación:</strong> {state.estimation.reasoning}
+                          <strong>Justificación:</strong> {estimationState.estimation.reasoning}
                         </p>
                       </AlertDescription>
                     </Alert>
                 )}
             </div>
 
-            <SubmitButton />
+            <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
+              Guardar OT
+            </Button>
         </form>
     );
 }

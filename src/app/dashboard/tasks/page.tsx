@@ -20,6 +20,7 @@ interface OTDetails {
   otNumber: string;
   power: string;
   rpm: string;
+  customRpm?: string;
   tension: string;
   task: string;
 }
@@ -55,6 +56,15 @@ export default function TasksPage() {
   const handleStartTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.otNumber && formData.power && formData.rpm && formData.tension && formData.task) {
+       // If RPM is 'Otras' but no custom value is entered, prevent submission or handle as needed
+      if (formData.rpm === 'Otras' && !formData.customRpm) {
+        toast({
+          title: "Campo Requerido",
+          description: "Por favor, ingrese un valor de RPM personalizado.",
+          variant: "destructive"
+        });
+        return;
+      }
       setCurrentTaskInfo({ 
         details: formData as OTDetails, 
         suggestedTime: formData.suggestedTime || 'N/A'
@@ -88,6 +98,13 @@ export default function TasksPage() {
     // console.error(errorMessage);
   };
   
+  const getDisplayRpm = (details: OTDetails) => {
+    if (details.rpm === 'Otras' && details.customRpm) {
+      return `${details.customRpm} RPM (Personalizado)`;
+    }
+    return `${details.rpm} RPM`;
+  }
+  
   const selectedTaskLabel = availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
 
   const formatTime = (seconds: number) => {
@@ -116,7 +133,7 @@ export default function TasksPage() {
             <Card className='mb-4'>
                 <CardHeader>
                     <CardTitle>Detalles de la OT: {currentTaskInfo.details.otNumber}</CardTitle>
-                    <CardDescription>{currentTaskInfo.details.power} / {currentTaskInfo.details.rpm} RPM / {currentTaskInfo.details.tension}</CardDescription>
+                    <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
                 </CardHeader>
             </Card>
             <TaskTracker
@@ -174,14 +191,28 @@ export default function TasksPage() {
                     </Select>
                     </div>
                     <div className="grid gap-2">
-                    <Label htmlFor="rpm">RPM</Label>
-                    <Select name="rpm" required onValueChange={(value) => handleFormChange('rpm', value)} value={formData.rpm || ''}>
-                        <SelectTrigger id="rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
-                        <SelectContent>
-                        {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm} RPM</SelectItem>)}
-                        </SelectContent>
-                    </Select>
+                        <Label htmlFor="rpm">RPM</Label>
+                        <Select name="rpm" required onValueChange={(value) => handleFormChange('rpm', value)} value={formData.rpm || ''}>
+                            <SelectTrigger id="rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
+                            <SelectContent>
+                            {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'Otras' ? rpm : `${rpm} RPM`}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
                     </div>
+                    {formData.rpm === 'Otras' && (
+                        <div className="grid gap-2">
+                            <Label htmlFor="custom-rpm">RPM Personalizadas</Label>
+                            <Input 
+                                id="custom-rpm" 
+                                name="custom-rpm" 
+                                placeholder="Ej: 2500" 
+                                required 
+                                type="number"
+                                onChange={(e) => handleFormChange('customRpm', e.target.value)} 
+                                value={formData.customRpm || ''} 
+                            />
+                        </div>
+                    )}
                     <div className="grid gap-2">
                     <Label htmlFor="tension">Tensión</Label>
                     <Select name="tension" required onValueChange={(value) => handleFormChange('tension', value)} value={formData.tension || ''}>
