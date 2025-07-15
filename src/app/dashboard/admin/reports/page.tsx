@@ -1,12 +1,19 @@
 
 'use client';
 
+import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock } from "lucide-react";
+import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import type { DateRange } from "react-day-picker";
 
 // --- MOCK DATA (re-using some logic from admin page for consistency) ---
 
@@ -37,22 +44,86 @@ const summaryData = {
     slowestOt: { id: "OT-002", performance: "Lento", realTime: 40.0, expectedTime: 31.0 },
 };
 
-const operatorPerformance = users.map(user => ({
-    ...user,
-    tasksCompleted: Math.floor(Math.random() * 15 + 10), // More tasks for a month
-    avgPerformance: ['Eficiente', 'Normal', 'Lento'][Math.floor(Math.random() * 3)],
-    totalHours: (Math.random() * 100 + 60).toFixed(1) // More hours for a month
-}));
+// Generate more realistic task data with dates for filtering
+const generateOperatorTasks = () => {
+    let tasks: any[] = [];
+    users.forEach(user => {
+        const taskCount = Math.floor(Math.random() * 15 + 10);
+        for(let i=0; i<taskCount; i++) {
+            const date = new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000); // within last 30 days
+            tasks.push({
+                userId: user.id,
+                date: date,
+                hours: Math.random() * 8 + 1,
+                performance: ['Eficiente', 'Normal', 'Lento'][Math.floor(Math.random() * 3)],
+            })
+        }
+    });
+    return tasks;
+}
+
+const allTasks = generateOperatorTasks();
+
+
+const calculateOperatorPerformance = (tasks: any[]) => {
+    const performanceByOperator = users.map(user => {
+        const userTasks = tasks.filter(t => t.userId === user.id);
+        if (userTasks.length === 0) {
+            return {
+                ...user,
+                tasksCompleted: 0,
+                avgPerformance: 'N/A',
+                totalHours: '0.0',
+            };
+        }
+
+        const totalHours = userTasks.reduce((acc, task) => acc + task.hours, 0);
+        const performanceCounts = userTasks.reduce((acc, task) => {
+            acc[task.performance] = (acc[task.performance] || 0) + 1;
+            return acc;
+        }, {} as Record<string, number>);
+
+        const avgPerformance = Object.keys(performanceCounts).length > 0
+            ? Object.keys(performanceCounts).reduce((a, b) => performanceCounts[a] > performanceCounts[b] ? a : b)
+            : 'N/A';
+
+        return {
+            ...user,
+            tasksCompleted: userTasks.length,
+            avgPerformance,
+            totalHours: totalHours.toFixed(1)
+        }
+    });
+    return performanceByOperator;
+};
+
 
 // --- END MOCK DATA ---
 
 export default function ReportsPage() {
+    const today = new Date();
+    const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate());
+
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: lastMonth, to: today });
+    const [performanceFilter, setPerformanceFilter] = useState<string>('all');
+
+    const filteredTasks = allTasks.filter(task => {
+        const taskDate = task.date;
+        if (!dateRange?.from || !dateRange?.to) return true;
+        return taskDate >= dateRange.from && taskDate <= dateRange.to;
+    });
+    
+    const operatorPerformance = calculateOperatorPerformance(filteredTasks).filter(op => {
+        if (performanceFilter === 'all') return true;
+        return op.avgPerformance === performanceFilter;
+    });
+
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div>
                 <h1 className="text-3xl font-headline font-bold">Informe Mensual de Rendimiento</h1>
                 <p className="text-muted-foreground">
-                    Resumen de la actividad y eficiencia de la planta para el período: {summaryData.period}
+                    Resumen de la actividad y eficiencia de la planta para el período seleccionado.
                 </p>
             </div>
 
@@ -114,8 +185,58 @@ export default function ReportsPage() {
             {/* Operator Performance Table */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Rendimiento por Operario</CardTitle>
-                    <CardDescription>Resumen individual de tareas completadas y eficiencia.</CardDescription>
+                    <div className='flex flex-col md:flex-row md:justify-between md:items-center gap-4'>
+                        <div>
+                            <CardTitle>Rendimiento por Operario</CardTitle>
+                            <CardDescription>Resumen individual de tareas completadas y eficiencia.</CardDescription>
+                        </div>
+                         <div className="flex items-center gap-2">
+                            <Select value={performanceFilter} onValueChange={setPerformanceFilter}>
+                                <SelectTrigger className="w-[180px]">
+                                    <SelectValue placeholder="Filtrar por rendimiento" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todos</SelectItem>
+                                    <SelectItem value="Eficiente">Eficiente</SelectItem>
+                                    <SelectItem value="Normal">Normal</SelectItem>
+                                    <SelectItem value="Lento">Lento</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button
+                                    variant={"outline"}
+                                    className="w-[280px] justify-start text-left font-normal"
+                                    >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {dateRange?.from ? (
+                                        dateRange.to ? (
+                                        <>
+                                            {format(dateRange.from, "LLL dd, y", { locale: es })} -{" "}
+                                            {format(dateRange.to, "LLL dd, y", { locale: es })}
+                                        </>
+                                        ) : (
+                                        format(dateRange.from, "LLL dd, y", { locale: es })
+                                        )
+                                    ) : (
+                                        <span>Seleccione un rango de fechas</span>
+                                    )}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" align="end">
+                                    <Calendar
+                                    initialFocus
+                                    mode="range"
+                                    defaultMonth={dateRange?.from}
+                                    selected={dateRange}
+                                    onSelect={setDateRange}
+                                    numberOfMonths={2}
+                                    locale={es}
+                                    />
+                                </PopoverContent>
+                            </Popover>
+                         </div>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -142,7 +263,11 @@ export default function ReportsPage() {
                                     <TableCell>{op.tasksCompleted}</TableCell>
                                     <TableCell>{op.totalHours} hs</TableCell>
                                     <TableCell>
-                                        <Badge className={getPerformanceColor(op.avgPerformance)}>{op.avgPerformance}</Badge>
+                                        {op.avgPerformance !== 'N/A' ? (
+                                            <Badge className={getPerformanceColor(op.avgPerformance)}>{op.avgPerformance}</Badge>
+                                        ) : (
+                                            <span className="text-muted-foreground">N/A</span>
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             ))}
