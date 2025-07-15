@@ -62,8 +62,13 @@ interface OTDetails {
   task: string;
 }
 
+interface CurrentTaskInfo {
+  details: OTDetails;
+  suggestedTime: string;
+}
+
 export default function TasksPage() {
-  const [currentTask, setCurrentTask] = useState<OTDetails | null>(null);
+  const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
   const [formData, setFormData] = useState<Partial<OTDetails>>({});
 
   const suggestedTime = useMemo(() => {
@@ -85,7 +90,9 @@ export default function TasksPage() {
     };
     
     if (data.otNumber && data.power && data.rpm && data.tension && data.task) {
-        setCurrentTask(data);
+        // Capture the suggestedTime at the moment of starting the task
+        const timeToSet = suggestedTimes[data.power]?.[data.task] || 'N/A';
+        setCurrentTaskInfo({ details: data, suggestedTime: timeToSet });
     }
   };
 
@@ -93,7 +100,7 @@ export default function TasksPage() {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
   
-  const selectedTaskLabel = availableTasks.find(t => t.id === currentTask?.task)?.label || '';
+  const selectedTaskLabel = availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
 
   return (
     <div className="space-y-8">
@@ -104,7 +111,7 @@ export default function TasksPage() {
         </p>
       </div>
 
-      {!currentTask ? (
+      {!currentTaskInfo ? (
         <Card>
           <CardHeader>
             <CardTitle>Iniciar Nueva Tarea</CardTitle>
@@ -174,15 +181,15 @@ export default function TasksPage() {
         <div>
             <Card className='mb-4'>
                 <CardHeader>
-                    <CardTitle>Detalles de la OT: {currentTask.otNumber}</CardTitle>
-                    <CardDescription>{currentTask.power} / {currentTask.rpm} RPM / {currentTask.tension}</CardDescription>
+                    <CardTitle>Detalles de la OT: {currentTaskInfo.details.otNumber}</CardTitle>
+                    <CardDescription>{currentTaskInfo.details.power} / {currentTaskInfo.details.rpm} RPM / {currentTaskInfo.details.tension}</CardDescription>
                 </CardHeader>
             </Card>
             <TaskTracker
-                key={currentTask.task}
+                key={currentTaskInfo.details.task}
                 taskName={selectedTaskLabel}
-                suggestedTime={suggestedTime}
-                onFinishTask={() => setCurrentTask(null)}
+                suggestedTime={currentTaskInfo.suggestedTime}
+                onFinishTask={() => setCurrentTaskInfo(null)}
             />
         </div>
       )}
