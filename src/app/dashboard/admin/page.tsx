@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, User, Users, Clock, Edit } from 'lucide-react';
+import { Clock, Edit, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 
 
@@ -24,19 +24,31 @@ const users = [
 ];
 
 const tasks = [
-    "Presupuesto", "Cortado y Aislado", "Bobinado", 
-    "Limpieza / Armado / Ensayos", "Raspado y Armado Bornera", "Pintura", "Barnizado"
+    { id: 'presupuesto', label: 'Presupuesto' },
+    { id: 'cortado_aislado', label: 'Cortado y Aislado' },
+    { id: 'bobinado', label: 'Bobinado' },
+    { id: 'limpieza_armado_ensayos', label: 'Limpieza / Armado / Ensayos'},
+    { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera'},
+    { id: 'pintura', label: 'Pintura' },
+    { id: 'barnizado', label: 'Barnizado' }
 ];
 
 const ots = Array.from({ length: 20 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
+const hpOptions = [
+    '0.5 HP', '0.75 HP', '1 HP', '1.5 HP', '2 HP', '3 HP', '4 HP', '5.5 HP', 
+    '7.5 HP', '10 HP', '13.5 HP', '15 HP', '20 HP', '25 HP', '30 HP', '40 HP', 
+    '50 HP', '60 HP', '75 HP', '100 HP', '125 HP'
+];
+
 
 // Function to generate random tasks for users
 const generateUserTasks = () => {
     let allTasks: any[] = [];
     users.slice(1).forEach(user => { // All users except admin
         for (let i = 0; i < 10; i++) {
-            const taskName = tasks[Math.floor(Math.random() * tasks.length)];
+            const task = tasks[Math.floor(Math.random() * tasks.length)];
             const otNumber = ots[Math.floor(Math.random() * ots.length)];
+            const hp = hpOptions[Math.floor(Math.random() * hpOptions.length)];
             const expectedTime = Math.round((Math.random() * 8 + 1) * 100) / 100; // 1 to 9 hours
             const performanceFactor = 0.7 + Math.random() * 0.8; // 0.7 to 1.5
             const realTime = Math.round(expectedTime * performanceFactor * 100) / 100;
@@ -55,11 +67,12 @@ const generateUserTasks = () => {
                 userId: user.id,
                 userName: user.name,
                 otNumber,
-                taskName,
+                hp: hp,
+                taskName: task.label,
                 expectedTime,
                 realTime,
                 performance,
-                sector: taskName.includes('Bobinado') || taskName.includes('Cortado') ? 'Bobinado' : (taskName.includes('Armado') ? 'Mecánica' : 'General'),
+                sector: task.label.includes('Bobinado') || task.label.includes('Cortado') ? 'Bobinado' : (task.label.includes('Armado') ? 'Mecánica' : 'General'),
                 status: 'Finalizada',
                 date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toLocaleDateString('es-AR')
             });
@@ -107,13 +120,55 @@ const workOrders = ots.slice(0, 10).map(otId => {
 }).filter(ot => ot !== null);
 
 
-const idealTimesData = [
-    { hp: '10 HP', task: 'Bobinado', time: '6.0h' },
-    { hp: '10 HP', task: 'Cortado y Aislado', time: '2.5h' },
-    { hp: '25 HP', task: 'Pintura', time: '1.5h' },
-    { hp: '50 HP', task: 'Limpieza / Armado / Ensayos', time: '6.0h' },
-    { hp: '75 HP', task: 'Barnizado', time: '2.0h' },
-];
+const idealTimesRaw = {
+  '0.5 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '3.5h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
+  '0.75 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '3.5h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
+  '1 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '3.5h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
+  '1.5 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '4.0h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
+  '2 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '4.0h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
+  '3 HP': { 'Presupuesto': '0.67h', 'Cortado y Aislado': '2.0h', 'Bobinado': '4.5h', 'Limpieza / Armado / Ensayos': '2.0h', 'Raspado y Armado Bornera': '0.67h', 'Pintura': '0.58h', 'Barnizado': '0.33h' },
+  '4 HP': { 'Presupuesto': '0.67h', 'Cortado y Aislado': '2.0h', 'Bobinado': '4.5h', 'Limpieza / Armado / Ensayos': '2.0h', 'Raspado y Armado Bornera': '0.67h', 'Pintura': '0.58h', 'Barnizado': '0.33h' },
+  '5.5 HP': { 'Presupuesto': '1.00h', 'Cortado y Aislado': '2.0h', 'Bobinado': '4.5h', 'Limpieza / Armado / Ensayos': '2.0h', 'Raspado y Armado Bornera': '0.67h', 'Pintura': '0.67h', 'Barnizado': '0.33h' },
+  '7.5 HP': { 'Presupuesto': '1.00h', 'Cortado y Aislado': '2.0h', 'Bobinado': '5.0h', 'Limpieza / Armado / Ensayos': '2.5h', 'Raspado y Armado Bornera': '0.75h', 'Pintura': '0.67h', 'Barnizado': '0.50h' },
+  '10 HP': { 'Presupuesto': '1.00h', 'Cortado y Aislado': '2.5h', 'Bobinado': '5.0h', 'Limpieza / Armado / Ensayos': '2.5h', 'Raspado y Armado Bornera': '0.75h', 'Pintura': '0.67h', 'Barnizado': '0.50h' },
+  '13.5 HP': { 'Presupuesto': '1.00h', 'Cortado y Aislado': '2.5h', 'Bobinado': '5.5h', 'Limpieza / Armado / Ensayos': '2.5h', 'Raspado y Armado Bornera': '0.75h', 'Pintura': '0.67h', 'Barnizado': '0.50h' },
+  '15 HP': { 'Presupuesto': '1.5h', 'Cortado y Aislado': '3.0h', 'Bobinado': '6.5h', 'Limpieza / Armado / Ensayos': '3.0h', 'Raspado y Armado Bornera': '1.00h', 'Pintura': '1.00h', 'Barnizado': '0.50h' },
+  '20 HP': { 'Presupuesto': '1.5h', 'Cortado y Aislado': '3.0h', 'Bobinado': '6.5h', 'Limpieza / Armado / Ensayos': '3.0h', 'Raspado y Armado Bornera': '1.00h', 'Pintura': '1.00h', 'Barnizado': '0.50h' },
+  '25 HP': { 'Presupuesto': '1.5h', 'Cortado y Aislado': '3.5h', 'Bobinado': '9.0h', 'Limpieza / Armado / Ensayos': '3.5h', 'Raspado y Armado Bornera': '1.00h', 'Pintura': '1.00h', 'Barnizado': '0.67h' },
+  '30 HP': { 'Presupuesto': '1.5h', 'Cortado y Aislado': '3.5h', 'Bobinado': '9.0h', 'Limpieza / Armado / Ensayos': '3.5h', 'Raspado y Armado Bornera': '1.00h', 'Pintura': '1.00h', 'Barnizado': '0.67h' },
+  '40 HP': { 'Presupuesto': '2.5h', 'Cortado y Aislado': '4.5h', 'Bobinado': '10.0h', 'Limpieza / Armado / Ensayos': '4.5h', 'Raspado y Armado Bornera': '1.50h', 'Pintura': '1.50h', 'Barnizado': '0.67h' },
+  '50 HP': { 'Presupuesto': '2.5h', 'Cortado y Aislado': '7.0h', 'Bobinado': '12.0h', 'Limpieza / Armado / Ensayos': '4.5h', 'Raspado y Armado Bornera': '1.50h', 'Pintura': '1.50h', 'Barnizado': '0.83h' },
+  '60 HP': { 'Presupuesto': '2.5h', 'Cortado y Aislado': '7.0h', 'Bobinado': '12.0h', 'Limpieza / Armado / Ensayos': '5.0h', 'Raspado y Armado Bornera': '1.50h', 'Pintura': '1.50h', 'Barnizado': '0.83h' },
+  '75 HP': { 'Presupuesto': '3.5h', 'Cortado y Aislado': '8.0h', 'Bobinado': '15.0h', 'Limpieza / Armado / Ensayos': '6.0h', 'Raspado y Armado Bornera': '2.50h', 'Pintura': '2.00h', 'Barnizado': '1.5h' },
+  '100 HP': { 'Presupuesto': '3.5h', 'Cortado y Aislado': '10.0h', 'Bobinado': '18.0h', 'Limpieza / Armado / Ensayos': '8.0h', 'Raspado y Armado Bornera': '2.50h', 'Pintura': '2.00h', 'Barnizado': '1.5h' },
+  '125 HP': { 'Presupuesto': '3.5h', 'Cortado y Aislado': '10.0h', 'Bobinado': '18.0h', 'Limpieza / Armado / Ensayos': '8.0h', 'Raspado y Armado Bornera': '2.50h', 'Pintura': '2.00h', 'Barnizado': '1.5h' },
+};
+
+const idealTimesData = Object.entries(idealTimesRaw).flatMap(([hp, tasks]) => 
+    Object.entries(tasks).map(([task, time]) => ({
+        hp,
+        task,
+        time
+    }))
+);
+
+
+// Calculate average real times
+const idealTimesWithAverages = idealTimesData.map(idealTime => {
+    const matchingTasks = completedTasks.filter(
+        completed => completed.hp === idealTime.hp && completed.taskName === idealTime.task
+    );
+    
+    if (matchingTasks.length === 0) {
+        return { ...idealTime, averageTime: null };
+    }
+
+    const totalRealTime = matchingTasks.reduce((acc, task) => acc + task.realTime, 0);
+    const averageTime = totalRealTime / matchingTasks.length;
+
+    return { ...idealTime, averageTime: averageTime.toFixed(2) };
+});
+
 
 // --- END: MOCK DATA ---
 
@@ -135,6 +190,18 @@ const getStatusColor = (status: string) => {
         default: return "bg-gray-400";
     }
 };
+
+const getPerformanceFromTimes = (idealTimeStr: string, actualTime: number | null) => {
+    if (actualTime === null) return 'N/A';
+    const idealTime = parseFloat(idealTimeStr);
+    if (isNaN(idealTime)) return 'N/A';
+    
+    const ratio = actualTime / idealTime;
+    if (ratio < 0.90) return 'Eficiente';
+    if (ratio <= 1.10) return 'Normal';
+    return 'Lento';
+}
+
 
 export default function AdminDashboardPage() {
     const [filter, setFilter] = useState('general');
@@ -265,7 +332,7 @@ export default function AdminDashboardPage() {
              <Card>
                 <CardHeader>
                     <CardTitle>Gestión de Tiempos Ideales</CardTitle>
-                    <CardDescription>Modificar los tiempos de trabajo sugeridos para las tareas.</CardDescription>
+                    <CardDescription>Modificar los tiempos de trabajo sugeridos y comparar con promedios reales.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -274,20 +341,34 @@ export default function AdminDashboardPage() {
                                 <TableHead>Potencia (HP)</TableHead>
                                 <TableHead>Tarea</TableHead>
                                 <TableHead>Tiempo Sugerido</TableHead>
+                                <TableHead>Promedio Real</TableHead>
                                 <TableHead className="text-right">Acción</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                           {idealTimesData.map((item, index) => (
-                               <TableRow key={index}>
+                           {idealTimesWithAverages.map((item, index) => {
+                               const avgPerformance = getPerformanceFromTimes(item.time, item.averageTime ? parseFloat(item.averageTime) : null);
+                               return (
+                                <TableRow key={index}>
                                    <TableCell>{item.hp}</TableCell>
                                    <TableCell>{item.task}</TableCell>
                                    <TableCell><Input className="max-w-[100px]" defaultValue={item.time} /></TableCell>
+                                   <TableCell>
+                                        {item.averageTime ? (
+                                             <div className="flex items-center gap-2">
+                                                <span>{item.averageTime}h</span>
+                                                <Badge variant="default" className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
+                                             </div>
+                                        ) : (
+                                            <span className="text-muted-foreground">N/A</span>
+                                        )}
+                                   </TableCell>
                                    <TableCell className="text-right">
                                        <Button variant="ghost" size="sm"><Edit className="h-4 w-4 mr-2" />Guardar</Button>
                                    </TableCell>
                                </TableRow>
-                           ))}
+                           );
+                        })}
                         </TableBody>
                     </Table>
                      <Button className="mt-4">Agregar Nuevo Tiempo</Button>
