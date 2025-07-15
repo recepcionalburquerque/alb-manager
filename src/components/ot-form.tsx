@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useFormState, useFormStatus } from 'react-dom';
@@ -12,19 +13,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-
-const availableTasks = [
-    { id: 'presupuesto', label: 'Presupuesto' },
-    { id: 'cortado_aislado', label: 'Cortado y Aislado' },
-    { id: 'bobinado', label: 'Bobinado' },
-    { id: 'barnizado', label: 'Barnizado' },
-    { id: 'armado', label: 'Armado' },
-    { id: 'pintura', label: 'Pintura' },
-];
-
-const historicalDataExample = `1. Motor, Bobinado, 50HP, 1500RPM, 16 horas.
-2. Motor, Bobinado, 60HP, 1500RPM, 18 horas.
-3. Bomba, Armado, 20HP, 3000RPM, 4 horas.`;
+import { availableTasks, hpOptions, rpmOptions, tensionOptions, historicalDataExample } from '@/lib/constants';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
@@ -105,11 +94,7 @@ export function OtForm({ onSubmit }: OtFormProps) {
                      <Select name="powerHp">
                         <SelectTrigger id="ot-power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="10 HP">10 HP</SelectItem>
-                            <SelectItem value="20 HP">20 HP</SelectItem>
-                            <SelectItem value="50 HP">50 HP</SelectItem>
-                            <SelectItem value="75 HP">75 HP</SelectItem>
-                            <SelectItem value="100 HP">100 HP</SelectItem>
+                            {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
                         </SelectContent>
                     </Select>
                 </div>
@@ -118,15 +103,18 @@ export function OtForm({ onSubmit }: OtFormProps) {
                     <Select name="rpm">
                         <SelectTrigger id="ot-rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="750">750 RPM</SelectItem>
-                            <SelectItem value="1500">1500 RPM</SelectItem>
-                            <SelectItem value="3000">3000 RPM</SelectItem>
+                            {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm} RPM</SelectItem>)}
                         </SelectContent>
                     </Select>
                 </div>
                  <div className="grid gap-2 md:col-span-2">
                     <Label htmlFor="ot-voltage">Tensión</Label>
-                    <Input name="ot-voltage" id="ot-voltage" placeholder="Ej: 380V" />
+                     <Select name="ot-voltage">
+                        <SelectTrigger id="ot-voltage"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
+                        <SelectContent>
+                            {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
                 </div>
             </div>
             
