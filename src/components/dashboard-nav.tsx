@@ -3,13 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { LayoutDashboard, ListTodo, ClipboardCheck, Wrench, User } from 'lucide-react';
+import { LayoutDashboard, ClipboardCheck } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, SidebarFooter, SidebarGroup, SidebarGroupLabel } from './ui/sidebar';
+import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
 
 const navItems = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: ListTodo },
+  { href: '/dashboard', label: 'Mi Panel', icon: LayoutDashboard },
   { href: '/dashboard/tasks', label: 'Mis Tareas', icon: ClipboardCheck },
 ];
 
@@ -28,7 +27,7 @@ export function DashboardNav() {
       <SidebarMenu className="flex-1 p-2">
         {navItems.map((item) => (
           <SidebarMenuItem key={item.href}>
-            <Link href={item.href} passHref>
+            <Link href={item.href}>
               <SidebarMenuButton
                 isActive={pathname === item.href}
                 className={cn(
