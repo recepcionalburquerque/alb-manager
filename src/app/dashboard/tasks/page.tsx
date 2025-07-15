@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -31,27 +32,27 @@ const availableTasks = [
 ];
 
 const suggestedTimes: Record<string, Record<string, string>> = {
-  '0,5 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '2.5 - 3.5h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.33 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
-  '0,75 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '2.5 - 3.5h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.33 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
-  '1 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '2.5 - 3.5h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.42 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
-  '1,5 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '3.0 - 4.0h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.42 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
-  '2 HP': { 'cortado_aislado': '1.0 - 1.5h', 'bobinado': '3.0 - 4.0h', 'limpieza_armado_ensayos': '1.0 - 1.5h', 'raspado_armado_bornera': '0.42 - 0.58h', 'pintura': '0.33 - 0.50h', 'barnizado': '0.25 - 0.25h' },
-  '3 HP': { 'cortado_aislado': '1.5 - 2.0h', 'bobinado': '3.5 - 4.5h', 'limpieza_armado_ensayos': '1.5 - 2.0h', 'raspado_armado_bornera': '0.50 - 0.67h', 'pintura': '0.50 - 0.67h', 'barnizado': '0.33 - 0.33h' },
-  '4 HP': { 'cortado_aislado': '1.5 - 2.0h', 'bobinado': '3.5 - 4.5h', 'limpieza_armado_ensayos': '1.5 - 2.0h', 'raspado_armado_bornera': '0.50 - 0.67h', 'pintura': '0.50 - 0.67h', 'barnizado': '0.33 - 0.33h' },
-  '5,5 HP': { 'cortado_aislado': '1.5 - 2.0h', 'bobinado': '4.0 - 5.0h', 'limpieza_armado_ensayos': '1.5 - 2.0h', 'raspado_armado_bornera': '0.50 - 0.67h', 'pintura': '0.50 - 0.67h', 'barnizado': '0.33 - 0.50h' },
-  '7,5 HP': { 'cortado_aislado': '1.5 - 2.0h', 'bobinado': '4.0 - 5.0h', 'limpieza_armado_ensayos': '2.0 - 2.5h', 'raspado_armado_bornera': '0.50 - 0.67h', 'pintura': '0.50 - 0.67h', 'barnizado': '0.33 - 0.50h' },
-  '10 HP': { 'cortado_aislado': '1.5 - 2.5h', 'bobinado': '4.5 - 6.0h', 'limpieza_armado_ensayos': '2.0 - 2.5h', 'raspado_armado_bornera': '0.58 - 0.83h', 'pintura': '0.67 - 1.0h', 'barnizado': '0.50 - 0.67h' },
-  '13,5 HP': { 'cortado_aislado': '1.5 - 2.5h', 'bobinado': '4.5 - 6.0h', 'limpieza_armado_ensayos': '2.0 - 2.5h', 'raspado_armado_bornera': '0.58 - 0.83h', 'pintura': '0.67 - 1.0h', 'barnizado': '0.50 - 0.67h' },
-  '15 HP': { 'cortado_aislado': '2.0 - 3.0h', 'bobinado': '5.0 - 6.5h', 'limpieza_armado_ensayos': '2.5 - 3.0h', 'raspado_armado_bornera': '0.67 - 1.0h', 'pintura': '1.0 - 1.5h', 'barnizado': '0.67 - 0.83h' },
-  '20 HP': { 'cortado_aislado': '2.0 - 3.0h', 'bobinado': '5.0 - 6.5h', 'limpieza_armado_ensayos': '2.5 - 3.0h', 'raspado_armado_bornera': '0.67 - 1.0h', 'pintura': '1.0 - 1.5h', 'barnizado': '0.67 - 0.83h' },
-  '25 HP': { 'cortado_aislado': '2.5 - 3.5h', 'bobinado': '6.0 - 8.0h', 'limpieza_armado_ensayos': '3.0 - 3.5h', 'raspado_armado_bornera': '0.75 - 1.0h', 'pintura': '1.0 - 1.5h', 'barnizado': '0.67 - 1.0h' },
-  '30 HP': { 'cortado_aislado': '2.5 - 3.5h', 'bobinado': '6.0 - 8.0h', 'limpieza_armado_ensayos': '3.0 - 3.5h', 'raspado_armado_bornera': '0.75 - 1.0h', 'pintura': '1.0 - 1.5h', 'barnizado': '0.67 - 1.0h' },
-  '40 HP': { 'cortado_aislado': '3.5 - 4.5h', 'bobinado': '7.0 - 9.0h', 'limpieza_armado_ensayos': '3.5 - 4.5h', 'raspado_armado_bornera': '1.0 - 1.5h', 'pintura': '1.5 - 2.0h', 'barnizado': '0.83 - 1.5h' },
-  '50 HP': { 'cortado_aislado': '5.0 - 7.0h', 'bobinado': '10.0 - 13.0h', 'limpieza_armado_ensayos': '5.0 - 6.0h', 'raspado_armado_bornera': '1.5 - 2.0h', 'pintura': '2.0 - 2.5h', 'barnizado': '1.0 - 1.5h' },
-  '60 HP': { 'cortado_aislado': '5.0 - 7.0h', 'bobinado': '10.0 - 13.0h', 'limpieza_armado_ensayos': '6.0 - 8.0h', 'raspado_armado_bornera': '1.5 - 2.0h', 'pintura': '2.0 - 2.5h', 'barnizado': '1.0 - 1.5h' },
-  '75 HP': { 'cortado_aislado': '6.0 - 8.0h', 'bobinado': '12.0 - 15.0h', 'limpieza_armado_ensayos': '6.0 - 8.0h', 'raspado_armado_bornera': '1.5 - 2.5h', 'pintura': '2.0 - 2.5h', 'barnizado': '1.0 - 2.0h' },
-  '100 HP': { 'cortado_aislado': '6.0 - 10.0h', 'bobinado': '14.0 - 18.0h', 'limpieza_armado_ensayos': '6.0 - 8.0h', 'raspado_armado_bornera': '1.5 - 2.5h', 'pintura': '2.0 - 3.0h', 'barnizado': '1.5 - 2.0h' },
-  '125 HP': { 'cortado_aislado': '6.0 - 10.0h', 'bobinado': '14.0 - 18.0h', 'limpieza_armado_ensayos': '6.0 - 8.0h', 'raspado_armado_bornera': '1.5 - 2.5h', 'pintura': '2.0 - 3.0h', 'barnizado': '1.5 - 2.0h' },
+  '0,5 HP': { 'cortado_aislado': '1.5h', 'bobinado': '3.5h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '0,75 HP': { 'cortado_aislado': '1.5h', 'bobinado': '3.5h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '1 HP': { 'cortado_aislado': '1.5h', 'bobinado': '3.5h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '1,5 HP': { 'cortado_aislado': '1.5h', 'bobinado': '4.0h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '2 HP': { 'cortado_aislado': '1.5h', 'bobinado': '4.0h', 'limpieza_armado_ensayos': '1.5h', 'raspado_armado_bornera': '0.58h', 'pintura': '0.50h', 'barnizado': '0.25h' },
+  '3 HP': { 'cortado_aislado': '2.0h', 'bobinado': '4.5h', 'limpieza_armado_ensayos': '2.0h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.67h', 'barnizado': '0.33h' },
+  '4 HP': { 'cortado_aislado': '2.0h', 'bobinado': '4.5h', 'limpieza_armado_ensayos': '2.0h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.67h', 'barnizado': '0.33h' },
+  '5,5 HP': { 'cortado_aislado': '2.0h', 'bobinado': '5.0h', 'limpieza_armado_ensayos': '2.0h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.67h', 'barnizado': '0.50h' },
+  '7,5 HP': { 'cortado_aislado': '2.0h', 'bobinado': '5.0h', 'limpieza_armado_ensayos': '2.5h', 'raspado_armado_bornera': '0.67h', 'pintura': '0.67h', 'barnizado': '0.50h' },
+  '10 HP': { 'cortado_aislado': '2.5h', 'bobinado': '6.0h', 'limpieza_armado_ensayos': '2.5h', 'raspado_armado_bornera': '0.83h', 'pintura': '1.0h', 'barnizado': '0.67h' },
+  '13,5 HP': { 'cortado_aislado': '2.5h', 'bobinado': '6.0h', 'limpieza_armado_ensayos': '2.5h', 'raspado_armado_bornera': '0.83h', 'pintura': '1.0h', 'barnizado': '0.67h' },
+  '15 HP': { 'cortado_aislado': '3.0h', 'bobinado': '6.5h', 'limpieza_armado_ensayos': '3.0h', 'raspado_armado_bornera': '1.0h', 'pintura': '1.5h', 'barnizado': '0.83h' },
+  '20 HP': { 'cortado_aislado': '3.0h', 'bobinado': '6.5h', 'limpieza_armado_ensayos': '3.0h', 'raspado_armado_bornera': '1.0h', 'pintura': '1.5h', 'barnizado': '0.83h' },
+  '25 HP': { 'cortado_aislado': '3.5h', 'bobinado': '8.0h', 'limpieza_armado_ensayos': '3.5h', 'raspado_armado_bornera': '1.0h', 'pintura': '1.5h', 'barnizado': '1.0h' },
+  '30 HP': { 'cortado_aislado': '3.5h', 'bobinado': '8.0h', 'limpieza_armado_ensayos': '3.5h', 'raspado_armado_bornera': '1.0h', 'pintura': '1.5h', 'barnizado': '1.0h' },
+  '40 HP': { 'cortado_aislado': '4.5h', 'bobinado': '9.0h', 'limpieza_armado_ensayos': '4.5h', 'raspado_armado_bornera': '1.5h', 'pintura': '2.0h', 'barnizado': '1.5h' },
+  '50 HP': { 'cortado_aislado': '7.0h', 'bobinado': '13.0h', 'limpieza_armado_ensayos': '6.0h', 'raspado_armado_bornera': '2.0h', 'pintura': '2.5h', 'barnizado': '1.5h' },
+  '60 HP': { 'cortado_aislado': '7.0h', 'bobinado': '13.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.0h', 'pintura': '2.5h', 'barnizado': '1.5h' },
+  '75 HP': { 'cortado_aislado': '8.0h', 'bobinado': '15.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.5h', 'pintura': '2.5h', 'barnizado': '2.0h' },
+  '100 HP': { 'cortado_aislado': '10.0h', 'bobinado': '18.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.5h', 'pintura': '3.0h', 'barnizado': '2.0h' },
+  '125 HP': { 'cortado_aislado': '10.0h', 'bobinado': '18.0h', 'limpieza_armado_ensayos': '8.0h', 'raspado_armado_bornera': '2.5h', 'pintura': '3.0h', 'barnizado': '2.0h' },
 };
 
 interface OTDetails {
@@ -73,26 +74,20 @@ export default function TasksPage() {
 
   const suggestedTime = useMemo(() => {
     if (formData.power && formData.task) {
-      return suggestedTimes[formData.power]?.[formData.task] || 'N/A';
+      const time = suggestedTimes[formData.power]?.[formData.task] || 'N/A';
+      return time;
     }
     return 'N/A';
   }, [formData.power, formData.task]);
 
+
   const handleStartTask = (e: React.FormEvent) => {
     e.preventDefault();
-    const formEl = new FormData(e.target as HTMLFormElement);
-    const data: OTDetails = {
-      otNumber: formEl.get('ot-number') as string,
-      power: formEl.get('power') as string,
-      rpm: formEl.get('rpm') as string,
-      tension: formEl.get('tension') as string,
-      task: formEl.get('task') as string,
-    };
-    
-    if (data.otNumber && data.power && data.rpm && data.tension && data.task) {
-        // Capture the suggestedTime at the moment of starting the task
-        const timeToSet = suggestedTimes[data.power]?.[data.task] || 'N/A';
-        setCurrentTaskInfo({ details: data, suggestedTime: timeToSet });
+    if (formData.otNumber && formData.power && formData.rpm && formData.tension && formData.task) {
+      setCurrentTaskInfo({ 
+        details: formData as OTDetails, 
+        suggestedTime: suggestedTime 
+      });
     }
   };
 
@@ -124,7 +119,7 @@ export default function TasksPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                   <Label htmlFor="ot-number">Número de OT</Label>
-                  <Input id="ot-number" name="ot-number" placeholder="Ej: OT-12345" required />
+                  <Input id="ot-number" name="ot-number" placeholder="Ej: OT-12345" required onChange={(e) => handleFormChange('otNumber', e.target.value)} />
                 </div>
                  <div className="grid gap-2">
                     <Label htmlFor="task">Tarea a Realizar</Label>
@@ -148,7 +143,7 @@ export default function TasksPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="rpm">RPM</Label>
-                  <Select name="rpm" required>
+                  <Select name="rpm" required onValueChange={(value) => handleFormChange('rpm', value)}>
                     <SelectTrigger id="rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
                     <SelectContent>
                       {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm} RPM</SelectItem>)}
@@ -157,7 +152,7 @@ export default function TasksPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="tension">Tensión</Label>
-                   <Select name="tension" required>
+                   <Select name="tension" required onValueChange={(value) => handleFormChange('tension', value)}>
                     <SelectTrigger id="tension"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
                     <SelectContent>
                       {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
