@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
 
@@ -11,8 +11,16 @@ const navItems = [
   { href: '/dashboard/tasks', label: 'Mis Tareas', icon: ClipboardCheck },
 ];
 
+const adminNavItems = [
+    { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
+    { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
+];
+
 export function DashboardNav() {
   const pathname = usePathname();
+  const isAdminPath = pathname.startsWith('/dashboard/admin');
+
+  const items = isAdminPath ? adminNavItems : navItems;
 
   return (
     <>
@@ -24,11 +32,11 @@ export function DashboardNav() {
       </SidebarHeader>
       
       <SidebarMenu className="flex-1 p-2">
-        {navItems.map((item) => (
+        {items.map((item) => (
           <SidebarMenuItem key={item.href}>
             <Link href={item.href}>
               <SidebarMenuButton
-                isActive={pathname.startsWith(item.href)}
+                isActive={pathname === item.href}
                 className={cn(
                   'w-full justify-start',
                   pathname.startsWith(item.href) ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'hover:bg-sidebar-accent'

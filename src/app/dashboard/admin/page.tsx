@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -8,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users } from 'lucide-react';
+import { Clock, Edit, Users, Building, Briefcase, User } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 
 
@@ -72,7 +73,7 @@ const generateUserTasks = () => {
                 expectedTime,
                 realTime,
                 performance,
-                sector: task.label.includes('Bobinado') || task.label.includes('Cortado') ? 'Bobinado' : (task.label.includes('Armado') ? 'Mecánica' : 'General'),
+                sector: task.label.includes('Bobinado') || task.label.includes('Cortado') ? 'Bobinado' : (task.label.includes('Armado') ? 'Mecánica' : 'Pintura'),
                 status: 'Finalizada',
                 date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toLocaleDateString('es-AR')
             });
@@ -88,6 +89,9 @@ const liveTasks = [
     { userId: 'user01', otNumber: 'OT-003', taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:03', sector: 'Bobinado' },
     { userId: 'user04', otNumber: 'OT-005', taskName: 'Limpieza / Armado / Ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:15', sector: 'Mecánica' },
     { userId: 'user07', otNumber: 'OT-002', taskName: 'Pintura', status: 'Pausada', performance: 'Lento', startTime: '09:01', sector: 'Pintura' },
+    { userId: 'user02', otNumber: 'OT-003', taskName: 'Barnizado', status: 'En curso', performance: 'Eficiente', startTime: '09:30', sector: 'Pintura' },
+    { userId: 'user05', otNumber: 'OT-008', taskName: 'Cortado y Aislado', status: 'En curso', performance: 'Normal', startTime: '08:45', sector: 'Bobinado' },
+
 ];
 
 const workOrders = ots.slice(0, 10).map(otId => {
@@ -152,8 +156,6 @@ const idealTimesData = Object.entries(idealTimesRaw).flatMap(([hp, tasks]) =>
     }))
 );
 
-
-// Calculate average real times
 const idealTimesWithAverages = idealTimesData.map(idealTime => {
     const matchingTasks = completedTasks.filter(
         completed => completed.hp === idealTime.hp && completed.taskName === idealTime.task
@@ -169,9 +171,7 @@ const idealTimesWithAverages = idealTimesData.map(idealTime => {
     return { ...idealTime, averageTime: averageTime.toFixed(2) };
 });
 
-
 // --- END: MOCK DATA ---
-
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -202,9 +202,106 @@ const getPerformanceFromTimes = (idealTimeStr: string, actualTime: number | null
     return 'Lento';
 }
 
+type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
+
+
+const LiveTaskCard = ({ task }: { task: typeof liveTasks[0] }) => {
+    const user = users.find(u => u.id === task.userId);
+    return (
+        <Card key={task.userId} className="flex flex-col justify-between">
+            <CardHeader className="flex flex-row items-center gap-4 pb-2">
+                <Avatar>
+                    <AvatarImage src={`https://i.pravatar.cc/40?u=${user?.id}`} data-ai-hint="user avatar" />
+                    <AvatarFallback>{user?.name.substring(0, 2)}</AvatarFallback>
+                </Avatar>
+                <div>
+                    <p className="font-semibold">{user?.name}</p>
+                    <p className="text-xs text-muted-foreground">{task.otNumber} - {task.sector}</p>
+                </div>
+            </CardHeader>
+            <CardContent className="space-y-2">
+                    <p className="font-medium">{task.taskName}</p>
+                    <div className="flex items-center justify-between text-sm">
+                        <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
+                        <Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge>
+                    </div>
+            </CardContent>
+        </Card>
+    )
+}
 
 export default function AdminDashboardPage() {
-    const [filter, setFilter] = useState('general');
+    const [filter, setFilter] = useState<LiveViewFilter>('general');
+
+    const renderLiveView = () => {
+        switch (filter) {
+            case 'sector':
+                const tasksBySector: Record<string, typeof liveTasks> = liveTasks.reduce((acc, task) => {
+                    (acc[task.sector] = acc[task.sector] || []).push(task);
+                    return acc;
+                }, {});
+                return (
+                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {Object.entries(tasksBySector).map(([sector, tasks]) => (
+                            <div key={sector}>
+                                <h3 className="text-lg font-semibold mb-3">{sector}</h3>
+                                <div className="space-y-4">
+                                    {tasks.map(task => <LiveTaskCard key={task.userId} task={task} />)}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                );
+            case 'ot':
+                const tasksByOt: Record<string, typeof liveTasks> = liveTasks.reduce((acc, task) => {
+                    (acc[task.otNumber] = acc[task.otNumber] || []).push(task);
+                    return acc;
+                }, {});
+                return (
+                     <div className="space-y-6">
+                        {Object.entries(tasksByOt).map(([ot, tasks]) => (
+                            <div key={ot}>
+                                <h3 className="text-lg font-semibold mb-3 font-mono">{ot}</h3>
+                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                    {tasks.map(task => <LiveTaskCard key={task.userId} task={task} />)}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                );
+            case 'usuario':
+                 const tasksByUser: Record<string, typeof liveTasks> = liveTasks.reduce((acc, task) => {
+                    (acc[task.userName] = acc[task.userName] || []).push(task);
+                    return acc;
+                }, {});
+                 return (
+                     <div className="space-y-6">
+                        {Object.entries(tasksByUser).map(([userName, tasks]) => (
+                            <div key={userName}>
+                                <h3 className="text-lg font-semibold mb-3">{userName}</h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                    {tasks.map(task => <LiveTaskCard key={task.userId} task={task} />)}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                );
+            case 'general':
+            default:
+                return (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        {liveTasks.map(task => <LiveTaskCard key={task.userId} task={task} />)}
+                        <Card className="border-dashed flex items-center justify-center">
+                            <div className="text-center text-muted-foreground">
+                                <Users className="mx-auto h-8 w-8 mb-2" />
+                                <p>{users.length - 1 - liveTasks.length} operarios inactivos o en tareas no registradas.</p>
+                            </div>
+                        </Card>
+                    </div>
+                );
+        }
+    };
+
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -223,51 +320,21 @@ export default function AdminDashboardPage() {
                             <CardTitle>Plano en Vivo de la Empresa</CardTitle>
                             <CardDescription>Estado actual de los operarios y tareas en curso.</CardDescription>
                         </div>
-                        <Select onValueChange={setFilter} defaultValue="general">
+                        <Select onValueChange={(value) => setFilter(value as LiveViewFilter)} defaultValue="general">
                             <SelectTrigger className="w-full md:w-[200px]">
                                 <SelectValue placeholder="Filtrar vista..." />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="general">Vista General</SelectItem>
-                                <SelectItem value="sector">Por Sector</SelectItem>
-                                <SelectItem value="ot">Por OT</SelectItem>
-                                <SelectItem value="usuario">Por Usuario</SelectItem>
+                                <SelectItem value="general"><Building className="inline h-4 w-4 mr-2"/>Vista General</SelectItem>
+                                <SelectItem value="sector"><Briefcase className="inline h-4 w-4 mr-2"/>Por Sector</SelectItem>
+                                <SelectItem value="ot"><Briefcase className="inline h-4 w-4 mr-2"/>Por OT</SelectItem>
+                                <SelectItem value="usuario"><User className="inline h-4 w-4 mr-2"/>Por Usuario</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {liveTasks.map(task => {
-                            const user = users.find(u => u.id === task.userId);
-                            return (
-                            <Card key={task.userId} className="flex flex-col justify-between">
-                                <CardHeader className="flex flex-row items-center gap-4 pb-2">
-                                    <Avatar>
-                                        <AvatarImage src={`https://i.pravatar.cc/40?u=${user?.id}`} data-ai-hint="user avatar" />
-                                        <AvatarFallback>{user?.name.substring(0, 2)}</AvatarFallback>
-                                    </Avatar>
-                                    <div>
-                                        <p className="font-semibold">{user?.name}</p>
-                                        <p className="text-xs text-muted-foreground">{task.otNumber} - {task.sector}</p>
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="space-y-2">
-                                     <p className="font-medium">{task.taskName}</p>
-                                     <div className="flex items-center justify-between text-sm">
-                                         <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
-                                         <Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge>
-                                     </div>
-                                </CardContent>
-                            </Card>
-                        )})}
-                         <Card className="border-dashed flex items-center justify-center">
-                            <div className="text-center text-muted-foreground">
-                                <Users className="mx-auto h-8 w-8 mb-2" />
-                                <p>{users.length - 1 - liveTasks.length} operarios inactivos o en tareas no registradas.</p>
-                            </div>
-                        </Card>
-                    </div>
+                    {renderLiveView()}
                 </CardContent>
             </Card>
             
