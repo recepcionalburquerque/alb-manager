@@ -9,9 +9,12 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, Building, Briefcase, User } from 'lucide-react';
+import { Clock, Edit, Users, Building, Briefcase, User, FileUp } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
+import { availableTasks, hpOptions } from '@/lib/constants';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { IdealTimeImporter } from '@/components/ideal-time-importer';
 
 
 // --- START: MOCK DATA ---
@@ -25,22 +28,7 @@ const users = [
     })),
 ];
 
-const tasks = [
-    { id: 'presupuesto', label: 'Presupuesto' },
-    { id: 'cortado_aislado', label: 'Cortado y Aislado' },
-    { id: 'bobinado', label: 'Bobinado' },
-    { id: 'limpieza_armado_ensayos', label: 'Limpieza / Armado / Ensayos'},
-    { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera'},
-    { id: 'pintura', label: 'Pintura' },
-    { id: 'barnizado', label: 'Barnizado' }
-];
-
 const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
-const hpOptions = [
-    '0.5 HP', '0.75 HP', '1 HP', '1.5 HP', '2 HP', '3 HP', '4 HP', '5.5 HP', 
-    '7.5 HP', '10 HP', '13.5 HP', '15 HP', '20 HP', '25 HP', '30 HP', '40 HP', 
-    '50 HP', '60 HP', '75 HP', '100 HP', '125 HP'
-];
 
 
 // Function to generate random tasks for users
@@ -48,7 +36,7 @@ const generateUserTasks = () => {
     let allTasks: any[] = [];
     users.slice(1).forEach(user => { // All users except admin
         for (let i = 0; i < 20; i++) { // Increased to 20 tasks per user for a month's data
-            const task = tasks[Math.floor(Math.random() * tasks.length)];
+            const task = availableTasks[Math.floor(Math.random() * availableTasks.length)];
             const otNumber = ots[Math.floor(Math.random() * ots.length)];
             const hp = hpOptions[Math.floor(Math.random() * hpOptions.length)];
             const expectedTime = Math.random() * 8 + 1; // 1 to 9 hours (decimal)
@@ -88,12 +76,12 @@ const completedTasks = generateUserTasks();
 // Simulate some live tasks for the "Plano en vivo"
 const liveTasks = [
     { userId: 'user01', otNumber: 'OT-003', taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:03', sector: 'Bobinado' },
-    { userId: 'user04', otNumber: 'OT-005', taskName: 'Limpieza / Armado / Ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:15', sector: 'Mecánica' },
+    { userId: 'user04', otNumber: 'OT-005', taskName: 'Armado / ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:15', sector: 'Mecánica' },
     { userId: 'user07', otNumber: 'OT-002', taskName: 'Pintura', status: 'Pausada', performance: 'Lento', startTime: '09:01', sector: 'Pintura' },
     { userId: 'user02', otNumber: 'OT-003', taskName: 'Barnizado', status: 'En curso', performance: 'Eficiente', startTime: '09:30', sector: 'Pintura' },
     { userId: 'user05', otNumber: 'OT-008', taskName: 'Cortado y Aislado', status: 'En curso', performance: 'Normal', startTime: '08:45', sector: 'Bobinado' },
     { userId: 'user11', otNumber: 'OT-015', taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:12', sector: 'Bobinado' },
-    { userId: 'user14', otNumber: 'OT-021', taskName: 'Limpieza / Armado / Ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:30', sector: 'Mecánica' },
+    { userId: 'user14', otNumber: 'OT-021', taskName: 'Armado / ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:30', sector: 'Mecánica' },
     { userId: 'user09', otNumber: 'OT-018', taskName: 'Pintura', status: 'En curso', performance: 'Lento', startTime: '09:05', sector: 'Pintura' },
 
 ];
@@ -128,37 +116,41 @@ const workOrders = ots.map(otId => {
 }).filter(ot => ot !== null);
 
 
-const idealTimesRaw = {
-  '0.5 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '3.5h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
-  '0.75 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '3.5h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
-  '1 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '3.5h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
-  '1.5 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '4.0h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
-  '2 HP': { 'Presupuesto': '0.50h', 'Cortado y Aislado': '1.5h', 'Bobinado': '4.0h', 'Limpieza / Armado / Ensayos': '1.5h', 'Raspado y Armado Bornera': '0.58h', 'Pintura': '0.50h', 'Barnizado': '0.25h' },
-  '3 HP': { 'Presupuesto': '0.67h', 'Cortado y Aislado': '2.0h', 'Bobinado': '4.5h', 'Limpieza / Armado / Ensayos': '2.0h', 'Raspado y Armado Bornera': '0.67h', 'Pintura': '0.58h', 'Barnizado': '0.33h' },
-  '4 HP': { 'Presupuesto': '0.67h', 'Cortado y Aislado': '2.0h', 'Bobinado': '4.5h', 'Limpieza / Armado / Ensayos': '2.0h', 'Raspado y Armado Bornera': '0.67h', 'Pintura': '0.58h', 'Barnizado': '0.33h' },
-  '5.5 HP': { 'Presupuesto': '1.00h', 'Cortado y Aislado': '2.0h', 'Bobinado': '4.5h', 'Limpieza / Armado / Ensayos': '2.0h', 'Raspado y Armado Bornera': '0.67h', 'Pintura': '0.67h', 'Barnizado': '0.33h' },
-  '7.5 HP': { 'Presupuesto': '1.00h', 'Cortado y Aislado': '2.0h', 'Bobinado': '5.0h', 'Limpieza / Armado / Ensayos': '2.5h', 'Raspado y Armado Bornera': '0.75h', 'Pintura': '0.67h', 'Barnizado': '0.50h' },
-  '10 HP': { 'Presupuesto': '1.00h', 'Cortado y Aislado': '2.5h', 'Bobinado': '5.0h', 'Limpieza / Armado / Ensayos': '2.5h', 'Raspado y Armado Bornera': '0.75h', 'Pintura': '0.67h', 'Barnizado': '0.50h' },
-  '13.5 HP': { 'Presupuesto': '1.00h', 'Cortado y Aislado': '2.5h', 'Bobinado': '5.5h', 'Limpieza / Armado / Ensayos': '2.5h', 'Raspado y Armado Bornera': '0.75h', 'Pintura': '0.67h', 'Barnizado': '0.50h' },
-  '15 HP': { 'Presupuesto': '1.5h', 'Cortado y Aislado': '3.0h', 'Bobinado': '6.5h', 'Limpieza / Armado / Ensayos': '3.0h', 'Raspado y Armado Bornera': '1.00h', 'Pintura': '1.00h', 'Barnizado': '0.50h' },
-  '20 HP': { 'Presupuesto': '1.5h', 'Cortado y Aislado': '3.0h', 'Bobinado': '6.5h', 'Limpieza / Armado / Ensayos': '3.0h', 'Raspado y Armado Bornera': '1.00h', 'Pintura': '1.00h', 'Barnizado': '0.50h' },
-  '25 HP': { 'Presupuesto': '1.5h', 'Cortado y Aislado': '3.5h', 'Bobinado': '9.0h', 'Limpieza / Armado / Ensayos': '3.5h', 'Raspado y Armado Bornera': '1.00h', 'Pintura': '1.00h', 'Barnizado': '0.67h' },
-  '30 HP': { 'Presupuesto': '1.5h', 'Cortado y Aislado': '3.5h', 'Bobinado': '9.0h', 'Limpieza / Armado / Ensayos': '3.5h', 'Raspado y Armado Bornera': '1.00h', 'Pintura': '1.00h', 'Barnizado': '0.67h' },
-  '40 HP': { 'Presupuesto': '2.5h', 'Cortado y Aislado': '4.5h', 'Bobinado': '10.0h', 'Limpieza / Armado / Ensayos': '4.5h', 'Raspado y Armado Bornera': '1.50h', 'Pintura': '1.50h', 'Barnizado': '0.67h' },
-  '50 HP': { 'Presupuesto': '2.5h', 'Cortado y Aislado': '7.0h', 'Bobinado': '12.0h', 'Limpieza / Armado / Ensayos': '4.5h', 'Raspado y Armado Bornera': '1.50h', 'Pintura': '1.50h', 'Barnizado': '0.83h' },
-  '60 HP': { 'Presupuesto': '2.5h', 'Cortado y Aislado': '7.0h', 'Bobinado': '12.0h', 'Limpieza / Armado / Ensayos': '5.0h', 'Raspado y Armado Bornera': '1.50h', 'Pintura': '1.50h', 'Barnizado': '0.83h' },
-  '75 HP': { 'Presupuesto': '3.5h', 'Cortado y Aislado': '8.0h', 'Bobinado': '15.0h', 'Limpieza / Armado / Ensayos': '6.0h', 'Raspado y Armado Bornera': '2.50h', 'Pintura': '2.00h', 'Barnizado': '1.5h' },
-  '100 HP': { 'Presupuesto': '3.5h', 'Cortado y Aislado': '10.0h', 'Bobinado': '18.0h', 'Limpieza / Armado / Ensayos': '8.0h', 'Raspado y Armado Bornera': '2.50h', 'Pintura': '2.00h', 'Barnizado': '1.5h' },
-  '125 HP': { 'Presupuesto': '3.5h', 'Cortado y Aislado': '10.0h', 'Bobinado': '18.0h', 'Limpieza / Armado / Ensayos': '8.0h', 'Raspado y Armado Bornera': '2.50h', 'Pintura': '2.00h', 'Barnizado': '1.5h' },
+const idealTimesRaw: Record<string, Record<string, number>> = {
+  '0.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
+  '0.75 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
+  '1 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
+  '1.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 4.0, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
+  '2 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 4.0, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
+  '3 HP': { 'Desarmado y presupuesto': 0.67, 'Cortado y Aislado': 2.0, 'Bobinado': 4.5, 'Armado / ensayos': 2.0, 'Raspado y Armado Bornera': 0.67, 'Pintura': 0.58, 'Barnizado': 0.33 },
+  '4 HP': { 'Desarmado y presupuesto': 0.67, 'Cortado y Aislado': 2.0, 'Bobinado': 4.5, 'Armado / ensayos': 2.0, 'Raspado y Armado Bornera': 0.67, 'Pintura': 0.58, 'Barnizado': 0.33 },
+  '5.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.0, 'Bobinado': 4.5, 'Armado / ensayos': 2.0, 'Raspado y Armado Bornera': 0.67, 'Pintura': 0.67, 'Barnizado': 0.33 },
+  '7.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.0, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
+  '10 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.5, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
+  '13.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.5, 'Bobinado': 5.5, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
+  '15 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.0, 'Bobinado': 6.5, 'Armado / ensayos': 3.0, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.5 },
+  '20 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.0, 'Bobinado': 6.5, 'Armado / ensayos': 3.0, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.5 },
+  '25 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.5, 'Bobinado': 9.0, 'Armado / ensayos': 3.5, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.67 },
+  '30 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.5, 'Bobinado': 9.0, 'Armado / ensayos': 3.5, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.67 },
+  '40 HP': { 'Desarmado y presupuesto': 2.5, 'Cortado y Aislado': 4.5, 'Bobinado': 10.0, 'Armado / ensayos': 4.5, 'Raspado y Armado Bornera': 1.5, 'Pintura': 1.5, 'Barnizado': 0.67 },
+  '50 HP': { 'Desarmado y presupuesto': 2.5, 'Cortado y Aislado': 7.0, 'Bobinado': 12.0, 'Armado / ensayos': 4.5, 'Raspado y Armado Bornera': 1.5, 'Pintura': 1.5, 'Barnizado': 0.83 },
+  '60 HP': { 'Desarmado y presupuesto': 2.5, 'Cortado y Aislado': 7.0, 'Bobinado': 12.0, 'Armado / ensayos': 5.0, 'Raspado y Armado Bornera': 1.5, 'Pintura': 1.5, 'Barnizado': 0.83 },
+  '75 HP': { 'Desarmado y presupuesto': 3.5, 'Cortado y Aislado': 8.0, 'Bobinado': 15.0, 'Armado / ensayos': 6.0, 'Raspado y Armado Bornera': 2.5, 'Pintura': 2.0, 'Barnizado': 1.5 },
+  '100 HP': { 'Desarmado y presupuesto': 3.5, 'Cortado y Aislado': 10.0, 'Bobinado': 18.0, 'Armado / ensayos': 8.0, 'Raspado y Armado Bornera': 2.5, 'Pintura': 2.0, 'Barnizado': 1.5 },
+  '125 HP': { 'Desarmado y presupuesto': 3.5, 'Cortado y Aislado': 10.0, 'Bobinado': 18.0, 'Armado / ensayos': 8.0, 'Raspado y Armado Bornera': 2.5, 'Pintura': 2.0, 'Barnizado': 1.5 },
 };
 
-const idealTimesData = Object.entries(idealTimesRaw).flatMap(([hp, tasks]) => 
-    Object.entries(tasks).map(([task, time]) => ({
-        hp,
-        task,
-        time
-    }))
+const idealTimesData = hpOptions.flatMap(hp => 
+    availableTasks.map(task => {
+        const time = idealTimesRaw[hp]?.[task.label] ?? null;
+        return {
+            hp,
+            task: task.label,
+            time
+        };
+    })
 );
+
 
 const idealTimesWithAverages = idealTimesData.map(idealTime => {
     const matchingTasks = completedTasks.filter(
@@ -195,10 +187,8 @@ const getStatusColor = (status: string) => {
     }
 };
 
-const getPerformanceFromTimes = (idealTimeStr: string, actualTime: number | null) => {
-    if (actualTime === null) return 'N/A';
-    const idealTime = parseFloat(idealTimeStr.replace('h', ''));
-    if (isNaN(idealTime)) return 'N/A';
+const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | null) => {
+    if (actualTime === null || idealTime === null || idealTime === 0) return 'N/A';
     
     const ratio = actualTime / idealTime;
     if (ratio < 0.90) return 'Eficiente';
@@ -236,6 +226,7 @@ const LiveTaskCard = ({ task }: { task: typeof liveTasks[0] }) => {
 
 export default function AdminDashboardPage() {
     const [filter, setFilter] = useState<LiveViewFilter>('general');
+    const [importDialogOpen, setImportDialogOpen] = useState(false);
 
     const renderLiveView = () => {
         switch (filter) {
@@ -402,9 +393,32 @@ export default function AdminDashboardPage() {
 
             {/* Ideal Times Table */}
              <Card>
-                <CardHeader>
-                    <CardTitle>Gestión de Tiempos Ideales</CardTitle>
-                    <CardDescription>Modificar los tiempos de trabajo sugeridos y comparar con promedios reales.</CardDescription>
+                <CardHeader className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                    <div>
+                        <CardTitle>Gestión de Tiempos Ideales</CardTitle>
+                        <CardDescription>Modificar los tiempos de trabajo sugeridos y comparar con promedios reales.</CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+                            <DialogTrigger asChild>
+                                <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar Tiempos</Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Importar Tiempos Ideales desde Excel</DialogTitle>
+                                    <DialogDescription>
+                                        Suba un archivo .xlsx para cargar o actualizar los tiempos ideales en lote.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <IdealTimeImporter onImport={() => {
+                                    // In a real app, you would re-fetch or update the state.
+                                    // For now, we just close the dialog.
+                                    setImportDialogOpen(false);
+                                }}/>
+                            </DialogContent>
+                        </Dialog>
+                         <Button>Agregar Nuevo Tiempo</Button>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -424,7 +438,7 @@ export default function AdminDashboardPage() {
                                 <TableRow key={index}>
                                    <TableCell>{item.hp}</TableCell>
                                    <TableCell>{item.task}</TableCell>
-                                   <TableCell><Input className="max-w-[100px]" defaultValue={item.time} /></TableCell>
+                                   <TableCell><Input className="max-w-[120px]" defaultValue={formatHoursAndMinutes(item.time)} /></TableCell>
                                    <TableCell>
                                         {item.averageTime !== null ? (
                                              <div className="flex items-center gap-2">
@@ -443,7 +457,6 @@ export default function AdminDashboardPage() {
                         })}
                         </TableBody>
                     </Table>
-                     <Button className="mt-4">Agregar Nuevo Tiempo</Button>
                 </CardContent>
             </Card>
 
