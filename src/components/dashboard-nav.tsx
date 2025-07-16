@@ -71,22 +71,6 @@ export function DashboardNav() {
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
-
-      <SidebarFooter className='p-2'>
-        <SidebarSeparator />
-        <SidebarMenuItem>
-            <Link href="/" legacyBehavior passHref>
-                <SidebarMenuButton
-                    className={cn(
-                    'w-full justify-start',
-                    )}
-                >
-                    <LogOut className="h-5 w-5 mr-3" />
-                    <span>Cerrar Sesión</span>
-                </SidebarMenuButton>
-            </Link>
-        </SidebarMenuItem>
-      </SidebarFooter>
     </>
   );
 }
