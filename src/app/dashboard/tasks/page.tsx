@@ -35,6 +35,7 @@ export interface CurrentTaskInfo {
   suggestedTime: number | null; // in hours
   userId: string;
   startTime: number; // Timestamp of when the task started
+  status: TaskStatus;
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -48,7 +49,7 @@ type Mode = 'selection' | 'manual' | 'qr';
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AUTH_USER_KEY = 'authenticated_user';
-const CURRENT_TASK_KEY = 'current_tasks_map'; // Renamed to reflect it's a map
+const CURRENT_TASK_KEY = 'current_tasks_map'; 
 
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
@@ -59,11 +60,17 @@ export default function TasksPage() {
   const [otSearchQuery, setOtSearchQuery] = useState('');
   const [foundOt, setFoundOt] = useState<OT | null>(null);
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
-  const [lunchTakenToday, setLunchTakenToday] = useState<boolean>(false);
   const [allOts, setAllOts] = useState<OT[]>([]);
   const [currentUser, setCurrentUser] = useState<LoggedInUser | null>(null);
 
   const { toast } = useToast();
+
+  const updateCurrentTaskStatus = (status: TaskStatus) => {
+    if (currentTaskInfo && currentUser) {
+      const updatedTaskInfo = { ...currentTaskInfo, status };
+      setCurrentTaskInfo(updatedTaskInfo);
+    }
+  };
 
   useEffect(() => {
     // Load data from localStorage
@@ -203,6 +210,7 @@ export default function TasksPage() {
         suggestedTime: formData.suggestedTime || null,
         userId: currentUser.id,
         startTime: Date.now(),
+        status: 'En Proceso'
       });
       resetManualEntry();
     } else {
@@ -295,10 +303,10 @@ export default function TasksPage() {
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onFinishTask={handleFinishTask}
-                lunchTaken={lunchTakenToday}
-                onTakeLunch={() => setLunchTakenToday(true)}
                 startTime={currentTaskInfo.startTime}
                 initialElapsedTime={initialElapsedTime}
+                initialStatus={currentTaskInfo.status}
+                onStatusChange={updateCurrentTaskStatus}
             />
         </div>
       );

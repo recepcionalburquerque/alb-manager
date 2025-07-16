@@ -38,6 +38,7 @@ const getStatusColor = (status: string) => {
     switch (status) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
+        case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
         case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
         default: return "bg-gray-400";
@@ -69,7 +70,7 @@ type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
 
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map'; // Key for tasks in progress map
+const CURRENT_TASKS_KEY = 'current_tasks_map'; 
 
 
 const LiveTaskCard = ({ task }: { task: any }) => {
@@ -88,7 +89,7 @@ const LiveTaskCard = ({ task }: { task: any }) => {
             <CardContent className="space-y-2">
                     <p className="font-medium">{task.taskName}</p>
                     <div className="flex items-center justify-between text-sm">
-                        <Badge variant="default" className={getStatusColor('En Proceso')}>En Proceso</Badge>
+                        <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
                     </div>
             </CardContent>
         </Card>
@@ -131,6 +132,7 @@ export default function AdminDashboardPage() {
                             otNumber: taskInfo.details.id,
                             clientName: taskInfo.details.cliente,
                             taskName: taskLabel,
+                            status: taskInfo.status,
                             sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
                         };
                     });
@@ -499,5 +501,3 @@ export default function AdminDashboardPage() {
 
         </div>
     );
-
-    

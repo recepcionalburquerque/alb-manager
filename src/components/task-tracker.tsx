@@ -19,10 +19,10 @@ interface TaskTrackerProps {
   taskName: string;
   suggestedTime: number | null; // in hours
   onFinishTask: (finalTime: number) => void;
-  lunchTaken: boolean;
-  onTakeLunch: () => void;
   startTime: number; // Timestamp when the task was started
   initialElapsedTime: number; // Elapsed time in seconds when component mounts
+  initialStatus: TaskStatus;
+  onStatusChange: (status: TaskStatus) => void;
 }
 
 const LUNCH_DURATION = 3600; // 1 hour in seconds
@@ -31,17 +31,20 @@ export function TaskTracker({
     taskName, 
     suggestedTime, 
     onFinishTask, 
-    lunchTaken, 
-    onTakeLunch, 
     startTime, 
-    initialElapsedTime 
+    initialElapsedTime,
+    initialStatus,
+    onStatusChange
 }: TaskTrackerProps) {
-  const [status, setStatus] = useState<TaskStatus>('En Proceso');
+  const [status, setStatus] = useState<TaskStatus>(initialStatus);
   const [time, setTime] = useState(initialElapsedTime);
   const [lunchTimeRemaining, setLunchTimeRemaining] = useState(LUNCH_DURATION);
+  const [lunchTaken, setLunchTaken] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    onStatusChange(status);
+
     if (status === 'En Proceso') {
       intervalRef.current = setInterval(() => {
         setTime(Math.floor((Date.now() - startTime) / 1000));
@@ -62,6 +65,7 @@ export function TaskTracker({
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, startTime]); 
 
   const handleStart = () => setStatus('En Proceso');
@@ -71,7 +75,7 @@ export function TaskTracker({
       setStatus('En Proceso');
   };
   const handleStartLunch = () => {
-      onTakeLunch();
+      setLunchTaken(true);
       setStatus('En Almuerzo');
   }
   const handleFinish = () => {
