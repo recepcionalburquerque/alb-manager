@@ -337,20 +337,31 @@ export default function AdminDashboardPage() {
             }
             case 'general':
             default:
-                if (currentLiveTasks.length === 0) {
+                if (currentLiveTasks.length === 0 && liveSearchQuery === '') {
                     return (
                         <div className="text-center text-muted-foreground py-10">
-                            <p>{liveSearchQuery ? "No se encontraron tareas con el criterio de búsqueda." : "No hay tareas en curso."}</p>
+                            <p>No hay tareas en curso.</p>
                         </div>
                     );
                 }
+                 if (currentLiveTasks.length === 0 && liveSearchQuery !== '') {
+                    return (
+                        <div className="text-center text-muted-foreground py-10">
+                            <p>No se encontraron tareas con el criterio de búsqueda.</p>
+                        </div>
+                    );
+                }
+
+                const operatorCount = users.filter(u => u.role === 'Operario').length;
+                const inactiveOperators = operatorCount - currentLiveTasks.length;
+                
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         {currentLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
                         <Card className="border-dashed flex items-center justify-center">
                             <div className="text-center text-muted-foreground">
                                 <Users className="mx-auto h-8 w-8 mb-2" />
-                                <p>{users.length - 1 - currentLiveTasks.length} operarios inactivos.</p>
+                                <p>{inactiveOperators} operarios inactivos.</p>
                             </div>
                         </Card>
                     </div>
