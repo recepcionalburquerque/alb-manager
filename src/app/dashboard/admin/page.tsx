@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, Building, Briefcase, User, FileUp } from 'lucide-react';
+import { Clock, Edit, Users, Building, Briefcase, User, FileUp, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, hpOptions } from '@/lib/constants';
@@ -74,15 +74,15 @@ const generateUserTasks = () => {
 const completedTasks = generateUserTasks();
 
 // Simulate some live tasks for the "Plano en vivo"
-const liveTasks = [
-    { userId: 'user01', otNumber: 'OT-003', taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:03', sector: 'Bobinado' },
-    { userId: 'user04', otNumber: 'OT-005', taskName: 'Armado / ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:15', sector: 'Mecánica' },
-    { userId: 'user07', otNumber: 'OT-002', taskName: 'Pintura', status: 'Pausada', performance: 'Lento', startTime: '09:01', sector: 'Pintura' },
-    { userId: 'user02', otNumber: 'OT-003', taskName: 'Barnizado', status: 'En curso', performance: 'Eficiente', startTime: '09:30', sector: 'Pintura' },
-    { userId: 'user05', otNumber: 'OT-008', taskName: 'Cortado y Aislado', status: 'En curso', performance: 'Normal', startTime: '08:45', sector: 'Bobinado' },
-    { userId: 'user11', otNumber: 'OT-015', taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:12', sector: 'Bobinado' },
-    { userId: 'user14', otNumber: 'OT-021', taskName: 'Armado / ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:30', sector: 'Mecánica' },
-    { userId: 'user09', otNumber: 'OT-018', taskName: 'Pintura', status: 'En curso', performance: 'Lento', startTime: '09:05', sector: 'Pintura' },
+const liveTasksData = [
+    { userId: 'user01', otNumber: 'OT-003', clientName: "Aceitera General Deheza", taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:03', sector: 'Bobinado' },
+    { userId: 'user04', otNumber: 'OT-005', clientName: "Frigorífico Paladini", taskName: 'Armado / ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:15', sector: 'Mecánica' },
+    { userId: 'user07', otNumber: 'OT-002', clientName: "Metalúrgica Acindar", taskName: 'Pintura', status: 'Pausada', performance: 'Lento', startTime: '09:01', sector: 'Pintura' },
+    { userId: 'user02', otNumber: 'OT-003', clientName: "Aceitera General Deheza", taskName: 'Barnizado', status: 'En curso', performance: 'Eficiente', startTime: '09:30', sector: 'Pintura' },
+    { userId: 'user05', otNumber: 'OT-008', clientName: "Molinos Río de la Plata", taskName: 'Cortado y Aislado', status: 'En curso', performance: 'Normal', startTime: '08:45', sector: 'Bobinado' },
+    { userId: 'user11', otNumber: 'OT-015', clientName: "John Deere", taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:12', sector: 'Bobinado' },
+    { userId: 'user14', otNumber: 'OT-021', clientName: "Cargill", taskName: 'Armado / ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:30', sector: 'Mecánica' },
+    { userId: 'user09', otNumber: 'OT-018', clientName: "Ledesma", taskName: 'Pintura', status: 'En curso', performance: 'Lento', startTime: '09:05', sector: 'Pintura' },
 
 ];
 
@@ -198,19 +198,23 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
 
 type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
 
+const enrichedLiveTasks = liveTasksData.map(task => ({
+    ...task,
+    userName: users.find(u => u.id === task.userId)?.name || 'Desconocido',
+}));
 
-const LiveTaskCard = ({ task }: { task: typeof liveTasks[0] }) => {
-    const user = users.find(u => u.id === task.userId);
+
+const LiveTaskCard = ({ task }: { task: typeof enrichedLiveTasks[0] }) => {
     return (
         <Card key={task.userId} className="flex flex-col justify-between">
             <CardHeader className="flex flex-row items-center gap-4 pb-2">
                 <Avatar>
-                    <AvatarImage src={`https://i.pravatar.cc/40?u=${user?.id}`} data-ai-hint="user avatar" />
-                    <AvatarFallback>{user?.name.substring(0, 2)}</AvatarFallback>
+                    <AvatarImage src={`https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
+                    <AvatarFallback>{task.userName.substring(0, 2)}</AvatarFallback>
                 </Avatar>
                 <div>
-                    <p className="font-semibold">{user?.name}</p>
-                    <p className="text-xs text-muted-foreground">{task.otNumber} - {task.sector}</p>
+                    <p className="font-semibold">{task.userName}</p>
+                    <p className="text-xs text-muted-foreground">{task.otNumber} - {task.clientName}</p>
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -227,8 +231,20 @@ const LiveTaskCard = ({ task }: { task: typeof liveTasks[0] }) => {
 export default function AdminDashboardPage() {
     const [filter, setFilter] = useState<LiveViewFilter>('general');
     const [importDialogOpen, setImportDialogOpen] = useState(false);
+    const [liveSearchQuery, setLiveSearchQuery] = useState('');
+
+    const filteredLiveTasks = enrichedLiveTasks.filter(task => {
+        if (!liveSearchQuery) return true;
+        const query = liveSearchQuery.toLowerCase();
+        return (
+            task.otNumber.toLowerCase().includes(query) ||
+            task.userName.toLowerCase().includes(query) ||
+            task.clientName.toLowerCase().includes(query)
+        );
+    });
 
     const renderLiveView = () => {
+        const liveTasks = filteredLiveTasks;
         switch (filter) {
             case 'sector':
                 const tasksBySector: Record<string, typeof liveTasks> = liveTasks.reduce((acc, task) => {
@@ -241,7 +257,7 @@ export default function AdminDashboardPage() {
                             <div key={sector}>
                                 <h3 className="text-lg font-semibold mb-3">{sector}</h3>
                                 <div className="space-y-4">
-                                    {tasks.map(task => <LiveTaskCard key={task.userId} task={task} />)}
+                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
                                 </div>
                             </div>
                         ))}
@@ -258,7 +274,7 @@ export default function AdminDashboardPage() {
                             <div key={ot}>
                                 <h3 className="text-lg font-semibold mb-3 font-mono">{ot}</h3>
                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {tasks.map(task => <LiveTaskCard key={task.userId} task={task} />)}
+                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
                                 </div>
                             </div>
                         ))}
@@ -266,8 +282,7 @@ export default function AdminDashboardPage() {
                 );
             case 'usuario':
                  const tasksByUser: Record<string, typeof liveTasks> = liveTasks.reduce((acc, task) => {
-                    const userName = users.find(u => u.id === task.userId)?.name || 'Desconocido';
-                    (acc[userName] = acc[userName] || []).push(task);
+                    (acc[task.userName] = acc[task.userName] || []).push(task);
                     return acc;
                 }, {});
                  return (
@@ -276,7 +291,7 @@ export default function AdminDashboardPage() {
                             <div key={userName}>
                                 <h3 className="text-lg font-semibold mb-3">{userName}</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {tasks.map(task => <LiveTaskCard key={task.userId} task={task} />)}
+                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
                                 </div>
                             </div>
                         ))}
@@ -284,9 +299,16 @@ export default function AdminDashboardPage() {
                 );
             case 'general':
             default:
+                if (liveTasks.length === 0) {
+                    return (
+                        <div className="text-center text-muted-foreground py-10">
+                            <p>No se encontraron tareas con el criterio de búsqueda.</p>
+                        </div>
+                    );
+                }
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {liveTasks.map(task => <LiveTaskCard key={task.userId} task={task} />)}
+                        {liveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
                         <Card className="border-dashed flex items-center justify-center">
                             <div className="text-center text-muted-foreground">
                                 <Users className="mx-auto h-8 w-8 mb-2" />
@@ -316,17 +338,29 @@ export default function AdminDashboardPage() {
                             <CardTitle>Plano en Vivo de la Empresa</CardTitle>
                             <CardDescription>Estado actual de los operarios y tareas en curso.</CardDescription>
                         </div>
-                        <Select onValueChange={(value) => setFilter(value as LiveViewFilter)} defaultValue="general">
-                            <SelectTrigger className="w-full md:w-[200px]">
-                                <SelectValue placeholder="Filtrar vista..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="general"><Building className="inline h-4 w-4 mr-2"/>Vista General</SelectItem>
-                                <SelectItem value="sector"><Briefcase className="inline h-4 w-4 mr-2"/>Por Sector</SelectItem>
-                                <SelectItem value="ot"><Briefcase className="inline h-4 w-4 mr-2"/>Por OT</SelectItem>
-                                <SelectItem value="usuario"><User className="inline h-4 w-4 mr-2"/>Por Usuario</SelectItem>
-                            </SelectContent>
-                        </Select>
+                         <div className="flex flex-col sm:flex-row gap-2">
+                             <div className="relative">
+                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    type="search"
+                                    placeholder="Buscar OT, operario, cliente..."
+                                    className="pl-8 sm:w-[300px]"
+                                    value={liveSearchQuery}
+                                    onChange={(e) => setLiveSearchQuery(e.target.value)}
+                                />
+                            </div>
+                            <Select onValueChange={(value) => setFilter(value as LiveViewFilter)} defaultValue="general">
+                                <SelectTrigger className="w-full md:w-[200px]">
+                                    <SelectValue placeholder="Filtrar vista..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="general"><Building className="inline h-4 w-4 mr-2"/>Vista General</SelectItem>
+                                    <SelectItem value="sector"><Briefcase className="inline h-4 w-4 mr-2"/>Por Sector</SelectItem>
+                                    <SelectItem value="ot"><Briefcase className="inline h-4 w-4 mr-2"/>Por OT</SelectItem>
+                                    <SelectItem value="usuario"><User className="inline h-4 w-4 mr-2"/>Por Usuario</SelectItem>
+                                </SelectContent>
+                            </Select>
+                         </div>
                     </div>
                 </CardHeader>
                 <CardContent>
