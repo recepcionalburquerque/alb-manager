@@ -91,7 +91,12 @@ const LiveTaskCard = ({ task }: { task: CurrentTaskInfo & { userName: string, ta
                     <p className="font-medium">{task.taskName}</p>
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
-                         <LiveTaskTimer startTime={task.startTime} status={task.status}/>
+                        <div className="text-right">
+                           <LiveTaskTimer startTime={task.startTime} status={task.status}/>
+                           <div className="text-xs text-muted-foreground font-mono">
+                               Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
+                           </div>
+                        </div>
                     </div>
             </CardContent>
         </Card>
@@ -177,7 +182,7 @@ export default function AdminDashboardPage() {
             let status = ot.status;
             if (liveTaskForThisOt) {
                 status = 'En Proceso';
-            } else if (tasksForThisOt.length > 0 && tasksForThisOt.length === ot.tasks?.length) {
+            } else if (ot.tasks && tasksForThisOt.length > 0 && tasksForThisOt.length === ot.tasks.length) {
                 status = 'Finalizado';
             } else if (tasksForThisOt.length > 0) {
                  status = 'En Proceso';
@@ -353,7 +358,8 @@ export default function AdminDashboardPage() {
                 }
 
                 const operatorCount = users.filter(u => u.role === 'Operario').length;
-                const inactiveOperators = operatorCount - currentLiveTasks.length;
+                const activeOperatorIds = new Set(currentLiveTasks.map(t => t.userId));
+                const inactiveOperators = operatorCount - activeOperatorIds.size;
                 
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -548,5 +554,8 @@ export default function AdminDashboardPage() {
 
         </div>
     );
+
+    
+
 
     
