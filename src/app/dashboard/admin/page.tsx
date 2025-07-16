@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Clock, Edit, Users, Building, Briefcase, User } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { formatHoursAndMinutes } from '@/lib/utils';
 
 
 // --- START: MOCK DATA ---
@@ -50,9 +51,9 @@ const generateUserTasks = () => {
             const task = tasks[Math.floor(Math.random() * tasks.length)];
             const otNumber = ots[Math.floor(Math.random() * ots.length)];
             const hp = hpOptions[Math.floor(Math.random() * hpOptions.length)];
-            const expectedTime = Math.round((Math.random() * 8 + 1) * 100) / 100; // 1 to 9 hours
+            const expectedTime = Math.random() * 8 + 1; // 1 to 9 hours (decimal)
             const performanceFactor = 0.7 + Math.random() * 0.8; // 0.7 to 1.5
-            const realTime = Math.round(expectedTime * performanceFactor * 100) / 100;
+            const realTime = expectedTime * performanceFactor;
             const ratio = realTime / expectedTime;
             let performance;
             if (ratio < 0.9) {
@@ -118,8 +119,8 @@ const workOrders = ots.map(otId => {
     return {
         id: otId,
         tasks: otTasks,
-        totalExpectedTime: totalExpectedTime.toFixed(2),
-        totalRealTime: totalRealTime.toFixed(2),
+        totalExpectedTime: totalExpectedTime,
+        totalRealTime: totalRealTime,
         performance,
         status: otTasks.every(t => t.status === 'Finalizada') ? 'Finalizada' : 'En Proceso',
         interventions
@@ -171,7 +172,7 @@ const idealTimesWithAverages = idealTimesData.map(idealTime => {
     const totalRealTime = matchingTasks.reduce((acc, task) => acc + task.realTime, 0);
     const averageTime = totalRealTime / matchingTasks.length;
 
-    return { ...idealTime, averageTime: averageTime.toFixed(2) };
+    return { ...idealTime, averageTime: averageTime };
 });
 
 // --- END: MOCK DATA ---
@@ -196,7 +197,7 @@ const getStatusColor = (status: string) => {
 
 const getPerformanceFromTimes = (idealTimeStr: string, actualTime: number | null) => {
     if (actualTime === null) return 'N/A';
-    const idealTime = parseFloat(idealTimeStr);
+    const idealTime = parseFloat(idealTimeStr.replace('h', ''));
     if (isNaN(idealTime)) return 'N/A';
     
     const ratio = actualTime / idealTime;
@@ -359,7 +360,7 @@ export default function AdminDashboardPage() {
                                             <Badge variant="outline">{ot.status}</Badge>
                                         </div>
                                         <div className="flex items-center gap-4 text-sm">
-                                            <span><Clock className="inline h-4 w-4 mr-1" />{ot.totalRealTime}h / {ot.totalExpectedTime}h</span>
+                                            <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(ot.totalRealTime)} / {formatHoursAndMinutes(ot.totalExpectedTime)}</span>
                                             <Badge variant="default" className={getPerformanceColor(ot.performance)}>{ot.performance}</Badge>
                                         </div>
                                     </div>
@@ -385,8 +386,8 @@ export default function AdminDashboardPage() {
                                                 <TableRow key={task.id}>
                                                     <TableCell>{task.taskName}</TableCell>
                                                     <TableCell>{task.userName}</TableCell>
-                                                    <TableCell>{task.realTime.toFixed(2)}h</TableCell>
-                                                    <TableCell>{task.expectedTime.toFixed(2)}h</TableCell>
+                                                    <TableCell>{formatHoursAndMinutes(task.realTime)}</TableCell>
+                                                    <TableCell>{formatHoursAndMinutes(task.expectedTime)}</TableCell>
                                                     <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
                                                 </TableRow>
                                             ))}
@@ -418,16 +419,16 @@ export default function AdminDashboardPage() {
                         </TableHeader>
                         <TableBody>
                            {idealTimesWithAverages.map((item, index) => {
-                               const avgPerformance = getPerformanceFromTimes(item.time, item.averageTime ? parseFloat(item.averageTime) : null);
+                               const avgPerformance = getPerformanceFromTimes(item.time, item.averageTime);
                                return (
                                 <TableRow key={index}>
                                    <TableCell>{item.hp}</TableCell>
                                    <TableCell>{item.task}</TableCell>
                                    <TableCell><Input className="max-w-[100px]" defaultValue={item.time} /></TableCell>
                                    <TableCell>
-                                        {item.averageTime ? (
+                                        {item.averageTime !== null ? (
                                              <div className="flex items-center gap-2">
-                                                <span>{item.averageTime}h</span>
+                                                <span>{formatHoursAndMinutes(item.averageTime)}</span>
                                                 <Badge variant="default" className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
                                              </div>
                                         ) : (

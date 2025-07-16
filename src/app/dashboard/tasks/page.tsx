@@ -14,10 +14,10 @@ import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X } from 'lucide
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
-import { availableTasks } from '@/lib/constants';
+import { availableTasks, suggestedTimes as suggestedTimesData } from '@/lib/constants';
 import { initialOts } from '@/lib/mock-data';
 import type { OT } from '../ots/page';
-import { cn } from '@/lib/utils';
+import { cn, formatHoursAndMinutes } from '@/lib/utils';
 
 
 interface OTDetails extends OT {
@@ -26,7 +26,7 @@ interface OTDetails extends OT {
 
 interface CurrentTaskInfo {
   details: OTDetails;
-  suggestedTime: string;
+  suggestedTime: string; // in hours as string e.g., "4.5h"
 }
 
 interface CompletedTask extends CurrentTaskInfo {
@@ -49,25 +49,14 @@ export default function TasksPage() {
   const { toast } = useToast();
 
   const suggestedTimes = useMemo(() => {
-    // In a real app, this would be fetched from a database or a more complex configuration file.
-    // For now, let's create a simplified version based on task id and power.
-    const times: {[key: string]: {[key: string]: string}} = {};
-    initialOts.forEach(ot => {
-        if (!times[ot.power]) times[ot.power] = {};
-        availableTasks.forEach(task => {
-            // Dummy logic for suggested times
-            const time = (ot.power.length * 0.5 + task.label.length * 0.1).toFixed(2);
-            times[ot.power][task.id] = `${time}h`;
-        });
-    });
-    return times;
+    return suggestedTimesData;
   }, []);
 
   useEffect(() => {
     if (foundOt?.power && formData.task) {
-      const timeKey = foundOt.power as keyof typeof suggestedTimes;
-      const taskKey = formData.task as keyof (typeof suggestedTimes)[typeof timeKey];
-      const time = suggestedTimes[timeKey]?.[taskKey] || 'N/A';
+      const powerKey = foundOt.power as keyof typeof suggestedTimes;
+      const taskKey = formData.task as keyof typeof suggestedTimes[typeof powerKey];
+      const time = suggestedTimes[powerKey]?.[taskKey] || 'N/A';
       setFormData(prev => ({ ...prev, suggestedTime: time }));
     } else {
        setFormData(prev => ({ ...prev, suggestedTime: 'N/A' }));
@@ -160,7 +149,7 @@ export default function TasksPage() {
   
   const selectedTaskLabel = availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
 
-  const formatTime = (seconds: number) => {
+  const formatChronometerTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
     const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
     const s = (seconds % 60).toString().padStart(2, '0');
@@ -288,7 +277,7 @@ export default function TasksPage() {
                          <div className="grid gap-2 items-center">
                             <Label>Tiempo Sugerido</Label>
                             <div className="h-10 flex items-center px-3 rounded-md border border-input bg-background text-sm">
-                                {formData.suggestedTime || 'N/A'}
+                                {formData.suggestedTime ? formatHoursAndMinutes(parseFloat(formData.suggestedTime.replace('h', ''))) : 'N/A'}
                             </div>
                         </div>
                     </div>
@@ -374,12 +363,13 @@ export default function TasksPage() {
                             {completedTasks.length > 0 ? (
                                 completedTasks.map((task, index) => {
                                     const performance = getPerformance(task.suggestedTime, task.actualTime);
+                                    const suggestedHours = parseFloat(task.suggestedTime.replace('h', ''));
                                     return (
                                         <TableRow key={index}>
                                             <TableCell className="font-medium">{task.details.id}</TableCell>
                                             <TableCell>{availableTasks.find(t => t.id === task.details.task)?.label}</TableCell>
-                                            <TableCell>{task.suggestedTime}</TableCell>
-                                            <TableCell>{formatTime(task.actualTime)}</TableCell>
+                                            <TableCell>{formatHoursAndMinutes(suggestedHours)}</TableCell>
+                                            <TableCell>{formatChronometerTime(task.actualTime)}</TableCell>
                                             <TableCell>
                                                 <Badge variant="default" className={cn(performance.color, "text-white")}>{performance.label}</Badge>
                                             </TableCell>

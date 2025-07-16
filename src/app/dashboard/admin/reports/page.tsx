@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
+import { formatHoursAndMinutes } from '@/lib/utils';
 
 // --- MOCK DATA (re-using some logic from admin page for consistency) ---
 
@@ -54,7 +55,7 @@ const generateOperatorTasks = () => {
             tasks.push({
                 userId: user.id,
                 date: date,
-                hours: Math.random() * 8 + 1,
+                hours: Math.random() * 8 + 1, // hours in decimal
                 performance: ['Eficiente', 'Normal', 'Lento'][Math.floor(Math.random() * 3)],
             })
         }
@@ -73,7 +74,7 @@ const calculateOperatorPerformance = (tasks: any[]) => {
                 ...user,
                 tasksCompleted: 0,
                 avgPerformance: 'N/A',
-                totalHours: '0.0',
+                totalHours: 0,
             };
         }
 
@@ -91,7 +92,7 @@ const calculateOperatorPerformance = (tasks: any[]) => {
             ...user,
             tasksCompleted: userTasks.length,
             avgPerformance,
-            totalHours: totalHours.toFixed(1)
+            totalHours: totalHours
         }
     });
     return performanceByOperator;
@@ -261,7 +262,7 @@ export default function ReportsPage() {
                                         </div>
                                     </TableCell>
                                     <TableCell>{op.tasksCompleted}</TableCell>
-                                    <TableCell>{op.totalHours} hs</TableCell>
+                                    <TableCell>{formatHoursAndMinutes(op.totalHours)}</TableCell>
                                     <TableCell>
                                         {op.avgPerformance !== 'N/A' ? (
                                             <Badge className={getPerformanceColor(op.avgPerformance)}>{op.avgPerformance}</Badge>
@@ -286,14 +287,14 @@ export default function ReportsPage() {
                     <div className="p-4 rounded-lg bg-green-50 border border-green-200">
                         <h4 className="font-semibold text-green-800 flex items-center gap-2"><TrendingUp />OT más eficiente: {summaryData.topOt.id}</h4>
                          <div className="flex items-center gap-4 text-sm mt-2">
-                            <span><Clock className="inline h-4 w-4 mr-1" />{summaryData.topOt.realTime}h / {summaryData.topOt.expectedTime}h</span>
+                            <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(summaryData.topOt.realTime)} / {formatHoursAndMinutes(summaryData.topOt.expectedTime)}</span>
                             <Badge variant="default" className={getPerformanceColor(summaryData.topOt.performance)}>{summaryData.topOt.performance}</Badge>
                         </div>
                     </div>
                      <div className="p-4 rounded-lg bg-red-50 border border-red-200">
                         <h4 className="font-semibold text-red-800 flex items-center gap-2"><TrendingDown />OT con mayor demora: {summaryData.slowestOt.id}</h4>
                         <div className="flex items-center gap-4 text-sm mt-2">
-                            <span><Clock className="inline h-4 w-4 mr-1" />{summaryData.slowestOt.realTime}h / {summaryData.slowestOt.expectedTime}h</span>
+                            <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(summaryData.slowestOt.realTime)} / {formatHoursAndMinutes(summaryData.slowestOt.expectedTime)}</span>
                             <Badge variant="default" className={getPerformanceColor(summaryData.slowestOt.performance)}>{summaryData.slowestOt.performance}</Badge>
                         </div>
                     </div>

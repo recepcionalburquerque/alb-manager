@@ -9,6 +9,7 @@ import { ArrowLeft, BarChart, CheckCircle, Clock, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { formatHoursAndMinutes } from '@/lib/utils';
 
 
 // --- START: MOCK DATA (Should be consistent with admin page) ---
@@ -45,9 +46,9 @@ const generateUserTasks = () => {
             const task = tasks[Math.floor(Math.random() * tasks.length)];
             const otNumber = ots[Math.floor(Math.random() * ots.length)];
             const hp = hpOptions[Math.floor(Math.random() * hpOptions.length)];
-            const expectedTime = Math.round((Math.random() * 8 + 1) * 100) / 100; // 1 to 9 hours
+            const expectedTime = Math.random() * 8 + 1;
             const performanceFactor = 0.7 + Math.random() * 0.8; 
-            const realTime = Math.round(expectedTime * performanceFactor * 100) / 100;
+            const realTime = expectedTime * performanceFactor;
             const ratio = realTime / expectedTime;
             let performance;
             if (ratio < 0.9) {
@@ -102,7 +103,7 @@ export default function UserProfilePage() {
     }
 
     const totalTasks = userTasks.length;
-    const totalHours = userTasks.reduce((acc, task) => acc + task.realTime, 0).toFixed(2);
+    const totalHours = userTasks.reduce((acc, task) => acc + task.realTime, 0);
     
     const performanceCounts = userTasks.reduce((acc, task) => {
         acc[task.performance] = (acc[task.performance] || 0) + 1;
@@ -147,7 +148,7 @@ export default function UserProfilePage() {
                         </div>
                         <div className="p-4 bg-muted/50 rounded-lg">
                             <Clock className="h-6 w-6 mx-auto text-primary mb-2" />
-                            <p className="text-2xl font-bold">{totalHours} hs</p>
+                            <p className="text-2xl font-bold">{formatHoursAndMinutes(totalHours)}</p>
                             <p className="text-sm text-muted-foreground">Horas Registradas</p>
                         </div>
                         <div className="p-4 bg-muted/50 rounded-lg">
@@ -184,8 +185,8 @@ export default function UserProfilePage() {
                                     <TableCell>{task.date}</TableCell>
                                     <TableCell className="font-mono">{task.otNumber}</TableCell>
                                     <TableCell>{task.taskName}</TableCell>
-                                    <TableCell>{task.realTime.toFixed(2)}h</TableCell>
-                                    <TableCell>{task.expectedTime.toFixed(2)}h</TableCell>
+                                    <TableCell>{formatHoursAndMinutes(task.realTime)}</TableCell>
+                                    <TableCell>{formatHoursAndMinutes(task.expectedTime)}</TableCell>
                                     <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
                                 </TableRow>
                             ))}
