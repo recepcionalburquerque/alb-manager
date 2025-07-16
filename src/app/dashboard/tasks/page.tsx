@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { TaskTracker } from "@/components/task-tracker";
+import { TaskTracker, TaskStatus } from "@/components/task-tracker";
 import { Label } from "@/components/ui/label";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,6 +34,7 @@ export interface CurrentTaskInfo {
   suggestedTime: number | null; // in hours
   userId: string;
   startTime: number; // Timestamp of when the task started
+  status: TaskStatus;
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -201,7 +202,8 @@ export default function TasksPage() {
         details: details,
         suggestedTime: formData.suggestedTime || null,
         userId: currentUser.id,
-        startTime: Date.now(), // Store the start time as a timestamp
+        startTime: Date.now(),
+        status: 'En Proceso',
       });
       resetManualEntry();
     } else {
@@ -242,6 +244,12 @@ export default function TasksPage() {
   const handleScanError = (errorMessage: string) => {
     // console.error(errorMessage);
   };
+
+  const handleStatusChange = (newStatus: TaskStatus) => {
+      if (currentTaskInfo) {
+          setCurrentTaskInfo(prev => prev ? { ...prev, status: newStatus } : null);
+      }
+  }
   
   const getDisplayRpm = (details: Partial<OTDetails>) => {
     if (details.rpm === 'Otras' && details.customRpm) {
@@ -298,6 +306,8 @@ export default function TasksPage() {
                 onTakeLunch={() => setLunchTakenToday(true)}
                 startTime={currentTaskInfo.startTime}
                 initialElapsedTime={initialElapsedTime}
+                initialStatus={currentTaskInfo.status}
+                onStatusChange={handleStatusChange}
             />
         </div>
       );
@@ -518,3 +528,5 @@ export default function TasksPage() {
     </div>
   );
 }
+
+    

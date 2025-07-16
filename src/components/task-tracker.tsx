@@ -13,6 +13,8 @@ import { Badge } from "./ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
 import { formatHoursAndMinutes } from "@/lib/utils";
 
+export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada';
+
 interface TaskTrackerProps {
   taskName: string;
   suggestedTime: number | null; // in hours
@@ -21,31 +23,44 @@ interface TaskTrackerProps {
   onTakeLunch: () => void;
   startTime: number; // Timestamp when the task was started
   initialElapsedTime: number; // Elapsed time in seconds when component mounts
+  initialStatus: TaskStatus;
+  onStatusChange: (status: TaskStatus) => void;
 }
-
-type TaskStatus = 'Pendiente' | 'En curso' | 'Pausada' | 'En Almuerzo' | 'Finalizada';
 
 const LUNCH_DURATION = 3600; // 1 hour in seconds
 
-export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken, onTakeLunch, startTime, initialElapsedTime }: TaskTrackerProps) {
-  const [status, setStatus] = useState<TaskStatus>('En curso'); // Always starts 'En curso' when this component is rendered
+export function TaskTracker({ 
+    taskName, 
+    suggestedTime, 
+    onFinishTask, 
+    lunchTaken, 
+    onTakeLunch, 
+    startTime, 
+    initialElapsedTime,
+    initialStatus,
+    onStatusChange
+}: TaskTrackerProps) {
+  const [status, setStatus] = useState<TaskStatus>(initialStatus);
   const [time, setTime] = useState(initialElapsedTime);
   const [lunchTimeRemaining, setLunchTimeRemaining] = useState(LUNCH_DURATION);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // Notify parent of status change
+  useEffect(() => {
+      onStatusChange(status);
+  }, [status, onStatusChange]);
 
   useEffect(() => {
-    // This effect now correctly handles the timer logic based on persistent startTime
-    if (status === 'En curso') {
+    if (status === 'En Proceso') {
       intervalRef.current = setInterval(() => {
-        // Calculate elapsed time based on the original start time
         setTime(Math.floor((Date.now() - startTime) / 1000));
       }, 1000);
     } else if (status === 'En Almuerzo') {
         intervalRef.current = setInterval(() => {
             setLunchTimeRemaining(prev => {
                 if (prev <= 1) {
-                    handleResume(); // Auto-resume when time is up
-                    return LUNCH_DURATION; // Reset for next time
+                    handleResume();
+                    return LUNCH_DURATION;
                 }
                 return prev - 1;
             });
@@ -56,16 +71,13 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken,
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  // IMPORTANT: We remove startTime from dependencies to prevent re-creating the interval unnecessarily.
-  // The logic inside now correctly uses the closure-captured startTime.
-  // We only want this effect to re-run when the 'status' changes.
-  }, [status]); 
+  }, [status, startTime]); 
 
-  const handleStart = () => setStatus('En curso');
+  const handleStart = () => setStatus('En Proceso');
   const handlePause = () => setStatus('Pausada');
   const handleResume = () => {
-      setLunchTimeRemaining(LUNCH_DURATION); // Reset lunch timer
-      setStatus('En curso');
+      setLunchTimeRemaining(LUNCH_DURATION);
+      setStatus('En Proceso');
   };
   const handleStartLunch = () => {
       onTakeLunch();
@@ -74,7 +86,6 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken,
   const handleFinish = () => {
       setStatus('Finalizada');
       if (intervalRef.current) clearInterval(intervalRef.current);
-      // Final time is the currently tracked time
       onFinishTask(time);
   }
 
@@ -88,7 +99,7 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken,
   
   const getStatusBadgeVariant = () => {
       switch(status) {
-          case 'En curso': return 'default';
+          case 'En Proceso': return 'default';
           case 'En Almuerzo': return 'destructive';
           case 'Pausada': return 'destructive';
           case 'Finalizada': return 'secondary';
@@ -124,7 +135,7 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken,
                 {status === 'Pendiente' && (
                     <Button onClick={handleStart} size="lg"><Play className="mr-2"/> Iniciar Tarea</Button>
                 )}
-                {status === 'En curso' && (
+                {status === 'En Proceso' && (
                   <>
                     <AlertDialog>
                         <AlertDialogTrigger asChild>
@@ -156,7 +167,7 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken,
                  {status === 'En Almuerzo' && (
                     <Button onClick={handleResume}><Play className="mr-2"/> Reanudar Tarea</Button>
                 )}
-                {(status === 'En curso' || status === 'Pausada' || status === 'En Almuerzo') && (
+                {(status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo') && (
                      <AlertDialog>
                         <AlertDialogTrigger asChild>
                            <Button variant="destructive"><SkipForward className="mr-2"/> Finalizar Tarea</Button>
@@ -225,3 +236,5 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken,
     </Card>
   );
 }
+
+    
