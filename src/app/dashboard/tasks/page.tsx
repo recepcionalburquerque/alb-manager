@@ -36,6 +36,8 @@ interface CompletedTask extends CurrentTaskInfo {
 
 type Mode = 'selection' | 'manual' | 'qr';
 
+const OT_STORAGE_KEY = 'ots_data';
+
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
   const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
@@ -46,8 +48,21 @@ export default function TasksPage() {
   const [foundOt, setFoundOt] = useState<OT | null>(null);
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [lunchTakenToday, setLunchTakenToday] = useState<boolean>(false);
+  const [allOts, setAllOts] = useState<OT[]>([]);
+
 
   const { toast } = useToast();
+
+  useEffect(() => {
+    // Load OTs from the same localStorage source as the coordinator page
+    try {
+        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+        setAllOts(storedOts ? JSON.parse(storedOts) : initialOts);
+    } catch (error) {
+        console.error("Failed to load OTs from localStorage:", error);
+        setAllOts(initialOts);
+    }
+  }, []);
 
   const suggestedTimes = useMemo(() => {
     return suggestedTimesData;
@@ -63,10 +78,13 @@ export default function TasksPage() {
 
   useEffect(() => {
     if (foundOt?.power && formData.task) {
-      const powerKey = foundOt.power as keyof typeof suggestedTimes;
-      const taskKey = formData.task as keyof typeof suggestedTimes[typeof powerKey];
-      const time = suggestedTimes[powerKey]?.[taskKey] || null;
-      setFormData(prev => ({ ...prev, suggestedTime: time }));
+      const powerKey = foundOt.power as keyof typeof suggestedTimesData;
+      const taskDef = availableTasks.find(t => t.id === formData.task);
+      if (taskDef) {
+        const taskKey = taskDef.label as keyof typeof suggestedTimesData[typeof powerKey];
+        const time = suggestedTimes[powerKey]?.[taskKey] ?? null;
+        setFormData(prev => ({ ...prev, suggestedTime: time }));
+      }
     } else {
        setFormData(prev => ({ ...prev, suggestedTime: null }));
     }
@@ -79,7 +97,7 @@ export default function TasksPage() {
           return;
       }
 
-      const results = initialOts.filter(ot => 
+      const results = allOts.filter(ot => 
           ot.id.toLowerCase().includes(otSearchQuery.toLowerCase())
       );
 
@@ -95,7 +113,7 @@ export default function TasksPage() {
           setSearchMessage('OT no encontrada.');
       }
 
-  }, [otSearchQuery]);
+  }, [otSearchQuery, allOts]);
 
 
   const handleStartTask = (e: React.FormEvent) => {
@@ -134,7 +152,7 @@ export default function TasksPage() {
   
   const handleScanSuccess: QrCodeSuccessCallback = (decodedText, result) => {
     toast({ title: "QR Escaneado", description: `OT: ${decodedText}` });
-    const ot = initialOts.find(o => o.id.toLowerCase() === decodedText.toLowerCase());
+    const ot = allOts.find(o => o.id.toLowerCase() === decodedText.toLowerCase());
      if (ot) {
           setFoundOt(ot);
           setOtSearchQuery(ot.id);

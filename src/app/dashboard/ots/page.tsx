@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -30,8 +30,10 @@ export interface OT {
   fallaAparente?: string;
 }
 
+const OT_STORAGE_KEY = 'ots_data';
+
 export default function OTsPage() {
-  const [ots, setOts] = useState<OT[]>(initialOts);
+  const [ots, setOts] = useState<OT[]>([]);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -39,6 +41,36 @@ export default function OTsPage() {
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
   const { toast } = useToast();
+  
+  // Load OTs from localStorage on initial render
+  useEffect(() => {
+    try {
+        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+        if (storedOts) {
+            setOts(JSON.parse(storedOts));
+        } else {
+            // If no data in storage, use initial mock data and save it
+            setOts(initialOts);
+            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
+        }
+    } catch (error) {
+        console.error("Failed to access localStorage:", error);
+        setOts(initialOts);
+    }
+  }, []);
+
+  // Save OTs to localStorage whenever the 'ots' state changes
+  useEffect(() => {
+    // We don't save on the initial load (when ots is empty)
+    if (ots.length > 0) {
+        try {
+            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+        } catch (error) {
+            console.error("Failed to save to localStorage:", error);
+        }
+    }
+  }, [ots]);
+
 
   const addOt = (newOt: Omit<OT, 'status'>) => {
     // In a real app, the ID would come from a database.
@@ -199,7 +231,7 @@ export default function OTsPage() {
       </Card>
       
         {/* Edit OT Dialog */}
-        <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <Dialog open={editDialogOpen} onOpenChange={(open) => { if (!open) setEditingOt(null); setEditDialogOpen(open); }}>
             <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                 <DialogTitle className="font-headline">Editar Orden de Trabajo: {editingOt?.id}</DialogTitle>
