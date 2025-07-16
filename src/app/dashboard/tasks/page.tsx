@@ -10,15 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
-import { hpOptions, rpmOptions, availableTasks, suggestedTimes } from '@/lib/constants';
+import { availableTasks } from '@/lib/constants';
 import { initialOts } from '@/lib/mock-data';
 import type { OT } from '../ots/page';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 
 
@@ -43,13 +41,27 @@ export default function TasksPage() {
   const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
   const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
   const [formData, setFormData] = useState<Partial<OTDetails & {suggestedTime: string}>>({});
+  
   const [otSearchQuery, setOtSearchQuery] = useState('');
   const [foundOt, setFoundOt] = useState<OT | null>(null);
-  
-  const { toast } = useToast();
-  
-  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [searchMessage, setSearchMessage] = useState<string | null>(null);
 
+  const { toast } = useToast();
+
+  const suggestedTimes = useMemo(() => {
+    // In a real app, this would be fetched from a database or a more complex configuration file.
+    // For now, let's create a simplified version based on task id and power.
+    const times: {[key: string]: {[key: string]: string}} = {};
+    initialOts.forEach(ot => {
+        if (!times[ot.power]) times[ot.power] = {};
+        availableTasks.forEach(task => {
+            // Dummy logic for suggested times
+            const time = (ot.power.length * 0.5 + task.label.length * 0.1).toFixed(2);
+            times[ot.power][task.id] = `${time}h`;
+        });
+    });
+    return times;
+  }, []);
 
   useEffect(() => {
     if (foundOt?.power && formData.task) {
@@ -60,7 +72,32 @@ export default function TasksPage() {
     } else {
        setFormData(prev => ({ ...prev, suggestedTime: 'N/A' }));
     }
-  }, [foundOt, formData.task]);
+  }, [foundOt, formData.task, suggestedTimes]);
+
+  useEffect(() => {
+      if (otSearchQuery.trim() === '') {
+          setFoundOt(null);
+          setSearchMessage(null);
+          return;
+      }
+
+      const results = initialOts.filter(ot => 
+          ot.id.toLowerCase().includes(otSearchQuery.toLowerCase())
+      );
+
+      if (results.length === 1) {
+          setFoundOt(results[0]);
+          setFormData({ id: results[0].id });
+          setSearchMessage(null);
+      } else if (results.length > 1) {
+          setFoundOt(null);
+          setSearchMessage('Múltiples coincidencias. Sea más específico.');
+      } else {
+          setFoundOt(null);
+          setSearchMessage('OT no encontrada.');
+      }
+
+  }, [otSearchQuery]);
 
 
   const handleStartTask = (e: React.FormEvent) => {
@@ -75,10 +112,7 @@ export default function TasksPage() {
         details: details,
         suggestedTime: formData.suggestedTime || 'N/A'
       });
-      // Reset search state
-      setOtSearchQuery('');
-      setFoundOt(null);
-      setFormData({});
+      resetManualEntry();
     } else {
       toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
     }
@@ -150,6 +184,7 @@ export default function TasksPage() {
     setFormData({});
     setFoundOt(null);
     setOtSearchQuery('');
+    setSearchMessage(null);
   }
 
   const renderContent = () => {
@@ -184,7 +219,7 @@ export default function TasksPage() {
                     <div>
                         <CardTitle>Iniciar Nueva Tarea</CardTitle>
                         <CardDescription>
-                         Busque la Orden de Trabajo y seleccione la tarea a realizar.
+                         Busque la Orden de Trabajo para iniciar.
                         </CardDescription>
                     </div>
                 </div>
@@ -193,58 +228,32 @@ export default function TasksPage() {
                 <form onSubmit={handleStartTask} className="space-y-6">
                  <div className="space-y-2">
                     <Label htmlFor="ot-search">Buscar por Número de OT</Label>
-                    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          role="combobox"
-                          aria-expanded={popoverOpen}
-                          className="w-full justify-between"
-                        >
-                          {foundOt
-                            ? foundOt.id
-                            : "Seleccione una OT..."}
-                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                        <Command>
-                          <CommandInput placeholder="Buscar OT por número..." />
-                          <CommandList>
-                            <CommandEmpty>No se encontraron OTs.</CommandEmpty>
-                            <CommandGroup>
-                              {initialOts.map((ot) => (
-                                <CommandItem
-                                  key={ot.id}
-                                  value={ot.id}
-                                  onSelect={(currentValue) => {
-                                    const selectedOt = initialOts.find(o => o.id.toLowerCase() === currentValue.toLowerCase());
-                                    if(selectedOt) {
-                                      setFoundOt(selectedOt);
-                                      setFormData({ id: selectedOt.id });
-                                      toast({ title: "OT Encontrada", description: `Se cargaron los datos para la OT: ${selectedOt.id}`});
-                                    }
-                                    setPopoverOpen(false)
-                                  }}
-                                >
-                                  <Check
-                                    className={cn(
-                                      "mr-2 h-4 w-4",
-                                      foundOt?.id === ot.id ? "opacity-100" : "opacity-0"
-                                    )}
-                                  />
-                                  {ot.id}
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                            id="ot-search"
+                            placeholder="Escriba el número de OT..."
+                            value={otSearchQuery}
+                            onChange={(e) => setOtSearchQuery(e.target.value)}
+                            className="pl-10"
+                        />
+                         {otSearchQuery && (
+                            <Button 
+                                type="button" 
+                                variant="ghost" 
+                                size="icon" 
+                                className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6" 
+                                onClick={() => setOtSearchQuery('')}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        )}
+                    </div>
+                    {searchMessage && <p className="text-sm text-muted-foreground">{searchMessage}</p>}
                 </div>
                 
                 {foundOt && (
-                    <div className="space-y-4 rounded-lg border bg-muted/50 p-4">
+                    <div className="space-y-4 rounded-lg border bg-muted/50 p-4 animate-in fade-in-50">
                         <h3 className="font-semibold">Detalles de la OT: {foundOt.id}</h3>
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="grid gap-2">
@@ -407,5 +416,3 @@ export default function TasksPage() {
     </div>
   );
 }
-
-    
