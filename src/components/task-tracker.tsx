@@ -23,8 +23,6 @@ interface TaskTrackerProps {
   onTakeLunch: () => void;
   startTime: number; // Timestamp when the task was started
   initialElapsedTime: number; // Elapsed time in seconds when component mounts
-  initialStatus: TaskStatus;
-  onStatusChange: (status: TaskStatus) => void;
 }
 
 const LUNCH_DURATION = 3600; // 1 hour in seconds
@@ -36,19 +34,12 @@ export function TaskTracker({
     lunchTaken, 
     onTakeLunch, 
     startTime, 
-    initialElapsedTime,
-    initialStatus,
-    onStatusChange
+    initialElapsedTime 
 }: TaskTrackerProps) {
-  const [status, setStatus] = useState<TaskStatus>(initialStatus);
+  const [status, setStatus] = useState<TaskStatus>('En Proceso');
   const [time, setTime] = useState(initialElapsedTime);
   const [lunchTimeRemaining, setLunchTimeRemaining] = useState(LUNCH_DURATION);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  
-  // Notify parent of status change
-  useEffect(() => {
-      onStatusChange(status);
-  }, [status, onStatusChange]);
 
   useEffect(() => {
     if (status === 'En Proceso') {
@@ -236,5 +227,3 @@ export function TaskTracker({
     </Card>
   );
 }
-
-    

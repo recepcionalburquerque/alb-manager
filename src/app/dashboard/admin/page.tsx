@@ -88,7 +88,7 @@ const LiveTaskCard = ({ task }: { task: any }) => {
             <CardContent className="space-y-2">
                     <p className="font-medium">{task.taskName}</p>
                     <div className="flex items-center justify-between text-sm">
-                        <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
+                        <Badge variant="default" className={getStatusColor('En Proceso')}>En Proceso</Badge>
                     </div>
             </CardContent>
         </Card>
@@ -131,7 +131,6 @@ export default function AdminDashboardPage() {
                             otNumber: taskInfo.details.id,
                             clientName: taskInfo.details.cliente,
                             taskName: taskLabel,
-                            status: taskInfo.status,
                             sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
                         };
                     });
