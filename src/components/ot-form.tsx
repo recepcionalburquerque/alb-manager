@@ -24,7 +24,7 @@ interface OtFormProps {
 }
 
 const otFormSchema = z.object({
-    id: z.string().optional(),
+    id: z.string().min(1, 'El número de OT es requerido.'),
     cliente: z.string().min(1, 'El cliente es requerido.'),
     marca: z.string().min(1, 'La marca es requerida.'),
     type: z.string().min(1, 'El tipo es requerido.'),
@@ -117,7 +117,8 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="ot-number">Número de OT</Label>
-                    <Input id="ot-number" {...register('id')} placeholder="Ej: OT-12345" readOnly={!!initialData} />
+                    <Input id="ot-number" {...register('id')} placeholder="Ej: OT-12345" />
+                    {errors.id && <p className="text-sm text-destructive">{errors.id.message}</p>}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="cliente">Cliente</Label>

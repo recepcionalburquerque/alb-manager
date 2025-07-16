@@ -82,7 +82,9 @@ export default function OTsPage() {
   };
   
   const updateOt = (updatedOt: OT) => {
-    setOts(prevOts => prevOts.map(ot => (ot.id === updatedOt.id ? updatedOt : ot)));
+    // Use the original ID from editingOt to find the record
+    const originalId = editingOt?.id;
+    setOts(prevOts => prevOts.map(ot => (ot.id === originalId ? updatedOt : ot)));
     setEditingOt(null);
     setEditDialogOpen(false);
      toast({
