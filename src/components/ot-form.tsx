@@ -16,9 +16,11 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, hpOptions, rpmOptions, tensionOptions, historicalDataExample } from '@/lib/constants';
+import type { OT } from '@/app/dashboard/ots/page';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
+    initialData?: OT | null;
 }
 
 const otFormSchema = z.object({
@@ -59,11 +61,11 @@ function EstimateButton() {
     );
 }
 
-export function OtForm({ onSubmit }: OtFormProps) {
+export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const { toast } = useToast();
     const [estimationState, formAction] = useFormState(getEstimatedDuration, null);
     
-    const { register, handleSubmit, control, watch, formState: { errors } } = useForm<OtFormData>({
+    const { register, handleSubmit, control, watch, formState: { errors }, reset } = useForm<OtFormData>({
         resolver: zodResolver(otFormSchema),
         defaultValues: {
             id: '',
@@ -79,11 +81,18 @@ export function OtForm({ onSubmit }: OtFormProps) {
             observaciones: '',
         }
     });
+    
+    useEffect(() => {
+        if(initialData) {
+            reset(initialData);
+        }
+    }, [initialData, reset]);
 
     const watchRpm = watch('rpm');
 
     const handleFormSubmit = (data: OtFormData) => {
-        onSubmit(data);
+        const dataToSubmit = initialData ? { ...initialData, ...data } : data;
+        onSubmit(dataToSubmit);
     };
 
     useEffect(() => {
@@ -101,7 +110,7 @@ export function OtForm({ onSubmit }: OtFormProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="ot-number">Número de OT</Label>
-                    <Input id="ot-number" {...register('id')} placeholder="Ej: OT-12345" />
+                    <Input id="ot-number" {...register('id')} placeholder="Ej: OT-12345" readOnly={!!initialData} />
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="cliente">Cliente</Label>
@@ -120,7 +129,7 @@ export function OtForm({ onSubmit }: OtFormProps) {
                         name="type"
                         control={control}
                         render={({ field }) => (
-                             <Select onValueChange={field.onChange} defaultValue={field.value}>
+                             <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
                                 <SelectTrigger id="ot-type"><SelectValue placeholder="Seleccione un tipo" /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="motor">Motor</SelectItem>
@@ -138,7 +147,7 @@ export function OtForm({ onSubmit }: OtFormProps) {
                         name="power"
                         control={control}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
                                 <SelectTrigger id="ot-power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
                                 <SelectContent>
                                     {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
@@ -154,7 +163,7 @@ export function OtForm({ onSubmit }: OtFormProps) {
                         name="rpm"
                         control={control}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
                                 <SelectTrigger id="ot-rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
                                 <SelectContent>
                                     {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'Otras' ? rpm : `${rpm} RPM`}</SelectItem>)}
@@ -182,7 +191,7 @@ export function OtForm({ onSubmit }: OtFormProps) {
                         name="tension"
                         control={control}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
                                 <SelectTrigger id="ot-voltage"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
                                 <SelectContent>
                                     {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
@@ -207,14 +216,32 @@ export function OtForm({ onSubmit }: OtFormProps) {
 
             <div className="grid gap-2">
                 <Label>Tareas Disponibles</Label>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-2 rounded-lg border p-4">
-                    {availableTasks.map(task => (
-                        <div key={task.id} className="flex items-center space-x-2">
-                            <input type="checkbox" id={`task-${task.id}`} {...register('tasks')} value={task.id} className="peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground" />
-                            <Label htmlFor={`task-${task.id}`} className="text-sm font-normal">{task.label}</Label>
+                <Controller
+                    name="tasks"
+                    control={control}
+                    render={({ field }) => (
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2 rounded-lg border p-4">
+                            {availableTasks.map(task => (
+                                <div key={task.id} className="flex items-center space-x-2">
+                                    <input 
+                                        type="checkbox" 
+                                        id={`task-${task.id}`}
+                                        value={task.id}
+                                        checked={field.value?.includes(task.id) || false}
+                                        onChange={(e) => {
+                                            const newTasks = e.target.checked
+                                                ? [...(field.value || []), task.id]
+                                                : (field.value || []).filter(v => v !== task.id);
+                                            field.onChange(newTasks);
+                                        }}
+                                        className="peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground" 
+                                    />
+                                    <Label htmlFor={`task-${task.id}`} className="text-sm font-normal">{task.label}</Label>
+                                </div>
+                            ))}
                         </div>
-                    ))}
-                </div>
+                    )}
+                />
                  {errors.tasks && <p className="text-sm text-destructive">{errors.tasks.message}</p>}
             </div>
 
@@ -262,7 +289,7 @@ export function OtForm({ onSubmit }: OtFormProps) {
             </div>
 
             <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
-              Guardar OT
+              {initialData ? 'Guardar Cambios' : 'Crear OT'}
             </Button>
         </form>
     );

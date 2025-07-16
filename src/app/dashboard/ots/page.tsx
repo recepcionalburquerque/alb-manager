@@ -22,6 +22,7 @@ export interface OT {
   rpm: string;
   tension: string;
   status: 'Ingresado' | 'En Proceso' | 'Finalizado';
+  tasks?: string[];
   customRpm?: string;
   cliente?: string;
   marca?: string;
@@ -31,19 +32,36 @@ export interface OT {
 
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>(initialOts);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
+  const [editingOt, setEditingOt] = useState<OT | null>(null);
   const { toast } = useToast();
 
   const addOt = (newOt: Omit<OT, 'status'>) => {
     // In a real app, the ID would come from a database.
     const newId = newOt.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
     setOts(prevOts => [...prevOts, { ...newOt, id: newId, status: 'Ingresado' }]);
-    setDialogOpen(false);
+    setCreateDialogOpen(false);
   };
   
+  const updateOt = (updatedOt: OT) => {
+    setOts(prevOts => prevOts.map(ot => (ot.id === updatedOt.id ? updatedOt : ot)));
+    setEditingOt(null);
+    setEditDialogOpen(false);
+     toast({
+        title: "OT Actualizada",
+        description: `La orden de trabajo ${updatedOt.id} ha sido modificada.`,
+    });
+  }
+  
+  const handleEditClick = (ot: OT) => {
+    setEditingOt(ot);
+    setEditDialogOpen(true);
+  }
+
   const addImportedOts = (importedOts: Omit<OT, 'status'>[]) => {
     const newOts = importedOts.map((ot, index) => ({
         ...ot,
@@ -96,7 +114,7 @@ export default function OTsPage() {
                 <OtImporter onImport={addImportedOts} />
               </DialogContent>
             </Dialog>
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
               <DialogTrigger asChild>
                 <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
                   <PlusCircle className="mr-2 h-4 w-4" />
@@ -155,7 +173,7 @@ export default function OTsPage() {
                             <QrCode className="mr-2 h-4 w-4" />
                             Generar QR
                           </DropdownMenuItem>
-                          <DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleEditClick(ot)}>
                             <FileEdit className="mr-2 h-4 w-4" />
                             Editar
                           </DropdownMenuItem>
@@ -179,6 +197,20 @@ export default function OTsPage() {
           </Table>
         </CardContent>
       </Card>
+      
+        {/* Edit OT Dialog */}
+        <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+            <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                <DialogTitle className="font-headline">Editar Orden de Trabajo: {editingOt?.id}</DialogTitle>
+                <DialogDescription>
+                    Modifique los detalles de la orden de trabajo seleccionada.
+                </DialogDescription>
+                </DialogHeader>
+                <OtForm onSubmit={updateOt} initialData={editingOt} />
+            </DialogContent>
+        </Dialog>
+
 
         {/* QR Code Dialog */}
         <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
