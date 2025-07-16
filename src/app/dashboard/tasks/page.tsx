@@ -83,14 +83,7 @@ export default function TasksPage() {
         if (storedUser) {
             const parsedUser = JSON.parse(storedUser);
             setCurrentUser(parsedUser);
-
-            const allCurrentTasks = localStorage.getItem(CURRENT_TASK_KEY);
-            if (allCurrentTasks) {
-                const tasksMap = JSON.parse(allCurrentTasks);
-                if (tasksMap[parsedUser.id]) {
-                    setCurrentTaskInfo(tasksMap[parsedUser.id]);
-                }
-            }
+            // DO NOT load current task from local storage to ensure a clean start
         } else {
              toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
         }
