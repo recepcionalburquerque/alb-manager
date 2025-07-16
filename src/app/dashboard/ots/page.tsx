@@ -123,6 +123,7 @@ export default function OTsPage() {
               <TableRow>
                 <TableHead>OT Nº</TableHead>
                 <TableHead>Cliente</TableHead>
+                <TableHead>Marca</TableHead>
                 <TableHead>Tipo</TableHead>
                 <TableHead>Especificaciones</TableHead>
                 <TableHead>Estado</TableHead>
@@ -135,6 +136,7 @@ export default function OTsPage() {
                   <TableRow key={ot.id}>
                     <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
                     <TableCell>{ot.cliente}</TableCell>
+                    <TableCell>{ot.marca}</TableCell>
                     <TableCell>{ot.type}</TableCell>
                     <TableCell>{ot.power} / {getDisplayRpm(ot)} / {ot.tension}</TableCell>
                     <TableCell><Badge variant={ot.status === 'Finalizado' ? 'default' : 'outline'} className={ot.status === 'Finalizado' ? 'bg-green-600 text-white' : ''}>{ot.status}</Badge></TableCell>
@@ -168,7 +170,7 @@ export default function OTsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
+                  <TableCell colSpan={7} className="h-24 text-center">
                     No hay órdenes de trabajo cargadas.
                   </TableCell>
                 </TableRow>
