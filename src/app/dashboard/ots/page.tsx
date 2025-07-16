@@ -174,20 +174,14 @@ export default function OTsPage() {
         
         let status: OT['status'] = ot.status;
 
-        // Any work (live or completed) means it's "In Process"
         if (isLive || tasksForOt.length > 0) {
             status = 'En Proceso';
         }
 
-        // If all assigned tasks are completed, it's "Finalizado"
-        if (ot.tasks && ot.tasks.length > 0 && tasksForOt.length === ot.tasks.length) {
-            // Additional check to make sure no one is currently working on it
-            if (!isLive) {
-                status = 'Finalizado';
-            }
+        if (ot.tasks && ot.tasks.length > 0 && tasksForOt.length === ot.tasks.length && !isLive) {
+            status = 'Finalizado';
         }
         
-        // If it was created but no work has been done, it remains "Ingresado"
         if (!isLive && tasksForOt.length === 0) {
             status = 'Ingresado';
         }
