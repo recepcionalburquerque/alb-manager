@@ -11,10 +11,11 @@ import { Label } from "./ui/label";
 import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
+import { formatHoursAndMinutes } from "@/lib/utils";
 
 interface TaskTrackerProps {
   taskName: string;
-  suggestedTime: string;
+  suggestedTime: number | null; // in hours
   onFinishTask: (finalTime: number) => void;
 }
 
@@ -72,7 +73,7 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
                     <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                         <Clock className="h-4 w-4" />
-                        <span>Tiempo Sugerido: {suggestedTime}</span>
+                        <span>Tiempo Sugerido: {formatHoursAndMinutes(suggestedTime)}</span>
                     </div>
                 </div>
                 <Badge variant={getStatusBadgeVariant()}>{status}</Badge>

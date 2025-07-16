@@ -26,7 +26,7 @@ interface OTDetails extends OT {
 
 interface CurrentTaskInfo {
   details: OTDetails;
-  suggestedTime: string; // in hours as string e.g., "4.5h"
+  suggestedTime: number | null; // in hours
 }
 
 interface CompletedTask extends CurrentTaskInfo {
@@ -40,7 +40,7 @@ export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
   const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
   const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
-  const [formData, setFormData] = useState<Partial<OTDetails & {suggestedTime: string}>>({});
+  const [formData, setFormData] = useState<Partial<OTDetails & {suggestedTime: number | null}>>({});
   
   const [otSearchQuery, setOtSearchQuery] = useState('');
   const [foundOt, setFoundOt] = useState<OT | null>(null);
@@ -56,10 +56,10 @@ export default function TasksPage() {
     if (foundOt?.power && formData.task) {
       const powerKey = foundOt.power as keyof typeof suggestedTimes;
       const taskKey = formData.task as keyof typeof suggestedTimes[typeof powerKey];
-      const time = suggestedTimes[powerKey]?.[taskKey] || 'N/A';
+      const time = suggestedTimes[powerKey]?.[taskKey] || null;
       setFormData(prev => ({ ...prev, suggestedTime: time }));
     } else {
-       setFormData(prev => ({ ...prev, suggestedTime: 'N/A' }));
+       setFormData(prev => ({ ...prev, suggestedTime: null }));
     }
   }, [foundOt, formData.task, suggestedTimes]);
 
@@ -99,7 +99,7 @@ export default function TasksPage() {
 
       setCurrentTaskInfo({ 
         details: details,
-        suggestedTime: formData.suggestedTime || 'N/A'
+        suggestedTime: formData.suggestedTime || null
       });
       resetManualEntry();
     } else {
@@ -156,11 +156,10 @@ export default function TasksPage() {
     return `${h}:${m}:${s}`;
   };
 
-  const getPerformance = (suggested: string, actual: number) => {
-      const suggestedHours = parseFloat(suggested.replace('h', ''));
-      if (isNaN(suggestedHours) || suggestedHours <= 0) return { label: "N/A", color: "bg-gray-400" };
+  const getPerformance = (suggestedHours: number | null, actualSeconds: number) => {
+      if (suggestedHours === null || suggestedHours <= 0) return { label: "N/A", color: "bg-gray-400" };
       
-      const actualHours = actual / 3600;
+      const actualHours = actualSeconds / 3600;
       const ratio = actualHours / suggestedHours;
 
       if (ratio < 0.90) return { label: "Eficiente", color: "bg-green-500 hover:bg-green-500" };
@@ -277,7 +276,7 @@ export default function TasksPage() {
                          <div className="grid gap-2 items-center">
                             <Label>Tiempo Sugerido</Label>
                             <div className="h-10 flex items-center px-3 rounded-md border border-input bg-background text-sm">
-                                {formData.suggestedTime ? formatHoursAndMinutes(parseFloat(formData.suggestedTime.replace('h', ''))) : 'N/A'}
+                                {formatHoursAndMinutes(formData.suggestedTime)}
                             </div>
                         </div>
                     </div>
@@ -363,12 +362,11 @@ export default function TasksPage() {
                             {completedTasks.length > 0 ? (
                                 completedTasks.map((task, index) => {
                                     const performance = getPerformance(task.suggestedTime, task.actualTime);
-                                    const suggestedHours = parseFloat(task.suggestedTime.replace('h', ''));
                                     return (
                                         <TableRow key={index}>
                                             <TableCell className="font-medium">{task.details.id}</TableCell>
                                             <TableCell>{availableTasks.find(t => t.id === task.details.task)?.label}</TableCell>
-                                            <TableCell>{formatHoursAndMinutes(suggestedHours)}</TableCell>
+                                            <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
                                             <TableCell>{formatChronometerTime(task.actualTime)}</TableCell>
                                             <TableCell>
                                                 <Badge variant="default" className={cn(performance.color, "text-white")}>{performance.label}</Badge>
