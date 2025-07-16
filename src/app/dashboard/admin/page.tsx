@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -15,9 +15,10 @@ import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, hpOptions } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
+import type { OT } from '../ots/page';
+import { initialOts } from '@/lib/mock-data';
 
-
-// --- START: MOCK DATA ---
+// --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
 const operatorNames = [
     'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
     'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
@@ -33,145 +34,6 @@ const users = [
     })),
 ];
 
-const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
-
-
-// Function to generate random tasks for users
-const generateUserTasks = () => {
-    let allTasks: any[] = [];
-    users.slice(1).forEach(user => { // All users except admin
-        for (let i = 0; i < 20; i++) { // Increased to 20 tasks per user for a month's data
-            const task = availableTasks[Math.floor(Math.random() * availableTasks.length)];
-            const otNumber = ots[Math.floor(Math.random() * ots.length)];
-            const hp = hpOptions[Math.floor(Math.random() * hpOptions.length)];
-            const expectedTime = Math.random() * 8 + 1; // 1 to 9 hours (decimal)
-            const performanceFactor = 0.7 + Math.random() * 0.8; // 0.7 to 1.5
-            const realTime = expectedTime * performanceFactor;
-            const ratio = realTime / expectedTime;
-            let performance;
-            if (ratio < 0.9) {
-                performance = 'Eficiente';
-            } else if (ratio <= 1.1) {
-                performance = 'Normal';
-            } else {
-                performance = 'Lento';
-            }
-            
-            allTasks.push({
-                id: `${user.id}-task-${i}`,
-                userId: user.id,
-                userName: user.name,
-                otNumber,
-                hp: hp,
-                taskName: task.label,
-                expectedTime,
-                realTime,
-                performance,
-                sector: task.label.includes('Bobinado') || task.label.includes('Cortado') ? 'Bobinado' : (task.label.includes('Armado') ? 'Mecánica' : 'Pintura'),
-                status: 'Finalizada',
-                date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toLocaleDateString('es-AR')
-            });
-        }
-    });
-    return allTasks;
-};
-
-const completedTasks = generateUserTasks();
-
-// Simulate some live tasks for the "Plano en vivo"
-const liveTasksData = [
-    { userId: 'user01', otNumber: 'OT-003', clientName: "Aceitera General Deheza", taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:03', sector: 'Bobinado' },
-    { userId: 'user04', otNumber: 'OT-005', clientName: "Frigorífico Paladini", taskName: 'Armado / ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:15', sector: 'Mecánica' },
-    { userId: 'user07', otNumber: 'OT-002', clientName: "Metalúrgica Acindar", taskName: 'Pintura', status: 'Pausada', performance: 'Lento', startTime: '09:01', sector: 'Pintura' },
-    { userId: 'user02', otNumber: 'OT-003', clientName: "Aceitera General Deheza", taskName: 'Barnizado', status: 'En curso', performance: 'Eficiente', startTime: '09:30', sector: 'Pintura' },
-    { userId: 'user05', otNumber: 'OT-008', clientName: "Molinos Río de la Plata", taskName: 'Cortado y Aislado', status: 'En curso', performance: 'Normal', startTime: '08:45', sector: 'Bobinado' },
-    { userId: 'user11', otNumber: 'OT-015', clientName: "John Deere", taskName: 'Bobinado', status: 'En curso', performance: 'Normal', startTime: '08:12', sector: 'Bobinado' },
-    { userId: 'user14', otNumber: 'OT-021', clientName: "Cargill", taskName: 'Armado / ensayos', status: 'En curso', performance: 'Eficiente', startTime: '08:30', sector: 'Mecánica' },
-    { userId: 'user09', otNumber: 'OT-018', clientName: "Ledesma", taskName: 'Pintura', status: 'En curso', performance: 'Lento', startTime: '09:05', sector: 'Pintura' },
-
-];
-
-const workOrders = ots.map(otId => {
-    const otTasks = completedTasks.filter(t => t.otNumber === otId);
-    if (otTasks.length === 0) return null;
-
-    const totalExpectedTime = otTasks.reduce((acc, t) => acc + t.expectedTime, 0);
-    const totalRealTime = otTasks.reduce((acc, t) => acc + t.realTime, 0);
-    const ratio = totalRealTime / totalExpectedTime;
-    let performance;
-    if (ratio < 0.9) {
-        performance = 'Eficiente';
-    } else if (ratio <= 1.1) {
-        performance = 'Normal';
-    } else {
-        performance = 'Lento';
-    }
-    
-    const interventions = [...new Set(otTasks.map(t => t.userName))];
-
-    return {
-        id: otId,
-        tasks: otTasks,
-        totalExpectedTime: totalExpectedTime,
-        totalRealTime: totalRealTime,
-        performance,
-        status: otTasks.every(t => t.status === 'Finalizada') ? 'Finalizada' : 'En Proceso',
-        interventions
-    };
-}).filter(ot => ot !== null);
-
-
-const idealTimesRaw: Record<string, Record<string, number>> = {
-  '0.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '0.75 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '1 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '1.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 4.0, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '2 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 4.0, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '3 HP': { 'Desarmado y presupuesto': 0.67, 'Cortado y Aislado': 2.0, 'Bobinado': 4.5, 'Armado / ensayos': 2.0, 'Raspado y Armado Bornera': 0.67, 'Pintura': 0.58, 'Barnizado': 0.33 },
-  '4 HP': { 'Desarmado y presupuesto': 0.67, 'Cortado y Aislado': 2.0, 'Bobinado': 4.5, 'Armado / ensayos': 2.0, 'Raspado y Armado Bornera': 0.67, 'Pintura': 0.58, 'Barnizado': 0.33 },
-  '5.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.0, 'Bobinado': 4.5, 'Armado / ensayos': 2.0, 'Raspado y Armado Bornera': 0.67, 'Pintura': 0.67, 'Barnizado': 0.33 },
-  '7.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.0, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
-  '10 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.5, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
-  '13.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.5, 'Bobinado': 5.5, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
-  '15 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.0, 'Bobinado': 6.5, 'Armado / ensayos': 3.0, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.5 },
-  '20 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.0, 'Bobinado': 6.5, 'Armado / ensayos': 3.0, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.5 },
-  '25 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.5, 'Bobinado': 9.0, 'Armado / ensayos': 3.5, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.67 },
-  '30 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.5, 'Bobinado': 9.0, 'Armado / ensayos': 3.5, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.67 },
-  '40 HP': { 'Desarmado y presupuesto': 2.5, 'Cortado y Aislado': 4.5, 'Bobinado': 10.0, 'Armado / ensayos': 4.5, 'Raspado y Armado Bornera': 1.5, 'Pintura': 1.5, 'Barnizado': 0.67 },
-  '50 HP': { 'Desarmado y presupuesto': 2.5, 'Cortado y Aislado': 7.0, 'Bobinado': 12.0, 'Armado / ensayos': 4.5, 'Raspado y Armado Bornera': 1.5, 'Pintura': 1.5, 'Barnizado': 0.83 },
-  '60 HP': { 'Desarmado y presupuesto': 2.5, 'Cortado y Aislado': 7.0, 'Bobinado': 12.0, 'Armado / ensayos': 5.0, 'Raspado y Armado Bornera': 1.5, 'Pintura': 1.5, 'Barnizado': 0.83 },
-  '75 HP': { 'Desarmado y presupuesto': 3.5, 'Cortado y Aislado': 8.0, 'Bobinado': 15.0, 'Armado / ensayos': 6.0, 'Raspado y Armado Bornera': 2.5, 'Pintura': 2.0, 'Barnizado': 1.5 },
-  '100 HP': { 'Desarmado y presupuesto': 3.5, 'Cortado y Aislado': 10.0, 'Bobinado': 18.0, 'Armado / ensayos': 8.0, 'Raspado y Armado Bornera': 2.5, 'Pintura': 2.0, 'Barnizado': 1.5 },
-  '125 HP': { 'Desarmado y presupuesto': 3.5, 'Cortado y Aislado': 10.0, 'Bobinado': 18.0, 'Armado / ensayos': 8.0, 'Raspado y Armado Bornera': 2.5, 'Pintura': 2.0, 'Barnizado': 1.5 },
-};
-
-const idealTimesData = hpOptions.flatMap(hp => 
-    availableTasks.map(task => {
-        const time = idealTimesRaw[hp]?.[task.label] ?? null;
-        return {
-            hp,
-            task: task.label,
-            time
-        };
-    })
-);
-
-
-const idealTimesWithAverages = idealTimesData.map(idealTime => {
-    const matchingTasks = completedTasks.filter(
-        completed => completed.hp === idealTime.hp && completed.taskName === idealTime.task
-    );
-    
-    if (matchingTasks.length === 0) {
-        return { ...idealTime, averageTime: null };
-    }
-
-    const totalRealTime = matchingTasks.reduce((acc, task) => acc + task.realTime, 0);
-    const averageTime = totalRealTime / matchingTasks.length;
-
-    return { ...idealTime, averageTime: averageTime };
-});
-
 // --- END: MOCK DATA ---
 
 const getPerformanceColor = (performance: string) => {
@@ -185,9 +47,10 @@ const getPerformanceColor = (performance: string) => {
 
 const getStatusColor = (status: string) => {
     switch (status) {
-        case 'En curso': return "bg-blue-500 text-white";
+        case 'En Proceso': return "bg-blue-500 text-white";
         case 'Pausada': return "bg-orange-500 text-white";
-        case 'Finalizada': return "bg-gray-700 text-white";
+        case 'Finalizado': return "bg-green-700 text-white";
+        case 'Ingresado': return "bg-gray-700 text-white";
         default: return "bg-gray-400";
     }
 };
@@ -203,13 +66,10 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
 
 type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
 
-const enrichedLiveTasks = liveTasksData.map(task => ({
-    ...task,
-    userName: users.find(u => u.id === task.userId)?.name || 'Desconocido',
-}));
+const OT_STORAGE_KEY = 'ots_data';
 
 
-const LiveTaskCard = ({ task }: { task: typeof enrichedLiveTasks[0] }) => {
+const LiveTaskCard = ({ task }: { task: any }) => {
     return (
         <Card key={task.userId} className="flex flex-col justify-between">
             <CardHeader className="flex flex-row items-center gap-4 pb-2">
@@ -234,9 +94,54 @@ const LiveTaskCard = ({ task }: { task: typeof enrichedLiveTasks[0] }) => {
 }
 
 export default function AdminDashboardPage() {
+    const [ots, setOts] = useState<OT[]>([]);
+    const [completedTasks, setCompletedTasks] = useState<any[]>([]); // Assuming completed tasks would come from a data source
+    const [idealTimesData, setIdealTimesData] = useState<any[]>([]);
+
     const [filter, setFilter] = useState<LiveViewFilter>('general');
     const [importDialogOpen, setImportDialogOpen] = useState(false);
     const [liveSearchQuery, setLiveSearchQuery] = useState('');
+
+     // Load OTs from localStorage on initial render
+    useEffect(() => {
+        try {
+            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+            const loadedOts = storedOts ? JSON.parse(storedOts) : initialOts;
+            setOts(loadedOts);
+
+            // TODO: In a real app, completed tasks and ideal times would be fetched from a DB.
+            // For now, we'll generate some mock data based on loaded OTs.
+            const { generatedTasks, generatedIdealTimes } = generateMockDataForAdmin(loadedOts);
+            setCompletedTasks(generatedTasks);
+            setIdealTimesData(generatedIdealTimes);
+
+        } catch (error) {
+            console.error("Failed to access localStorage:", error);
+            setOts(initialOts);
+             const { generatedTasks, generatedIdealTimes } = generateMockDataForAdmin(initialOts);
+            setCompletedTasks(generatedTasks);
+            setIdealTimesData(generatedIdealTimes);
+        }
+    }, []);
+
+    const enrichedLiveTasks = ots.filter(ot => ot.status === 'En Proceso').map(ot => {
+        // This is a placeholder for a real live task system.
+        // We'll randomly assign a user and a task from the OT.
+        const user = users[Math.floor(Math.random() * users.length)];
+        const taskLabel = availableTasks.find(t => t.id === ot.tasks?.[0])?.label || 'Tarea no definida';
+        return {
+            userId: user.id,
+            userName: user.name,
+            otNumber: ot.id,
+            clientName: ot.cliente,
+            taskName: taskLabel,
+            status: 'En curso',
+            performance: 'Normal', // Placeholder
+            startTime: '08:03', // Placeholder
+            sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
+        };
+    });
+
 
     const filteredLiveTasks = enrichedLiveTasks.filter(task => {
         if (!liveSearchQuery) return true;
@@ -244,8 +149,33 @@ export default function AdminDashboardPage() {
         return (
             task.otNumber.toLowerCase().includes(query) ||
             task.userName.toLowerCase().includes(query) ||
-            task.clientName.toLowerCase().includes(query)
+            task.clientName?.toLowerCase().includes(query)
         );
+    });
+
+    const workOrders = ots.map(ot => {
+        // This is a simplified calculation. A real app would aggregate completed task data.
+        const totalExpectedTime = (ot.tasks?.length || 0) * 4; // Placeholder
+        const totalRealTime = totalExpectedTime * (0.8 + Math.random() * 0.4); // Placeholder
+        const ratio = totalRealTime / totalExpectedTime;
+        let performance;
+        if (ratio < 0.9) {
+            performance = 'Eficiente';
+        } else if (ratio <= 1.1) {
+            performance = 'Normal';
+        } else {
+            performance = 'Lento';
+        }
+        
+        return {
+            id: ot.id,
+            tasks: [], // Placeholder for real task data
+            totalExpectedTime,
+            totalRealTime,
+            performance,
+            status: ot.status,
+            interventions: [users[1].name, users[2].name] // Placeholder
+        };
     });
 
     const renderLiveView = () => {
@@ -307,7 +237,7 @@ export default function AdminDashboardPage() {
                 if (liveTasks.length === 0) {
                     return (
                         <div className="text-center text-muted-foreground py-10">
-                            <p>No se encontraron tareas con el criterio de búsqueda.</p>
+                            <p>{liveSearchQuery ? "No se encontraron tareas con el criterio de búsqueda." : "No hay tareas en curso."}</p>
                         </div>
                     );
                 }
@@ -387,7 +317,7 @@ export default function AdminDashboardPage() {
                                     <div className="flex items-center justify-between w-full pr-4">
                                         <div className="flex items-center gap-4">
                                             <span className="font-mono font-semibold">{ot.id}</span>
-                                            <Badge variant="outline">{ot.status}</Badge>
+                                            <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
                                         </div>
                                         <div className="flex items-center gap-4 text-sm">
                                             <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(ot.totalRealTime)} / {formatHoursAndMinutes(ot.totalExpectedTime)}</span>
@@ -399,7 +329,7 @@ export default function AdminDashboardPage() {
                                     <h4 className="font-semibold mb-2">Detalles de la OT:</h4>
                                     <div className='mb-4'>
                                         <p className='text-sm'><Users className="inline h-4 w-4 mr-1" /> <strong>Intervinieron:</strong> {ot.interventions.join(', ')}</p>
-                                         <p className='text-sm'><Clock className="inline h-4 w-4 mr-1" /> <strong>Estado:</strong> {ot.status}</p>
+                                         <p className='text-sm'><Clock className="inline h-4 w-4 mr-1" /> <strong>Estado:</strong> <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge></p>
                                     </div>
                                     <Table>
                                         <TableHeader>
@@ -412,7 +342,7 @@ export default function AdminDashboardPage() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {ot.tasks.map(task => (
+                                            {ot.tasks.map((task: any) => (
                                                 <TableRow key={task.id}>
                                                     <TableCell>{task.taskName}</TableCell>
                                                     <TableCell>{task.userName}</TableCell>
@@ -471,7 +401,7 @@ export default function AdminDashboardPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                           {idealTimesWithAverages.map((item, index) => {
+                           {idealTimesData.map((item, index) => {
                                const avgPerformance = getPerformanceFromTimes(item.time, item.averageTime);
                                return (
                                 <TableRow key={index}>
@@ -501,4 +431,82 @@ export default function AdminDashboardPage() {
 
         </div>
     );
+}
+
+
+function generateMockDataForAdmin(ots: OT[]) {
+    // Function to generate random tasks for users
+    const generateUserTasks = () => {
+        let allTasks: any[] = [];
+        users.slice(1).forEach(user => { // All users except admin
+            for (let i = 0; i < 5; i++) { // Generate a few tasks per user for demo
+                const taskDef = availableTasks[Math.floor(Math.random() * availableTasks.length)];
+                const ot = ots[Math.floor(Math.random() * ots.length)];
+                const expectedTime = Math.random() * 8 + 1; // 1 to 9 hours (decimal)
+                const performanceFactor = 0.7 + Math.random() * 0.8; // 0.7 to 1.5
+                const realTime = expectedTime * performanceFactor;
+                const ratio = realTime / expectedTime;
+                let performance;
+                if (ratio < 0.9) {
+                    performance = 'Eficiente';
+                } else if (ratio <= 1.1) {
+                    performance = 'Normal';
+                } else {
+                    performance = 'Lento';
+                }
+                
+                allTasks.push({
+                    id: `${user.id}-task-${i}`,
+                    userId: user.id,
+                    userName: user.name,
+                    otNumber: ot.id,
+                    hp: ot.power,
+                    taskName: taskDef.label,
+                    expectedTime,
+                    realTime,
+                    performance,
+                    status: 'Finalizada',
+                    date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toLocaleDateString('es-AR')
+                });
+            }
+        });
+        return allTasks;
+    };
+
+    const completedTasks = generateUserTasks();
+
+    const idealTimesRaw: Record<string, Record<string, number>> = {
+      '0.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
+      '10 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.5, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
+      '25 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.5, 'Bobinado': 9.0, 'Armado / ensayos': 3.5, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.67 },
+      '7.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.0, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
+    };
+
+    const idealTimesData = hpOptions.flatMap(hp => 
+        availableTasks.map(task => {
+            const time = idealTimesRaw[hp]?.[task.label] ?? null;
+            return {
+                hp,
+                task: task.label,
+                time
+            };
+        })
+    );
+
+    const idealTimesWithAverages = idealTimesData.map(idealTime => {
+        const matchingTasks = completedTasks.filter(
+            completed => completed.hp === idealTime.hp && completed.taskName === idealTime.task
+        );
+        
+        if (matchingTasks.length === 0) {
+            return { ...idealTime, averageTime: null };
+        }
+
+        const totalRealTime = matchingTasks.reduce((acc, task) => acc + task.realTime, 0);
+        const averageTime = totalRealTime / matchingTasks.length;
+
+        return { ...idealTime, averageTime: averageTime };
+    });
+
+    return { generatedTasks: completedTasks, generatedIdealTimes: idealTimesWithAverages };
 }

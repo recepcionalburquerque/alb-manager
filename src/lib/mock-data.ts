@@ -30,30 +30,4 @@ export const initialOts: OT[] = [
     observaciones: 'Requiere cambio de rodamientos',
     tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'armado_ensayos']
   },
-  { 
-    id: 'OT-00003', 
-    cliente: 'Aceitera General Deheza', 
-    marca: 'Siemens', 
-    type: 'Motor', 
-    power: '25 HP', 
-    rpm: '1500', 
-    tension: '380V', 
-    status: 'Ingresado', 
-    fallaAparente: 'Vibración excesiva', 
-    observaciones: '',
-    tasks: ['desarmado_presupuesto', 'balanceos_dinamicos', 'armado_ensayos']
-  },
-  { 
-    id: 'OT-00004', 
-    cliente: 'Molinos Río de la Plata', 
-    marca: 'Cestari', 
-    type: 'Reductor', 
-    power: '7.5 HP', 
-    rpm: '750', 
-    tension: '380V', 
-    status: 'Finalizado', 
-    fallaAparente: 'Fuga de aceite', 
-    observaciones: 'Se cambió retén',
-    tasks: ['desarmado_presupuesto', 'limpieza_partes', 'mecanizado_torneria', 'armado_ensayos']
-  },
 ];
