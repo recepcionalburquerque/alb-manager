@@ -75,15 +75,35 @@ export default function OTsPage() {
 
 
   const addOt = (newOt: Omit<OT, 'status'>) => {
-    // In a real app, the ID would come from a database.
     const newId = newOt.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
+    
+    // Check for duplicate ID
+    if (ots.some(ot => ot.id.toLowerCase() === newId.toLowerCase())) {
+        toast({
+            title: "Error al crear OT",
+            description: "El número de OT ya existe. Por favor, ingrese un número único.",
+            variant: "destructive",
+        });
+        return;
+    }
+
     setOts(prevOts => [...prevOts, { ...newOt, id: newId, status: 'Ingresado' }]);
     setCreateDialogOpen(false);
   };
   
   const updateOt = (updatedOt: OT) => {
-    // Use the original ID from editingOt to find the record
     const originalId = editingOt?.id;
+
+    // Check if the new ID already exists, excluding the current OT being edited
+    if (ots.some(ot => ot.id.toLowerCase() === updatedOt.id.toLowerCase() && ot.id !== originalId)) {
+        toast({
+            title: "Error al actualizar",
+            description: "El nuevo número de OT ya está en uso por otra orden de trabajo.",
+            variant: "destructive",
+        });
+        return;
+    }
+
     setOts(prevOts => prevOts.map(ot => (ot.id === originalId ? updatedOt : ot)));
     setEditingOt(null);
     setEditDialogOpen(false);
