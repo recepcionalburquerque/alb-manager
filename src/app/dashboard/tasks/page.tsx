@@ -10,18 +10,15 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
 import { hpOptions, rpmOptions, tensionOptions, availableTasks, suggestedTimes } from '@/lib/constants';
+import { initialOts } from '@/lib/mock-data';
+import type { OT } from '../ots/page';
 
-interface OTDetails {
-  otNumber: string;
-  power: string;
-  rpm: string;
-  customRpm?: string;
-  tension: string;
+interface OTDetails extends OT {
   task: string;
 }
 
@@ -42,33 +39,52 @@ export default function TasksPage() {
   const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
   const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
   const [formData, setFormData] = useState<Partial<OTDetails & {suggestedTime: string}>>({});
+  const [otSearchQuery, setOtSearchQuery] = useState('');
+  const [foundOt, setFoundOt] = useState<OT | null>(null);
+  
   const { toast } = useToast();
 
   useEffect(() => {
-    if (formData.power && formData.task) {
-      const time = suggestedTimes[formData.power as keyof typeof suggestedTimes]?.[formData.task] || 'N/A';
+    if (foundOt?.power && formData.task) {
+      const timeKey = foundOt.power as keyof typeof suggestedTimes;
+      const taskKey = formData.task;
+      const time = suggestedTimes[timeKey]?.[taskKey] || 'N/A';
       setFormData(prev => ({ ...prev, suggestedTime: time }));
     } else {
-      setFormData(prev => ({ ...prev, suggestedTime: 'N/A' }));
+       setFormData(prev => ({ ...prev, suggestedTime: 'N/A' }));
     }
-  }, [formData.power, formData.task]);
+  }, [foundOt, formData.task]);
+
+  const handleOtSearch = () => {
+      const ot = initialOts.find(o => o.id.toLowerCase() === otSearchQuery.toLowerCase());
+      if (ot) {
+          setFoundOt(ot);
+          setFormData({ otNumber: ot.id }); // Use otNumber for consistency with previous state structure
+          toast({ title: "OT Encontrada", description: `Se cargaron los datos para la OT: ${ot.id}`});
+      } else {
+          setFoundOt(null);
+          toast({ title: "OT no encontrada", description: "No se encontró una OT con ese número. Verifique e intente de nuevo.", variant: 'destructive'});
+      }
+  };
 
   const handleStartTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.otNumber && formData.power && formData.rpm && formData.tension && formData.task) {
-       // If RPM is 'Otras' but no custom value is entered, prevent submission or handle as needed
-      if (formData.rpm === 'Otras' && !formData.customRpm) {
-        toast({
-          title: "Campo Requerido",
-          description: "Por favor, ingrese un valor de RPM personalizado.",
-          variant: "destructive"
-        });
-        return;
-      }
+    if (foundOt && formData.task) {
+      const details: OTDetails = {
+        ...foundOt,
+        task: formData.task
+      };
+
       setCurrentTaskInfo({ 
-        details: formData as OTDetails, 
+        details: details,
         suggestedTime: formData.suggestedTime || 'N/A'
       });
+      // Reset search state
+      setOtSearchQuery('');
+      setFoundOt(null);
+      setFormData({});
+    } else {
+      toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
     }
   };
 
@@ -90,17 +106,24 @@ export default function TasksPage() {
   
   const handleScanSuccess: QrCodeSuccessCallback = (decodedText, result) => {
     toast({ title: "QR Escaneado", description: `OT: ${decodedText}` });
-    setFormData({ otNumber: decodedText });
-    setMode('manual');
+    const ot = initialOts.find(o => o.id.toLowerCase() === decodedText.toLowerCase());
+     if (ot) {
+          setFoundOt(ot);
+          setOtSearchQuery(ot.id);
+          setFormData({ otNumber: ot.id });
+          setMode('manual');
+      } else {
+          toast({ title: "OT no encontrada", description: "La OT del QR no existe en el sistema.", variant: 'destructive'});
+      }
   };
 
   const handleScanError = (errorMessage: string) => {
     // console.error(errorMessage);
   };
   
-  const getDisplayRpm = (details: OTDetails) => {
+  const getDisplayRpm = (details: Partial<OTDetails>) => {
     if (details.rpm === 'Otras' && details.customRpm) {
-      return `${details.customRpm} RPM (Personalizado)`;
+      return `${details.customRpm} RPM`;
     }
     return `${details.rpm} RPM`;
   }
@@ -125,6 +148,13 @@ export default function TasksPage() {
       if (ratio <= 1.10) return { label: "Normal", color: "bg-yellow-500 hover:bg-yellow-500" };
       return { label: "Lento", color: "bg-red-500 hover:bg-red-500" };
   }
+  
+  const resetManualEntry = () => {
+    setMode('selection');
+    setFormData({});
+    setFoundOt(null);
+    setOtSearchQuery('');
+  }
 
   const renderContent = () => {
     if (currentTaskInfo) {
@@ -132,12 +162,12 @@ export default function TasksPage() {
         <div>
             <Card className='mb-4'>
                 <CardHeader>
-                    <CardTitle>Detalles de la OT: {currentTaskInfo.details.otNumber}</CardTitle>
+                    <CardTitle>Detalles de la OT: {currentTaskInfo.details.id}</CardTitle>
                     <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
                 </CardHeader>
             </Card>
             <TaskTracker
-                key={`${currentTaskInfo.details.otNumber}-${currentTaskInfo.details.task}`}
+                key={`${currentTaskInfo.details.id}-${currentTaskInfo.details.task}`}
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onFinishTask={handleFinishTask}
@@ -152,84 +182,77 @@ export default function TasksPage() {
             <Card>
             <CardHeader>
                 <div className="flex items-center gap-4">
-                     <Button variant="ghost" size="icon" onClick={() => { setMode('selection'); setFormData({}); }}>
+                     <Button variant="ghost" size="icon" onClick={resetManualEntry}>
                         <ArrowLeft />
                     </Button>
                     <div>
                         <CardTitle>Iniciar Nueva Tarea</CardTitle>
                         <CardDescription>
-                        Ingrese los detalles de la Orden de Trabajo y seleccione la tarea a realizar.
+                         Busque la Orden de Trabajo y seleccione la tarea a realizar.
                         </CardDescription>
                     </div>
                 </div>
             </CardHeader>
             <CardContent>
                 <form onSubmit={handleStartTask} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                    <Label htmlFor="ot-number">Número de OT</Label>
-                    <Input id="ot-number" name="ot-number" placeholder="Ej: OT-12345" required onChange={(e) => handleFormChange('otNumber', e.target.value)} value={formData.otNumber || ''} />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="task">Tarea a Realizar</Label>
-                        <Select name="task" required onValueChange={(value) => handleFormChange('task', value)} value={formData.task || ''}>
-                            <SelectTrigger id="task"><SelectValue placeholder="Seleccione una tarea" /></SelectTrigger>
-                            <SelectContent>
-                                {availableTasks.map(task => (
-                                    <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    <div className="grid gap-2">
-                    <Label htmlFor="power">Potencia (HP)</Label>
-                    <Select name="power" required onValueChange={(value) => handleFormChange('power', value)} value={formData.power || ''}>
-                        <SelectTrigger id="power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
-                        <SelectContent>
-                        {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="rpm">RPM</Label>
-                        <Select name="rpm" required onValueChange={(value) => handleFormChange('rpm', value)} value={formData.rpm || ''}>
-                            <SelectTrigger id="rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
-                            <SelectContent>
-                            {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'Otras' ? rpm : `${rpm} RPM`}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    {formData.rpm === 'Otras' && (
-                        <div className="grid gap-2">
-                            <Label htmlFor="custom-rpm">RPM Personalizadas</Label>
-                            <Input 
-                                id="custom-rpm" 
-                                name="custom-rpm" 
-                                placeholder="Ej: 2500" 
-                                required 
-                                type="number"
-                                onChange={(e) => handleFormChange('customRpm', e.target.value)} 
-                                value={formData.customRpm || ''} 
-                            />
-                        </div>
-                    )}
-                    <div className="grid gap-2">
-                    <Label htmlFor="tension">Tensión</Label>
-                    <Select name="tension" required onValueChange={(value) => handleFormChange('tension', value)} value={formData.tension || ''}>
-                        <SelectTrigger id="tension"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
-                        <SelectContent>
-                        {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                    </div>
-                    <div className="grid gap-2 items-center">
-                        <Label>Tiempo Sugerido</Label>
-                        <div className="h-10 flex items-center px-3 rounded-md border border-input bg-background text-sm">
-                            {formData.suggestedTime || 'N/A'}
-                        </div>
+                 <div className="space-y-2">
+                    <Label htmlFor="ot-search">Buscar por Número de OT</Label>
+                    <div className="flex gap-2">
+                        <Input 
+                            id="ot-search" 
+                            name="ot-search" 
+                            placeholder="Ej: OT-00001" 
+                            value={otSearchQuery}
+                            onChange={(e) => setOtSearchQuery(e.target.value)}
+                        />
+                        <Button type="button" onClick={handleOtSearch}><Search className="mr-2 h-4 w-4"/>Buscar</Button>
                     </div>
                 </div>
-                <Button type="submit" className="w-full sm:w-auto">
+                
+                {foundOt && (
+                    <div className="space-y-4 rounded-lg border bg-muted/50 p-4">
+                        <h3 className="font-semibold">Detalles de la OT: {foundOt.id}</h3>
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid gap-2">
+                                <Label>Potencia (HP)</Label>
+                                <Input readOnly disabled value={foundOt.power} />
+                            </div>
+                             <div className="grid gap-2">
+                                <Label>RPM</Label>
+                                <Input readOnly disabled value={getDisplayRpm(foundOt)} />
+                            </div>
+                             <div className="grid gap-2">
+                                <Label>Tensión</Label>
+                                <Input readOnly disabled value={foundOt.tension} />
+                            </div>
+                             <div className="grid gap-2">
+                                <Label>Tipo</Label>
+                                <Input readOnly disabled value={foundOt.type} />
+                            </div>
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label htmlFor="task">Tarea a Realizar</Label>
+                            <Select name="task" required onValueChange={(value) => handleFormChange('task', value)} value={formData.task || ''}>
+                                <SelectTrigger id="task"><SelectValue placeholder="Seleccione una tarea" /></SelectTrigger>
+                                <SelectContent>
+                                    {availableTasks.map(task => (
+                                        <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                         <div className="grid gap-2 items-center">
+                            <Label>Tiempo Sugerido</Label>
+                            <div className="h-10 flex items-center px-3 rounded-md border border-input bg-background text-sm">
+                                {formData.suggestedTime || 'N/A'}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+
+                <Button type="submit" className="w-full sm:w-auto" disabled={!foundOt || !formData.task}>
                     Comenzar Tarea <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
                 </form>
@@ -267,7 +290,7 @@ export default function TasksPage() {
                 <Card className="hover:shadow-lg transition-shadow">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Edit /> Ingreso Manual</CardTitle>
-                        <CardDescription>Complete los datos de la OT y la tarea para iniciar el registro.</CardDescription>
+                        <CardDescription>Busque una OT por su número y seleccione la tarea para iniciar el registro.</CardDescription>
                     </CardHeader>
                     <CardFooter>
                         <Button className="w-full" onClick={() => setMode('manual')}>Iniciar Tarea Manualmente</Button>
@@ -310,7 +333,7 @@ export default function TasksPage() {
                                     const performance = getPerformance(task.suggestedTime, task.actualTime);
                                     return (
                                         <TableRow key={index}>
-                                            <TableCell className="font-medium">{task.details.otNumber}</TableCell>
+                                            <TableCell className="font-medium">{task.details.id}</TableCell>
                                             <TableCell>{availableTasks.find(t => t.id === task.details.task)?.label}</TableCell>
                                             <TableCell>{task.suggestedTime}</TableCell>
                                             <TableCell>{formatTime(task.actualTime)}</TableCell>

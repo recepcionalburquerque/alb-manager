@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import QRCode from 'qrcode.react';
 import { useToast } from '@/hooks/use-toast';
+import { initialOts } from '@/lib/mock-data';
 
 export interface OT {
   id: string;
@@ -21,10 +22,11 @@ export interface OT {
   rpm: string;
   tension: string;
   status: 'Ingresado' | 'En Proceso' | 'Finalizado';
+  customRpm?: string;
 }
 
 export default function OTsPage() {
-  const [ots, setOts] = useState<OT[]>([]);
+  const [ots, setOts] = useState<OT[]>(initialOts);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -57,6 +59,13 @@ export default function OTsPage() {
     setSelectedOt(ot);
     setQrDialogOpen(true);
   };
+  
+  const getDisplayRpm = (ot: OT) => {
+    if (ot.rpm === 'Otras' && ot.customRpm) {
+      return `${ot.customRpm} RPM`;
+    }
+    return `${ot.rpm} RPM`;
+  }
 
   return (
     <div className="space-y-8">
@@ -121,7 +130,7 @@ export default function OTsPage() {
                   <TableRow key={ot.id}>
                     <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
                     <TableCell>{ot.type}</TableCell>
-                    <TableCell>{ot.power} / {ot.rpm} RPM / {ot.tension}</TableCell>
+                    <TableCell>{ot.power} / {getDisplayRpm(ot)} / {ot.tension}</TableCell>
                     <TableCell><Badge variant={ot.status === 'Finalizado' ? 'default' : 'outline'} className={ot.status === 'Finalizado' ? 'bg-green-600 text-white' : ''}>{ot.status}</Badge></TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
