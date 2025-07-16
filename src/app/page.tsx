@@ -1,28 +1,62 @@
+
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Logo } from '@/components/logo';
+import { useToast } from '@/hooks/use-toast';
+import { initialUsers } from '@/lib/mock-data'; // Using a shared user source
 
-type Role = 'operario' | 'admin' | 'coordinador';
+const AUTH_USER_KEY = 'authenticated_user';
 
 export default function LoginPage() {
-  const [role, setRole] = useState<Role>('operario');
+  const router = useRouter();
+  const { toast } = useToast();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
-  const getRedirectPath = () => {
-    switch (role) {
-      case 'admin':
-        return '/dashboard/admin';
-      case 'coordinador':
-        return '/dashboard/ots';
-      case 'operario':
-      default:
-        return '/dashboard/tasks';
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const user = initialUsers.find(
+      (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
+    );
+
+    if (user) {
+      try {
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+
+        switch (user.role) {
+          case 'Administrador':
+            router.push('/dashboard/admin');
+            break;
+          case 'Coordinador':
+            router.push('/dashboard/ots');
+            break;
+          case 'Operario':
+            router.push('/dashboard/tasks');
+            break;
+          default:
+            router.push('/dashboard/tasks');
+        }
+      } catch (error) {
+        console.error("Failed to set user in localStorage", error);
+        toast({
+            title: "Error de Aplicación",
+            description: "No se pudo guardar la sesión de usuario.",
+            variant: "destructive"
+        });
+      }
+    } else {
+      toast({
+        title: "Error de Autenticación",
+        description: "Email o contraseña incorrectos.",
+        variant: "destructive"
+      });
     }
   };
 
@@ -34,43 +68,37 @@ export default function LoginPage() {
             <Logo className="w-16 h-16 text-primary" />
           </div>
           <CardTitle className="font-headline text-2xl">OT Manager</CardTitle>
-          <CardDescription>Seleccione su perfil para continuar</CardDescription>
+          <CardDescription>Ingrese sus credenciales para continuar</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4">
+          <form onSubmit={handleLogin} className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="m@ejemplo.com" required />
+              <Input 
+                id="email" 
+                type="email" 
+                placeholder="m@ejemplo.com" 
+                required 
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
             <div className="grid gap-2">
               <div className="flex items-center">
                 <Label htmlFor="password">Contraseña</Label>
               </div>
-              <Input id="password" type="password" required />
+              <Input 
+                id="password" 
+                type="password" 
+                required 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </div>
-             <div className="grid gap-2">
-                <Label>Perfil</Label>
-                <RadioGroup defaultValue="operario" onValueChange={(value: Role) => setRole(value)} className="grid grid-cols-2 gap-2">
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="operario" id="r-operario" />
-                    <Label htmlFor="r-operario">Operario</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="coordinador" id="r-coordinador" />
-                    <Label htmlFor="r-coordinador">Coordinador</Label>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="admin" id="r-admin" />
-                    <Label htmlFor="r-admin">Administrador</Label>
-                  </div>
-                </RadioGroup>
-              </div>
-            <Link href={getRedirectPath()} passHref className="w-full">
-              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
-                Ingresar
-              </Button>
-            </Link>
-          </div>
+            <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
+              Ingresar
+            </Button>
+          </form>
         </CardContent>
       </Card>
     </div>

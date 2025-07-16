@@ -16,23 +16,10 @@ import { availableTasks, hpOptions } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT } from '../ots/page';
-import { initialOts } from '@/lib/mock-data';
+import { initialOts, initialUsers } from '@/lib/mock-data';
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
-const operatorNames = [
-    'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
-    'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
-    'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
-];
-
-const users = [
-    { id: 'admin01', name: 'Admin', role: 'Administrador' },
-    ...operatorNames.map((name, i) => ({
-        id: `user${String(i + 1).padStart(2, '0')}`,
-        name: name,
-        role: 'Operario',
-    })),
-];
+const users = initialUsers;
 
 // --- END: MOCK DATA ---
 
@@ -127,7 +114,7 @@ export default function AdminDashboardPage() {
     const enrichedLiveTasks = ots.filter(ot => ot.status === 'En Proceso').map(ot => {
         // This is a placeholder for a real live task system.
         // We'll randomly assign a user and a task from the OT.
-        const user = users[Math.floor(Math.random() * users.length)];
+        const user = users.find(u => u.role === 'Operario') || users[1]; // Fallback to first operator
         const taskLabel = availableTasks.find(t => t.id === ot.tasks?.[0])?.label || 'Tarea no definida';
         return {
             userId: user.id,
@@ -135,7 +122,7 @@ export default function AdminDashboardPage() {
             otNumber: ot.id,
             clientName: ot.cliente,
             taskName: taskLabel,
-            status: 'En curso',
+            status: ot.status, // Use real status
             performance: 'Normal', // Placeholder
             startTime: '08:03', // Placeholder
             sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
@@ -438,7 +425,7 @@ function generateMockDataForAdmin(ots: OT[]) {
     // Function to generate random tasks for users
     const generateUserTasks = () => {
         let allTasks: any[] = [];
-        users.slice(1).forEach(user => { // All users except admin
+        users.filter(u => u.role === 'Operario').forEach(user => { // All users except admin
             for (let i = 0; i < 5; i++) { // Generate a few tasks per user for demo
                 const taskDef = availableTasks[Math.floor(Math.random() * availableTasks.length)];
                 const ot = ots[Math.floor(Math.random() * ots.length)];

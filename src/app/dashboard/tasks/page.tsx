@@ -19,6 +19,11 @@ import { initialOts } from '@/lib/mock-data';
 import type { OT } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 
+interface LoggedInUser {
+    id: string;
+    name: string;
+    role: string;
+}
 
 interface OTDetails extends OT {
   task: string;
@@ -32,11 +37,14 @@ interface CurrentTaskInfo {
 interface CompletedTask extends CurrentTaskInfo {
     actualTime: number; // in seconds
     date: string;
+    userId: string;
 }
 
 type Mode = 'selection' | 'manual' | 'qr';
 
 const OT_STORAGE_KEY = 'ots_data';
+const COMPLETED_TASKS_KEY = 'completed_tasks_data';
+const AUTH_USER_KEY = 'authenticated_user';
 
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
@@ -49,20 +57,46 @@ export default function TasksPage() {
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [lunchTakenToday, setLunchTakenToday] = useState<boolean>(false);
   const [allOts, setAllOts] = useState<OT[]>([]);
-
+  const [currentUser, setCurrentUser] = useState<LoggedInUser | null>(null);
 
   const { toast } = useToast();
 
   useEffect(() => {
-    // Load OTs from the same localStorage source as the coordinator page
+    // Load data from localStorage
     try {
         const storedOts = localStorage.getItem(OT_STORAGE_KEY);
         setAllOts(storedOts ? JSON.parse(storedOts) : initialOts);
+        
+        const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
+        setCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : []);
+        
+        const storedUser = localStorage.getItem(AUTH_USER_KEY);
+        if (storedUser) {
+            setCurrentUser(JSON.parse(storedUser));
+        } else {
+             toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
+        }
+
     } catch (error) {
-        console.error("Failed to load OTs from localStorage:", error);
+        console.error("Failed to load data from localStorage:", error);
         setAllOts(initialOts);
     }
-  }, []);
+  }, [toast]);
+  
+   // Save completed tasks to localStorage whenever they change
+  useEffect(() => {
+    try {
+        localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify(completedTasks));
+    } catch (error) {
+        console.error("Failed to save completed tasks to localStorage:", error);
+    }
+  }, [completedTasks]);
+  
+  const userCompletedTasks = useMemo(() => {
+      if (!currentUser) return [];
+      return completedTasks.filter(task => task.userId === currentUser.id);
+  }, [completedTasks, currentUser]);
+
 
   const suggestedTimes = useMemo(() => {
     return suggestedTimesData;
@@ -139,11 +173,12 @@ export default function TasksPage() {
   };
 
   const handleFinishTask = (finalTime: number) => {
-    if (currentTaskInfo) {
+    if (currentTaskInfo && currentUser) {
       const newCompletedTask: CompletedTask = {
         ...currentTaskInfo,
         actualTime: finalTime,
         date: new Date().toLocaleDateString('es-AR'),
+        userId: currentUser.id,
       };
       setCompletedTasks(prev => [newCompletedTask, ...prev]);
     }
@@ -394,8 +429,8 @@ export default function TasksPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {completedTasks.length > 0 ? (
-                                completedTasks.map((task, index) => {
+                            {userCompletedTasks.length > 0 ? (
+                                userCompletedTasks.map((task, index) => {
                                     const performance = getPerformance(task.suggestedTime, task.actualTime);
                                     return (
                                         <TableRow key={index}>
@@ -432,7 +467,7 @@ export default function TasksPage() {
       <div>
         <h1 className="text-3xl font-headline font-bold">Registro de Tareas</h1>
         <p className="text-muted-foreground">
-         {mode === 'selection' ? 'Seleccione un método para iniciar o vea sus tareas recientes.' : 'Complete los datos para continuar.'}
+         {currentTaskInfo ? `Actualmente trabajando en ${selectedTaskLabel}` : (mode === 'selection' ? 'Seleccione un método para iniciar o vea sus tareas recientes.' : 'Complete los datos para continuar.')}
         </p>
       </div>
       {renderContent()}

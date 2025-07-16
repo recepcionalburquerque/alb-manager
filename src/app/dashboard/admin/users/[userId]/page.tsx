@@ -14,30 +14,18 @@ import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, hpOptions } from '@/lib/constants';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { initialUsers } from '@/lib/mock-data';
+import { useToast } from '@/hooks/use-toast';
 
 
 // --- START: MOCK DATA (Should be consistent with admin page) ---
-const operatorNames = [
-    'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
-    'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
-    'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
-];
-
-const allUsers = [
-    { id: 'admin01', name: 'Admin Principal', role: 'Administrador' },
-    ...operatorNames.map((name, i) => ({
-        id: `user${String(i + 1).padStart(2, '0')}`,
-        name: name,
-        role: 'Operario' as const,
-    })),
-];
-
+const allUsers = initialUsers;
 const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
 
 
 const generateUserTasks = () => {
     let allTasks: any[] = [];
-    allUsers.slice(1).forEach(user => { 
+    allUsers.filter(u => u.role === 'Operario').forEach(user => { 
         for (let i = 0; i < 20; i++) {
             const task = availableTasks[Math.floor(Math.random() * availableTasks.length)];
             const otNumber = ots[Math.floor(Math.random() * ots.length)];
@@ -90,6 +78,7 @@ const getPerformanceColor = (performance: string) => {
 export default function UserProfilePage() {
     const params = useParams();
     const userId = params.userId as string;
+    const { toast } = useToast();
     
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -97,11 +86,13 @@ export default function UserProfilePage() {
     
     const [userName, setUserName] = useState(user?.name || '');
     const [userImage, setUserImage] = useState<string | null>(`https://i.pravatar.cc/150?u=${userId}`);
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
 
 
     const userTasks = completedTasks.filter(t => t.userId === userId);
 
-    if (!user || user.role !== 'Operario') {
+    if (!user) { // Simplified check as only operators have profile pages
         notFound();
     }
     
@@ -117,9 +108,31 @@ export default function UserProfilePage() {
     
     const handleSaveChanges = () => {
         // Here you would typically save the data to a backend.
-        // For this mock, we can just log it.
+        // For this mock, we can just log it and show a toast.
         console.log("Saving changes:", { id: userId, name: userName, image: userImage });
-        // You could also update localStorage here if you want persistence across refreshes.
+        toast({
+            title: "Cambios Guardados",
+            description: `El perfil de ${userName} ha sido actualizado.`
+        });
+    }
+    
+     const handleUpdatePassword = () => {
+        if (!newPassword || !confirmPassword) {
+            toast({ title: "Error", description: "Por favor, complete ambos campos de contraseña.", variant: "destructive" });
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            toast({ title: "Error", description: "Las contraseñas no coinciden.", variant: "destructive" });
+            return;
+        }
+        // In a real app, you would make an API call here.
+        console.log("Updating password for", userId, "to", newPassword);
+        toast({
+            title: "Contraseña Actualizada",
+            description: `La contraseña para ${user.name} ha sido actualizada con éxito.`
+        });
+        setNewPassword('');
+        setConfirmPassword('');
     }
 
     const totalTasks = userTasks.length;
@@ -130,7 +143,9 @@ export default function UserProfilePage() {
         return acc;
     }, {} as Record<string, number>);
 
-    const avgPerformance = Object.keys(performanceCounts).reduce((a, b) => performanceCounts[a] > performanceCounts[b] ? a : b, 'Normal');
+    const avgPerformance = Object.keys(performanceCounts).length > 0
+        ? Object.keys(performanceCounts).reduce((a, b) => performanceCounts[a] > performanceCounts[b] ? a : b, 'Normal')
+        : 'Normal';
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -260,13 +275,25 @@ export default function UserProfilePage() {
                         <CardContent className="space-y-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="new-password">Nueva Contraseña</Label>
-                                <Input id="new-password" type="password" />
+                                <Input 
+                                    id="new-password" 
+                                    type="password"
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    placeholder="••••••••"
+                                />
                             </div>
                              <div className="grid gap-2">
                                 <Label htmlFor="confirm-password">Confirmar Contraseña</Label>
-                                <Input id="confirm-password" type="password" />
+                                <Input 
+                                    id="confirm-password" 
+                                    type="password"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    placeholder="••••••••"
+                                />
                             </div>
-                             <Button className="w-full">Actualizar Contraseña</Button>
+                             <Button className="w-full" onClick={handleUpdatePassword}>Actualizar Contraseña</Button>
                         </CardContent>
                     </Card>
                 </div>
