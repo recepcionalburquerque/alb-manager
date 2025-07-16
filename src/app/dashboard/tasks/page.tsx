@@ -53,6 +53,14 @@ export default function TasksPage() {
     return suggestedTimesData;
   }, []);
 
+  const tasksForSelectedOt = useMemo(() => {
+    if (!foundOt || !foundOt.tasks || foundOt.tasks.length === 0) {
+      return [];
+    }
+    return availableTasks.filter(task => foundOt.tasks?.includes(task.id));
+  }, [foundOt]);
+
+
   useEffect(() => {
     if (foundOt?.power && formData.task) {
       const powerKey = foundOt.power as keyof typeof suggestedTimes;
@@ -268,11 +276,17 @@ export default function TasksPage() {
                         <div className="grid gap-2">
                             <Label htmlFor="task">Tarea a Realizar</Label>
                             <Select name="task" required onValueChange={(value) => handleFormChange('task', value)} value={formData.task || ''}>
-                                <SelectTrigger id="task"><SelectValue placeholder="Seleccione una tarea" /></SelectTrigger>
+                                <SelectTrigger id="task">
+                                    <SelectValue placeholder={tasksForSelectedOt.length > 0 ? "Seleccione una tarea" : "No hay tareas asignadas"} />
+                                </SelectTrigger>
                                 <SelectContent>
-                                    {availableTasks.map(task => (
-                                        <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
-                                    ))}
+                                    {tasksForSelectedOt.length > 0 ? (
+                                        tasksForSelectedOt.map(task => (
+                                            <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
+                                        ))
+                                    ) : (
+                                        <SelectItem value="no-tasks" disabled>No hay tareas asignadas a esta OT</SelectItem>
+                                    )}
                                 </SelectContent>
                             </Select>
                         </div>
