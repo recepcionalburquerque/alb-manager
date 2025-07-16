@@ -25,16 +25,17 @@ interface LoggedInUser {
     role: string;
 }
 
-interface OTDetails extends OT {
+export interface OTDetails extends OT {
   task: string;
 }
 
-interface CurrentTaskInfo {
+export interface CurrentTaskInfo {
   details: OTDetails;
   suggestedTime: number | null; // in hours
+  userId: string;
 }
 
-interface CompletedTask extends CurrentTaskInfo {
+export interface CompletedTask extends CurrentTaskInfo {
     actualTime: number; // in seconds
     date: string;
     userId: string;
@@ -45,6 +46,7 @@ type Mode = 'selection' | 'manual' | 'qr';
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AUTH_USER_KEY = 'authenticated_user';
+const CURRENT_TASK_KEY = 'current_task_info';
 
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
@@ -69,10 +71,20 @@ export default function TasksPage() {
         
         const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
         setCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : []);
-        
+
+        const storedCurrentTask = localStorage.getItem(CURRENT_TASK_KEY);
         const storedUser = localStorage.getItem(AUTH_USER_KEY);
+        
         if (storedUser) {
-            setCurrentUser(JSON.parse(storedUser));
+            const parsedUser = JSON.parse(storedUser);
+            setCurrentUser(parsedUser);
+            // Check if there is a task in progress FOR THIS USER
+            if (storedCurrentTask) {
+                const parsedTask = JSON.parse(storedCurrentTask);
+                if(parsedTask.userId === parsedUser.id) {
+                    setCurrentTaskInfo(parsedTask);
+                }
+            }
         } else {
              toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
         }
@@ -86,11 +98,26 @@ export default function TasksPage() {
    // Save completed tasks to localStorage whenever they change
   useEffect(() => {
     try {
-        localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify(completedTasks));
+        if (completedTasks.length > 0) {
+            localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify(completedTasks));
+        }
     } catch (error) {
         console.error("Failed to save completed tasks to localStorage:", error);
     }
   }, [completedTasks]);
+
+  // Save or clear the current task in localStorage
+  useEffect(() => {
+    try {
+        if (currentTaskInfo) {
+            localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(currentTaskInfo));
+        } else {
+            localStorage.removeItem(CURRENT_TASK_KEY);
+        }
+    } catch (error) {
+        console.error("Failed to update current task in localStorage:", error);
+    }
+  }, [currentTaskInfo]);
   
   const userCompletedTasks = useMemo(() => {
       if (!currentUser) return [];
@@ -152,7 +179,7 @@ export default function TasksPage() {
 
   const handleStartTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (foundOt && formData.task) {
+    if (foundOt && formData.task && currentUser) {
       const details: OTDetails = {
         ...foundOt,
         task: formData.task
@@ -160,7 +187,8 @@ export default function TasksPage() {
 
       setCurrentTaskInfo({ 
         details: details,
-        suggestedTime: formData.suggestedTime || null
+        suggestedTime: formData.suggestedTime || null,
+        userId: currentUser.id,
       });
       resetManualEntry();
     } else {
@@ -474,3 +502,5 @@ export default function TasksPage() {
     </div>
   );
 }
+
+    

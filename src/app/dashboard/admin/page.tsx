@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -12,11 +12,13 @@ import { Button } from '@/components/ui/button';
 import { Clock, Edit, Users, Building, Briefcase, User, FileUp, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, hpOptions } from '@/lib/constants';
+import { availableTasks, hpOptions, suggestedTimes } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT } from '../ots/page';
 import { initialOts, initialUsers } from '@/lib/mock-data';
+import type { CompletedTask } from '../tasks/page';
+
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
 const users = initialUsers;
@@ -51,9 +53,23 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
     return 'Lento';
 }
 
+const getPerformanceLabelFromTimes = (suggestedHours: number | null, actualSeconds: number) => {
+      if (suggestedHours === null || suggestedHours <= 0) return "N/A";
+      
+      const actualHours = actualSeconds / 3600;
+      const ratio = actualHours / suggestedHours;
+
+      if (ratio < 0.90) return "Eficiente";
+      if (ratio <= 1.10) return "Normal";
+      return "Lento";
+  }
+
+
 type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
 
 const OT_STORAGE_KEY = 'ots_data';
+const COMPLETED_TASKS_KEY = 'completed_tasks_data';
+const CURRENT_TASKS_KEY = 'current_task_info'; // Key for tasks in progress
 
 
 const LiveTaskCard = ({ task }: { task: any }) => {
@@ -72,8 +88,7 @@ const LiveTaskCard = ({ task }: { task: any }) => {
             <CardContent className="space-y-2">
                     <p className="font-medium">{task.taskName}</p>
                     <div className="flex items-center justify-between text-sm">
-                        <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
-                        <Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge>
+                        <Badge variant="default" className={getStatusColor('En Proceso')}>En Proceso</Badge>
                     </div>
             </CardContent>
         </Card>
@@ -82,55 +97,64 @@ const LiveTaskCard = ({ task }: { task: any }) => {
 
 export default function AdminDashboardPage() {
     const [ots, setOts] = useState<OT[]>([]);
-    const [completedTasks, setCompletedTasks] = useState<any[]>([]); // Assuming completed tasks would come from a data source
-    const [idealTimesData, setIdealTimesData] = useState<any[]>([]);
+    const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
+    const [liveTasks, setLiveTasks] = useState<any[]>([]);
 
     const [filter, setFilter] = useState<LiveViewFilter>('general');
     const [importDialogOpen, setImportDialogOpen] = useState(false);
     const [liveSearchQuery, setLiveSearchQuery] = useState('');
 
-     // Load OTs from localStorage on initial render
     useEffect(() => {
-        try {
-            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-            const loadedOts = storedOts ? JSON.parse(storedOts) : initialOts;
-            setOts(loadedOts);
+        function loadData() {
+            try {
+                // Load OTs
+                const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+                const loadedOts = storedOts ? JSON.parse(storedOts) : initialOts;
+                setOts(loadedOts);
 
-            // TODO: In a real app, completed tasks and ideal times would be fetched from a DB.
-            // For now, we'll generate some mock data based on loaded OTs.
-            const { generatedTasks, generatedIdealTimes } = generateMockDataForAdmin(loadedOts);
-            setCompletedTasks(generatedTasks);
-            setIdealTimesData(generatedIdealTimes);
+                // Load Completed Tasks
+                const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
+                const loadedCompletedTasks = storedCompletedTasks ? JSON.parse(storedCompletedTasks) : [];
+                setAllCompletedTasks(loadedCompletedTasks);
+                
+                // Load Live Task (singular for now, can be expanded)
+                const storedLiveTask = localStorage.getItem(CURRENT_TASKS_KEY);
+                if (storedLiveTask) {
+                    const liveTaskInfo = JSON.parse(storedLiveTask);
+                    const user = users.find(u => u.id === liveTaskInfo.userId) || users[1];
+                    const taskLabel = availableTasks.find(t => t.id === liveTaskInfo.details.task)?.label || 'Tarea no definida';
 
-        } catch (error) {
-            console.error("Failed to access localStorage:", error);
-            setOts(initialOts);
-             const { generatedTasks, generatedIdealTimes } = generateMockDataForAdmin(initialOts);
-            setCompletedTasks(generatedTasks);
-            setIdealTimesData(generatedIdealTimes);
+                    setLiveTasks([{
+                        userId: user.id,
+                        userName: user.name,
+                        otNumber: liveTaskInfo.details.id,
+                        clientName: liveTaskInfo.details.cliente,
+                        taskName: taskLabel,
+                        status: 'En Proceso',
+                        sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
+                    }]);
+                } else {
+                    setLiveTasks([]);
+                }
+
+            } catch (error) {
+                console.error("Failed to access localStorage:", error);
+                setOts(initialOts);
+                setAllCompletedTasks([]);
+                setLiveTasks([]);
+            }
         }
+
+        loadData();
+        
+        // Poll for changes in localStorage to simulate real-time updates
+        const interval = setInterval(loadData, 2000); // Check every 2 seconds
+
+        return () => clearInterval(interval);
+
     }, []);
 
-    const enrichedLiveTasks = ots.filter(ot => ot.status === 'En Proceso').map(ot => {
-        // This is a placeholder for a real live task system.
-        // We'll randomly assign a user and a task from the OT.
-        const user = users.find(u => u.role === 'Operario') || users[1]; // Fallback to first operator
-        const taskLabel = availableTasks.find(t => t.id === ot.tasks?.[0])?.label || 'Tarea no definida';
-        return {
-            userId: user.id,
-            userName: user.name,
-            otNumber: ot.id,
-            clientName: ot.cliente,
-            taskName: taskLabel,
-            status: ot.status, // Use real status
-            performance: 'Normal', // Placeholder
-            startTime: '08:03', // Placeholder
-            sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
-        };
-    });
-
-
-    const filteredLiveTasks = enrichedLiveTasks.filter(task => {
+    const filteredLiveTasks = liveTasks.filter(task => {
         if (!liveSearchQuery) return true;
         const query = liveSearchQuery.toLowerCase();
         return (
@@ -140,36 +164,88 @@ export default function AdminDashboardPage() {
         );
     });
 
-    const workOrders = ots.map(ot => {
-        // This is a simplified calculation. A real app would aggregate completed task data.
-        const totalExpectedTime = (ot.tasks?.length || 0) * 4; // Placeholder
-        const totalRealTime = totalExpectedTime * (0.8 + Math.random() * 0.4); // Placeholder
-        const ratio = totalRealTime / totalExpectedTime;
-        let performance;
-        if (ratio < 0.9) {
-            performance = 'Eficiente';
-        } else if (ratio <= 1.1) {
-            performance = 'Normal';
-        } else {
-            performance = 'Lento';
-        }
+    const workOrders = useMemo(() => {
+        return ots.map(ot => {
+            const tasksForThisOt = allCompletedTasks.filter(t => t.details.id === ot.id);
+            const liveTaskForThisOt = liveTasks.find(t => t.otNumber === ot.id);
+
+            // Determine Status
+            let status = ot.status;
+            if (liveTaskForThisOt) {
+                status = 'En Proceso';
+            } else if (tasksForThisOt.length > 0 && tasksForThisOt.length === ot.tasks?.length) {
+                status = 'Finalizado';
+            } else if (tasksForThisOt.length > 0) {
+                 status = 'En Proceso';
+            }
+
+            // Calculate Times
+            const totalExpectedTime = (ot.tasks || [])
+                .map(taskId => {
+                    const taskDef = availableTasks.find(t => t.id === taskId);
+                    if (!taskDef) return 0;
+                    const powerKey = ot.power as keyof typeof suggestedTimes;
+                    const taskKey = taskDef.label as keyof typeof suggestedTimes[typeof powerKey];
+                    return suggestedTimes[powerKey]?.[taskKey] ?? 0;
+                })
+                .reduce((acc, curr) => acc + curr, 0);
+
+            const totalRealTime = tasksForThisOt.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
+            
+            const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
+            
+            // Get users who worked on this OT
+            const userIds = new Set(tasksForThisOt.map(t => t.userId));
+            if (liveTaskForThisOt) userIds.add(liveTaskForThisOt.userId);
+
+            const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
+
+            return {
+                id: ot.id,
+                status: status,
+                tasks: tasksForThisOt,
+                totalExpectedTime,
+                totalRealTime,
+                performance,
+                interventions,
+            };
+        });
+    }, [ots, allCompletedTasks, liveTasks]);
+
+    const idealTimesWithAverages = useMemo(() => {
+        const idealTimesData = hpOptions.flatMap(hp => 
+            availableTasks.map(task => {
+                const time = suggestedTimes[hp as keyof typeof suggestedTimes]?.[task.label as keyof typeof suggestedTimes[keyof typeof suggestedTimes]] ?? null;
+                return {
+                    hp,
+                    task: task.label,
+                    time
+                };
+            })
+        );
         
-        return {
-            id: ot.id,
-            tasks: [], // Placeholder for real task data
-            totalExpectedTime,
-            totalRealTime,
-            performance,
-            status: ot.status,
-            interventions: [users[1].name, users[2].name] // Placeholder
-        };
-    });
+        return idealTimesData.map(idealTime => {
+            const matchingTasks = allCompletedTasks.filter(
+                completed => completed.details.power === idealTime.hp && availableTasks.find(t => t.id === completed.details.task)?.label === idealTime.task
+            );
+            
+            if (matchingTasks.length === 0) {
+                return { ...idealTime, averageTime: null };
+            }
+
+            const totalRealSeconds = matchingTasks.reduce((acc, task) => acc + task.actualTime, 0);
+            const averageTimeInHours = (totalRealSeconds / matchingTasks.length) / 3600;
+
+            return { ...idealTime, averageTime: averageTimeInHours };
+        });
+    }, [allCompletedTasks]);
+
 
     const renderLiveView = () => {
-        const liveTasks = filteredLiveTasks;
+        const currentLiveTasks = filteredLiveTasks;
         switch (filter) {
             case 'sector':
-                const tasksBySector: Record<string, typeof liveTasks> = liveTasks.reduce((acc, task) => {
+                const tasksBySector: Record<string, typeof currentLiveTasks> = currentLiveTasks.reduce((acc, task) => {
                     (acc[task.sector] = acc[task.sector] || []).push(task);
                     return acc;
                 }, {});
@@ -186,7 +262,7 @@ export default function AdminDashboardPage() {
                     </div>
                 );
             case 'ot':
-                const tasksByOt: Record<string, typeof liveTasks> = liveTasks.reduce((acc, task) => {
+                const tasksByOt: Record<string, typeof currentLiveTasks> = currentLiveTasks.reduce((acc, task) => {
                     (acc[task.otNumber] = acc[task.otNumber] || []).push(task);
                     return acc;
                 }, {});
@@ -203,7 +279,7 @@ export default function AdminDashboardPage() {
                     </div>
                 );
             case 'usuario':
-                 const tasksByUser: Record<string, typeof liveTasks> = liveTasks.reduce((acc, task) => {
+                 const tasksByUser: Record<string, typeof currentLiveTasks> = currentLiveTasks.reduce((acc, task) => {
                     (acc[task.userName] = acc[task.userName] || []).push(task);
                     return acc;
                 }, {});
@@ -221,7 +297,7 @@ export default function AdminDashboardPage() {
                 );
             case 'general':
             default:
-                if (liveTasks.length === 0) {
+                if (currentLiveTasks.length === 0) {
                     return (
                         <div className="text-center text-muted-foreground py-10">
                             <p>{liveSearchQuery ? "No se encontraron tareas con el criterio de búsqueda." : "No hay tareas en curso."}</p>
@@ -230,11 +306,11 @@ export default function AdminDashboardPage() {
                 }
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {liveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
+                        {currentLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
                         <Card className="border-dashed flex items-center justify-center">
                             <div className="text-center text-muted-foreground">
                                 <Users className="mx-auto h-8 w-8 mb-2" />
-                                <p>{users.length - 1 - liveTasks.length} operarios inactivos o en tareas no registradas.</p>
+                                <p>{users.length - 1 - currentLiveTasks.length} operarios inactivos.</p>
                             </div>
                         </Card>
                     </div>
@@ -329,15 +405,20 @@ export default function AdminDashboardPage() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {ot.tasks.map((task: any) => (
-                                                <TableRow key={task.id}>
-                                                    <TableCell>{task.taskName}</TableCell>
-                                                    <TableCell>{task.userName}</TableCell>
-                                                    <TableCell>{formatHoursAndMinutes(task.realTime)}</TableCell>
-                                                    <TableCell>{formatHoursAndMinutes(task.expectedTime)}</TableCell>
-                                                    <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
-                                                </TableRow>
-                                            ))}
+                                            {ot.tasks.length > 0 ? ot.tasks.map((task: any) => {
+                                                const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
+                                                const userName = users.find(u => u.id === task.userId)?.name || 'N/A';
+                                                const performance = getPerformanceLabelFromTimes(task.suggestedTime, task.actualTime);
+                                                return (
+                                                    <TableRow key={task.details.task + task.userId}>
+                                                        <TableCell>{taskLabel}</TableCell>
+                                                        <TableCell>{userName}</TableCell>
+                                                        <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
+                                                        <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
+                                                        <TableCell><Badge variant="default" className={getPerformanceColor(performance)}>{performance}</Badge></TableCell>
+                                                    </TableRow>
+                                                )
+                                            }) : <TableRow><TableCell colSpan={5} className="text-center">No hay tareas completadas para esta OT.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
                                 </AccordionContent>
@@ -367,8 +448,6 @@ export default function AdminDashboardPage() {
                                     </DialogDescription>
                                 </DialogHeader>
                                 <IdealTimeImporter onImport={() => {
-                                    // In a real app, you would re-fetch or update the state.
-                                    // For now, we just close the dialog.
                                     setImportDialogOpen(false);
                                 }}/>
                             </DialogContent>
@@ -388,7 +467,7 @@ export default function AdminDashboardPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                           {idealTimesData.map((item, index) => {
+                           {idealTimesWithAverages.map((item, index) => {
                                const avgPerformance = getPerformanceFromTimes(item.time, item.averageTime);
                                return (
                                 <TableRow key={index}>
@@ -418,82 +497,5 @@ export default function AdminDashboardPage() {
 
         </div>
     );
-}
 
-
-function generateMockDataForAdmin(ots: OT[]) {
-    // Function to generate random tasks for users
-    const generateUserTasks = () => {
-        let allTasks: any[] = [];
-        users.filter(u => u.role === 'Operario').forEach(user => { // All users except admin
-            for (let i = 0; i < 5; i++) { // Generate a few tasks per user for demo
-                const taskDef = availableTasks[Math.floor(Math.random() * availableTasks.length)];
-                const ot = ots[Math.floor(Math.random() * ots.length)];
-                const expectedTime = Math.random() * 8 + 1; // 1 to 9 hours (decimal)
-                const performanceFactor = 0.7 + Math.random() * 0.8; // 0.7 to 1.5
-                const realTime = expectedTime * performanceFactor;
-                const ratio = realTime / expectedTime;
-                let performance;
-                if (ratio < 0.9) {
-                    performance = 'Eficiente';
-                } else if (ratio <= 1.1) {
-                    performance = 'Normal';
-                } else {
-                    performance = 'Lento';
-                }
-                
-                allTasks.push({
-                    id: `${user.id}-task-${i}`,
-                    userId: user.id,
-                    userName: user.name,
-                    otNumber: ot.id,
-                    hp: ot.power,
-                    taskName: taskDef.label,
-                    expectedTime,
-                    realTime,
-                    performance,
-                    status: 'Finalizada',
-                    date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toLocaleDateString('es-AR')
-                });
-            }
-        });
-        return allTasks;
-    };
-
-    const completedTasks = generateUserTasks();
-
-    const idealTimesRaw: Record<string, Record<string, number>> = {
-      '0.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-      '10 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.5, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
-      '25 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.5, 'Bobinado': 9.0, 'Armado / ensayos': 3.5, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.67 },
-      '7.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.0, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
-    };
-
-    const idealTimesData = hpOptions.flatMap(hp => 
-        availableTasks.map(task => {
-            const time = idealTimesRaw[hp]?.[task.label] ?? null;
-            return {
-                hp,
-                task: task.label,
-                time
-            };
-        })
-    );
-
-    const idealTimesWithAverages = idealTimesData.map(idealTime => {
-        const matchingTasks = completedTasks.filter(
-            completed => completed.hp === idealTime.hp && completed.taskName === idealTime.task
-        );
-        
-        if (matchingTasks.length === 0) {
-            return { ...idealTime, averageTime: null };
-        }
-
-        const totalRealTime = matchingTasks.reduce((acc, task) => acc + task.realTime, 0);
-        const averageTime = totalRealTime / matchingTasks.length;
-
-        return { ...idealTime, averageTime: averageTime };
-    });
-
-    return { generatedTasks: completedTasks, generatedIdealTimes: idealTimesWithAverages };
-}
+    
