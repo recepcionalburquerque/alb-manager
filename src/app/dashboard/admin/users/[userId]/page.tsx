@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatHoursAndMinutes } from '@/lib/utils';
+import { availableTasks } from '@/lib/constants';
 
 
 // --- START: MOCK DATA (Should be consistent with admin page) ---
@@ -23,15 +24,6 @@ const allUsers = [
     })),
 ];
 
-const tasks = [
-    { id: 'presupuesto', label: 'Presupuesto' },
-    { id: 'cortado_aislado', label: 'Cortado y Aislado' },
-    { id: 'bobinado', label: 'Bobinado' },
-    { id: 'limpieza_armado_ensayos', label: 'Limpieza / Armado / Ensayos'},
-    { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera'},
-    { id: 'pintura', label: 'Pintura' },
-    { id: 'barnizado', label: 'Barnizado' }
-];
 const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
 const hpOptions = [
     '0.5 HP', '0.75 HP', '1 HP', '1.5 HP', '2 HP', '3 HP', '4 HP', '5.5 HP', 
@@ -43,7 +35,7 @@ const generateUserTasks = () => {
     let allTasks: any[] = [];
     allUsers.slice(1).forEach(user => { 
         for (let i = 0; i < 20; i++) {
-            const task = tasks[Math.floor(Math.random() * tasks.length)];
+            const task = availableTasks[Math.floor(Math.random() * availableTasks.length)];
             const otNumber = ots[Math.floor(Math.random() * ots.length)];
             const hp = hpOptions[Math.floor(Math.random() * hpOptions.length)];
             const expectedTime = Math.random() * 8 + 1;
