@@ -61,30 +61,34 @@ function EstimateButton() {
     );
 }
 
+const defaultFormValues: OtFormData = {
+    id: '',
+    type: '',
+    power: '',
+    rpm: '',
+    customRpm: '',
+    tension: '',
+    tasks: [],
+    cliente: '',
+    marca: '',
+    fallaAparente: '',
+    observaciones: '',
+};
+
 export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const { toast } = useToast();
     const [estimationState, formAction] = useFormState(getEstimatedDuration, null);
     
     const { register, handleSubmit, control, watch, formState: { errors }, reset } = useForm<OtFormData>({
         resolver: zodResolver(otFormSchema),
-        defaultValues: {
-            id: '',
-            type: '',
-            power: '',
-            rpm: '',
-            customRpm: '',
-            tension: '',
-            tasks: [],
-            cliente: '',
-            marca: '',
-            fallaAparente: '',
-            observaciones: '',
-        }
+        defaultValues: initialData || defaultFormValues
     });
     
     useEffect(() => {
         if(initialData) {
             reset(initialData);
+        } else {
+            reset(defaultFormValues);
         }
     }, [initialData, reset]);
 
@@ -93,6 +97,9 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const handleFormSubmit = (data: OtFormData) => {
         const dataToSubmit = initialData ? { ...initialData, ...data } : data;
         onSubmit(dataToSubmit);
+        if (!initialData) {
+            reset(defaultFormValues);
+        }
     };
 
     useEffect(() => {
