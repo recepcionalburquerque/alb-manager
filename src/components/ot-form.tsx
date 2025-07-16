@@ -136,7 +136,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         name="type"
                         control={control}
                         render={({ field }) => (
-                             <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                             <Select onValueChange={field.onChange} value={field.value}>
                                 <SelectTrigger id="ot-type"><SelectValue placeholder="Seleccione un tipo" /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="motor">Motor</SelectItem>
@@ -154,7 +154,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         name="power"
                         control={control}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value}>
                                 <SelectTrigger id="ot-power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
                                 <SelectContent>
                                     {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
@@ -170,7 +170,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         name="rpm"
                         control={control}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value}>
                                 <SelectTrigger id="ot-rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
                                 <SelectContent>
                                     {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'Otras' ? rpm : `${rpm} RPM`}</SelectItem>)}
@@ -198,7 +198,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         name="tension"
                         control={control}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value}>
                                 <SelectTrigger id="ot-voltage"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
                                 <SelectContent>
                                     {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
