@@ -35,7 +35,7 @@ export interface OT {
 const OT_STORAGE_KEY = 'ots_data';
 
 export default function OTsPage() {
-  const [ots, setOts] = useState<OT[]>(initialOts);
+  const [ots, setOts] = useState<OT[]>([]);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -46,8 +46,17 @@ export default function OTsPage() {
   
   // Load OTs from localStorage on initial render
   useEffect(() => {
-    // This starts with a clean slate from mock-data, ignoring localStorage.
-    setOts(initialOts);
+    try {
+        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+        if(storedOts) {
+            setOts(JSON.parse(storedOts));
+        } else {
+            setOts(initialOts);
+        }
+    } catch (error) {
+        console.error("Failed to load OTs from localStorage:", error);
+        setOts(initialOts);
+    }
   }, []);
 
   // Save OTs to localStorage whenever the 'ots' state changes
@@ -298,3 +307,5 @@ export default function OTsPage() {
     </div>
   );
 }
+
+    

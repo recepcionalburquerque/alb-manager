@@ -54,7 +54,7 @@ const CURRENT_TASK_KEY = 'current_tasks_map';
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
   const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
-  const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>(initialCompletedTasks);
+  const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
   const [formData, setFormData] = useState<Partial<OTDetails & {suggestedTime: number | null}>>({});
   
   const [otSearchQuery, setOtSearchQuery] = useState('');
@@ -73,17 +73,24 @@ export default function TasksPage() {
   };
 
   useEffect(() => {
-    // Start with clean states from mock-data, ignoring localStorage on first load.
-    setAllOts(initialOts);
-    setCompletedTasks(initialCompletedTasks);
-    
-    // Load user and check for their active task
     try {
+        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+        setAllOts(storedOts ? JSON.parse(storedOts) : initialOts);
+        
+        const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
+        setCompletedTasks(storedCompleted ? JSON.parse(storedCompleted) : initialCompletedTasks);
+    
         const storedUser = localStorage.getItem(AUTH_USER_KEY);
         if (storedUser) {
             const parsedUser = JSON.parse(storedUser);
             setCurrentUser(parsedUser);
-            // DO NOT load current task from local storage to ensure a clean start
+            
+            const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+            if (allTasksMap[parsedUser.id]) {
+                setCurrentTaskInfo(allTasksMap[parsedUser.id]);
+            }
+
         } else {
              toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
         }
@@ -518,3 +525,5 @@ export default function TasksPage() {
     </div>
   );
 }
+
+    
