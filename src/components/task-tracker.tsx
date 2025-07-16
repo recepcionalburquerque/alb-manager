@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Play, Square, Clock, Plus, Save, Pause, SkipForward } from "lucide-react";
+import { Play, Square, Clock, Plus, Save, Pause, SkipForward, Utensils } from "lucide-react";
 import { Textarea } from "./ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Label } from "./ui/label";
@@ -19,11 +19,14 @@ interface TaskTrackerProps {
   onFinishTask: (finalTime: number) => void;
 }
 
-type TaskStatus = 'Pendiente' | 'En curso' | 'Pausada' | 'Finalizada';
+type TaskStatus = 'Pendiente' | 'En curso' | 'Pausada' | 'En Almuerzo' | 'Finalizada';
+
+const LUNCH_DURATION = 3600; // 1 hour in seconds
 
 export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrackerProps) {
   const [status, setStatus] = useState<TaskStatus>('Pendiente');
   const [time, setTime] = useState(0);
+  const [lunchTimeRemaining, setLunchTimeRemaining] = useState(LUNCH_DURATION);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -31,6 +34,16 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
       intervalRef.current = setInterval(() => {
         setTime((prevTime) => prevTime + 1);
       }, 1000);
+    } else if (status === 'En Almuerzo') {
+        intervalRef.current = setInterval(() => {
+            setLunchTimeRemaining(prev => {
+                if (prev <= 1) {
+                    handleResume(); // Auto-resume when time is up
+                    return LUNCH_DURATION; // Reset for next time
+                }
+                return prev - 1;
+            });
+        }, 1000);
     } else {
       if (intervalRef.current) clearInterval(intervalRef.current);
     }
@@ -41,7 +54,13 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
 
   const handleStart = () => setStatus('En curso');
   const handlePause = () => setStatus('Pausada');
-  const handleResume = () => setStatus('En curso');
+  const handleResume = () => {
+      setLunchTimeRemaining(LUNCH_DURATION); // Reset lunch timer
+      setStatus('En curso');
+  };
+  const handleStartLunch = () => {
+      setStatus('En Almuerzo');
+  }
   const handleFinish = () => {
       setStatus('Finalizada');
       if (intervalRef.current) clearInterval(intervalRef.current);
@@ -59,6 +78,7 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
   const getStatusBadgeVariant = () => {
       switch(status) {
           case 'En curso': return 'default';
+          case 'En Almuerzo': return 'destructive';
           case 'Pausada': return 'destructive';
           case 'Finalizada': return 'secondary';
           default: return 'outline';
@@ -82,14 +102,19 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
       <CardContent className="space-y-4">
         <div className="border bg-background rounded-lg p-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">Tiempo Real de Ejecución:</span>
-                <span className="text-2xl font-mono font-semibold w-[100px] text-primary">{formatTime(time)}</span>
+                <span className="text-sm font-medium">
+                  {status === 'En Almuerzo' ? 'Tiempo de Almuerzo Restante:' : 'Tiempo Real de Ejecución:'}
+                </span>
+                <span className={`text-2xl font-mono font-semibold w-[100px] ${status === 'En Almuerzo' ? 'text-red-500' : 'text-primary'}`}>
+                    {status === 'En Almuerzo' ? formatTime(lunchTimeRemaining) : formatTime(time)}
+                </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
                 {status === 'Pendiente' && (
                     <Button onClick={handleStart} size="lg"><Play className="mr-2"/> Iniciar Tarea</Button>
                 )}
                 {status === 'En curso' && (
+                  <>
                     <AlertDialog>
                         <AlertDialogTrigger asChild>
                             <Button variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
@@ -111,11 +136,16 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
+                    <Button onClick={handleStartLunch} variant="secondary"><Utensils className="mr-2"/>Almuerzo</Button>
+                  </>
                 )}
                  {status === 'Pausada' && (
                     <Button onClick={handleResume}><Play className="mr-2"/> Reanudar Tarea</Button>
                 )}
-                {(status === 'En curso' || status === 'Pausada') && (
+                 {status === 'En Almuerzo' && (
+                    <Button onClick={handleResume}><Play className="mr-2"/> Reanudar Tarea</Button>
+                )}
+                {(status === 'En curso' || status === 'Pausada' || status === 'En Almuerzo') && (
                      <AlertDialog>
                         <AlertDialogTrigger asChild>
                            <Button variant="destructive"><SkipForward className="mr-2"/> Finalizar Tarea</Button>
