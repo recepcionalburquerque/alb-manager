@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -13,9 +13,9 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import QRCode from 'qrcode.react';
 import { useToast } from '@/hooks/use-toast';
-import { initialOts } from '@/lib/mock-data';
+import { initialOts, initialCompletedTasks } from '@/lib/mock-data';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-
+import type { CurrentTaskInfo, CompletedTask } from '../tasks/page';
 
 export interface OT {
   id: string;
@@ -33,6 +33,8 @@ export interface OT {
 }
 
 const OT_STORAGE_KEY = 'ots_data';
+const COMPLETED_TASKS_KEY = 'completed_tasks_data';
+const CURRENT_TASKS_KEY = 'current_tasks_map';
 
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
@@ -42,24 +44,41 @@ export default function OTsPage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
+  const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
+  const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
   const { toast } = useToast();
-  
-  // Load OTs from localStorage on initial render
+
   useEffect(() => {
-    try {
-        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-        if(storedOts) {
-            setOts(JSON.parse(storedOts));
-        } else {
+    function loadData() {
+        try {
+            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+            setOts(storedOts ? JSON.parse(storedOts) : initialOts);
+            
+            const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
+            setCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
+            
+            const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
+            if (storedLiveTasksMap) {
+                const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
+                setLiveTasks(Object.values(liveTasksMap));
+            } else {
+                setLiveTasks([]);
+            }
+
+        } catch (error) {
+            console.error("Failed to load data from localStorage:", error);
             setOts(initialOts);
+            setCompletedTasks(initialCompletedTasks);
+            setLiveTasks([]);
         }
-    } catch (error) {
-        console.error("Failed to load OTs from localStorage:", error);
-        setOts(initialOts);
     }
+    
+    loadData();
+    const interval = setInterval(loadData, 2000);
+    return () => clearInterval(interval);
+
   }, []);
 
-  // Save OTs to localStorage whenever the 'ots' state changes
   useEffect(() => {
     try {
         localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
@@ -72,7 +91,6 @@ export default function OTsPage() {
   const addOt = (newOt: Omit<OT, 'status'>) => {
     const newId = newOt.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
     
-    // Check for duplicate ID
     if (ots.some(ot => ot.id.toLowerCase() === newId.toLowerCase())) {
         toast({
             title: "Error al crear OT",
@@ -89,7 +107,6 @@ export default function OTsPage() {
   const updateOt = (updatedOt: OT) => {
     const originalId = editingOt?.id;
 
-    // Check if the new ID already exists, excluding the current OT being edited
     if (ots.some(ot => ot.id.toLowerCase() === updatedOt.id.toLowerCase() && ot.id !== originalId)) {
         toast({
             title: "Error al actualizar",
@@ -149,6 +166,36 @@ export default function OTsPage() {
     }
     return `${ot.rpm} RPM`;
   }
+
+  const processedOts = useMemo(() => {
+    return ots.map(ot => {
+        const isLive = liveTasks.some(task => task.details.id === ot.id);
+        const tasksForOt = completedTasks.filter(task => task.details.id === ot.id);
+        
+        let status = ot.status;
+        if (isLive) {
+            status = 'En Proceso';
+        } else if (tasksForOt.length > 0) {
+            if (tasksForOt.length === (ot.tasks?.length || -1)) {
+                status = 'Finalizado';
+            } else {
+                status = 'En Proceso';
+            }
+        }
+
+        return { ...ot, status };
+    });
+  }, [ots, liveTasks, completedTasks]);
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+        case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
+        case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
+        case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
+        default: return "bg-gray-400";
+    }
+  };
+
 
   return (
     <div className="space-y-8">
@@ -210,15 +257,15 @@ export default function OTsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {ots.length > 0 ? (
-                ots.map((ot) => (
+              {processedOts.length > 0 ? (
+                processedOts.map((ot) => (
                   <TableRow key={ot.id}>
                     <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
                     <TableCell>{ot.cliente}</TableCell>
                     <TableCell>{ot.marca}</TableCell>
                     <TableCell>{ot.type}</TableCell>
                     <TableCell>{ot.power} / {getDisplayRpm(ot)} / {ot.tension}</TableCell>
-                    <TableCell><Badge variant={ot.status === 'Finalizado' ? 'default' : 'outline'} className={ot.status === 'Finalizado' ? 'bg-green-600 text-white' : ''}>{ot.status}</Badge></TableCell>
+                    <TableCell><Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge></TableCell>
                     <TableCell className="text-right">
                       <AlertDialog>
                           <DropdownMenu>
@@ -307,5 +354,3 @@ export default function OTsPage() {
     </div>
   );
 }
-
-    
