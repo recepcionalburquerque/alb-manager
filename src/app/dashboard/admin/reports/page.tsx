@@ -17,12 +17,18 @@ import type { DateRange } from "react-day-picker";
 import { formatHoursAndMinutes } from '@/lib/utils';
 
 // --- MOCK DATA (re-using some logic from admin page for consistency) ---
+const operatorNames = [
+    'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
+    'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
+    'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
+];
 
-const users = Array.from({ length: 15 }, (_, i) => ({
+const users = operatorNames.map((name, i) => ({
     id: `user${String(i + 1).padStart(2, '0')}`,
-    name: `Operario ${i + 1}`,
+    name: name,
     role: 'Operario',
 }));
+
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -39,8 +45,8 @@ const summaryData = {
     performanceChange: 5, // percentage
     totalOts: 50,
     completedOts: 42,
-    mostEfficient: { name: "Operario 4", efficiency: 82 }, // percentage below expected time
-    leastEfficient: { name: "Operario 7", efficiency: 125 }, // percentage above expected time
+    mostEfficient: { name: "SANCHEZ GONZALO", efficiency: 82 }, // percentage below expected time
+    leastEfficient: { name: "NUÑEZ VICTOR", efficiency: 125 }, // percentage above expected time
     topOt: { id: "OT-005", performance: "Eficiente", realTime: 25.5, expectedTime: 29.0 },
     slowestOt: { id: "OT-002", performance: "Lento", realTime: 40.0, expectedTime: 31.0 },
 };

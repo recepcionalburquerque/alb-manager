@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -24,13 +25,19 @@ interface User {
   role: 'Administrador' | 'Operario' | 'Coordinador';
 }
 
+const operatorNames = [
+    'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
+    'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
+    'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
+];
+
 const initialUsers: User[] = [
     { id: 'admin01', name: 'Admin Principal', email: 'admin@alburquerque.com', role: 'Administrador' },
     { id: 'coord01', name: 'Coordinador Taller', email: 'coordinador@taller.com', role: 'Coordinador' },
-    ...Array.from({ length: 15 }, (_, i) => ({
+    ...operatorNames.map((name, i) => ({
         id: `user${String(i + 1).padStart(2, '0')}`,
-        name: `Operario ${i + 1}`,
-        email: `operario${i+1}@taller.com`,
+        name: name,
+        email: `${name.toLowerCase().replace(/\s+/g, '.')}@taller.com`,
         role: 'Operario' as const,
     })),
 ];

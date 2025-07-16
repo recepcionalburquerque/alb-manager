@@ -18,12 +18,17 @@ import { IdealTimeImporter } from '@/components/ideal-time-importer';
 
 
 // --- START: MOCK DATA ---
+const operatorNames = [
+    'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
+    'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
+    'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
+];
 
 const users = [
     { id: 'admin01', name: 'Admin', role: 'Administrador' },
-    ...Array.from({ length: 15 }, (_, i) => ({
+    ...operatorNames.map((name, i) => ({
         id: `user${String(i + 1).padStart(2, '0')}`,
-        name: `Operario ${i + 1}`,
+        name: name,
         role: 'Operario',
     })),
 ];

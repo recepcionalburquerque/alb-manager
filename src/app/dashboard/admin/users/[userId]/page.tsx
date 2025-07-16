@@ -1,37 +1,39 @@
+
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useParams, notFound } from 'next/navigation';
+import { useState, useRef, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks } from '@/lib/constants';
+import { availableTasks, hpOptions } from '@/lib/constants';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 
 
 // --- START: MOCK DATA (Should be consistent with admin page) ---
+const operatorNames = [
+    'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
+    'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
+    'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
+];
 
 const allUsers = [
     { id: 'admin01', name: 'Admin Principal', role: 'Administrador' },
-    ...Array.from({ length: 15 }, (_, i) => ({
+    ...operatorNames.map((name, i) => ({
         id: `user${String(i + 1).padStart(2, '0')}`,
-        name: `Operario ${i + 1}`,
+        name: name,
         role: 'Operario' as const,
     })),
 ];
 
 const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
-const hpOptions = [
-    '0.5 HP', '0.75 HP', '1 HP', '1.5 HP', '2 HP', '3 HP', '4 HP', '5.5 HP', 
-    '7.5 HP', '10 HP', '13.5 HP', '15 HP', '20 HP', '25 HP', '30 HP', '40 HP', 
-    '50 HP', '60 HP', '75 HP', '100 HP', '125 HP'
-];
+
 
 const generateUserTasks = () => {
     let allTasks: any[] = [];
@@ -88,12 +90,36 @@ const getPerformanceColor = (performance: string) => {
 export default function UserProfilePage() {
     const params = useParams();
     const userId = params.userId as string;
+    
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const user = allUsers.find(u => u.id === userId);
+    
+    const [userName, setUserName] = useState(user?.name || '');
+    const [userImage, setUserImage] = useState<string | null>(`https://i.pravatar.cc/150?u=${userId}`);
+
+
     const userTasks = completedTasks.filter(t => t.userId === userId);
 
     if (!user || user.role !== 'Operario') {
         notFound();
+    }
+    
+    const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        if (event.target.files && event.target.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                setUserImage(e.target?.result as string);
+            };
+            reader.readAsDataURL(event.target.files[0]);
+        }
+    };
+    
+    const handleSaveChanges = () => {
+        // Here you would typically save the data to a backend.
+        // For this mock, we can just log it.
+        console.log("Saving changes:", { id: userId, name: userName, image: userImage });
+        // You could also update localStorage here if you want persistence across refreshes.
     }
 
     const totalTasks = userTasks.length;
@@ -125,13 +151,36 @@ export default function UserProfilePage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2 space-y-8">
                      <Card>
-                        <CardHeader className="flex flex-row items-center gap-6 space-y-0">
-                             <Avatar className="h-20 w-20">
-                                <AvatarImage src={`https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
-                                <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
-                            </Avatar>
-                             <div>
-                                <CardTitle className="text-2xl">{user.name}</CardTitle>
+                        <CardHeader className="flex flex-row items-start gap-6 space-y-0">
+                             <div className="relative">
+                                <Avatar className="h-20 w-20">
+                                    <AvatarImage src={userImage || `https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
+                                    <AvatarFallback>{(userName || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
+                                </Avatar>
+                                <input 
+                                    type="file" 
+                                    ref={fileInputRef}
+                                    onChange={handleImageChange}
+                                    className="hidden"
+                                    accept="image/*"
+                                />
+                                <Button 
+                                    size="sm" 
+                                    variant="outline" 
+                                    className="absolute -bottom-2 -right-8"
+                                    onClick={() => fileInputRef.current?.click()}
+                                >
+                                    <Upload className="h-4 w-4"/>
+                                </Button>
+                             </div>
+                             <div className="w-full">
+                                <Label htmlFor="user-name">Nombre Completo</Label>
+                                <Input 
+                                    id="user-name"
+                                    value={userName}
+                                    onChange={(e) => setUserName(e.target.value)}
+                                    className="text-2xl font-bold h-auto p-0 border-0 shadow-none focus-visible:ring-0"
+                                />
                                 <CardDescription>{user.role}</CardDescription>
                             </div>
                         </CardHeader>
@@ -193,7 +242,16 @@ export default function UserProfilePage() {
 
                 </div>
 
-                <div className="lg:col-span-1">
+                <div className="lg:col-span-1 space-y-4">
+                    <Card>
+                        <CardHeader>
+                             <CardTitle className="flex items-center gap-2"><User/> Perfil</CardTitle>
+                            <CardDescription>Gestionar los datos del operario.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <Button className="w-full" onClick={handleSaveChanges}>Guardar Cambios</Button>
+                        </CardContent>
+                    </Card>
                     <Card>
                         <CardHeader>
                              <CardTitle className="flex items-center gap-2"><KeyRound/> Seguridad</CardTitle>
