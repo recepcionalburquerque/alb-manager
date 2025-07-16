@@ -14,6 +14,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import QRCode from 'qrcode.react';
 import { useToast } from '@/hooks/use-toast';
 import { initialOts } from '@/lib/mock-data';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+
 
 export interface OT {
   id: string;
@@ -109,6 +111,16 @@ export default function OTsPage() {
     });
   }
 
+  const handleDeleteOt = (otId: string) => {
+    const otToDelete = ots.find(ot => ot.id === otId);
+    setOts(prevOts => prevOts.filter(ot => ot.id !== otId));
+    toast({
+        title: "OT Eliminada",
+        description: `La orden de trabajo ${otToDelete?.id} ha sido eliminada.`,
+        variant: "destructive"
+    });
+  }
+
   const handleGenerateQr = (ot: OT) => {
     setSelectedOt(ot);
     setQrDialogOpen(true);
@@ -191,30 +203,46 @@ export default function OTsPage() {
                     <TableCell>{ot.power} / {getDisplayRpm(ot)} / {ot.tension}</TableCell>
                     <TableCell><Badge variant={ot.status === 'Finalizado' ? 'default' : 'outline'} className={ot.status === 'Finalizado' ? 'bg-green-600 text-white' : ''}>{ot.status}</Badge></TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button aria-haspopup="true" size="icon" variant="ghost">
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                           <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => handleGenerateQr(ot)}>
-                            <QrCode className="mr-2 h-4 w-4" />
-                            Generar QR
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleEditClick(ot)}>
-                            <FileEdit className="mr-2 h-4 w-4" />
-                            Editar
-                          </DropdownMenuItem>
-                           <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50">
-                             <Trash2 className="mr-2 h-4 w-4" />
-                            Eliminar
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <AlertDialog>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button aria-haspopup="true" size="icon" variant="ghost">
+                                <MoreHorizontal className="h-4 w-4" />
+                                <span className="sr-only">Toggle menu</span>
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                               <DropdownMenuSeparator />
+                              <DropdownMenuItem onClick={() => handleGenerateQr(ot)}>
+                                <QrCode className="mr-2 h-4 w-4" />
+                                Generar QR
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleEditClick(ot)}>
+                                <FileEdit className="mr-2 h-4 w-4" />
+                                Editar
+                              </DropdownMenuItem>
+                               <AlertDialogTrigger asChild>
+                                  <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={(e) => e.preventDefault()}>
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Eliminar
+                                  </DropdownMenuItem>
+                               </AlertDialogTrigger>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>¿Está seguro de eliminar la OT {ot.id}?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        Esta acción no se puede deshacer. Se eliminará permanentemente la orden de trabajo.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeleteOt(ot.id)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                      </AlertDialog>
                     </TableCell>
                   </TableRow>
                 ))
