@@ -19,22 +19,26 @@ interface TaskTrackerProps {
   onFinishTask: (finalTime: number) => void;
   lunchTaken: boolean;
   onTakeLunch: () => void;
+  startTime: number; // Timestamp when the task was started
+  initialElapsedTime: number; // Elapsed time in seconds when component mounts
 }
 
 type TaskStatus = 'Pendiente' | 'En curso' | 'Pausada' | 'En Almuerzo' | 'Finalizada';
 
 const LUNCH_DURATION = 3600; // 1 hour in seconds
 
-export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken, onTakeLunch }: TaskTrackerProps) {
-  const [status, setStatus] = useState<TaskStatus>('Pendiente');
-  const [time, setTime] = useState(0);
+export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken, onTakeLunch, startTime, initialElapsedTime }: TaskTrackerProps) {
+  const [status, setStatus] = useState<TaskStatus>('En curso'); // Always starts 'En curso' when this component is rendered
+  const [time, setTime] = useState(initialElapsedTime);
   const [lunchTimeRemaining, setLunchTimeRemaining] = useState(LUNCH_DURATION);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    // This effect now correctly handles the timer logic based on persistent startTime
     if (status === 'En curso') {
       intervalRef.current = setInterval(() => {
-        setTime((prevTime) => prevTime + 1);
+        // Calculate elapsed time based on the original start time
+        setTime(Math.floor((Date.now() - startTime) / 1000));
       }, 1000);
     } else if (status === 'En Almuerzo') {
         intervalRef.current = setInterval(() => {
@@ -52,7 +56,10 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken,
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [status]);
+  // IMPORTANT: We remove startTime from dependencies to prevent re-creating the interval unnecessarily.
+  // The logic inside now correctly uses the closure-captured startTime.
+  // We only want this effect to re-run when the 'status' changes.
+  }, [status]); 
 
   const handleStart = () => setStatus('En curso');
   const handlePause = () => setStatus('Pausada');
@@ -67,6 +74,7 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken,
   const handleFinish = () => {
       setStatus('Finalizada');
       if (intervalRef.current) clearInterval(intervalRef.current);
+      // Final time is the currently tracked time
       onFinishTask(time);
   }
 

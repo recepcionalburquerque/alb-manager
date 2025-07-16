@@ -33,6 +33,7 @@ export interface CurrentTaskInfo {
   details: OTDetails;
   suggestedTime: number | null; // in hours
   userId: string;
+  startTime: number; // Timestamp of when the task started
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -98,8 +99,9 @@ export default function TasksPage() {
    // Save completed tasks to localStorage whenever they change
   useEffect(() => {
     try {
+        // Only save if there are tasks, to avoid overwriting with empty array on load
         if (completedTasks.length > 0) {
-            localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify(completedTasks));
+          localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify(completedTasks));
         }
     } catch (error) {
         console.error("Failed to save completed tasks to localStorage:", error);
@@ -112,12 +114,23 @@ export default function TasksPage() {
         if (currentTaskInfo) {
             localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(currentTaskInfo));
         } else {
-            localStorage.removeItem(CURRENT_TASK_KEY);
+            // This component instance might not have a task, but another might.
+            // Avoid clearing if there's no active user.
+            if (currentUser) {
+                // To be safe, check if the currently stored task belongs to the logged-in user before removing.
+                const storedTask = localStorage.getItem(CURRENT_TASK_KEY);
+                if (storedTask) {
+                    const parsedTask = JSON.parse(storedTask);
+                    if (parsedTask.userId === currentUser.id) {
+                        localStorage.removeItem(CURRENT_TASK_KEY);
+                    }
+                }
+            }
         }
     } catch (error) {
         console.error("Failed to update current task in localStorage:", error);
     }
-  }, [currentTaskInfo]);
+  }, [currentTaskInfo, currentUser]);
   
   const userCompletedTasks = useMemo(() => {
       if (!currentUser) return [];
@@ -189,6 +202,7 @@ export default function TasksPage() {
         details: details,
         suggestedTime: formData.suggestedTime || null,
         userId: currentUser.id,
+        startTime: Date.now(), // Store the start time as a timestamp
       });
       resetManualEntry();
     } else {
@@ -267,6 +281,7 @@ export default function TasksPage() {
 
   const renderContent = () => {
     if (currentTaskInfo) {
+      const initialElapsedTime = Math.floor((Date.now() - currentTaskInfo.startTime) / 1000);
       return (
         <div>
             <Card className='mb-4'>
@@ -282,6 +297,8 @@ export default function TasksPage() {
                 onFinishTask={handleFinishTask}
                 lunchTaken={lunchTakenToday}
                 onTakeLunch={() => setLunchTakenToday(true)}
+                startTime={currentTaskInfo.startTime}
+                initialElapsedTime={initialElapsedTime}
             />
         </div>
       );
@@ -502,5 +519,3 @@ export default function TasksPage() {
     </div>
   );
 }
-
-    
