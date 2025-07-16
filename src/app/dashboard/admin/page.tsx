@@ -97,8 +97,8 @@ const LiveTaskCard = ({ task }: { task: any }) => {
 }
 
 export default function AdminDashboardPage() {
-    const [ots, setOts] = useState<OT[]>([]);
-    const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
+    const [ots, setOts] = useState<OT[]>(initialOts);
+    const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>(initialCompletedTasks);
     const [liveTasks, setLiveTasks] = useState<any[]>([]);
 
     const [filter, setFilter] = useState<LiveViewFilter>('general');
@@ -110,13 +110,11 @@ export default function AdminDashboardPage() {
             try {
                 // Load OTs
                 const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-                const loadedOts = storedOts ? JSON.parse(storedOts) : initialOts;
-                setOts(loadedOts);
+                setOts(storedOts ? JSON.parse(storedOts) : initialOts);
 
                 // Load Completed Tasks
                 const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
-                const loadedCompletedTasks = storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks;
-                setAllCompletedTasks(loadedCompletedTasks);
+                setAllCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
                 
                 // Load Live Tasks from map
                 const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);

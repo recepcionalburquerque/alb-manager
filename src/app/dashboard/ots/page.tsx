@@ -35,7 +35,7 @@ export interface OT {
 const OT_STORAGE_KEY = 'ots_data';
 
 export default function OTsPage() {
-  const [ots, setOts] = useState<OT[]>([]);
+  const [ots, setOts] = useState<OT[]>(initialOts);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -46,30 +46,16 @@ export default function OTsPage() {
   
   // Load OTs from localStorage on initial render
   useEffect(() => {
-    try {
-        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-        if (storedOts) {
-            setOts(JSON.parse(storedOts));
-        } else {
-            // If no data in storage, use initial mock data and save it
-            setOts(initialOts);
-            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
-        }
-    } catch (error) {
-        console.error("Failed to access localStorage:", error);
-        setOts(initialOts);
-    }
+    // This starts with a clean slate from mock-data, ignoring localStorage.
+    setOts(initialOts);
   }, []);
 
   // Save OTs to localStorage whenever the 'ots' state changes
   useEffect(() => {
-    // We don't save on the initial load (when ots is empty)
-    if (ots.length > 0) {
-        try {
-            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
-        } catch (error) {
-            console.error("Failed to save to localStorage:", error);
-        }
+    try {
+        localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+    } catch (error) {
+        console.error("Failed to save to localStorage:", error);
     }
   }, [ots]);
 
