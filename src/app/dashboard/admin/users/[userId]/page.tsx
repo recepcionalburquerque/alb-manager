@@ -5,12 +5,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, User } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks } from '@/lib/constants';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 
 
 // --- START: MOCK DATA (Should be consistent with admin page) ---
@@ -120,72 +122,97 @@ export default function UserProfilePage() {
                 </div>
             </div>
 
-            <Card>
-                <CardHeader className="flex flex-row items-center gap-6 space-y-0">
-                     <Avatar className="h-20 w-20">
-                        <AvatarImage src={`https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
-                        <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
-                    </Avatar>
-                     <div>
-                        <CardTitle className="text-2xl">{user.name}</CardTitle>
-                        <CardDescription>{user.role}</CardDescription>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
-                        <div className="p-4 bg-muted/50 rounded-lg">
-                            <CheckCircle className="h-6 w-6 mx-auto text-primary mb-2" />
-                            <p className="text-2xl font-bold">{totalTasks}</p>
-                            <p className="text-sm text-muted-foreground">Tareas Completadas</p>
-                        </div>
-                        <div className="p-4 bg-muted/50 rounded-lg">
-                            <Clock className="h-6 w-6 mx-auto text-primary mb-2" />
-                            <p className="text-2xl font-bold">{formatHoursAndMinutes(totalHours)}</p>
-                            <p className="text-sm text-muted-foreground">Horas Registradas</p>
-                        </div>
-                        <div className="p-4 bg-muted/50 rounded-lg">
-                             <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
-                            <p className="text-2xl font-bold flex items-center justify-center gap-2">
-                                <Badge className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
-                            </p>
-                            <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-2 space-y-8">
+                     <Card>
+                        <CardHeader className="flex flex-row items-center gap-6 space-y-0">
+                             <Avatar className="h-20 w-20">
+                                <AvatarImage src={`https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
+                                <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+                            </Avatar>
+                             <div>
+                                <CardTitle className="text-2xl">{user.name}</CardTitle>
+                                <CardDescription>{user.role}</CardDescription>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                                <div className="p-4 bg-muted/50 rounded-lg">
+                                    <CheckCircle className="h-6 w-6 mx-auto text-primary mb-2" />
+                                    <p className="text-2xl font-bold">{totalTasks}</p>
+                                    <p className="text-sm text-muted-foreground">Tareas Completadas</p>
+                                </div>
+                                <div className="p-4 bg-muted/50 rounded-lg">
+                                    <Clock className="h-6 w-6 mx-auto text-primary mb-2" />
+                                    <p className="text-2xl font-bold">{formatHoursAndMinutes(totalHours)}</p>
+                                    <p className="text-sm text-muted-foreground">Horas Registradas</p>
+                                </div>
+                                <div className="p-4 bg-muted/50 rounded-lg">
+                                     <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
+                                    <p className="text-2xl font-bold flex items-center justify-center gap-2">
+                                        <Badge className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Historial de Tareas</CardTitle>
-                    <CardDescription>Lista detallada de todas las tareas completadas por el operario.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Fecha</TableHead>
-                                <TableHead>OT Nº</TableHead>
-                                <TableHead>Tarea</TableHead>
-                                <TableHead>T. Real</TableHead>
-                                <TableHead>T. Esperado</TableHead>
-                                <TableHead>Rendimiento</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {userTasks.map(task => (
-                                <TableRow key={task.id}>
-                                    <TableCell>{task.date}</TableCell>
-                                    <TableCell className="font-mono">{task.otNumber}</TableCell>
-                                    <TableCell>{task.taskName}</TableCell>
-                                    <TableCell>{formatHoursAndMinutes(task.realTime)}</TableCell>
-                                    <TableCell>{formatHoursAndMinutes(task.expectedTime)}</TableCell>
-                                    <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Historial de Tareas</CardTitle>
+                            <CardDescription>Lista detallada de todas las tareas completadas por el operario.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Fecha</TableHead>
+                                        <TableHead>OT Nº</TableHead>
+                                        <TableHead>Tarea</TableHead>
+                                        <TableHead>T. Real</TableHead>
+                                        <TableHead>T. Esperado</TableHead>
+                                        <TableHead>Rendimiento</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {userTasks.map(task => (
+                                        <TableRow key={task.id}>
+                                            <TableCell>{task.date}</TableCell>
+                                            <TableCell className="font-mono">{task.otNumber}</TableCell>
+                                            <TableCell>{task.taskName}</TableCell>
+                                            <TableCell>{formatHoursAndMinutes(task.realTime)}</TableCell>
+                                            <TableCell>{formatHoursAndMinutes(task.expectedTime)}</TableCell>
+                                            <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+
+                </div>
+
+                <div className="lg:col-span-1">
+                    <Card>
+                        <CardHeader>
+                             <CardTitle className="flex items-center gap-2"><KeyRound/> Seguridad</CardTitle>
+                            <CardDescription>Gestionar la contraseña del usuario.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="new-password">Nueva Contraseña</Label>
+                                <Input id="new-password" type="password" />
+                            </div>
+                             <div className="grid gap-2">
+                                <Label htmlFor="confirm-password">Confirmar Contraseña</Label>
+                                <Input id="confirm-password" type="password" />
+                            </div>
+                             <Button className="w-full">Actualizar Contraseña</Button>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
         </div>
     );
 }
