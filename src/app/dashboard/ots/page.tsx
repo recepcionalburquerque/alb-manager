@@ -103,7 +103,7 @@ export default function OTsPage() {
                   Crear Nueva OT
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[625px]">
+              <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
                   <DialogDescription>
