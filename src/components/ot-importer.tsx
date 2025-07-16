@@ -15,7 +15,7 @@ interface OtImporterProps {
   onImport: (data: Omit<OT, 'status'>[]) => void;
 }
 
-const requiredHeaders = ['OT Nº', 'Tipo', 'Potencia', 'RPM', 'Tension'];
+const requiredHeaders = ['OT Nº', 'Cliente', 'Marca', 'Tipo', 'Potencia', 'RPM', 'Tension', 'Falla Aparente', 'Observaciones'];
 
 export function OtImporter({ onImport }: OtImporterProps) {
   const [importedData, setImportedData] = useState<Omit<OT, 'status'>[]>([]);
@@ -54,10 +54,14 @@ export function OtImporter({ onImport }: OtImporterProps) {
         
         const formattedData = json.map(row => ({
           id: String(row['OT Nº']),
+          cliente: String(row['Cliente']),
+          marca: String(row['Marca']),
           type: String(row['Tipo']),
           power: String(row['Potencia']),
           rpm: String(row['RPM']),
           tension: String(row['Tension']),
+          fallaAparente: String(row['Falla Aparente']),
+          observaciones: String(row['Observaciones']),
         }));
         
         setImportedData(formattedData);
@@ -83,8 +87,28 @@ export function OtImporter({ onImport }: OtImporterProps) {
   
   const downloadTemplate = () => {
     const ws = XLSX.utils.json_to_sheet([
-        { 'OT Nº': 'OT-00001', 'Tipo': 'Motor', 'Potencia': '10 HP', 'RPM': '1500', 'Tension': '380V' },
-        { 'OT Nº': 'OT-00002', 'Tipo': 'Bomba', 'Potencia': '5.5 HP', 'RPM': '3000', 'Tension': '220V' },
+        { 
+            'OT Nº': 'OT-00001', 
+            'Cliente': 'Cliente A',
+            'Marca': 'WEG',
+            'Tipo': 'Motor', 
+            'Potencia': '10 HP', 
+            'RPM': '1500', 
+            'Tension': '380V',
+            'Falla Aparente': 'No arranca',
+            'Observaciones': 'Carcasa con óxido'
+        },
+        { 
+            'OT Nº': 'OT-00002', 
+            'Cliente': 'Cliente B',
+            'Marca': 'Grundfos',
+            'Tipo': 'Bomba', 
+            'Potencia': '5.5 HP', 
+            'RPM': '3000', 
+            'Tension': '220V',
+            'Falla Aparente': 'Pierde agua por el sello',
+            'Observaciones': 'Viene sin caja de conexiones'
+        },
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Plantilla OTs");
@@ -96,9 +120,9 @@ export function OtImporter({ onImport }: OtImporterProps) {
         <Alert>
             <FileText className="h-4 w-4" />
             <AlertTitle>Formato del Archivo</AlertTitle>
-            <AlertDescription className="flex justify-between items-center">
-                <span>El archivo Excel debe contener las columnas: {requiredHeaders.join(', ')}.</span>
-                 <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto">Descargar Plantilla</Button>
+            <AlertDescription className="flex flex-col sm:flex-row justify-between sm:items-center">
+                <span>El Excel debe tener las columnas requeridas.</span>
+                 <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto self-start sm:self-center">Descargar Plantilla</Button>
             </AlertDescription>
         </Alert>
     
@@ -136,20 +160,16 @@ export function OtImporter({ onImport }: OtImporterProps) {
                 <TableHeader>
                 <TableRow>
                     <TableHead>OT Nº</TableHead>
+                    <TableHead>Cliente</TableHead>
                     <TableHead>Tipo</TableHead>
-                    <TableHead>Potencia</TableHead>
-                    <TableHead>RPM</TableHead>
-                    <TableHead>Tensión</TableHead>
                 </TableRow>
                 </TableHeader>
                 <TableBody>
                 {importedData.map((ot, index) => (
                     <TableRow key={index}>
                     <TableCell className="font-mono">{ot.id}</TableCell>
+                    <TableCell>{ot.cliente}</TableCell>
                     <TableCell>{ot.type}</TableCell>
-                    <TableCell>{ot.power}</TableCell>
-                    <TableCell>{ot.rpm}</TableCell>
-                    <TableCell>{ot.tension}</TableCell>
                     </TableRow>
                 ))}
                 </TableBody>
@@ -165,4 +185,3 @@ export function OtImporter({ onImport }: OtImporterProps) {
     </div>
   );
 }
-

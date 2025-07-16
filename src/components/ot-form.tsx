@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { getEstimatedDuration } from '@/lib/actions';
 import { useEffect, useState } from 'react';
 import { useFormState } from 'react-dom';
@@ -24,11 +23,15 @@ interface OtFormProps {
 
 const otFormSchema = z.object({
     id: z.string().optional(),
+    cliente: z.string().min(1, 'El cliente es requerido.'),
+    marca: z.string().min(1, 'La marca es requerida.'),
     type: z.string().min(1, 'El tipo es requerido.'),
     power: z.string().min(1, 'La potencia es requerida.'),
     rpm: z.string().min(1, 'Las RPM son requeridas.'),
     customRpm: z.string().optional(),
     tension: z.string().min(1, 'La tensión es requerida.'),
+    fallaAparente: z.string().optional(),
+    observaciones: z.string().optional(),
     tasks: z.array(z.string()).optional(),
 }).refine(data => {
     if (data.rpm === 'Otras') {
@@ -46,8 +49,6 @@ function EstimateButton() {
      const [pending, setPending] = useState(false);
      const handleClick = () => {
          setPending(true);
-         // This is a simplified way to handle pending state for the estimation form
-         // A more complex solution would be needed for a full form submission lifecycle
          setTimeout(() => setPending(false), 2000); 
      }
     return (
@@ -71,7 +72,11 @@ export function OtForm({ onSubmit }: OtFormProps) {
             rpm: '',
             customRpm: '',
             tension: '',
-            tasks: []
+            tasks: [],
+            cliente: '',
+            marca: '',
+            fallaAparente: '',
+            observaciones: '',
         }
     });
 
@@ -98,6 +103,17 @@ export function OtForm({ onSubmit }: OtFormProps) {
                     <Label htmlFor="ot-number">Número de OT</Label>
                     <Input id="ot-number" {...register('id')} placeholder="Ej: OT-12345" />
                 </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="cliente">Cliente</Label>
+                    <Input id="cliente" {...register('cliente')} placeholder="Nombre del cliente" />
+                    {errors.cliente && <p className="text-sm text-destructive">{errors.cliente.message}</p>}
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="marca">Marca</Label>
+                    <Input id="marca" {...register('marca')} placeholder="Marca del equipo" />
+                    {errors.marca && <p className="text-sm text-destructive">{errors.marca.message}</p>}
+                </div>
+
                 <div className="grid gap-2">
                     <Label htmlFor="ot-type">Tipo</Label>
                     <Controller
@@ -178,6 +194,17 @@ export function OtForm({ onSubmit }: OtFormProps) {
                 </div>
             </div>
             
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="falla-aparente">Falla Aparente</Label>
+                    <Textarea id="falla-aparente" {...register('fallaAparente')} placeholder="Describa la falla que presenta el equipo" />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="observaciones">Observaciones</Label>
+                    <Textarea id="observaciones" {...register('observaciones')} placeholder="Observaciones adicionales sobre el estado del equipo" />
+                </div>
+            </div>
+
             <div className="grid gap-2">
                 <Label>Tareas Disponibles</Label>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2 rounded-lg border p-4">

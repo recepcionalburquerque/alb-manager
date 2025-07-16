@@ -23,6 +23,10 @@ export interface OT {
   tension: string;
   status: 'Ingresado' | 'En Proceso' | 'Finalizado';
   customRpm?: string;
+  cliente?: string;
+  marca?: string;
+  observaciones?: string;
+  fallaAparente?: string;
 }
 
 export default function OTsPage() {
@@ -118,6 +122,7 @@ export default function OTsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>OT Nº</TableHead>
+                <TableHead>Cliente</TableHead>
                 <TableHead>Tipo</TableHead>
                 <TableHead>Especificaciones</TableHead>
                 <TableHead>Estado</TableHead>
@@ -129,6 +134,7 @@ export default function OTsPage() {
                 ots.map((ot) => (
                   <TableRow key={ot.id}>
                     <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
+                    <TableCell>{ot.cliente}</TableCell>
                     <TableCell>{ot.type}</TableCell>
                     <TableCell>{ot.power} / {getDisplayRpm(ot)} / {ot.tension}</TableCell>
                     <TableCell><Badge variant={ot.status === 'Finalizado' ? 'default' : 'outline'} className={ot.status === 'Finalizado' ? 'bg-green-600 text-white' : ''}>{ot.status}</Badge></TableCell>
@@ -162,7 +168,7 @@ export default function OTsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">
+                  <TableCell colSpan={6} className="h-24 text-center">
                     No hay órdenes de trabajo cargadas.
                   </TableCell>
                 </TableRow>
