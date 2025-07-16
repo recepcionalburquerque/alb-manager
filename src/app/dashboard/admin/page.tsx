@@ -18,6 +18,7 @@ import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT } from '../ots/page';
 import { initialOts, initialUsers, initialCompletedTasks } from '@/lib/mock-data';
 import type { CompletedTask, CurrentTaskInfo } from '../tasks/page';
+import { LiveTaskTimer } from '@/components/live-task-timer';
 
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
@@ -73,7 +74,7 @@ const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
 
 
-const LiveTaskCard = ({ task }: { task: any }) => {
+const LiveTaskCard = ({ task }: { task: CurrentTaskInfo & { userName: string, taskName: string, clientName: string, sector: string } }) => {
     return (
         <Card key={task.userId} className="flex flex-col justify-between">
             <CardHeader className="flex flex-row items-center gap-4 pb-2">
@@ -83,13 +84,14 @@ const LiveTaskCard = ({ task }: { task: any }) => {
                 </Avatar>
                 <div>
                     <p className="font-semibold">{task.userName}</p>
-                    <p className="text-xs text-muted-foreground">{task.otNumber} - {task.clientName}</p>
+                    <p className="text-xs text-muted-foreground">{task.details.id} - {task.clientName}</p>
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
                     <p className="font-medium">{task.taskName}</p>
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
+                         <LiveTaskTimer startTime={task.startTime} status={task.status}/>
                     </div>
             </CardContent>
         </Card>
@@ -97,9 +99,9 @@ const LiveTaskCard = ({ task }: { task: any }) => {
 }
 
 export default function AdminDashboardPage() {
-    const [ots, setOts] = useState<OT[]>(initialOts);
-    const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>(initialCompletedTasks);
-    const [liveTasks, setLiveTasks] = useState<any[]>([]);
+    const [ots, setOts] = useState<OT[]>([]);
+    const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
+    const [liveTasks, setLiveTasks] = useState<(CurrentTaskInfo & { userName: string, taskName: string, clientName: string, sector: string })[]>([]);
 
     const [filter, setFilter] = useState<LiveViewFilter>('general');
     const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -125,12 +127,12 @@ export default function AdminDashboardPage() {
                         const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
                         
                         return {
+                            ...taskInfo,
                             userId: user.id,
                             userName: user.name,
                             otNumber: taskInfo.details.id,
-                            clientName: taskInfo.details.cliente,
+                            clientName: taskInfo.details.cliente || 'N/A',
                             taskName: taskLabel,
-                            status: taskInfo.status,
                             sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
                         };
                     });
@@ -160,7 +162,7 @@ export default function AdminDashboardPage() {
         if (!liveSearchQuery) return true;
         const query = liveSearchQuery.toLowerCase();
         return (
-            task.otNumber.toLowerCase().includes(query) ||
+            task.details.id.toLowerCase().includes(query) ||
             task.userName.toLowerCase().includes(query) ||
             task.clientName?.toLowerCase().includes(query)
         );
@@ -169,7 +171,7 @@ export default function AdminDashboardPage() {
     const workOrders = useMemo(() => {
         return ots.map(ot => {
             const tasksForThisOt = allCompletedTasks.filter(t => t.details.id === ot.id);
-            const liveTaskForThisOt = liveTasks.find(t => t.otNumber === ot.id);
+            const liveTaskForThisOt = liveTasks.find(t => t.details.id === ot.id);
 
             // Determine Status
             let status = ot.status;
@@ -246,7 +248,7 @@ export default function AdminDashboardPage() {
     const renderLiveView = () => {
         const currentLiveTasks = filteredLiveTasks;
         switch (filter) {
-            case 'sector':
+            case 'sector': {
                 const tasksBySector: Record<string, typeof currentLiveTasks> = currentLiveTasks.reduce((acc, task) => {
                     (acc[task.sector] = acc[task.sector] || []).push(task);
                     return acc;
@@ -254,33 +256,68 @@ export default function AdminDashboardPage() {
                 return (
                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {Object.entries(tasksBySector).map(([sector, tasks]) => (
-                            <div key={sector}>
-                                <h3 className="text-lg font-semibold mb-3">{sector}</h3>
-                                <div className="space-y-4">
-                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
-                                </div>
-                            </div>
+                            <Dialog key={sector}>
+                                <DialogTrigger asChild>
+                                    <div className="cursor-pointer">
+                                        <h3 className="text-lg font-semibold mb-3 hover:text-primary">{sector}</h3>
+                                        <div className="space-y-4 pointer-events-none">
+                                            {tasks.slice(0, 3).map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
+                                            {tasks.length > 3 && <Card className="p-4 text-center text-sm text-muted-foreground">Y {tasks.length - 3} más...</Card>}
+                                        </div>
+                                    </div>
+                                </DialogTrigger>
+                                <DialogContent>
+                                    <DialogHeader>
+                                        <DialogTitle>Tareas Activas en {sector}</DialogTitle>
+                                    </DialogHeader>
+                                    <div className="space-y-4 max-h-[60vh] overflow-y-auto">
+                                        {tasks.map(task => (
+                                            <LiveTaskCard key={`${task.userId}-${task.details.id}-modal`} task={task} />
+                                        ))}
+                                    </div>
+                                </DialogContent>
+                            </Dialog>
                         ))}
                     </div>
                 );
-            case 'ot':
+            }
+            case 'ot': {
                 const tasksByOt: Record<string, typeof currentLiveTasks> = currentLiveTasks.reduce((acc, task) => {
-                    (acc[task.otNumber] = acc[task.otNumber] || []).push(task);
+                    (acc[task.details.id] = acc[task.details.id] || []).push(task);
                     return acc;
                 }, {});
                 return (
                      <div className="space-y-6">
-                        {Object.entries(tasksByOt).map(([ot, tasks]) => (
-                            <div key={ot}>
-                                <h3 className="text-lg font-semibold mb-3 font-mono">{ot}</h3>
-                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}-${task.taskName}`} task={task} />)}
-                                </div>
-                            </div>
-                        ))}
+                        {Object.entries(tasksByOt).map(([otNumber, tasks]) => {
+                            const clientName = tasks[0]?.clientName || '';
+                            return (
+                                <Dialog key={otNumber}>
+                                    <DialogTrigger asChild>
+                                        <div className="cursor-pointer">
+                                            <h3 className="text-lg font-semibold mb-3 font-mono hover:text-primary">{otNumber} <span className="text-sm font-sans font-normal text-muted-foreground">({clientName})</span></h3>
+                                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pointer-events-none">
+                                                {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}-${task.taskName}`} task={task} />)}
+                                            </div>
+                                        </div>
+                                    </DialogTrigger>
+                                    <DialogContent>
+                                         <DialogHeader>
+                                            <DialogTitle>Tareas Activas en {otNumber}</DialogTitle>
+                                            <DialogDescription>{clientName}</DialogDescription>
+                                        </DialogHeader>
+                                        <div className="space-y-4 max-h-[60vh] overflow-y-auto">
+                                            {tasks.map(task => (
+                                                 <LiveTaskCard key={`${task.userId}-${task.details.id}-${task.taskName}-modal`} task={task} />
+                                            ))}
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                            )
+                        })}
                     </div>
                 );
-            case 'usuario':
+            }
+            case 'usuario': {
                  const tasksByUser: Record<string, typeof currentLiveTasks> = currentLiveTasks.reduce((acc, task) => {
                     (acc[task.userName] = acc[task.userName] || []).push(task);
                     return acc;
@@ -291,12 +328,13 @@ export default function AdminDashboardPage() {
                             <div key={userName}>
                                 <h3 className="text-lg font-semibold mb-3">{userName}</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
+                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
                                 </div>
                             </div>
                         ))}
                     </div>
                 );
+            }
             case 'general':
             default:
                 if (currentLiveTasks.length === 0) {
@@ -308,7 +346,7 @@ export default function AdminDashboardPage() {
                 }
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {currentLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
+                        {currentLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
                         <Card className="border-dashed flex items-center justify-center">
                             <div className="text-center text-muted-foreground">
                                 <Users className="mx-auto h-8 w-8 mb-2" />
@@ -407,12 +445,12 @@ export default function AdminDashboardPage() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {ot.tasks.length > 0 ? ot.tasks.map((task: any) => {
+                                            {ot.tasks.length > 0 ? ot.tasks.map((task: any, index: number) => {
                                                 const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
                                                 const userName = users.find(u => u.id === task.userId)?.name || 'N/A';
                                                 const performance = getPerformanceLabelFromTimes(task.suggestedTime, task.actualTime);
                                                 return (
-                                                    <TableRow key={task.details.task + task.userId}>
+                                                    <TableRow key={`${task.details.task}-${task.userId}-${index}`}>
                                                         <TableCell>{taskLabel}</TableCell>
                                                         <TableCell>{userName}</TableCell>
                                                         <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
