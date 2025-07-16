@@ -45,6 +45,7 @@ export default function TasksPage() {
   const [otSearchQuery, setOtSearchQuery] = useState('');
   const [foundOt, setFoundOt] = useState<OT | null>(null);
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
+  const [lunchTakenToday, setLunchTakenToday] = useState<boolean>(false);
 
   const { toast } = useToast();
 
@@ -190,6 +191,8 @@ export default function TasksPage() {
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onFinishTask={handleFinishTask}
+                lunchTaken={lunchTakenToday}
+                onTakeLunch={() => setLunchTakenToday(true)}
             />
         </div>
       );

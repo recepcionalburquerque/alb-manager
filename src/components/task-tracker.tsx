@@ -17,13 +17,15 @@ interface TaskTrackerProps {
   taskName: string;
   suggestedTime: number | null; // in hours
   onFinishTask: (finalTime: number) => void;
+  lunchTaken: boolean;
+  onTakeLunch: () => void;
 }
 
 type TaskStatus = 'Pendiente' | 'En curso' | 'Pausada' | 'En Almuerzo' | 'Finalizada';
 
 const LUNCH_DURATION = 3600; // 1 hour in seconds
 
-export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrackerProps) {
+export function TaskTracker({ taskName, suggestedTime, onFinishTask, lunchTaken, onTakeLunch }: TaskTrackerProps) {
   const [status, setStatus] = useState<TaskStatus>('Pendiente');
   const [time, setTime] = useState(0);
   const [lunchTimeRemaining, setLunchTimeRemaining] = useState(LUNCH_DURATION);
@@ -59,6 +61,7 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
       setStatus('En curso');
   };
   const handleStartLunch = () => {
+      onTakeLunch();
       setStatus('En Almuerzo');
   }
   const handleFinish = () => {
@@ -136,7 +139,7 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
-                    <Button onClick={handleStartLunch} variant="secondary"><Utensils className="mr-2"/>Almuerzo</Button>
+                    <Button onClick={handleStartLunch} variant="secondary" disabled={lunchTaken}><Utensils className="mr-2"/>Almuerzo</Button>
                   </>
                 )}
                  {status === 'Pausada' && (
@@ -214,5 +217,3 @@ export function TaskTracker({ taskName, suggestedTime, onFinishTask }: TaskTrack
     </Card>
   );
 }
-
-    
