@@ -1,11 +1,12 @@
+
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Settings } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, LogOut } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
+import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, SidebarFooter, SidebarSeparator } from './ui/sidebar';
 
 const navItems = {
   operario: [
@@ -70,6 +71,22 @@ export function DashboardNav() {
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
+
+      <SidebarFooter className='p-2'>
+        <SidebarSeparator />
+        <SidebarMenuItem>
+            <Link href="/" legacyBehavior passHref>
+                <SidebarMenuButton
+                    className={cn(
+                    'w-full justify-start',
+                    )}
+                >
+                    <LogOut className="h-5 w-5 mr-3" />
+                    <span>Cerrar Sesión</span>
+                </SidebarMenuButton>
+            </Link>
+        </SidebarMenuItem>
+      </SidebarFooter>
     </>
   );
 }
