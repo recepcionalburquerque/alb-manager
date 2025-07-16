@@ -2,6 +2,7 @@
 // This file contains shared mock data for the application.
 
 import type { OT } from '@/app/dashboard/ots/page';
+import type { CompletedTask } from '@/app/dashboard/tasks/page';
 
 interface User {
   id: string;
@@ -33,3 +34,5 @@ export const initialUsers: User[] = [
 // Sample OTs that can be used across different pages (Coordinator's view, Operator's search)
 export const initialOts: OT[] = [];
 
+// Start with an empty list of completed tasks
+export const initialCompletedTasks: CompletedTask[] = [];

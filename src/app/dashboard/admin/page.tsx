@@ -16,7 +16,7 @@ import { availableTasks, hpOptions, suggestedTimes } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT } from '../ots/page';
-import { initialOts, initialUsers } from '@/lib/mock-data';
+import { initialOts, initialUsers, initialCompletedTasks } from '@/lib/mock-data';
 import type { CompletedTask, CurrentTaskInfo } from '../tasks/page';
 
 
@@ -115,7 +115,7 @@ export default function AdminDashboardPage() {
 
                 // Load Completed Tasks
                 const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
-                const loadedCompletedTasks = storedCompletedTasks ? JSON.parse(storedCompletedTasks) : [];
+                const loadedCompletedTasks = storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks;
                 setAllCompletedTasks(loadedCompletedTasks);
                 
                 // Load Live Tasks from map
@@ -144,7 +144,7 @@ export default function AdminDashboardPage() {
             } catch (error) {
                 console.error("Failed to access localStorage:", error);
                 setOts(initialOts);
-                setAllCompletedTasks([]);
+                setAllCompletedTasks(initialCompletedTasks);
                 setLiveTasks([]);
             }
         }
