@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT } from '../ots/page';
 import { initialOts, initialUsers } from '@/lib/mock-data';
-import type { CompletedTask } from '../tasks/page';
+import type { CompletedTask, CurrentTaskInfo } from '../tasks/page';
 
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
@@ -69,7 +69,7 @@ type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
 
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
-const CURRENT_TASKS_KEY = 'current_task_info'; // Key for tasks in progress
+const CURRENT_TASKS_KEY = 'current_tasks_map'; // Key for tasks in progress map
 
 
 const LiveTaskCard = ({ task }: { task: any }) => {
@@ -117,22 +117,25 @@ export default function AdminDashboardPage() {
                 const loadedCompletedTasks = storedCompletedTasks ? JSON.parse(storedCompletedTasks) : [];
                 setAllCompletedTasks(loadedCompletedTasks);
                 
-                // Load Live Task (singular for now, can be expanded)
-                const storedLiveTask = localStorage.getItem(CURRENT_TASKS_KEY);
-                if (storedLiveTask) {
-                    const liveTaskInfo = JSON.parse(storedLiveTask);
-                    const user = users.find(u => u.id === liveTaskInfo.userId) || users[1];
-                    const taskLabel = availableTasks.find(t => t.id === liveTaskInfo.details.task)?.label || 'Tarea no definida';
-
-                    setLiveTasks([{
-                        userId: user.id,
-                        userName: user.name,
-                        otNumber: liveTaskInfo.details.id,
-                        clientName: liveTaskInfo.details.cliente,
-                        taskName: taskLabel,
-                        status: 'En Proceso',
-                        sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
-                    }]);
+                // Load Live Tasks from map
+                const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
+                if (storedLiveTasksMap) {
+                    const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
+                    const tasksArray = Object.values(liveTasksMap).map(taskInfo => {
+                        const user = users.find(u => u.id === taskInfo.userId) || users[1];
+                        const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
+                        
+                        return {
+                            userId: user.id,
+                            userName: user.name,
+                            otNumber: taskInfo.details.id,
+                            clientName: taskInfo.details.cliente,
+                            taskName: taskLabel,
+                            status: 'En Proceso',
+                            sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
+                        };
+                    });
+                    setLiveTasks(tasksArray);
                 } else {
                     setLiveTasks([]);
                 }
@@ -272,7 +275,7 @@ export default function AdminDashboardPage() {
                             <div key={ot}>
                                 <h3 className="text-lg font-semibold mb-3 font-mono">{ot}</h3>
                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}`} task={task} />)}
+                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.otNumber}-${task.taskName}`} task={task} />)}
                                 </div>
                             </div>
                         ))}
@@ -497,5 +500,3 @@ export default function AdminDashboardPage() {
 
         </div>
     );
-
-    

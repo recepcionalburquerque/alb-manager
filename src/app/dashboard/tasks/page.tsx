@@ -47,7 +47,7 @@ type Mode = 'selection' | 'manual' | 'qr';
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AUTH_USER_KEY = 'authenticated_user';
-const CURRENT_TASK_KEY = 'current_task_info';
+const CURRENT_TASK_KEY = 'current_tasks_map'; // Renamed to reflect it's a map
 
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
@@ -73,17 +73,17 @@ export default function TasksPage() {
         const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
         setCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : []);
 
-        const storedCurrentTask = localStorage.getItem(CURRENT_TASK_KEY);
         const storedUser = localStorage.getItem(AUTH_USER_KEY);
         
         if (storedUser) {
             const parsedUser = JSON.parse(storedUser);
             setCurrentUser(parsedUser);
-            // Check if there is a task in progress FOR THIS USER
-            if (storedCurrentTask) {
-                const parsedTask = JSON.parse(storedCurrentTask);
-                if(parsedTask.userId === parsedUser.id) {
-                    setCurrentTaskInfo(parsedTask);
+
+            const allCurrentTasks = localStorage.getItem(CURRENT_TASK_KEY);
+            if (allCurrentTasks) {
+                const tasksMap = JSON.parse(allCurrentTasks);
+                if (tasksMap[parsedUser.id]) {
+                    setCurrentTaskInfo(tasksMap[parsedUser.id]);
                 }
             }
         } else {
@@ -108,24 +108,23 @@ export default function TasksPage() {
     }
   }, [completedTasks]);
 
-  // Save or clear the current task in localStorage
+  // Save or clear the current task in localStorage map
   useEffect(() => {
+    if (!currentUser) return;
     try {
+        const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+        const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+
         if (currentTaskInfo) {
-            localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(currentTaskInfo));
+            allTasksMap[currentUser.id] = currentTaskInfo;
         } else {
-            // This component instance might not have a task, but another might.
-            // Avoid clearing if there's no active user.
-            if (currentUser) {
-                // To be safe, check if the currently stored task belongs to the logged-in user before removing.
-                const storedTask = localStorage.getItem(CURRENT_TASK_KEY);
-                if (storedTask) {
-                    const parsedTask = JSON.parse(storedTask);
-                    if (parsedTask.userId === currentUser.id) {
-                        localStorage.removeItem(CURRENT_TASK_KEY);
-                    }
-                }
-            }
+            delete allTasksMap[currentUser.id];
+        }
+
+        if (Object.keys(allTasksMap).length > 0) {
+            localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+        } else {
+            localStorage.removeItem(CURRENT_TASK_KEY);
         }
     } catch (error) {
         console.error("Failed to update current task in localStorage:", error);
