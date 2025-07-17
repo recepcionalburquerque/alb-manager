@@ -6,13 +6,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Play } from "lucide-react";
-import type { CompletedTask } from '../current/page';
+import type { CurrentTaskInfo } from '../current/page';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 
-interface SuspendedTask extends CompletedTask {
+interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
     elapsedTime: number; // Time in seconds when suspended
+    taskName: string;
+    uniqueId: string;
 }
 
 const AUTH_USER_KEY = 'authenticated_user';
@@ -45,21 +47,30 @@ export default function SuspendedTasksPage() {
         if (!userId) return;
 
         try {
+            const currentTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+            const currentTasksMap = currentTasksStr ? JSON.parse(currentTasksStr) : {};
+
+            if (currentTasksMap[userId]) {
+                toast({
+                    title: "Acción no permitida",
+                    description: "No puede reanudar una tarea suspendida mientras otra tarea está en curso. Por favor, finalice o suspenda la tarea actual primero.",
+                    variant: "destructive",
+                });
+                return;
+            }
+
             // Remove from suspended list
-            const updatedSuspendedTasks = suspendedTasks.filter(t => t.details.id !== taskToResume.details.id || t.details.task !== taskToResume.details.task);
+            const allSuspendedTasks: SuspendedTask[] = JSON.parse(localStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
+            const updatedSuspendedTasks = allSuspendedTasks.filter(t => t.uniqueId !== taskToResume.uniqueId);
             localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
             setSuspendedTasks(updatedSuspendedTasks);
 
             // Add back to current tasks map
-            const currentTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const currentTasksMap = currentTasksStr ? JSON.parse(currentTasksStr) : {};
-
             const newTaskInfo = {
                 details: taskToResume.details,
                 suggestedTime: taskToResume.suggestedTime,
                 userId: taskToResume.userId,
                 status: 'En Proceso',
-                // To resume the timer, we calculate a new "startTime" that accounts for the already elapsed time.
                 startTime: Date.now() - (taskToResume.elapsedTime * 1000), 
             };
             
@@ -109,7 +120,7 @@ export default function SuspendedTasksPage() {
                         <TableBody>
                             {suspendedTasks.length > 0 ? (
                                 suspendedTasks.map((task, index) => (
-                                    <TableRow key={index}>
+                                    <TableRow key={task.uniqueId}>
                                         <TableCell>
                                           <div className="font-medium">{task.details.id}</div>
                                           <div className="text-xs text-muted-foreground">{task.details.cliente}</div>

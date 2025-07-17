@@ -125,20 +125,17 @@ export default function CurrentTaskPage() {
 
         const suspendedTask = {
             ...currentTaskInfo,
-            actualTime: 0,
-            date: new Date().toLocaleDateString('es-AR'),
-            userId: currentUser.id,
-            taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
             suspensionReason: reason,
             elapsedTime: elapsedTime,
             status: 'Suspendida',
+            uniqueId: `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`
         };
 
         const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
         const suspendedTasks = storedSuspended ? JSON.parse(storedSuspended) : [];
         localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
 
-        setCurrentTaskInfo(null);
+        setCurrentTaskInfo(null); // This frees up the user to take on a new task
         
         toast({
             title: "Tarea Suspendida",
