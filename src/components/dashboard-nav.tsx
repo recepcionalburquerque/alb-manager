@@ -9,6 +9,7 @@ import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge } from './ui/sidebar';
 import { useEffect, useState } from 'react';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
+import type { AuthorizationRequest } from '@/app/dashboard/authorizations/page';
 
 const navItems = {
   operario: [
@@ -20,8 +21,8 @@ const navItems = {
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
-    { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle },
-    { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle },
+    { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
+    { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
   ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
@@ -32,6 +33,9 @@ const navItems = {
 
 const AUTH_USER_KEY = 'authenticated_user';
 const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
+const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
+const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
+
 
 type UserRole = 'Administrador' | 'Operario' | 'Coordinador';
 type NavRole = keyof typeof navItems;
@@ -56,6 +60,8 @@ export function DashboardNav() {
   const { isMobile, setOpenMobile } = useSidebar();
   const [activeRole, setActiveRole] = useState<NavRole>('operario');
   const [assignedTasksCount, setAssignedTasksCount] = useState(0);
+  const [pendingAuthsCount, setPendingAuthsCount] = useState(0);
+  const [suspendedTasksCount, setSuspendedTasksCount] = useState(0);
   
   const loadData = () => {
     try {
@@ -63,13 +69,24 @@ export function DashboardNav() {
         if (storedUser) {
             const user = JSON.parse(storedUser);
             if (user && user.role) {
-                setActiveRole(mapUserRoleToNavRole(user.role));
+                const navRole = mapUserRoleToNavRole(user.role);
+                setActiveRole(navRole);
 
-                 if (user.role === 'Operario') {
+                 if (navRole === 'operario') {
                     const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
                     const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
                     const userTasks = allAssigned.filter(t => t.userId === user.id);
                     setAssignedTasksCount(userTasks.length);
+                }
+                
+                if (navRole === 'coordinador') {
+                    const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
+                    const auths: AuthorizationRequest[] = storedAuths ? JSON.parse(storedAuths) : [];
+                    setPendingAuthsCount(auths.length);
+                    
+                    const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
+                    const suspended = storedSuspended ? JSON.parse(storedSuspended) : [];
+                    setSuspendedTasksCount(suspended.length);
                 }
             }
         }
@@ -83,7 +100,8 @@ export function DashboardNav() {
     loadData();
 
     const handleStorageChange = (e: StorageEvent) => {
-        if (e.key === AUTH_USER_KEY || e.key === ASSIGNED_TASKS_KEY) {
+        // We listen for changes in any of our relevant keys
+        if ([AUTH_USER_KEY, ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
             loadData();
         }
     };
@@ -103,6 +121,15 @@ export function DashboardNav() {
       setOpenMobile(false);
     }
   };
+  
+  const getBadgeCount = (id?: string) => {
+      switch(id) {
+          case 'assigned': return assignedTasksCount;
+          case 'authorizations': return pendingAuthsCount;
+          case 'suspended': return suspendedTasksCount;
+          default: return 0;
+      }
+  }
 
   return (
     <>
@@ -114,24 +141,27 @@ export function DashboardNav() {
       </SidebarHeader>
       
       <SidebarMenu className="flex-1 p-2">
-        {items.map((item) => (
-          <SidebarMenuItem key={item.href}>
-            <Link href={item.href} onClick={handleLinkClick}>
-              <SidebarMenuButton
-                isActive={pathname === item.href}
-                className={cn(
-                  'w-full justify-start',
-                )}
-              >
-                <item.icon className="h-5 w-5 mr-3" />
-                <span>{item.label}</span>
-                 {item.id === 'assigned' && assignedTasksCount > 0 && (
-                    <SidebarMenuBadge>{assignedTasksCount}</SidebarMenuBadge>
-                )}
-              </SidebarMenuButton>
-            </Link>
-          </SidebarMenuItem>
-        ))}
+        {items.map((item) => {
+          const badgeCount = getBadgeCount(item.id);
+          return (
+            <SidebarMenuItem key={item.href}>
+              <Link href={item.href} onClick={handleLinkClick}>
+                <SidebarMenuButton
+                  isActive={pathname === item.href}
+                  className={cn(
+                    'w-full justify-start',
+                  )}
+                >
+                  <item.icon className="h-5 w-5 mr-3" />
+                  <span>{item.label}</span>
+                   {badgeCount > 0 && (
+                      <SidebarMenuBadge>{badgeCount}</SidebarMenuBadge>
+                  )}
+                </SidebarMenuButton>
+              </Link>
+            </SidebarMenuItem>
+          )
+        })}
       </SidebarMenu>
     </>
   );
