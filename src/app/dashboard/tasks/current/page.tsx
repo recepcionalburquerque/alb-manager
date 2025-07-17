@@ -55,6 +55,15 @@ export default function CurrentTaskPage() {
         if (currentTaskInfo && currentUser) {
           const updatedTaskInfo = { ...currentTaskInfo, status };
           setCurrentTaskInfo(updatedTaskInfo);
+          // Also save it to local storage to persist state changes like pause/resume
+           try {
+                const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+                allTasksMap[currentUser.id] = updatedTaskInfo;
+                localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+            } catch (error) {
+                console.error("Failed to update task status in localStorage:", error);
+            }
         }
     };
 
@@ -81,28 +90,6 @@ export default function CurrentTaskPage() {
         }
     }, [toast]);
 
-    // Save or clear the current task in localStorage map
-    useEffect(() => {
-        if (!currentUser) return;
-        try {
-            const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-
-            if (currentTaskInfo) {
-                allTasksMap[currentUser.id] = currentTaskInfo;
-            } else {
-                delete allTasksMap[currentUser.id];
-            }
-
-            if (Object.keys(allTasksMap).length > 0) {
-                localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
-            } else {
-                localStorage.removeItem(CURRENT_TASK_KEY);
-            }
-        } catch (error) {
-            console.error("Failed to update current task in localStorage:", error);
-        }
-    }, [currentTaskInfo, currentUser]);
 
     const handleFinishTask = (finalTime: number) => {
         if (currentTaskInfo && currentUser) {
@@ -114,9 +101,23 @@ export default function CurrentTaskPage() {
             taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A'
           };
           
-          const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
-          const completedTasks = storedCompleted ? JSON.parse(storedCompleted) : [];
-          localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify([newCompletedTask, ...completedTasks]));
+          try {
+                const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
+                const completedTasks = storedCompleted ? JSON.parse(storedCompleted) : [];
+                localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify([newCompletedTask, ...completedTasks]));
+                
+                const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+                delete allTasksMap[currentUser.id];
+                 if (Object.keys(allTasksMap).length > 0) {
+                    localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+                } else {
+                    localStorage.removeItem(CURRENT_TASK_KEY);
+                }
+          } catch(e) {
+              console.error(e)
+          }
+
         }
         setCurrentTaskInfo(null);
     };
@@ -133,9 +134,23 @@ export default function CurrentTaskPage() {
             uniqueId: `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`
         };
 
-        const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
-        const suspendedTasks = storedSuspended ? JSON.parse(storedSuspended) : [];
-        localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
+        try {
+            const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
+            const suspendedTasks = storedSuspended ? JSON.parse(storedSuspended) : [];
+            localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
+
+            const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+            delete allTasksMap[currentUser.id];
+            if (Object.keys(allTasksMap).length > 0) {
+                localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+            } else {
+                localStorage.removeItem(CURRENT_TASK_KEY);
+            }
+        } catch(e) {
+            console.error(e)
+        }
+        
 
         setCurrentTaskInfo(null); // This frees up the user to take on a new task
         
