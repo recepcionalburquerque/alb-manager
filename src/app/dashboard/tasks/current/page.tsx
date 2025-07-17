@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaskTracker } from "@/components/task-tracker";
 import { availableTasks } from '@/lib/constants';
@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import type { AuthorizationRequest } from '../../authorizations/page';
 import { useTabSession } from '@/hooks/use-tab-session';
+import { AlertCircle, Timer } from 'lucide-react';
+
 
 interface LoggedInUser {
     id: string;
@@ -53,6 +55,9 @@ export default function CurrentTaskPage() {
     const { user: currentUser } = useTabSession();
     const { toast } = useToast();
     const router = useRouter();
+    const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
+    const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
 
     const loadTask = useCallback(() => {
         if (!currentUser) {
@@ -65,15 +70,51 @@ export default function CurrentTaskPage() {
             const taskFromStorage = allTasksMap[currentUser.id];
 
             if (taskFromStorage) {
-                setCurrentTaskInfo(taskFromStorage);
+                // This is the key logic for handling rejections
+                if(currentTaskInfo?.status === 'Esperando Autorización' && taskFromStorage.status !== 'Esperando Autorización') {
+                    setRejectionCountdown(5);
+                } else {
+                    setCurrentTaskInfo(taskFromStorage);
+                }
             } else {
-                setCurrentTaskInfo(null);
+                // If there's no task in storage, check if the current state was 'waiting'
+                // This implies the request was approved or the task was otherwise removed.
+                if(currentTaskInfo?.status === 'Esperando Autorización') {
+                     // Task was likely approved and moved to suspended. Redirect or show a message.
+                     toast({ title: "Solicitud Aprobada", description: "Su tarea ha sido suspendida por el coordinador." });
+                     setCurrentTaskInfo(null); // Clear the task
+                } else {
+                    setCurrentTaskInfo(null);
+                }
             }
 
         } catch (error) {
             console.error("Failed to load data from localStorage:", error);
         }
-    }, [currentUser]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentUser, currentTaskInfo?.status]);
+
+    useEffect(() => {
+        if (rejectionCountdown !== null && rejectionCountdown > 0) {
+            countdownIntervalRef.current = setInterval(() => {
+                setRejectionCountdown(prev => (prev !== null ? prev - 1 : null));
+            }, 1000);
+        } else if (rejectionCountdown === 0) {
+            if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
+            setRejectionCountdown(null);
+            // After countdown, reload the task state from storage, which should now be "En Proceso"
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+            if(currentUser) {
+                const taskFromStorage = allTasksMap[currentUser.id];
+                setCurrentTaskInfo(taskFromStorage);
+            }
+        }
+
+        return () => {
+            if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
+        };
+    }, [rejectionCountdown, currentUser]);
     
     useEffect(() => {
         loadTask();
@@ -214,7 +255,6 @@ export default function CurrentTaskPage() {
             const auths = storedAuths ? JSON.parse(storedAuths) : [];
             localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...auths, authRequest]));
             
-            // This is the key change: update the local state immediately
             setCurrentTaskInfo(updatedTaskForUI); 
 
             toast({
@@ -259,7 +299,29 @@ export default function CurrentTaskPage() {
         )
     }
 
-    const initialElapsedTime = currentTaskInfo.startTime ? Math.floor((Date.now() - currentTaskInfo.startTime) / 1000) : 0;
+    if (rejectionCountdown !== null) {
+        return (
+            <div className="relative h-full flex items-center justify-center">
+                <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-10" />
+                 <Card className="z-20 w-full max-w-md text-center border-destructive">
+                    <CardHeader>
+                        <AlertCircle className="mx-auto h-16 w-16 text-destructive" />
+                        <CardTitle className="text-destructive">Solicitud Rechazada</CardTitle>
+                        <CardDescription>
+                            Su solicitud de suspensión ha sido rechazada por el coordinador.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-muted-foreground">La tarea se reanudará automáticamente en:</p>
+                        <div className="text-6xl font-bold font-mono text-destructive my-4">
+                            {rejectionCountdown}
+                        </div>
+                        <Timer className="mx-auto h-8 w-8 animate-spin" />
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
     
     return (
         <div className="space-y-8">
@@ -283,10 +345,10 @@ export default function CurrentTaskPage() {
                 onSuspendTask={handleSuspendTask}
                 onRequestSuspension={handleRequestSuspension}
                 startTime={currentTaskInfo.startTime}
-                initialElapsedTime={initialElapsedTime}
                 initialStatus={currentTaskInfo.status}
                 onStatusChange={updateCurrentTaskStatus}
             />
         </div>
     );
 }
+

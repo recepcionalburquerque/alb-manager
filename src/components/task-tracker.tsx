@@ -24,7 +24,6 @@ interface TaskTrackerProps {
   onSuspendTask: (reason: string, elapsedTime: number) => void;
   onRequestSuspension: (reason: string, elapsedTime: number) => void;
   startTime: number; // Timestamp when the task was started
-  initialElapsedTime: number; // Elapsed time in seconds when component mounts
   initialStatus: TaskStatus;
   onStatusChange: (status: TaskStatus) => void;
 }
@@ -38,12 +37,11 @@ export function TaskTracker({
     onSuspendTask,
     onRequestSuspension,
     startTime, 
-    initialElapsedTime,
     initialStatus,
     onStatusChange,
 }: TaskTrackerProps) {
   const [status, setStatus] = useState<TaskStatus>(initialStatus);
-  const [time, setTime] = useState(initialElapsedTime);
+  const [time, setTime] = useState(0);
   const [lunchTimeRemaining, setLunchTimeRemaining] = useState(LUNCH_DURATION);
   const [lunchTaken, setLunchTaken] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -54,9 +52,10 @@ export function TaskTracker({
 
     if (status === 'En Proceso') {
       intervalRef.current = setInterval(() => {
-        // Recalculate based on start time to avoid drift, only if startTime is valid
         if (startTime && startTime > 0) {
             setTime(Math.floor((Date.now() - startTime) / 1000));
+        } else {
+            setTime(0);
         }
       }, 1000);
     } else if (status === 'En Almuerzo') {
@@ -71,7 +70,6 @@ export function TaskTracker({
         }, 1000);
     } else {
       if (intervalRef.current) clearInterval(intervalRef.current);
-       // Ensure time is updated one last time when paused/stopped
       if (startTime && startTime > 0) {
         setTime(Math.floor((Date.now() - startTime) / 1000));
       }
@@ -293,3 +291,4 @@ export function TaskTracker({
     </Card>
   );
 }
+
