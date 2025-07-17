@@ -28,9 +28,14 @@ export default function AssignedTasksPage() {
     useEffect(() => {
         const loadData = () => {
              if (user) {
-                const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
-                const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
-                setAssignedTasks(allAssigned.filter(t => t.userId === user.id));
+                try {
+                    const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
+                    const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
+                    setAssignedTasks(allAssigned.filter(t => t.userId === user.id));
+                } catch (e) {
+                    console.error("Failed to parse assigned tasks from localStorage", e);
+                    setAssignedTasks([]);
+                }
             }
         };
         
