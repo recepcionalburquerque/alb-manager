@@ -58,8 +58,13 @@ export default function TasksPage() {
 
   useEffect(() => {
     try {
-        // For testing, always start with fresh mock data.
-        setAllOts(initialOts);
+        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+        if (storedOts && storedOts !== '[]') {
+            setAllOts(JSON.parse(storedOts));
+        } else {
+            setAllOts(initialOts);
+            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
+        }
         
         const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
         setCompletedTasks(storedCompleted ? JSON.parse(storedCompleted) : initialCompletedTasks);

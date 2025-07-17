@@ -37,7 +37,7 @@ const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
 
 export default function OTsPage() {
-  const [ots, setOts] = useState<OT[]>(initialOts); // Always start with fresh mock data
+  const [ots, setOts] = useState<OT[]>([]);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -51,8 +51,13 @@ export default function OTsPage() {
   useEffect(() => {
     function loadData() {
         try {
-            // For testing, always start with fresh mock data.
-            setOts(initialOts);
+            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+            if (storedOts && storedOts !== '[]') {
+                setOts(JSON.parse(storedOts));
+            } else {
+                setOts(initialOts);
+                localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
+            }
             
             const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
             setCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
@@ -81,9 +86,12 @@ export default function OTsPage() {
 
   useEffect(() => {
     try {
-        // This will now save the mock data to localStorage on first load,
-        // and any subsequent changes made during the session.
-        localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+        // This effect ensures any change to the 'ots' state (add, update, delete) is saved to localStorage.
+        // It's ignored on the initial render if the state is empty to prevent overwriting localStorage with an empty array
+        // before it's been loaded.
+        if (ots.length > 0) {
+            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+        }
     } catch (error) {
         console.error("Failed to save to localStorage:", error);
     }

@@ -78,8 +78,13 @@ export default function AdminDashboardPage() {
 
     useEffect(() => {
         try {
-            // For testing, always start with fresh mock data.
-            setOts(initialOts);
+            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+            if (storedOts && storedOts !== '[]') {
+                setOts(JSON.parse(storedOts));
+            } else {
+                setOts(initialOts);
+                localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
+            }
 
             const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
             setAllCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
