@@ -81,6 +81,9 @@ export default function CoordinatorSuspendedTasksPage() {
             description: `La tarea ${selectedTask.taskName} ha sido asignada a ${getUserName(selectedOperator)}.`,
         });
 
+        // Manually dispatch a storage event to notify other components (like the sidebar)
+        window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
+
         setIsReassignDialogOpen(false);
         setSelectedTask(null);
     };
