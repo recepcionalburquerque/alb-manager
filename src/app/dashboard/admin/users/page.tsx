@@ -1,13 +1,13 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, User, Trash2, Edit } from "lucide-react";
+import { PlusCircle, MoreHorizontal, User, Trash2, Edit, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -22,7 +22,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: 'Administrador' | 'Operario' | 'Coordinador';
+  role: 'Administrador' | 'Coordinador' | 'Operario';
 }
 
 const operatorNames = [
@@ -47,6 +47,7 @@ export default function UsersPage() {
     const [users, setUsers] = useState<User[]>(initialUsers);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editUser, setEditUser] = useState<User | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
     const { toast } = useToast();
 
     const handleInviteUser = (event: React.FormEvent<HTMLFormElement>) => {
@@ -104,10 +105,31 @@ export default function UsersPage() {
             default: return 'outline';
         }
     }
+    
+    const filteredAndSortedUsers = useMemo(() => {
+        const roleOrder = {
+            'Administrador': 1,
+            'Coordinador': 2,
+            'Operario': 3
+        };
+
+        return users
+            .filter(user => 
+                user.name.toLowerCase().includes(searchQuery.toLowerCase())
+            )
+            .sort((a, b) => {
+                const roleComparison = roleOrder[a.role] - roleOrder[b.role];
+                if (roleComparison !== 0) {
+                    return roleComparison;
+                }
+                return a.name.localeCompare(b.name);
+            });
+    }, [users, searchQuery]);
+
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-headline font-bold">Gestión de Usuarios</h1>
                     <p className="text-muted-foreground">Invita, edita y gestiona los roles de los usuarios de la plataforma.</p>
@@ -149,8 +171,20 @@ export default function UsersPage() {
                     </DialogContent>
                 </Dialog>
             </div>
-
+            
             <Card>
+                 <CardHeader>
+                     <div className="relative">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            type="search"
+                            placeholder="Buscar por nombre de usuario..."
+                            className="pl-8 sm:w-[300px]"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+                </CardHeader>
                 <CardContent className="p-0">
                     <Table>
                         <TableHeader>
@@ -162,7 +196,7 @@ export default function UsersPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {users.map((user) => (
+                            {filteredAndSortedUsers.map((user) => (
                                 <TableRow key={user.id}>
                                     <TableCell>
                                         <Link href={user.role === 'Operario' ? `/dashboard/admin/users/${user.id}` : '#'} className={`flex items-center gap-3 ${user.role === 'Operario' ? 'hover:underline' : 'cursor-default'}`}>
