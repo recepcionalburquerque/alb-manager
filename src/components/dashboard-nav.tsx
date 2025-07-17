@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, ClipboardList, PlusCircle } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
+import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar } from './ui/sidebar';
 import { useEffect, useState } from 'react';
 
 const navItems = {
@@ -50,6 +50,7 @@ const mapUserRoleToNavRole = (userRole: UserRole): NavRole => {
 
 export function DashboardNav() {
   const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
   const [activeRole, setActiveRole] = useState<NavRole>('operario');
   
   useEffect(() => {
@@ -71,6 +72,12 @@ export function DashboardNav() {
 
 
   const items = navItems[activeRole] || navItems.operario;
+  
+  const handleLinkClick = () => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  };
 
   return (
     <>
@@ -84,7 +91,7 @@ export function DashboardNav() {
       <SidebarMenu className="flex-1 p-2">
         {items.map((item) => (
           <SidebarMenuItem key={item.href}>
-            <Link href={item.href}>
+            <Link href={item.href} onClick={handleLinkClick}>
               <SidebarMenuButton
                 isActive={pathname === item.href}
                 className={cn(
