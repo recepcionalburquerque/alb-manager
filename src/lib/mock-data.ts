@@ -32,7 +32,138 @@ export const initialUsers: User[] = [
 
 
 // Sample OTs that can be used across different pages (Coordinator's view, Operator's search)
-export const initialOts: OT[] = [];
+export const initialOts: OT[] = [
+  {
+    id: 'OT-24001',
+    cliente: 'Acindar',
+    marca: 'WEG',
+    type: 'Motor',
+    power: '75 HP',
+    rpm: '1500',
+    tension: '380V',
+    status: 'Ingresado',
+    tasks: ['desarmado_presupuesto', 'bobinado', 'armado_ensayos', 'pintura'],
+    fallaAparente: 'Bajo rendimiento y sobrecalentamiento.',
+    observaciones: 'El equipo presenta vibraciones excesivas.'
+  },
+  {
+    id: 'OT-24002',
+    cliente: 'Loma Negra',
+    marca: 'Siemens',
+    type: 'Reductor',
+    power: '50 HP',
+    rpm: '750',
+    tension: '380V',
+    status: 'Ingresado',
+    tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'limpieza_partes', 'armado_ensayos'],
+    fallaAparente: 'Ruido metálico y pérdida de aceite.',
+    observaciones: 'Inspeccionar estado de los engranajes.'
+  },
+  {
+    id: 'OT-24003',
+    cliente: 'Arcor',
+    marca: 'Grundfos',
+    type: 'Bomba',
+    power: '20 HP',
+    rpm: '3000',
+    tension: '380V',
+    status: 'Ingresado',
+    tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'balanceos_dinamicos', 'armado_ensayos'],
+    fallaAparente: 'Fuga por el sello mecánico.',
+    observaciones: 'El cliente solicita cambio de rodamientos preventivo.'
+  },
+  {
+    id: 'OT-24004',
+    cliente: 'Siderar',
+    marca: 'ABB',
+    type: 'Motor',
+    power: '100 HP',
+    rpm: '1500',
+    tension: '380V',
+    status: 'Ingresado',
+    tasks: ['desarmado_presupuesto', 'cortado_aislado', 'bobinado', 'barnizado', 'armado_ensayos', 'pintura'],
+    fallaAparente: 'Motor quemado, no arranca.',
+    observaciones: 'Revisar estado del eje.'
+  },
+  {
+    id: 'OT-24005',
+    cliente: 'Techint',
+    marca: 'Voges',
+    type: 'Motor',
+    power: '10 HP',
+    rpm: '1000',
+    tension: '380V',
+    status: 'Ingresado',
+    tasks: ['desarmado_presupuesto', 'bobinado', 'armado_ensayos'],
+    fallaAparente: 'Falla a tierra.',
+    observaciones: 'Cliente reporta que el disyuntor salta al intentar arrancar.'
+  },
+  {
+    id: 'OT-24006',
+    cliente: 'YPF',
+    marca: 'KSB',
+    type: 'Bomba',
+    power: '40 HP',
+    rpm: '3000',
+    tension: '380V',
+    status: 'Ingresado',
+    tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'armado_ensayos', 'inspeccion_ensayos_informes'],
+    fallaAparente: 'No levanta presión.',
+    observaciones: 'Impulsor con posible desgaste.'
+  },
+  {
+    id: 'OT-24007',
+    cliente: 'Minera Alumbrera',
+    marca: 'SEW Eurodrive',
+    type: 'Reductor',
+    power: '30 HP',
+    rpm: '1500',
+    tension: '380V',
+    status: 'Ingresado',
+    tasks: ['desarmado_presupuesto', 'limpieza_partes', 'mecanizado_torneria', 'armado_ensayos'],
+    fallaAparente: 'Vibraciones y ruido anormal.',
+    observaciones: ''
+  },
+  {
+    id: 'OT-24008',
+    cliente: 'Ledesma',
+    marca: 'WEG',
+    type: 'Motor',
+    power: '5.5 HP',
+    rpm: '1500',
+    tension: '220V',
+    status: 'Ingresado',
+    tasks: ['desarmado_prespuesto', 'bobinado', 'armado_ensayos', 'pintura'],
+    fallaAparente: 'Bajo aislamiento.',
+    observaciones: 'El motor trabaja en un ambiente muy húmedo.'
+  },
+  {
+    id: 'OT-24009',
+    cliente: 'Holcim',
+    marca: 'Siemens',
+    type: 'Motor',
+    power: '125 HP',
+    rpm: '1000',
+    tension: '380V',
+    status: 'Ingresado',
+    tasks: ['desarmado_presupuesto', 'cortado_aislado', 'bobinado', 'barnizado', 'armado_ensayos', 'pintura', 'inspeccion_ensayos_informes'],
+    fallaAparente: 'Mantenimiento general programado.',
+    observaciones: 'Realizar megado y verificar estado de rodamientos.'
+  },
+  {
+    id: 'OT-24010',
+    cliente: 'Cervecería Quilmes',
+    marca: 'Ebara',
+    type: 'Bomba',
+    power: '15 HP',
+    rpm: '3000',
+    tension: '380V',
+    status: 'Ingresado',
+    tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'armado_ensayos'],
+    fallaAparente: 'Pérdida de caudal.',
+    observaciones: 'El cliente sospecha de desgaste en el impulsor y los anillos.'
+  }
+];
 
 // Start with an empty list of completed tasks
 export const initialCompletedTasks: CompletedTask[] = [];
