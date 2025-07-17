@@ -8,6 +8,10 @@ import { Button } from "@/components/ui/button";
 import { User, Shuffle } from "lucide-react";
 import type { CurrentTaskInfo } from '../tasks/current/page';
 import { initialUsers } from '@/lib/mock-data';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
@@ -17,10 +21,17 @@ interface SuspendedTask extends CurrentTaskInfo {
 }
 
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
+const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
+
 const allUsers = initialUsers;
+const operators = allUsers.filter(u => u.role === 'Operario');
 
 export default function CoordinatorSuspendedTasksPage() {
     const [suspendedTasks, setSuspendedTasks] = useState<SuspendedTask[]>([]);
+    const [selectedTask, setSelectedTask] = useState<SuspendedTask | null>(null);
+    const [selectedOperator, setSelectedOperator] = useState<string>('');
+    const [isReassignDialogOpen, setIsReassignDialogOpen] = useState(false);
+    const { toast } = useToast();
     
     useEffect(() => {
         try {
@@ -34,6 +45,43 @@ export default function CoordinatorSuspendedTasksPage() {
 
     const getUserName = (userId: string) => {
         return allUsers.find(u => u.id === userId)?.name || 'Desconocido';
+    };
+
+    const handleOpenReassignDialog = (task: SuspendedTask) => {
+        setSelectedTask(task);
+        setSelectedOperator('');
+        setIsReassignDialogOpen(true);
+    };
+    
+    const handleReassignTask = () => {
+        if (!selectedTask || !selectedOperator) {
+            toast({ title: "Error", description: "Debe seleccionar una tarea y un operario.", variant: "destructive" });
+            return;
+        }
+
+        // 1. Remove from suspended tasks
+        const updatedSuspendedTasks = suspendedTasks.filter(t => t.uniqueId !== selectedTask.uniqueId);
+        localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
+        setSuspendedTasks(updatedSuspendedTasks);
+
+        // 2. Add to assigned tasks for the new operator
+        const assignedTask = {
+            ...selectedTask,
+            userId: selectedOperator, // Update to the new operator's ID
+            status: 'Pendiente', // Reset status for the new operator
+        };
+        
+        const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
+        const assignedTasks = storedAssigned ? JSON.parse(storedAssigned) : [];
+        localStorage.setItem(ASSIGNED_TASKS_KEY, JSON.stringify([assignedTask, ...assignedTasks]));
+
+        toast({
+            title: "Tarea Reasignada",
+            description: `La tarea ${selectedTask.taskName} ha sido asignada a ${getUserName(selectedOperator)}.`,
+        });
+
+        setIsReassignDialogOpen(false);
+        setSelectedTask(null);
     };
 
     return (
@@ -79,7 +127,7 @@ export default function CoordinatorSuspendedTasksPage() {
                                         </TableCell>
                                         <TableCell className="text-muted-foreground capitalize">{task.suspensionReason}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button variant="outline">
+                                            <Button variant="outline" onClick={() => handleOpenReassignDialog(task)}>
                                                 <Shuffle className="mr-2 h-4 w-4"/> Reasignar
                                             </Button>
                                         </TableCell>
@@ -96,6 +144,36 @@ export default function CoordinatorSuspendedTasksPage() {
                     </Table>
                 </CardContent>
             </Card>
+
+            <Dialog open={isReassignDialogOpen} onOpenChange={setIsReassignDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Reasignar Tarea</DialogTitle>
+                        <DialogDescription>
+                            Seleccione un nuevo operario para la tarea "{selectedTask?.taskName}" de la OT {selectedTask?.details.id}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4 space-y-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="operator-select">Seleccionar Operario</Label>
+                             <Select onValueChange={setSelectedOperator} value={selectedOperator}>
+                                <SelectTrigger id="operator-select">
+                                    <SelectValue placeholder="Elija un operario de destino" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {operators.map(op => (
+                                        <SelectItem key={op.id} value={op.id} disabled={op.id === selectedTask?.userId}>
+                                            {op.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <Button onClick={handleReassignTask} className="w-full" disabled={!selectedOperator}>Confirmar Reasignación</Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
         </div>
     );
 }

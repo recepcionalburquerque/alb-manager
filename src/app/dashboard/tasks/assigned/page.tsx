@@ -1,18 +1,91 @@
 
 'use client';
 
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useRouter } from 'next/navigation';
+import type { CurrentTaskInfo } from '../current/page';
+import { useToast } from '@/hooks/use-toast';
+
+
+const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
+const CURRENT_TASK_KEY = 'current_tasks_map';
+const AUTH_USER_KEY = 'authenticated_user';
 
 export default function AssignedTasksPage() {
+    const [assignedTasks, setAssignedTasks] = useState<CurrentTaskInfo[]>([]);
+    const [userId, setUserId] = useState<string | null>(null);
+    const router = useRouter();
+    const { toast } = useToast();
 
-    // Mock data - in a real app this would come from a database
-    const assignedTasks = [
-        { otId: 'OT-25-3331', cliente: 'Cliente X', taskName: 'Bobinado', power: '10 HP', rpm: '1500 RPM', status: 'Pendiente' },
-        { otId: 'OT-25-3332', cliente: 'Cliente Y', taskName: 'Mecanizado y tornería', power: '5.5 HP', rpm: '3000 RPM', status: 'Pendiente' },
-    ];
+    useEffect(() => {
+        try {
+            const storedUser = localStorage.getItem(AUTH_USER_KEY);
+            if (storedUser) {
+                const user = JSON.parse(storedUser);
+                setUserId(user.id);
+
+                const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
+                const allAssigned: CurrentTaskInfo[] = storedAssigned ? JSON.parse(storedAssigned) : [];
+                setAssignedTasks(allAssigned.filter(t => t.userId === user.id));
+            }
+        } catch (error) {
+            console.error("Failed to load assigned tasks from localStorage:", error);
+        }
+    }, []);
+
+    const handleStartTask = (taskToStart: CurrentTaskInfo) => {
+        if (!userId) return;
+
+         try {
+            const currentTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+            const currentTasksMap = currentTasksStr ? JSON.parse(currentTasksStr) : {};
+
+            if (currentTasksMap[userId]) {
+                toast({
+                    title: "Acción no permitida",
+                    description: "No puede iniciar una nueva tarea mientras otra está en curso. Por favor, finalice o suspenda la tarea actual primero.",
+                    variant: "destructive",
+                });
+                return;
+            }
+
+            // Remove from assigned list
+            const allAssignedTasks: CurrentTaskInfo[] = JSON.parse(localStorage.getItem(ASSIGNED_TASKS_KEY) || '[]');
+            const updatedAssignedTasks = allAssignedTasks.filter(t => t.details.id !== taskToStart.details.id || t.details.task !== taskToStart.details.task);
+            localStorage.setItem(ASSIGNED_TASKS_KEY, JSON.stringify(updatedAssignedTasks));
+            setAssignedTasks(updatedAssignedTasks);
+
+            // Add to current tasks map
+            const newTaskInfo: CurrentTaskInfo = {
+                ...taskToStart,
+                status: 'En Proceso',
+                startTime: Date.now() - (taskToStart.startTime || 0), // Use elapsed time if available from suspension
+            };
+            
+            currentTasksMap[userId] = newTaskInfo;
+            localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(currentTasksMap));
+
+            toast({
+                title: "Tarea Iniciada",
+                description: `Has iniciado la tarea ${taskToStart.details.id}.`,
+            });
+
+            router.push('/dashboard/tasks/current');
+
+        } catch (error) {
+            console.error("Failed to start task:", error);
+            toast({
+                title: "Error",
+                description: "No se pudo iniciar la tarea.",
+                variant: "destructive"
+            });
+        }
+    };
+
 
     return (
         <div className="space-y-8">
@@ -43,18 +116,18 @@ export default function AssignedTasksPage() {
                         <TableBody>
                             {assignedTasks.length > 0 ? (
                                 assignedTasks.map((task, index) => (
-                                    <TableRow key={index}>
+                                    <TableRow key={`${task.details.id}-${task.details.task}-${index}`}>
                                         <TableCell>
-                                            <div className="font-medium">{task.otId}</div>
-                                            <div className="text-xs text-muted-foreground">{task.cliente}</div>
+                                            <div className="font-medium">{task.details.id}</div>
+                                            <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                         </TableCell>
-                                        <TableCell>{task.taskName}</TableCell>
-                                        <TableCell>{task.power} / {task.rpm}</TableCell>
+                                        <TableCell>{(task as any).taskName || 'N/A'}</TableCell>
+                                        <TableCell>{task.details.power} / {task.details.rpm} RPM</TableCell>
                                         <TableCell>
                                             <Badge variant="outline">{task.status}</Badge>
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <Button>Iniciar Tarea</Button>
+                                            <Button onClick={() => handleStartTask(task)}>Iniciar Tarea</Button>
                                         </TableCell>
                                     </TableRow>
                                 ))
