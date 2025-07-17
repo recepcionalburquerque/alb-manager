@@ -223,6 +223,10 @@ export function TaskTracker({
                             <RadioGroupItem value="autorizado por administracion" id="r3" />
                             <Label htmlFor="r3">Autorizado por administración</Label>
                         </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="falta de material/repuesto" id="r4" />
+                            <Label htmlFor="r4">Falta de material/repuesto</Label>
+                        </div>
                     </RadioGroup>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
