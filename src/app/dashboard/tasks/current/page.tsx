@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaskTracker } from "@/components/task-tracker";
 import { availableTasks } from '@/lib/constants';
@@ -53,23 +53,7 @@ export default function CurrentTaskPage() {
     const { user: currentUser } = useTabSession();
     const { toast } = useToast();
 
-    const updateCurrentTaskStatus = (status: TaskStatus) => {
-        if (currentTaskInfo && currentUser) {
-          const updatedTaskInfo = { ...currentTaskInfo, status };
-          setCurrentTaskInfo(updatedTaskInfo);
-          try {
-                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-                allTasksMap[currentUser.id] = updatedTaskInfo;
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-            } catch (error) {
-                console.error("Failed to update task status in localStorage:", error);
-            }
-        }
-    };
-
-    const loadTask = () => {
+    const loadTask = useCallback(() => {
         if (!currentUser) {
             setCurrentTaskInfo(null);
             return;
@@ -88,7 +72,7 @@ export default function CurrentTaskPage() {
         } catch (error) {
             console.error("Failed to load data from localStorage:", error);
         }
-    };
+    }, [currentUser]);
     
     useEffect(() => {
         loadTask();
@@ -104,8 +88,24 @@ export default function CurrentTaskPage() {
         return () => {
             window.removeEventListener('storage', handleStorageChange);
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentUser]);
+    }, [loadTask]);
+
+
+    const updateCurrentTaskStatus = (status: TaskStatus) => {
+        if (currentTaskInfo && currentUser) {
+          const updatedTaskInfo = { ...currentTaskInfo, status };
+          setCurrentTaskInfo(updatedTaskInfo);
+          try {
+                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+                allTasksMap[currentUser.id] = updatedTaskInfo;
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            } catch (error) {
+                console.error("Failed to update task status in localStorage:", error);
+            }
+        }
+    };
 
 
     const handleFinishTask = (finalTime: number) => {
@@ -192,7 +192,8 @@ export default function CurrentTaskPage() {
             elapsedTime: elapsedTime,
             taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
             uniqueId: uniqueId,
-            requestTime: requestTime
+            requestTime: requestTime,
+            suspensionReason: reason,
         };
 
         try {
@@ -251,7 +252,8 @@ export default function CurrentTaskPage() {
         )
     }
 
-    const initialElapsedTime = Math.floor((Date.now() - currentTaskInfo.startTime) / 1000);
+    const initialElapsedTime = currentTaskInfo.startTime ? Math.floor((Date.now() - currentTaskInfo.startTime) / 1000) : 0;
+    
     return (
         <div className="space-y-8">
             <div>
@@ -267,7 +269,7 @@ export default function CurrentTaskPage() {
                 </CardHeader>
             </Card>
             <TaskTracker
-                key={`${currentTaskInfo.details.id}-${currentTaskInfo.details.task}`}
+                key={`${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${currentTaskInfo.startTime}`}
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onFinishTask={handleFinishTask}

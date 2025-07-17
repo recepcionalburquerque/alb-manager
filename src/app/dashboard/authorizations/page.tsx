@@ -109,13 +109,15 @@ export default function AuthorizationsPage() {
             localStorage.setItem(APPROVED_AUTHORIZATIONS_KEY, JSON.stringify([...allApproved, record]));
 
             // 5. Update local state and notify
-            setRequests(updatedRequests);
+            loadData();
             toast({
                 title: "Solicitud Aprobada",
                 description: `La tarea de ${getUserName(requestToApprove.userId)} ha sido suspendida.`,
             });
             window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
             window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+
 
         } catch (error) {
             console.error("Error approving request:", error);
@@ -139,8 +141,8 @@ export default function AuthorizationsPage() {
             if (allCurrentTasks[requestToReject.userId]) {
                 allCurrentTasks[requestToReject.userId].status = 'En Proceso';
                  // Adjust start time to account for the pause
-                const pauseDuration = Date.now() - requestToReject.requestTime;
-                allCurrentTasks[requestToReject.userId].startTime = allCurrentTasks[requestToReject.userId].startTime + pauseDuration;
+                const pauseDuration = Date.now() - (requestToReject.requestTime || Date.now());
+                allCurrentTasks[requestToReject.userId].startTime = (allCurrentTasks[requestToReject.userId].startTime || 0) + pauseDuration;
                 localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
             }
             
@@ -150,13 +152,15 @@ export default function AuthorizationsPage() {
             localStorage.setItem(REJECTED_AUTHORIZATIONS_KEY, JSON.stringify([...allRejected, record]));
             
             // 4. Update local state and notify
-            setRequests(updatedRequests);
+            loadData();
             toast({
                 title: "Solicitud Rechazada",
                 description: `El operario ${getUserName(requestToReject.userId)} ha sido notificado para continuar su tarea.`,
                 variant: "destructive"
             });
             window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+
 
        } catch (error) {
            console.error("Error rejecting request:", error);
