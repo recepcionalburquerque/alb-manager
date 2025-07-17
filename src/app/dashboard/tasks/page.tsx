@@ -339,11 +339,11 @@ export default function TasksPage() {
                                 <Label>Tipo</Label>
                                 <Input readOnly disabled value={foundOt.type} />
                             </div>
-                            <div className="grid gap-2 md:col-span-2">
+                            <div className="grid gap-2">
                                 <Label>Falla Aparente</Label>
                                 <Textarea readOnly disabled value={foundOt.fallaAparente || 'N/A'} rows={2} />
                             </div>
-                             <div className="grid gap-2 md:col-span-2">
+                             <div className="grid gap-2">
                                 <Label>Observaciones</Label>
                                 <Textarea readOnly disabled value={foundOt.observaciones || 'N/A'} rows={2} />
                             </div>
