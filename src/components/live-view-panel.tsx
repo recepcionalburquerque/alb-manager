@@ -13,19 +13,27 @@ import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { initialUsers } from '@/lib/mock-data';
-import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
+import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
 const users = initialUsers;
-
+const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 // --- END: MOCK DATA ---
+
+interface SuspendedTask extends CurrentTaskInfo {
+    suspensionReason: string;
+    elapsedTime: number; // Time in seconds when suspended
+    taskName: string;
+    uniqueId: string;
+}
 
 const getStatusColor = (status: string) => {
     switch (status) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
+        case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
         default: return "bg-gray-400";
     }
 };
@@ -79,25 +87,38 @@ export function LiveViewPanel() {
     useEffect(() => {
         function loadData() {
             try {
+                let allTasks: CurrentTaskInfo[] = [];
+
+                // 1. Get current tasks
                 const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
                 if (storedLiveTasksMap) {
                     const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-                    const aggregatedTasks = Object.values(liveTasksMap).map(taskInfo => {
-                        const user = users.find(u => u.id === taskInfo.userId) || users[1];
-                        const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
-                        
-                        return {
-                            ...taskInfo,
-                            userName: user.name,
-                            clientName: taskInfo.details.cliente || 'N/A',
-                            taskName: taskLabel,
-                            sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica',
-                        };
-                    });
-                    setLiveTasks(aggregatedTasks);
-                } else {
-                    setLiveTasks([]);
+                    allTasks.push(...Object.values(liveTasksMap));
                 }
+
+                // 2. Get suspended tasks
+                const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
+                 if (storedSuspendedTasks) {
+                    const suspendedTasks: SuspendedTask[] = JSON.parse(storedSuspendedTasks);
+                    allTasks.push(...suspendedTasks);
+                }
+
+                // 3. Aggregate data for display
+                const aggregatedTasks = allTasks.map(taskInfo => {
+                    const user = users.find(u => u.id === taskInfo.userId) || users[1];
+                    const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
+                    
+                    return {
+                        ...taskInfo,
+                        userName: user.name,
+                        clientName: taskInfo.details.cliente || 'N/A',
+                        taskName: taskLabel,
+                        sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica',
+                    };
+                });
+                
+                setLiveTasks(aggregatedTasks);
+
             } catch (error) {
                 console.error("Failed to access localStorage:", error);
                 setLiveTasks([]);
