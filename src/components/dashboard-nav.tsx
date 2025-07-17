@@ -4,14 +4,16 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, ClipboardList } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
 import { useEffect, useState } from 'react';
 
 const navItems = {
   operario: [
-    { href: '/dashboard/tasks', label: 'Mis Tareas', icon: ClipboardCheck },
+    { href: '/dashboard/tasks', label: 'Tarea en Curso', icon: ClipboardCheck },
+    { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', icon: ClipboardList },
+    { href: '/dashboard/tasks/suspended', label: 'Tareas Suspendidas', icon: PauseCircle },
   ],
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
@@ -47,7 +49,7 @@ const mapUserRoleToNavRole = (userRole: UserRole): NavRole => {
 
 export function DashboardNav() {
   const pathname = usePathname();
-  const [activeRole, setActiveRole] = useState<NavRole>(getRoleFromPath(pathname));
+  const [activeRole, setActiveRole] = useState<NavRole>('operario');
   
   useEffect(() => {
     try {
@@ -83,7 +85,7 @@ export function DashboardNav() {
           <SidebarMenuItem key={item.href}>
             <Link href={item.href}>
               <SidebarMenuButton
-                isActive={pathname === item.href || (pathname.startsWith(item.href) && item.href !== '/dashboard' && !['/dashboard/tasks', '/dashboard/admin'].includes(item.href))}
+                isActive={pathname === item.href}
                 className={cn(
                   'w-full justify-start',
                 )}
