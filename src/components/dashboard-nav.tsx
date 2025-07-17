@@ -16,12 +16,12 @@ const navItems = {
     { href: '/dashboard/tasks', label: 'Nueva Tarea', icon: PlusCircle },
     { href: '/dashboard/tasks/current', label: 'Tarea en Curso', icon: ClipboardCheck },
     { href: '/dashboard/tasks/suspended', label: 'Tareas Suspendidas', icon: PauseCircle },
-    { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', icon: ClipboardList, id: 'assigned' },
+    { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', id: 'assigned' },
   ],
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
-    { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
+    { href: '/dashboard/suspended', label: 'Tareas Suspendidas', id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
   ],
   admin: [
@@ -58,7 +58,7 @@ interface AssignedTask extends CurrentTaskInfo {
 export function DashboardNav() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
-  const [activeRole, setActiveRole] = useState<NavRole>('operario');
+  const [activeRole, setActiveRole] = useState<NavRole | null>(null);
   const [assignedTasksCount, setAssignedTasksCount] = useState(0);
   const [pendingAuthsCount, setPendingAuthsCount] = useState(0);
   const [suspendedTasksCount, setSuspendedTasksCount] = useState(0);
@@ -70,7 +70,9 @@ export function DashboardNav() {
             const user = JSON.parse(storedUser);
             if (user && user.role) {
                 const navRole = mapUserRoleToNavRole(user.role);
-                setActiveRole(navRole);
+                if (activeRole === null) {
+                    setActiveRole(navRole);
+                }
 
                  if (navRole === 'operario') {
                     const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
@@ -88,20 +90,40 @@ export function DashboardNav() {
                     const suspended = storedSuspended ? JSON.parse(storedSuspended) : [];
                     setSuspendedTasksCount(suspended.length);
                 }
+                return navRole;
             }
+        } else {
+           if (activeRole !== null) setActiveRole(null);
         }
     } catch(e) {
         console.error("Could not parse user from local storage", e)
-        setActiveRole('operario');
+        if (activeRole !== 'operario') setActiveRole('operario');
     }
+    return activeRole;
   };
 
   useEffect(() => {
-    loadData();
+    // Initial load
+    const initialRole = loadData();
+    if (activeRole === null && initialRole) {
+        setActiveRole(initialRole);
+    }
 
     const handleStorageChange = (e: StorageEvent) => {
-        // We listen for changes in any of our relevant keys
-        if ([AUTH_USER_KEY, ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
+        // If AUTH_USER_KEY changes, it's a login/logout event.
+        // The most robust way to handle this is to reload the page
+        // to prevent inconsistent states between tabs.
+        if (e.key === AUTH_USER_KEY) {
+            const currentRole = activeRole;
+            const newRole = loadData();
+            if (currentRole !== newRole) {
+              window.location.reload();
+            }
+            return;
+        }
+
+        // For other keys, just reload the data for badges.
+        if ([ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
             loadData();
         }
     };
@@ -111,10 +133,11 @@ export function DashboardNav() {
     return () => {
         window.removeEventListener('storage', handleStorageChange);
     };
-  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRole]);
 
 
-  const items = navItems[activeRole] || navItems.operario;
+  const items = activeRole ? navItems[activeRole] : [];
   
   const handleLinkClick = () => {
     if (isMobile) {
@@ -123,12 +146,16 @@ export function DashboardNav() {
   };
   
   const getBadgeCount = (id?: string) => {
-      switch(id) {
-          case 'assigned': return assignedTasksCount;
-          case 'authorizations': return pendingAuthsCount;
-          case 'suspended': return suspendedTasksCount;
-          default: return 0;
+      if (activeRole === 'operario' && id === 'assigned') return assignedTasksCount;
+      if (activeRole === 'coordinador') {
+        if(id === 'authorizations') return pendingAuthsCount;
+        if(id === 'suspended') return suspendedTasksCount;
       }
+      return 0;
+  }
+
+  if (!activeRole) {
+      return null; // Or a loading skeleton
   }
 
   return (
