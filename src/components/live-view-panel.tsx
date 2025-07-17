@@ -12,8 +12,8 @@ import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
-import { initialOts, initialUsers, initialCompletedTasks } from '@/lib/mock-data';
-import type { CompletedTask, CurrentTaskInfo } from '@/app/dashboard/tasks/page';
+import { initialUsers } from '@/lib/mock-data';
+import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
@@ -35,8 +35,6 @@ const getStatusColor = (status: string) => {
 
 type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
 
-const OT_STORAGE_KEY = 'ots_data';
-const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 
@@ -88,36 +86,41 @@ export function LiveViewPanel() {
                 // Combine current and suspended tasks for a complete live view
                 const allLiveTasks: AggregatedTask[] = [];
 
-                // Load Current Tasks
+                // Load Current (active) Tasks
                 const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
                 if (storedLiveTasksMap) {
                     const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
                     Object.values(liveTasksMap).forEach(taskInfo => {
                         const user = users.find(u => u.id === taskInfo.userId) || users[1];
-                        const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
+                        const taskDef = availableTasks.find(t => t.id === taskInfo.details.task);
+                        const taskLabel = taskDef?.label || 'Tarea no definida';
+                        const sector = taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica';
+                        
                         allLiveTasks.push({
                             ...taskInfo,
                             userName: user.name,
                             clientName: taskInfo.details.cliente || 'N/A',
                             taskName: taskLabel,
-                            sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica',
+                            sector: sector,
                         });
                     });
                 }
                 
                 // Load Suspended Tasks
                 const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
-                if (storedSuspendedTasks) {
+                 if (storedSuspendedTasks) {
                      const suspendedTasks: (CurrentTaskInfo & {taskName: string})[] = JSON.parse(storedSuspendedTasks);
                      suspendedTasks.forEach(taskInfo => {
                         const user = users.find(u => u.id === taskInfo.userId) || users[1];
+                        const sector = taskInfo.taskName.includes('Bobinado') || taskInfo.taskName.includes('Cortado') ? 'Bobinado' : 'Mecánica';
+
                          allLiveTasks.push({
                             ...taskInfo,
                             status: 'Suspendida', // Override status
                             userName: user.name,
                             clientName: taskInfo.details.cliente || 'N/A',
                             taskName: taskInfo.taskName,
-                            sector: taskInfo.taskName.includes('Bobinado') ? 'Bobinado' : 'Mecánica',
+                            sector: sector,
                          });
                      });
                 }
