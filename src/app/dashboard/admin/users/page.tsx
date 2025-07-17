@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { initialUsers } from '@/lib/mock-data';
 
 
 interface User {
@@ -24,23 +25,6 @@ interface User {
   email: string;
   role: 'Administrador' | 'Coordinador' | 'Operario';
 }
-
-const operatorNames = [
-    'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
-    'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
-    'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
-];
-
-const initialUsers: User[] = [
-    { id: 'admin01', name: 'Admin Principal', email: 'admin@alburquerque.com', role: 'Administrador' },
-    { id: 'coord01', name: 'Coordinador Taller', email: 'coordinador@taller.com', role: 'Coordinador' },
-    ...operatorNames.map((name, i) => ({
-        id: `user${String(i + 1).padStart(2, '0')}`,
-        name: name,
-        email: `${name.toLowerCase().replace(/\s+/g, '.')}@taller.com`,
-        role: 'Operario' as const,
-    })),
-];
 
 
 export default function UsersPage() {
@@ -199,7 +183,7 @@ export default function UsersPage() {
                             {filteredAndSortedUsers.map((user) => (
                                 <TableRow key={user.id}>
                                     <TableCell>
-                                        <Link href={user.role === 'Operario' ? `/dashboard/admin/users/${user.id}` : '#'} className={`flex items-center gap-3 ${user.role === 'Operario' ? 'hover:underline' : 'cursor-default'}`}>
+                                        <Link href={user.id !== 'admin01' ? `/dashboard/admin/users/${user.id}` : '#'} className={`flex items-center gap-3 ${user.id !== 'admin01' ? 'hover:underline' : 'cursor-default'}`}>
                                             <Avatar>
                                                  <AvatarImage src={`https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
                                                  <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
@@ -298,3 +282,4 @@ export default function UsersPage() {
         </div>
     );
 }
+

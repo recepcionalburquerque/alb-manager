@@ -2,12 +2,12 @@
 'use client';
 
 import { useParams, notFound } from 'next/navigation';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Upload } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 
 
 // --- START: MOCK DATA (Should be consistent with admin page) ---
+// In a real app, you would fetch this data based on userId
 const allUsers = initialUsers;
 const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
 
@@ -80,35 +81,54 @@ export default function UserProfilePage() {
     const userId = params.userId as string;
     const { toast } = useToast();
     
-    const user = allUsers.find(u => u.id === userId);
-    
+    // In a real app, user state would be managed more globally (e.g., context, Zustand)
+    const [user, setUser] = useState(() => allUsers.find(u => u.id === userId));
+
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    
+    useEffect(() => {
+        const foundUser = allUsers.find(u => u.id === userId);
+        setUser(foundUser);
+    }, [userId]);
 
 
     const userTasks = completedTasks.filter(t => t.userId === userId);
 
-    if (!user) { // Simplified check as only operators have profile pages
+    if (!user) {
         notFound();
     }
     
-     const handleUpdatePassword = () => {
-        if (!newPassword || !confirmPassword) {
-            toast({ title: "Error", description: "Por favor, complete ambos campos de contraseña.", variant: "destructive" });
-            return;
+     const handleUpdateUser = () => {
+        // In a real app, this would be an API call.
+        // For this mock, we'll just show toasts.
+        let updated = false;
+
+        if (newPassword || confirmPassword) {
+            if (!newPassword || !confirmPassword) {
+                toast({ title: "Error", description: "Por favor, complete ambos campos de contraseña para actualizarla.", variant: "destructive" });
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                toast({ title: "Error", description: "Las contraseñas no coinciden.", variant: "destructive" });
+                return;
+            }
+            console.log("Updating password for", userId, "to", newPassword);
+            updated = true;
         }
-        if (newPassword !== confirmPassword) {
-            toast({ title: "Error", description: "Las contraseñas no coinciden.", variant: "destructive" });
-            return;
+        
+        // This part is illustrative. In a real app, state would update from the API response.
+        console.log("Updating user data for", userId, user);
+        updated = true;
+
+        if (updated) {
+            toast({
+                title: "Perfil Actualizado",
+                description: `Los datos de ${user.name} han sido actualizados con éxito.`
+            });
+            setNewPassword('');
+            setConfirmPassword('');
         }
-        // In a real app, you would make an API call here.
-        console.log("Updating password for", userId, "to", newPassword);
-        toast({
-            title: "Contraseña Actualizada",
-            description: `La contraseña para ${user.name} ha sido actualizada con éxito.`
-        });
-        setNewPassword('');
-        setConfirmPassword('');
     }
 
     const totalTasks = userTasks.length;
@@ -132,9 +152,9 @@ export default function UserProfilePage() {
                     </Link>
                 </Button>
                 <div>
-                    <h1 className="text-3xl font-headline font-bold">Perfil de Operario</h1>
+                    <h1 className="text-3xl font-headline font-bold">Perfil de Usuario</h1>
                     <p className="text-muted-foreground">
-                        Historial y estadísticas de rendimiento para {user.name}.
+                        Historial y datos de {user.name}.
                     </p>
                 </div>
             </div>
@@ -154,65 +174,96 @@ export default function UserProfilePage() {
                                 <CardDescription>{user.role}</CardDescription>
                             </div>
                         </CardHeader>
-                        <CardContent>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
-                                <div className="p-4 bg-muted/50 rounded-lg">
-                                    <CheckCircle className="h-6 w-6 mx-auto text-primary mb-2" />
-                                    <p className="text-2xl font-bold">{totalTasks}</p>
-                                    <p className="text-sm text-muted-foreground">Tareas Completadas</p>
+                        {user.role === 'Operario' && (
+                            <CardContent>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                                    <div className="p-4 bg-muted/50 rounded-lg">
+                                        <CheckCircle className="h-6 w-6 mx-auto text-primary mb-2" />
+                                        <p className="text-2xl font-bold">{totalTasks}</p>
+                                        <p className="text-sm text-muted-foreground">Tareas Completadas</p>
+                                    </div>
+                                    <div className="p-4 bg-muted/50 rounded-lg">
+                                        <Clock className="h-6 w-6 mx-auto text-primary mb-2" />
+                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(totalHours)}</p>
+                                        <p className="text-sm text-muted-foreground">Horas Registradas</p>
+                                    </div>
+                                    <div className="p-4 bg-muted/50 rounded-lg">
+                                        <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
+                                        <p className="text-2xl font-bold flex items-center justify-center gap-2">
+                                            <Badge className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
+                                        </p>
+                                        <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
+                                    </div>
                                 </div>
-                                <div className="p-4 bg-muted/50 rounded-lg">
-                                    <Clock className="h-6 w-6 mx-auto text-primary mb-2" />
-                                    <p className="text-2xl font-bold">{formatHoursAndMinutes(totalHours)}</p>
-                                    <p className="text-sm text-muted-foreground">Horas Registradas</p>
-                                </div>
-                                <div className="p-4 bg-muted/50 rounded-lg">
-                                     <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
-                                    <p className="text-2xl font-bold flex items-center justify-center gap-2">
-                                        <Badge className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
-                                    </p>
-                                    <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
-                                </div>
-                            </div>
-                        </CardContent>
+                            </CardContent>
+                        )}
                     </Card>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Historial de Tareas</CardTitle>
-                            <CardDescription>Lista detallada de todas las tareas completadas por el operario.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Fecha</TableHead>
-                                        <TableHead>OT Nº</TableHead>
-                                        <TableHead>Tarea</TableHead>
-                                        <TableHead>T. Real</TableHead>
-                                        <TableHead>T. Esperado</TableHead>
-                                        <TableHead>Rendimiento</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {userTasks.map(task => (
-                                        <TableRow key={task.id}>
-                                            <TableCell>{task.date}</TableCell>
-                                            <TableCell className="font-mono">{task.otNumber}</TableCell>
-                                            <TableCell>{task.taskName}</TableCell>
-                                            <TableCell>{formatHoursAndMinutes(task.realTime)}</TableCell>
-                                            <TableCell>{formatHoursAndMinutes(task.expectedTime)}</TableCell>
-                                            <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
+                    {user.role === 'Operario' && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Historial de Tareas</CardTitle>
+                                <CardDescription>Lista detallada de todas las tareas completadas por el operario.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Fecha</TableHead>
+                                            <TableHead>OT Nº</TableHead>
+                                            <TableHead>Tarea</TableHead>
+                                            <TableHead>T. Real</TableHead>
+                                            <TableHead>T. Esperado</TableHead>
+                                            <TableHead>Rendimiento</TableHead>
                                         </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {userTasks.map(task => (
+                                            <TableRow key={task.id}>
+                                                <TableCell>{task.date}</TableCell>
+                                                <TableCell className="font-mono">{task.otNumber}</TableCell>
+                                                <TableCell>{task.taskName}</TableCell>
+                                                <TableCell>{formatHoursAndMinutes(task.realTime)}</TableCell>
+                                                <TableCell>{formatHoursAndMinutes(task.expectedTime)}</TableCell>
+                                                <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+                    )}
 
                 </div>
 
                 <div className="lg:col-span-1 space-y-4">
+                     <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><User /> Datos del Perfil</CardTitle>
+                            <CardDescription>Gestionar los datos del usuario.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                             <div className="grid gap-2">
+                                <Label htmlFor="user-name">Nombre Completo</Label>
+                                <Input 
+                                    id="user-name" 
+                                    type="text"
+                                    value={user.name}
+                                    onChange={(e) => setUser(prev => prev ? {...prev, name: e.target.value} : null)}
+                                />
+                            </div>
+                             <div className="grid gap-2">
+                                <Label htmlFor="user-email">Email</Label>
+                                <Input 
+                                    id="user-email" 
+                                    type="email"
+                                    disabled
+                                    readOnly
+                                    value={user.email}
+                                />
+                            </div>
+                        </CardContent>
+                    </Card>
                     <Card>
                         <CardHeader>
                              <CardTitle className="flex items-center gap-2"><KeyRound/> Seguridad</CardTitle>
@@ -226,7 +277,7 @@ export default function UserProfilePage() {
                                     type="password"
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.target.value)}
-                                    placeholder="••••••••"
+                                    placeholder="Dejar en blanco para no cambiar"
                                 />
                             </div>
                              <div className="grid gap-2">
@@ -239,11 +290,12 @@ export default function UserProfilePage() {
                                     placeholder="••••••••"
                                 />
                             </div>
-                             <Button className="w-full" onClick={handleUpdatePassword}>Actualizar Contraseña</Button>
                         </CardContent>
                     </Card>
+                    <Button className="w-full" onClick={handleUpdateUser}>Actualizar Perfil</Button>
                 </div>
             </div>
         </div>
     );
 }
+
