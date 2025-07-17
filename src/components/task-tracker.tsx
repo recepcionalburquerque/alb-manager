@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Play, Square, Clock, Plus, Save, Pause, SkipForward, Utensils } from "lucide-react";
+import { Play, Square, Clock, Plus, Save, Pause, SkipForward, Utensils, AlertTriangle } from "lucide-react";
 import { Textarea } from "./ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Label } from "./ui/label";
@@ -134,7 +134,7 @@ export function TaskTracker({
                   <>
                     <AlertDialog>
                         <AlertDialogTrigger asChild>
-                            <Button variant="outline" className="bg-yellow-400 hover:bg-yellow-500 text-black"><Pause className="mr-2"/>Suspender Tarea</Button>
+                            <Button variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
@@ -182,6 +182,12 @@ export function TaskTracker({
                     </AlertDialog>
                 )}
             </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500">
+                <AlertTriangle className="mr-2"/> Suspender Tarea
+            </Button>
         </div>
 
         <div className="grid grid-cols-1">
