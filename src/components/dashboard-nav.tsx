@@ -2,14 +2,15 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge } from './ui/sidebar';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import type { AuthorizationRequest } from '@/app/dashboard/authorizations/page';
+import type { OT } from '@/app/dashboard/ots/page';
 
 const navItems = {
   operario: [
@@ -57,7 +58,6 @@ interface AssignedTask extends CurrentTaskInfo {
 
 export function DashboardNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
 
   const [activeRole, setActiveRole] = useState<NavRole | null>(null);
@@ -65,18 +65,12 @@ export function DashboardNav() {
   const [pendingAuthsCount, setPendingAuthsCount] = useState(0);
   const [suspendedTasksCount, setSuspendedTasksCount] = useState(0);
   
-  const initialUserIdRef = useRef<string | null>(null);
   
   const loadData = () => {
     try {
         const storedUser = localStorage.getItem(AUTH_USER_KEY);
         if (storedUser) {
             const user = JSON.parse(storedUser);
-            
-            if (initialUserIdRef.current === null && user.id) {
-                initialUserIdRef.current = user.id;
-            }
-
             if (user && user.role) {
                 const navRole = mapUserRoleToNavRole(user.role);
                 setActiveRole(navRole);
@@ -100,7 +94,6 @@ export function DashboardNav() {
             }
         } else {
            setActiveRole(null);
-           initialUserIdRef.current = null;
         }
     } catch(e) {
         console.error("Could not parse user from local storage", e)
@@ -112,20 +105,7 @@ export function DashboardNav() {
     loadData();
 
     const handleStorageChange = (e: StorageEvent) => {
-        if (e.key === AUTH_USER_KEY) {
-            const storedUser = localStorage.getItem(AUTH_USER_KEY);
-            const newUserId = storedUser ? JSON.parse(storedUser).id : null;
-
-            if (initialUserIdRef.current && initialUserIdRef.current !== newUserId) {
-                // Another user logged in on a different tab. Log this tab out.
-                router.push('/');
-            } else {
-                loadData();
-            }
-            return;
-        }
-        
-        if ([ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
+        if ([AUTH_USER_KEY, ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
             loadData();
         }
     };
@@ -135,8 +115,7 @@ export function DashboardNav() {
     return () => {
         window.removeEventListener('storage', handleStorageChange);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router]);
+  }, []);
 
 
   const items = activeRole ? navItems[activeRole] : [];
