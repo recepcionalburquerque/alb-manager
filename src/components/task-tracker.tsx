@@ -54,8 +54,10 @@ export function TaskTracker({
 
     if (status === 'En Proceso') {
       intervalRef.current = setInterval(() => {
-        // Recalculate based on start time to avoid drift
-        setTime(Math.floor((Date.now() - startTime) / 1000));
+        // Recalculate based on start time to avoid drift, only if startTime is valid
+        if (startTime && startTime > 0) {
+            setTime(Math.floor((Date.now() - startTime) / 1000));
+        }
       }, 1000);
     } else if (status === 'En Almuerzo') {
         intervalRef.current = setInterval(() => {
@@ -70,7 +72,7 @@ export function TaskTracker({
     } else {
       if (intervalRef.current) clearInterval(intervalRef.current);
        // Ensure time is updated one last time when paused/stopped
-      if (startTime) {
+      if (startTime && startTime > 0) {
         setTime(Math.floor((Date.now() - startTime) / 1000));
       }
     }
@@ -99,6 +101,7 @@ export function TaskTracker({
   const handleSuspend = () => {
     if (suspensionReason) {
         if(suspensionReason === 'reasignacion de tarea') {
+            setStatus('Esperando Autorización');
             onRequestSuspension(suspensionReason, time);
         } else {
             onSuspendTask(suspensionReason, time);
@@ -108,6 +111,7 @@ export function TaskTracker({
 
 
   const formatTime = (seconds: number) => {
+    if (seconds < 0) return '00:00:00';
     const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
     const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
     const s = (seconds % 60).toString().padStart(2, '0');
