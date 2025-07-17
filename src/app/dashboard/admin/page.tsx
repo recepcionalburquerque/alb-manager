@@ -110,7 +110,7 @@ export default function AdminDashboardPage() {
                             userName: user.name,
                             clientName: taskInfo.details.cliente || 'N/A',
                             taskName: taskLabel,
-                            sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica',
+                            sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica',
                         });
                     });
                 }
@@ -123,11 +123,11 @@ export default function AdminDashboardPage() {
                         const user = users.find(u => u.id === taskInfo.userId) || users[1];
                          allLiveTasks.push({
                             ...taskInfo,
-                            status: 'Suspendida',
+                            status: 'Suspendida', // IMPORTANT: Override status
                             userName: user.name,
                             clientName: taskInfo.details.cliente || 'N/A',
                             taskName: taskInfo.taskName,
-                            sector: taskInfo.taskName.includes('Bobinado') ? 'Bobinado' : 'Mecánica',
+                            sector: taskInfo.taskName.includes('Bobinado') || taskInfo.taskName.includes('Cortado') ? 'Bobinado' : 'Mecánica',
                          });
                      });
                 }
@@ -154,21 +154,26 @@ export default function AdminDashboardPage() {
     const workOrders = useMemo(() => {
         return ots.map(ot => {
             const tasksForThisOt = allCompletedTasks.filter(t => t.details.id === ot.id);
-            const liveTaskForThisOt = liveTasks.find(t => t.details.id === ot.id);
+            const liveTasksForThisOt = liveTasks.filter(t => t.details.id === ot.id);
 
             // Determine Status
-            let status = ot.status;
-            if (liveTaskForThisOt) {
-                if (liveTaskForThisOt.status === 'Suspendida') {
-                    status = 'Suspendida';
-                } else {
-                    status = 'En Proceso';
-                }
+            let status = ot.status; // Default to 'Ingresado'
+            const isSuspended = liveTasksForThisOt.some(t => t.status === 'Suspendida');
+            const isInProcess = liveTasksForThisOt.some(t => t.status !== 'Suspendida');
+            
+            if (isSuspended) {
+                status = 'Suspendida';
+            } else if (isInProcess) {
+                status = 'En Proceso';
+            } else if (tasksForThisOt.length > 0 && (!ot.tasks || ot.tasks.length === 0)) {
+                // If there are completed tasks but no assigned tasks in OT definition, it's "In Process"
+                status = 'En Proceso';
             } else if (ot.tasks && tasksForThisOt.length > 0 && tasksForThisOt.length === ot.tasks.length) {
                 status = 'Finalizado';
             } else if (tasksForThisOt.length > 0) {
                  status = 'En Proceso';
             }
+
 
             // Calculate Times
             const totalExpectedTime = (ot.tasks || [])
@@ -185,9 +190,11 @@ export default function AdminDashboardPage() {
             
             const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
             
-            // Get users who worked on this OT
-            const userIds = new Set(tasksForThisOt.map(t => t.userId));
-            if (liveTaskForThisOt) userIds.add(liveTaskForThisOt.userId);
+            // Get users who worked on this OT from both completed and live tasks
+            const userIds = new Set([
+                ...tasksForThisOt.map(t => t.userId),
+                ...liveTasksForThisOt.map(t => t.userId)
+            ]);
 
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
 
