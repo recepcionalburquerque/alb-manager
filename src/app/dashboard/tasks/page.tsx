@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
@@ -19,6 +19,7 @@ import type { OT } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { CurrentTaskInfo, CompletedTask } from './current/page';
+import Link from 'next/link';
 
 
 interface LoggedInUser {
@@ -49,6 +50,7 @@ export default function TasksPage() {
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [allOts, setAllOts] = useState<OT[]>([]);
   const [currentUser, setCurrentUser] = useState<LoggedInUser | null>(null);
+  const [hasActiveTask, setHasActiveTask] = useState(false);
 
   const { toast } = useToast();
   const router = useRouter();
@@ -66,6 +68,15 @@ export default function TasksPage() {
         if (storedUser) {
             const parsedUser = JSON.parse(storedUser);
             setCurrentUser(parsedUser);
+
+            const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+            if (allTasksMap[parsedUser.id]) {
+                setHasActiveTask(true);
+            } else {
+                setHasActiveTask(false);
+            }
+
         } else {
              toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
         }
@@ -227,6 +238,31 @@ export default function TasksPage() {
   }
 
   const renderContent = () => {
+    if (hasActiveTask && mode !== 'selection') {
+        resetManualEntry();
+    }
+    
+    if (hasActiveTask) {
+        return (
+             <Card className="border-yellow-500 bg-yellow-50">
+                <CardHeader className="text-center">
+                    <AlertCircle className="mx-auto h-12 w-12 text-yellow-600" />
+                    <CardTitle className="text-yellow-800">Ya tienes una tarea en curso</CardTitle>
+                    <CardDescription className="text-yellow-700">
+                        Debes finalizar o suspender tu tarea actual antes de poder iniciar una nueva.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="text-center">
+                     <Button asChild>
+                        <Link href="/dashboard/tasks/current">
+                            Ir a la Tarea en Curso <ArrowRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </CardContent>
+            </Card>
+        )
+    }
+
     switch (mode) {
       case 'manual':
         return (
@@ -355,26 +391,45 @@ export default function TasksPage() {
       default:
         return (
           <div className="space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <Card className="hover:shadow-lg transition-shadow">
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2"><Edit /> Ingreso Manual</CardTitle>
-                        <CardDescription>Busque una OT por su número y seleccione la tarea para iniciar el registro.</CardDescription>
+             {hasActiveTask ? (
+                <Card className="border-yellow-500 bg-yellow-50">
+                    <CardHeader className="text-center">
+                         <AlertCircle className="mx-auto h-12 w-12 text-yellow-600" />
+                        <CardTitle className="text-yellow-800">Ya tienes una tarea en curso</CardTitle>
+                        <CardDescription className="text-yellow-700">
+                             Debes finalizar o suspender tu tarea actual antes de poder iniciar una nueva.
+                        </CardDescription>
                     </CardHeader>
-                    <CardFooter>
-                        <Button className="w-full" onClick={() => setMode('manual')}>Iniciar Tarea Manualmente</Button>
-                    </CardFooter>
+                     <CardContent className="text-center">
+                        <Button asChild>
+                            <Link href="/dashboard/tasks/current">
+                                Ir a la Tarea en Curso <ArrowRight className="ml-2 h-4 w-4" />
+                            </Link>
+                        </Button>
+                    </CardContent>
                 </Card>
-                <Card className="hover:shadow-lg transition-shadow">
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2"><QrCode /> Escanear QR</CardTitle>
-                        <CardDescription>Escanee el código QR de la OT para cargar los datos automáticamente.</CardDescription>
-                    </CardHeader>
-                    <CardFooter>
-                        <Button className="w-full" variant="outline" onClick={() => setMode('qr')}>Escanear Código QR</Button>
-                    </CardFooter>
-                </Card>
-            </div>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <Card className="hover:shadow-lg transition-shadow">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><Edit /> Ingreso Manual</CardTitle>
+                            <CardDescription>Busque una OT por su número y seleccione la tarea para iniciar el registro.</CardDescription>
+                        </CardHeader>
+                        <CardFooter>
+                            <Button className="w-full" onClick={() => setMode('manual')}>Iniciar Tarea Manualmente</Button>
+                        </CardFooter>
+                    </Card>
+                    <Card className="hover:shadow-lg transition-shadow">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><QrCode /> Escanear QR</CardTitle>
+                            <CardDescription>Escanee el código QR de la OT para cargar los datos automáticamente.</CardDescription>
+                        </CardHeader>
+                        <CardFooter>
+                            <Button className="w-full" variant="outline" onClick={() => setMode('qr')}>Escanear Código QR</Button>
+                        </CardFooter>
+                    </Card>
+                </div>
+            )}
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
@@ -398,7 +453,7 @@ export default function TasksPage() {
                         </TableHeader>
                         <TableBody>
                             {userCompletedTasks.length > 0 ? (
-                                userCompletedTasks.map((task, index) => {
+                                userCompletedTasks.slice(0, 5).map((task, index) => {
                                     const performance = getPerformance(task.suggestedTime, task.actualTime);
                                     return (
                                         <TableRow key={index}>
@@ -438,16 +493,10 @@ export default function TasksPage() {
       <div>
         <h1 className="text-3xl font-headline font-bold">Registro de Tareas</h1>
         <p className="text-muted-foreground">
-         {mode === 'selection' ? 'Seleccione un método para iniciar o vea sus tareas recientes.' : 'Complete los datos para continuar.'}
+         {hasActiveTask ? "Gestiona tu tarea activa." : (mode === 'selection' ? 'Seleccione un método para iniciar o vea sus tareas recientes.' : 'Complete los datos para continuar.')}
         </p>
       </div>
       {renderContent()}
     </div>
   );
 }
-
-    
-
-    
-
-
