@@ -388,7 +388,7 @@ export default function TasksPage() {
                      <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>OT Nº</TableHead>
+                                <TableHead>OT / Cliente</TableHead>
                                 <TableHead>Tarea</TableHead>
                                 <TableHead>T. Sugerido</TableHead>
                                 <TableHead>T. Real</TableHead>
@@ -402,7 +402,10 @@ export default function TasksPage() {
                                     const performance = getPerformance(task.suggestedTime, task.actualTime);
                                     return (
                                         <TableRow key={index}>
-                                            <TableCell className="font-medium">{task.details.id}</TableCell>
+                                            <TableCell>
+                                                <div className="font-medium">{task.details.id}</div>
+                                                <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
+                                            </TableCell>
                                             <TableCell>{availableTasks.find(t => t.id === task.details.task)?.label}</TableCell>
                                             <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
                                             <TableCell>{formatChronometerTime(task.actualTime)}</TableCell>
@@ -446,4 +449,5 @@ export default function TasksPage() {
     
 
     
+
 

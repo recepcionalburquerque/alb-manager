@@ -100,7 +100,7 @@ export default function SuspendedTasksPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>OT Nº</TableHead>
+                                <TableHead>OT / Cliente</TableHead>
                                 <TableHead>Tarea</TableHead>
                                 <TableHead>Motivo de la Suspensión</TableHead>
                                 <TableHead className="text-right">Acción</TableHead>
@@ -110,7 +110,10 @@ export default function SuspendedTasksPage() {
                             {suspendedTasks.length > 0 ? (
                                 suspendedTasks.map((task, index) => (
                                     <TableRow key={index}>
-                                        <TableCell className="font-medium">{task.details.id}</TableCell>
+                                        <TableCell>
+                                          <div className="font-medium">{task.details.id}</div>
+                                          <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
+                                        </TableCell>
                                         <TableCell>{task.taskName}</TableCell>
                                         <TableCell className="text-muted-foreground capitalize">{task.suspensionReason}</TableCell>
                                         <TableCell className="text-right">

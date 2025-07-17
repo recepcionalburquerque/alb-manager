@@ -13,8 +13,8 @@ const navItems = {
   operario: [
     { href: '/dashboard/tasks', label: 'Nueva Tarea', icon: PlusCircle },
     { href: '/dashboard/tasks/current', label: 'Tarea en Curso', icon: ClipboardCheck },
-    { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', icon: ClipboardList },
     { href: '/dashboard/tasks/suspended', label: 'Tareas Suspendidas', icon: PauseCircle },
+    { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', icon: ClipboardList },
   ],
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },

@@ -10,8 +10,8 @@ export default function AssignedTasksPage() {
 
     // Mock data - in a real app this would come from a database
     const assignedTasks = [
-        { otId: 'OT-25-3331', taskName: 'Bobinado', power: '10 HP', rpm: '1500 RPM', status: 'Pendiente' },
-        { otId: 'OT-25-3332', taskName: 'Mecanizado y tornería', power: '5.5 HP', rpm: '3000 RPM', status: 'Pendiente' },
+        { otId: 'OT-25-3331', cliente: 'Cliente X', taskName: 'Bobinado', power: '10 HP', rpm: '1500 RPM', status: 'Pendiente' },
+        { otId: 'OT-25-3332', cliente: 'Cliente Y', taskName: 'Mecanizado y tornería', power: '5.5 HP', rpm: '3000 RPM', status: 'Pendiente' },
     ];
 
     return (
@@ -33,7 +33,7 @@ export default function AssignedTasksPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>OT Nº</TableHead>
+                                <TableHead>OT / Cliente</TableHead>
                                 <TableHead>Tarea</TableHead>
                                 <TableHead>Especificaciones</TableHead>
                                 <TableHead>Estado</TableHead>
@@ -44,7 +44,10 @@ export default function AssignedTasksPage() {
                             {assignedTasks.length > 0 ? (
                                 assignedTasks.map((task, index) => (
                                     <TableRow key={index}>
-                                        <TableCell className="font-medium">{task.otId}</TableCell>
+                                        <TableCell>
+                                            <div className="font-medium">{task.otId}</div>
+                                            <div className="text-xs text-muted-foreground">{task.cliente}</div>
+                                        </TableCell>
                                         <TableCell>{task.taskName}</TableCell>
                                         <TableCell>{task.power} / {task.rpm}</TableCell>
                                         <TableCell>
