@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Check, X, History, User } from 'lucide-react';
+import { Check, X, History, User, Bug } from 'lucide-react';
 import { initialUsers } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '../tasks/current/page';
 import { useToast } from '@/hooks/use-toast';
@@ -168,6 +168,55 @@ export default function AuthorizationsPage() {
        }
     };
 
+    const handleUndoRejection = () => {
+        const coronelUser = initialUsers.find(u => u.name === 'CORONEL DANIEL');
+        if (!coronelUser) {
+            toast({ title: "Error", description: "No se encontró al usuario 'CORONEL DANIEL'.", variant: "destructive"});
+            return;
+        }
+    
+        try {
+            const allRejected: AuthorizationRecord[] = JSON.parse(localStorage.getItem(REJECTED_AUTHORIZATIONS_KEY) || '[]');
+            const rejectedCoronelTasks = allRejected.filter(r => r.userId === coronelUser.id);
+            
+            if (rejectedCoronelTasks.length === 0) {
+                toast({ title: "Información", description: "No hay rechazos para deshacer para Coronel Daniel.", variant: "default"});
+                return;
+            }
+    
+            // Find the most recent rejection for Coronel
+            const lastRejection = rejectedCoronelTasks.sort((a, b) => b.processedAt - a.processedAt)[0];
+    
+            // Remove it from the rejected list
+            const updatedRejected = allRejected.filter(r => r.uniqueId !== lastRejection.uniqueId);
+            localStorage.setItem(REJECTED_AUTHORIZATIONS_KEY, JSON.stringify(updatedRejected));
+    
+            // Add it back to the pending list
+            const allPending: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
+            const { status, processedAt, processedBy, ...originalRequest } = lastRejection;
+            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...allPending, originalRequest]));
+    
+            // Restore the operator's state to "Esperando Autorización"
+            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
+            allCurrentTasks[coronelUser.id] = {
+                ...originalRequest,
+                status: 'Esperando Autorización'
+            };
+            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
+    
+            // Notify UI
+            loadData();
+            window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: REJECTED_AUTHORIZATIONS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            toast({ title: "Acción Deshecha", description: `Se ha restaurado la solicitud de ${coronelUser.name} a pendiente.` });
+    
+        } catch (error) {
+            console.error("Error undoing rejection:", error);
+            toast({ title: "Error", description: "No se pudo deshacer la acción.", variant: "destructive"});
+        }
+    };
+
     return (
         <div className="space-y-8">
             <div>
@@ -283,7 +332,20 @@ export default function AuthorizationsPage() {
                     </Table>
                 </CardContent>
             </Card>
+            <div className="p-4 border-2 border-dashed border-yellow-500 rounded-lg bg-yellow-50">
+                <div className="flex items-start gap-4">
+                    <Bug className="h-6 w-6 text-yellow-700 mt-1" />
+                    <div>
+                        <h4 className="font-semibold text-yellow-800">Zona de Depuración</h4>
+                        <p className="text-sm text-yellow-700 mt-1">Usa este botón solo si un operario queda bloqueado después de un rechazo.</p>
+                        <Button variant="outline" size="sm" onClick={handleUndoRejection} className="mt-2 border-yellow-600 text-yellow-800 hover:bg-yellow-100">
+                            Deshacer último rechazo de Coronel (Debug)
+                        </Button>
+                    </div>
+                </div>
+            </div>
 
         </div>
     );
-}
+
+    
