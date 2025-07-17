@@ -38,7 +38,7 @@ type Mode = 'selection' | 'manual' | 'qr';
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AUTH_USER_KEY = 'authenticated_user';
-const CURRENT_TASK_KEY = 'current_tasks_map'; 
+const CURRENT_TASKS_KEY = 'current_tasks_map'; 
 
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
@@ -74,7 +74,7 @@ export default function TasksPage() {
             const parsedUser = JSON.parse(storedUser);
             setCurrentUser(parsedUser);
 
-            const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             if (allTasksMap[parsedUser.id]) {
                 setHasActiveTask(true);
@@ -171,10 +171,10 @@ export default function TasksPage() {
       };
       
       try {
-        const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+        const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
         const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
         allTasksMap[currentUser.id] = newTaskInfo;
-        localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+        localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
         
         router.push('/dashboard/tasks/current');
 

@@ -19,6 +19,7 @@ import { LiveTaskTimer } from '@/components/live-task-timer';
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
 const users = initialUsers;
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
+const CURRENT_TASKS_KEY = 'current_tasks_map';
 // --- END: MOCK DATA ---
 
 interface SuspendedTask extends CurrentTaskInfo {
@@ -39,8 +40,6 @@ const getStatusColor = (status: string) => {
 };
 
 type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
-
-const CURRENT_TASKS_KEY = 'current_tasks_map'; 
 
 type AggregatedTask = CurrentTaskInfo & { 
     userName: string, 
@@ -84,52 +83,56 @@ export function LiveViewPanel() {
     const [filter, setFilter] = useState<LiveViewFilter>('general');
     const [liveSearchQuery, setLiveSearchQuery] = useState('');
 
-    useEffect(() => {
-        function loadData() {
-            try {
-                let allTasks: CurrentTaskInfo[] = [];
+    const loadData = () => {
+        try {
+            let allTasks: CurrentTaskInfo[] = [];
 
-                // 1. Get current tasks
-                const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
-                if (storedLiveTasksMap) {
-                    const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-                    allTasks.push(...Object.values(liveTasksMap));
-                }
-
-                // 2. Get suspended tasks
-                const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
-                 if (storedSuspendedTasks) {
-                    const suspendedTasks: SuspendedTask[] = JSON.parse(storedSuspendedTasks);
-                    allTasks.push(...suspendedTasks);
-                }
-
-                // 3. Aggregate data for display
-                const aggregatedTasks = allTasks.map(taskInfo => {
-                    const user = users.find(u => u.id === taskInfo.userId) || users[1];
-                    const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
-                    
-                    return {
-                        ...taskInfo,
-                        userName: user.name,
-                        clientName: taskInfo.details.cliente || 'N/A',
-                        taskName: taskLabel,
-                        sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica',
-                    };
-                });
-                
-                setLiveTasks(aggregatedTasks);
-
-            } catch (error) {
-                console.error("Failed to access localStorage:", error);
-                setLiveTasks([]);
+            const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
+            if (storedLiveTasksMap) {
+                const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
+                allTasks.push(...Object.values(liveTasksMap));
             }
+
+            const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
+             if (storedSuspendedTasks) {
+                const suspendedTasks: SuspendedTask[] = JSON.parse(storedSuspendedTasks);
+                allTasks.push(...suspendedTasks);
+            }
+
+            const aggregatedTasks = allTasks.map(taskInfo => {
+                const user = users.find(u => u.id === taskInfo.userId) || users[1];
+                const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
+                
+                return {
+                    ...taskInfo,
+                    userName: user.name,
+                    clientName: taskInfo.details.cliente || 'N/A',
+                    taskName: taskLabel,
+                    sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica',
+                };
+            });
+            
+            setLiveTasks(aggregatedTasks);
+
+        } catch (error) {
+            console.error("Failed to access localStorage:", error);
+            setLiveTasks([]);
         }
+    }
 
+    useEffect(() => {
         loadData();
-        const interval = setInterval(loadData, 2000); 
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === CURRENT_TASKS_KEY || e.key === SUSPENDED_TASKS_KEY) {
+                loadData();
+            }
+        };
 
-        return () => clearInterval(interval);
+        window.addEventListener('storage', handleStorageChange);
 
+        return () => {
+            window.removeEventListener('storage', handleStorageChange);
+        };
     }, []);
 
     const filteredLiveTasks = liveTasks.filter(task => {

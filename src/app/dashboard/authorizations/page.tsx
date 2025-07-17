@@ -70,8 +70,14 @@ export default function AuthorizationsPage() {
 
     useEffect(() => {
         loadData();
-        const interval = setInterval(loadData, 2000);
-        return () => clearInterval(interval);
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === PENDING_AUTHORIZATIONS_KEY || e.key === APPROVED_AUTHORIZATIONS_KEY || e.key === REJECTED_AUTHORIZATIONS_KEY) {
+                loadData();
+            }
+        };
+
+        window.addEventListener('storage', handleStorageChange);
+        return () => window.removeEventListener('storage', handleStorageChange);
     }, []);
 
     const getUserName = (userId: string) => {
@@ -111,7 +117,6 @@ export default function AuthorizationsPage() {
 
             // 5. Update local state and notify
             setRequests(updatedRequests);
-            loadData();
             toast({
                 title: "Solicitud Aprobada",
                 description: `La tarea de ${getUserName(requestToApprove.userId)} ha sido suspendida.`,
@@ -151,7 +156,6 @@ export default function AuthorizationsPage() {
             
             // 4. Update local state and notify
             setRequests(updatedRequests);
-            loadData();
             toast({
                 title: "Solicitud Rechazada",
                 description: `El operario ${getUserName(requestToReject.userId)} ha sido notificado para continuar su tarea.`,

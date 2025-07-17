@@ -48,47 +48,51 @@ export default function OTsPage() {
   const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
   const { toast } = useToast();
 
+  const loadData = () => {
+      try {
+          const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+          if (storedOts && storedOts !== '[]') {
+              setOts(JSON.parse(storedOts));
+          } else {
+              setOts(initialOts);
+              localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
+          }
+          
+          const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
+          setCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
+          
+          const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
+          if (storedLiveTasksMap) {
+              const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
+              setLiveTasks(Object.values(liveTasksMap));
+          } else {
+              setLiveTasks([]);
+          }
+
+      } catch (error) {
+          console.error("Failed to load data from localStorage:", error);
+          setOts(initialOts);
+          setCompletedTasks(initialCompletedTasks);
+          setLiveTasks([]);
+      }
+  };
+
   useEffect(() => {
-    function loadData() {
-        try {
-            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-            if (storedOts && storedOts !== '[]') {
-                setOts(JSON.parse(storedOts));
-            } else {
-                setOts(initialOts);
-                localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
-            }
-            
-            const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
-            setCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
-            
-            const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
-            if (storedLiveTasksMap) {
-                const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-                setLiveTasks(Object.values(liveTasksMap));
-            } else {
-                setLiveTasks([]);
-            }
+      loadData();
+      const handleStorageChange = (e: StorageEvent) => {
+          if (e.key === OT_STORAGE_KEY || e.key === COMPLETED_TASKS_KEY || e.key === CURRENT_TASKS_KEY) {
+              loadData();
+          }
+      };
 
-        } catch (error) {
-            console.error("Failed to load data from localStorage:", error);
-            setOts(initialOts);
-            setCompletedTasks(initialCompletedTasks);
-            setLiveTasks([]);
-        }
-    }
-    
-    loadData();
-    const interval = setInterval(loadData, 2000);
-    return () => clearInterval(interval);
-
+      window.addEventListener('storage', handleStorageChange);
+      return () => {
+          window.removeEventListener('storage', handleStorageChange);
+      };
   }, []);
 
   useEffect(() => {
     try {
-        // This effect ensures any change to the 'ots' state (add, update, delete) is saved to localStorage.
-        // It's ignored on the initial render if the state is empty to prevent overwriting localStorage with an empty array
-        // before it's been loaded.
         if (ots.length > 0) {
             localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
         }
@@ -188,7 +192,6 @@ export default function OTsPage() {
             status = 'En Proceso';
         }
 
-        // Only mark as Finalizado if all assigned tasks are completed and none are live
         if (ot.tasks && ot.tasks.length > 0 && tasksForOt.length === ot.tasks.length && !isLive) {
             status = 'Finalizado';
         }

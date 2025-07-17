@@ -4,10 +4,8 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaskTracker } from "@/components/task-tracker";
-import type { QrCodeSuccessCallback } from 'html5-qrcode';
 import { availableTasks } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
-import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import type { TaskStatus } from '@/components/task-tracker';
 import type { OT } from '../../ots/page';
 import Link from 'next/link';
@@ -33,6 +31,7 @@ export interface CurrentTaskInfo {
   status: TaskStatus;
   elapsedTime?: number;
   uniqueId?: string; // Add uniqueId to track authorization requests
+  requestTime?: number; // Add requestTime for authorization requests
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -59,8 +58,7 @@ export default function CurrentTaskPage() {
         if (currentTaskInfo && currentUser) {
           const updatedTaskInfo = { ...currentTaskInfo, status };
           setCurrentTaskInfo(updatedTaskInfo);
-          // Also save it to local storage to persist state changes like pause/resume
-           try {
+          try {
                 const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
                 const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
                 allTasksMap[currentUser.id] = updatedTaskInfo;
@@ -71,60 +69,70 @@ export default function CurrentTaskPage() {
         }
     };
 
-    useEffect(() => {
-        const loadTask = () => {
-            try {
-                const storedUser = localStorage.getItem(AUTH_USER_KEY);
-                if (!storedUser) {
-                    toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
-                    return;
-                }
-                
-                const parsedUser = JSON.parse(storedUser);
+    const loadTask = () => {
+        try {
+            const storedUser = localStorage.getItem(AUTH_USER_KEY);
+            if (!storedUser) {
+                toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
+                return;
+            }
+            
+            const parsedUser = JSON.parse(storedUser);
+            if (!currentUser) {
                 setCurrentUser(parsedUser);
-                
-                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-                const taskFromStorage = allTasksMap[parsedUser.id];
+            }
+            
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+            const taskFromStorage = allTasksMap[parsedUser.id];
 
-                if (taskFromStorage) {
-                     // AUTOCORRECTION MECHANISM
-                    if (taskFromStorage.status === 'Esperando Autorización') {
-                        const pendingAuthsStr = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
-                        const pendingAuths: AuthorizationRequest[] = pendingAuthsStr ? JSON.parse(pendingAuthsStr) : [];
-                        const requestStillPending = pendingAuths.some(req => req.uniqueId === taskFromStorage.uniqueId);
+            if (taskFromStorage) {
+                // AUTOCORRECTION MECHANISM
+                if (taskFromStorage.status === 'Esperando Autorización') {
+                    const pendingAuthsStr = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
+                    const pendingAuths: AuthorizationRequest[] = pendingAuthsStr ? JSON.parse(pendingAuthsStr) : [];
+                    const requestStillPending = pendingAuths.some(req => req.uniqueId === taskFromStorage.uniqueId);
 
-                        if (!requestStillPending) {
-                            // The request is no longer pending, but the task is still waiting.
-                            // This means it was likely rejected but the state didn't update. Force it.
-                            const pauseDuration = Date.now() - (taskFromStorage.requestTime || Date.now());
-                            const correctedTask = {
-                                ...taskFromStorage,
-                                status: 'En Proceso' as TaskStatus,
-                                startTime: taskFromStorage.startTime + pauseDuration
-                            };
-                            allTasksMap[parsedUser.id] = correctedTask;
-                            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-                            setCurrentTaskInfo(correctedTask);
-                            toast({ title: "Solicitud Procesada", description: "Tu solicitud de suspensión fue rechazada. La tarea se ha reanudado." });
-                            return; 
-                        }
+                    if (!requestStillPending) {
+                        const pauseDuration = Date.now() - (taskFromStorage.requestTime || Date.now());
+                        const correctedTask = {
+                            ...taskFromStorage,
+                            status: 'En Proceso' as TaskStatus,
+                            startTime: taskFromStorage.startTime + pauseDuration
+                        };
+                        allTasksMap[parsedUser.id] = correctedTask;
+                        localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                        setCurrentTaskInfo(correctedTask);
+                        toast({ title: "Solicitud Procesada", description: "Tu solicitud de suspensión fue rechazada. La tarea se ha reanudado." });
+                        return; 
                     }
-                    setCurrentTaskInfo(taskFromStorage);
-                } else {
-                    setCurrentTaskInfo(null);
                 }
+                setCurrentTaskInfo(taskFromStorage);
+            } else {
+                setCurrentTaskInfo(null);
+            }
 
-            } catch (error) {
-                console.error("Failed to load data from localStorage:", error);
+        } catch (error) {
+            console.error("Failed to load data from localStorage:", error);
+        }
+    };
+    
+    useEffect(() => {
+        loadTask();
+
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === CURRENT_TASKS_KEY || e.key === PENDING_AUTHORIZATIONS_KEY) {
+                loadTask();
             }
         };
 
-        loadTask(); // Initial load
-        const interval = setInterval(loadTask, 2000); // Poll for changes
-        return () => clearInterval(interval); // Cleanup
+        window.addEventListener('storage', handleStorageChange);
 
-    }, [toast]);
+        return () => {
+            window.removeEventListener('storage', handleStorageChange);
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
 
     const handleFinishTask = (finalTime: number) => {
@@ -211,7 +219,6 @@ export default function CurrentTaskPage() {
         };
 
         try {
-            // Update the current task to "waiting" state, including uniqueId and requestTime
             const updatedTaskInfo = { 
                 ...currentTaskInfo, 
                 status: 'Esperando Autorización' as TaskStatus, 
@@ -223,13 +230,12 @@ export default function CurrentTaskPage() {
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             allTasksMap[currentUser.id] = updatedTaskInfo;
             localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-            setCurrentTaskInfo(updatedTaskInfo); // Update local state immediately
-
             
-            // Add to pending authorizations list for coordinator
             const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
             const auths = storedAuths ? JSON.parse(storedAuths) : [];
             localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...auths, authRequest]));
+            
+            setCurrentTaskInfo(updatedTaskInfo); 
 
             toast({
                 title: "Solicitud Enviada",

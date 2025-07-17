@@ -57,8 +57,7 @@ export function DashboardNav() {
   const [activeRole, setActiveRole] = useState<NavRole>('operario');
   const [assignedTasksCount, setAssignedTasksCount] = useState(0);
   
-  useEffect(() => {
-    let intervalId: NodeJS.Timeout;
+  const loadData = () => {
     try {
         const storedUser = localStorage.getItem(AUTH_USER_KEY);
         if (storedUser) {
@@ -67,14 +66,10 @@ export function DashboardNav() {
                 setActiveRole(mapUserRoleToNavRole(user.role));
 
                  if (user.role === 'Operario') {
-                    const checkAssignedTasks = () => {
-                        const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
-                        const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
-                        const userTasks = allAssigned.filter(t => t.userId === user.id);
-                        setAssignedTasksCount(userTasks.length);
-                    };
-                    checkAssignedTasks();
-                    intervalId = setInterval(checkAssignedTasks, 2000); 
+                    const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
+                    const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
+                    const userTasks = allAssigned.filter(t => t.userId === user.id);
+                    setAssignedTasksCount(userTasks.length);
                 }
             }
         }
@@ -82,10 +77,21 @@ export function DashboardNav() {
         console.error("Could not parse user from local storage", e)
         setActiveRole('operario');
     }
-     return () => {
-        if (intervalId) {
-            clearInterval(intervalId);
+  };
+
+  useEffect(() => {
+    loadData();
+
+    const handleStorageChange = (e: StorageEvent) => {
+        if (e.key === AUTH_USER_KEY || e.key === ASSIGNED_TASKS_KEY) {
+            loadData();
         }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+        window.removeEventListener('storage', handleStorageChange);
     };
   }, []);
 

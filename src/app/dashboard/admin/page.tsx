@@ -76,7 +76,7 @@ export default function AdminDashboardPage() {
     const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [importDialogOpen, setImportDialogOpen] = useState(false);
 
-    useEffect(() => {
+    const loadData = () => {
         try {
             const storedOts = localStorage.getItem(OT_STORAGE_KEY);
             if (storedOts && storedOts !== '[]') {
@@ -102,23 +102,22 @@ export default function AdminDashboardPage() {
             setAllCompletedTasks(initialCompletedTasks);
             setLiveTasks([]);
         }
-        
-        const interval = setInterval(() => {
-            try {
-                const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
-                if (storedLiveTasksMap) {
-                    const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-                    setLiveTasks(Object.values(liveTasksMap));
-                } else {
-                    setLiveTasks([]);
-                }
-            } catch (error) {
-                 console.error("Failed to access localStorage in interval:", error);
+    };
+
+    useEffect(() => {
+        loadData();
+
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === OT_STORAGE_KEY || e.key === COMPLETED_TASKS_KEY || e.key === CURRENT_TASKS_KEY) {
+                loadData();
             }
-        }, 2000); 
+        };
 
-        return () => clearInterval(interval);
+        window.addEventListener('storage', handleStorageChange);
 
+        return () => {
+            window.removeEventListener('storage', handleStorageChange);
+        };
     }, []);
 
     const workOrders = useMemo(() => {
