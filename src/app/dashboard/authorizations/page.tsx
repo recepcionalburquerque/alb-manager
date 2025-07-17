@@ -44,25 +44,25 @@ export default function AuthorizationsPage() {
 
     const loadData = () => {
         try {
-            const storedRequests = sessionStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
+            const storedRequests = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
             setRequests(storedRequests ? JSON.parse(storedRequests) : []);
             
-            const storedApproved = sessionStorage.getItem(APPROVED_AUTHORIZATIONS_KEY);
+            const storedApproved = localStorage.getItem(APPROVED_AUTHORIZATIONS_KEY);
             const approved: AuthorizationRecord[] = storedApproved ? JSON.parse(storedApproved) : [];
 
-            const storedRejected = sessionStorage.getItem(REJECTED_AUTHORIZATIONS_KEY);
+            const storedRejected = localStorage.getItem(REJECTED_AUTHORIZATIONS_KEY);
             const rejected: AuthorizationRecord[] = storedRejected ? JSON.parse(storedRejected) : [];
             
             const combinedHistory = [...approved, ...rejected].sort((a,b) => b.processedAt - a.processedAt);
             setHistory(combinedHistory);
 
         } catch (error) {
-            console.error("Failed to load data from sessionStorage:", error);
+            console.error("Failed to load data from localStorage:", error);
         }
     };
     
     useEffect(() => {
-        const storedUser = sessionStorage.getItem(AUTH_USER_KEY);
+        const storedUser = localStorage.getItem(AUTH_USER_KEY);
         if (storedUser) {
             setCoordinator(JSON.parse(storedUser));
         }
@@ -92,9 +92,9 @@ export default function AuthorizationsPage() {
 
         try {
             // 1. Remove from pending authorizations
-            const allRequests: AuthorizationRequest[] = JSON.parse(sessionStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
+            const allRequests: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
             const updatedRequests = allRequests.filter(req => req.uniqueId !== requestToApprove.uniqueId);
-            sessionStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify(updatedRequests));
+            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify(updatedRequests));
 
             // 2. Add to suspended tasks
             const suspendedTask = {
@@ -102,18 +102,18 @@ export default function AuthorizationsPage() {
                 status: 'Suspendida',
                 suspensionReason: requestToApprove.suspensionReason || 'reasignacion de tarea'
             };
-            const allSuspended: AuthorizationRequest[] = JSON.parse(sessionStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
-            sessionStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...allSuspended]));
+            const allSuspended: AuthorizationRequest[] = JSON.parse(localStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
+            localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...allSuspended]));
 
             // 3. Remove from operator's current tasks
-            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(sessionStorage.getItem(CURRENT_TASKS_KEY) || '{}');
+            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
             delete allCurrentTasks[requestToApprove.userId];
-            sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
+            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
             
             // 4. Add to history
             const record: AuthorizationRecord = { ...requestToApprove, status: 'Aprobada', processedBy: coordinator.id, processedAt: Date.now() };
-            const allApproved: AuthorizationRecord[] = JSON.parse(sessionStorage.getItem(APPROVED_AUTHORIZATIONS_KEY) || '[]');
-            sessionStorage.setItem(APPROVED_AUTHORIZATIONS_KEY, JSON.stringify([...allApproved, record]));
+            const allApproved: AuthorizationRecord[] = JSON.parse(localStorage.getItem(APPROVED_AUTHORIZATIONS_KEY) || '[]');
+            localStorage.setItem(APPROVED_AUTHORIZATIONS_KEY, JSON.stringify([...allApproved, record]));
 
             // 5. Update local state and notify
             setRequests(updatedRequests);
@@ -135,24 +135,24 @@ export default function AuthorizationsPage() {
         }
        try {
             // 1. Remove from pending authorizations
-            const allRequests: AuthorizationRequest[] = JSON.parse(sessionStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
+            const allRequests: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
             const updatedRequests = allRequests.filter(req => req.uniqueId !== requestToReject.uniqueId);
-            sessionStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify(updatedRequests));
+            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify(updatedRequests));
 
             // 2. Set operator's task back to "En Proceso"
-            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(sessionStorage.getItem(CURRENT_TASKS_KEY) || '{}');
+            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
             if (allCurrentTasks[requestToReject.userId]) {
                 allCurrentTasks[requestToReject.userId].status = 'En Proceso';
                  // Adjust start time to account for the pause
                 const pauseDuration = Date.now() - requestToReject.requestTime;
                 allCurrentTasks[requestToReject.userId].startTime = allCurrentTasks[requestToReject.userId].startTime + pauseDuration;
-                sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
             }
             
             // 3. Add to history
             const record: AuthorizationRecord = { ...requestToReject, status: 'Rechazada', processedBy: coordinator.id, processedAt: Date.now() };
-            const allRejected: AuthorizationRecord[] = JSON.parse(sessionStorage.getItem(REJECTED_AUTHORIZATIONS_KEY) || '[]');
-            sessionStorage.setItem(REJECTED_AUTHORIZATIONS_KEY, JSON.stringify([...allRejected, record]));
+            const allRejected: AuthorizationRecord[] = JSON.parse(localStorage.getItem(REJECTED_AUTHORIZATIONS_KEY) || '[]');
+            localStorage.setItem(REJECTED_AUTHORIZATIONS_KEY, JSON.stringify([...allRejected, record]));
             
             // 4. Update local state and notify
             setRequests(updatedRequests);

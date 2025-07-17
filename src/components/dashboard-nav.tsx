@@ -2,12 +2,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge } from './ui/sidebar';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import type { AuthorizationRequest } from '@/app/dashboard/authorizations/page';
 import type { OT } from '@/app/dashboard/ots/page';
@@ -58,7 +58,6 @@ interface AssignedTask extends CurrentTaskInfo {
 
 export function DashboardNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
   
   const [currentUser, setCurrentUser] = useState<{id: string, role: UserRole} | null>(null);
@@ -68,58 +67,44 @@ export function DashboardNav() {
   
   const activeRole = currentUser ? mapUserRoleToNavRole(currentUser.role) : null;
 
-  const loadData = (user: {id: string, role: UserRole} | null) => {
+  const loadData = () => {
     try {
-        if (user) {
-            const navRole = mapUserRoleToNavRole(user.role);
+        const storedUser = localStorage.getItem(AUTH_USER_KEY);
+        const user = storedUser ? JSON.parse(storedUser) : null;
+        if(user) {
+          setCurrentUser(user);
+          const navRole = mapUserRoleToNavRole(user.role);
 
-             if (navRole === 'operario') {
-                const storedAssigned = sessionStorage.getItem(ASSIGNED_TASKS_KEY);
-                const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
-                const userTasks = allAssigned.filter(t => t.userId === user.id);
-                setAssignedTasksCount(userTasks.length);
-            }
-            
-            if (navRole === 'coordinador') {
-                const storedAuths = sessionStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
-                const auths: AuthorizationRequest[] = storedAuths ? JSON.parse(storedAuths) : [];
-                setPendingAuthsCount(auths.length);
-                
-                const storedSuspended = sessionStorage.getItem(SUSPENDED_TASKS_KEY);
-                const suspended = storedSuspended ? JSON.parse(storedSuspended) : [];
-                setSuspendedTasksCount(suspended.length);
-            }
+          if (navRole === 'operario') {
+            const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
+            const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
+            const userTasks = allAssigned.filter(t => t.userId === user.id);
+            setAssignedTasksCount(userTasks.length);
+          }
+          
+          if (navRole === 'coordinador') {
+              const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
+              const auths: AuthorizationRequest[] = storedAuths ? JSON.parse(storedAuths) : [];
+              setPendingAuthsCount(auths.length);
+              
+              const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
+              const suspended = storedSuspended ? JSON.parse(storedSuspended) : [];
+              setSuspendedTasksCount(suspended.length);
+          }
+        } else {
+          setCurrentUser(null);
         }
     } catch(e) {
-        console.error("Could not parse data from session storage", e)
+        console.error("Could not parse data from local storage", e)
     }
   };
 
   useEffect(() => {
-    const storedUser = sessionStorage.getItem(AUTH_USER_KEY);
-    const user = storedUser ? JSON.parse(storedUser) : null;
-    setCurrentUser(user);
-    loadData(user);
+    loadData();
 
     const handleStorageChange = (e: StorageEvent) => {
-        // If AUTH_USER_KEY changes, another tab has logged in/out.
-        // The most reliable way to prevent profile crossing is to redirect this tab to login.
-        if (e.key === AUTH_USER_KEY) {
-            const newStoredUser = e.newValue;
-            const newUser = newStoredUser ? JSON.parse(newStoredUser) : null;
-            const oldUserId = user?.id;
-            
-            if (newUser?.id !== oldUserId) {
-                router.push('/');
-                return;
-            }
-        }
-        
-        // For other keys, just reload the data for the current user.
-        if ([ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
-            const currentStoredUser = sessionStorage.getItem(AUTH_USER_KEY);
-            const currentUser = currentStoredUser ? JSON.parse(currentStoredUser) : null;
-            loadData(currentUser);
+        if ([AUTH_USER_KEY, ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
+            loadData();
         }
     };
 
@@ -128,7 +113,7 @@ export function DashboardNav() {
     return () => {
         window.removeEventListener('storage', handleStorageChange);
     };
-  }, [router]);
+  }, []);
 
 
   const items = activeRole ? navItems[activeRole] : [];

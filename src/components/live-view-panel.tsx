@@ -87,13 +87,13 @@ export function LiveViewPanel() {
         try {
             let allTasks: CurrentTaskInfo[] = [];
 
-            const storedLiveTasksMap = sessionStorage.getItem(CURRENT_TASKS_KEY);
+            const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
             if (storedLiveTasksMap) {
                 const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
                 allTasks.push(...Object.values(liveTasksMap));
             }
 
-            const storedSuspendedTasks = sessionStorage.getItem(SUSPENDED_TASKS_KEY);
+            const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
              if (storedSuspendedTasks) {
                 const suspendedTasks: SuspendedTask[] = JSON.parse(storedSuspendedTasks);
                 allTasks.push(...suspendedTasks);
@@ -115,7 +115,7 @@ export function LiveViewPanel() {
             setLiveTasks(aggregatedTasks);
 
         } catch (error) {
-            console.error("Failed to access sessionStorage:", error);
+            console.error("Failed to access localStorage:", error);
             setLiveTasks([]);
         }
     }

@@ -11,7 +11,7 @@ export default function DashboardRedirect() {
 
   useEffect(() => {
     try {
-        const storedUser = sessionStorage.getItem(AUTH_USER_KEY);
+        const storedUser = localStorage.getItem(AUTH_USER_KEY);
         if (storedUser) {
             const user = JSON.parse(storedUser);
             switch (user.role) {
@@ -33,7 +33,7 @@ export default function DashboardRedirect() {
             router.replace('/');
         }
     } catch (e) {
-        console.error('Failed to parse user from sessionStorage', e);
+        console.error('Failed to parse user from localStorage', e);
         // If there's an error parsing, it's safer to redirect to login
         router.replace('/');
     }

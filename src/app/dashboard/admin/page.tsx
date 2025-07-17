@@ -78,18 +78,18 @@ export default function AdminDashboardPage() {
 
     const loadData = () => {
         try {
-            const storedOts = sessionStorage.getItem(OT_STORAGE_KEY);
+            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
             if (storedOts && storedOts !== '[]') {
                 setOts(JSON.parse(storedOts));
             } else {
                 setOts(initialOts);
-                sessionStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
+                localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
             }
 
-            const storedCompletedTasks = sessionStorage.getItem(COMPLETED_TASKS_KEY);
+            const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
             setAllCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
 
-            const storedLiveTasksMap = sessionStorage.getItem(CURRENT_TASKS_KEY);
+            const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
             if (storedLiveTasksMap) {
                 const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
                 setLiveTasks(Object.values(liveTasksMap));
@@ -97,7 +97,7 @@ export default function AdminDashboardPage() {
                 setLiveTasks([]);
             }
         } catch (error) {
-            console.error("Failed to access sessionStorage:", error);
+            console.error("Failed to access localStorage:", error);
             setOts(initialOts);
             setAllCompletedTasks(initialCompletedTasks);
             setLiveTasks([]);

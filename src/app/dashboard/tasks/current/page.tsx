@@ -59,19 +59,19 @@ export default function CurrentTaskPage() {
           const updatedTaskInfo = { ...currentTaskInfo, status };
           setCurrentTaskInfo(updatedTaskInfo);
           try {
-                const allTasksStr = sessionStorage.getItem(CURRENT_TASKS_KEY);
+                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
                 const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
                 allTasksMap[currentUser.id] = updatedTaskInfo;
-                sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
             } catch (error) {
-                console.error("Failed to update task status in sessionStorage:", error);
+                console.error("Failed to update task status in localStorage:", error);
             }
         }
     };
 
     const loadTask = () => {
         try {
-            const storedUser = sessionStorage.getItem(AUTH_USER_KEY);
+            const storedUser = localStorage.getItem(AUTH_USER_KEY);
             if (!storedUser) {
                 toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
                 return;
@@ -82,14 +82,14 @@ export default function CurrentTaskPage() {
                 setCurrentUser(parsedUser);
             }
             
-            const allTasksStr = sessionStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             const taskFromStorage = allTasksMap[parsedUser.id];
 
             if (taskFromStorage) {
                 // AUTOCORRECTION MECHANISM
                 if (taskFromStorage.status === 'Esperando Autorización') {
-                    const pendingAuthsStr = sessionStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
+                    const pendingAuthsStr = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
                     const pendingAuths: AuthorizationRequest[] = pendingAuthsStr ? JSON.parse(pendingAuthsStr) : [];
                     const requestStillPending = pendingAuths.some(req => req.uniqueId === taskFromStorage.uniqueId);
 
@@ -101,7 +101,7 @@ export default function CurrentTaskPage() {
                             startTime: taskFromStorage.startTime + pauseDuration
                         };
                         allTasksMap[parsedUser.id] = correctedTask;
-                        sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                        localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
                         setCurrentTaskInfo(correctedTask);
                         toast({ title: "Solicitud Procesada", description: "Tu solicitud de suspensión fue rechazada. La tarea se ha reanudado." });
                         return; 
@@ -113,7 +113,7 @@ export default function CurrentTaskPage() {
             }
 
         } catch (error) {
-            console.error("Failed to load data from sessionStorage:", error);
+            console.error("Failed to load data from localStorage:", error);
         }
     };
     
@@ -146,17 +146,17 @@ export default function CurrentTaskPage() {
           };
           
           try {
-                const storedCompleted = sessionStorage.getItem(COMPLETED_TASKS_KEY);
+                const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
                 const completedTasks = storedCompleted ? JSON.parse(storedCompleted) : [];
-                sessionStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify([newCompletedTask, ...completedTasks]));
+                localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify([newCompletedTask, ...completedTasks]));
                 
-                const allTasksStr = sessionStorage.getItem(CURRENT_TASKS_KEY);
+                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
                 const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
                 delete allTasksMap[currentUser.id];
                  if (Object.keys(allTasksMap).length > 0) {
-                    sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                    localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
                 } else {
-                    sessionStorage.removeItem(CURRENT_TASKS_KEY);
+                    localStorage.removeItem(CURRENT_TASKS_KEY);
                 }
           } catch(e) {
               console.error(e)
@@ -179,17 +179,17 @@ export default function CurrentTaskPage() {
         };
 
         try {
-            const storedSuspended = sessionStorage.getItem(SUSPENDED_TASKS_KEY);
+            const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
             const suspendedTasks = storedSuspended ? JSON.parse(storedSuspended) : [];
-            sessionStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
+            localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
 
-            const allTasksStr = sessionStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             delete allTasksMap[currentUser.id];
             if (Object.keys(allTasksMap).length > 0) {
-                sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
             } else {
-                sessionStorage.removeItem(CURRENT_TASKS_KEY);
+                localStorage.removeItem(CURRENT_TASKS_KEY);
             }
         } catch(e) {
             console.error(e)
@@ -226,14 +226,14 @@ export default function CurrentTaskPage() {
                 requestTime: requestTime 
             };
             
-            const allTasksStr = sessionStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             allTasksMap[currentUser.id] = updatedTaskInfo;
-            sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
             
-            const storedAuths = sessionStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
+            const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
             const auths = storedAuths ? JSON.parse(storedAuths) : [];
-            sessionStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...auths, authRequest]));
+            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...auths, authRequest]));
             
             setCurrentTaskInfo(updatedTaskInfo); 
 

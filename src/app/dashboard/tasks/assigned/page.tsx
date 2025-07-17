@@ -27,17 +27,17 @@ export default function AssignedTasksPage() {
 
     useEffect(() => {
         try {
-            const storedUser = sessionStorage.getItem(AUTH_USER_KEY);
+            const storedUser = localStorage.getItem(AUTH_USER_KEY);
             if (storedUser) {
                 const user = JSON.parse(storedUser);
                 setUserId(user.id);
 
-                const storedAssigned = sessionStorage.getItem(ASSIGNED_TASKS_KEY);
+                const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
                 const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
                 setAssignedTasks(allAssigned.filter(t => t.userId === user.id));
             }
         } catch (error) {
-            console.error("Failed to load assigned tasks from sessionStorage:", error);
+            console.error("Failed to load assigned tasks from localStorage:", error);
         }
     }, []);
 
@@ -45,7 +45,7 @@ export default function AssignedTasksPage() {
         if (!userId) return;
 
          try {
-            const currentTasksStr = sessionStorage.getItem(CURRENT_TASKS_KEY);
+            const currentTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const currentTasksMap = currentTasksStr ? JSON.parse(currentTasksStr) : {};
 
             if (currentTasksMap[userId]) {
@@ -58,9 +58,9 @@ export default function AssignedTasksPage() {
             }
 
             // Remove from assigned list
-            const allAssignedTasks: AssignedTask[] = JSON.parse(sessionStorage.getItem(ASSIGNED_TASKS_KEY) || '[]');
+            const allAssignedTasks: AssignedTask[] = JSON.parse(localStorage.getItem(ASSIGNED_TASKS_KEY) || '[]');
             const updatedAssignedTasks = allAssignedTasks.filter(t => t.details.id !== taskToStart.details.id || t.details.task !== taskToStart.details.task);
-            sessionStorage.setItem(ASSIGNED_TASKS_KEY, JSON.stringify(updatedAssignedTasks));
+            localStorage.setItem(ASSIGNED_TASKS_KEY, JSON.stringify(updatedAssignedTasks));
             setAssignedTasks(updatedAssignedTasks.filter(t => t.userId === userId));
 
             // Add to current tasks map
@@ -71,7 +71,7 @@ export default function AssignedTasksPage() {
             };
             
             currentTasksMap[userId] = newTaskInfo;
-            sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(currentTasksMap));
+            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(currentTasksMap));
 
             toast({
                 title: "Tarea Iniciada",
