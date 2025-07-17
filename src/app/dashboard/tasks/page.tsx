@@ -292,7 +292,7 @@ export default function TasksPage() {
         <div>
             <Card className='mb-4'>
                 <CardHeader>
-                    <CardTitle>Detalles de la OT: {currentTaskInfo.details.id}</CardTitle>
+                    <CardTitle>Detalles de la OT: {currentTaskInfo.details.id} - {currentTaskInfo.details.cliente}</CardTitle>
                     <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
                 </CardHeader>
             </Card>
@@ -525,5 +525,7 @@ export default function TasksPage() {
     </div>
   );
 }
+
+    
 
     
