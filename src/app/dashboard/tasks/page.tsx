@@ -132,23 +132,20 @@ export default function TasksPage() {
           return;
       }
       
-      const exactMatch = allOts.find(ot => ot.id.toLowerCase() === query);
+      const results = allOts.filter(ot => 
+          ot.id.toLowerCase().includes(query) || (ot.cliente && ot.cliente.toLowerCase().includes(query))
+      );
 
-      if (exactMatch) {
-          setFoundOt(exactMatch);
-          setFormData({ id: exactMatch.id });
+      if (results.length === 1) {
+          setFoundOt(results[0]);
+          setFormData({ id: results[0].id });
           setSearchMessage(null);
+      } else if (results.length > 1) {
+          setFoundOt(null);
+          setSearchMessage(`${results.length} coincidencias. Sea más específico.`);
       } else {
-           const results = allOts.filter(ot => 
-              ot.id.toLowerCase().includes(query) || (ot.cliente && ot.cliente.toLowerCase().includes(query))
-          );
-          if (results.length > 0) {
-              setFoundOt(null);
-              setSearchMessage(`${results.length} coincidencias. Sea más específico.`);
-          } else {
-              setFoundOt(null);
-              setSearchMessage('OT no encontrada.');
-          }
+          setFoundOt(null);
+          setSearchMessage('OT no encontrada.');
       }
 
   }, [otSearchQuery, allOts]);
@@ -248,6 +245,14 @@ export default function TasksPage() {
     setSearchMessage(null);
   }
 
+  const handleOtSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    // Allow only numbers and hyphens
+    const filteredValue = value.replace(/[^0-9-]/g, '');
+    setOtSearchQuery(filteredValue);
+  };
+
+
   const renderContent = () => {
     if (hasActiveTask && mode !== 'selection') {
         resetManualEntry();
@@ -301,7 +306,7 @@ export default function TasksPage() {
                             id="ot-search"
                             placeholder="Escriba el número de OT o el nombre del cliente..."
                             value={otSearchQuery}
-                            onChange={(e) => setOtSearchQuery(e.target.value)}
+                            onChange={handleOtSearchChange}
                             className="pl-10"
                         />
                          {otSearchQuery && (
