@@ -110,9 +110,6 @@ export function DashboardNav() {
     }
 
     const handleStorageChange = (e: StorageEvent) => {
-        // If AUTH_USER_KEY changes, it's a login/logout event.
-        // The most robust way to handle this is to reload the page
-        // to prevent inconsistent states between tabs.
         if (e.key === AUTH_USER_KEY) {
             const currentRole = activeRole;
             const newRole = loadData();
@@ -121,8 +118,7 @@ export function DashboardNav() {
             }
             return;
         }
-
-        // For other keys, just reload the data for badges.
+        
         if ([ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
             loadData();
         }
@@ -169,7 +165,9 @@ export function DashboardNav() {
       
       <SidebarMenu className="flex-1 p-2">
         {items.map((item) => {
+          if (!item || !item.icon) return null; // FIX: Ensure item and icon exist before rendering
           const badgeCount = getBadgeCount(item.id);
+          const Icon = item.icon; // Assign to a variable with a capital letter for JSX
           return (
             <SidebarMenuItem key={item.href}>
               <Link href={item.href} onClick={handleLinkClick}>
@@ -179,7 +177,7 @@ export function DashboardNav() {
                     'w-full justify-start',
                   )}
                 >
-                  <item.icon className="h-5 w-5 mr-3" />
+                  <Icon className="h-5 w-5 mr-3" />
                   <span>{item.label}</span>
                    {badgeCount > 0 && (
                       <SidebarMenuBadge>{badgeCount}</SidebarMenuBadge>
@@ -193,3 +191,4 @@ export function DashboardNav() {
     </>
   );
 }
+
