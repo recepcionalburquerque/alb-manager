@@ -22,7 +22,7 @@ const navItems = {
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
-    { href: '/dashboard/suspended', label: 'Tareas Suspendidas', id: 'suspended' },
+    { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
   ],
   admin: [
