@@ -26,6 +26,7 @@ const getStatusColor = (status: string) => {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
+        case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
         case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
         default: return "bg-gray-400";
@@ -37,8 +38,17 @@ type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
+const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 
-const LiveTaskCard = ({ task }: { task: CurrentTaskInfo & { userName: string, taskName: string, clientName: string, sector: string } }) => {
+type AggregatedTask = CurrentTaskInfo & { 
+    userName: string, 
+    taskName: string, 
+    clientName: string, 
+    sector: string 
+};
+
+
+const LiveTaskCard = ({ task }: { task: AggregatedTask }) => {
     return (
         <Card key={task.userId} className="flex flex-col justify-between">
             <CardHeader className="flex flex-row items-center gap-4 pb-2">
@@ -68,47 +78,54 @@ const LiveTaskCard = ({ task }: { task: CurrentTaskInfo & { userName: string, ta
 }
 
 export function LiveViewPanel() {
-    const [ots, setOts] = useState<import('@/app/dashboard/ots/page').OT[]>([]);
-    const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
-    const [liveTasks, setLiveTasks] = useState<(CurrentTaskInfo & { userName: string, taskName: string, clientName: string, sector: string })[]>([]);
-
+    const [liveTasks, setLiveTasks] = useState<AggregatedTask[]>([]);
     const [filter, setFilter] = useState<LiveViewFilter>('general');
     const [liveSearchQuery, setLiveSearchQuery] = useState('');
 
     useEffect(() => {
         function loadData() {
             try {
-                const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-                setOts(storedOts ? JSON.parse(storedOts) : initialOts);
-                
-                const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
-                setAllCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
-                
+                // Combine current and suspended tasks for a complete live view
+                const allLiveTasks: AggregatedTask[] = [];
+
+                // Load Current Tasks
                 const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
                 if (storedLiveTasksMap) {
                     const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-                    const tasksArray = Object.values(liveTasksMap).map(taskInfo => {
+                    Object.values(liveTasksMap).forEach(taskInfo => {
                         const user = users.find(u => u.id === taskInfo.userId) || users[1];
                         const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
-                        
-                        return {
+                        allLiveTasks.push({
                             ...taskInfo,
-                            userId: user.id,
                             userName: user.name,
-                            otNumber: taskInfo.details.id,
                             clientName: taskInfo.details.cliente || 'N/A',
                             taskName: taskLabel,
-                            sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica', // Placeholder
-                        };
+                            sector: taskLabel.includes('Bobinado') ? 'Bobinado' : 'Mecánica',
+                        });
                     });
-                    setLiveTasks(tasksArray);
-                } else {
-                    setLiveTasks([]);
                 }
+                
+                // Load Suspended Tasks
+                const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
+                if (storedSuspendedTasks) {
+                     const suspendedTasks: (CurrentTaskInfo & {taskName: string})[] = JSON.parse(storedSuspendedTasks);
+                     suspendedTasks.forEach(taskInfo => {
+                        const user = users.find(u => u.id === taskInfo.userId) || users[1];
+                         allLiveTasks.push({
+                            ...taskInfo,
+                            status: 'Suspendida', // Override status
+                            userName: user.name,
+                            clientName: taskInfo.details.cliente || 'N/A',
+                            taskName: taskInfo.taskName,
+                            sector: taskInfo.taskName.includes('Bobinado') ? 'Bobinado' : 'Mecánica',
+                         });
+                     });
+                }
+
+                setLiveTasks(allLiveTasks);
+
             } catch (error) {
                 console.error("Failed to access localStorage:", error);
-                setOts(initialOts);
-                setAllCompletedTasks(initialCompletedTasks);
                 setLiveTasks([]);
             }
         }
@@ -225,7 +242,7 @@ export function LiveViewPanel() {
                 if (currentLiveTasks.length === 0 && liveSearchQuery === '') {
                     return (
                         <div className="text-center text-muted-foreground py-10">
-                            <p>No hay tareas en curso.</p>
+                            <p>No hay tareas activas o suspendidas.</p>
                         </div>
                     );
                 }
@@ -244,12 +261,15 @@ export function LiveViewPanel() {
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         {currentLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
-                        <Card className="border-dashed flex items-center justify-center">
-                            <div className="text-center text-muted-foreground">
-                                <Users className="mx-auto h-8 w-8 mb-2" />
-                                <p>{inactiveOperators} operarios inactivos.</p>
-                            </div>
-                        </Card>
+                        
+                        {inactiveOperators > 0 && (
+                             <Card className="border-dashed flex items-center justify-center">
+                                <div className="text-center text-muted-foreground">
+                                    <Users className="mx-auto h-8 w-8 mb-2" />
+                                    <p>{inactiveOperators} operarios inactivos.</p>
+                                </div>
+                            </Card>
+                        )}
                     </div>
                 );
         }
