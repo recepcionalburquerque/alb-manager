@@ -96,7 +96,7 @@ export default function AuthorizationsPage() {
                 allCurrentTasks[requestToReject.userId].status = 'En Proceso';
                  // Adjust start time to account for the pause
                 const pauseDuration = Date.now() - requestToReject.requestTime;
-                allCurrentTasks[requestToReject.userId].startTime += pauseDuration;
+                allCurrentTasks[requestToReject.userId].startTime = allCurrentTasks[requestToReject.userId].startTime + pauseDuration;
                 localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
             }
             
