@@ -39,7 +39,8 @@ const getSessions = (): Record<string, User> => {
 const saveSessions = (sessions: Record<string, User>) => {
     if (typeof window === 'undefined') return;
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-    window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY, newValue: JSON.stringify(sessions) }));
+    // The native storage event will be dispatched to OTHER tabs automatically.
+    // We no longer need to dispatch it manually, which was causing the infinite loop.
 };
 
 
@@ -63,7 +64,7 @@ export function useTabSession() {
     loadUser();
 
     const handleStorageChange = (event: StorageEvent) => {
-      if (event.key === SESSIONS_KEY || event.key === null) {
+      if (event.key === SESSIONS_KEY) {
         loadUser();
       }
     };
@@ -84,6 +85,7 @@ export function useTabSession() {
       const sessions = getSessions();
       sessions[tabId] = foundUser;
       saveSessions(sessions);
+      // Manually update state for the current tab
       setUser(foundUser);
       return foundUser;
     }
@@ -95,6 +97,7 @@ export function useTabSession() {
     const sessions = getSessions();
     delete sessions[tabId];
     saveSessions(sessions);
+    // Manually update state for the current tab
     setUser(null);
     router.push('/');
   }, [tabId, router]);
