@@ -70,7 +70,9 @@ export function TaskTracker({
     } else {
       if (intervalRef.current) clearInterval(intervalRef.current);
        // Ensure time is updated one last time when paused/stopped
-      setTime(Math.floor((Date.now() - startTime) / 1000));
+      if (startTime) {
+        setTime(Math.floor((Date.now() - startTime) / 1000));
+      }
     }
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);

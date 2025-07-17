@@ -140,9 +140,9 @@ export default function AuthorizationsPage() {
             const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
             if (allCurrentTasks[requestToReject.userId]) {
                 allCurrentTasks[requestToReject.userId].status = 'En Proceso';
-                 // Adjust start time to account for the pause
-                const pauseDuration = Date.now() - (requestToReject.requestTime || Date.now());
-                allCurrentTasks[requestToReject.userId].startTime = (allCurrentTasks[requestToReject.userId].startTime || 0) + pauseDuration;
+                // To resume correctly, we recalculate the start time based on the elapsed time.
+                // This prevents the timer from jumping ahead by the paused duration.
+                allCurrentTasks[requestToReject.userId].startTime = Date.now() - (requestToReject.elapsedTime * 1000);
                 localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
             }
             
@@ -347,5 +347,3 @@ export default function AuthorizationsPage() {
 
         </div>
     );
-
-    
