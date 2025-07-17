@@ -58,8 +58,8 @@ export default function TasksPage() {
 
   useEffect(() => {
     try {
-        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-        setAllOts(storedOts ? JSON.parse(storedOts) : initialOts);
+        // For testing, always start with fresh mock data.
+        setAllOts(initialOts);
         
         const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
         setCompletedTasks(storedCompleted ? JSON.parse(storedCompleted) : initialCompletedTasks);
@@ -125,10 +125,7 @@ export default function TasksPage() {
           return;
       }
       
-      const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-      const currentOts = storedOts ? JSON.parse(storedOts) : initialOts;
-
-      const results = currentOts.filter(ot => 
+      const results = allOts.filter(ot => 
           ot.id.toLowerCase().includes(otSearchQuery.toLowerCase())
       );
 
@@ -144,7 +141,7 @@ export default function TasksPage() {
           setSearchMessage('OT no encontrada.');
       }
 
-  }, [otSearchQuery]);
+  }, [otSearchQuery, allOts]);
 
 
   const handleStartTask = (e: React.FormEvent) => {
@@ -187,9 +184,7 @@ export default function TasksPage() {
   
   const handleScanSuccess: QrCodeSuccessCallback = (decodedText, result) => {
     toast({ title: "QR Escaneado", description: `OT: ${decodedText}` });
-    const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-    const currentOts = storedOts ? JSON.parse(storedOts) : initialOts;
-    const ot = currentOts.find(o => o.id.toLowerCase() === decodedText.toLowerCase());
+    const ot = allOts.find(o => o.id.toLowerCase() === decodedText.toLowerCase());
      if (ot) {
           setFoundOt(ot);
           setOtSearchQuery(ot.id);
