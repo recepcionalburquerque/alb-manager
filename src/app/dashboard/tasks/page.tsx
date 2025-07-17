@@ -58,23 +58,23 @@ export default function TasksPage() {
 
   useEffect(() => {
     try {
-        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+        const storedOts = sessionStorage.getItem(OT_STORAGE_KEY);
         if (storedOts && storedOts !== '[]') {
             setAllOts(JSON.parse(storedOts));
         } else {
             setAllOts(initialOts);
-            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
+            sessionStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
         }
         
-        const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
+        const storedCompleted = sessionStorage.getItem(COMPLETED_TASKS_KEY);
         setCompletedTasks(storedCompleted ? JSON.parse(storedCompleted) : initialCompletedTasks);
     
-        const storedUser = localStorage.getItem(AUTH_USER_KEY);
+        const storedUser = sessionStorage.getItem(AUTH_USER_KEY);
         if (storedUser) {
             const parsedUser = JSON.parse(storedUser);
             setCurrentUser(parsedUser);
 
-            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksStr = sessionStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             if (allTasksMap[parsedUser.id]) {
                 setHasActiveTask(true);
@@ -87,7 +87,7 @@ export default function TasksPage() {
         }
 
     } catch (error) {
-        console.error("Failed to load data from localStorage:", error);
+        console.error("Failed to load data from sessionStorage:", error);
     }
   }, [toast]);
   
@@ -171,15 +171,15 @@ export default function TasksPage() {
       };
       
       try {
-        const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+        const allTasksStr = sessionStorage.getItem(CURRENT_TASKS_KEY);
         const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
         allTasksMap[currentUser.id] = newTaskInfo;
-        localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+        sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
         
         router.push('/dashboard/tasks/current');
 
       } catch (error) {
-        console.error("Failed to save current task to localStorage:", error);
+        console.error("Failed to save current task to sessionStorage:", error);
         toast({ title: "Error", description: "No se pudo guardar la tarea actual.", variant: 'destructive' });
       }
 

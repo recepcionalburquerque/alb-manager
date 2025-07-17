@@ -32,17 +32,17 @@ export function UserMenu() {
 
     useEffect(() => {
         try {
-            const storedUser = localStorage.getItem(AUTH_USER_KEY);
+            const storedUser = sessionStorage.getItem(AUTH_USER_KEY);
             if (storedUser) {
                 setUser(JSON.parse(storedUser));
             }
         } catch (error) {
-            console.error("Failed to parse user from localStorage", error);
+            console.error("Failed to parse user from sessionStorage", error);
         }
     }, []);
 
     const handleLogout = () => {
-        localStorage.removeItem(AUTH_USER_KEY);
+        sessionStorage.removeItem(AUTH_USER_KEY);
         router.push('/');
     }
     

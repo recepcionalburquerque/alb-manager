@@ -28,7 +28,7 @@ export default function LoginPage() {
 
     if (user) {
       try {
-        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+        sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
 
         switch (user.role) {
           case 'Administrador':
@@ -44,7 +44,7 @@ export default function LoginPage() {
             router.push('/dashboard/tasks');
         }
       } catch (error) {
-        console.error("Failed to set user in localStorage", error);
+        console.error("Failed to set user in sessionStorage", error);
         toast({
             title: "Error de Aplicación",
             description: "No se pudo guardar la sesión de usuario.",

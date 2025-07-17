@@ -50,18 +50,18 @@ export default function OTsPage() {
 
   const loadData = () => {
       try {
-          const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+          const storedOts = sessionStorage.getItem(OT_STORAGE_KEY);
           if (storedOts && storedOts !== '[]') {
               setOts(JSON.parse(storedOts));
           } else {
               setOts(initialOts);
-              localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
+              sessionStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
           }
           
-          const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
+          const storedCompletedTasks = sessionStorage.getItem(COMPLETED_TASKS_KEY);
           setCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
           
-          const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
+          const storedLiveTasksMap = sessionStorage.getItem(CURRENT_TASKS_KEY);
           if (storedLiveTasksMap) {
               const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
               setLiveTasks(Object.values(liveTasksMap));
@@ -70,7 +70,7 @@ export default function OTsPage() {
           }
 
       } catch (error) {
-          console.error("Failed to load data from localStorage:", error);
+          console.error("Failed to load data from sessionStorage:", error);
           setOts(initialOts);
           setCompletedTasks(initialCompletedTasks);
           setLiveTasks([]);
@@ -94,10 +94,10 @@ export default function OTsPage() {
   useEffect(() => {
     try {
         if (ots.length > 0) {
-            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+            sessionStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
         }
     } catch (error) {
-        console.error("Failed to save to localStorage:", error);
+        console.error("Failed to save to sessionStorage:", error);
     }
   }, [ots]);
 

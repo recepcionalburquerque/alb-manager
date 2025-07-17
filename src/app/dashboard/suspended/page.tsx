@@ -35,11 +35,11 @@ export default function CoordinatorSuspendedTasksPage() {
     
     useEffect(() => {
         try {
-            const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
+            const storedSuspended = sessionStorage.getItem(SUSPENDED_TASKS_KEY);
             const allSuspendedTasks: SuspendedTask[] = storedSuspended ? JSON.parse(storedSuspended) : [];
             setSuspendedTasks(allSuspendedTasks);
         } catch (error) {
-            console.error("Failed to load suspended tasks from localStorage:", error);
+            console.error("Failed to load suspended tasks from sessionStorage:", error);
         }
     }, []);
 
@@ -61,7 +61,7 @@ export default function CoordinatorSuspendedTasksPage() {
 
         // 1. Remove from suspended tasks
         const updatedSuspendedTasks = suspendedTasks.filter(t => t.uniqueId !== selectedTask.uniqueId);
-        localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
+        sessionStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
         setSuspendedTasks(updatedSuspendedTasks);
 
         // 2. Add to assigned tasks for the new operator
@@ -72,9 +72,9 @@ export default function CoordinatorSuspendedTasksPage() {
             // The elapsed time is already on the selectedTask object
         };
         
-        const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
+        const storedAssigned = sessionStorage.getItem(ASSIGNED_TASKS_KEY);
         const assignedTasks = storedAssigned ? JSON.parse(storedAssigned) : [];
-        localStorage.setItem(ASSIGNED_TASKS_KEY, JSON.stringify([assignedTask, ...assignedTasks]));
+        sessionStorage.setItem(ASSIGNED_TASKS_KEY, JSON.stringify([assignedTask, ...assignedTasks]));
 
         toast({
             title: "Tarea Reasignada",

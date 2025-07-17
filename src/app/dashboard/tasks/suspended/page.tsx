@@ -29,17 +29,17 @@ export default function SuspendedTasksPage() {
 
     useEffect(() => {
         try {
-            const storedUser = localStorage.getItem(AUTH_USER_KEY);
+            const storedUser = sessionStorage.getItem(AUTH_USER_KEY);
             if (storedUser) {
                 const user = JSON.parse(storedUser);
                 setUserId(user.id);
                 
-                const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
+                const storedSuspended = sessionStorage.getItem(SUSPENDED_TASKS_KEY);
                 const allSuspendedTasks: SuspendedTask[] = storedSuspended ? JSON.parse(storedSuspended) : [];
                 setSuspendedTasks(allSuspendedTasks.filter(t => t.userId === user.id));
             }
         } catch (error) {
-            console.error("Failed to load suspended tasks from localStorage:", error);
+            console.error("Failed to load suspended tasks from sessionStorage:", error);
         }
     }, []);
 
@@ -47,7 +47,7 @@ export default function SuspendedTasksPage() {
         if (!userId) return;
 
         try {
-            const currentTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+            const currentTasksStr = sessionStorage.getItem(CURRENT_TASKS_KEY);
             const currentTasksMap = currentTasksStr ? JSON.parse(currentTasksStr) : {};
 
             if (currentTasksMap[userId]) {
@@ -60,9 +60,9 @@ export default function SuspendedTasksPage() {
             }
 
             // Remove from suspended list
-            const allSuspendedTasks: SuspendedTask[] = JSON.parse(localStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
+            const allSuspendedTasks: SuspendedTask[] = JSON.parse(sessionStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
             const updatedSuspendedTasks = allSuspendedTasks.filter(t => t.uniqueId !== taskToResume.uniqueId);
-            localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
+            sessionStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
             setSuspendedTasks(updatedSuspendedTasks.filter(t => t.userId === userId));
 
             // Add back to current tasks map, adjusting start time for continuity
@@ -75,7 +75,7 @@ export default function SuspendedTasksPage() {
             };
             
             currentTasksMap[userId] = newTaskInfo;
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(currentTasksMap));
+            sessionStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(currentTasksMap));
 
             toast({
                 title: "Tarea Reanudada",
