@@ -134,7 +134,7 @@ export function TaskTracker({
                   <>
                     <AlertDialog>
                         <AlertDialogTrigger asChild>
-                            <Button variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
+                            <Button variant="outline" className="bg-yellow-400 hover:bg-yellow-500 text-black"><Pause className="mr-2"/>Suspender Tarea</Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
@@ -184,46 +184,10 @@ export function TaskTracker({
             </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="md:col-span-2">
+        <div className="grid grid-cols-1">
+            <div className="w-full">
                 <Label htmlFor="task-notes">Notas Adicionales</Label>
                 <Textarea id="task-notes" placeholder="Agregue notas sobre el proceso, materiales, o cualquier observación relevante..." className="mt-2 min-h-[120px]" />
-            </div>
-            <div className="space-y-2">
-                 <Label>Carga Manual</Label>
-                 <Popover>
-                    <PopoverTrigger asChild>
-                        <Button variant="outline" className="w-full justify-start text-left font-normal">
-                            <Plus className="mr-2 h-4 w-4" /> Agregar Tiempo Manual
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-80">
-                        <div className="grid gap-4">
-                            <div className="space-y-2">
-                                <h4 className="font-medium leading-none">Carga Manual de Tiempo</h4>
-                                <p className="text-sm text-muted-foreground">
-                                    Registre un período de trabajo manualmente.
-                                </p>
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="start-time">Hora Inicio</Label>
-                                <Input id="start-time" type="time" />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="end-time">Hora Fin</Label>
-                                <Input id="end-time" type="time" />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="reason">Motivo</Label>
-                                <Input id="reason" placeholder="Ej: Olvido de registro" />
-                            </div>
-                            <Button variant="default">Guardar Tiempo</Button>
-                        </div>
-                    </PopoverContent>
-                </Popover>
-                 <Button className="w-full mt-2" variant="default">
-                    <Save className="mr-2 h-4 w-4" /> Guardar Progreso y Notas
-                </Button>
             </div>
         </div>
 
