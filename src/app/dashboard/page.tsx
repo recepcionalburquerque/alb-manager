@@ -24,14 +24,17 @@ export default function DashboardRedirect() {
                     router.replace('/dashboard/tasks');
                     break;
                 default:
+                    // Fallback for any other case or if role is undefined
                     router.replace('/dashboard/tasks');
             }
         } else {
+            // If no user is found, redirect to login
             router.replace('/');
         }
     } catch (e) {
         console.error('Failed to parse user from localStorage', e);
-        router.replace('/dashboard/tasks');
+        // If there's an error parsing, it's safer to redirect to login
+        router.replace('/');
     }
   }, [router]);
 
