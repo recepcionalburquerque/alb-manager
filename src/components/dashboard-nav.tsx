@@ -33,12 +33,6 @@ type UserRole = 'Administrador' | 'Operario' | 'Coordinador';
 type NavRole = keyof typeof navItems;
 
 
-const getRoleFromPath = (path: string): NavRole => {
-  if (path.startsWith('/dashboard/admin')) return 'admin';
-  if (path.startsWith('/dashboard/ots') || path.startsWith('/dashboard/overview') || path.startsWith('/dashboard/suspended')) return 'coordinador';
-  return 'operario';
-}
-
 const mapUserRoleToNavRole = (userRole: UserRole): NavRole => {
     switch(userRole) {
         case 'Administrador': return 'admin';
@@ -60,14 +54,13 @@ export function DashboardNav() {
             const user = JSON.parse(storedUser);
             if (user && user.role) {
                 setActiveRole(mapUserRoleToNavRole(user.role));
-                return;
             }
         }
     } catch(e) {
         console.error("Could not parse user from local storage", e)
+        // If parsing fails, default to 'operario' role to avoid crashes.
+        setActiveRole('operario');
     }
-    // Fallback to path-based role if user role is not available
-    setActiveRole(getRoleFromPath(pathname));
   }, [pathname]);
 
 
