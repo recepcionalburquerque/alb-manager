@@ -26,7 +26,7 @@ export default function SuspendedTasksPage() {
                 <CardHeader>
                     <CardTitle>Listado de Tareas en Pausa</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="overflow-x-auto">
                     <Table>
                         <TableHeader>
                             <TableRow>

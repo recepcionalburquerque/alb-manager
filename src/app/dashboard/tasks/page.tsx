@@ -384,7 +384,7 @@ export default function TasksPage() {
                         Un resumen de las últimas tareas que has completado.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="overflow-x-auto">
                      <Table>
                         <TableHeader>
                             <TableRow>
@@ -446,3 +446,4 @@ export default function TasksPage() {
     
 
     
+

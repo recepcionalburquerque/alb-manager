@@ -29,7 +29,7 @@ export default function AssignedTasksPage() {
                         Selecciona una tarea para comenzar a trabajar en ella.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="overflow-x-auto">
                     <Table>
                         <TableHeader>
                             <TableRow>
