@@ -63,9 +63,9 @@ export default function SuspendedTasksPage() {
             const allSuspendedTasks: SuspendedTask[] = JSON.parse(localStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
             const updatedSuspendedTasks = allSuspendedTasks.filter(t => t.uniqueId !== taskToResume.uniqueId);
             localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
-            setSuspendedTasks(updatedSuspendedTasks);
+            setSuspendedTasks(updatedSuspendedTasks.filter(t => t.userId === userId));
 
-            // Add back to current tasks map
+            // Add back to current tasks map, adjusting start time for continuity
             const newTaskInfo = {
                 details: taskToResume.details,
                 suggestedTime: taskToResume.suggestedTime,
@@ -79,7 +79,7 @@ export default function SuspendedTasksPage() {
 
             toast({
                 title: "Tarea Reanudada",
-                description: `La tarea ${taskToResume.details.id} ha sido reanudada.`,
+                description: `La tarea ${taskToResume.taskName} ha sido reanudada.`,
             });
 
             router.push('/dashboard/tasks/current');
@@ -119,7 +119,7 @@ export default function SuspendedTasksPage() {
                         </TableHeader>
                         <TableBody>
                             {suspendedTasks.length > 0 ? (
-                                suspendedTasks.map((task, index) => (
+                                suspendedTasks.map((task) => (
                                     <TableRow key={task.uniqueId}>
                                         <TableCell>
                                           <div className="font-medium">{task.details.id}</div>

@@ -69,6 +69,7 @@ export default function CoordinatorSuspendedTasksPage() {
             ...selectedTask,
             userId: selectedOperator, // Update to the new operator's ID
             status: 'Pendiente', // Reset status for the new operator
+            // The elapsed time is already on the selectedTask object
         };
         
         const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);

@@ -12,11 +12,15 @@ import { useToast } from '@/hooks/use-toast';
 
 
 const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
-const CURRENT_TASK_KEY = 'current_tasks_map';
+const CURRENT_TASKS_KEY = 'current_tasks_map';
 const AUTH_USER_KEY = 'authenticated_user';
 
+interface AssignedTask extends CurrentTaskInfo {
+  elapsedTime?: number; // Optional elapsed time in seconds from suspension
+}
+
 export default function AssignedTasksPage() {
-    const [assignedTasks, setAssignedTasks] = useState<CurrentTaskInfo[]>([]);
+    const [assignedTasks, setAssignedTasks] = useState<AssignedTask[]>([]);
     const [userId, setUserId] = useState<string | null>(null);
     const router = useRouter();
     const { toast } = useToast();
@@ -29,7 +33,7 @@ export default function AssignedTasksPage() {
                 setUserId(user.id);
 
                 const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
-                const allAssigned: CurrentTaskInfo[] = storedAssigned ? JSON.parse(storedAssigned) : [];
+                const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
                 setAssignedTasks(allAssigned.filter(t => t.userId === user.id));
             }
         } catch (error) {
@@ -37,11 +41,11 @@ export default function AssignedTasksPage() {
         }
     }, []);
 
-    const handleStartTask = (taskToStart: CurrentTaskInfo) => {
+    const handleStartTask = (taskToStart: AssignedTask) => {
         if (!userId) return;
 
          try {
-            const currentTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+            const currentTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const currentTasksMap = currentTasksStr ? JSON.parse(currentTasksStr) : {};
 
             if (currentTasksMap[userId]) {
@@ -54,24 +58,24 @@ export default function AssignedTasksPage() {
             }
 
             // Remove from assigned list
-            const allAssignedTasks: CurrentTaskInfo[] = JSON.parse(localStorage.getItem(ASSIGNED_TASKS_KEY) || '[]');
+            const allAssignedTasks: AssignedTask[] = JSON.parse(localStorage.getItem(ASSIGNED_TASKS_KEY) || '[]');
             const updatedAssignedTasks = allAssignedTasks.filter(t => t.details.id !== taskToStart.details.id || t.details.task !== taskToStart.details.task);
             localStorage.setItem(ASSIGNED_TASKS_KEY, JSON.stringify(updatedAssignedTasks));
-            setAssignedTasks(updatedAssignedTasks);
+            setAssignedTasks(updatedAssignedTasks.filter(t => t.userId === userId));
 
             // Add to current tasks map
             const newTaskInfo: CurrentTaskInfo = {
                 ...taskToStart,
                 status: 'En Proceso',
-                startTime: Date.now() - (taskToStart.startTime || 0), // Use elapsed time if available from suspension
+                startTime: Date.now() - ((taskToStart.elapsedTime || 0) * 1000), // Use elapsed time if available from suspension
             };
             
             currentTasksMap[userId] = newTaskInfo;
-            localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(currentTasksMap));
+            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(currentTasksMap));
 
             toast({
                 title: "Tarea Iniciada",
-                description: `Has iniciado la tarea ${taskToStart.details.id}.`,
+                description: `Has iniciado la tarea ${(taskToStart as any).taskName || taskToStart.details.id}.`,
             });
 
             router.push('/dashboard/tasks/current');

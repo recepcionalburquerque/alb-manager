@@ -30,6 +30,7 @@ export interface CurrentTaskInfo {
   userId: string;
   startTime: number; // Timestamp of when the task started
   status: TaskStatus;
+  elapsedTime?: number;
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -128,6 +129,7 @@ export default function CurrentTaskPage() {
             suspensionReason: reason,
             elapsedTime: elapsedTime,
             status: 'Suspendida',
+            taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
             uniqueId: `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`
         };
 
@@ -139,10 +141,15 @@ export default function CurrentTaskPage() {
         
         toast({
             title: "Tarea Suspendida",
-            description: "La tarea ha sido movida a tu lista de tareas suspendidas."
+            description: "La tarea ha sido movida a la lista de tareas suspendidas."
         });
 
-        router.push('/dashboard/tasks/suspended');
+        // Redirect to the appropriate suspended tasks view based on role
+        if (currentUser.role === 'Operario') {
+            router.push('/dashboard/tasks/suspended');
+        } else {
+            router.push('/dashboard/suspended'); // For Coordinator/Admin
+        }
     }
 
     const getDisplayRpm = (details: Partial<OTDetails>) => {
