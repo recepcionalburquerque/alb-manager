@@ -39,8 +39,7 @@ const getSessions = (): Record<string, User> => {
 const saveSessions = (sessions: Record<string, User>) => {
     if (typeof window === 'undefined') return;
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-    // Dispatch a storage event so other tabs can react if needed
-    window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }));
+    window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY, newValue: JSON.stringify(sessions) }));
 };
 
 
@@ -50,26 +49,31 @@ export function useTabSession() {
   const router = useRouter();
 
   const loadUser = useCallback(() => {
+    if (!tabId) return null;
     const sessions = getSessions();
     const currentUser = sessions[tabId] || null;
     setUser(currentUser);
     return currentUser;
   }, [tabId]);
 
+
   useEffect(() => {
+    if (!tabId) return;
+
     loadUser();
 
     const handleStorageChange = (event: StorageEvent) => {
-      if (event.key === SESSIONS_KEY || !event.key) { // !event.key is for changes in the same tab
+      if (event.key === SESSIONS_KEY || event.key === null) {
         loadUser();
       }
     };
 
     window.addEventListener('storage', handleStorageChange);
+    
     return () => {
       window.removeEventListener('storage', handleStorageChange);
     };
-  }, [loadUser]);
+  }, [tabId, loadUser]);
 
   const login = (email: string, password: string): User | null => {
     const foundUser = initialUsers.find(
@@ -87,6 +91,7 @@ export function useTabSession() {
   };
 
   const logout = useCallback(() => {
+    if (!tabId) return;
     const sessions = getSessions();
     delete sessions[tabId];
     saveSessions(sessions);
