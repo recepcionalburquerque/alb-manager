@@ -20,6 +20,7 @@ import { LiveTaskTimer } from '@/components/live-task-timer';
 const users = initialUsers;
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
+const AVATAR_STORAGE_KEY = 'user_avatars_data';
 // --- END: MOCK DATA ---
 
 interface SuspendedTask extends CurrentTaskInfo {
@@ -49,12 +50,12 @@ type AggregatedTask = CurrentTaskInfo & {
 };
 
 
-const LiveTaskCard = ({ task }: { task: AggregatedTask }) => {
+const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
     return (
         <Card key={task.userId} className="flex flex-col justify-between">
             <CardHeader className="flex flex-row items-center gap-4 pb-2">
                 <Avatar>
-                    <AvatarImage src={`https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
+                    <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
                     <AvatarFallback>{task.userName.substring(0, 2)}</AvatarFallback>
                 </Avatar>
                 <div>
@@ -80,6 +81,7 @@ const LiveTaskCard = ({ task }: { task: AggregatedTask }) => {
 
 export function LiveViewPanel() {
     const [liveTasks, setLiveTasks] = useState<AggregatedTask[]>([]);
+    const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [filter, setFilter] = useState<LiveViewFilter>('general');
     const [liveSearchQuery, setLiveSearchQuery] = useState('');
 
@@ -113,6 +115,11 @@ export function LiveViewPanel() {
             });
             
             setLiveTasks(aggregatedTasks);
+            
+            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+            if(storedAvatars) {
+                setAvatars(JSON.parse(storedAvatars));
+            }
 
         } catch (error) {
             console.error("Failed to access localStorage:", error);
@@ -123,7 +130,7 @@ export function LiveViewPanel() {
     useEffect(() => {
         loadData();
         const handleStorageChange = (e: StorageEvent) => {
-            if (e.key === CURRENT_TASKS_KEY || e.key === SUSPENDED_TASKS_KEY) {
+            if ([CURRENT_TASKS_KEY, SUSPENDED_TASKS_KEY, AVATAR_STORAGE_KEY].includes(e.key || '')) {
                 loadData();
             }
         };
@@ -160,7 +167,7 @@ export function LiveViewPanel() {
                                     <div className="cursor-pointer">
                                         <h3 className="text-lg font-semibold mb-3 hover:text-primary">{sector}</h3>
                                         <div className="space-y-4 pointer-events-none">
-                                            {tasks.slice(0, 3).map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
+                                            {tasks.slice(0, 3).map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} avatar={avatars[task.userId]} />)}
                                             {tasks.length > 3 && <Card className="p-4 text-center text-sm text-muted-foreground">Y {tasks.length - 3} más...</Card>}
                                         </div>
                                     </div>
@@ -171,7 +178,7 @@ export function LiveViewPanel() {
                                     </DialogHeader>
                                     <div className="space-y-4 max-h-[60vh] overflow-y-auto">
                                         {tasks.map(task => (
-                                            <LiveTaskCard key={`${task.userId}-${task.details.id}-modal`} task={task} />
+                                            <LiveTaskCard key={`${task.userId}-${task.details.id}-modal`} task={task} avatar={avatars[task.userId]} />
                                         ))}
                                     </div>
                                 </DialogContent>
@@ -195,7 +202,7 @@ export function LiveViewPanel() {
                                         <div className="cursor-pointer">
                                             <h3 className="text-lg font-semibold mb-3 font-mono hover:text-primary">{otNumber} <span className="text-sm font-sans font-normal text-muted-foreground">({clientName})</span></h3>
                                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pointer-events-none">
-                                                {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}-${task.taskName}`} task={task} />)}
+                                                {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}-${task.taskName}`} task={task} avatar={avatars[task.userId]} />)}
                                             </div>
                                         </div>
                                     </DialogTrigger>
@@ -206,7 +213,7 @@ export function LiveViewPanel() {
                                         </DialogHeader>
                                         <div className="space-y-4 max-h-[60vh] overflow-y-auto">
                                             {tasks.map(task => (
-                                                 <LiveTaskCard key={`${task.userId}-${task.details.id}-${task.taskName}-modal`} task={task} />
+                                                 <LiveTaskCard key={`${task.userId}-${task.details.id}-${task.taskName}-modal`} task={task} avatar={avatars[task.userId]} />
                                             ))}
                                         </div>
                                     </DialogContent>
@@ -227,7 +234,7 @@ export function LiveViewPanel() {
                             <div key={userName}>
                                 <h3 className="text-lg font-semibold mb-3">{userName}</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
+                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} avatar={avatars[task.userId]} />)}
                                 </div>
                             </div>
                         ))}
@@ -257,7 +264,7 @@ export function LiveViewPanel() {
                 
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {filteredLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
+                        {filteredLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} avatar={avatars[task.userId]} />)}
                         
                         {inactiveOperators > 0 && (
                              <Card className="border-dashed flex items-center justify-center">

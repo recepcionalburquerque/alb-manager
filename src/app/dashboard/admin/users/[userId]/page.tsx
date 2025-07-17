@@ -2,12 +2,12 @@
 'use client';
 
 import { useParams, notFound } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 // In a real app, you would fetch this data based on userId
 const allUsers = initialUsers;
 const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
+const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 
 const generateUserTasks = () => {
@@ -80,9 +81,11 @@ export default function UserProfilePage() {
     const params = useParams();
     const userId = params.userId as string;
     const { toast } = useToast();
+    const fileInputRef = useRef<HTMLInputElement>(null);
     
     // In a real app, user state would be managed more globally (e.g., context, Zustand)
     const [user, setUser] = useState(() => allUsers.find(u => u.id === userId));
+    const [avatar, setAvatar] = useState<string | null>(null);
 
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -90,6 +93,13 @@ export default function UserProfilePage() {
     useEffect(() => {
         const foundUser = allUsers.find(u => u.id === userId);
         setUser(foundUser);
+        try {
+            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+            if (storedAvatars) {
+                const avatars = JSON.parse(storedAvatars);
+                setAvatar(avatars[userId]);
+            }
+        } catch (e) { console.error(e); }
     }, [userId]);
 
 
@@ -130,6 +140,28 @@ export default function UserProfilePage() {
             setConfirmPassword('');
         }
     }
+    
+    const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            const dataUrl = reader.result as string;
+            setAvatar(dataUrl);
+            try {
+                const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+                const avatars = storedAvatars ? JSON.parse(storedAvatars) : {};
+                avatars[userId] = dataUrl;
+                localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(avatars));
+                toast({ title: 'Avatar actualizado', description: 'La foto de perfil ha sido cambiada.' });
+            } catch (err) {
+                console.error("Failed to save avatar", err);
+                toast({ title: 'Error', description: 'No se pudo guardar la foto de perfil.', variant: 'destructive' });
+            }
+        };
+        reader.readAsDataURL(file);
+    };
 
     const totalTasks = userTasks.length;
     const totalHours = userTasks.reduce((acc, task) => acc + task.realTime, 0);
@@ -163,11 +195,24 @@ export default function UserProfilePage() {
                 <div className="lg:col-span-2 space-y-8">
                      <Card>
                         <CardHeader className="flex flex-row items-start gap-6 space-y-0">
-                             <div className="relative">
+                             <div className="relative group">
                                 <Avatar className="h-20 w-20">
-                                    <AvatarImage src={`https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
+                                    <AvatarImage src={avatar || `https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
                                     <AvatarFallback>{(user.name || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
                                 </Avatar>
+                                <button
+                                    onClick={() => fileInputRef.current?.click()}
+                                    className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                                >
+                                    <Pencil className="h-6 w-6 text-white" />
+                                </button>
+                                <input
+                                    type="file"
+                                    ref={fileInputRef}
+                                    onChange={handleAvatarChange}
+                                    className="hidden"
+                                    accept="image/png, image/jpeg"
+                                />
                              </div>
                              <div className="w-full">
                                 <h2 className="text-2xl font-bold">{user.name}</h2>

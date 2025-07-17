@@ -15,16 +15,48 @@ import { LogOut, User as UserIcon } from "lucide-react";
 import Link from "next/link";
 import { SidebarTrigger } from "./ui/sidebar";
 import { useTabSession } from "@/hooks/use-tab-session";
+import { useEffect, useState } from "react";
+
+const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 export function UserMenu() {
     const { user, logout } = useTabSession();
+    const [avatar, setAvatar] = useState<string | null>(null);
+
+    useEffect(() => {
+        const loadAvatar = () => {
+             if (user) {
+                try {
+                    const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+                    if (storedAvatars) {
+                        const avatars = JSON.parse(storedAvatars);
+                        setAvatar(avatars[user.id]);
+                    } else {
+                        setAvatar(null);
+                    }
+                } catch (e) { console.error(e); setAvatar(null); }
+            }
+        };
+
+        loadAvatar();
+
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === AVATAR_STORAGE_KEY) {
+                loadAvatar();
+            }
+        };
+
+        window.addEventListener('storage', handleStorageChange);
+        return () => window.removeEventListener('storage', handleStorageChange);
+
+    }, [user]);
 
     const handleLogout = () => {
         logout();
     }
     
     const fallback = user ? user.name.substring(0, 2).toUpperCase() : 'U';
-    const profileLink = user?.role === 'Operario' && user.id ? `/dashboard/admin/users/${user.id}` : '#';
+    const profileLink = user ? `/dashboard/admin/users/${user.id}` : '#';
 
 
   return (
@@ -36,7 +68,7 @@ export function UserMenu() {
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="icon" className="rounded-full">
             <Avatar>
-              <AvatarImage src={`https://i.pravatar.cc/40?u=${user?.id}`} data-ai-hint="user avatar"/>
+              <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${user?.id}`} data-ai-hint="user avatar"/>
               <AvatarFallback>{fallback}</AvatarFallback>
             </Avatar>
             <span className="sr-only">Toggle user menu</span>
@@ -46,7 +78,7 @@ export function UserMenu() {
           <DropdownMenuLabel>{user ? user.name : "Mi Cuenta"}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
-             <Link href={profileLink} className={user?.role !== 'Operario' ? 'pointer-events-none text-muted-foreground' : ''}>
+             <Link href={profileLink} className={!user ? 'pointer-events-none text-muted-foreground' : ''}>
               <UserIcon className="mr-2 h-4 w-4" />
               <span>Perfil</span>
              </Link>

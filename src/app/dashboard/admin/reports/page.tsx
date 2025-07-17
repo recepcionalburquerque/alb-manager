@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,7 @@ const users = operatorNames.map((name, i) => ({
     role: 'Operario',
 }));
 
+const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -110,9 +111,19 @@ const calculateOperatorPerformance = (tasks: any[]) => {
 export default function ReportsPage() {
     const today = new Date();
     const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate());
-
+    
+    const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: lastMonth, to: today });
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
+
+    useEffect(() => {
+        try {
+            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+            if (storedAvatars) {
+                setAvatars(JSON.parse(storedAvatars));
+            }
+        } catch (e) { console.error(e); }
+    }, []);
 
     const filteredTasks = allTasks.filter(task => {
         const taskDate = task.date;
@@ -261,7 +272,7 @@ export default function ReportsPage() {
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             <Avatar className="h-8 w-8">
-                                                <AvatarImage src={`https://i.pravatar.cc/40?u=${op.id}`} data-ai-hint="user avatar" />
+                                                <AvatarImage src={avatars[op.id] || `https://i.pravatar.cc/40?u=${op.id}`} data-ai-hint="user avatar" />
                                                 <AvatarFallback>{op.name.substring(0, 2)}</AvatarFallback>
                                             </Avatar>
                                             <span className="font-medium">{op.name}</span>

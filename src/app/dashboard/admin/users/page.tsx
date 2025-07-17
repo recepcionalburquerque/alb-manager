@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,13 +26,30 @@ interface User {
   role: 'Administrador' | 'Coordinador' | 'Operario';
 }
 
+const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 export default function UsersPage() {
     const [users, setUsers] = useState<User[]>(initialUsers);
+    const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editUser, setEditUser] = useState<User | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const { toast } = useToast();
+
+    const loadAvatars = () => {
+        try {
+            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+            if (storedAvatars) {
+                setAvatars(JSON.parse(storedAvatars));
+            }
+        } catch (e) { console.error(e) }
+    };
+    
+    useEffect(() => {
+        loadAvatars();
+        window.addEventListener('storage', loadAvatars);
+        return () => window.removeEventListener('storage', loadAvatars);
+    }, []);
 
     const handleInviteUser = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -185,7 +202,7 @@ export default function UsersPage() {
                                     <TableCell>
                                         <Link href={user.id !== 'admin01' ? `/dashboard/admin/users/${user.id}` : '#'} className={`flex items-center gap-3 ${user.id !== 'admin01' ? 'hover:underline' : 'cursor-default'}`}>
                                             <Avatar>
-                                                 <AvatarImage src={`https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
+                                                 <AvatarImage src={avatars[user.id] || `https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
                                                  <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
                                             </Avatar>
                                             <span className="font-medium">{user.name}</span>
