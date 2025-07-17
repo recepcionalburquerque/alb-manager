@@ -26,9 +26,6 @@ const getStatusColor = (status: string) => {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
-        case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
-        case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
-        case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
         default: return "bg-gray-400";
     }
 };
@@ -36,7 +33,6 @@ const getStatusColor = (status: string) => {
 type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
 
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 
 type AggregatedTask = CurrentTaskInfo & { 
     userName: string, 
@@ -83,50 +79,25 @@ export function LiveViewPanel() {
     useEffect(() => {
         function loadData() {
             try {
-                // Combine current and suspended tasks for a complete live view
-                const allLiveTasks: AggregatedTask[] = [];
-
-                // Load Current (active) Tasks
                 const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
                 if (storedLiveTasksMap) {
                     const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-                    Object.values(liveTasksMap).forEach(taskInfo => {
+                    const aggregatedTasks = Object.values(liveTasksMap).map(taskInfo => {
                         const user = users.find(u => u.id === taskInfo.userId) || users[1];
-                        const taskDef = availableTasks.find(t => t.id === taskInfo.details.task);
-                        const taskLabel = taskDef?.label || 'Tarea no definida';
-                        const sector = taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica';
+                        const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
                         
-                        allLiveTasks.push({
+                        return {
                             ...taskInfo,
                             userName: user.name,
                             clientName: taskInfo.details.cliente || 'N/A',
                             taskName: taskLabel,
-                            sector: sector,
-                        });
+                            sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica',
+                        };
                     });
+                    setLiveTasks(aggregatedTasks);
+                } else {
+                    setLiveTasks([]);
                 }
-                
-                // Load Suspended Tasks
-                const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
-                 if (storedSuspendedTasks) {
-                     const suspendedTasks: (CurrentTaskInfo & {taskName: string})[] = JSON.parse(storedSuspendedTasks);
-                     suspendedTasks.forEach(taskInfo => {
-                        const user = users.find(u => u.id === taskInfo.userId) || users[1];
-                        const sector = taskInfo.taskName.includes('Bobinado') || taskInfo.taskName.includes('Cortado') ? 'Bobinado' : 'Mecánica';
-
-                         allLiveTasks.push({
-                            ...taskInfo,
-                            status: 'Suspendida', // Override status
-                            userName: user.name,
-                            clientName: taskInfo.details.cliente || 'N/A',
-                            taskName: taskInfo.taskName,
-                            sector: sector,
-                         });
-                     });
-                }
-
-                setLiveTasks(allLiveTasks);
-
             } catch (error) {
                 console.error("Failed to access localStorage:", error);
                 setLiveTasks([]);
@@ -151,10 +122,9 @@ export function LiveViewPanel() {
     });
 
     const renderLiveView = () => {
-        const currentLiveTasks = filteredLiveTasks;
         switch (filter) {
             case 'sector': {
-                const tasksBySector: Record<string, typeof currentLiveTasks> = currentLiveTasks.reduce((acc, task) => {
+                const tasksBySector: Record<string, typeof filteredLiveTasks> = filteredLiveTasks.reduce((acc, task) => {
                     (acc[task.sector] = acc[task.sector] || []).push(task);
                     return acc;
                 }, {});
@@ -187,7 +157,7 @@ export function LiveViewPanel() {
                 );
             }
             case 'ot': {
-                const tasksByOt: Record<string, typeof currentLiveTasks> = currentLiveTasks.reduce((acc, task) => {
+                const tasksByOt: Record<string, typeof filteredLiveTasks> = filteredLiveTasks.reduce((acc, task) => {
                     (acc[task.details.id] = acc[task.details.id] || []).push(task);
                     return acc;
                 }, {});
@@ -223,7 +193,7 @@ export function LiveViewPanel() {
                 );
             }
             case 'usuario': {
-                 const tasksByUser: Record<string, typeof currentLiveTasks> = currentLiveTasks.reduce((acc, task) => {
+                 const tasksByUser: Record<string, typeof filteredLiveTasks> = filteredLiveTasks.reduce((acc, task) => {
                     (acc[task.userName] = acc[task.userName] || []).push(task);
                     return acc;
                 }, {});
@@ -242,14 +212,14 @@ export function LiveViewPanel() {
             }
             case 'general':
             default:
-                if (currentLiveTasks.length === 0 && liveSearchQuery === '') {
+                if (filteredLiveTasks.length === 0 && liveSearchQuery === '') {
                     return (
                         <div className="text-center text-muted-foreground py-10">
-                            <p>No hay tareas activas o suspendidas.</p>
+                            <p>No hay tareas activas o en pausa.</p>
                         </div>
                     );
                 }
-                 if (currentLiveTasks.length === 0 && liveSearchQuery !== '') {
+                 if (filteredLiveTasks.length === 0 && liveSearchQuery !== '') {
                     return (
                         <div className="text-center text-muted-foreground py-10">
                             <p>No se encontraron tareas con el criterio de búsqueda.</p>
@@ -258,12 +228,12 @@ export function LiveViewPanel() {
                 }
 
                 const operatorCount = users.filter(u => u.role === 'Operario').length;
-                const activeOperatorIds = new Set(currentLiveTasks.map(t => t.userId));
+                const activeOperatorIds = new Set(filteredLiveTasks.map(t => t.userId));
                 const inactiveOperators = operatorCount - activeOperatorIds.size;
                 
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {currentLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
+                        {filteredLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} />)}
                         
                         {inactiveOperators > 0 && (
                              <Card className="border-dashed flex items-center justify-center">

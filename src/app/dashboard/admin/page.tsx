@@ -40,7 +40,6 @@ const getStatusColor = (status: string) => {
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
         case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
-        case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
         default: return "bg-gray-400";
     }
 };
@@ -69,83 +68,49 @@ const getPerformanceLabelFromTimes = (suggestedHours: number | null, actualSecon
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 
-type AggregatedTask = CurrentTaskInfo & { 
-    userName: string, 
-    taskName: string, 
-    clientName: string, 
-    sector: string 
-};
 
 export default function AdminDashboardPage() {
     const [ots, setOts] = useState<OT[]>([]);
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
-    const [liveTasks, setLiveTasks] = useState<AggregatedTask[]>([]);
-
+    const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [importDialogOpen, setImportDialogOpen] = useState(false);
 
     useEffect(() => {
-        function loadData() {
+        try {
+            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+            setOts(storedOts ? JSON.parse(storedOts) : initialOts);
+
+            const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
+            setAllCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
+
+            const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
+            if (storedLiveTasksMap) {
+                const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
+                setLiveTasks(Object.values(liveTasksMap));
+            } else {
+                setLiveTasks([]);
+            }
+        } catch (error) {
+            console.error("Failed to access localStorage:", error);
+            setOts(initialOts);
+            setAllCompletedTasks(initialCompletedTasks);
+            setLiveTasks([]);
+        }
+        
+        const interval = setInterval(() => {
             try {
-                // Load OTs
-                const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-                setOts(storedOts ? JSON.parse(storedOts) : initialOts);
-
-                // Load Completed Tasks
-                const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
-                setAllCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
-                
-                const allLiveTasks: AggregatedTask[] = [];
-
-                // Load Current (active) Tasks
                 const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
                 if (storedLiveTasksMap) {
                     const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-                    Object.values(liveTasksMap).forEach(taskInfo => {
-                        const user = users.find(u => u.id === taskInfo.userId) || users[1];
-                        const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
-                        allLiveTasks.push({
-                            ...taskInfo,
-                            userName: user.name,
-                            clientName: taskInfo.details.cliente || 'N/A',
-                            taskName: taskLabel,
-                            sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica',
-                        });
-                    });
+                    setLiveTasks(Object.values(liveTasksMap));
+                } else {
+                    setLiveTasks([]);
                 }
-                
-                // Load Suspended Tasks
-                const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
-                 if (storedSuspendedTasks) {
-                     const suspendedTasks: (CurrentTaskInfo & {taskName: string})[] = JSON.parse(storedSuspendedTasks);
-                     suspendedTasks.forEach(taskInfo => {
-                        const user = users.find(u => u.id === taskInfo.userId) || users[1];
-                         allLiveTasks.push({
-                            ...taskInfo,
-                            status: 'Suspendida', // IMPORTANT: Override status
-                            userName: user.name,
-                            clientName: taskInfo.details.cliente || 'N/A',
-                            taskName: taskInfo.taskName,
-                            sector: taskInfo.taskName.includes('Bobinado') || taskInfo.taskName.includes('Cortado') ? 'Bobinado' : 'Mecánica',
-                         });
-                     });
-                }
-                
-                setLiveTasks(allLiveTasks);
-
-
             } catch (error) {
-                console.error("Failed to access localStorage:", error);
-                setOts(initialOts);
-                setAllCompletedTasks(initialCompletedTasks);
-                setLiveTasks([]);
+                 console.error("Failed to access localStorage in interval:", error);
             }
-        }
-
-        loadData();
-        
-        const interval = setInterval(loadData, 2000); 
+        }, 2000); 
 
         return () => clearInterval(interval);
 
@@ -154,21 +119,13 @@ export default function AdminDashboardPage() {
     const workOrders = useMemo(() => {
         return ots.map(ot => {
             const tasksForThisOt = allCompletedTasks.filter(t => t.details.id === ot.id);
-            const liveTasksForThisOt = liveTasks.filter(t => t.details.id === ot.id);
+            const isLive = liveTasks.some(t => t.details.id === ot.id);
 
             // Determine Status
             let status = ot.status; // Default to 'Ingresado'
-            const isSuspended = liveTasksForThisOt.some(t => t.status === 'Suspendida');
-            const isInProcess = liveTasksForThisOt.some(t => t.status !== 'Suspendida');
-            
-            if (isSuspended) {
-                status = 'Suspendida';
-            } else if (isInProcess) {
+            if (isLive) {
                 status = 'En Proceso';
-            } else if (tasksForThisOt.length > 0 && (!ot.tasks || ot.tasks.length === 0)) {
-                // If there are completed tasks but no assigned tasks in OT definition, it's "In Process"
-                status = 'En Proceso';
-            } else if (ot.tasks && tasksForThisOt.length > 0 && tasksForThisOt.length === ot.tasks.length) {
+            } else if (tasksForThisOt.length > 0 && ot.tasks && tasksForThisOt.length === ot.tasks.length) {
                 status = 'Finalizado';
             } else if (tasksForThisOt.length > 0) {
                  status = 'En Proceso';
@@ -190,11 +147,10 @@ export default function AdminDashboardPage() {
             
             const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
             
-            // Get users who worked on this OT from both completed and live tasks
-            const userIds = new Set([
-                ...tasksForThisOt.map(t => t.userId),
-                ...liveTasksForThisOt.map(t => t.userId)
-            ]);
+            const userIds = new Set(tasksForThisOt.map(t => t.userId));
+            if (isLive) {
+                liveTasks.filter(t => t.details.id === ot.id).forEach(t => userIds.add(t.userId));
+            }
 
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
 
