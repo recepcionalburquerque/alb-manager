@@ -2,12 +2,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, ClipboardList, PlusCircle, CheckCircle } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge } from './ui/sidebar';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import type { AuthorizationRequest } from '@/app/dashboard/authorizations/page';
 
@@ -51,28 +51,35 @@ const mapUserRoleToNavRole = (userRole: UserRole): NavRole => {
 }
 
 interface AssignedTask extends CurrentTaskInfo {
-  elapsedTime?: number; // Optional elapsed time in seconds from suspension
+  elapsedTime?: number; 
 }
 
 
 export function DashboardNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
+
   const [activeRole, setActiveRole] = useState<NavRole | null>(null);
   const [assignedTasksCount, setAssignedTasksCount] = useState(0);
   const [pendingAuthsCount, setPendingAuthsCount] = useState(0);
   const [suspendedTasksCount, setSuspendedTasksCount] = useState(0);
+  
+  const initialUserIdRef = useRef<string | null>(null);
   
   const loadData = () => {
     try {
         const storedUser = localStorage.getItem(AUTH_USER_KEY);
         if (storedUser) {
             const user = JSON.parse(storedUser);
+            
+            if (initialUserIdRef.current === null && user.id) {
+                initialUserIdRef.current = user.id;
+            }
+
             if (user && user.role) {
                 const navRole = mapUserRoleToNavRole(user.role);
-                if (activeRole === null) {
-                    setActiveRole(navRole);
-                }
+                setActiveRole(navRole);
 
                  if (navRole === 'operario') {
                     const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
@@ -90,31 +97,30 @@ export function DashboardNav() {
                     const suspended = storedSuspended ? JSON.parse(storedSuspended) : [];
                     setSuspendedTasksCount(suspended.length);
                 }
-                return navRole;
             }
         } else {
-           if (activeRole !== null) setActiveRole(null);
+           setActiveRole(null);
+           initialUserIdRef.current = null;
         }
     } catch(e) {
         console.error("Could not parse user from local storage", e)
-        if (activeRole !== 'operario') setActiveRole('operario');
+        setActiveRole('operario');
     }
-    return activeRole;
   };
 
   useEffect(() => {
-    // Initial load
-    const initialRole = loadData();
-    if (activeRole === null && initialRole) {
-        setActiveRole(initialRole);
-    }
+    loadData();
 
     const handleStorageChange = (e: StorageEvent) => {
         if (e.key === AUTH_USER_KEY) {
-            const currentRole = activeRole;
-            const newRole = loadData();
-            if (currentRole !== newRole) {
-              window.location.reload();
+            const storedUser = localStorage.getItem(AUTH_USER_KEY);
+            const newUserId = storedUser ? JSON.parse(storedUser).id : null;
+
+            if (initialUserIdRef.current && initialUserIdRef.current !== newUserId) {
+                // Another user logged in on a different tab. Log this tab out.
+                router.push('/');
+            } else {
+                loadData();
             }
             return;
         }
@@ -130,7 +136,7 @@ export function DashboardNav() {
         window.removeEventListener('storage', handleStorageChange);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRole]);
+  }, [router]);
 
 
   const items = activeRole ? navItems[activeRole] : [];
@@ -151,7 +157,7 @@ export function DashboardNav() {
   }
 
   if (!activeRole) {
-      return null; // Or a loading skeleton
+      return null;
   }
 
   return (
@@ -165,9 +171,9 @@ export function DashboardNav() {
       
       <SidebarMenu className="flex-1 p-2">
         {items.map((item) => {
-          if (!item || !item.icon) return null; // FIX: Ensure item and icon exist before rendering
+          if (!item || !item.icon) return null;
           const badgeCount = getBadgeCount(item.id);
-          const Icon = item.icon; // Assign to a variable with a capital letter for JSX
+          const Icon = item.icon; 
           return (
             <SidebarMenuItem key={item.href}>
               <Link href={item.href} onClick={handleLinkClick}>
@@ -191,4 +197,3 @@ export function DashboardNav() {
     </>
   );
 }
-
