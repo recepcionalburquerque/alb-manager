@@ -4,9 +4,10 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, LogOut } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { Sidebar, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, SidebarFooter, SidebarSeparator } from './ui/sidebar';
+import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
+import { useEffect, useState } from 'react';
 
 const navItems = {
   operario: [
@@ -22,22 +23,49 @@ const navItems = {
   ],
 };
 
-const getRoleFromPath = (path: string): keyof typeof navItems => {
+const AUTH_USER_KEY = 'authenticated_user';
+type UserRole = 'Administrador' | 'Operario' | 'Coordinador';
+type NavRole = keyof typeof navItems;
+
+
+const getRoleFromPath = (path: string): NavRole => {
   if (path.startsWith('/dashboard/admin')) return 'admin';
   if (path.startsWith('/dashboard/ots')) return 'coordinador';
   return 'operario';
 }
 
+const mapUserRoleToNavRole = (userRole: UserRole): NavRole => {
+    switch(userRole) {
+        case 'Administrador': return 'admin';
+        case 'Coordinador': return 'coordinador';
+        case 'Operario': return 'operario';
+        default: return 'operario';
+    }
+}
+
 export function DashboardNav() {
   const pathname = usePathname();
-  const role = getRoleFromPath(pathname);
-  const items = navItems[role];
+  const [activeRole, setActiveRole] = useState<NavRole>(getRoleFromPath(pathname));
+  
+  useEffect(() => {
+    try {
+        const storedUser = localStorage.getItem(AUTH_USER_KEY);
+        if (storedUser) {
+            const user = JSON.parse(storedUser);
+            if (user && user.role) {
+                setActiveRole(mapUserRoleToNavRole(user.role));
+                return;
+            }
+        }
+    } catch(e) {
+        console.error("Could not parse user from local storage", e)
+    }
+    // Fallback to path-based role if user role is not available
+    setActiveRole(getRoleFromPath(pathname));
+  }, [pathname]);
 
-  // Logic to prevent showing the wrong menu during route transition
-  const isTransitioningToDifferentRole = (href: string) => {
-    const nextRole = getRoleFromPath(href);
-    return role !== nextRole;
-  }
+
+  const items = navItems[activeRole] || navItems.operario;
 
   return (
     <>
@@ -51,15 +79,9 @@ export function DashboardNav() {
       <SidebarMenu className="flex-1 p-2">
         {items.map((item) => (
           <SidebarMenuItem key={item.href}>
-            <Link href={item.href} onClick={(e) => {
-                // This is a bit of a hack to ensure the right menu is shown on navigation
-                if (isTransitioningToDifferentRole(item.href)) {
-                  setTimeout(() => window.location.assign(item.href), 10);
-                  e.preventDefault();
-                }
-            }}>
+            <Link href={item.href}>
               <SidebarMenuButton
-                isActive={pathname === item.href || (pathname.startsWith(item.href) && item.href !== '/dashboard/admin' && item.href !== '/dashboard/tasks')}
+                isActive={pathname === item.href || (pathname.startsWith(item.href) && item.href !== '/dashboard' && !['/dashboard/tasks', '/dashboard/admin'].includes(item.href))}
                 className={cn(
                   'w-full justify-start',
                 )}
