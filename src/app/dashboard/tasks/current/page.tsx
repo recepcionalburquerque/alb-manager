@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -11,6 +12,7 @@ import type { TaskStatus } from '@/components/task-tracker';
 import type { OT } from '../../ots/page';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { useRouter } from 'next/navigation';
 
 interface LoggedInUser {
     id: string;
@@ -34,16 +36,19 @@ export interface CompletedTask extends CurrentTaskInfo {
     actualTime: number; // in seconds
     date: string;
     userId: string;
+    taskName: string;
 }
 
 const AUTH_USER_KEY = 'authenticated_user';
 const CURRENT_TASK_KEY = 'current_tasks_map'; 
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
+const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 
 export default function CurrentTaskPage() {
     const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
     const [currentUser, setCurrentUser] = useState<LoggedInUser | null>(null);
     const { toast } = useToast();
+    const router = useRouter();
 
     const updateCurrentTaskStatus = (status: TaskStatus) => {
         if (currentTaskInfo && currentUser) {
@@ -105,6 +110,7 @@ export default function CurrentTaskPage() {
             actualTime: finalTime,
             date: new Date().toLocaleDateString('es-AR'),
             userId: currentUser.id,
+            taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A'
           };
           
           const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
@@ -113,6 +119,34 @@ export default function CurrentTaskPage() {
         }
         setCurrentTaskInfo(null);
     };
+
+    const handleSuspendTask = (reason: string, elapsedTime: number) => {
+        if (!currentTaskInfo || !currentUser) return;
+
+        const suspendedTask = {
+            ...currentTaskInfo,
+            actualTime: 0,
+            date: new Date().toLocaleDateString('es-AR'),
+            userId: currentUser.id,
+            taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
+            suspensionReason: reason,
+            elapsedTime: elapsedTime,
+            status: 'Suspendida',
+        };
+
+        const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
+        const suspendedTasks = storedSuspended ? JSON.parse(storedSuspended) : [];
+        localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
+
+        setCurrentTaskInfo(null);
+        
+        toast({
+            title: "Tarea Suspendida",
+            description: "La tarea ha sido movida a tu lista de tareas suspendidas."
+        });
+
+        router.push('/dashboard/tasks/suspended');
+    }
 
     const getDisplayRpm = (details: Partial<OTDetails>) => {
         if (details.rpm === 'Otras' && details.customRpm) {
@@ -158,6 +192,7 @@ export default function CurrentTaskPage() {
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onFinishTask={handleFinishTask}
+                onSuspendTask={handleSuspendTask}
                 startTime={currentTaskInfo.startTime}
                 initialElapsedTime={initialElapsedTime}
                 initialStatus={currentTaskInfo.status}

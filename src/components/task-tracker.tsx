@@ -13,13 +13,15 @@ import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
 import { formatHoursAndMinutes } from "@/lib/utils";
+import type { CompletedTask, CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 
-export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada';
+export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida';
 
 interface TaskTrackerProps {
   taskName: string;
   suggestedTime: number | null; // in hours
   onFinishTask: (finalTime: number) => void;
+  onSuspendTask: (reason: string, elapsedTime: number) => void;
   startTime: number; // Timestamp when the task was started
   initialElapsedTime: number; // Elapsed time in seconds when component mounts
   initialStatus: TaskStatus;
@@ -27,6 +29,7 @@ interface TaskTrackerProps {
 }
 
 const LUNCH_DURATION = 3600; // 1 hour in seconds
+const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 
 export function TaskTracker({ 
     taskName, 
@@ -35,7 +38,8 @@ export function TaskTracker({
     startTime, 
     initialElapsedTime,
     initialStatus,
-    onStatusChange
+    onStatusChange,
+    onSuspendTask
 }: TaskTrackerProps) {
   const [status, setStatus] = useState<TaskStatus>(initialStatus);
   const [time, setTime] = useState(initialElapsedTime);
@@ -88,9 +92,7 @@ export function TaskTracker({
 
   const handleSuspend = () => {
     if (suspensionReason) {
-        console.log("Tarea suspendida por:", suspensionReason);
-        setStatus('Pausada'); // Or a new "Suspendida" status if needed
-        setSuspensionReason('');
+        onSuspendTask(suspensionReason, time);
     }
   }
 
@@ -205,7 +207,7 @@ export function TaskTracker({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Suspender Tarea</AlertDialogTitle>
                         <AlertDialogDescription>
-                           Seleccione el motivo de la suspensión. Esta acción pausará el cronómetro.
+                           Seleccione el motivo de la suspensión. Esta acción pausará el cronómetro y moverá la tarea a su lista de "Tareas Suspendidas".
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <RadioGroup onValueChange={setSuspensionReason} className="my-4">
@@ -241,4 +243,3 @@ export function TaskTracker({
     </Card>
   );
 }
-
