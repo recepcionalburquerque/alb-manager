@@ -6,6 +6,7 @@ import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Play, Square, Clock, Plus, Save, Pause, SkipForward, Utensils, AlertTriangle } from "lucide-react";
 import { Textarea } from "./ui/textarea";
+import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Label } from "./ui/label";
 import { Input } from "./ui/input";
@@ -41,6 +42,7 @@ export function TaskTracker({
   const [lunchTimeRemaining, setLunchTimeRemaining] = useState(LUNCH_DURATION);
   const [lunchTaken, setLunchTaken] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const [suspensionReason, setSuspensionReason] = useState('');
 
   useEffect(() => {
     onStatusChange(status);
@@ -82,6 +84,14 @@ export function TaskTracker({
       setStatus('Finalizada');
       if (intervalRef.current) clearInterval(intervalRef.current);
       onFinishTask(time);
+  }
+
+  const handleSuspend = () => {
+    if (suspensionReason) {
+        console.log("Tarea suspendida por:", suspensionReason);
+        setStatus('Pausada'); // Or a new "Suspendida" status if needed
+        setSuspensionReason('');
+    }
   }
 
 
@@ -185,9 +195,39 @@ export function TaskTracker({
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500">
-                <AlertTriangle className="mr-2"/> Suspender Tarea
-            </Button>
+             <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
+                <AlertDialogTrigger asChild>
+                    <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500">
+                        <AlertTriangle className="mr-2"/> Suspender Tarea
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Suspender Tarea</AlertDialogTitle>
+                        <AlertDialogDescription>
+                           Seleccione el motivo de la suspensión. Esta acción pausará el cronómetro.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <RadioGroup onValueChange={setSuspensionReason} className="my-4">
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="reasignacion de tarea" id="r1" />
+                            <Label htmlFor="r1">Reasignación de tarea</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="final de jornada" id="r2" />
+                            <Label htmlFor="r2">Final de jornada</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="autorizado por administracion" id="r3" />
+                            <Label htmlFor="r3">Autorizado por administración</Label>
+                        </div>
+                    </RadioGroup>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleSuspend} disabled={!suspensionReason}>Confirmar Suspensión</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
 
         <div className="grid grid-cols-1">
@@ -201,3 +241,4 @@ export function TaskTracker({
     </Card>
   );
 }
+
