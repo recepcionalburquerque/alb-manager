@@ -80,27 +80,6 @@ export default function CurrentTaskPage() {
             const taskFromStorage = allTasksMap[currentUser.id];
 
             if (taskFromStorage) {
-                // AUTOCORRECTION MECHANISM
-                if (taskFromStorage.status === 'Esperando Autorización') {
-                    const pendingAuthsStr = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
-                    const pendingAuths: AuthorizationRequest[] = pendingAuthsStr ? JSON.parse(pendingAuthsStr) : [];
-                    const requestStillPending = pendingAuths.some(req => req.uniqueId === taskFromStorage.uniqueId);
-
-                    if (!requestStillPending) {
-                        const pauseDuration = Date.now() - (taskFromStorage.requestTime || Date.now());
-                        const correctedTask = {
-                            ...taskFromStorage,
-                            status: 'En Proceso' as TaskStatus,
-                            startTime: taskFromStorage.startTime + pauseDuration
-                        };
-                        allTasksMap[currentUser.id] = correctedTask;
-                        localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-                        setCurrentTaskInfo(correctedTask);
-                        toast({ title: "Solicitud Procesada", description: "Tu solicitud de suspensión fue rechazada. La tarea se ha reanudado." });
-                        window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-                        return; 
-                    }
-                }
                 setCurrentTaskInfo(taskFromStorage);
             } else {
                 setCurrentTaskInfo(null);

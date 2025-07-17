@@ -124,26 +124,30 @@ export default function TasksPage() {
   }, [foundOt, formData.task, suggestedTimes]);
 
   useEffect(() => {
-      if (otSearchQuery.trim() === '') {
+      const query = otSearchQuery.trim().toLowerCase();
+      if (query === '') {
           setFoundOt(null);
           setSearchMessage(null);
           return;
       }
       
-      const results = allOts.filter(ot => 
-          ot.id.toLowerCase().includes(otSearchQuery.toLowerCase())
-      );
+      const exactMatch = allOts.find(ot => ot.id.toLowerCase() === query);
 
-      if (results.length === 1) {
-          setFoundOt(results[0]);
-          setFormData({ id: results[0].id });
+      if (exactMatch) {
+          setFoundOt(exactMatch);
+          setFormData({ id: exactMatch.id });
           setSearchMessage(null);
-      } else if (results.length > 1) {
-          setFoundOt(null);
-          setSearchMessage('Múltiples coincidencias. Sea más específico.');
       } else {
-          setFoundOt(null);
-          setSearchMessage('OT no encontrada.');
+           const results = allOts.filter(ot => 
+              ot.id.toLowerCase().includes(query)
+          );
+          if (results.length > 0) {
+              setFoundOt(null);
+              setSearchMessage(`${results.length} coincidencias. Sea más específico.`);
+          } else {
+              setFoundOt(null);
+              setSearchMessage('OT no encontrada.');
+          }
       }
 
   }, [otSearchQuery, allOts]);
