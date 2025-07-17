@@ -11,6 +11,7 @@ import type { CurrentTaskInfo } from '../tasks/current/page';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { useTabSession } from '@/hooks/use-tab-session';
 
 export interface AuthorizationRequest extends CurrentTaskInfo {
     taskName: string;
@@ -30,7 +31,6 @@ export interface AuthorizationRecord extends AuthorizationRequest {
 const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
-const AUTH_USER_KEY = 'authenticated_user';
 
 const APPROVED_AUTHORIZATIONS_KEY = 'approved_authorizations_data';
 const REJECTED_AUTHORIZATIONS_KEY = 'rejected_authorizations_data';
@@ -39,7 +39,7 @@ const REJECTED_AUTHORIZATIONS_KEY = 'rejected_authorizations_data';
 export default function AuthorizationsPage() {
     const [requests, setRequests] = useState<AuthorizationRequest[]>([]);
     const [history, setHistory] = useState<AuthorizationRecord[]>([]);
-    const [coordinator, setCoordinator] = useState<{id: string, name: string} | null>(null);
+    const { user: coordinator } = useTabSession();
     const { toast } = useToast();
 
     const loadData = () => {
@@ -61,13 +61,6 @@ export default function AuthorizationsPage() {
         }
     };
     
-    useEffect(() => {
-        const storedUser = localStorage.getItem(AUTH_USER_KEY);
-        if (storedUser) {
-            setCoordinator(JSON.parse(storedUser));
-        }
-    }, []);
-
     useEffect(() => {
         loadData();
         const handleStorageChange = (e: StorageEvent) => {
@@ -121,6 +114,8 @@ export default function AuthorizationsPage() {
                 title: "Solicitud Aprobada",
                 description: `La tarea de ${getUserName(requestToApprove.userId)} ha sido suspendida.`,
             });
+            window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
 
         } catch (error) {
             console.error("Error approving request:", error);
@@ -161,6 +156,7 @@ export default function AuthorizationsPage() {
                 description: `El operario ${getUserName(requestToReject.userId)} ha sido notificado para continuar su tarea.`,
                 variant: "destructive"
             });
+            window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
 
        } catch (error) {
            console.error("Error rejecting request:", error);

@@ -14,36 +14,13 @@ import {
 import { LogOut, User as UserIcon } from "lucide-react";
 import Link from "next/link";
 import { SidebarTrigger } from "./ui/sidebar";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-
-
-interface User {
-    id: string;
-    name: string;
-    role: string;
-}
-
-const AUTH_USER_KEY = 'authenticated_user';
+import { useTabSession } from "@/hooks/use-tab-session";
 
 export function UserMenu() {
-    const [user, setUser] = useState<User | null>(null);
-    const router = useRouter();
-
-    useEffect(() => {
-        try {
-            const storedUser = localStorage.getItem(AUTH_USER_KEY);
-            if (storedUser) {
-                setUser(JSON.parse(storedUser));
-            }
-        } catch (error) {
-            console.error("Failed to parse user from localStorage", error);
-        }
-    }, []);
+    const { user, logout } = useTabSession();
 
     const handleLogout = () => {
-        localStorage.removeItem(AUTH_USER_KEY);
-        router.push('/');
+        logout();
     }
     
     const fallback = user ? user.name.substring(0, 2).toUpperCase() : 'U';

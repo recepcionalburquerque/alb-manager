@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import type { AuthorizationRequest } from '@/app/dashboard/authorizations/page';
 import type { OT } from '@/app/dashboard/ots/page';
+import { useTabSession } from '@/hooks/use-tab-session';
 
 const navItems = {
   operario: [
@@ -32,7 +33,6 @@ const navItems = {
   ],
 };
 
-const AUTH_USER_KEY = 'authenticated_user';
 const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
 const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
@@ -59,20 +59,17 @@ interface AssignedTask extends CurrentTaskInfo {
 export function DashboardNav() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
+  const { user } = useTabSession();
   
-  const [currentUser, setCurrentUser] = useState<{id: string, role: UserRole} | null>(null);
   const [assignedTasksCount, setAssignedTasksCount] = useState(0);
   const [pendingAuthsCount, setPendingAuthsCount] = useState(0);
   const [suspendedTasksCount, setSuspendedTasksCount] = useState(0);
   
-  const activeRole = currentUser ? mapUserRoleToNavRole(currentUser.role) : null;
-
+  const activeRole = user ? mapUserRoleToNavRole(user.role) : null;
+  
   const loadData = () => {
     try {
-        const storedUser = localStorage.getItem(AUTH_USER_KEY);
-        const user = storedUser ? JSON.parse(storedUser) : null;
         if(user) {
-          setCurrentUser(user);
           const navRole = mapUserRoleToNavRole(user.role);
 
           if (navRole === 'operario') {
@@ -91,8 +88,6 @@ export function DashboardNav() {
               const suspended = storedSuspended ? JSON.parse(storedSuspended) : [];
               setSuspendedTasksCount(suspended.length);
           }
-        } else {
-          setCurrentUser(null);
         }
     } catch(e) {
         console.error("Could not parse data from local storage", e)
@@ -103,7 +98,7 @@ export function DashboardNav() {
     loadData();
 
     const handleStorageChange = (e: StorageEvent) => {
-        if ([AUTH_USER_KEY, ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
+        if ([ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
             loadData();
         }
     };
@@ -113,7 +108,8 @@ export function DashboardNav() {
     return () => {
         window.removeEventListener('storage', handleStorageChange);
     };
-  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
 
   const items = activeRole ? navItems[activeRole] : [];

@@ -1,0 +1,98 @@
+// src/hooks/use-tab-session.ts
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { initialUsers } from '@/lib/mock-data';
+
+const SESSIONS_KEY = 'ot_manager_sessions';
+const TAB_ID_KEY = 'ot_manager_tab_id';
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: 'Administrador' | 'Operario' | 'Coordinador';
+  password?: string;
+}
+
+const getTabId = (): string => {
+  if (typeof window === 'undefined') return '';
+  let tabId = sessionStorage.getItem(TAB_ID_KEY);
+  if (!tabId) {
+    tabId = crypto.randomUUID();
+    sessionStorage.setItem(TAB_ID_KEY, tabId);
+  }
+  return tabId;
+};
+
+const getSessions = (): Record<string, User> => {
+  if (typeof window === 'undefined') return {};
+  try {
+    const sessions = localStorage.getItem(SESSIONS_KEY);
+    return sessions ? JSON.parse(sessions) : {};
+  } catch {
+    return {};
+  }
+};
+
+const saveSessions = (sessions: Record<string, User>) => {
+    if (typeof window === 'undefined') return;
+    localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+    // Dispatch a storage event so other tabs can react if needed
+    window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }));
+};
+
+
+export function useTabSession() {
+  const [tabId] = useState(getTabId);
+  const [user, setUser] = useState<User | null>(null);
+  const router = useRouter();
+
+  const loadUser = useCallback(() => {
+    const sessions = getSessions();
+    const currentUser = sessions[tabId] || null;
+    setUser(currentUser);
+    return currentUser;
+  }, [tabId]);
+
+  useEffect(() => {
+    loadUser();
+
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === SESSIONS_KEY || !event.key) { // !event.key is for changes in the same tab
+        loadUser();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [loadUser]);
+
+  const login = (email: string, password: string): User | null => {
+    const foundUser = initialUsers.find(
+      (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
+    );
+
+    if (foundUser) {
+      const sessions = getSessions();
+      sessions[tabId] = foundUser;
+      saveSessions(sessions);
+      setUser(foundUser);
+      return foundUser;
+    }
+    return null;
+  };
+
+  const logout = useCallback(() => {
+    const sessions = getSessions();
+    delete sessions[tabId];
+    saveSessions(sessions);
+    setUser(null);
+    router.push('/');
+  }, [tabId, router]);
+
+  return { user, login, logout, loadUser, tabId };
+}

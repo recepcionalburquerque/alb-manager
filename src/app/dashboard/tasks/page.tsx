@@ -20,13 +20,8 @@ import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
+import { useTabSession } from '@/hooks/use-tab-session';
 
-
-interface LoggedInUser {
-    id: string;
-    name: string;
-    role: string;
-}
 
 export interface OTDetails extends OT {
   task: string;
@@ -37,7 +32,6 @@ type Mode = 'selection' | 'manual' | 'qr';
 
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
-const AUTH_USER_KEY = 'authenticated_user';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
 
 export default function TasksPage() {
@@ -49,14 +43,14 @@ export default function TasksPage() {
   const [foundOt, setFoundOt] = useState<OT | null>(null);
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [allOts, setAllOts] = useState<OT[]>([]);
-  const [currentUser, setCurrentUser] = useState<LoggedInUser | null>(null);
   const [hasActiveTask, setHasActiveTask] = useState(false);
 
   const { toast } = useToast();
   const router = useRouter();
+  const { user: currentUser } = useTabSession();
 
 
-  useEffect(() => {
+  const loadData = () => {
     try {
         const storedOts = localStorage.getItem(OT_STORAGE_KEY);
         if (storedOts && storedOts !== '[]') {
@@ -69,27 +63,33 @@ export default function TasksPage() {
         const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
         setCompletedTasks(storedCompleted ? JSON.parse(storedCompleted) : initialCompletedTasks);
     
-        const storedUser = localStorage.getItem(AUTH_USER_KEY);
-        if (storedUser) {
-            const parsedUser = JSON.parse(storedUser);
-            setCurrentUser(parsedUser);
-
+        if (currentUser) {
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            if (allTasksMap[parsedUser.id]) {
+            if (allTasksMap[currentUser.id]) {
                 setHasActiveTask(true);
             } else {
                 setHasActiveTask(false);
             }
-
         } else {
-             toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
+            setHasActiveTask(false);
         }
-
     } catch (error) {
         console.error("Failed to load data from localStorage:", error);
     }
-  }, [toast]);
+  };
+
+  useEffect(() => {
+    loadData();
+
+    const handleStorageChange = () => {
+        loadData();
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+
+  }, [currentUser]);
   
   const userCompletedTasks = useMemo(() => {
       if (!currentUser) return [];
@@ -176,6 +176,7 @@ export default function TasksPage() {
         allTasksMap[currentUser.id] = newTaskInfo;
         localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
         
+        window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
         router.push('/dashboard/tasks/current');
 
       } catch (error) {

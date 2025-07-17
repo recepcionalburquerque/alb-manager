@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import type { AuthorizationRequest } from '../../authorizations/page';
+import { useTabSession } from '@/hooks/use-tab-session';
 
 interface LoggedInUser {
     id: string;
@@ -41,7 +42,6 @@ export interface CompletedTask extends CurrentTaskInfo {
     taskName: string;
 }
 
-const AUTH_USER_KEY = 'authenticated_user';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
@@ -50,9 +50,8 @@ const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
 
 export default function CurrentTaskPage() {
     const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
-    const [currentUser, setCurrentUser] = useState<LoggedInUser | null>(null);
+    const { user: currentUser } = useTabSession();
     const { toast } = useToast();
-    const router = useRouter();
 
     const updateCurrentTaskStatus = (status: TaskStatus) => {
         if (currentTaskInfo && currentUser) {
@@ -63,6 +62,7 @@ export default function CurrentTaskPage() {
                 const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
                 allTasksMap[currentUser.id] = updatedTaskInfo;
                 localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
             } catch (error) {
                 console.error("Failed to update task status in localStorage:", error);
             }
@@ -70,21 +70,14 @@ export default function CurrentTaskPage() {
     };
 
     const loadTask = () => {
+        if (!currentUser) {
+            setCurrentTaskInfo(null);
+            return;
+        }
         try {
-            const storedUser = localStorage.getItem(AUTH_USER_KEY);
-            if (!storedUser) {
-                toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
-                return;
-            }
-            
-            const parsedUser = JSON.parse(storedUser);
-            if (!currentUser) {
-                setCurrentUser(parsedUser);
-            }
-            
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            const taskFromStorage = allTasksMap[parsedUser.id];
+            const taskFromStorage = allTasksMap[currentUser.id];
 
             if (taskFromStorage) {
                 // AUTOCORRECTION MECHANISM
@@ -100,10 +93,11 @@ export default function CurrentTaskPage() {
                             status: 'En Proceso' as TaskStatus,
                             startTime: taskFromStorage.startTime + pauseDuration
                         };
-                        allTasksMap[parsedUser.id] = correctedTask;
+                        allTasksMap[currentUser.id] = correctedTask;
                         localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
                         setCurrentTaskInfo(correctedTask);
                         toast({ title: "Solicitud Procesada", description: "Tu solicitud de suspensión fue rechazada. La tarea se ha reanudado." });
+                        window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
                         return; 
                     }
                 }
@@ -121,7 +115,7 @@ export default function CurrentTaskPage() {
         loadTask();
 
         const handleStorageChange = (e: StorageEvent) => {
-            if (e.key === CURRENT_TASKS_KEY || e.key === PENDING_AUTHORIZATIONS_KEY) {
+            if (e.key === CURRENT_TASKS_KEY || e.key === PENDING_AUTHORIZATIONS_KEY || !e.key) {
                 loadTask();
             }
         };
@@ -132,7 +126,7 @@ export default function CurrentTaskPage() {
             window.removeEventListener('storage', handleStorageChange);
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [currentUser]);
 
 
     const handleFinishTask = (finalTime: number) => {
@@ -158,6 +152,8 @@ export default function CurrentTaskPage() {
                 } else {
                     localStorage.removeItem(CURRENT_TASKS_KEY);
                 }
+                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+                window.dispatchEvent(new StorageEvent('storage', { key: COMPLETED_TASKS_KEY }));
           } catch(e) {
               console.error(e)
           }
@@ -191,6 +187,8 @@ export default function CurrentTaskPage() {
             } else {
                 localStorage.removeItem(CURRENT_TASKS_KEY);
             }
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
         } catch(e) {
             console.error(e)
         }
@@ -241,6 +239,8 @@ export default function CurrentTaskPage() {
                 title: "Solicitud Enviada",
                 description: "Se ha enviado la solicitud de suspensión al coordinador."
             });
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
 
         } catch (e) {
             console.error(e)

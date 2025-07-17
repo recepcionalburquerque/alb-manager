@@ -9,47 +9,33 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
 import { useToast } from '@/hooks/use-toast';
-import { initialUsers } from '@/lib/mock-data'; // Using a shared user source
-
-const AUTH_USER_KEY = 'authenticated_user';
+import { useTabSession } from '@/hooks/use-tab-session';
 
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { login } = useTabSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const user = initialUsers.find(
-      (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
-    );
+    const user = login(email, password);
 
     if (user) {
-      try {
-        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
-
-        switch (user.role) {
-          case 'Administrador':
-            router.push('/dashboard/admin');
-            break;
-          case 'Coordinador':
-            router.push('/dashboard/ots');
-            break;
-          case 'Operario':
-            router.push('/dashboard/tasks');
-            break;
-          default:
-            router.push('/dashboard/tasks');
-        }
-      } catch (error) {
-        console.error("Failed to set user in localStorage", error);
-        toast({
-            title: "Error de Aplicación",
-            description: "No se pudo guardar la sesión de usuario.",
-            variant: "destructive"
-        });
+      switch (user.role) {
+        case 'Administrador':
+          router.push('/dashboard/admin');
+          break;
+        case 'Coordinador':
+          router.push('/dashboard/ots');
+          break;
+        case 'Operario':
+          router.push('/dashboard/tasks');
+          break;
+        default:
+          router.push('/dashboard/tasks');
       }
     } else {
       toast({

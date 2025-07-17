@@ -9,6 +9,7 @@ import { Play } from "lucide-react";
 import type { CurrentTaskInfo } from '../current/page';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
+import { useTabSession } from '@/hooks/use-tab-session';
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
@@ -17,40 +18,39 @@ interface SuspendedTask extends CurrentTaskInfo {
     uniqueId: string;
 }
 
-const AUTH_USER_KEY = 'authenticated_user';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
 
 export default function SuspendedTasksPage() {
     const [suspendedTasks, setSuspendedTasks] = useState<SuspendedTask[]>([]);
-    const [userId, setUserId] = useState<string | null>(null);
+    const { user } = useTabSession();
     const router = useRouter();
     const { toast } = useToast();
 
     useEffect(() => {
-        try {
-            const storedUser = localStorage.getItem(AUTH_USER_KEY);
-            if (storedUser) {
-                const user = JSON.parse(storedUser);
-                setUserId(user.id);
-                
+        const loadData = () => {
+            if (user) {
                 const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
                 const allSuspendedTasks: SuspendedTask[] = storedSuspended ? JSON.parse(storedSuspended) : [];
                 setSuspendedTasks(allSuspendedTasks.filter(t => t.userId === user.id));
             }
-        } catch (error) {
-            console.error("Failed to load suspended tasks from localStorage:", error);
-        }
-    }, []);
+        };
+
+        loadData();
+
+        window.addEventListener('storage', loadData);
+        return () => window.removeEventListener('storage', loadData);
+
+    }, [user]);
 
     const handleResumeTask = (taskToResume: SuspendedTask) => {
-        if (!userId) return;
+        if (!user) return;
 
         try {
             const currentTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const currentTasksMap = currentTasksStr ? JSON.parse(currentTasksStr) : {};
 
-            if (currentTasksMap[userId]) {
+            if (currentTasksMap[user.id]) {
                 toast({
                     title: "Acción no permitida",
                     description: "No puede reanudar una tarea suspendida mientras otra tarea está en curso. Por favor, finalice o suspenda la tarea actual primero.",
@@ -63,7 +63,7 @@ export default function SuspendedTasksPage() {
             const allSuspendedTasks: SuspendedTask[] = JSON.parse(localStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
             const updatedSuspendedTasks = allSuspendedTasks.filter(t => t.uniqueId !== taskToResume.uniqueId);
             localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
-            setSuspendedTasks(updatedSuspendedTasks.filter(t => t.userId === userId));
+            setSuspendedTasks(updatedSuspendedTasks.filter(t => t.userId === user.id));
 
             // Add back to current tasks map, adjusting start time for continuity
             const newTaskInfo = {
@@ -74,13 +74,16 @@ export default function SuspendedTasksPage() {
                 startTime: Date.now() - (taskToResume.elapsedTime * 1000), 
             };
             
-            currentTasksMap[userId] = newTaskInfo;
+            currentTasksMap[user.id] = newTaskInfo;
             localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(currentTasksMap));
 
             toast({
                 title: "Tarea Reanudada",
                 description: `La tarea ${taskToResume.taskName} ha sido reanudada.`,
             });
+            
+            window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
 
             router.push('/dashboard/tasks/current');
 
