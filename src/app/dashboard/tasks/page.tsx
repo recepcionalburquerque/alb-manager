@@ -21,6 +21,7 @@ import { useRouter } from 'next/navigation';
 import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
+import { Textarea } from '@/components/ui/textarea';
 
 
 export interface OTDetails extends OT {
@@ -139,7 +140,7 @@ export default function TasksPage() {
           setSearchMessage(null);
       } else {
            const results = allOts.filter(ot => 
-              ot.id.toLowerCase().includes(query)
+              ot.id.toLowerCase().includes(query) || (ot.cliente && ot.cliente.toLowerCase().includes(query))
           );
           if (results.length > 0) {
               setFoundOt(null);
@@ -293,12 +294,12 @@ export default function TasksPage() {
             <CardContent>
                 <form onSubmit={handleStartTask} className="space-y-6">
                  <div className="space-y-2">
-                    <Label htmlFor="ot-search">Buscar por Número de OT</Label>
+                    <Label htmlFor="ot-search">Buscar por Número de OT o Cliente</Label>
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input 
                             id="ot-search"
-                            placeholder="Escriba el número de OT..."
+                            placeholder="Escriba el número de OT o el nombre del cliente..."
                             value={otSearchQuery}
                             onChange={(e) => setOtSearchQuery(e.target.value)}
                             className="pl-10"
@@ -320,7 +321,7 @@ export default function TasksPage() {
                 
                 {foundOt && (
                     <div className="space-y-4 rounded-lg border bg-muted/50 p-4 animate-in fade-in-50">
-                        <h3 className="font-semibold">Detalles de la OT: {foundOt.id}</h3>
+                        <h3 className="font-semibold">Detalles de la OT: {foundOt.id} - {foundOt.cliente}</h3>
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="grid gap-2">
                                 <Label>Potencia (HP)</Label>
@@ -337,6 +338,14 @@ export default function TasksPage() {
                              <div className="grid gap-2">
                                 <Label>Tipo</Label>
                                 <Input readOnly disabled value={foundOt.type} />
+                            </div>
+                            <div className="grid gap-2 md:col-span-2">
+                                <Label>Falla Aparente</Label>
+                                <Textarea readOnly disabled value={foundOt.fallaAparente || 'N/A'} rows={2} />
+                            </div>
+                             <div className="grid gap-2 md:col-span-2">
+                                <Label>Observaciones</Label>
+                                <Textarea readOnly disabled value={foundOt.observaciones || 'N/A'} rows={2} />
                             </div>
                         </div>
 
