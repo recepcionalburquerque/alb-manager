@@ -18,7 +18,7 @@ const navItems = {
     { href: '/dashboard/tasks', label: 'Nueva Tarea', icon: PlusCircle },
     { href: '/dashboard/tasks/current', label: 'Tarea en Curso', icon: ClipboardCheck },
     { href: '/dashboard/tasks/suspended', label: 'Tareas Suspendidas', icon: PauseCircle },
-    { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', id: 'assigned' },
+    { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', icon: CheckCircle, id: 'assigned' },
   ],
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
