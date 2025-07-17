@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Check, X, History, User, Bug } from 'lucide-react';
-import { initialUsers } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '../tasks/current/page';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -74,7 +74,7 @@ export default function AuthorizationsPage() {
     }, []);
 
     const getUserName = (userId: string) => {
-        return initialUsers.find(u => u.id === userId)?.name || 'Desconocido';
+        return userDatabase.users.find(u => u.id === userId)?.name || 'Desconocido';
     };
 
     const handleApprove = (requestToApprove: AuthorizationRequest) => {
@@ -169,7 +169,7 @@ export default function AuthorizationsPage() {
     };
 
     const handleUndoRejection = () => {
-        const coronelUser = initialUsers.find(u => u.name === 'CORONEL DANIEL');
+        const coronelUser = userDatabase.users.find(u => u.name === 'CORONEL DANIEL');
         if (!coronelUser) {
             toast({ title: "Error", description: "No se encontró al usuario 'CORONEL DANIEL'.", variant: "destructive"});
             return;

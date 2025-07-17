@@ -16,7 +16,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { initialUsers } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
+import { SESSIONS_KEY } from '@/hooks/use-tab-session';
 
 
 interface User {
@@ -29,7 +30,7 @@ interface User {
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 export default function UsersPage() {
-    const [users, setUsers] = useState<User[]>(initialUsers);
+    const [users, setUsers] = useState<User[]>(userDatabase.users);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editUser, setEditUser] = useState<User | null>(null);
@@ -64,7 +65,8 @@ export default function UsersPage() {
             role,
         };
 
-        setUsers(prev => [...prev, newUser]);
+        userDatabase.users.push(newUser);
+        setUsers([...userDatabase.users]);
         toast({
             title: "Usuario Invitado",
             description: `Se ha enviado una invitación a ${email}.`,
@@ -79,7 +81,28 @@ export default function UsersPage() {
         const formData = new FormData(event.currentTarget);
         const role = formData.get('role') as User['role'];
 
-        setUsers(prev => prev.map(u => u.id === editUser.id ? { ...u, role } : u));
+        const userIndex = userDatabase.users.findIndex(u => u.id === editUser.id);
+        if (userIndex > -1) {
+            userDatabase.users[userIndex].role = role;
+        }
+        setUsers([...userDatabase.users]);
+
+        // Update active sessions in localStorage
+        try {
+            const sessionsRaw = localStorage.getItem(SESSIONS_KEY);
+            if (sessionsRaw) {
+                const sessions = JSON.parse(sessionsRaw);
+                Object.keys(sessions).forEach(tabId => {
+                    if (sessions[tabId].id === editUser.id) {
+                        sessions[tabId].role = role;
+                    }
+                });
+                localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+                window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }));
+            }
+        } catch (e) {
+            console.error("Failed to update sessions in localStorage", e);
+        }
         
         toast({
             title: "Usuario Actualizado",
@@ -90,7 +113,8 @@ export default function UsersPage() {
     
     const handleDeleteUser = (userId: string) => {
         const userToDelete = users.find(u => u.id === userId);
-        setUsers(prev => prev.filter(u => u.id !== userId));
+        userDatabase.users = userDatabase.users.filter(u => u.id !== userId);
+        setUsers(userDatabase.users);
         toast({
             title: "Usuario Eliminado",
             description: `El usuario ${userToDelete?.name} ha sido eliminado.`,

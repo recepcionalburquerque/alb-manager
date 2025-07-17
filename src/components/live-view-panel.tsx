@@ -12,12 +12,12 @@ import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
-import { initialUsers } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
 import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
-const users = initialUsers;
+const users = userDatabase.users;
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';

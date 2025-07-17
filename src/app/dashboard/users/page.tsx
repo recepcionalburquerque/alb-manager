@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { initialUsers as mockUsers } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
 
 
 interface User {
@@ -28,7 +28,7 @@ interface User {
 }
 
 export default function UsersPage() {
-    const [users, setUsers] = useState<User[]>(mockUsers);
+    const [users, setUsers] = useState<User[]>(userDatabase.users);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editUser, setEditUser] = useState<User | null>(null);
     const { toast } = useToast();
@@ -151,7 +151,7 @@ export default function UsersPage() {
                             {users.map((user) => (
                                 <TableRow key={user.id}>
                                     <TableCell>
-                                        <Link href={user.role === 'Operario' ? `/dashboard/admin/users/${user.id}` : '#'} className={`flex items-center gap-3 ${user.role === 'Operario' ? 'hover:underline' : 'cursor-default'}`}>
+                                        <Link href={`/dashboard/admin/users/${user.id}`} className='flex items-center gap-3 hover:underline'>
                                             <Avatar>
                                                  <AvatarImage src={`https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
                                                  <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>

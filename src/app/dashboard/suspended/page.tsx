@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { User, Shuffle } from "lucide-react";
 import type { CurrentTaskInfo } from '../tasks/current/page';
-import { initialUsers } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -23,7 +23,7 @@ interface SuspendedTask extends CurrentTaskInfo {
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
 
-const allUsers = initialUsers;
+const allUsers = userDatabase.users;
 const operators = allUsers.filter(u => u.role === 'Operario');
 
 export default function CoordinatorSuspendedTasksPage() {

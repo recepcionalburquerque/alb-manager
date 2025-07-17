@@ -14,13 +14,13 @@ import { availableTasks, hpOptions, suggestedTimes } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT } from '../ots/page';
-import { initialOts, initialUsers, initialCompletedTasks } from '@/lib/mock-data';
+import { initialOts, userDatabase, initialCompletedTasks } from '@/lib/mock-data';
 import type { CompletedTask, CurrentTaskInfo } from '../tasks/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
 
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
-const users = initialUsers;
+const users = userDatabase.users;
 
 // --- END: MOCK DATA ---
 

@@ -1,4 +1,3 @@
-
 // This file contains shared mock data for the application.
 
 import type { OT } from '@/app/dashboard/ots/page';
@@ -18,7 +17,7 @@ const operatorNames = [
     'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
 ];
 
-export const initialUsers: User[] = [
+const initialUsers: User[] = [
     { id: 'admin01', name: 'Admin Principal', email: 'admin@alburquerque.com', role: 'Administrador', password: '123456' },
     { id: 'coord01', name: 'Coordinador Taller', email: 'coordinador@taller.com', role: 'Coordinador', password: '123456' },
     ...operatorNames.map((name, i) => ({
@@ -30,6 +29,11 @@ export const initialUsers: User[] = [
     })),
 ];
 
+// We wrap the users array in an object to simulate a mutable "database"
+// that can be updated from different parts of the application.
+export const userDatabase = {
+  users: initialUsers,
+};
 
 // Sample OTs that can be used across different pages (Coordinator's view, Operator's search)
 export const initialOts: OT[] = [

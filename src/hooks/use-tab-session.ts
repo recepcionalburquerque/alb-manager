@@ -3,9 +3,9 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { initialUsers } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
 
-const SESSIONS_KEY = 'ot_manager_sessions';
+export const SESSIONS_KEY = 'ot_manager_sessions';
 const TAB_ID_KEY = 'ot_manager_tab_id';
 
 interface User {
@@ -64,7 +64,7 @@ export function useTabSession() {
     loadUser();
 
     const handleStorageChange = (event: StorageEvent) => {
-      if (event.key === SESSIONS_KEY) {
+      if (event.key === SESSIONS_KEY || event.key === null) { // key is null for localStorage.clear()
         loadUser();
       }
     };
@@ -77,7 +77,7 @@ export function useTabSession() {
   }, [tabId, loadUser]);
 
   const login = (email: string, password: string): User | null => {
-    const foundUser = initialUsers.find(
+    const foundUser = userDatabase.users.find(
       (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
     );
 

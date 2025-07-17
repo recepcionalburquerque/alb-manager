@@ -15,19 +15,10 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { formatHoursAndMinutes } from '@/lib/utils';
+import { userDatabase } from '@/lib/mock-data';
 
 // --- MOCK DATA (re-using some logic from admin page for consistency) ---
-const operatorNames = [
-    'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
-    'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
-    'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
-];
-
-const users = operatorNames.map((name, i) => ({
-    id: `user${String(i + 1).padStart(2, '0')}`,
-    name: name,
-    role: 'Operario',
-}));
+const users = userDatabase.users.filter(u => u.role === 'Operario');
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 

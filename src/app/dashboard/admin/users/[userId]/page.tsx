@@ -14,21 +14,20 @@ import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, hpOptions } from '@/lib/constants';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { initialUsers } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
-import { useTabSession } from '@/hooks/use-tab-session';
+import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
 
 
 // --- START: MOCK DATA (Should be consistent with admin page) ---
 // In a real app, you would fetch this data based on userId
-const allUsers = initialUsers;
 const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 
 const generateUserTasks = () => {
     let allTasks: any[] = [];
-    allUsers.filter(u => u.role === 'Operario').forEach(user => { 
+    userDatabase.users.filter(u => u.role === 'Operario').forEach(user => { 
         for (let i = 0; i < 20; i++) {
             const task = availableTasks[Math.floor(Math.random() * availableTasks.length)];
             const otNumber = ots[Math.floor(Math.random() * ots.length)];
@@ -86,14 +85,14 @@ export default function UserProfilePage() {
     const { user: loggedInUser } = useTabSession();
     
     // In a real app, user state would be managed more globally (e.g., context, Zustand)
-    const [user, setUser] = useState(() => allUsers.find(u => u.id === userId));
+    const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
     const [avatar, setAvatar] = useState<string | null>(null);
 
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     
     useEffect(() => {
-        const foundUser = allUsers.find(u => u.id === userId);
+        const foundUser = userDatabase.users.find(u => u.id === userId);
         setUser(foundUser);
         try {
             const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
@@ -112,9 +111,16 @@ export default function UserProfilePage() {
     }
     
      const handleUpdateUser = () => {
-        // In a real app, this would be an API call.
-        // For this mock, we'll just show toasts.
+        if (!user) return;
         let updated = false;
+
+        const userIndex = userDatabase.users.findIndex(u => u.id === userId);
+        if (userIndex === -1) {
+            toast({ title: "Error", description: "No se pudo encontrar el usuario para actualizar.", variant: "destructive" });
+            return;
+        }
+
+        const updatedUser = { ...userDatabase.users[userIndex] };
 
         if (newPassword || confirmPassword) {
             if (!newPassword || !confirmPassword) {
@@ -125,15 +131,35 @@ export default function UserProfilePage() {
                 toast({ title: "Error", description: "Las contraseñas no coinciden.", variant: "destructive" });
                 return;
             }
-            console.log("Updating password for", userId, "to", newPassword);
+            updatedUser.password = newPassword;
+            updated = true;
+        }
+
+        if (user.name !== updatedUser.name) {
+            updatedUser.name = user.name;
             updated = true;
         }
         
-        // This part is illustrative. In a real app, state would update from the API response.
-        console.log("Updating user data for", userId, user);
-        updated = true;
-
         if (updated) {
+            userDatabase.users[userIndex] = updatedUser;
+
+            // Update active sessions if data changed
+            try {
+                const sessionsRaw = localStorage.getItem(SESSIONS_KEY);
+                if (sessionsRaw) {
+                    const sessions = JSON.parse(sessionsRaw);
+                    Object.keys(sessions).forEach(tabId => {
+                        if (sessions[tabId].id === userId) {
+                            sessions[tabId].name = updatedUser.name;
+                            sessions[tabId].password = updatedUser.password;
+                        }
+                    });
+                    localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+                    window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }));
+                }
+            } catch (e) { console.error(e); }
+
+
             toast({
                 title: "Perfil Actualizado",
                 description: `Los datos de ${user.name} han sido actualizados con éxito.`
@@ -156,6 +182,7 @@ export default function UserProfilePage() {
                 const avatars = storedAvatars ? JSON.parse(storedAvatars) : {};
                 avatars[userId] = dataUrl;
                 localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(avatars));
+                window.dispatchEvent(new StorageEvent('storage', { key: AVATAR_STORAGE_KEY }));
                 toast({ title: 'Avatar actualizado', description: 'La foto de perfil ha sido cambiada.' });
             } catch (err) {
                 console.error("Failed to save avatar", err);
