@@ -32,6 +32,7 @@ export interface CurrentTaskInfo {
   startTime: number; // Timestamp of when the task started
   status: TaskStatus;
   elapsedTime?: number;
+  uniqueId?: string; // Add uniqueId to track authorization requests
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -74,21 +75,46 @@ export default function CurrentTaskPage() {
         const loadTask = () => {
             try {
                 const storedUser = localStorage.getItem(AUTH_USER_KEY);
-                if (storedUser) {
-                    const parsedUser = JSON.parse(storedUser);
-                    setCurrentUser(parsedUser);
-                    
-                    const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-                    const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-                    if (allTasksMap[parsedUser.id]) {
-                        setCurrentTaskInfo(allTasksMap[parsedUser.id]);
-                    } else {
-                        setCurrentTaskInfo(null);
-                    }
-
-                } else {
-                     toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
+                if (!storedUser) {
+                    toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
+                    return;
                 }
+                
+                const parsedUser = JSON.parse(storedUser);
+                setCurrentUser(parsedUser);
+                
+                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+                const taskFromStorage = allTasksMap[parsedUser.id];
+
+                if (taskFromStorage) {
+                     // AUTOCORRECTION MECHANISM
+                    if (taskFromStorage.status === 'Esperando Autorización') {
+                        const pendingAuthsStr = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
+                        const pendingAuths: AuthorizationRequest[] = pendingAuthsStr ? JSON.parse(pendingAuthsStr) : [];
+                        const requestStillPending = pendingAuths.some(req => req.uniqueId === taskFromStorage.uniqueId);
+
+                        if (!requestStillPending) {
+                            // The request is no longer pending, but the task is still waiting.
+                            // This means it was likely rejected but the state didn't update. Force it.
+                            const pauseDuration = Date.now() - (taskFromStorage.requestTime || Date.now());
+                            const correctedTask = {
+                                ...taskFromStorage,
+                                status: 'En Proceso' as TaskStatus,
+                                startTime: taskFromStorage.startTime + pauseDuration
+                            };
+                            allTasksMap[parsedUser.id] = correctedTask;
+                            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                            setCurrentTaskInfo(correctedTask);
+                            toast({ title: "Solicitud Procesada", description: "Tu solicitud de suspensión fue rechazada. La tarea se ha reanudado." });
+                            return; 
+                        }
+                    }
+                    setCurrentTaskInfo(taskFromStorage);
+                } else {
+                    setCurrentTaskInfo(null);
+                }
+
             } catch (error) {
                 console.error("Failed to load data from localStorage:", error);
             }
@@ -172,18 +198,33 @@ export default function CurrentTaskPage() {
      const handleRequestSuspension = (reason: string, elapsedTime: number) => {
         if (!currentTaskInfo || !currentUser) return;
 
+        const uniqueId = `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`;
+        const requestTime = Date.now();
+
         const authRequest: AuthorizationRequest = {
             ...currentTaskInfo,
             status: 'Esperando Autorización',
             elapsedTime: elapsedTime,
             taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
-            uniqueId: `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`,
-            requestTime: Date.now()
+            uniqueId: uniqueId,
+            requestTime: requestTime
         };
 
         try {
-            // Update the current task to "waiting" state
-            updateCurrentTaskStatus('Esperando Autorización');
+            // Update the current task to "waiting" state, including uniqueId and requestTime
+            const updatedTaskInfo = { 
+                ...currentTaskInfo, 
+                status: 'Esperando Autorización' as TaskStatus, 
+                uniqueId: uniqueId,
+                requestTime: requestTime 
+            };
+            
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+            allTasksMap[currentUser.id] = updatedTaskInfo;
+            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            setCurrentTaskInfo(updatedTaskInfo); // Update local state immediately
+
             
             // Add to pending authorizations list for coordinator
             const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
