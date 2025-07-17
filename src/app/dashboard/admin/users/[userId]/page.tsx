@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { initialUsers } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
+import { useTabSession } from '@/hooks/use-tab-session';
 
 
 // --- START: MOCK DATA (Should be consistent with admin page) ---
@@ -82,6 +83,7 @@ export default function UserProfilePage() {
     const userId = params.userId as string;
     const { toast } = useToast();
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const { user: loggedInUser } = useTabSession();
     
     // In a real app, user state would be managed more globally (e.g., context, Zustand)
     const [user, setUser] = useState(() => allUsers.find(u => u.id === userId));
@@ -174,6 +176,9 @@ export default function UserProfilePage() {
     const avgPerformance = Object.keys(performanceCounts).length > 0
         ? Object.keys(performanceCounts).reduce((a, b) => performanceCounts[a] > performanceCounts[b] ? a : b, 'Normal')
         : 'Normal';
+        
+    const isViewingOwnProfile = loggedInUser?.id === user.id;
+    const canEditName = loggedInUser?.role === 'Administrador' || (isViewingOwnProfile && loggedInUser?.role !== 'Coordinador');
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -295,6 +300,7 @@ export default function UserProfilePage() {
                                     type="text"
                                     value={user.name}
                                     onChange={(e) => setUser(prev => prev ? {...prev, name: e.target.value} : null)}
+                                    disabled={!canEditName}
                                 />
                             </div>
                              <div className="grid gap-2">
