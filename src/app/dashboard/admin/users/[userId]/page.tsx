@@ -80,12 +80,8 @@ export default function UserProfilePage() {
     const userId = params.userId as string;
     const { toast } = useToast();
     
-    const fileInputRef = useRef<HTMLInputElement>(null);
-
     const user = allUsers.find(u => u.id === userId);
     
-    const [userName, setUserName] = useState(user?.name || '');
-    const [userImage, setUserImage] = useState<string | null>(`https://i.pravatar.cc/150?u=${userId}`);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -94,26 +90,6 @@ export default function UserProfilePage() {
 
     if (!user) { // Simplified check as only operators have profile pages
         notFound();
-    }
-    
-    const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        if (event.target.files && event.target.files[0]) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                setUserImage(e.target?.result as string);
-            };
-            reader.readAsDataURL(event.target.files[0]);
-        }
-    };
-    
-    const handleSaveChanges = () => {
-        // Here you would typically save the data to a backend.
-        // For this mock, we can just log it and show a toast.
-        console.log("Saving changes:", { id: userId, name: userName, image: userImage });
-        toast({
-            title: "Cambios Guardados",
-            description: `El perfil de ${userName} ha sido actualizado.`
-        });
     }
     
      const handleUpdatePassword = () => {
@@ -169,33 +145,12 @@ export default function UserProfilePage() {
                         <CardHeader className="flex flex-row items-start gap-6 space-y-0">
                              <div className="relative">
                                 <Avatar className="h-20 w-20">
-                                    <AvatarImage src={userImage || `https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
-                                    <AvatarFallback>{(userName || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
+                                    <AvatarImage src={`https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
+                                    <AvatarFallback>{(user.name || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
                                 </Avatar>
-                                <input 
-                                    type="file" 
-                                    ref={fileInputRef}
-                                    onChange={handleImageChange}
-                                    className="hidden"
-                                    accept="image/*"
-                                />
-                                <Button 
-                                    size="sm" 
-                                    variant="outline" 
-                                    className="absolute -bottom-2 -right-8"
-                                    onClick={() => fileInputRef.current?.click()}
-                                >
-                                    <Upload className="h-4 w-4"/>
-                                </Button>
                              </div>
                              <div className="w-full">
-                                <Label htmlFor="user-name">Nombre Completo</Label>
-                                <Input 
-                                    id="user-name"
-                                    value={userName}
-                                    onChange={(e) => setUserName(e.target.value)}
-                                    className="text-2xl font-bold h-auto p-0 border-0 shadow-none focus-visible:ring-0"
-                                />
+                                <h2 className="text-2xl font-bold">{user.name}</h2>
                                 <CardDescription>{user.role}</CardDescription>
                             </div>
                         </CardHeader>
@@ -258,15 +213,6 @@ export default function UserProfilePage() {
                 </div>
 
                 <div className="lg:col-span-1 space-y-4">
-                    <Card>
-                        <CardHeader>
-                             <CardTitle className="flex items-center gap-2"><User/> Perfil</CardTitle>
-                            <CardDescription>Gestionar los datos del operario.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <Button className="w-full" onClick={handleSaveChanges}>Guardar Cambios</Button>
-                        </CardContent>
-                    </Card>
                     <Card>
                         <CardHeader>
                              <CardTitle className="flex items-center gap-2"><KeyRound/> Seguridad</CardTitle>
