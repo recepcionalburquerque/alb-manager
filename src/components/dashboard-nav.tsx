@@ -6,15 +6,16 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, ClipboardList, PlusCircle } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar } from './ui/sidebar';
+import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge } from './ui/sidebar';
 import { useEffect, useState } from 'react';
+import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 
 const navItems = {
   operario: [
     { href: '/dashboard/tasks', label: 'Nueva Tarea', icon: PlusCircle },
     { href: '/dashboard/tasks/current', label: 'Tarea en Curso', icon: ClipboardCheck },
     { href: '/dashboard/tasks/suspended', label: 'Tareas Suspendidas', icon: PauseCircle },
-    { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', icon: ClipboardList },
+    { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', icon: ClipboardList, id: 'assigned' },
   ],
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
@@ -29,6 +30,8 @@ const navItems = {
 };
 
 const AUTH_USER_KEY = 'authenticated_user';
+const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
+
 type UserRole = 'Administrador' | 'Operario' | 'Coordinador';
 type NavRole = keyof typeof navItems;
 
@@ -42,26 +45,48 @@ const mapUserRoleToNavRole = (userRole: UserRole): NavRole => {
     }
 }
 
+interface AssignedTask extends CurrentTaskInfo {
+  elapsedTime?: number; // Optional elapsed time in seconds from suspension
+}
+
+
 export function DashboardNav() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const [activeRole, setActiveRole] = useState<NavRole>('operario');
+  const [assignedTasksCount, setAssignedTasksCount] = useState(0);
   
   useEffect(() => {
+    let intervalId: NodeJS.Timeout;
     try {
         const storedUser = localStorage.getItem(AUTH_USER_KEY);
         if (storedUser) {
             const user = JSON.parse(storedUser);
             if (user && user.role) {
                 setActiveRole(mapUserRoleToNavRole(user.role));
+
+                 if (user.role === 'Operario') {
+                    const checkAssignedTasks = () => {
+                        const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
+                        const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
+                        const userTasks = allAssigned.filter(t => t.userId === user.id);
+                        setAssignedTasksCount(userTasks.length);
+                    };
+                    checkAssignedTasks();
+                    intervalId = setInterval(checkAssignedTasks, 2000); 
+                }
             }
         }
     } catch(e) {
         console.error("Could not parse user from local storage", e)
-        // If parsing fails, default to 'operario' role to avoid crashes.
         setActiveRole('operario');
     }
-  }, [pathname]);
+     return () => {
+        if (intervalId) {
+            clearInterval(intervalId);
+        }
+    };
+  }, []);
 
 
   const items = navItems[activeRole] || navItems.operario;
@@ -93,6 +118,9 @@ export function DashboardNav() {
               >
                 <item.icon className="h-5 w-5 mr-3" />
                 <span>{item.label}</span>
+                 {item.id === 'assigned' && assignedTasksCount > 0 && (
+                    <SidebarMenuBadge>{assignedTasksCount}</SidebarMenuBadge>
+                )}
               </SidebarMenuButton>
             </Link>
           </SidebarMenuItem>
