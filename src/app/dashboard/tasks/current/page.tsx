@@ -52,6 +52,7 @@ export default function CurrentTaskPage() {
     const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
     const { user: currentUser } = useTabSession();
     const { toast } = useToast();
+    const router = useRouter();
 
     const loadTask = useCallback(() => {
         if (!currentUser) {
@@ -195,25 +196,26 @@ export default function CurrentTaskPage() {
             requestTime: requestTime,
             suspensionReason: reason,
         };
+        
+        const updatedTaskForUI: CurrentTaskInfo = {
+            ...currentTaskInfo,
+            status: 'Esperando Autorización',
+            uniqueId: uniqueId,
+            requestTime: requestTime,
+        };
 
         try {
-            const updatedTaskInfo = { 
-                ...currentTaskInfo, 
-                status: 'Esperando Autorización' as TaskStatus, 
-                uniqueId: uniqueId,
-                requestTime: requestTime 
-            };
-            
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            allTasksMap[currentUser.id] = updatedTaskInfo;
+            allTasksMap[currentUser.id] = updatedTaskForUI;
             localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
             
             const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
             const auths = storedAuths ? JSON.parse(storedAuths) : [];
             localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...auths, authRequest]));
             
-            setCurrentTaskInfo(updatedTaskInfo); 
+            // This is the key change: update the local state immediately
+            setCurrentTaskInfo(updatedTaskForUI); 
 
             toast({
                 title: "Solicitud Enviada",
@@ -245,9 +247,14 @@ export default function CurrentTaskPage() {
                 <p className="text-muted-foreground mb-4">
                     Cuando inicies una tarea, aparecerá aquí para que puedas seguir su progreso.
                 </p>
-                <Button asChild>
-                    <Link href="/dashboard/tasks">Iniciar una Nueva Tarea</Link>
-                </Button>
+                 <div className="flex gap-4">
+                    <Button asChild>
+                        <Link href="/dashboard/tasks">Iniciar una Nueva Tarea</Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                        <Link href="/dashboard/tasks/assigned">Ver Tareas Asignadas</Link>
+                    </Button>
+                </div>
             </div>
         )
     }
