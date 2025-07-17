@@ -19,6 +19,7 @@ const navItems = {
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
+    { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle },
   ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
@@ -34,8 +35,7 @@ type NavRole = keyof typeof navItems;
 
 const getRoleFromPath = (path: string): NavRole => {
   if (path.startsWith('/dashboard/admin')) return 'admin';
-  if (path.startsWith('/dashboard/ots')) return 'coordinador';
-  if (path.startsWith('/dashboard/overview')) return 'coordinador';
+  if (path.startsWith('/dashboard/ots') || path.startsWith('/dashboard/overview') || path.startsWith('/dashboard/suspended')) return 'coordinador';
   return 'operario';
 }
 
