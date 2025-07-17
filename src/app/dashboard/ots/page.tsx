@@ -81,7 +81,11 @@ export default function OTsPage() {
 
   useEffect(() => {
     try {
-        localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+        // Prevent writing the initial empty array on first load,
+        // which could overwrite existing data.
+        if (ots.length > 0) {
+            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+        }
     } catch (error) {
         console.error("Failed to save to localStorage:", error);
     }
@@ -153,7 +157,7 @@ export default function OTsPage() {
         description: `La orden de trabajo ${otToDelete?.id} ha sido eliminada.`,
         variant: "destructive"
     });
-  }
+  };
 
   const handleGenerateQr = (ot: OT) => {
     setSelectedOt(ot);
@@ -172,18 +176,15 @@ export default function OTsPage() {
         const isLive = liveTasks.some(task => task.details.id === ot.id);
         const tasksForOt = completedTasks.filter(task => task.details.id === ot.id);
         
-        let status: OT['status'] = ot.status;
+        let status: OT['status'] = 'Ingresado';
 
         if (isLive || tasksForOt.length > 0) {
             status = 'En Proceso';
         }
 
+        // Only mark as Finalizado if all assigned tasks are completed and none are live
         if (ot.tasks && ot.tasks.length > 0 && tasksForOt.length === ot.tasks.length && !isLive) {
             status = 'Finalizado';
-        }
-        
-        if (!isLive && tasksForOt.length === 0) {
-            status = 'Ingresado';
         }
 
         return { ...ot, status };
@@ -308,7 +309,7 @@ export default function OTsPage() {
                                     <AlertDialogCancel>Cancelar</AlertDialogCancel>
                                     <AlertDialogAction onClick={() => handleDeleteOt(ot.id)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
                                 </AlertDialogFooter>
-                            </AlertDialogContent>
+                          </AlertDialogContent>
                       </AlertDialog>
                     </TableCell>
                   </TableRow>
@@ -316,7 +317,7 @@ export default function OTsPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={7} className="h-24 text-center">
-                    No hay órdenes de trabajo cargadas.
+                    No se encontraron órdenes de trabajo.
                   </TableCell>
                 </TableRow>
               )}
@@ -324,35 +325,32 @@ export default function OTsPage() {
           </Table>
         </CardContent>
       </Card>
-      
-        {/* Edit OT Dialog */}
-        <Dialog open={editDialogOpen} onOpenChange={(open) => { if (!open) setEditingOt(null); setEditDialogOpen(open); }}>
-            <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                <DialogTitle className="font-headline">Editar Orden de Trabajo: {editingOt?.id}</DialogTitle>
+
+      <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Código QR para la OT: {selectedOt?.id}</DialogTitle>
                 <DialogDescription>
-                    Modifique los detalles de la orden de trabajo seleccionada.
+                    Escanee este código con la cámara desde el perfil de operario para iniciar una tarea rápidamente.
                 </DialogDescription>
-                </DialogHeader>
-                <OtForm onSubmit={updateOt} initialData={editingOt} />
-            </DialogContent>
-        </Dialog>
-
-
-        {/* QR Code Dialog */}
-        <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>Código QR para {selectedOt?.id}</DialogTitle>
-                    <DialogDescription>
-                        Este código puede ser escaneado por los operarios para iniciar una tarea rápidamente.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="flex items-center justify-center p-4">
-                    {selectedOt && <QRCode value={selectedOt.id} size={256} />}
-                </div>
-            </DialogContent>
-        </Dialog>
+            </DialogHeader>
+            <div className="flex items-center justify-center p-4">
+                {selectedOt && <QRCode value={selectedOt.id} size={256} />}
+            </div>
+          </DialogContent>
+      </Dialog>
+      
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Editar Orden de Trabajo: {editingOt?.id}</DialogTitle>
+            <DialogDescription>
+              Modifique los detalles de la orden de trabajo.
+            </DialogDescription>
+          </DialogHeader>
+          <OtForm onSubmit={updateOt} initialData={editingOt}/>
+        </DialogContent>
+      </Dialog>
 
     </div>
   );
