@@ -151,7 +151,12 @@ export default function TasksPage() {
 
   const handleStartTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (foundOt && formData.task && currentUser) {
+    if (!currentUser || currentUser.role !== 'Operario') {
+      toast({ title: "Acción no permitida", description: "Solo los operarios pueden iniciar tareas.", variant: 'destructive' });
+      return;
+    }
+    
+    if (foundOt && formData.task) {
       const details: OTDetails = {
         ...foundOt,
         task: formData.task
