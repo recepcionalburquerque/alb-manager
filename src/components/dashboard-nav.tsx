@@ -4,14 +4,15 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, ClipboardList } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, ClipboardList, PlusCircle } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
 import { useEffect, useState } from 'react';
 
 const navItems = {
   operario: [
-    { href: '/dashboard/tasks', label: 'Tarea en Curso', icon: ClipboardCheck },
+    { href: '/dashboard/tasks', label: 'Nueva Tarea', icon: PlusCircle },
+    { href: '/dashboard/tasks/current', label: 'Tarea en Curso', icon: ClipboardCheck },
     { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', icon: ClipboardList },
     { href: '/dashboard/tasks/suspended', label: 'Tareas Suspendidas', icon: PauseCircle },
   ],

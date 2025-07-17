@@ -3,7 +3,6 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { TaskTracker } from "@/components/task-tracker";
 import { Label } from "@/components/ui/label";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,7 +17,9 @@ import { availableTasks, suggestedTimes as suggestedTimesData } from '@/lib/cons
 import { initialOts, initialCompletedTasks } from '@/lib/mock-data';
 import type { OT } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
-import type { TaskStatus } from '@/components/task-tracker';
+import { useRouter } from 'next/navigation';
+import { CurrentTaskInfo, CompletedTask } from './current/page';
+
 
 interface LoggedInUser {
     id: string;
@@ -30,19 +31,6 @@ export interface OTDetails extends OT {
   task: string;
 }
 
-export interface CurrentTaskInfo {
-  details: OTDetails;
-  suggestedTime: number | null; // in hours
-  userId: string;
-  startTime: number; // Timestamp of when the task started
-  status: TaskStatus;
-}
-
-export interface CompletedTask extends CurrentTaskInfo {
-    actualTime: number; // in seconds
-    date: string;
-    userId: string;
-}
 
 type Mode = 'selection' | 'manual' | 'qr';
 
@@ -53,7 +41,6 @@ const CURRENT_TASK_KEY = 'current_tasks_map';
 
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
-  const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
   const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
   const [formData, setFormData] = useState<Partial<OTDetails & {suggestedTime: number | null}>>({});
   
@@ -64,13 +51,8 @@ export default function TasksPage() {
   const [currentUser, setCurrentUser] = useState<LoggedInUser | null>(null);
 
   const { toast } = useToast();
+  const router = useRouter();
 
-  const updateCurrentTaskStatus = (status: TaskStatus) => {
-    if (currentTaskInfo && currentUser) {
-      const updatedTaskInfo = { ...currentTaskInfo, status };
-      setCurrentTaskInfo(updatedTaskInfo);
-    }
-  };
 
   useEffect(() => {
     try {
@@ -84,13 +66,6 @@ export default function TasksPage() {
         if (storedUser) {
             const parsedUser = JSON.parse(storedUser);
             setCurrentUser(parsedUser);
-            
-            const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            if (allTasksMap[parsedUser.id]) {
-                setCurrentTaskInfo(allTasksMap[parsedUser.id]);
-            }
-
         } else {
              toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
         }
@@ -99,38 +74,6 @@ export default function TasksPage() {
         console.error("Failed to load data from localStorage:", error);
     }
   }, [toast]);
-  
-   // Save completed tasks to localStorage whenever they change
-  useEffect(() => {
-    try {
-        localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify(completedTasks));
-    } catch (error) {
-        console.error("Failed to save completed tasks to localStorage:", error);
-    }
-  }, [completedTasks]);
-
-  // Save or clear the current task in localStorage map
-  useEffect(() => {
-    if (!currentUser) return;
-    try {
-        const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
-        const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-
-        if (currentTaskInfo) {
-            allTasksMap[currentUser.id] = currentTaskInfo;
-        } else {
-            delete allTasksMap[currentUser.id];
-        }
-
-        if (Object.keys(allTasksMap).length > 0) {
-            localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
-        } else {
-            localStorage.removeItem(CURRENT_TASK_KEY);
-        }
-    } catch (error) {
-        console.error("Failed to update current task in localStorage:", error);
-    }
-  }, [currentTaskInfo, currentUser]);
   
   const userCompletedTasks = useMemo(() => {
       if (!currentUser) return [];
@@ -200,15 +143,28 @@ export default function TasksPage() {
         ...foundOt,
         task: formData.task
       };
-
-      setCurrentTaskInfo({ 
+      
+      const newTaskInfo: CurrentTaskInfo = { 
         details: details,
         suggestedTime: formData.suggestedTime || null,
         userId: currentUser.id,
         startTime: Date.now(),
         status: 'En Proceso'
-      });
-      resetManualEntry();
+      };
+      
+      try {
+        const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+        const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+        allTasksMap[currentUser.id] = newTaskInfo;
+        localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+        
+        router.push('/dashboard/tasks/current');
+
+      } catch (error) {
+        console.error("Failed to save current task to localStorage:", error);
+        toast({ title: "Error", description: "No se pudo guardar la tarea actual.", variant: 'destructive' });
+      }
+
     } else {
       toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
     }
@@ -216,19 +172,6 @@ export default function TasksPage() {
 
   const handleFormChange = (field: keyof OTDetails, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  const handleFinishTask = (finalTime: number) => {
-    if (currentTaskInfo && currentUser) {
-      const newCompletedTask: CompletedTask = {
-        ...currentTaskInfo,
-        actualTime: finalTime,
-        date: new Date().toLocaleDateString('es-AR'),
-        userId: currentUser.id,
-      };
-      setCompletedTasks(prev => [newCompletedTask, ...prev]);
-    }
-    setCurrentTaskInfo(null);
   };
   
   const handleScanSuccess: QrCodeSuccessCallback = (decodedText, result) => {
@@ -256,8 +199,6 @@ export default function TasksPage() {
     }
     return details.rpm ? `${details.rpm} RPM` : '';
   }
-  
-  const selectedTaskLabel = availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
 
   const formatChronometerTime = (seconds: number) => {
     const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
@@ -286,30 +227,6 @@ export default function TasksPage() {
   }
 
   const renderContent = () => {
-    if (currentTaskInfo) {
-      const initialElapsedTime = Math.floor((Date.now() - currentTaskInfo.startTime) / 1000);
-      return (
-        <div>
-            <Card className='mb-4'>
-                <CardHeader>
-                    <CardTitle>Detalles de la OT: {currentTaskInfo.details.id} - {currentTaskInfo.details.cliente}</CardTitle>
-                    <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
-                </CardHeader>
-            </Card>
-            <TaskTracker
-                key={`${currentTaskInfo.details.id}-${currentTaskInfo.details.task}`}
-                taskName={selectedTaskLabel}
-                suggestedTime={currentTaskInfo.suggestedTime}
-                onFinishTask={handleFinishTask}
-                startTime={currentTaskInfo.startTime}
-                initialElapsedTime={initialElapsedTime}
-                initialStatus={currentTaskInfo.status}
-                onStatusChange={updateCurrentTaskStatus}
-            />
-        </div>
-      );
-    }
-    
     switch (mode) {
       case 'manual':
         return (
@@ -518,7 +435,7 @@ export default function TasksPage() {
       <div>
         <h1 className="text-3xl font-headline font-bold">Registro de Tareas</h1>
         <p className="text-muted-foreground">
-         {currentTaskInfo ? `Actualmente trabajando en ${selectedTaskLabel}` : (mode === 'selection' ? 'Seleccione un método para iniciar o vea sus tareas recientes.' : 'Complete los datos para continuar.')}
+         {mode === 'selection' ? 'Seleccione un método para iniciar o vea sus tareas recientes.' : 'Complete los datos para continuar.'}
         </p>
       </div>
       {renderContent()}

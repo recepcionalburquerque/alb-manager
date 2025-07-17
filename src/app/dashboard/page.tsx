@@ -3,11 +3,36 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
+const AUTH_USER_KEY = 'authenticated_user';
+
 export default function DashboardRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace('/dashboard/tasks');
+    try {
+        const storedUser = localStorage.getItem(AUTH_USER_KEY);
+        if (storedUser) {
+            const user = JSON.parse(storedUser);
+            switch (user.role) {
+                case 'Administrador':
+                    router.replace('/dashboard/admin');
+                    break;
+                case 'Coordinador':
+                    router.replace('/dashboard/overview');
+                    break;
+                case 'Operario':
+                    router.replace('/dashboard/tasks');
+                    break;
+                default:
+                    router.replace('/dashboard/tasks');
+            }
+        } else {
+            router.replace('/');
+        }
+    } catch (e) {
+        console.error('Failed to parse user from localStorage', e);
+        router.replace('/dashboard/tasks');
+    }
   }, [router]);
 
   return (

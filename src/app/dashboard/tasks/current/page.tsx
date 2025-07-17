@@ -1,0 +1,168 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { TaskTracker } from "@/components/task-tracker";
+import type { QrCodeSuccessCallback } from 'html5-qrcode';
+import { availableTasks } from '@/lib/constants';
+import { useToast } from '@/hooks/use-toast';
+import { cn, formatHoursAndMinutes } from '@/lib/utils';
+import type { TaskStatus } from '@/components/task-tracker';
+import type { OT } from '../../ots/page';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+
+interface LoggedInUser {
+    id: string;
+    name: string;
+    role: string;
+}
+
+export interface OTDetails extends OT {
+  task: string;
+}
+
+export interface CurrentTaskInfo {
+  details: OTDetails;
+  suggestedTime: number | null; // in hours
+  userId: string;
+  startTime: number; // Timestamp of when the task started
+  status: TaskStatus;
+}
+
+export interface CompletedTask extends CurrentTaskInfo {
+    actualTime: number; // in seconds
+    date: string;
+    userId: string;
+}
+
+const AUTH_USER_KEY = 'authenticated_user';
+const CURRENT_TASK_KEY = 'current_tasks_map'; 
+const COMPLETED_TASKS_KEY = 'completed_tasks_data';
+
+export default function CurrentTaskPage() {
+    const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
+    const [currentUser, setCurrentUser] = useState<LoggedInUser | null>(null);
+    const { toast } = useToast();
+
+    const updateCurrentTaskStatus = (status: TaskStatus) => {
+        if (currentTaskInfo && currentUser) {
+          const updatedTaskInfo = { ...currentTaskInfo, status };
+          setCurrentTaskInfo(updatedTaskInfo);
+        }
+    };
+
+    useEffect(() => {
+        try {
+            const storedUser = localStorage.getItem(AUTH_USER_KEY);
+            if (storedUser) {
+                const parsedUser = JSON.parse(storedUser);
+                setCurrentUser(parsedUser);
+                
+                const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+                if (allTasksMap[parsedUser.id]) {
+                    setCurrentTaskInfo(allTasksMap[parsedUser.id]);
+                } else {
+                    setCurrentTaskInfo(null);
+                }
+
+            } else {
+                 toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
+            }
+        } catch (error) {
+            console.error("Failed to load data from localStorage:", error);
+        }
+    }, [toast]);
+
+    // Save or clear the current task in localStorage map
+    useEffect(() => {
+        if (!currentUser) return;
+        try {
+            const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+
+            if (currentTaskInfo) {
+                allTasksMap[currentUser.id] = currentTaskInfo;
+            } else {
+                delete allTasksMap[currentUser.id];
+            }
+
+            if (Object.keys(allTasksMap).length > 0) {
+                localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+            } else {
+                localStorage.removeItem(CURRENT_TASK_KEY);
+            }
+        } catch (error) {
+            console.error("Failed to update current task in localStorage:", error);
+        }
+    }, [currentTaskInfo, currentUser]);
+
+    const handleFinishTask = (finalTime: number) => {
+        if (currentTaskInfo && currentUser) {
+          const newCompletedTask: CompletedTask = {
+            ...currentTaskInfo,
+            actualTime: finalTime,
+            date: new Date().toLocaleDateString('es-AR'),
+            userId: currentUser.id,
+          };
+          
+          const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
+          const completedTasks = storedCompleted ? JSON.parse(storedCompleted) : [];
+          localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify([newCompletedTask, ...completedTasks]));
+        }
+        setCurrentTaskInfo(null);
+    };
+
+    const getDisplayRpm = (details: Partial<OTDetails>) => {
+        if (details.rpm === 'Otras' && details.customRpm) {
+          return `${details.customRpm} RPM`;
+        }
+        return details.rpm ? `${details.rpm} RPM` : '';
+    }
+
+    const selectedTaskLabel = availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
+
+
+    if (!currentTaskInfo) {
+        return (
+            <div className="flex flex-col items-center justify-center h-full text-center">
+                <h1 className="text-2xl font-bold mb-2">No hay tareas en curso</h1>
+                <p className="text-muted-foreground mb-4">
+                    Cuando inicies una tarea, aparecerá aquí para que puedas seguir su progreso.
+                </p>
+                <Button asChild>
+                    <Link href="/dashboard/tasks">Iniciar una Nueva Tarea</Link>
+                </Button>
+            </div>
+        )
+    }
+
+    const initialElapsedTime = Math.floor((Date.now() - currentTaskInfo.startTime) / 1000);
+    return (
+        <div className="space-y-8">
+            <div>
+                <h1 className="text-3xl font-headline font-bold">Tarea en Curso</h1>
+                <p className="text-muted-foreground">
+                    Actualmente trabajando en {selectedTaskLabel}.
+                </p>
+            </div>
+            <Card className='mb-4'>
+                <CardHeader>
+                    <CardTitle>Detalles de la OT: {currentTaskInfo.details.id} - {currentTaskInfo.details.cliente}</CardTitle>
+                    <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
+                </CardHeader>
+            </Card>
+            <TaskTracker
+                key={`${currentTaskInfo.details.id}-${currentTaskInfo.details.task}`}
+                taskName={selectedTaskLabel}
+                suggestedTime={currentTaskInfo.suggestedTime}
+                onFinishTask={handleFinishTask}
+                startTime={currentTaskInfo.startTime}
+                initialElapsedTime={initialElapsedTime}
+                initialStatus={currentTaskInfo.status}
+                onStatusChange={updateCurrentTaskStatus}
+            />
+        </div>
+    );
+}
