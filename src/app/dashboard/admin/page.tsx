@@ -211,6 +211,7 @@ export default function AdminDashboardPage() {
 
             return {
                 id: ot.id,
+                cliente: ot.cliente,
                 status: status,
                 tasks: tasksForThisOt,
                 totalExpectedTime,
@@ -436,7 +437,10 @@ export default function AdminDashboardPage() {
                                 <AccordionTrigger>
                                     <div className="flex items-center justify-between w-full pr-4">
                                         <div className="flex items-center gap-4">
-                                            <span className="font-mono font-semibold">{ot.id}</span>
+                                            <div className="flex items-baseline gap-2">
+                                                <span className="font-mono font-semibold">{ot.id}</span>
+                                                <span className="text-sm text-muted-foreground font-sans">({ot.cliente})</span>
+                                            </div>
                                             <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
                                         </div>
                                         <div className="flex items-center gap-4 text-sm">
