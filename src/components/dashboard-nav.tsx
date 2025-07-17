@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader } from './ui/sidebar';
 import { useEffect, useState } from 'react';
@@ -14,6 +14,7 @@ const navItems = {
     { href: '/dashboard/tasks', label: 'Mis Tareas', icon: ClipboardCheck },
   ],
   coordinador: [
+    { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
   ],
   admin: [
@@ -31,6 +32,7 @@ type NavRole = keyof typeof navItems;
 const getRoleFromPath = (path: string): NavRole => {
   if (path.startsWith('/dashboard/admin')) return 'admin';
   if (path.startsWith('/dashboard/ots')) return 'coordinador';
+  if (path.startsWith('/dashboard/overview')) return 'coordinador';
   return 'operario';
 }
 
