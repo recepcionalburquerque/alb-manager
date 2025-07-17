@@ -13,6 +13,7 @@ import type { OT } from '../../ots/page';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
+import type { AuthorizationRequest } from '../../authorizations/page';
 
 interface LoggedInUser {
     id: string;
@@ -41,9 +42,11 @@ export interface CompletedTask extends CurrentTaskInfo {
 }
 
 const AUTH_USER_KEY = 'authenticated_user';
-const CURRENT_TASK_KEY = 'current_tasks_map'; 
+const CURRENT_TASKS_KEY = 'current_tasks_map'; 
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
+const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
+
 
 export default function CurrentTaskPage() {
     const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
@@ -57,10 +60,10 @@ export default function CurrentTaskPage() {
           setCurrentTaskInfo(updatedTaskInfo);
           // Also save it to local storage to persist state changes like pause/resume
            try {
-                const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
                 const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
                 allTasksMap[currentUser.id] = updatedTaskInfo;
-                localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
             } catch (error) {
                 console.error("Failed to update task status in localStorage:", error);
             }
@@ -68,26 +71,33 @@ export default function CurrentTaskPage() {
     };
 
     useEffect(() => {
-        try {
-            const storedUser = localStorage.getItem(AUTH_USER_KEY);
-            if (storedUser) {
-                const parsedUser = JSON.parse(storedUser);
-                setCurrentUser(parsedUser);
-                
-                const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
-                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-                if (allTasksMap[parsedUser.id]) {
-                    setCurrentTaskInfo(allTasksMap[parsedUser.id]);
-                } else {
-                    setCurrentTaskInfo(null);
-                }
+        const loadTask = () => {
+            try {
+                const storedUser = localStorage.getItem(AUTH_USER_KEY);
+                if (storedUser) {
+                    const parsedUser = JSON.parse(storedUser);
+                    setCurrentUser(parsedUser);
+                    
+                    const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+                    const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+                    if (allTasksMap[parsedUser.id]) {
+                        setCurrentTaskInfo(allTasksMap[parsedUser.id]);
+                    } else {
+                        setCurrentTaskInfo(null);
+                    }
 
-            } else {
-                 toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
+                } else {
+                     toast({ title: "No autenticado", description: "Por favor, inicie sesión.", variant: 'destructive' });
+                }
+            } catch (error) {
+                console.error("Failed to load data from localStorage:", error);
             }
-        } catch (error) {
-            console.error("Failed to load data from localStorage:", error);
-        }
+        };
+
+        loadTask(); // Initial load
+        const interval = setInterval(loadTask, 2000); // Poll for changes
+        return () => clearInterval(interval); // Cleanup
+
     }, [toast]);
 
 
@@ -106,13 +116,13 @@ export default function CurrentTaskPage() {
                 const completedTasks = storedCompleted ? JSON.parse(storedCompleted) : [];
                 localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify([newCompletedTask, ...completedTasks]));
                 
-                const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
                 const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
                 delete allTasksMap[currentUser.id];
                  if (Object.keys(allTasksMap).length > 0) {
-                    localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+                    localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
                 } else {
-                    localStorage.removeItem(CURRENT_TASK_KEY);
+                    localStorage.removeItem(CURRENT_TASKS_KEY);
                 }
           } catch(e) {
               console.error(e)
@@ -129,7 +139,7 @@ export default function CurrentTaskPage() {
             ...currentTaskInfo,
             suspensionReason: reason,
             elapsedTime: elapsedTime,
-            status: 'Suspendida',
+            status: 'Suspendida' as TaskStatus,
             taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
             uniqueId: `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`
         };
@@ -139,33 +149,57 @@ export default function CurrentTaskPage() {
             const suspendedTasks = storedSuspended ? JSON.parse(storedSuspended) : [];
             localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
 
-            const allTasksStr = localStorage.getItem(CURRENT_TASK_KEY);
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             delete allTasksMap[currentUser.id];
             if (Object.keys(allTasksMap).length > 0) {
-                localStorage.setItem(CURRENT_TASK_KEY, JSON.stringify(allTasksMap));
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
             } else {
-                localStorage.removeItem(CURRENT_TASK_KEY);
+                localStorage.removeItem(CURRENT_TASKS_KEY);
             }
         } catch(e) {
             console.error(e)
         }
         
-
-        setCurrentTaskInfo(null); // This frees up the user to take on a new task
+        setCurrentTaskInfo(null); 
         
         toast({
             title: "Tarea Suspendida",
             description: "La tarea ha sido movida a la lista de tareas suspendidas."
         });
+    };
 
-        // Redirect to the appropriate suspended tasks view based on role
-        if (currentUser.role === 'Operario') {
-            router.push('/dashboard/tasks/suspended');
-        } else {
-            router.push('/dashboard/suspended'); // For Coordinator/Admin
+     const handleRequestSuspension = (reason: string, elapsedTime: number) => {
+        if (!currentTaskInfo || !currentUser) return;
+
+        const authRequest: AuthorizationRequest = {
+            ...currentTaskInfo,
+            status: 'Esperando Autorización',
+            elapsedTime: elapsedTime,
+            taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
+            uniqueId: `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`,
+            requestTime: Date.now()
+        };
+
+        try {
+            // Update the current task to "waiting" state
+            updateCurrentTaskStatus('Esperando Autorización');
+            
+            // Add to pending authorizations list for coordinator
+            const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
+            const auths = storedAuths ? JSON.parse(storedAuths) : [];
+            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...auths, authRequest]));
+
+            toast({
+                title: "Solicitud Enviada",
+                description: "Se ha enviado la solicitud de suspensión al coordinador."
+            });
+
+        } catch (e) {
+            console.error(e)
         }
     }
+
 
     const getDisplayRpm = (details: Partial<OTDetails>) => {
         if (details.rpm === 'Otras' && details.customRpm) {
@@ -212,6 +246,7 @@ export default function CurrentTaskPage() {
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onFinishTask={handleFinishTask}
                 onSuspendTask={handleSuspendTask}
+                onRequestSuspension={handleRequestSuspension}
                 startTime={currentTaskInfo.startTime}
                 initialElapsedTime={initialElapsedTime}
                 initialStatus={currentTaskInfo.status}

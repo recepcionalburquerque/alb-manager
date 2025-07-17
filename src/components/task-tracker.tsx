@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Play, Square, Clock, Plus, Save, Pause, SkipForward, Utensils, AlertTriangle } from "lucide-react";
+import { Play, Square, Clock, Plus, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2 } from "lucide-react";
 import { Textarea } from "./ui/textarea";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -15,13 +15,14 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { formatHoursAndMinutes } from "@/lib/utils";
 import type { CompletedTask, CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 
-export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida';
+export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
 
 interface TaskTrackerProps {
   taskName: string;
   suggestedTime: number | null; // in hours
   onFinishTask: (finalTime: number) => void;
   onSuspendTask: (reason: string, elapsedTime: number) => void;
+  onRequestSuspension: (reason: string, elapsedTime: number) => void;
   startTime: number; // Timestamp when the task was started
   initialElapsedTime: number; // Elapsed time in seconds when component mounts
   initialStatus: TaskStatus;
@@ -29,17 +30,17 @@ interface TaskTrackerProps {
 }
 
 const LUNCH_DURATION = 3600; // 1 hour in seconds
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 
 export function TaskTracker({ 
     taskName, 
     suggestedTime, 
     onFinishTask, 
+    onSuspendTask,
+    onRequestSuspension,
     startTime, 
     initialElapsedTime,
     initialStatus,
     onStatusChange,
-    onSuspendTask
 }: TaskTrackerProps) {
   const [status, setStatus] = useState<TaskStatus>(initialStatus);
   const [time, setTime] = useState(initialElapsedTime);
@@ -53,6 +54,7 @@ export function TaskTracker({
 
     if (status === 'En Proceso') {
       intervalRef.current = setInterval(() => {
+        // Recalculate based on start time to avoid drift
         setTime(Math.floor((Date.now() - startTime) / 1000));
       }, 1000);
     } else if (status === 'En Almuerzo') {
@@ -67,6 +69,8 @@ export function TaskTracker({
         }, 1000);
     } else {
       if (intervalRef.current) clearInterval(intervalRef.current);
+       // Ensure time is updated one last time when paused/stopped
+      setTime(Math.floor((Date.now() - startTime) / 1000));
     }
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
@@ -92,7 +96,11 @@ export function TaskTracker({
 
   const handleSuspend = () => {
     if (suspensionReason) {
-        onSuspendTask(suspensionReason, time);
+        if(suspensionReason === 'reasignacion de tarea') {
+            onRequestSuspension(suspensionReason, time);
+        } else {
+            onSuspendTask(suspensionReason, time);
+        }
     }
   }
 
@@ -109,10 +117,42 @@ export function TaskTracker({
           case 'En Proceso': return 'default';
           case 'En Almuerzo': return 'destructive';
           case 'Pausada': return 'destructive';
+          case 'Esperando Autorización': return 'secondary';
           case 'Finalizada': return 'secondary';
           default: return 'outline';
       }
   }
+
+  const renderWaitingForAuth = () => {
+    return (
+         <Card>
+            <CardHeader>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
+                         <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                            <Clock className="h-4 w-4" />
+                            <span>Tiempo Registrado: {formatTime(time)}</span>
+                        </div>
+                    </div>
+                    <Badge variant={getStatusBadgeVariant()}>{status}</Badge>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <div className="text-center py-10">
+                    <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
+                    <h3 className="mt-4 text-lg font-medium">Esperando Autorización del Coordinador</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">El cronómetro está pausado. No cierre esta ventana.</p>
+                </div>
+            </CardContent>
+        </Card>
+    )
+  }
+
+  if (status === 'Esperando Autorización') {
+    return renderWaitingForAuth();
+  }
+
 
   return (
     <Card>
@@ -207,13 +247,13 @@ export function TaskTracker({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Suspender Tarea</AlertDialogTitle>
                         <AlertDialogDescription>
-                           Seleccione el motivo de la suspensión. Esta acción pausará el cronómetro y moverá la tarea a su lista de "Tareas Suspendidas".
+                           Seleccione el motivo de la suspensión. Si es por reasignación, se requerirá autorización del coordinador.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <RadioGroup onValueChange={setSuspensionReason} className="my-4">
                         <div className="flex items-center space-x-2">
                             <RadioGroupItem value="reasignacion de tarea" id="r1" />
-                            <Label htmlFor="r1">Reasignación de tarea</Label>
+                            <Label htmlFor="r1">Reasignación de tarea (requiere autorización)</Label>
                         </div>
                         <div className="flex items-center space-x-2">
                             <RadioGroupItem value="final de jornada" id="r2" />
