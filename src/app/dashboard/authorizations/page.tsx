@@ -5,10 +5,12 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Check, X } from 'lucide-react';
+import { Check, X, History, User } from 'lucide-react';
 import { initialUsers } from '@/lib/mock-data';
-import type { CurrentTaskInfo, CompletedTask } from '../tasks/current/page';
+import type { CurrentTaskInfo } from '../tasks/current/page';
 import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 
 export interface AuthorizationRequest extends CurrentTaskInfo {
     taskName: string;
@@ -18,30 +20,57 @@ export interface AuthorizationRequest extends CurrentTaskInfo {
     elapsedTime: number;
 }
 
+export interface AuthorizationRecord extends AuthorizationRequest {
+    status: 'Aprobada' | 'Rechazada';
+    processedBy: string; // User ID of the coordinator
+    processedAt: number; // Timestamp
+}
+
+
 const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
+const AUTH_USER_KEY = 'authenticated_user';
+
+const APPROVED_AUTHORIZATIONS_KEY = 'approved_authorizations_data';
+const REJECTED_AUTHORIZATIONS_KEY = 'rejected_authorizations_data';
+
 
 export default function AuthorizationsPage() {
     const [requests, setRequests] = useState<AuthorizationRequest[]>([]);
+    const [history, setHistory] = useState<AuthorizationRecord[]>([]);
+    const [coordinator, setCoordinator] = useState<{id: string, name: string} | null>(null);
     const { toast } = useToast();
 
-    const loadRequests = () => {
+    const loadData = () => {
         try {
             const storedRequests = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
             setRequests(storedRequests ? JSON.parse(storedRequests) : []);
+            
+            const storedApproved = localStorage.getItem(APPROVED_AUTHORIZATIONS_KEY);
+            const approved: AuthorizationRecord[] = storedApproved ? JSON.parse(storedApproved) : [];
+
+            const storedRejected = localStorage.getItem(REJECTED_AUTHORIZATIONS_KEY);
+            const rejected: AuthorizationRecord[] = storedRejected ? JSON.parse(storedRejected) : [];
+            
+            const combinedHistory = [...approved, ...rejected].sort((a,b) => b.processedAt - a.processedAt);
+            setHistory(combinedHistory);
+
         } catch (error) {
-            console.error("Failed to load authorization requests from localStorage:", error);
+            console.error("Failed to load data from localStorage:", error);
         }
     };
+    
+    useEffect(() => {
+        const storedUser = localStorage.getItem(AUTH_USER_KEY);
+        if (storedUser) {
+            setCoordinator(JSON.parse(storedUser));
+        }
+    }, []);
 
     useEffect(() => {
-        loadRequests();
-
-        const interval = setInterval(() => {
-             loadRequests();
-        }, 2000);
-
+        loadData();
+        const interval = setInterval(loadData, 2000);
         return () => clearInterval(interval);
     }, []);
 
@@ -50,6 +79,11 @@ export default function AuthorizationsPage() {
     };
 
     const handleApprove = (requestToApprove: AuthorizationRequest) => {
+        if (!coordinator) {
+            toast({ title: "Error", description: "No se pudo identificar al coordinador.", variant: "destructive"});
+            return;
+        }
+
         try {
             // 1. Remove from pending authorizations
             const allRequests: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
@@ -69,9 +103,15 @@ export default function AuthorizationsPage() {
             const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
             delete allCurrentTasks[requestToApprove.userId];
             localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
+            
+            // 4. Add to history
+            const record: AuthorizationRecord = { ...requestToApprove, status: 'Aprobada', processedBy: coordinator.id, processedAt: Date.now() };
+            const allApproved: AuthorizationRecord[] = JSON.parse(localStorage.getItem(APPROVED_AUTHORIZATIONS_KEY) || '[]');
+            localStorage.setItem(APPROVED_AUTHORIZATIONS_KEY, JSON.stringify([...allApproved, record]));
 
-            // 4. Update local state and notify
+            // 5. Update local state and notify
             setRequests(updatedRequests);
+            loadData();
             toast({
                 title: "Solicitud Aprobada",
                 description: `La tarea de ${getUserName(requestToApprove.userId)} ha sido suspendida.`,
@@ -84,6 +124,10 @@ export default function AuthorizationsPage() {
     };
 
     const handleReject = (requestToReject: AuthorizationRequest) => {
+       if (!coordinator) {
+            toast({ title: "Error", description: "No se pudo identificar al coordinador.", variant: "destructive"});
+            return;
+        }
        try {
             // 1. Remove from pending authorizations
             const allRequests: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
@@ -100,8 +144,14 @@ export default function AuthorizationsPage() {
                 localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
             }
             
+            // 3. Add to history
+            const record: AuthorizationRecord = { ...requestToReject, status: 'Rechazada', processedBy: coordinator.id, processedAt: Date.now() };
+            const allRejected: AuthorizationRecord[] = JSON.parse(localStorage.getItem(REJECTED_AUTHORIZATIONS_KEY) || '[]');
+            localStorage.setItem(REJECTED_AUTHORIZATIONS_KEY, JSON.stringify([...allRejected, record]));
+            
             // 4. Update local state and notify
             setRequests(updatedRequests);
+            loadData();
             toast({
                 title: "Solicitud Rechazada",
                 description: `El operario ${getUserName(requestToReject.userId)} ha sido notificado para continuar su tarea.`,
@@ -172,6 +222,64 @@ export default function AuthorizationsPage() {
                     </Table>
                 </CardContent>
             </Card>
+
+            <Separator />
+            
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><History /> Historial de Autorizaciones</CardTitle>
+                    <CardDescription>
+                        Registro de todas las solicitudes de suspensión aprobadas y rechazadas.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                     <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>OT / Tarea</TableHead>
+                                <TableHead>Operario</TableHead>
+                                <TableHead>Estado</TableHead>
+                                <TableHead>Gestionado por</TableHead>
+                                <TableHead>Fecha y Hora</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {history.length > 0 ? (
+                                history.map((rec) => (
+                                    <TableRow key={rec.uniqueId}>
+                                        <TableCell>
+                                            <div className="font-medium">{rec.details.id}</div>
+                                            <div className="text-sm text-muted-foreground">{rec.taskName}</div>
+                                        </TableCell>
+                                         <TableCell>
+                                            <div className="flex items-center gap-2">
+                                                <User className="h-4 w-4 text-muted-foreground" />
+                                                {getUserName(rec.userId)}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge variant={rec.status === 'Aprobada' ? 'default' : 'destructive'} className={rec.status === 'Aprobada' ? 'bg-green-600 hover:bg-green-600' : ''}>
+                                                {rec.status}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell>{getUserName(rec.processedBy)}</TableCell>
+                                        <TableCell>
+                                            {new Date(rec.processedAt).toLocaleString('es-AR')}
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="h-24 text-center">
+                                        No hay registros en el historial.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
         </div>
     );
 }
