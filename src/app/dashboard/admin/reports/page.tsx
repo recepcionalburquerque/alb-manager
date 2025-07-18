@@ -22,6 +22,7 @@ import Link from 'next/link';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { availableTasks } from '@/lib/constants';
 
 
 // --- STORAGE KEYS ---
@@ -193,6 +194,7 @@ export default function ReportsPage() {
                 op.tasksCompleted,
                 formatHoursAndMinutes(op.operativeTimeHours),
                 formatHoursAndMinutes(op.pausedTimeHours),
+                formatHoursAndMinutes(op.pausedTimeHours),
                 formatHoursAndMinutes(op.deadTimeHours),
                 op.avgPerformance
             ];
@@ -293,52 +295,41 @@ export default function ReportsPage() {
             
             const tasksForThisOt = filteredTasks.filter(task => task.details.id === otId);
             if (tasksForThisOt.length === 0) return null;
-
-            const breakdownByUser: Record<string, {
-                userName: string;
-                actualTime: number;
-                actualCost: number;
-                idealTime: number;
-                idealCost: number;
-            }> = {};
-
-            tasksForThisOt.forEach(task => {
-                const user = userDatabase.users.find(u => u.id === task.userId);
-                if (!user) return;
-
-                if (!breakdownByUser[user.id]) {
-                    breakdownByUser[user.id] = {
-                        userName: user.name,
-                        actualTime: 0,
-                        actualCost: 0,
-                        idealTime: 0,
-                        idealCost: 0
-                    };
-                }
-
-                const actualTimeHours = task.actualTime / 3600;
-                const idealTimeHours = task.suggestedTime || 0;
-                const ratePerHour = user.ratePerHour || 0;
-
-                breakdownByUser[user.id].actualTime += actualTimeHours;
-                breakdownByUser[user.id].actualCost += actualTimeHours * ratePerHour;
-                breakdownByUser[user.id].idealTime += idealTimeHours;
-                breakdownByUser[user.id].idealCost += idealTimeHours * ratePerHour;
-            });
             
-            const totals = Object.values(breakdownByUser).reduce((acc, user) => {
-                acc.totalActualTime += user.actualTime;
-                acc.totalActualCost += user.actualCost;
-                acc.totalIdealTime += user.idealTime;
-                acc.totalIdealCost += user.idealCost;
+            const breakdownByTask = tasksForThisOt.map(task => {
+                 const user = userDatabase.users.find(u => u.id === task.userId);
+                 if (!user) return null;
+
+                 const actualTimeHours = task.actualTime / 3600;
+                 const idealTimeHours = task.suggestedTime || 0;
+                 const ratePerHour = user.ratePerHour || 0;
+
+                 return {
+                     userName: user.name,
+                     taskName: availableTasks.find(t => t.id === task.details.task)?.label || 'N/A',
+                     actualTime: actualTimeHours,
+                     actualCost: actualTimeHours * ratePerHour,
+                     idealTime: idealTimeHours,
+                     idealCost: idealTimeHours * ratePerHour,
+                 }
+            }).filter((item): item is NonNullable<typeof item> => item !== null);
+
+            const totals = breakdownByTask.reduce((acc, task) => {
+                acc.totalActualTime += task.actualTime;
+                acc.totalActualCost += task.actualCost;
+                acc.totalIdealTime += task.idealTime;
+                acc.totalIdealCost += task.idealCost;
                 return acc;
             }, { totalActualTime: 0, totalActualCost: 0, totalIdealTime: 0, totalIdealCost: 0 });
 
             return {
                 otId,
                 cliente: otDetails.cliente || 'N/A',
+                type: otDetails.type,
+                power: otDetails.power,
+                rpm: otDetails.rpm,
                 ...totals,
-                breakdown: Object.values(breakdownByUser)
+                breakdown: breakdownByTask,
             };
         }).filter((item): item is NonNullable<typeof item> => item !== null);
 
@@ -576,7 +567,15 @@ export default function ReportsPage() {
                             <AccordionItem value={ot.otId} key={ot.otId}>
                                 <AccordionTrigger>
                                     <div className="grid grid-cols-2 md:grid-cols-5 items-center w-full pr-4 text-sm text-left">
-                                        <div className="font-mono font-semibold col-span-2 md:col-span-1">{ot.otId} <span className="text-muted-foreground font-sans">({ot.cliente})</span></div>
+                                        <div className="font-mono font-semibold col-span-2 md:col-span-1">
+                                            {ot.otId} 
+                                            <div className="text-muted-foreground font-sans font-normal truncate">
+                                                {ot.cliente}
+                                            </div>
+                                            <div className="text-muted-foreground font-sans text-xs font-normal">
+                                                {ot.type} - {ot.power} - {ot.rpm} RPM
+                                            </div>
+                                        </div>
                                         <div className="hidden md:block"><Clock className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatHoursAndMinutes(ot.totalActualTime)}</div>
                                         <div className="hidden md:block"><DollarSign className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatCurrency(ot.totalActualCost)}</div>
                                         <div className="hidden md:block"><Clock className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatHoursAndMinutes(ot.totalIdealTime)}</div>
@@ -588,6 +587,7 @@ export default function ReportsPage() {
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>Operario</TableHead>
+                                                <TableHead>Tarea Realizada</TableHead>
                                                 <TableHead>T. Empleado</TableHead>
                                                 <TableHead>Costo Empleado</TableHead>
                                                 <TableHead>T. Ideal</TableHead>
@@ -595,13 +595,14 @@ export default function ReportsPage() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {ot.breakdown.map((user, index) => (
+                                            {ot.breakdown.map((task, index) => (
                                                 <TableRow key={index}>
-                                                    <TableCell>{user.userName}</TableCell>
-                                                    <TableCell>{formatHoursAndMinutes(user.actualTime)}</TableCell>
-                                                    <TableCell>{formatCurrency(user.actualCost)}</TableCell>
-                                                    <TableCell>{formatHoursAndMinutes(user.idealTime)}</TableCell>
-                                                    <TableCell>{formatCurrency(user.idealCost)}</TableCell>
+                                                    <TableCell>{task.userName}</TableCell>
+                                                    <TableCell>{task.taskName}</TableCell>
+                                                    <TableCell>{formatHoursAndMinutes(task.actualTime)}</TableCell>
+                                                    <TableCell>{formatCurrency(task.actualCost)}</TableCell>
+                                                    <TableCell>{formatHoursAndMinutes(task.idealTime)}</TableCell>
+                                                    <TableCell>{formatCurrency(task.idealCost)}</TableCell>
                                                 </TableRow>
                                             ))}
                                         </TableBody>
@@ -621,3 +622,6 @@ export default function ReportsPage() {
     )
 }
 
+
+
+    
