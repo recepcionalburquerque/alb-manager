@@ -118,7 +118,7 @@ export default function ReportsPage() {
                 return { id: user.id, name: user.name, tasksCompleted: 0, avgPerformance: 'N/A', operativeTimeHours: 0, pausedTimeHours: 0, deadTimeHours: 0 };
             }
 
-            const operativeTimeHours = userTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
+            const operativeTimeHours = Math.max(0, userTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0));
             const pausedTimeHours = 0; // TODO: Implement pause tracking
             
             const workDays = new Set(userTasks.map(t => {
@@ -193,7 +193,6 @@ export default function ReportsPage() {
                 op.name,
                 op.tasksCompleted,
                 formatHoursAndMinutes(op.operativeTimeHours),
-                formatHoursAndMinutes(op.pausedTimeHours),
                 formatHoursAndMinutes(op.pausedTimeHours),
                 formatHoursAndMinutes(op.deadTimeHours),
                 op.avgPerformance
@@ -300,9 +299,9 @@ export default function ReportsPage() {
                  const user = userDatabase.users.find(u => u.id === task.userId);
                  if (!user) return null;
 
-                 const actualTimeHours = task.actualTime / 3600;
-                 const idealTimeHours = task.suggestedTime || 0;
-                 const ratePerHour = user.ratePerHour || 0;
+                 const actualTimeHours = Math.max(0, task.actualTime / 3600);
+                 const idealTimeHours = Math.max(0, task.suggestedTime || 0);
+                 const ratePerHour = Math.max(0, user.ratePerHour || 0);
 
                  return {
                      userName: user.name,
