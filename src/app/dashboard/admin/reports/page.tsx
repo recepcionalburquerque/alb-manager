@@ -133,6 +133,7 @@ export default function ReportsPage() {
     
     // State for Cost Analysis Table
     const [costDateRange, setCostDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
+    const [costStatusFilter, setCostStatusFilter] = useState<string>('all');
 
     // --- DATA LOADING ---
     useEffect(() => {
@@ -347,7 +348,7 @@ export default function ReportsPage() {
     const costAnalysisData = useMemo(() => {
         const otsInPeriod = [...new Set(costTasks.map(task => task.details.id))];
         
-        return otsInPeriod.map(otId => {
+        const data = otsInPeriod.map(otId => {
             const otDetails = ots.find(ot => ot.id === otId);
             if (!otDetails) return null;
             
@@ -400,7 +401,13 @@ export default function ReportsPage() {
             };
         }).filter((item): item is NonNullable<typeof item> => item !== null);
 
-    }, [costTasks, ots, liveTasks, allCompletedTasks]);
+        // Apply status filter
+        if (costStatusFilter === 'all') {
+            return data;
+        }
+        return data.filter(ot => ot.status === costStatusFilter);
+
+    }, [costTasks, ots, liveTasks, allCompletedTasks, costStatusFilter]);
 
 
     return (
@@ -591,7 +598,20 @@ export default function ReportsPage() {
                             <CardTitle>Análisis de Costos por OT</CardTitle>
                             <CardDescription>Comparación de costos y tiempos reales vs. ideales para cada OT.</CardDescription>
                         </div>
-                         <DateRangePicker dateRange={costDateRange} onDateRangeChange={setCostDateRange} />
+                        <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+                           <Select value={costStatusFilter} onValueChange={setCostStatusFilter}>
+                                <SelectTrigger className="w-full sm:w-[180px]">
+                                    <SelectValue placeholder="Filtrar por estado" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todos los estados</SelectItem>
+                                    <SelectItem value="Ingresado">Ingresado</SelectItem>
+                                    <SelectItem value="En Proceso">En Proceso</SelectItem>
+                                    <SelectItem value="Finalizado">Finalizado</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <DateRangePicker dateRange={costDateRange} onDateRangeChange={setCostDateRange} />
+                        </div>
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -647,7 +667,7 @@ export default function ReportsPage() {
                             </AccordionItem>
                         )) : (
                             <div className="text-center text-muted-foreground py-10">
-                                No hay datos de costos para el período seleccionado.
+                                No hay datos de costos para el período o filtros seleccionados.
                             </div>
                         )}
                      </Accordion>
@@ -657,5 +677,7 @@ export default function ReportsPage() {
         </div>
     )
 }
+
+    
 
     
