@@ -44,6 +44,24 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
 
 type TimeFilter = 'all' | 'today' | 'last7' | 'last30';
 
+const DeadTimeIcon = (props: React.SVGProps<SVGSVGElement>) => (
+    <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        viewBox="0 0 24 24" 
+        fill="currentColor" 
+        {...props}
+    >
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9v-2h2v2zm0-4H9V8h2v4zm4 4h-2v-2h2v2zm0-4h-2V8h2v4z"/>
+        <path d="M0 0h24v24H0z" fill="none"/>
+        <path d="M12,4c-4.41,0-8,3.59-8,8s3.59,8,8,8s8-3.59,8-8S16.41,4,12,4z M13,17h-2v-2h2V17z M13,13h-2V8h2V13z" opacity="0.3"/>
+        <path d="M19.07,4.93C17.58,3.44,15.4,2.5,13,2.18V2c0-0.55-0.45-1-1-1s-1,0.45-1,1v0.18C8.6,2.5,6.42,3.44,4.93,4.93 C3.44,6.42,2.5,8.6,2.18,11H2c-0.55,0-1,0.45-1,1s0.45,1,1,1h0.18c0.32,2.4,1.26,4.58,2.75,6.07c1.49,1.49,3.67,2.43,6.07,2.75V22 c0,0.55,0.45,1,1,1s1-0.45,1-1v-0.18c2.4-0.32,4.58-1.26,6.07-2.75c1.49-1.49,2.43-3.67,2.75-6.07H22c0.55,0,1-0.45,1-1 s-0.45-1-1-1h-0.18C21.5,8.6,20.56,6.42,19.07,4.93z M12,20c-4.41,0-8-3.59-8-8s3.59-8,8-8s8,3.59,8,8S16.41,20,12,20z"/>
+        <path d="M13,12c0-0.55-0.45-1-1-1s-1,0.45-1,1v5h2V12z M11,8h2v2h-2V8z"/>
+        <path d="M12,2C6.48,2,2,6.48,2,12s4.48,10,10,10c5.52,0,10-4.48,10-10S17.52,2,12,2z M12,20c-4.41,0-8-3.59-8-8s3.59-8,8-8 s8,3.59,8,8S16.41,20,12,20z M13,12v5h-2v-5c0-0.55,0.45-1,1-1S13,11.45,13,12z M11,8h2v2h-2V8z" opacity="0.3"/>
+        <path d="M4.93,19.07C6.42,20.56,8.6,21.5,11,21.82V22c0,0.55,0.45,1,1,1s1-0.45,1-1v-0.18c2.4-0.32,4.58-1.26,6.07-2.75 c1.49-1.49,2.43-3.67,2.75-6.07H22c0.55,0,1-0.45,1-1s-0.45-1-1-1h-0.18c-0.32-2.4-1.26-4.58-2.75-6.07 C17.58,3.44,15.4,2.5,13,2.18V2c0-0.55-0.45-1-1-1s-1,0.45-1,1v0.18C8.6,2.5,6.42,3.44,4.93,4.93C3.44,6.42,2.5,8.6,2.18,11H2 c-0.55,0-1,0.45-1,1s0.45,1,1,1h0.18c0.32,2.4,1.26,4.58,2.75,6.07z M12,4c4.41,0,8,3.59,8,8s-3.59,8-8,8s-8-3.59-8-8 S7.59,4,12,4z M11,12v5h2v-5c0-0.55-0.45-1-1-1S11,11.45,11,12z M11,8h2v2h-2V8z"/>
+    </svg>
+);
+
+
 export default function UserProfilePage() {
     const params = useParams();
     const userId = params.userId as string;
@@ -334,11 +352,7 @@ export default function UserProfilePage() {
                                         <p className="text-sm text-muted-foreground">T. en Pausa</p>
                                     </div>
                                      <div className="p-4 bg-muted/50 rounded-lg">
-                                        <div className="relative h-6 w-6 mx-auto mb-2 text-red-600">
-                                            <Bone className="absolute h-6 w-6 transform -rotate-45" />
-                                            <Bone className="absolute h-6 w-6 transform rotate-45" />
-                                            <Skull className="absolute h-6 w-6" />
-                                        </div>
+                                        <DeadTimeIcon className="h-6 w-6 mx-auto mb-2 text-red-600" />
                                         <p className="text-2xl font-bold">{formatHoursAndMinutes(deadTimeHours)}</p>
                                         <p className="text-sm text-muted-foreground">T. Muerto</p>
                                     </div>
