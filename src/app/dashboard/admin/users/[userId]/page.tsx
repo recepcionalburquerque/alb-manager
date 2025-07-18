@@ -246,8 +246,8 @@ export default function UserProfilePage() {
     }, [filteredUserTasks, timeFilter]);
 
 
-    const isViewingOwnProfile = loggedInUser?.id === user.id;
-    const canEditName = loggedInUser?.role === 'Administrador' || (isViewingOwnProfile && user.role === 'Operario');
+    const canEditName = loggedInUser?.role === 'Administrador';
+    const canEditAvatar = loggedInUser?.role === 'Administrador';
 
     const backPath = useMemo(() => {
         if (!loggedInUser) return '#';
@@ -282,19 +282,23 @@ export default function UserProfilePage() {
                                     <AvatarImage src={avatar || `https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
                                     <AvatarFallback>{(user.name || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
                                 </Avatar>
-                                <button
-                                    onClick={() => fileInputRef.current?.click()}
-                                    className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                                >
-                                    <Pencil className="h-6 w-6 text-white" />
-                                </button>
-                                <input
-                                    type="file"
-                                    ref={fileInputRef}
-                                    onChange={handleAvatarChange}
-                                    className="hidden"
-                                    accept="image/png, image/jpeg"
-                                />
+                                {canEditAvatar && (
+                                    <>
+                                        <button
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                                        >
+                                            <Pencil className="h-6 w-6 text-white" />
+                                        </button>
+                                        <input
+                                            type="file"
+                                            ref={fileInputRef}
+                                            onChange={handleAvatarChange}
+                                            className="hidden"
+                                            accept="image/png, image/jpeg"
+                                        />
+                                    </>
+                                )}
                             </div>
                             <div className="w-full flex justify-between items-start">
                                 <div>
