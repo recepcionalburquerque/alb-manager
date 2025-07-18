@@ -240,11 +240,21 @@ export default function UserProfilePage() {
     const isViewingOwnProfile = loggedInUser?.id === user.id;
     const canEditName = loggedInUser?.role === 'Administrador' || (isViewingOwnProfile && user.role === 'Operario');
 
+    const backPath = useMemo(() => {
+        if (!loggedInUser) return '#';
+        switch (loggedInUser.role) {
+            case 'Administrador': return '/dashboard/admin/users';
+            case 'Coordinador': return '/dashboard/overview';
+            case 'Operario': return '/dashboard/tasks';
+            default: return '#';
+        }
+    }, [loggedInUser]);
+
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div className="flex items-center gap-4">
                  <Button variant="outline" size="icon" asChild>
-                    <Link href={loggedInUser?.role === 'Administrador' ? "/dashboard/admin/reports" : "#"}>
+                    <Link href={backPath}>
                         <ArrowLeft className="h-4 w-4" />
                     </Link>
                 </Button>
