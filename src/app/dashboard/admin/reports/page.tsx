@@ -546,8 +546,8 @@ export default function ReportsPage() {
                                 <TableHead>Operario</TableHead>
                                 <SortableHeader columnKey="tasksCompleted" label="Tareas" />
                                 <SortableHeader columnKey="operativeTimeHours" label="T. Operativo" />
-                                <TableHead>T. en Pausa</TableHead>
-                                <SortableHeader columnKey="deadTimeHours" label="T. Muerto" />
+                                <TableHead className="hidden md:table-cell">T. en Pausa</TableHead>
+                                <SortableHeader columnKey="deadTimeHours" label="T. Muerto" className="hidden md:table-cell" />
                                 <SortableHeader columnKey="avgPerformance" label="Rendimiento" />
                             </TableRow>
                         </TableHeader>
@@ -565,8 +565,8 @@ export default function ReportsPage() {
                                     </TableCell>
                                     <TableCell>{op.tasksCompleted}</TableCell>
                                     <TableCell>{formatHoursAndMinutes(op.operativeTimeHours)}</TableCell>
-                                    <TableCell>{formatHoursAndMinutes(op.pausedTimeHours)}</TableCell>
-                                    <TableCell>{formatHoursAndMinutes(op.deadTimeHours)}</TableCell>
+                                    <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(op.pausedTimeHours)}</TableCell>
+                                    <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(op.deadTimeHours)}</TableCell>
                                     <TableCell>
                                         {op.avgPerformance !== 'N/A' ? (
                                             <Badge className={getPerformanceColor(op.avgPerformance)}>{op.avgPerformance}</Badge>
