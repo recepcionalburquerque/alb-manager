@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, Bone } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -43,19 +43,6 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
 };
 
 type TimeFilter = 'all' | 'today' | 'last7' | 'last30';
-
-const DeadTimeIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      {...props}
-    >
-      <path d="M16.5,9.4a1.2,1.2,0,1,1,1.2-1.2A1.2,1.2,0,0,1,16.5,9.4Zm-7.8,0a1.2,1.2,0,1,1,1.2-1.2A1.2,1.2,0,0,1,8.7,9.4ZM12,2A10,10,0,0,0,2,12a9.9,9.9,0,0,0,3.3,7.1,1,1,0,0,0,1.4-1.4L5.3,16.3a1,1,0,0,0-1.4-1.4,7.8,7.8,0,0,1,0-5.8,1,1,0,0,0,1.4-1.4L3.9,6.3A1,1,0,0,0,2.5,4.9,10,10,0,0,0,12,2Zm1.5,18.9a1,1,0,0,0-1.2.3,7.7,7.7,0,0,1-1.6,1.3,1,1,0,0,0-.4,1.3,10,10,0,0,0,10.6-4.2,1,1,0,0,0-1.2-.3,8.7,8.7,0,0,1-6.2-2.9,1,1,0,0,0-1.4,1.4,8.4,8.4,0,0,1,6.2,2.9,1,1,0,0,0,1.2.3,10,10,0,0,0-7-1.3Zm3.3-1.6a1,1,0,0,0,1.4,1.4,8.4,8.4,0,0,1,5.2-1.5,1,1,0,1,0,0-2,6.5,6.5,0,0,0-4.8,1.5,1,1,0,0,0-.4,1.4ZM20.1,2.5a1,1,0,0,0-1.4,1.4l1.4,1.4a1,1,0,0,0,1.4-1.4A10,10,0,0,0,20.1,2.5Z" opacity="0.4"/>
-      <path d="M12,4a8,8,0,0,0-8,8,7.9,7.9,0,0,0,1.9,5.2,1,1,0,0,0,1.4-1.4L6.6,15.1a1,1,0,0,0-1.3-1.3,6,6,0,1,1,8.5,8.5,1,1,0,0,0-1.3-1.3l-.7.7a1,1,0,0,0,1.4,1.4,7.9,7.9,0,0,0,5.2-1.9,8,8,0,0,0-3.8-11.2Z"/>
-      <path d="M12,12.5a3.5,3.5,0,0,0-6,0,1,1,0,0,0,1,1h4a1,1,0,0,0,1-1Z"/>
-    </svg>
-);
 
 
 export default function UserProfilePage() {
@@ -264,7 +251,7 @@ export default function UserProfilePage() {
 
     const backPath = useMemo(() => {
         if (!loggedInUser) return '#';
-        if (loggedInUser.role === 'Administrador') return '/dashboard/admin/users';
+        if (loggedInUser.role === 'Administrador') return '/dashboard/admin/reports';
         if (loggedInUser.role === 'Coordinador') return '/dashboard/overview';
         if (loggedInUser.role === 'Operario') return '/dashboard/tasks';
         return '#';
@@ -348,7 +335,7 @@ export default function UserProfilePage() {
                                         <p className="text-sm text-muted-foreground">T. en Pausa</p>
                                     </div>
                                      <div className="p-4 bg-muted/50 rounded-lg">
-                                        <DeadTimeIcon className="h-6 w-6 mx-auto mb-2 text-red-600" />
+                                        <Skull className="h-6 w-6 mx-auto mb-2 text-red-600" />
                                         <p className="text-2xl font-bold">{formatHoursAndMinutes(deadTimeHours)}</p>
                                         <p className="text-sm text-muted-foreground">T. Muerto</p>
                                     </div>
