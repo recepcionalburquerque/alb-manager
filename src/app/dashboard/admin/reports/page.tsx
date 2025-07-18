@@ -1,26 +1,31 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon } from "lucide-react";
+import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon, ServerCrash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { format } from "date-fns";
+import { format, subDays } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
+import type { OT } from '../ots/page';
+import type { CompletedTask } from '../tasks/page';
 
-// --- MOCK DATA (re-using some logic from admin page for consistency) ---
-const users = userDatabase.users.filter(u => u.role === 'Operario');
-
+// --- STORAGE KEYS ---
+const OT_STORAGE_KEY = 'ots_data';
+const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
+
+// --- DATA TYPES & HELPERS ---
+const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -31,78 +36,27 @@ const getPerformanceColor = (performance: string) => {
     }
 };
 
-const summaryData = {
-    period: "01/07/2024 - 31/07/2024",
-    overallPerformance: "Normal",
-    performanceChange: 5, // percentage
-    totalOts: 50,
-    completedOts: 42,
-    mostEfficient: { name: "SANCHEZ GONZALO", efficiency: 82 }, // percentage below expected time
-    leastEfficient: { name: "NUÑEZ VICTOR", efficiency: 125 }, // percentage above expected time
-    topOt: { id: "OT-005", performance: "Eficiente", realTime: 25.5, expectedTime: 29.0 },
-    slowestOt: { id: "OT-002", performance: "Lento", realTime: 40.0, expectedTime: 31.0 },
+const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | null) => {
+    if (actualTime === null || idealTime === null || idealTime === 0) return 'N/A';
+    
+    const ratio = actualTime / idealTime;
+    if (ratio < 0.90) return 'Eficiente';
+    if (ratio <= 1.10) return 'Normal';
+    return 'Lento';
 };
 
-// Generate more realistic task data with dates for filtering
-const generateOperatorTasks = () => {
-    let tasks: any[] = [];
-    users.forEach(user => {
-        const taskCount = Math.floor(Math.random() * 15 + 10);
-        for(let i=0; i<taskCount; i++) {
-            const date = new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000); // within last 30 days
-            tasks.push({
-                userId: user.id,
-                date: date,
-                hours: Math.random() * 8 + 1, // hours in decimal
-                performance: ['Eficiente', 'Normal', 'Lento'][Math.floor(Math.random() * 3)],
-            })
-        }
-    });
-    return tasks;
-}
-
-const allTasks = generateOperatorTasks();
-
-
-const calculateOperatorPerformance = (tasks: any[]) => {
-    const performanceByOperator = users.map(user => {
-        const userTasks = tasks.filter(t => t.userId === user.id);
-        if (userTasks.length === 0) {
-            return {
-                ...user,
-                tasksCompleted: 0,
-                avgPerformance: 'N/A',
-                totalHours: 0,
-            };
-        }
-
-        const totalHours = userTasks.reduce((acc, task) => acc + task.hours, 0);
-        const performanceCounts = userTasks.reduce((acc, task) => {
-            acc[task.performance] = (acc[task.performance] || 0) + 1;
-            return acc;
-        }, {} as Record<string, number>);
-
-        const avgPerformance = Object.keys(performanceCounts).length > 0
-            ? Object.keys(performanceCounts).reduce((a, b) => performanceCounts[a] > performanceCounts[b] ? a : b)
-            : 'N/A';
-
-        return {
-            ...user,
-            tasksCompleted: userTasks.length,
-            avgPerformance,
-            totalHours: totalHours
-        }
-    });
-    return performanceByOperator;
+const getPerformanceRatio = (idealTime: number | null, actualTime: number | null) => {
+    if (actualTime === null || idealTime === null || idealTime === 0) return null;
+    return actualTime / idealTime;
 };
 
-
-// --- END MOCK DATA ---
-
+// --- COMPONENT LOGIC ---
 export default function ReportsPage() {
     const today = new Date();
-    const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate());
+    const lastMonth = subDays(today, 30);
     
+    const [ots, setOts] = useState<OT[]>([]);
+    const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: lastMonth, to: today });
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
@@ -110,98 +64,147 @@ export default function ReportsPage() {
     useEffect(() => {
         try {
             const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
-            if (storedAvatars) {
-                setAvatars(JSON.parse(storedAvatars));
-            }
+            if (storedAvatars) setAvatars(JSON.parse(storedAvatars));
+
+            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+            if(storedOts) setOts(JSON.parse(storedOts));
+
+            const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
+            if(storedCompleted) setAllCompletedTasks(JSON.parse(storedCompleted));
+
         } catch (e) { console.error(e); }
     }, []);
 
-    const filteredTasks = allTasks.filter(task => {
-        const taskDate = task.date;
-        if (!dateRange?.from || !dateRange?.to) return true;
-        return taskDate >= dateRange.from && taskDate <= dateRange.to;
-    });
+    const filteredTasks = useMemo(() => {
+        return allCompletedTasks.filter(task => {
+            if (!task.date) return false;
+            // Assuming task.date is 'DD/MM/YYYY'
+            const [day, month, year] = task.date.split('/').map(Number);
+            const taskDate = new Date(year, month - 1, day);
+            
+            if (!dateRange?.from || !dateRange?.to) return true;
+            
+            const from = new Date(dateRange.from);
+            from.setHours(0,0,0,0);
+            const to = new Date(dateRange.to);
+            to.setHours(23,59,59,999);
+
+            return taskDate >= from && taskDate <= to;
+        });
+    }, [allCompletedTasks, dateRange]);
     
-    const operatorPerformance = calculateOperatorPerformance(filteredTasks).filter(op => {
-        if (performanceFilter === 'all') return true;
-        return op.avgPerformance === performanceFilter;
-    });
+    const operatorPerformance = useMemo(() => {
+        const performanceByOperator = operators.map(user => {
+            const userTasks = filteredTasks.filter(t => t.userId === user.id);
+            if (userTasks.length === 0) {
+                return { id: user.id, name: user.name, tasksCompleted: 0, avgPerformance: 'N/A', totalHours: 0 };
+            }
+
+            const totalHours = userTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
+            
+            const performanceScores: number[] = userTasks.map(task => getPerformanceRatio(task.suggestedTime, task.actualTime / 3600))
+                .filter((r): r is number => r !== null);
+            
+            let avgPerformance = 'N/A';
+            if (performanceScores.length > 0) {
+                const avgRatio = performanceScores.reduce((acc, r) => acc + r, 0) / performanceScores.length;
+                if (avgRatio < 0.90) avgPerformance = 'Eficiente';
+                else if (avgRatio <= 1.10) avgPerformance = 'Normal';
+                else avgPerformance = 'Lento';
+            }
+
+            return { id: user.id, name: user.name, tasksCompleted: userTasks.length, avgPerformance, totalHours };
+        });
+
+        return performanceByOperator.filter(op => {
+            if (performanceFilter === 'all') return true;
+            return op.avgPerformance === performanceFilter;
+        });
+
+    }, [filteredTasks, performanceFilter]);
+
+    const summaryData = useMemo(() => {
+        if (filteredTasks.length === 0) {
+            return {
+                overallPerformance: "N/A",
+                mostEfficient: { name: "N/A" },
+                leastEfficient: { name: "N/A" },
+                topOt: null,
+                slowestOt: null,
+                completedOts: 0,
+                totalOtsInPeriod: 0,
+            };
+        }
+
+        const performanceRatios = filteredTasks.map(t => getPerformanceRatio(t.suggestedTime, t.actualTime/3600)).filter((r): r is number => r !== null);
+        const avgRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : 1;
+        const overallPerformance = avgRatio < 0.9 ? 'Eficiente' : avgRatio <= 1.1 ? 'Normal' : 'Lento';
+
+        const sortedOperators = [...operatorPerformance].filter(op => op.avgPerformance !== 'N/A').sort((a,b) => {
+            const scoreA = a.avgPerformance === 'Eficiente' ? 1 : a.avgPerformance === 'Normal' ? 2 : 3;
+            const scoreB = b.avgPerformance === 'Eficiente' ? 1 : b.avgPerformance === 'Normal' ? 2 : 3;
+            return scoreA - scoreB;
+        });
+
+        const otsInPeriod = [...new Set(filteredTasks.map(t => t.details.id))];
+        const otPerformances = otsInPeriod.map(otId => {
+            const otDetails = ots.find(ot => ot.id === otId);
+            if (!otDetails) return null;
+
+            const tasksForOt = filteredTasks.filter(t => t.details.id === otId);
+            const totalRealTime = tasksForOt.reduce((acc, t) => acc + (t.actualTime / 3600), 0);
+            const totalExpectedTime = tasksForOt.reduce((acc, t) => acc + (t.suggestedTime ?? 0), 0);
+            const ratio = getPerformanceRatio(totalExpectedTime, totalRealTime);
+
+            if (ratio === null) return null;
+
+            return { id: otId, realTime: totalRealTime, expectedTime: totalExpectedTime, ratio: ratio };
+        }).filter((ot): ot is NonNullable<typeof ot> => ot !== null);
+
+        otPerformances.sort((a, b) => a.ratio - b.ratio);
+
+        const topOt = otPerformances.length > 0 ? otPerformances[0] : null;
+        const slowestOt = otPerformances.length > 0 ? otPerformances[otPerformances.length - 1] : null;
+        
+        const completedOtsCount = otsInPeriod.filter(otId => {
+            const otDetails = ots.find(ot => ot.id === otId);
+            const tasksForOt = allCompletedTasks.filter(t => t.details.id === otId);
+            return otDetails?.tasks?.length === tasksForOt.length;
+        }).length;
+
+        return {
+            overallPerformance,
+            mostEfficient: sortedOperators.length > 0 ? sortedOperators[0] : { name: "N/A" },
+            leastEfficient: sortedOperators.length > 0 ? sortedOperators[sortedOperators.length - 1] : { name: "N/A" },
+            topOt,
+            slowestOt,
+            completedOts: completedOtsCount,
+            totalOtsInPeriod: otsInPeriod.length,
+        }
+
+    }, [filteredTasks, operatorPerformance, ots, allCompletedTasks]);
+
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div>
-                <h1 className="text-3xl font-headline font-bold">Informe Mensual de Rendimiento</h1>
+                <h1 className="text-3xl font-headline font-bold">Informe de Rendimiento</h1>
                 <p className="text-muted-foreground">
                     Resumen de la actividad y eficiencia de la planta para el período seleccionado.
                 </p>
             </div>
 
-            {/* KPIs */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Rendimiento General</CardTitle>
-                        <Badge variant="default" className={getPerformanceColor(summaryData.overallPerformance)}>{summaryData.overallPerformance}</Badge>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">
-                            {summaryData.performanceChange > 0 ? <ArrowUp className="text-green-500 inline" /> : <ArrowDown className="text-red-500 inline" />}
-                            {summaryData.performanceChange}%
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                            vs. el mes anterior
-                        </p>
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">OTs Completadas</CardTitle>
-                        <Trophy className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{summaryData.completedOts} / {summaryData.totalOts}</div>
-                        <p className="text-xs text-muted-foreground">
-                           {((summaryData.completedOts/summaryData.totalOts)*100).toFixed(0)}% de OTs finalizadas
-                        </p>
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Top Rendimiento</CardTitle>
-                        <Star className="h-4 w-4 text-yellow-400" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{summaryData.mostEfficient.name}</div>
-                        <p className="text-xs text-muted-foreground">
-                           Más eficiente del mes
-                        </p>
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">A Mejorar</CardTitle>
-                        <TrendingDown className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{summaryData.leastEfficient.name}</div>
-                        <p className="text-xs text-muted-foreground">
-                            Con mayor tiempo promedio por tarea
-                        </p>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Operator Performance Table */}
-            <Card>
-                <CardHeader>
-                    <div className='flex flex-col md:flex-row md:justify-between md:items-center gap-4'>
+            {/* Filters */}
+             <Card>
+                 <CardHeader>
+                    <div className='flex flex-col md:flex-row md:justify-between md:items-start gap-4'>
                         <div>
-                            <CardTitle>Rendimiento por Operario</CardTitle>
-                            <CardDescription>Resumen individual de tareas completadas y eficiencia.</CardDescription>
+                            <CardTitle>Filtros del Informe</CardTitle>
+                            <CardDescription>Ajuste el período y los criterios para analizar los datos.</CardDescription>
                         </div>
-                         <div className="flex items-center gap-2">
+                         <div className="flex flex-col sm:flex-row items-center gap-2">
                             <Select value={performanceFilter} onValueChange={setPerformanceFilter}>
-                                <SelectTrigger className="w-[180px]">
+                                <SelectTrigger className="w-full sm:w-[180px]">
                                     <SelectValue placeholder="Filtrar por rendimiento" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -215,17 +218,17 @@ export default function ReportsPage() {
                                 <PopoverTrigger asChild>
                                     <Button
                                     variant={"outline"}
-                                    className="w-[280px] justify-start text-left font-normal"
+                                    className="w-full sm:w-[280px] justify-start text-left font-normal"
                                     >
                                     <CalendarIcon className="mr-2 h-4 w-4" />
                                     {dateRange?.from ? (
                                         dateRange.to ? (
                                         <>
-                                            {format(dateRange.from, "LLL dd, y", { locale: es })} -{" "}
-                                            {format(dateRange.to, "LLL dd, y", { locale: es })}
+                                            {format(dateRange.from, "dd 'de' LLL, y", { locale: es })} -{" "}
+                                            {format(dateRange.to, "dd 'de' LLL, y", { locale: es })}
                                         </>
                                         ) : (
-                                        format(dateRange.from, "LLL dd, y", { locale: es })
+                                        format(dateRange.from, "dd 'de' LLL, y", { locale: es })
                                         )
                                     ) : (
                                         <span>Seleccione un rango de fechas</span>
@@ -246,6 +249,68 @@ export default function ReportsPage() {
                             </Popover>
                          </div>
                     </div>
+                 </CardHeader>
+            </Card>
+
+            {/* KPIs */}
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Rendimiento General</CardTitle>
+                        <Badge variant="default" className={getPerformanceColor(summaryData.overallPerformance)}>{summaryData.overallPerformance}</Badge>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">
+                           {summaryData.overallPerformance}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                            Promedio del período
+                        </p>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">OTs Finalizadas</CardTitle>
+                        <Trophy className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{summaryData.completedOts} / {summaryData.totalOtsInPeriod}</div>
+                        <p className="text-xs text-muted-foreground">
+                           {summaryData.totalOtsInPeriod > 0 ? `${((summaryData.completedOts/summaryData.totalOtsInPeriod)*100).toFixed(0)}% completadas en período` : 'Sin datos'}
+                        </p>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Top Rendimiento</CardTitle>
+                        <Star className="h-4 w-4 text-yellow-400" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold truncate">{summaryData.mostEfficient.name}</div>
+                        <p className="text-xs text-muted-foreground">
+                           Más eficiente del período
+                        </p>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">A Mejorar</CardTitle>
+                        <TrendingDown className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold truncate">{summaryData.leastEfficient.name}</div>
+                        <p className="text-xs text-muted-foreground">
+                            Con mayor tiempo promedio por tarea
+                        </p>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {/* Operator Performance Table */}
+            <Card>
+                <CardHeader>
+                    <CardTitle>Rendimiento por Operario</CardTitle>
+                    <CardDescription>Resumen individual de tareas completadas y eficiencia en el período seleccionado.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -258,7 +323,7 @@ export default function ReportsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {operatorPerformance.map(op => (
+                            {operatorPerformance.length > 0 ? operatorPerformance.map(op => (
                                 <TableRow key={op.id}>
                                     <TableCell>
                                         <div className="flex items-center gap-2">
@@ -279,7 +344,13 @@ export default function ReportsPage() {
                                         )}
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            )) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="h-24 text-center">
+                                        No hay datos de tareas para el período o filtros seleccionados.
+                                    </TableCell>
+                                </TableRow>
+                            )}
                         </TableBody>
                     </Table>
                 </CardContent>
@@ -289,28 +360,40 @@ export default function ReportsPage() {
              <Card>
                 <CardHeader>
                     <CardTitle>Órdenes de Trabajo Destacadas</CardTitle>
-                    <CardDescription>Las OTs con mejor y peor rendimiento del mes.</CardDescription>
+                    <CardDescription>Las OTs con mejor y peor rendimiento del período.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid md:grid-cols-2 gap-6">
-                    <div className="p-4 rounded-lg bg-green-50 border border-green-200">
-                        <h4 className="font-semibold text-green-800 flex items-center gap-2"><TrendingUp />OT más eficiente: {summaryData.topOt.id}</h4>
-                         <div className="flex items-center gap-4 text-sm mt-2">
-                            <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(summaryData.topOt.realTime)} / {formatHoursAndMinutes(summaryData.topOt.expectedTime)}</span>
-                            <Badge variant="default" className={getPerformanceColor(summaryData.topOt.performance)}>{summaryData.topOt.performance}</Badge>
+                    {summaryData.topOt ? (
+                        <div className="p-4 rounded-lg bg-green-50 border border-green-200">
+                            <h4 className="font-semibold text-green-800 flex items-center gap-2"><TrendingUp />OT más eficiente: {summaryData.topOt.id}</h4>
+                            <div className="flex items-center gap-4 text-sm mt-2">
+                                <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(summaryData.topOt.realTime)} / {formatHoursAndMinutes(summaryData.topOt.expectedTime)}</span>
+                                <Badge variant="default" className={getPerformanceColor('Eficiente')}>Eficiente</Badge>
+                            </div>
                         </div>
-                    </div>
-                     <div className="p-4 rounded-lg bg-red-50 border border-red-200">
-                        <h4 className="font-semibold text-red-800 flex items-center gap-2"><TrendingDown />OT con mayor demora: {summaryData.slowestOt.id}</h4>
-                        <div className="flex items-center gap-4 text-sm mt-2">
-                            <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(summaryData.slowestOt.realTime)} / {formatHoursAndMinutes(summaryData.slowestOt.expectedTime)}</span>
-                            <Badge variant="default" className={getPerformanceColor(summaryData.slowestOt.performance)}>{summaryData.slowestOt.performance}</Badge>
+                    ) : (
+                        <div className="p-4 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-center text-muted-foreground">
+                           <ServerCrash className="mr-2 h-4 w-4" /> Sin datos para OT eficiente.
                         </div>
-                    </div>
+                    )}
+                     {summaryData.slowestOt ? (
+                        <div className="p-4 rounded-lg bg-red-50 border border-red-200">
+                            <h4 className="font-semibold text-red-800 flex items-center gap-2"><TrendingDown />OT con mayor demora: {summaryData.slowestOt.id}</h4>
+                            <div className="flex items-center gap-4 text-sm mt-2">
+                                <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(summaryData.slowestOt.realTime)} / {formatHoursAndMinutes(summaryData.slowestOt.expectedTime)}</span>
+                                <Badge variant="default" className={getPerformanceColor('Lento')}>Lento</Badge>
+                            </div>
+                        </div>
+                     ) : (
+                         <div className="p-4 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-center text-muted-foreground">
+                            <ServerCrash className="mr-2 h-4 w-4" /> Sin datos para OT con demora.
+                        </div>
+                     )}
                 </CardContent>
             </Card>
 
              <div className="text-center">
-                <Button>Exportar Informe como PDF</Button>
+                <Button disabled>Exportar Informe como PDF (Próximamente)</Button>
             </div>
 
         </div>
