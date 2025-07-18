@@ -6,15 +6,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon, ServerCrash } from "lucide-react";
+import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon, ServerCrash, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { format, subDays } from "date-fns";
+import { format, subDays, isWithinInterval, startOfToday } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
-import { formatHoursAndMinutes } from '@/lib/utils';
+import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
 import type { OT } from '../../ots/page';
 import type { CompletedTask } from '../../tasks/page';
@@ -24,9 +24,13 @@ import Link from 'next/link';
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
+const WORKDAY_HOURS = 9;
 
 // --- DATA TYPES & HELPERS ---
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
+
+type SortableColumn = 'tasksCompleted' | 'operativeTimeHours' | 'deadTimeHours' | 'avgPerformance';
+type SortDirection = 'asc' | 'desc';
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -61,6 +65,8 @@ export default function ReportsPage() {
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: lastMonth, to: today });
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
+    const [sortConfig, setSortConfig] = useState<{ key: SortableColumn, direction: SortDirection }>({ key: 'avgPerformance', direction: 'asc' });
+
 
     useEffect(() => {
         try {
@@ -90,7 +96,7 @@ export default function ReportsPage() {
             const to = new Date(dateRange.to);
             to.setHours(23,59,59,999);
 
-            return taskDate >= from && taskDate <= to;
+            return isWithinInterval(taskDate, { start: from, end: to });
         });
     }, [allCompletedTasks, dateRange]);
     
@@ -98,10 +104,19 @@ export default function ReportsPage() {
         const performanceByOperator = operators.map(user => {
             const userTasks = filteredTasks.filter(t => t.userId === user.id);
             if (userTasks.length === 0) {
-                return { id: user.id, name: user.name, tasksCompleted: 0, avgPerformance: 'N/A', totalHours: 0 };
+                return { id: user.id, name: user.name, tasksCompleted: 0, avgPerformance: 'N/A', operativeTimeHours: 0, pausedTimeHours: 0, deadTimeHours: 0 };
             }
 
-            const totalHours = userTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
+            const operativeTimeHours = userTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
+            const pausedTimeHours = 0; // TODO: Implement pause tracking
+            
+            const workDays = new Set(userTasks.map(t => {
+                const [day, month, year] = t.date.split('/').map(Number);
+                return new Date(year, month - 1, day).toDateString();
+            })).size;
+
+            const totalWorkHours = workDays * WORKDAY_HOURS;
+            const deadTimeHours = Math.max(0, totalWorkHours - operativeTimeHours - pausedTimeHours);
             
             const performanceScores: number[] = userTasks.map(task => getPerformanceRatio(task.suggestedTime, task.actualTime / 3600))
                 .filter((r): r is number => r !== null);
@@ -114,15 +129,53 @@ export default function ReportsPage() {
                 else avgPerformance = 'Lento';
             }
 
-            return { id: user.id, name: user.name, tasksCompleted: userTasks.length, avgPerformance, totalHours };
+            return { id: user.id, name: user.name, tasksCompleted: userTasks.length, avgPerformance, operativeTimeHours, pausedTimeHours, deadTimeHours };
         });
 
-        return performanceByOperator.filter(op => {
+        const sortedData = [...performanceByOperator].sort((a, b) => {
+            const aValue = a[sortConfig.key];
+            const bValue = b[sortConfig.key];
+            
+            // Special handling for performance string
+            if (sortConfig.key === 'avgPerformance') {
+                 const score = { 'Eficiente': 1, 'Normal': 2, 'Lento': 3, 'N/A': 4 };
+                 const comparison = score[aValue as keyof typeof score] - score[bValue as keyof typeof score];
+                 return sortConfig.direction === 'asc' ? comparison : -comparison;
+            }
+
+            if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+            return 0;
+        });
+
+        return sortedData.filter(op => {
             if (performanceFilter === 'all') return true;
             return op.avgPerformance === performanceFilter;
         });
 
-    }, [filteredTasks, performanceFilter]);
+    }, [filteredTasks, performanceFilter, sortConfig]);
+
+     const handleSort = (key: SortableColumn) => {
+        setSortConfig(prev => ({
+            key,
+            direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
+        }));
+    };
+
+    const SortableHeader = ({ columnKey, label, className }: { columnKey: SortableColumn, label: string, className?: string }) => {
+        const isSorted = sortConfig.key === columnKey;
+        return (
+            <TableHead className={cn("cursor-pointer hover:bg-muted/50", className)} onClick={() => handleSort(columnKey)}>
+                <div className="flex items-center gap-2">
+                    {label}
+                    {isSorted ? (
+                        sortConfig.direction === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
+                    ) : <ChevronsUpDown className="h-4 w-4 opacity-50" />}
+                </div>
+            </TableHead>
+        );
+    };
+
 
     const summaryData = useMemo(() => {
         if (filteredTasks.length === 0) {
@@ -318,9 +371,11 @@ export default function ReportsPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Operario</TableHead>
-                                <TableHead>Tareas Completadas</TableHead>
-                                <TableHead>Horas Registradas</TableHead>
-                                <TableHead>Rendimiento Promedio</TableHead>
+                                <SortableHeader columnKey="tasksCompleted" label="Tareas Completadas" />
+                                <SortableHeader columnKey="operativeTimeHours" label="T. Operativo" />
+                                <TableHead>T. en Pausa</TableHead>
+                                <SortableHeader columnKey="deadTimeHours" label="T. Muerto" />
+                                <SortableHeader columnKey="avgPerformance" label="Rendimiento Promedio" />
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -336,7 +391,9 @@ export default function ReportsPage() {
                                         </Link>
                                     </TableCell>
                                     <TableCell>{op.tasksCompleted}</TableCell>
-                                    <TableCell>{formatHoursAndMinutes(op.totalHours)}</TableCell>
+                                    <TableCell>{formatHoursAndMinutes(op.operativeTimeHours)}</TableCell>
+                                    <TableCell>{formatHoursAndMinutes(op.pausedTimeHours)}</TableCell>
+                                    <TableCell>{formatHoursAndMinutes(op.deadTimeHours)}</TableCell>
                                     <TableCell>
                                         {op.avgPerformance !== 'N/A' ? (
                                             <Badge className={getPerformanceColor(op.avgPerformance)}>{op.avgPerformance}</Badge>
@@ -347,7 +404,7 @@ export default function ReportsPage() {
                                 </TableRow>
                             )) : (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="h-24 text-center">
+                                    <TableCell colSpan={6} className="h-24 text-center">
                                         No hay datos de tareas para el período o filtros seleccionados.
                                     </TableCell>
                                 </TableRow>
@@ -400,3 +457,5 @@ export default function ReportsPage() {
         </div>
     )
 }
+
+    
