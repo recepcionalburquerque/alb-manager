@@ -353,7 +353,7 @@ export default function ReportsPage() {
             const totalExpectedTime = tasksForOt.reduce((acc, t) => acc + (t.suggestedTime ?? 0), 0);
             const ratio = getPerformanceRatio(totalExpectedTime, totalRealTime);
             if (ratio === null) return null;
-            return { id: otId, realTime: totalRealTime, expectedTime: totalExpectedTime, ratio: ratio };
+            return { id: otId, cliente: otDetails.cliente, realTime: totalRealTime, expectedTime: totalExpectedTime, ratio: ratio };
         }).filter((ot): ot is NonNullable<typeof ot> => ot !== null);
 
         otPerformances.sort((a, b) => a.ratio - b.ratio);
@@ -599,7 +599,7 @@ export default function ReportsPage() {
                 <CardContent className="grid md:grid-cols-2 gap-6">
                     {otHighlightsData.topOt ? (
                         <div className="p-4 rounded-lg bg-green-50 border border-green-200">
-                            <h4 className="font-semibold text-green-800 flex items-center gap-2"><TrendingUp />OT más eficiente: {otHighlightsData.topOt.id}</h4>
+                            <h4 className="font-semibold text-green-800 flex items-center gap-2"><TrendingUp />OT más eficiente: {otHighlightsData.topOt.id} ({otHighlightsData.topOt.cliente})</h4>
                             <div className="flex items-center gap-4 text-sm mt-2">
                                 <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(otHighlightsData.topOt.realTime)} / {formatHoursAndMinutes(otHighlightsData.topOt.expectedTime)}</span>
                                 <Badge variant="default" className={getPerformanceColor('Eficiente')}>Eficiente</Badge>
@@ -612,7 +612,7 @@ export default function ReportsPage() {
                     )}
                      {otHighlightsData.slowestOt ? (
                         <div className="p-4 rounded-lg bg-red-50 border border-red-200">
-                            <h4 className="font-semibold text-red-800 flex items-center gap-2"><TrendingDown />OT con mayor demora: {otHighlightsData.slowestOt.id}</h4>
+                            <h4 className="font-semibold text-red-800 flex items-center gap-2"><TrendingDown />OT con mayor demora: {otHighlightsData.slowestOt.id} ({otHighlightsData.slowestOt.cliente})</h4>
                             <div className="flex items-center gap-4 text-sm mt-2">
                                 <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(otHighlightsData.slowestOt.realTime)} / {formatHoursAndMinutes(otHighlightsData.slowestOt.expectedTime)}</span>
                                 <Badge variant="default" className={getPerformanceColor('Lento')}>Lento</Badge>
