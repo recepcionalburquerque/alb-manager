@@ -136,6 +136,9 @@ export default function ReportsPage() {
     const [costDateRange, setCostDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
     const [costStatusFilter, setCostStatusFilter] = useState<string>('all');
     const [costSearchQuery, setCostSearchQuery] = useState('');
+    
+    // State for OT Highlights
+    const [otHighlightsDateRange, setOtHighlightsDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
 
 
     // --- DATA LOADING ---
@@ -179,6 +182,8 @@ export default function ReportsPage() {
     const kpiTasks = useMemo(() => filterTasksByDate(allCompletedTasks, kpiDateRange), [allCompletedTasks, kpiDateRange]);
     const operatorTasks = useMemo(() => filterTasksByDate(allCompletedTasks, operatorDateRange), [allCompletedTasks, operatorDateRange]);
     const costTasks = useMemo(() => filterTasksByDate(allCompletedTasks, costDateRange), [allCompletedTasks, costDateRange]);
+    const otHighlightsTasks = useMemo(() => filterTasksByDate(allCompletedTasks, otHighlightsDateRange), [allCompletedTasks, otHighlightsDateRange]);
+
 
     // --- OPERATOR PERFORMANCE LOGIC ---
     const operatorPerformance = useMemo(() => {
@@ -297,7 +302,7 @@ export default function ReportsPage() {
         if (kpiTasks.length === 0) {
             return {
                 overallPerformance: "N/A", mostEfficient: { name: "N/A" }, leastEfficient: { name: "N/A" },
-                topOt: null, slowestOt: null, completedOts: 0, totalOtsInPeriod: 0,
+                completedOts: 0, totalOtsInPeriod: 0,
             };
         }
 
@@ -316,18 +321,6 @@ export default function ReportsPage() {
         perfByOp.sort((a,b) => a.avgRatio - b.avgRatio);
 
         const otsInPeriod = [...new Set(kpiTasks.map(t => t.details.id))];
-        const otPerformances = otsInPeriod.map(otId => {
-            const otDetails = ots.find(ot => ot.id === otId);
-            if (!otDetails) return null;
-            const tasksForOt = kpiTasks.filter(t => t.details.id === otId);
-            const totalRealTime = tasksForOt.reduce((acc, t) => acc + (t.actualTime / 3600), 0);
-            const totalExpectedTime = tasksForOt.reduce((acc, t) => acc + (t.suggestedTime ?? 0), 0);
-            const ratio = getPerformanceRatio(totalExpectedTime, totalRealTime);
-            if (ratio === null) return null;
-            return { id: otId, realTime: totalRealTime, expectedTime: totalExpectedTime, ratio: ratio };
-        }).filter((ot): ot is NonNullable<typeof ot> => ot !== null);
-
-        otPerformances.sort((a, b) => a.ratio - b.ratio);
 
         const completedOtsCount = otsInPeriod.filter(otId => {
             const otDetails = ots.find(ot => ot.id === otId);
@@ -339,13 +332,38 @@ export default function ReportsPage() {
             overallPerformance,
             mostEfficient: perfByOp.length > 0 ? perfByOp[0] : { name: "N/A" },
             leastEfficient: perfByOp.length > 0 ? perfByOp[perfByOp.length - 1] : { name: "N/A" },
-            topOt: otPerformances.length > 0 ? otPerformances[0] : null,
-            slowestOt: otPerformances.length > 0 ? otPerformances[otPerformances.length - 1] : null,
             completedOts: completedOtsCount,
             totalOtsInPeriod: otsInPeriod.length,
         }
 
     }, [kpiTasks, ots, allCompletedTasks]);
+
+    // --- OT HIGHLIGHTS LOGIC ---
+    const otHighlightsData = useMemo(() => {
+        if (otHighlightsTasks.length === 0) {
+            return { topOt: null, slowestOt: null };
+        }
+        
+        const otsInPeriod = [...new Set(otHighlightsTasks.map(t => t.details.id))];
+        const otPerformances = otsInPeriod.map(otId => {
+            const otDetails = ots.find(ot => ot.id === otId);
+            if (!otDetails) return null;
+            const tasksForOt = otHighlightsTasks.filter(t => t.details.id === otId);
+            const totalRealTime = tasksForOt.reduce((acc, t) => acc + (t.actualTime / 3600), 0);
+            const totalExpectedTime = tasksForOt.reduce((acc, t) => acc + (t.suggestedTime ?? 0), 0);
+            const ratio = getPerformanceRatio(totalExpectedTime, totalRealTime);
+            if (ratio === null) return null;
+            return { id: otId, realTime: totalRealTime, expectedTime: totalExpectedTime, ratio: ratio };
+        }).filter((ot): ot is NonNullable<typeof ot> => ot !== null);
+
+        otPerformances.sort((a, b) => a.ratio - b.ratio);
+        
+        return {
+             topOt: otPerformances.length > 0 ? otPerformances[0] : null,
+             slowestOt: otPerformances.length > 0 ? otPerformances[otPerformances.length - 1] : null,
+        }
+    }, [otHighlightsTasks, ots]);
+
     
     // --- COST ANALYSIS LOGIC ---
     const costAnalysisData = useMemo(() => {
@@ -570,15 +588,20 @@ export default function ReportsPage() {
             {/* OT Highlights */}
              <Card>
                 <CardHeader>
-                    <CardTitle>Órdenes de Trabajo Destacadas</CardTitle>
-                    <CardDescription>Las OTs con mejor y peor rendimiento del período (basado en el filtro de KPIs).</CardDescription>
+                    <div className='flex flex-col md:flex-row md:justify-between md:items-start gap-4'>
+                        <div>
+                            <CardTitle>Órdenes de Trabajo Destacadas</CardTitle>
+                            <CardDescription>Las OTs con mejor y peor rendimiento del período seleccionado.</CardDescription>
+                        </div>
+                        <DateRangePicker dateRange={otHighlightsDateRange} onDateRangeChange={setOtHighlightsDateRange} />
+                    </div>
                 </CardHeader>
                 <CardContent className="grid md:grid-cols-2 gap-6">
-                    {summaryData.topOt ? (
+                    {otHighlightsData.topOt ? (
                         <div className="p-4 rounded-lg bg-green-50 border border-green-200">
-                            <h4 className="font-semibold text-green-800 flex items-center gap-2"><TrendingUp />OT más eficiente: {summaryData.topOt.id}</h4>
+                            <h4 className="font-semibold text-green-800 flex items-center gap-2"><TrendingUp />OT más eficiente: {otHighlightsData.topOt.id}</h4>
                             <div className="flex items-center gap-4 text-sm mt-2">
-                                <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(summaryData.topOt.realTime)} / {formatHoursAndMinutes(summaryData.topOt.expectedTime)}</span>
+                                <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(otHighlightsData.topOt.realTime)} / {formatHoursAndMinutes(otHighlightsData.topOt.expectedTime)}</span>
                                 <Badge variant="default" className={getPerformanceColor('Eficiente')}>Eficiente</Badge>
                             </div>
                         </div>
@@ -587,11 +610,11 @@ export default function ReportsPage() {
                            <ServerCrash className="mr-2 h-4 w-4" /> Sin datos para OT eficiente.
                         </div>
                     )}
-                     {summaryData.slowestOt ? (
+                     {otHighlightsData.slowestOt ? (
                         <div className="p-4 rounded-lg bg-red-50 border border-red-200">
-                            <h4 className="font-semibold text-red-800 flex items-center gap-2"><TrendingDown />OT con mayor demora: {summaryData.slowestOt.id}</h4>
+                            <h4 className="font-semibold text-red-800 flex items-center gap-2"><TrendingDown />OT con mayor demora: {otHighlightsData.slowestOt.id}</h4>
                             <div className="flex items-center gap-4 text-sm mt-2">
-                                <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(summaryData.slowestOt.realTime)} / {formatHoursAndMinutes(summaryData.slowestOt.expectedTime)}</span>
+                                <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(otHighlightsData.slowestOt.realTime)} / {formatHoursAndMinutes(otHighlightsData.slowestOt.expectedTime)}</span>
                                 <Badge variant="default" className={getPerformanceColor('Lento')}>Lento</Badge>
                             </div>
                         </div>
@@ -700,7 +723,3 @@ export default function ReportsPage() {
         </div>
     )
 }
-
-    
-
-    
