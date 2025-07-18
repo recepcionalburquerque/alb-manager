@@ -1,21 +1,38 @@
 import type { HTMLAttributes } from 'react';
-import Image from 'next/image';
 
 // The component now accepts standard HTML div props.
 // The className will be passed to the container div.
 export function Logo(props: HTMLAttributes<HTMLDivElement>) {
-  const logoDataUri = "data:image/png;base64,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";
   return (
     <div {...props}>
-       <Image
-          src={logoDataUri}
-          alt="OT Manager Logo"
-          width={100} 
-          height={100}
-          className="h-full w-full"
-          aria-hidden="true"
-          priority // Preload the logo as it's important for LCP
+      <svg
+        width="100"
+        height="100"
+        viewBox="0 0 100 100"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className="h-full w-full"
+      >
+        <defs>
+          <linearGradient id="logoGradient" x1="50" y1="0" x2="50" y2="100" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#F97316" />
+            <stop offset="1" stopColor="#EA580C" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M50 0L95.5 27.25V81.75L50 100L4.5 81.75V27.25L50 0Z"
+          fill="url(#logoGradient)"
         />
+        <path
+          d="M71 74H62.375L50 45.4375L37.625 74H29L50 35L71 74Z"
+          fill="white"
+        />
+        <path
+          d="M50 56.875L40.75 74H59.25L50 56.875Z"
+          fill="white"
+        />
+      </svg>
     </div>
   );
 }
