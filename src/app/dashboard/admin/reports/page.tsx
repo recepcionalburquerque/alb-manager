@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon, ServerCrash, ChevronsUpDown, FileDown, DollarSign } from "lucide-react";
+import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon, ServerCrash, ChevronsUpDown, FileDown, DollarSign, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -23,6 +23,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { availableTasks } from '@/lib/constants';
+import { Input } from '@/components/ui/input';
 
 
 // --- STORAGE KEYS ---
@@ -134,6 +135,8 @@ export default function ReportsPage() {
     // State for Cost Analysis Table
     const [costDateRange, setCostDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
     const [costStatusFilter, setCostStatusFilter] = useState<string>('all');
+    const [costSearchQuery, setCostSearchQuery] = useState('');
+
 
     // --- DATA LOADING ---
     useEffect(() => {
@@ -348,7 +351,7 @@ export default function ReportsPage() {
     const costAnalysisData = useMemo(() => {
         const otsInPeriod = [...new Set(costTasks.map(task => task.details.id))];
         
-        const data = otsInPeriod.map(otId => {
+        let data = otsInPeriod.map(otId => {
             const otDetails = ots.find(ot => ot.id === otId);
             if (!otDetails) return null;
             
@@ -402,12 +405,22 @@ export default function ReportsPage() {
         }).filter((item): item is NonNullable<typeof item> => item !== null);
 
         // Apply status filter
-        if (costStatusFilter === 'all') {
-            return data;
+        if (costStatusFilter !== 'all') {
+            data = data.filter(ot => ot.status === costStatusFilter);
         }
-        return data.filter(ot => ot.status === costStatusFilter);
 
-    }, [costTasks, ots, liveTasks, allCompletedTasks, costStatusFilter]);
+        // Apply search filter
+        if (costSearchQuery) {
+            const query = costSearchQuery.toLowerCase();
+            data = data.filter(ot => 
+                ot.otId.toLowerCase().includes(query) ||
+                ot.cliente.toLowerCase().includes(query)
+            );
+        }
+
+        return data;
+
+    }, [costTasks, ots, liveTasks, allCompletedTasks, costStatusFilter, costSearchQuery]);
 
 
     return (
@@ -599,6 +612,16 @@ export default function ReportsPage() {
                             <CardDescription>Comparación de costos y tiempos reales vs. ideales para cada OT.</CardDescription>
                         </div>
                         <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+                            <div className="relative w-full sm:w-auto">
+                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    type="search"
+                                    placeholder="Buscar OT o cliente..."
+                                    className="pl-8 sm:w-[200px]"
+                                    value={costSearchQuery}
+                                    onChange={(e) => setCostSearchQuery(e.target.value)}
+                                />
+                            </div>
                            <Select value={costStatusFilter} onValueChange={setCostStatusFilter}>
                                 <SelectTrigger className="w-full sm:w-[180px]">
                                     <SelectValue placeholder="Filtrar por estado" />
