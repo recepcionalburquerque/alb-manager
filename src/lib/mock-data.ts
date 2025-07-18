@@ -9,6 +9,7 @@ interface User {
   email: string;
   role: 'Administrador' | 'Operario' | 'Coordinador';
   password?: string;
+  ratePerHour?: number;
 }
 
 const operatorNames = [
@@ -18,14 +19,15 @@ const operatorNames = [
 ];
 
 const initialUsers: User[] = [
-    { id: 'admin01', name: 'Admin Principal', email: 'admin@alburquerque.com', role: 'Administrador', password: '123456' },
-    { id: 'coord01', name: 'Coordinador Taller', email: 'coordinador@taller.com', role: 'Coordinador', password: '123456' },
+    { id: 'admin01', name: 'Admin Principal', email: 'admin@alburquerque.com', role: 'Administrador', password: '123456', ratePerHour: 0 },
+    { id: 'coord01', name: 'Coordinador Taller', email: 'coordinador@taller.com', role: 'Coordinador', password: '123456', ratePerHour: 0 },
     ...operatorNames.map((name, i) => ({
         id: `user${String(i + 1).padStart(2, '0')}`,
         name: name,
         email: `${name.toLowerCase().replace(/\s+/g, '.')}@taller.com`,
         role: 'Operario' as const,
-        password: '123456'
+        password: '123456',
+        ratePerHour: 0,
     })),
 ];
 

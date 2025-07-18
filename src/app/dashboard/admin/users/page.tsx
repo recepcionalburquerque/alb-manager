@@ -17,7 +17,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { userDatabase } from '@/lib/mock-data';
-import { SESSIONS_KEY } from '@/hooks/use-tab-session';
+import { SESSIONS_KEY, useTabSession } from '@/hooks/use-tab-session';
 
 
 interface User {
@@ -25,11 +25,13 @@ interface User {
   name: string;
   email: string;
   role: 'Administrador' | 'Coordinador' | 'Operario';
+  ratePerHour?: number;
 }
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 export default function UsersPage() {
+    const { user: loggedInUser } = useTabSession();
     const [users, setUsers] = useState<User[]>(userDatabase.users);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -63,6 +65,7 @@ export default function UsersPage() {
             name: `Nuevo Usuario (${email.split('@')[0]})`,
             email,
             role,
+            ratePerHour: 0
         };
 
         userDatabase.users.push(newUser);
@@ -121,6 +124,16 @@ export default function UsersPage() {
             variant: "destructive"
         });
     }
+    
+     const handleRateChange = (userId: string, newRate: number) => {
+        const userIndex = userDatabase.users.findIndex(u => u.id === userId);
+        if (userIndex > -1) {
+            userDatabase.users[userIndex].ratePerHour = newRate;
+            setUsers([...userDatabase.users]);
+            // Here you might want to save to a persistent backend in a real app
+            // For now, it updates the mock database in memory
+        }
+    };
 
     const getBadgeVariant = (role: User['role']): 'default' | 'secondary' | 'outline' => {
         switch (role) {
@@ -216,6 +229,9 @@ export default function UsersPage() {
                             <TableRow>
                                 <TableHead>Usuario</TableHead>
                                 <TableHead>Email</TableHead>
+                                {loggedInUser?.role === 'Administrador' && (
+                                     <TableHead>$/hora</TableHead>
+                                )}
                                 <TableHead>Rol</TableHead>
                                 <TableHead><span className="sr-only">Acciones</span></TableHead>
                             </TableRow>
@@ -224,7 +240,7 @@ export default function UsersPage() {
                             {filteredAndSortedUsers.map((user) => (
                                 <TableRow key={user.id}>
                                     <TableCell>
-                                        <Link href={user.id !== 'admin01' ? `/dashboard/admin/users/${user.id}` : '#'} className={`flex items-center gap-3 ${user.id !== 'admin01' ? 'hover:underline' : 'cursor-default'}`}>
+                                        <Link href={`/dashboard/admin/users/${user.id}`} className='flex items-center gap-3 hover:underline'>
                                             <Avatar>
                                                  <AvatarImage src={avatars[user.id] || `https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
                                                  <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
@@ -233,6 +249,21 @@ export default function UsersPage() {
                                         </Link>
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">{user.email}</TableCell>
+                                     {loggedInUser?.role === 'Administrador' && (
+                                        <TableCell>
+                                            <Input
+                                                type="number"
+                                                className="max-w-[100px]"
+                                                defaultValue={user.ratePerHour || 0}
+                                                onBlur={(e) => handleRateChange(user.id, Number(e.target.value))}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') {
+                                                        (e.target as HTMLInputElement).blur();
+                                                    }
+                                                }}
+                                            />
+                                        </TableCell>
+                                    )}
                                     <TableCell>
                                         <Badge variant={getBadgeVariant(user.role)}>
                                             {user.role}
@@ -323,4 +354,3 @@ export default function UsersPage() {
         </div>
     );
 }
-
