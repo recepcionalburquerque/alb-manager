@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, AlertOctagon } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -243,7 +243,7 @@ export default function UserProfilePage() {
     const backPath = useMemo(() => {
         if (!loggedInUser) return '#';
         switch (loggedInUser.role) {
-            case 'Administrador': return '/dashboard/admin/users';
+            case 'Administrador': return '/dashboard/admin/reports';
             case 'Coordinador': return '/dashboard/overview';
             case 'Operario': return '/dashboard/tasks';
             default: return '#';
@@ -328,7 +328,7 @@ export default function UserProfilePage() {
                                         <p className="text-sm text-muted-foreground">T. en Pausa</p>
                                     </div>
                                      <div className="p-4 bg-muted/50 rounded-lg">
-                                        <AlertOctagon className="h-6 w-6 mx-auto text-red-600 mb-2" />
+                                        <Skull className="h-6 w-6 mx-auto text-red-600 mb-2" />
                                         <p className="text-2xl font-bold">{formatHoursAndMinutes(deadTimeHours)}</p>
                                         <p className="text-sm text-muted-foreground">T. Muerto</p>
                                     </div>
@@ -388,6 +388,20 @@ export default function UserProfilePage() {
                             </CardContent>
                         </Card>
                     )}
+                     {user.role !== 'Operario' && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Actividad del Usuario</CardTitle>
+                                <CardDescription>No hay historial de tareas productivas para este rol.</CardDescription>
+                            </CardHeader>
+                             <CardContent>
+                                <div className="text-center py-12 text-muted-foreground">
+                                    <p>Los perfiles de {user.role} no registran tiempos de tareas.</p>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
+
 
                 </div>
 
@@ -454,9 +468,3 @@ export default function UserProfilePage() {
         </div>
     );
 }
-
-    
-
-    
-
-    
