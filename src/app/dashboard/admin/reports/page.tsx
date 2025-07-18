@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon, ServerCrash, ChevronsUpDown, FileDown } from "lucide-react";
+import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon, ServerCrash, ChevronsUpDown, FileDown, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -21,6 +21,7 @@ import type { CompletedTask } from '../../tasks/page';
 import Link from 'next/link';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 
 // --- STORAGE KEYS ---
@@ -57,6 +58,12 @@ const getPerformanceRatio = (idealTime: number | null, actualTime: number | null
     if (actualTime === null || idealTime === null || idealTime === 0) return null;
     return actualTime / idealTime;
 };
+
+const formatCurrency = (amount: number | null) => {
+    if (amount === null || isNaN(amount)) return "N/A";
+    return amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
+};
+
 
 // --- COMPONENT LOGIC ---
 export default function ReportsPage() {
@@ -276,6 +283,66 @@ export default function ReportsPage() {
         }
 
     }, [filteredTasks, operatorPerformance, ots, allCompletedTasks]);
+    
+    const costAnalysisData = useMemo(() => {
+        const otsInPeriod = [...new Set(filteredTasks.map(task => task.details.id))];
+        
+        return otsInPeriod.map(otId => {
+            const otDetails = ots.find(ot => ot.id === otId);
+            if (!otDetails) return null;
+            
+            const tasksForThisOt = filteredTasks.filter(task => task.details.id === otId);
+            if (tasksForThisOt.length === 0) return null;
+
+            const breakdownByUser: Record<string, {
+                userName: string;
+                actualTime: number;
+                actualCost: number;
+                idealTime: number;
+                idealCost: number;
+            }> = {};
+
+            tasksForThisOt.forEach(task => {
+                const user = userDatabase.users.find(u => u.id === task.userId);
+                if (!user) return;
+
+                if (!breakdownByUser[user.id]) {
+                    breakdownByUser[user.id] = {
+                        userName: user.name,
+                        actualTime: 0,
+                        actualCost: 0,
+                        idealTime: 0,
+                        idealCost: 0
+                    };
+                }
+
+                const actualTimeHours = task.actualTime / 3600;
+                const idealTimeHours = task.suggestedTime || 0;
+                const ratePerHour = user.ratePerHour || 0;
+
+                breakdownByUser[user.id].actualTime += actualTimeHours;
+                breakdownByUser[user.id].actualCost += actualTimeHours * ratePerHour;
+                breakdownByUser[user.id].idealTime += idealTimeHours;
+                breakdownByUser[user.id].idealCost += idealTimeHours * ratePerHour;
+            });
+            
+            const totals = Object.values(breakdownByUser).reduce((acc, user) => {
+                acc.totalActualTime += user.actualTime;
+                acc.totalActualCost += user.actualCost;
+                acc.totalIdealTime += user.idealTime;
+                acc.totalIdealCost += user.idealCost;
+                return acc;
+            }, { totalActualTime: 0, totalActualCost: 0, totalIdealTime: 0, totalIdealCost: 0 });
+
+            return {
+                otId,
+                cliente: otDetails.cliente || 'N/A',
+                ...totals,
+                breakdown: Object.values(breakdownByUser)
+            };
+        }).filter((item): item is NonNullable<typeof item> => item !== null);
+
+    }, [filteredTasks, ots]);
 
 
     return (
@@ -497,6 +564,60 @@ export default function ReportsPage() {
                 </CardContent>
             </Card>
 
+            {/* Cost Analysis Table */}
+             <Card>
+                <CardHeader>
+                    <CardTitle>Análisis de Costos por OT</CardTitle>
+                    <CardDescription>Comparación de costos y tiempos reales vs. ideales para cada OT en el período.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                     <Accordion type="single" collapsible className="w-full">
+                        {costAnalysisData.length > 0 ? costAnalysisData.map(ot => (
+                            <AccordionItem value={ot.otId} key={ot.otId}>
+                                <AccordionTrigger>
+                                    <div className="grid grid-cols-2 md:grid-cols-5 items-center w-full pr-4 text-sm text-left">
+                                        <div className="font-mono font-semibold col-span-2 md:col-span-1">{ot.otId} <span className="text-muted-foreground font-sans">({ot.cliente})</span></div>
+                                        <div className="hidden md:block"><Clock className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatHoursAndMinutes(ot.totalActualTime)}</div>
+                                        <div className="hidden md:block"><DollarSign className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatCurrency(ot.totalActualCost)}</div>
+                                        <div className="hidden md:block"><Clock className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatHoursAndMinutes(ot.totalIdealTime)}</div>
+                                        <div className="hidden md:block"><DollarSign className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatCurrency(ot.totalIdealCost)}</div>
+                                    </div>
+                                </AccordionTrigger>
+                                <AccordionContent className="p-2 bg-muted/50 rounded-md">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Operario</TableHead>
+                                                <TableHead>T. Empleado</TableHead>
+                                                <TableHead>Costo Empleado</TableHead>
+                                                <TableHead>T. Ideal</TableHead>
+                                                <TableHead>Costo Ideal</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {ot.breakdown.map((user, index) => (
+                                                <TableRow key={index}>
+                                                    <TableCell>{user.userName}</TableCell>
+                                                    <TableCell>{formatHoursAndMinutes(user.actualTime)}</TableCell>
+                                                    <TableCell>{formatCurrency(user.actualCost)}</TableCell>
+                                                    <TableCell>{formatHoursAndMinutes(user.idealTime)}</TableCell>
+                                                    <TableCell>{formatCurrency(user.idealCost)}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </AccordionContent>
+                            </AccordionItem>
+                        )) : (
+                            <div className="text-center text-muted-foreground py-10">
+                                No hay datos de costos para el período seleccionado.
+                            </div>
+                        )}
+                     </Accordion>
+                </CardContent>
+            </Card>
+
         </div>
     )
 }
+
