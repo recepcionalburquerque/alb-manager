@@ -21,16 +21,8 @@ export function Logo(props: HTMLAttributes<HTMLDivElement>) {
           </linearGradient>
         </defs>
         <path
-          d="M50 0L95.5 27.25V81.75L50 100L4.5 81.75V27.25L50 0Z"
+          d="M62.15,22.13,38.82,77.87a2.5,2.5,0,0,1-4.7,0L25.33,56.54,2.5,97.5a2.5,2.5,0,0,1-4.33-2.5L25.2,2.5A2.5,2.5,0,0,1,29.83.67L97.5,64.17a2.5,2.5,0,0,1-2.17,4.33ZM50,37.5a2.5,2.5,0,0,1,0-5H71.32a2.5,2.5,0,0,1,0,5Z"
           fill="url(#logoGradient)"
-        />
-        <path
-          d="M71 74H62.375L50 45.4375L37.625 74H29L50 35L71 74Z"
-          fill="white"
-        />
-        <path
-          d="M50 56.875L40.75 74H59.25L50 56.875Z"
-          fill="white"
         />
       </svg>
     </div>
