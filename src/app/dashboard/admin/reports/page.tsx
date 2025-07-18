@@ -15,9 +15,9 @@ import { format, subDays, isWithinInterval, startOfToday } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
-import { userDatabase } from '@/lib/mock-data';
+import { userDatabase, initialOts } from '@/lib/mock-data';
 import type { OT } from '../../ots/page';
-import type { CompletedTask } from '../../tasks/page';
+import type { CompletedTask, CurrentTaskInfo } from '../../tasks/page';
 import Link from 'next/link';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -29,6 +29,7 @@ import { availableTasks } from '@/lib/constants';
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
+const CURRENT_TASKS_KEY = 'current_tasks_map';
 const WORKDAY_HOURS = 9;
 
 // --- DATA TYPES & HELPERS ---
@@ -45,6 +46,15 @@ const getPerformanceColor = (performance: string) => {
         default: return "bg-gray-400";
     }
 };
+
+const getStatusColor = (status: string) => {
+    switch (status) {
+        case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
+        case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
+        case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
+        default: return "bg-gray-400";
+    }
+  };
 
 const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | null) => {
     if (actualTime === null || idealTime === null || idealTime === 0) return 'N/A';
@@ -73,6 +83,7 @@ export default function ReportsPage() {
     
     const [ots, setOts] = useState<OT[]>([]);
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
+    const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: lastMonth, to: today });
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
@@ -85,10 +96,18 @@ export default function ReportsPage() {
             if (storedAvatars) setAvatars(JSON.parse(storedAvatars));
 
             const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-            if(storedOts) setOts(JSON.parse(storedOts));
+            setOts(storedOts ? JSON.parse(storedOts) : initialOts);
 
             const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
             if(storedCompleted) setAllCompletedTasks(JSON.parse(storedCompleted));
+
+            const storedLiveTasks = localStorage.getItem(CURRENT_TASKS_KEY);
+            if (storedLiveTasks) {
+                const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasks);
+                setLiveTasks(Object.values(liveTasksMap));
+            } else {
+                setLiveTasks([]);
+            }
 
         } catch (e) { console.error(e); }
     }, []);
@@ -294,6 +313,18 @@ export default function ReportsPage() {
             
             const tasksForThisOt = filteredTasks.filter(task => task.details.id === otId);
             if (tasksForThisOt.length === 0) return null;
+
+            const isLive = liveTasks.some(task => task.details.id === otId);
+            const allTasksForOt = allCompletedTasks.filter(task => task.details.id === otId);
+
+            let status: OT['status'] = 'Ingresado';
+            if (isLive) {
+                status = 'En Proceso';
+            } else if (otDetails.tasks && allTasksForOt.length > 0 && allTasksForOt.length === otDetails.tasks.length) {
+                status = 'Finalizado';
+            } else if (allTasksForOt.length > 0) {
+                status = 'En Proceso';
+            }
             
             const breakdownByTask = tasksForThisOt.map(task => {
                  const user = userDatabase.users.find(u => u.id === task.userId);
@@ -327,12 +358,13 @@ export default function ReportsPage() {
                 type: otDetails.type,
                 power: otDetails.power,
                 rpm: otDetails.rpm,
+                status: status,
                 ...totals,
                 breakdown: breakdownByTask,
             };
         }).filter((item): item is NonNullable<typeof item> => item !== null);
 
-    }, [filteredTasks, ots]);
+    }, [filteredTasks, ots, liveTasks, allCompletedTasks]);
 
 
     return (
@@ -566,8 +598,11 @@ export default function ReportsPage() {
                             <AccordionItem value={ot.otId} key={ot.otId}>
                                 <AccordionTrigger>
                                     <div className="grid grid-cols-2 md:grid-cols-5 items-center w-full pr-4 text-sm text-left">
-                                        <div className="font-mono font-semibold col-span-2 md:col-span-1">
-                                            {ot.otId} 
+                                        <div className="font-mono font-semibold col-span-2 md:col-span-1 space-y-1">
+                                            <div>
+                                                {ot.otId} 
+                                                <Badge variant="outline" className={cn("ml-2", getStatusColor(ot.status))}>{ot.status}</Badge>
+                                            </div>
                                             <div className="text-muted-foreground font-sans font-normal truncate">
                                                 {ot.cliente}
                                             </div>
