@@ -2,7 +2,7 @@
 'use client';
 
 import { useParams, notFound, useRouter } from 'next/navigation';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,8 @@ import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
 import type { CompletedTask } from '../../../tasks/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { subDays, startOfToday, isWithinInterval } from 'date-fns';
 
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -40,6 +42,8 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
     return 'Lento';
 };
 
+type TimeFilter = 'all' | 'today' | 'last7' | 'last30';
+
 export default function UserProfilePage() {
     const params = useParams();
     const userId = params.userId as string;
@@ -48,10 +52,12 @@ export default function UserProfilePage() {
     const { user: loggedInUser } = useTabSession();
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
-    const [userTasks, setUserTasks] = useState<CompletedTask[]>([]);
+    const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]);
     const [avatar, setAvatar] = useState<string | null>(null);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
+
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -66,10 +72,39 @@ export default function UserProfilePage() {
             const storedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
             if(storedTasks) {
                 const allTasks: CompletedTask[] = JSON.parse(storedTasks);
-                setUserTasks(allTasks.filter(t => t.userId === userId));
+                setAllUserTasks(allTasks.filter(t => t.userId === userId));
             }
         } catch (e) { console.error(e); }
     }, [userId]);
+
+    const filteredUserTasks = useMemo(() => {
+        const today = startOfToday();
+        let startDate: Date;
+
+        switch(timeFilter) {
+            case 'today':
+                startDate = today;
+                break;
+            case 'last7':
+                startDate = subDays(today, 6);
+                break;
+            case 'last30':
+                startDate = subDays(today, 29);
+                break;
+            case 'all':
+            default:
+                return allUserTasks;
+        }
+
+        return allUserTasks.filter(task => {
+            if (!task.date) return false;
+            const [day, month, year] = task.date.split('/').map(Number);
+            const taskDate = new Date(year, month - 1, day);
+            return isWithinInterval(taskDate, { start: startDate, end: new Date() });
+        });
+
+    }, [allUserTasks, timeFilter]);
+
 
     if (!user) {
         return notFound();
@@ -160,36 +195,80 @@ export default function UserProfilePage() {
     };
 
     // Performance Calculations for Operators
-    const operativeTimeHours = userTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
-    // TODO: Paused time needs to be implemented by tracking pauses. For now, it's 0.
-    const pausedTimeHours = 0; 
-    const deadTimeHours = WORKDAY_HOURS - operativeTimeHours - pausedTimeHours;
+    const { operativeTimeHours, pausedTimeHours, deadTimeHours, totalTasks, avgPerformance } = useMemo(() => {
+        const operativeTime = filteredUserTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
+        // TODO: Paused time needs to be implemented by tracking pauses. For now, it's 0.
+        const pausedTime = 0; 
+        
+        const numDaysInFilter = () => {
+            switch(timeFilter) {
+                case 'today': return 1;
+                case 'last7': return 7;
+                case 'last30': return 30;
+                case 'all': 
+                default:
+                    if (filteredUserTasks.length === 0) return 0;
+                    const dates = filteredUserTasks.map(t => {
+                         const [day, month, year] = t.date.split('/').map(Number);
+                         return new Date(year, month - 1, day).toDateString();
+                    });
+                    return new Set(dates).size;
+            }
+        };
+        
+        const totalWorkHours = WORKDAY_HOURS * numDaysInFilter();
+        const deadTime = Math.max(0, totalWorkHours - operativeTime - pausedTime);
 
-    const totalTasks = userTasks.length;
-    const performanceRatios = userTasks
-        .map(t => (t.suggestedTime ? (t.actualTime / 3600) / t.suggestedTime : null))
-        .filter((r): r is number => r !== null);
-    
-    const avgPerformanceRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : 1;
-    const avgPerformance = getPerformanceFromTimes(1, avgPerformanceRatio);
+        const tasksCount = filteredUserTasks.length;
+        const performanceRatios = filteredUserTasks
+            .map(t => (t.suggestedTime ? (t.actualTime / 3600) / t.suggestedTime : null))
+            .filter((r): r is number => r !== null);
+        
+        const avgPerformanceRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : 1;
+        const perfLabel = getPerformanceFromTimes(1, avgPerformanceRatio);
+
+        return {
+            operativeTimeHours: operativeTime,
+            pausedTimeHours: pausedTime,
+            deadTimeHours: deadTime,
+            totalTasks: tasksCount,
+            avgPerformance: perfLabel,
+        }
+    }, [filteredUserTasks, timeFilter]);
+
 
     const isViewingOwnProfile = loggedInUser?.id === user.id;
-    const canEditName = loggedInUser?.role === 'Administrador' || (isViewingOwnProfile && user.role !== 'Coordinador');
+    const canEditName = loggedInUser?.role === 'Administrador' || (isViewingOwnProfile && user.role === 'Operario');
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
-            <div className="flex items-center gap-4">
-                 <Button variant="outline" size="icon" asChild>
-                    <Link href={loggedInUser?.role === 'Administrador' ? "/dashboard/admin/users" : "/dashboard/admin/reports"}>
-                        <ArrowLeft className="h-4 w-4" />
-                    </Link>
-                </Button>
-                <div>
-                    <h1 className="text-3xl font-headline font-bold">Perfil de Usuario</h1>
-                    <p className="text-muted-foreground">
-                        Historial y datos de {user.name}.
-                    </p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                     <Button variant="outline" size="icon" asChild>
+                        <Link href={loggedInUser?.role === 'Administrador' ? "/dashboard/admin/reports" : "#"}>
+                            <ArrowLeft className="h-4 w-4" />
+                        </Link>
+                    </Button>
+                    <div>
+                        <h1 className="text-3xl font-headline font-bold">Perfil de Usuario</h1>
+                        <p className="text-muted-foreground">
+                            Historial y datos de {user.name}.
+                        </p>
+                    </div>
                 </div>
+                 {user.role === 'Operario' && (
+                     <Select value={timeFilter} onValueChange={(value) => setTimeFilter(value as TimeFilter)}>
+                        <SelectTrigger className="w-full md:w-[180px]">
+                            <SelectValue placeholder="Filtrar período" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todo el Historial</SelectItem>
+                            <SelectItem value="today">Hoy</SelectItem>
+                            <SelectItem value="last7">Últimos 7 días</SelectItem>
+                            <SelectItem value="last30">Últimos 30 días</SelectItem>
+                        </SelectContent>
+                    </Select>
+                 )}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -259,7 +338,7 @@ export default function UserProfilePage() {
                         <Card>
                             <CardHeader>
                                 <CardTitle>Historial de Tareas</CardTitle>
-                                <CardDescription>Lista detallada de todas las tareas completadas por el operario.</CardDescription>
+                                <CardDescription>Lista detallada de las tareas completadas por el operario en el período seleccionado.</CardDescription>
                             </CardHeader>
                             <CardContent>
                                 <Table>
@@ -274,18 +353,26 @@ export default function UserProfilePage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {userTasks.map((task: CompletedTask, index) => {
-                                            const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
-                                            return(
-                                            <TableRow key={`${task.details.id}-${index}`}>
-                                                <TableCell>{task.date}</TableCell>
-                                                <TableCell className="font-mono">{task.details.id}</TableCell>
-                                                <TableCell>{task.taskName}</TableCell>
-                                                <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
-                                                <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
-                                                <TableCell><Badge variant="default" className={getPerformanceColor(performanceLabel)}>{performanceLabel}</Badge></TableCell>
+                                        {filteredUserTasks.length > 0 ? (
+                                            filteredUserTasks.map((task: CompletedTask, index) => {
+                                                const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
+                                                return(
+                                                <TableRow key={`${task.details.id}-${index}`}>
+                                                    <TableCell>{task.date}</TableCell>
+                                                    <TableCell className="font-mono">{task.details.id}</TableCell>
+                                                    <TableCell>{task.taskName}</TableCell>
+                                                    <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
+                                                    <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
+                                                    <TableCell><Badge variant="default" className={getPerformanceColor(performanceLabel)}>{performanceLabel}</Badge></TableCell>
+                                                </TableRow>
+                                            )})
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={6} className="h-24 text-center">
+                                                    No hay tareas completadas en este período.
+                                                </TableCell>
                                             </TableRow>
-                                        )})}
+                                        )}
                                     </TableBody>
                                 </Table>
                             </CardContent>
@@ -357,3 +444,5 @@ export default function UserProfilePage() {
         </div>
     );
 }
+
+    
