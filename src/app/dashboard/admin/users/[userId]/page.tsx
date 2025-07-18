@@ -1,13 +1,13 @@
 
 'use client';
 
-import { useParams, notFound, useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, Bone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -49,7 +49,7 @@ export default function UserProfilePage() {
     const userId = params.userId as string;
     const { toast } = useToast();
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const { user: loggedInUser } = useTabSession();
+    const { user: loggedInUser, loadUser } = useTabSession();
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
     const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]);
@@ -76,6 +76,12 @@ export default function UserProfilePage() {
             }
         } catch (e) { console.error(e); }
     }, [userId]);
+
+    useEffect(() => {
+      // Ensure the loggedInUser is loaded from the session
+      loadUser();
+    }, [loadUser]);
+
 
     const filteredUserTasks = useMemo(() => {
         const today = startOfToday();
@@ -107,7 +113,9 @@ export default function UserProfilePage() {
 
 
     if (!user) {
-        return notFound();
+        // Since this is a client component, returning null during the initial render
+        // while waiting for useEffect to set the user is a common pattern.
+        return null; 
     }
     
      const handleUpdateUser = () => {
@@ -242,12 +250,10 @@ export default function UserProfilePage() {
 
     const backPath = useMemo(() => {
         if (!loggedInUser) return '#';
-        switch (loggedInUser.role) {
-            case 'Administrador': return '/dashboard/admin/reports';
-            case 'Coordinador': return '/dashboard/overview';
-            case 'Operario': return '/dashboard/tasks';
-            default: return '#';
-        }
+        if (loggedInUser.role === 'Administrador') return '/dashboard/admin/users';
+        if (loggedInUser.role === 'Coordinador') return '/dashboard/overview';
+        if (loggedInUser.role === 'Operario') return '/dashboard/tasks';
+        return '#';
     }, [loggedInUser]);
 
     return (
@@ -328,7 +334,11 @@ export default function UserProfilePage() {
                                         <p className="text-sm text-muted-foreground">T. en Pausa</p>
                                     </div>
                                      <div className="p-4 bg-muted/50 rounded-lg">
-                                        <Skull className="h-6 w-6 mx-auto text-red-600 mb-2" />
+                                        <div className="relative h-6 w-6 mx-auto mb-2 text-red-600">
+                                            <Bone className="absolute h-6 w-6 transform -rotate-45" />
+                                            <Bone className="absolute h-6 w-6 transform rotate-45" />
+                                            <Skull className="absolute h-6 w-6" />
+                                        </div>
                                         <p className="text-2xl font-bold">{formatHoursAndMinutes(deadTimeHours)}</p>
                                         <p className="text-sm text-muted-foreground">T. Muerto</p>
                                     </div>
