@@ -242,8 +242,8 @@ export default function UserProfilePage() {
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
+            <div className="flex items-center justify-between gap-4">
+                 <div className="flex items-center gap-4 flex-1">
                      <Button variant="outline" size="icon" asChild>
                         <Link href={loggedInUser?.role === 'Administrador' ? "/dashboard/admin/reports" : "#"}>
                             <ArrowLeft className="h-4 w-4" />
@@ -256,8 +256,9 @@ export default function UserProfilePage() {
                         </p>
                     </div>
                 </div>
-                 {user.role === 'Operario' && (
-                     <Select value={timeFilter} onValueChange={(value) => setTimeFilter(value as TimeFilter)}>
+
+                {user.role === 'Operario' && (
+                    <Select value={timeFilter} onValueChange={(value) => setTimeFilter(value as TimeFilter)}>
                         <SelectTrigger className="w-full md:w-[180px]">
                             <SelectValue placeholder="Filtrar período" />
                         </SelectTrigger>
@@ -268,7 +269,7 @@ export default function UserProfilePage() {
                             <SelectItem value="last30">Últimos 30 días</SelectItem>
                         </SelectContent>
                     </Select>
-                 )}
+                )}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -444,5 +445,7 @@ export default function UserProfilePage() {
         </div>
     );
 }
+
+    
 
     
