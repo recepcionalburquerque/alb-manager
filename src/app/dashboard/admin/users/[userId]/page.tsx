@@ -242,41 +242,25 @@ export default function UserProfilePage() {
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
-            <div className="flex items-center justify-between gap-4">
-                 <div className="flex items-center gap-4 flex-1">
-                     <Button variant="outline" size="icon" asChild>
-                        <Link href={loggedInUser?.role === 'Administrador' ? "/dashboard/admin/reports" : "#"}>
-                            <ArrowLeft className="h-4 w-4" />
-                        </Link>
-                    </Button>
-                    <div>
-                        <h1 className="text-3xl font-headline font-bold">Perfil de Usuario</h1>
-                        <p className="text-muted-foreground">
-                            Historial y datos de {user.name}.
-                        </p>
-                    </div>
+            <div className="flex items-center gap-4">
+                 <Button variant="outline" size="icon" asChild>
+                    <Link href={loggedInUser?.role === 'Administrador' ? "/dashboard/admin/reports" : "#"}>
+                        <ArrowLeft className="h-4 w-4" />
+                    </Link>
+                </Button>
+                <div>
+                    <h1 className="text-3xl font-headline font-bold">Perfil de Usuario</h1>
+                    <p className="text-muted-foreground">
+                        Historial y datos de {user.name}.
+                    </p>
                 </div>
-
-                {user.role === 'Operario' && (
-                    <Select value={timeFilter} onValueChange={(value) => setTimeFilter(value as TimeFilter)}>
-                        <SelectTrigger className="w-full md:w-[180px]">
-                            <SelectValue placeholder="Filtrar período" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todo el Historial</SelectItem>
-                            <SelectItem value="today">Hoy</SelectItem>
-                            <SelectItem value="last7">Últimos 7 días</SelectItem>
-                            <SelectItem value="last30">Últimos 30 días</SelectItem>
-                        </SelectContent>
-                    </Select>
-                )}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2 space-y-8">
                      <Card>
-                        <CardHeader className="flex flex-row items-start gap-6 space-y-0">
-                             <div className="relative group">
+                        <CardHeader className="flex flex-col md:flex-row items-start gap-6 space-y-0">
+                            <div className="relative group">
                                 <Avatar className="h-20 w-20">
                                     <AvatarImage src={avatar || `https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
                                     <AvatarFallback>{(user.name || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
@@ -294,10 +278,25 @@ export default function UserProfilePage() {
                                     className="hidden"
                                     accept="image/png, image/jpeg"
                                 />
-                             </div>
-                             <div className="w-full">
-                                <h2 className="text-2xl font-bold">{user.name}</h2>
-                                <CardDescription>{user.role}</CardDescription>
+                            </div>
+                            <div className="w-full flex justify-between items-start">
+                                <div>
+                                    <h2 className="text-2xl font-bold">{user.name}</h2>
+                                    <CardDescription>{user.role}</CardDescription>
+                                </div>
+                                {user.role === 'Operario' && (
+                                    <Select value={timeFilter} onValueChange={(value) => setTimeFilter(value as TimeFilter)}>
+                                        <SelectTrigger className="w-full md:w-[180px]">
+                                            <SelectValue placeholder="Filtrar período" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">Todo el Historial</SelectItem>
+                                            <SelectItem value="today">Hoy</SelectItem>
+                                            <SelectItem value="last7">Últimos 7 días</SelectItem>
+                                            <SelectItem value="last30">Últimos 30 días</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )}
                             </div>
                         </CardHeader>
                         {user.role === 'Operario' && (
