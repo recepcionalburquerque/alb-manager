@@ -261,8 +261,8 @@ export default function OTsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>OT Nº</TableHead>
-                <TableHead>Cliente</TableHead>
-                <TableHead>Marca</TableHead>
+                <TableHead className="hidden md:table-cell">Cliente</TableHead>
+                <TableHead className="hidden md:table-cell">Marca</TableHead>
                 <TableHead>Tipo</TableHead>
                 <TableHead>Especificaciones</TableHead>
                 <TableHead>Estado</TableHead>
@@ -273,9 +273,12 @@ export default function OTsPage() {
               {processedOts.length > 0 ? (
                 processedOts.map((ot) => (
                   <TableRow key={ot.id}>
-                    <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
-                    <TableCell>{ot.cliente}</TableCell>
-                    <TableCell>{ot.marca}</TableCell>
+                    <TableCell>
+                      <div className="font-mono font-semibold">{ot.id}</div>
+                      <div className="text-xs text-muted-foreground md:hidden">{ot.cliente}</div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">{ot.cliente}</TableCell>
+                    <TableCell className="hidden md:table-cell">{ot.marca}</TableCell>
                     <TableCell>{ot.type}</TableCell>
                     <TableCell>{ot.power} / {getDisplayRpm(ot)} / {ot.tension}</TableCell>
                     <TableCell><Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge></TableCell>

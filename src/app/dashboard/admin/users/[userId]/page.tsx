@@ -362,6 +362,7 @@ export default function UserProfilePage() {
                                 <CardDescription>Lista detallada de las tareas completadas por el operario en el período seleccionado.</CardDescription>
                             </CardHeader>
                             <CardContent>
+                                <div className="overflow-x-auto">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -369,7 +370,7 @@ export default function UserProfilePage() {
                                             <TableHead>OT Nº</TableHead>
                                             <TableHead>Tarea</TableHead>
                                             <TableHead>T. Real</TableHead>
-                                            <TableHead>T. Esperado</TableHead>
+                                            <TableHead className="hidden md:table-cell">T. Esperado</TableHead>
                                             <TableHead>Rendimiento</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -383,7 +384,7 @@ export default function UserProfilePage() {
                                                     <TableCell className="font-mono">{task.details.id}</TableCell>
                                                     <TableCell>{task.taskName}</TableCell>
                                                     <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
-                                                    <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
+                                                    <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
                                                     <TableCell><Badge variant="default" className={getPerformanceColor(performanceLabel)}>{performanceLabel}</Badge></TableCell>
                                                 </TableRow>
                                             )})
@@ -396,6 +397,7 @@ export default function UserProfilePage() {
                                         )}
                                     </TableBody>
                                 </Table>
+                                </div>
                             </CardContent>
                         </Card>
                     )}

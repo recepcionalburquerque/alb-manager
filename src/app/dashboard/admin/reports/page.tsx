@@ -540,48 +540,50 @@ export default function ReportsPage() {
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Operario</TableHead>
-                                <SortableHeader columnKey="tasksCompleted" label="Tareas" />
-                                <SortableHeader columnKey="operativeTimeHours" label="T. Operativo" />
-                                <TableHead className="hidden md:table-cell">T. en Pausa</TableHead>
-                                <SortableHeader columnKey="deadTimeHours" label="T. Muerto" className="hidden md:table-cell" />
-                                <SortableHeader columnKey="avgPerformance" label="Rendimiento" />
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {operatorPerformance.length > 0 ? operatorPerformance.map(op => (
-                                <TableRow key={op.id}>
-                                    <TableCell>
-                                        <Link href={`/dashboard/admin/users/${op.id}`} className="flex items-center gap-2 hover:underline">
-                                            <Avatar className="h-8 w-8">
-                                                <AvatarImage src={avatars[op.id] || `https://i.pravatar.cc/40?u=${op.id}`} data-ai-hint="user avatar" />
-                                                <AvatarFallback>{op.name.substring(0, 2)}</AvatarFallback>
-                                            </Avatar>
-                                            <span className="font-medium">{op.name}</span>
-                                        </Link>
-                                    </TableCell>
-                                    <TableCell>{op.tasksCompleted}</TableCell>
-                                    <TableCell>{formatHoursAndMinutes(op.operativeTimeHours)}</TableCell>
-                                    <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(op.pausedTimeHours)}</TableCell>
-                                    <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(op.deadTimeHours)}</TableCell>
-                                    <TableCell>
-                                        {op.avgPerformance !== 'N/A' ? (
-                                            <Badge className={getPerformanceColor(op.avgPerformance)}>{op.avgPerformance}</Badge>
-                                        ) : ( <span className="text-muted-foreground">N/A</span> )}
-                                    </TableCell>
-                                </TableRow>
-                            )) : (
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader>
                                 <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center">
-                                        No hay datos para el período o filtros seleccionados.
-                                    </TableCell>
+                                    <TableHead>Operario</TableHead>
+                                    <SortableHeader columnKey="tasksCompleted" label="Tareas" />
+                                    <SortableHeader columnKey="operativeTimeHours" label="T. Operativo" />
+                                    <TableHead className="hidden md:table-cell">T. en Pausa</TableHead>
+                                    <SortableHeader columnKey="deadTimeHours" label="T. Muerto" className="hidden md:table-cell" />
+                                    <SortableHeader columnKey="avgPerformance" label="Rendimiento" />
                                 </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {operatorPerformance.length > 0 ? operatorPerformance.map(op => (
+                                    <TableRow key={op.id}>
+                                        <TableCell>
+                                            <Link href={`/dashboard/admin/users/${op.id}`} className="flex items-center gap-2 hover:underline">
+                                                <Avatar className="h-8 w-8">
+                                                    <AvatarImage src={avatars[op.id] || `https://i.pravatar.cc/40?u=${op.id}`} data-ai-hint="user avatar" />
+                                                    <AvatarFallback>{op.name.substring(0, 2)}</AvatarFallback>
+                                                </Avatar>
+                                                <span className="font-medium">{op.name}</span>
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell>{op.tasksCompleted}</TableCell>
+                                        <TableCell>{formatHoursAndMinutes(op.operativeTimeHours)}</TableCell>
+                                        <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(op.pausedTimeHours)}</TableCell>
+                                        <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(op.deadTimeHours)}</TableCell>
+                                        <TableCell>
+                                            {op.avgPerformance !== 'N/A' ? (
+                                                <Badge className={getPerformanceColor(op.avgPerformance)}>{op.avgPerformance}</Badge>
+                                            ) : ( <span className="text-muted-foreground">N/A</span> )}
+                                        </TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="h-24 text-center">
+                                            No hay datos para el período o filtros seleccionados.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
                 </CardContent>
             </Card>
 
@@ -667,48 +669,54 @@ export default function ReportsPage() {
                                 <AccordionTrigger>
                                     <div className="grid grid-cols-2 md:grid-cols-5 items-center w-full pr-4 text-sm text-left">
                                         <div className="font-mono font-semibold col-span-2 md:col-span-1 space-y-1">
-                                            <div>
+                                            <div className='flex items-center gap-2 flex-wrap'>
                                                 {ot.otId} 
                                                 <Badge variant="outline" className={cn("ml-2", getStatusColor(ot.status))}>{ot.status}</Badge>
                                             </div>
                                             <div className="text-muted-foreground font-sans font-normal truncate">
                                                 {ot.cliente}
                                             </div>
-                                            <div className="text-muted-foreground font-sans text-xs font-normal">
+                                            <div className="text-muted-foreground font-sans text-xs font-normal hidden sm:block">
                                                 {ot.type} - {ot.power} - {ot.rpm} RPM
                                             </div>
                                         </div>
-                                        <div className="hidden md:block"><Clock className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatHoursAndMinutes(ot.totalActualTime)}</div>
-                                        <div className="hidden md:block"><DollarSign className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatCurrency(ot.totalActualCost)}</div>
-                                        <div className="hidden md:block"><Clock className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatHoursAndMinutes(ot.totalIdealTime)}</div>
-                                        <div className="hidden md:block"><DollarSign className="inline h-4 w-4 mr-1 text-muted-foreground" /> {formatCurrency(ot.totalIdealCost)}</div>
+                                        <div className="hidden md:block text-center"><span className='text-muted-foreground'>T. Real</span><br/>{formatHoursAndMinutes(ot.totalActualTime)}</div>
+                                        <div className="hidden md:block text-center"><span className='text-muted-foreground'>C. Real</span><br/>{formatCurrency(ot.totalActualCost)}</div>
+                                        <div className="hidden md:block text-center"><span className='text-muted-foreground'>T. Ideal</span><br/>{formatHoursAndMinutes(ot.totalIdealTime)}</div>
+                                        <div className="hidden md:block text-center"><span className='text-muted-foreground'>C. Ideal</span><br/>{formatCurrency(ot.totalIdealCost)}</div>
+                                        <div className='block md:hidden col-span-2 text-left mt-2'>
+                                            <p><strong>Costo Real:</strong> {formatCurrency(ot.totalActualCost)} ({formatHoursAndMinutes(ot.totalActualTime)})</p>
+                                            <p><strong>Costo Ideal:</strong> {formatCurrency(ot.totalIdealCost)} ({formatHoursAndMinutes(ot.totalIdealTime)})</p>
+                                        </div>
                                     </div>
                                 </AccordionTrigger>
                                 <AccordionContent className="p-2 bg-muted/50 rounded-md">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Operario</TableHead>
-                                                <TableHead>Tarea Realizada</TableHead>
-                                                <TableHead>T. Empleado</TableHead>
-                                                <TableHead>Costo Empleado</TableHead>
-                                                <TableHead>T. Ideal</TableHead>
-                                                <TableHead>Costo Ideal</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {ot.breakdown.map((task, index) => (
-                                                <TableRow key={index}>
-                                                    <TableCell>{task.userName}</TableCell>
-                                                    <TableCell>{task.taskName}</TableCell>
-                                                    <TableCell>{formatHoursAndMinutes(task.actualTime)}</TableCell>
-                                                    <TableCell>{formatCurrency(task.actualCost)}</TableCell>
-                                                    <TableCell>{formatHoursAndMinutes(task.idealTime)}</TableCell>
-                                                    <TableCell>{formatCurrency(task.idealCost)}</TableCell>
+                                    <div className="overflow-x-auto">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Operario</TableHead>
+                                                    <TableHead>Tarea</TableHead>
+                                                    <TableHead>T. Empleado</TableHead>
+                                                    <TableHead>Costo</TableHead>
+                                                    <TableHead>T. Ideal</TableHead>
+                                                    <TableHead>Costo Ideal</TableHead>
                                                 </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {ot.breakdown.map((task, index) => (
+                                                    <TableRow key={index}>
+                                                        <TableCell>{task.userName}</TableCell>
+                                                        <TableCell>{task.taskName}</TableCell>
+                                                        <TableCell>{formatHoursAndMinutes(task.actualTime)}</TableCell>
+                                                        <TableCell>{formatCurrency(task.actualCost)}</TableCell>
+                                                        <TableCell>{formatHoursAndMinutes(task.idealTime)}</TableCell>
+                                                        <TableCell>{formatCurrency(task.idealCost)}</TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
                                 </AccordionContent>
                             </AccordionItem>
                         )) : (

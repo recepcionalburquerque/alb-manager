@@ -166,7 +166,7 @@ export function LiveViewPanel() {
                                 <DialogTrigger asChild>
                                     <div className="cursor-pointer">
                                         <h3 className="text-lg font-semibold mb-3 hover:text-primary">{sector}</h3>
-                                        <div className="space-y-4 pointer-events-none">
+                                        <div className="space-y-4 pointer-events-none grid grid-cols-1">
                                             {tasks.slice(0, 3).map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} avatar={avatars[task.userId]} />)}
                                             {tasks.length > 3 && <Card className="p-4 text-center text-sm text-muted-foreground">Y {tasks.length - 3} más...</Card>}
                                         </div>
