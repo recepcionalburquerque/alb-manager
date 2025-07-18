@@ -17,7 +17,6 @@ import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/page'
 import { LiveTaskTimer } from '@/components/live-task-timer';
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
-const users = userDatabase.users;
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -87,6 +86,7 @@ export function LiveViewPanel() {
 
     const loadData = () => {
         try {
+            const users = userDatabase.users;
             let allTasks: CurrentTaskInfo[] = [];
 
             const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
@@ -102,12 +102,12 @@ export function LiveViewPanel() {
             }
 
             const aggregatedTasks = allTasks.map(taskInfo => {
-                const user = users.find(u => u.id === taskInfo.userId) || users[1];
+                const user = users.find(u => u.id === taskInfo.userId);
                 const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
                 
                 return {
                     ...taskInfo,
-                    userName: user.name,
+                    userName: user?.name || 'Usuario Desconocido',
                     clientName: taskInfo.details.cliente || 'N/A',
                     taskName: taskLabel,
                     sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica',
@@ -258,7 +258,7 @@ export function LiveViewPanel() {
                     );
                 }
 
-                const operatorCount = users.filter(u => u.role === 'Operario').length;
+                const operatorCount = userDatabase.users.filter(u => u.role === 'Operario').length;
                 const activeOperatorIds = new Set(filteredLiveTasks.map(t => t.userId));
                 const inactiveOperators = operatorCount - activeOperatorIds.size;
                 
