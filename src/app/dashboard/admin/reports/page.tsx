@@ -16,8 +16,9 @@ import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import type { OT } from '../ots/page';
-import type { CompletedTask } from '../tasks/page';
+import type { OT } from '../../ots/page';
+import type { CompletedTask } from '../../tasks/page';
+import Link from 'next/link';
 
 // --- STORAGE KEYS ---
 const OT_STORAGE_KEY = 'ots_data';
@@ -326,13 +327,13 @@ export default function ReportsPage() {
                             {operatorPerformance.length > 0 ? operatorPerformance.map(op => (
                                 <TableRow key={op.id}>
                                     <TableCell>
-                                        <div className="flex items-center gap-2">
+                                        <Link href={`/dashboard/admin/users/${op.id}`} className="flex items-center gap-2 hover:underline">
                                             <Avatar className="h-8 w-8">
                                                 <AvatarImage src={avatars[op.id] || `https://i.pravatar.cc/40?u=${op.id}`} data-ai-hint="user avatar" />
                                                 <AvatarFallback>{op.name.substring(0, 2)}</AvatarFallback>
                                             </Avatar>
                                             <span className="font-medium">{op.name}</span>
-                                        </div>
+                                        </Link>
                                     </TableCell>
                                     <TableCell>{op.tasksCompleted}</TableCell>
                                     <TableCell>{formatHoursAndMinutes(op.totalHours)}</TableCell>

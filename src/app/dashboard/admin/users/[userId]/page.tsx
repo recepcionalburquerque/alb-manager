@@ -1,72 +1,27 @@
 
 'use client';
 
-import { useParams, notFound } from 'next/navigation';
+import { useParams, notFound, useRouter } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, AlertOctagon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, hpOptions } from '@/lib/constants';
+import { availableTasks } from '@/lib/constants';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
+import type { CompletedTask } from '../../../tasks/page';
 
-
-// --- START: MOCK DATA (Should be consistent with admin page) ---
-// In a real app, you would fetch this data based on userId
-const ots = Array.from({ length: 50 }, (_, i) => `OT-${String(i + 1).padStart(3, '0')}`);
+const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
-
-
-const generateUserTasks = () => {
-    let allTasks: any[] = [];
-    userDatabase.users.filter(u => u.role === 'Operario').forEach(user => { 
-        for (let i = 0; i < 20; i++) {
-            const task = availableTasks[Math.floor(Math.random() * availableTasks.length)];
-            const otNumber = ots[Math.floor(Math.random() * ots.length)];
-            const hp = hpOptions[Math.floor(Math.random() * hpOptions.length)];
-            const expectedTime = Math.random() * 8 + 1;
-            const performanceFactor = 0.7 + Math.random() * 0.8; 
-            const realTime = expectedTime * performanceFactor;
-            const ratio = realTime / expectedTime;
-            let performance;
-            if (ratio < 0.9) {
-                performance = 'Eficiente';
-            } else if (ratio <= 1.1) {
-                performance = 'Normal';
-            } else {
-                performance = 'Lento';
-            }
-            
-            allTasks.push({
-                id: `${user.id}-task-${i}`,
-                userId: user.id,
-                userName: user.name,
-                otNumber,
-                hp: hp,
-                taskName: task.label,
-                expectedTime,
-                realTime,
-                performance,
-                sector: task.label.includes('Bobinado') || task.label.includes('Cortado') ? 'Bobinado' : (task.label.includes('Armado') ? 'Mecánica' : 'Pintura'),
-                status: 'Finalizada',
-                date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toLocaleDateString('es-AR')
-            });
-        }
-    });
-    return allTasks;
-};
-
-const completedTasks = generateUserTasks();
-
-// --- END: MOCK DATA ---
+const WORKDAY_HOURS = 9;
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -77,6 +32,14 @@ const getPerformanceColor = (performance: string) => {
     }
 };
 
+const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | null) => {
+    if (actualTime === null || idealTime === null || idealTime === 0) return 'N/A';
+    const ratio = actualTime / idealTime;
+    if (ratio < 0.90) return 'Eficiente';
+    if (ratio <= 1.10) return 'Normal';
+    return 'Lento';
+};
+
 export default function UserProfilePage() {
     const params = useParams();
     const userId = params.userId as string;
@@ -84,30 +47,32 @@ export default function UserProfilePage() {
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { user: loggedInUser } = useTabSession();
     
-    // In a real app, user state would be managed more globally (e.g., context, Zustand)
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
+    const [userTasks, setUserTasks] = useState<CompletedTask[]>([]);
     const [avatar, setAvatar] = useState<string | null>(null);
-
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
-    
+
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
         setUser(foundUser);
+        
         try {
             const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
             if (storedAvatars) {
                 const avatars = JSON.parse(storedAvatars);
                 setAvatar(avatars[userId]);
             }
+            const storedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
+            if(storedTasks) {
+                const allTasks: CompletedTask[] = JSON.parse(storedTasks);
+                setUserTasks(allTasks.filter(t => t.userId === userId));
+            }
         } catch (e) { console.error(e); }
     }, [userId]);
 
-
-    const userTasks = completedTasks.filter(t => t.userId === userId);
-
     if (!user) {
-        notFound();
+        return notFound();
     }
     
      const handleUpdateUser = () => {
@@ -134,8 +99,9 @@ export default function UserProfilePage() {
             updatedUser.password = newPassword;
             updated = true;
         }
-
-        if (user.name !== updatedUser.name) {
+        
+        const currentName = userDatabase.users[userIndex].name;
+        if (user.name !== currentName) {
             updatedUser.name = user.name;
             updated = true;
         }
@@ -143,7 +109,6 @@ export default function UserProfilePage() {
         if (updated) {
             userDatabase.users[userIndex] = updatedUser;
 
-            // Update active sessions if data changed
             try {
                 const sessionsRaw = localStorage.getItem(SESSIONS_KEY);
                 if (sessionsRaw) {
@@ -151,7 +116,9 @@ export default function UserProfilePage() {
                     Object.keys(sessions).forEach(tabId => {
                         if (sessions[tabId].id === userId) {
                             sessions[tabId].name = updatedUser.name;
-                            sessions[tabId].password = updatedUser.password;
+                            if (updatedUser.password) {
+                               sessions[tabId].password = updatedUser.password;
+                            }
                         }
                     });
                     localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
@@ -192,26 +159,28 @@ export default function UserProfilePage() {
         reader.readAsDataURL(file);
     };
 
-    const totalTasks = userTasks.length;
-    const totalHours = userTasks.reduce((acc, task) => acc + task.realTime, 0);
-    
-    const performanceCounts = userTasks.reduce((acc, task) => {
-        acc[task.performance] = (acc[task.performance] || 0) + 1;
-        return acc;
-    }, {} as Record<string, number>);
+    // Performance Calculations for Operators
+    const operativeTimeHours = userTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
+    // TODO: Paused time needs to be implemented by tracking pauses. For now, it's 0.
+    const pausedTimeHours = 0; 
+    const deadTimeHours = WORKDAY_HOURS - operativeTimeHours - pausedTimeHours;
 
-    const avgPerformance = Object.keys(performanceCounts).length > 0
-        ? Object.keys(performanceCounts).reduce((a, b) => performanceCounts[a] > performanceCounts[b] ? a : b, 'Normal')
-        : 'Normal';
-        
+    const totalTasks = userTasks.length;
+    const performanceRatios = userTasks
+        .map(t => (t.suggestedTime ? (t.actualTime / 3600) / t.suggestedTime : null))
+        .filter((r): r is number => r !== null);
+    
+    const avgPerformanceRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : 1;
+    const avgPerformance = getPerformanceFromTimes(1, avgPerformanceRatio);
+
     const isViewingOwnProfile = loggedInUser?.id === user.id;
-    const canEditName = loggedInUser?.role === 'Administrador' || (isViewingOwnProfile && loggedInUser?.role !== 'Coordinador');
+    const canEditName = loggedInUser?.role === 'Administrador' || (isViewingOwnProfile && user.role !== 'Coordinador');
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div className="flex items-center gap-4">
                  <Button variant="outline" size="icon" asChild>
-                    <Link href="/dashboard/admin/users">
+                    <Link href={loggedInUser?.role === 'Administrador' ? "/dashboard/admin/users" : "/dashboard/admin/reports"}>
                         <ArrowLeft className="h-4 w-4" />
                     </Link>
                 </Button>
@@ -253,24 +222,34 @@ export default function UserProfilePage() {
                         </CardHeader>
                         {user.role === 'Operario' && (
                             <CardContent>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-center">
                                     <div className="p-4 bg-muted/50 rounded-lg">
                                         <CheckCircle className="h-6 w-6 mx-auto text-primary mb-2" />
                                         <p className="text-2xl font-bold">{totalTasks}</p>
                                         <p className="text-sm text-muted-foreground">Tareas Completadas</p>
                                     </div>
                                     <div className="p-4 bg-muted/50 rounded-lg">
-                                        <Clock className="h-6 w-6 mx-auto text-primary mb-2" />
-                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(totalHours)}</p>
-                                        <p className="text-sm text-muted-foreground">Horas Registradas</p>
+                                        <Timer className="h-6 w-6 mx-auto text-green-600 mb-2" />
+                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(operativeTimeHours)}</p>
+                                        <p className="text-sm text-muted-foreground">T. Operativo</p>
                                     </div>
                                     <div className="p-4 bg-muted/50 rounded-lg">
-                                        <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
-                                        <p className="text-2xl font-bold flex items-center justify-center gap-2">
-                                            <Badge className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
-                                        </p>
-                                        <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
+                                        <Coffee className="h-6 w-6 mx-auto text-yellow-600 mb-2" />
+                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(pausedTimeHours)}</p>
+                                        <p className="text-sm text-muted-foreground">T. en Pausa</p>
                                     </div>
+                                     <div className="p-4 bg-muted/50 rounded-lg">
+                                        <AlertOctagon className="h-6 w-6 mx-auto text-red-600 mb-2" />
+                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(deadTimeHours)}</p>
+                                        <p className="text-sm text-muted-foreground">T. Muerto</p>
+                                    </div>
+                                </div>
+                                <div className="mt-4 p-4 bg-muted/50 rounded-lg text-center">
+                                     <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
+                                    <p className="text-2xl font-bold flex items-center justify-center gap-2">
+                                        <Badge className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
                                 </div>
                             </CardContent>
                         )}
@@ -295,16 +274,18 @@ export default function UserProfilePage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {userTasks.map(task => (
-                                            <TableRow key={task.id}>
+                                        {userTasks.map((task: CompletedTask, index) => {
+                                            const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
+                                            return(
+                                            <TableRow key={`${task.details.id}-${index}`}>
                                                 <TableCell>{task.date}</TableCell>
-                                                <TableCell className="font-mono">{task.otNumber}</TableCell>
+                                                <TableCell className="font-mono">{task.details.id}</TableCell>
                                                 <TableCell>{task.taskName}</TableCell>
-                                                <TableCell>{formatHoursAndMinutes(task.realTime)}</TableCell>
-                                                <TableCell>{formatHoursAndMinutes(task.expectedTime)}</TableCell>
-                                                <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
+                                                <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
+                                                <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
+                                                <TableCell><Badge variant="default" className={getPerformanceColor(performanceLabel)}>{performanceLabel}</Badge></TableCell>
                                             </TableRow>
-                                        ))}
+                                        )})}
                                     </TableBody>
                                 </Table>
                             </CardContent>
@@ -376,4 +357,3 @@ export default function UserProfilePage() {
         </div>
     );
 }
-
