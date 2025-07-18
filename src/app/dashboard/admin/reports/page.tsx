@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon, ServerCrash, ChevronsUpDown } from "lucide-react";
+import { ArrowUp, ArrowDown, TrendingUp, TrendingDown, Star, Trophy, Clock, Calendar as CalendarIcon, ServerCrash, ChevronsUpDown, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -19,6 +19,9 @@ import { userDatabase } from '@/lib/mock-data';
 import type { OT } from '../../ots/page';
 import type { CompletedTask } from '../../tasks/page';
 import Link from 'next/link';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+
 
 // --- STORAGE KEYS ---
 const OT_STORAGE_KEY = 'ots_data';
@@ -160,6 +163,42 @@ export default function ReportsPage() {
             key,
             direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
         }));
+    };
+
+    const handleExportPDF = () => {
+        const doc = new jsPDF();
+        
+        const fromDate = dateRange?.from ? format(dateRange.from, "dd/MM/yyyy") : 'N/A';
+        const toDate = dateRange?.to ? format(dateRange.to, "dd/MM/yyyy") : 'N/A';
+
+        doc.setFontSize(18);
+        doc.text("Informe de Rendimiento por Operario", 14, 22);
+        doc.setFontSize(11);
+        doc.setTextColor(100);
+        doc.text(`Período analizado: ${fromDate} - ${toDate}`, 14, 30);
+
+        const tableColumn = ["Operario", "Tareas Completadas", "T. Operativo", "T. en Pausa", "T. Muerto", "Rendimiento"];
+        const tableRows: (string|number)[][] = [];
+
+        operatorPerformance.forEach(op => {
+            const opData = [
+                op.name,
+                op.tasksCompleted,
+                formatHoursAndMinutes(op.operativeTimeHours),
+                formatHoursAndMinutes(op.pausedTimeHours),
+                formatHoursAndMinutes(op.deadTimeHours),
+                op.avgPerformance
+            ];
+            tableRows.push(opData);
+        });
+
+        autoTable(doc, {
+            head: [tableColumn],
+            body: tableRows,
+            startY: 35,
+        });
+
+        doc.save('informe-rendimiento-operarios.pdf');
     };
 
     const SortableHeader = ({ columnKey, label, className }: { columnKey: SortableColumn, label: string, className?: string }) => {
@@ -363,8 +402,16 @@ export default function ReportsPage() {
             {/* Operator Performance Table */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Rendimiento por Operario</CardTitle>
-                    <CardDescription>Resumen individual de tareas completadas y eficiencia en el período seleccionado.</CardDescription>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle>Rendimiento por Operario</CardTitle>
+                            <CardDescription>Resumen individual de tareas completadas y eficiencia en el período seleccionado.</CardDescription>
+                        </div>
+                        <Button variant="outline" size="sm" onClick={handleExportPDF}>
+                            <FileDown className="mr-2 h-4 w-4" />
+                            Exportar a PDF
+                        </Button>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -450,12 +497,6 @@ export default function ReportsPage() {
                 </CardContent>
             </Card>
 
-             <div className="text-center">
-                <Button disabled>Exportar Informe como PDF (Próximamente)</Button>
-            </div>
-
         </div>
     )
 }
-
-    
