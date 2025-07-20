@@ -57,7 +57,7 @@ type AggregatedTask = CurrentTaskInfo & {
 
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
     return (
-        <Card className="flex flex-col justify-between h-full">
+        <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
                 <div className="flex items-center gap-4 overflow-hidden">
                     <Avatar>
@@ -65,18 +65,16 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                         <AvatarFallback>{task.userName.substring(0, 2)}</AvatarFallback>
                     </Avatar>
                     <div className="overflow-hidden">
-                        <p className="font-semibold truncate">{task.userName}</p>
-                        <p className="text-xs text-muted-foreground truncate">{task.details.id} - {task.clientName}</p>
+                        <p className="font-semibold">{task.userName}</p>
+                        <p className="text-xs text-muted-foreground">{task.details.id} - {task.clientName}</p>
                     </div>
                 </div>
                  <PriorityIcon priority={task.details.prioridad} className="-mt-14" />
             </CardHeader>
-            <CardContent className="space-y-2 flex-grow flex flex-col justify-between">
-                    <div className="flex items-start justify-between gap-2 min-h-[40px]">
-                        <p className="font-medium pt-2">{task.taskName}</p>
-                    </div>
+            <CardContent className="space-y-2">
+                    <p className="font-medium pt-2">{task.taskName}</p>
                     <div className="flex items-center justify-between text-sm">
-                        <Badge variant="default" className={cn("whitespace-nowrap", getStatusColor(task.status))}>{task.status}</Badge>
+                        <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
                         <div className="text-right">
                            <LiveTaskTimer startTime={task.startTime} status={task.status}/>
                            <div className="text-xs text-muted-foreground font-mono">
@@ -199,7 +197,7 @@ export function LiveViewPanel() {
             return (
                 <Dialog>
                     <DialogTrigger asChild>
-                        <div className="cursor-pointer h-full">
+                        <div className="cursor-pointer">
                             <LiveTaskCard task={task} avatar={avatars[task.userId]} />
                         </div>
                     </DialogTrigger>
