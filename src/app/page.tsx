@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
+import { Logo } from '@/components/logo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,18 +50,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm mx-auto">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4 h-16 w-16">
-            <svg
-              width="64"
-              height="64"
-              viewBox="0 0 100 100"
-              xmlns="http://www.w3.org/2000/svg"
-              preserveAspectRatio="xMidYMid meet"
-            >
-              <g>
-                <polygon points="65,45 75,30 65,25" style={{ fill: '#34495E' }} />
-                <polygon points="50,15 85,80 15,80" style={{ fill: '#E67E22' }} />
-              </g>
-            </svg>
+            <Logo />
           </div>
           <CardTitle className="font-headline text-2xl">OT Manager</CardTitle>
           <CardDescription>Ingrese sus credenciales para continuar</CardDescription>
