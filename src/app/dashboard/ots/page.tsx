@@ -34,6 +34,7 @@ export interface OT {
   status: 'Ingresado' | 'En Proceso' | 'Finalizado';
   tasks?: string[];
   mecanizadoSubTasks?: string[];
+  mecanizadoOtros?: string;
   customRpm?: string;
   cliente?: string;
   marca?: string;

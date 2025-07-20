@@ -31,6 +31,8 @@ export const mecanizadoSubTasks = [
     { id: 'roscar_eje', label: 'Roscar eje' },
     { id: 'chavetero_eje', label: 'Chavetero en eje' },
     { id: 'fabricar_buje', label: 'Fabricar buje' },
+    { id: 'rectificado_eje', label: 'Rectificado de eje' },
+    { id: 'soldadura_mecanizado', label: 'Soldadura y mecanizado' },
 ];
 
 export const suggestedTimes: Record<string, Record<string, number>> = {

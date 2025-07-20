@@ -17,6 +17,7 @@ import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, hpOptions, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
+import { Checkbox } from './ui/checkbox';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
@@ -37,6 +38,7 @@ const otFormSchema = z.object({
     observaciones: z.string().optional(),
     tasks: z.array(z.string()).optional(),
     mecanizadoSubTasks: z.array(z.string()).optional(),
+    mecanizadoOtros: z.string().optional(),
 }).refine(data => {
     if (data.rpm === 'Otras') {
         return !!data.customRpm && !isNaN(parseInt(data.customRpm, 10));
@@ -45,7 +47,16 @@ const otFormSchema = z.object({
 }, {
     message: 'Ingrese un valor de RPM personalizado.',
     path: ['customRpm'],
+}).refine(data => {
+    if (data.mecanizadoSubTasks?.includes('otros')) {
+        return !!data.mecanizadoOtros && data.mecanizadoOtros.trim() !== '';
+    }
+    return true;
+}, {
+    message: 'Por favor, especifique la tarea en "Otros".',
+    path: ['mecanizadoOtros'],
 });
+
 
 type OtFormData = z.infer<typeof otFormSchema>;
 
@@ -73,6 +84,7 @@ const defaultFormValues: OtFormData = {
     prioridad: 'Normal',
     tasks: [],
     mecanizadoSubTasks: [],
+    mecanizadoOtros: '',
     cliente: '',
     marca: '',
     fallaAparente: '',
@@ -83,7 +95,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const { toast } = useToast();
     const [estimationState, formAction] = useFormState(getEstimatedDuration, null);
     
-    const { register, handleSubmit, control, watch, formState: { errors }, reset } = useForm<OtFormData>({
+    const { register, handleSubmit, control, watch, formState: { errors }, reset, setValue } = useForm<OtFormData>({
         resolver: zodResolver(otFormSchema),
         defaultValues: initialData || defaultFormValues
     });
@@ -98,9 +110,16 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
 
     const watchRpm = watch('rpm');
     const watchTasks = watch('tasks');
+    const watchMecanizadoSubTasks = watch('mecanizadoSubTasks');
+
     const showMecanizadoSubTasks = watchTasks?.includes('mecanizado_torneria');
+    const showMecanizadoOtrosInput = watchMecanizadoSubTasks?.includes('otros');
 
     const handleFormSubmit = (data: OtFormData) => {
+        // Clear 'mecanizadoOtros' if 'otros' is not selected
+        if (!data.mecanizadoSubTasks?.includes('otros')) {
+            data.mecanizadoOtros = '';
+        }
         const dataToSubmit = initialData ? { ...initialData, ...data } : data;
         onSubmit(dataToSubmit);
         if (!initialData) {
@@ -262,18 +281,16 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-2 rounded-lg border p-4">
                             {availableTasks.map(task => (
                                 <div key={task.id} className="flex items-center space-x-2">
-                                    <input 
-                                        type="checkbox" 
+                                    <Checkbox 
                                         id={`task-${task.id}`}
-                                        value={task.id}
                                         checked={field.value?.includes(task.id) || false}
-                                        onChange={(e) => {
-                                            const newTasks = e.target.checked
-                                                ? [...(field.value || []), task.id]
-                                                : (field.value || []).filter(v => v !== task.id);
+                                        onCheckedChange={(checked) => {
+                                            const currentTasks = field.value || [];
+                                            const newTasks = checked
+                                                ? [...currentTasks, task.id]
+                                                : currentTasks.filter(v => v !== task.id);
                                             field.onChange(newTasks);
                                         }}
-                                        className="peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground" 
                                     />
                                     <Label htmlFor={`task-${task.id}`} className="text-sm font-normal">{task.label}</Label>
                                 </div>
@@ -285,34 +302,57 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             </div>
 
             {showMecanizadoSubTasks && (
-                <div className="grid gap-2 animate-in fade-in-50">
+                <div className="grid gap-4 animate-in fade-in-50 rounded-lg border bg-muted/20 p-4">
                     <Label>Subtareas de Mecanizado y Tornería</Label>
                     <Controller
                         name="mecanizadoSubTasks"
                         control={control}
                         render={({ field }) => (
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 rounded-lg border bg-muted/20 p-4">
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                                 {mecanizadoSubTasks.map(subtask => (
                                     <div key={subtask.id} className="flex items-center space-x-2">
-                                        <input 
-                                            type="checkbox" 
+                                        <Checkbox
                                             id={`subtask-${subtask.id}`}
-                                            value={subtask.id}
                                             checked={field.value?.includes(subtask.id) || false}
-                                            onChange={(e) => {
-                                                const newSubTasks = e.target.checked
-                                                    ? [...(field.value || []), subtask.id]
-                                                    : (field.value || []).filter(v => v !== subtask.id);
+                                            onCheckedChange={(checked) => {
+                                                const currentSubTasks = field.value || [];
+                                                const newSubTasks = checked
+                                                    ? [...currentSubTasks, subtask.id]
+                                                    : currentSubTasks.filter(v => v !== subtask.id);
                                                 field.onChange(newSubTasks);
                                             }}
-                                            className="peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
                                         />
                                         <Label htmlFor={`subtask-${subtask.id}`} className="text-sm font-normal">{subtask.label}</Label>
                                     </div>
                                 ))}
+                                 <div className="flex items-center space-x-2">
+                                    <Checkbox
+                                        id="subtask-otros"
+                                        checked={field.value?.includes('otros') || false}
+                                        onCheckedChange={(checked) => {
+                                            const currentSubTasks = field.value || [];
+                                            const newSubTasks = checked
+                                                ? [...currentSubTasks, 'otros']
+                                                : currentSubTasks.filter(v => v !== 'otros');
+                                            field.onChange(newSubTasks);
+                                        }}
+                                    />
+                                    <Label htmlFor="subtask-otros" className="text-sm font-normal">Otros</Label>
+                                </div>
                             </div>
                         )}
                     />
+                    {showMecanizadoOtrosInput && (
+                         <div className="grid gap-2 animate-in fade-in-50">
+                            <Label htmlFor="mecanizado-otros-input">Especificar "Otros"</Label>
+                            <Input
+                                id="mecanizado-otros-input"
+                                {...register('mecanizadoOtros')}
+                                placeholder="Describa la tarea de mecanizado personalizada"
+                            />
+                             {errors.mecanizadoOtros && <p className="text-sm text-destructive">{errors.mecanizadoOtros.message}</p>}
+                         </div>
+                    )}
                 </div>
             )}
 
