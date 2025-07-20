@@ -1,3 +1,4 @@
+
 // This file contains shared mock data for the application.
 
 import type { OT } from '@/app/dashboard/ots/page';
@@ -48,6 +49,7 @@ export const initialOts: OT[] = [
     rpm: '1500',
     tension: '380V',
     status: 'Ingresado',
+    prioridad: 'Alto',
     tasks: ['desarmado_presupuesto', 'bobinado', 'armado_ensayos', 'pintura'],
     fallaAparente: 'Bajo rendimiento y sobrecalentamiento.',
     observaciones: 'El equipo presenta vibraciones excesivas.'
@@ -61,6 +63,7 @@ export const initialOts: OT[] = [
     rpm: '750',
     tension: '380V',
     status: 'Ingresado',
+    prioridad: 'Normal',
     tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'limpieza_partes', 'armado_ensayos'],
     fallaAparente: 'Ruido metálico y pérdida de aceite.',
     observaciones: 'Inspeccionar estado de los engranajes.'
@@ -74,6 +77,7 @@ export const initialOts: OT[] = [
     rpm: '3000',
     tension: '380V',
     status: 'Ingresado',
+    prioridad: 'Urgente',
     tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'balanceos_dinamicos', 'armado_ensayos'],
     fallaAparente: 'Fuga por el sello mecánico.',
     observaciones: 'El cliente solicita cambio de rodamientos preventivo.'
@@ -87,6 +91,7 @@ export const initialOts: OT[] = [
     rpm: '1500',
     tension: '380V',
     status: 'Ingresado',
+    prioridad: 'Alto',
     tasks: ['desarmado_presupuesto', 'cortado_aislado', 'bobinado', 'barnizado', 'armado_ensayos', 'pintura'],
     fallaAparente: 'Motor quemado, no arranca.',
     observaciones: 'Revisar estado del eje.'
@@ -100,6 +105,7 @@ export const initialOts: OT[] = [
     rpm: '1000',
     tension: '380V',
     status: 'Ingresado',
+    prioridad: 'Normal',
     tasks: ['desarmado_presupuesto', 'bobinado', 'armado_ensayos'],
     fallaAparente: 'Falla a tierra.',
     observaciones: 'Cliente reporta que el disyuntor salta al intentar arrancar.'
@@ -113,6 +119,7 @@ export const initialOts: OT[] = [
     rpm: '3000',
     tension: '380V',
     status: 'Ingresado',
+    prioridad: 'Normal',
     tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'armado_ensayos', 'inspeccion_ensayos_informes'],
     fallaAparente: 'No levanta presión.',
     observaciones: 'Impulsor con posible desgaste.'
@@ -126,6 +133,7 @@ export const initialOts: OT[] = [
     rpm: '1500',
     tension: '380V',
     status: 'Ingresado',
+    prioridad: 'Normal',
     tasks: ['desarmado_presupuesto', 'limpieza_partes', 'mecanizado_torneria', 'armado_ensayos'],
     fallaAparente: 'Vibraciones y ruido anormal.',
     observaciones: ''
@@ -139,6 +147,7 @@ export const initialOts: OT[] = [
     rpm: '1500',
     tension: '220V',
     status: 'Ingresado',
+    prioridad: 'Normal',
     tasks: ['desarmado_prespuesto', 'bobinado', 'armado_ensayos', 'pintura'],
     fallaAparente: 'Bajo aislamiento.',
     observaciones: 'El motor trabaja en un ambiente muy húmedo.'
@@ -152,6 +161,7 @@ export const initialOts: OT[] = [
     rpm: '1000',
     tension: '380V',
     status: 'Ingresado',
+    prioridad: 'Normal',
     tasks: ['desarmado_presupuesto', 'cortado_aislado', 'bobinado', 'barnizado', 'armado_ensayos', 'pintura', 'inspeccion_ensayos_informes'],
     fallaAparente: 'Mantenimiento general programado.',
     observaciones: 'Realizar megado y verificar estado de rodamientos.'
@@ -165,6 +175,7 @@ export const initialOts: OT[] = [
     rpm: '3000',
     tension: '380V',
     status: 'Ingresado',
+    prioridad: 'Alto',
     tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'armado_ensayos'],
     fallaAparente: 'Pérdida de caudal.',
     observaciones: 'El cliente sospecha de desgaste en el impulsor y los anillos.'

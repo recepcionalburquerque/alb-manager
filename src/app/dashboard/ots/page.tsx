@@ -16,6 +16,9 @@ import { useToast } from '@/hooks/use-toast';
 import { initialOts, initialCompletedTasks } from '@/lib/mock-data';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import type { CurrentTaskInfo, CompletedTask } from '../tasks/page';
+import { cn } from '@/lib/utils';
+
+export type Priority = 'Normal' | 'Alto' | 'Urgente';
 
 export interface OT {
   id: string;
@@ -30,6 +33,7 @@ export interface OT {
   marca?: string;
   observaciones?: string;
   fallaAparente?: string;
+  prioridad?: Priority;
 }
 
 const OT_STORAGE_KEY = 'ots_data';
@@ -114,7 +118,7 @@ export default function OTsPage() {
         return;
     }
 
-    setOts(prevOts => [...prevOts, { ...newOt, id: newId, status: 'Ingresado' }]);
+    setOts(prevOts => [...prevOts, { ...newOt, id: newId, status: 'Ingresado', prioridad: newOt.prioridad || 'Normal' }]);
     setCreateDialogOpen(false);
   };
   
@@ -178,6 +182,9 @@ export default function OTsPage() {
     if (ot.rpm === 'Otras' && ot.customRpm) {
       return `${ot.customRpm} RPM`;
     }
+    if (ot.rpm === 'N/A') {
+        return 'N/A';
+    }
     return `${ot.rpm} RPM`;
   }
 
@@ -207,6 +214,15 @@ export default function OTsPage() {
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
         default: return "bg-gray-400";
     }
+  };
+
+  const getPriorityColor = (priority?: Priority) => {
+      switch (priority) {
+          case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+          case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+          case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
+          default: return "bg-gray-400";
+      }
   };
 
 
@@ -262,9 +278,8 @@ export default function OTsPage() {
               <TableRow>
                 <TableHead>OT Nº</TableHead>
                 <TableHead className="hidden md:table-cell">Cliente</TableHead>
-                <TableHead className="hidden md:table-cell">Marca</TableHead>
-                <TableHead>Tipo</TableHead>
                 <TableHead>Especificaciones</TableHead>
+                <TableHead>Prioridad</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
               </TableRow>
@@ -278,9 +293,8 @@ export default function OTsPage() {
                       <div className="text-xs text-muted-foreground md:hidden">{ot.cliente}</div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">{ot.cliente}</TableCell>
-                    <TableCell className="hidden md:table-cell">{ot.marca}</TableCell>
-                    <TableCell>{ot.type}</TableCell>
-                    <TableCell>{ot.power} / {getDisplayRpm(ot)} / {ot.tension}</TableCell>
+                    <TableCell>{ot.type} / {ot.power} / {getDisplayRpm(ot)}</TableCell>
+                    <TableCell><Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge></TableCell>
                     <TableCell><Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge></TableCell>
                     <TableCell className="text-right">
                       <AlertDialog>

@@ -16,7 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, hpOptions, rpmOptions, tensionOptions, historicalDataExample } from '@/lib/constants';
-import type { OT } from '@/app/dashboard/ots/page';
+import type { OT, Priority } from '@/app/dashboard/ots/page';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
@@ -32,6 +32,7 @@ const otFormSchema = z.object({
     rpm: z.string().min(1, 'Las RPM son requeridas.'),
     customRpm: z.string().optional(),
     tension: z.string().min(1, 'La tensión es requerida.'),
+    prioridad: z.enum(['Normal', 'Alto', 'Urgente']).default('Normal'),
     fallaAparente: z.string().optional(),
     observaciones: z.string().optional(),
     tasks: z.array(z.string()).optional(),
@@ -68,6 +69,7 @@ const defaultFormValues: OtFormData = {
     rpm: '',
     customRpm: '',
     tension: '',
+    prioridad: 'Normal',
     tasks: [],
     cliente: '',
     marca: '',
@@ -164,7 +166,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         render={({ field }) => (
                             <Select onValueChange={field.onChange} value={field.value}>
                                 <SelectTrigger id="ot-power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
-                                <SelectContent>
+                                <SelectContent className="max-h-60">
                                     {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
                                 </SelectContent>
                             </Select>
@@ -215,6 +217,24 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         )}
                     />
                     {errors.tension && <p className="text-sm text-destructive">{errors.tension.message}</p>}
+                </div>
+                 <div className="grid gap-2">
+                    <Label htmlFor="ot-priority">Prioridad</Label>
+                     <Controller
+                        name="prioridad"
+                        control={control}
+                        render={({ field }) => (
+                            <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger id="ot-priority"><SelectValue placeholder="Seleccione Prioridad" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Normal">Normal</SelectItem>
+                                    <SelectItem value="Alto">Alto</SelectItem>
+                                    <SelectItem value="Urgente">Urgente</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                    {errors.prioridad && <p className="text-sm text-destructive">{errors.prioridad.message}</p>}
                 </div>
             </div>
             
@@ -276,7 +296,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                             </Select>
                         </div>
                         <input type="hidden" name="powerHp" value={watch('power')} />
-                        <input type="hidden" name="rpm" value={watchRpm === 'Otras' ? watch('customRpm') : watchRpm} />
+                        <input type="hidden" name="rpm" value={watchRpm === 'Otras' ? watch('customRpm') || '' : watchRpm} />
                         <div className="grid gap-2">
                             <Label htmlFor="historical-data" className="text-xs">Datos Históricos de Referencia</Label>
                             <Textarea id="historical-data" name="historicalData" placeholder="Ingrese datos históricos aquí..." rows={4} defaultValue={historicalDataExample}/>
