@@ -40,7 +40,12 @@ export function PriorityIcon({ priority, className }: PriorityIconProps) {
       </svg>
       <span
         className="absolute inset-0 flex items-center justify-center text-white font-bold"
-        style={{ fontSize: `${fontSize}px`, lineHeight: 1, top: '4px' }}
+        style={{ 
+          fontSize: `${fontSize}px`, 
+          lineHeight: 1, 
+          top: '4px',
+          textShadow: '0 0 2px black, 0 0 2px black, 0 0 2px black, 0 0 2px black' 
+        }}
       >
         {text}
       </span>
