@@ -17,8 +17,8 @@ export function Logo(props: HTMLAttributes<HTMLDivElement>) {
         xmlns="http://www.w3.org/2000/svg"
         preserveAspectRatio="xMidYMid meet"
       >
-        <g fill="hsl(var(--primary))">
-          <path d="M50 15 L85 85 L65 85 L50 55 L35 85 L15 85 Z" />
+        <g fill="hsl(var(--accent))">
+          <path d="M50 5 L95 95 L75 95 L50 45 L25 95 L5 95 Z" />
         </g>
       </svg>
     </div>
