@@ -57,26 +57,26 @@ type AggregatedTask = CurrentTaskInfo & {
 
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
     return (
-        <Card className="flex flex-col justify-between">
+        <Card className="flex flex-col justify-between h-full">
             <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 overflow-hidden">
                     <Avatar>
                         <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
                         <AvatarFallback>{task.userName.substring(0, 2)}</AvatarFallback>
                     </Avatar>
-                    <div>
-                        <p className="font-semibold">{task.userName}</p>
-                        <p className="text-xs text-muted-foreground">{task.details.id} - {task.clientName}</p>
+                    <div className="overflow-hidden">
+                        <p className="font-semibold truncate">{task.userName}</p>
+                        <p className="text-xs text-muted-foreground truncate">{task.details.id} - {task.clientName}</p>
                     </div>
                 </div>
                  <PriorityIcon priority={task.details.prioridad} className="-mt-14" />
             </CardHeader>
-            <CardContent className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
+            <CardContent className="space-y-2 flex-grow flex flex-col justify-between">
+                    <div className="flex items-start justify-between gap-2 min-h-[40px]">
                         <p className="font-medium pt-2">{task.taskName}</p>
                     </div>
                     <div className="flex items-center justify-between text-sm">
-                        <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
+                        <Badge variant="default" className={cn("whitespace-nowrap", getStatusColor(task.status))}>{task.status}</Badge>
                         <div className="text-right">
                            <LiveTaskTimer startTime={task.startTime} status={task.status}/>
                            <div className="text-xs text-muted-foreground font-mono">
@@ -102,7 +102,7 @@ const MecanizadoDialogContent = ({ task }: { task: AggregatedTask }) => {
                 <DialogTitle>Detalle de Mecanizado: {task.details.id}</DialogTitle>
                 <DialogDescription>Cliente: {task.clientName}</DialogDescription>
             </DialogHeader>
-            <div className="p-2">
+             <div className="p-2">
                 <p className="font-semibold mb-2 flex items-center gap-2"><Wrench className="h-4 w-4" /> Subtareas Asignadas:</p>
                 {(subTasks?.length || otrosText) ? (
                     <ul className="list-disc list-inside space-y-1 text-sm ml-4">
@@ -199,7 +199,7 @@ export function LiveViewPanel() {
             return (
                 <Dialog>
                     <DialogTrigger asChild>
-                        <div className="cursor-pointer">
+                        <div className="cursor-pointer h-full">
                             <LiveTaskCard task={task} avatar={avatars[task.userId]} />
                         </div>
                     </DialogTrigger>
