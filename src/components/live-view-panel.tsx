@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Building, Briefcase, User, Search, Users, Tool } from 'lucide-react';
+import { Building, Briefcase, User, Search, Users, Wrench } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
@@ -93,7 +93,7 @@ const MecanizadoTooltipContent = ({ task }: { task: AggregatedTask }) => {
     return (
         <TooltipContent>
             <div className="p-2">
-                <p className="font-semibold mb-2 flex items-center gap-2"><Tool className="h-4 w-4" /> Subtareas de Mecanizado:</p>
+                <p className="font-semibold mb-2 flex items-center gap-2"><Wrench className="h-4 w-4" /> Subtareas de Mecanizado:</p>
                 <ul className="list-disc list-inside space-y-1 text-sm">
                     {subTasks?.map(label => <li key={label}>{label}</li>)}
                     {otrosText && <li>Otros: {otrosText}</li>}
@@ -378,5 +378,7 @@ export function LiveViewPanel() {
         </Card>
     );
 }
+
+    
 
     
