@@ -1,4 +1,6 @@
 
+'use client';
+
 import type { Priority } from '@/app/dashboard/ots/page';
 import { cn } from '@/lib/utils';
 
@@ -19,8 +21,7 @@ export function PriorityIcon({ priority, className }: PriorityIconProps) {
   const { text, fill } = config[priority] || config['Normal'];
   const textLength = text.length;
 
-  // Adjust font size based on number of characters to prevent overflow
-  const fontSize = 20 - (textLength > 1 ? (textLength-1) * 2 : 0);
+  const fontSize = 18 - (textLength > 1 ? (textLength - 1) * 2 : 0);
 
   return (
     <div className={cn('relative h-12 w-12', className)}>
@@ -32,8 +33,10 @@ export function PriorityIcon({ priority, className }: PriorityIconProps) {
         clipRule="evenodd"
         strokeLinejoin="round" 
         strokeMiterlimit={2}
+        stroke="black"
+        strokeWidth="0.5"
       >
-        <path d="M12 1.5a1 1 0 0 1 .86.5l10 17a1 1 0 0 1 -.86 1.5H2a1 1 0 0 1 -.86-1.5l10-17a1 1 0 0 1 .86-.5z" />
+        <path d="M12 2a2 2 0 0 1 1.73 1l9 15.59a2 2 0 0 1 -1.73 3H3a2 2 0 0 1 -1.73-3L10.27 3A2 2 0 0 1 12 2z" />
       </svg>
       <span
         className="absolute inset-0 flex items-center justify-center text-white font-bold"
