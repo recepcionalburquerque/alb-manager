@@ -65,11 +65,11 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                         <p className="text-xs text-muted-foreground">{task.details.id} - {task.clientName}</p>
                     </div>
                 </div>
-                <PriorityIcon priority={task.details.prioridad} />
             </CardHeader>
             <CardContent className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                         <p className="font-medium">{task.taskName}</p>
+                        <PriorityIcon priority={task.details.prioridad} />
                     </div>
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
