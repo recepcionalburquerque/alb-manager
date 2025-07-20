@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { Priority } from '@/app/dashboard/ots/page';
@@ -16,14 +15,14 @@ export function PriorityIcon({ priority, className }: PriorityIconProps) {
     Alto: {
       color: 'text-yellow-500 fill-yellow-500',
       content: '!!',
-      size: 'h-12 w-12',
-      fontSize: 'text-[1.75rem]'
+      size: 'h-9 w-9',
+      fontSize: 'text-[1.25rem]'
     },
     Urgente: {
       color: 'text-red-500 fill-red-500',
       content: '!!!',
-      size: 'h-12 w-12',
-      fontSize: 'text-[1.75rem]'
+      size: 'h-9 w-9',
+      fontSize: 'text-[1.25rem]'
     },
   };
 
