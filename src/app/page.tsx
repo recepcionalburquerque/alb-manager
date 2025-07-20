@@ -9,7 +9,32 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { Logo } from '@/components/logo';
+
+const LogoSvg = () => (
+  <svg
+    width="64"
+    height="64"
+    viewBox="0 0 100 100"
+    xmlns="http://www.w3.org/2000/svg"
+    className="w-16 h-16 text-primary"
+  >
+    <defs>
+      <linearGradient id="logoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" style={{ stopColor: '#E67E22', stopOpacity: 1 }} />
+        <stop offset="100%" style={{ stopColor: '#F39C12', stopOpacity: 1 }} />
+      </linearGradient>
+    </defs>
+    <path
+      d="M10 90 L50 15 L70 50 L90 90 Z"
+      fill="url(#logoGradient)"
+    />
+    <path
+      d="M70 50 L70 30 L80 35 Z"
+      fill="#34495E"
+    />
+  </svg>
+);
+
 
 export default function LoginPage() {
   const router = useRouter();
@@ -51,7 +76,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm mx-auto">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <Logo className="w-16 h-16 text-primary" />
+            <LogoSvg />
           </div>
           <CardTitle className="font-headline text-2xl">OT Manager</CardTitle>
           <CardDescription>Ingrese sus credenciales para continuar</CardDescription>
