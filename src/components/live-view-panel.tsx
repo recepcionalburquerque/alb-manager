@@ -54,20 +54,22 @@ type AggregatedTask = CurrentTaskInfo & {
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
     return (
         <Card key={task.userId} className="flex flex-col justify-between">
-            <CardHeader className="flex flex-row items-center gap-4 pb-2">
-                <Avatar>
-                    <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
-                    <AvatarFallback>{task.userName.substring(0, 2)}</AvatarFallback>
-                </Avatar>
-                <div>
-                    <p className="font-semibold">{task.userName}</p>
-                    <p className="text-xs text-muted-foreground">{task.details.id} - {task.clientName}</p>
+            <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
+                <div className='flex items-center gap-4'>
+                    <Avatar>
+                        <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
+                        <AvatarFallback>{task.userName.substring(0, 2)}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                        <p className="font-semibold">{task.userName}</p>
+                        <p className="text-xs text-muted-foreground">{task.details.id} - {task.clientName}</p>
+                    </div>
                 </div>
+                <PriorityIcon priority={task.details.prioridad} />
             </CardHeader>
             <CardContent className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                         <p className="font-medium">{task.taskName}</p>
-                        <PriorityIcon priority={task.details.prioridad} />
                     </div>
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
