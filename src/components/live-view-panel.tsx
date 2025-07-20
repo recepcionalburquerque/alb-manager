@@ -7,15 +7,16 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Building, Briefcase, User, Search, Users, AlertTriangle } from 'lucide-react';
+import { Building, Briefcase, User, Search, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { formatHoursAndMinutes, cn } from '@/lib/utils';
+import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
-import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/page';
+import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
 import type { Priority } from '@/app/dashboard/ots/page';
+import { PriorityIcon } from '@/components/priority-icon';
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
@@ -49,26 +50,6 @@ type AggregatedTask = CurrentTaskInfo & {
     sector: string 
 };
 
-const PriorityIndicator = ({ priority }: { priority?: Priority }) => {
-    if (!priority) return null;
-
-    const indicators = {
-        'Normal': { count: 1, color: 'text-gray-500' },
-        'Alto': { count: 2, color: 'text-yellow-500' },
-        'Urgente': { count: 3, color: 'text-red-500' },
-    };
-
-    const { count, color } = indicators[priority] || indicators['Normal'];
-
-    return (
-        <div className="flex items-center gap-0.5">
-            {Array.from({ length: count }).map((_, i) => (
-                <AlertTriangle key={i} className={cn("h-3 w-3", color)} />
-            ))}
-        </div>
-    );
-};
-
 
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
     return (
@@ -84,9 +65,9 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
-                    <div className="flex items-center gap-2">
-                        <PriorityIndicator priority={task.details.prioridad} />
+                    <div className="flex items-center justify-between gap-2">
                         <p className="font-medium">{task.taskName}</p>
+                        <PriorityIcon priority={task.details.prioridad} />
                     </div>
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
