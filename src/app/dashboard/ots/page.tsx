@@ -33,6 +33,7 @@ export interface OT {
   tension: string;
   status: 'Ingresado' | 'En Proceso' | 'Finalizado';
   tasks?: string[];
+  mecanizadoSubTasks?: string[];
   customRpm?: string;
   cliente?: string;
   marca?: string;

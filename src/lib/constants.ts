@@ -24,6 +24,15 @@ export const availableTasks = [
     { id: 'balanceos_dinamicos', label: 'Balanceos dinámicos' },
 ];
 
+export const mecanizadoSubTasks = [
+    { id: 'fabricar_eje', label: 'Fabricar eje' },
+    { id: 'rellenar_mecanizar_alojamiento', label: 'Rellenar y mecanizar alojamiento' },
+    { id: 'mecanizar_tapa', label: 'Mecanizar tapa' },
+    { id: 'roscar_eje', label: 'Roscar eje' },
+    { id: 'chavetero_eje', label: 'Chavetero en eje' },
+    { id: 'fabricar_buje', label: 'Fabricar buje' },
+];
+
 export const suggestedTimes: Record<string, Record<string, number>> = {
   '0.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
   '0.75 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },

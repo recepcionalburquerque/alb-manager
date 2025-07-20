@@ -15,7 +15,7 @@ import { useFormState } from 'react-dom';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, hpOptions, rpmOptions, tensionOptions, historicalDataExample } from '@/lib/constants';
+import { availableTasks, hpOptions, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
 
 interface OtFormProps {
@@ -36,6 +36,7 @@ const otFormSchema = z.object({
     fallaAparente: z.string().optional(),
     observaciones: z.string().optional(),
     tasks: z.array(z.string()).optional(),
+    mecanizadoSubTasks: z.array(z.string()).optional(),
 }).refine(data => {
     if (data.rpm === 'Otras') {
         return !!data.customRpm && !isNaN(parseInt(data.customRpm, 10));
@@ -71,6 +72,7 @@ const defaultFormValues: OtFormData = {
     tension: '',
     prioridad: 'Normal',
     tasks: [],
+    mecanizadoSubTasks: [],
     cliente: '',
     marca: '',
     fallaAparente: '',
@@ -95,6 +97,8 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     }, [initialData, reset]);
 
     const watchRpm = watch('rpm');
+    const watchTasks = watch('tasks');
+    const showMecanizadoSubTasks = watchTasks?.includes('mecanizado_torneria');
 
     const handleFormSubmit = (data: OtFormData) => {
         const dataToSubmit = initialData ? { ...initialData, ...data } : data;
@@ -279,6 +283,39 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 />
                  {errors.tasks && <p className="text-sm text-destructive">{errors.tasks.message}</p>}
             </div>
+
+            {showMecanizadoSubTasks && (
+                <div className="grid gap-2 animate-in fade-in-50">
+                    <Label>Subtareas de Mecanizado y Tornería</Label>
+                    <Controller
+                        name="mecanizadoSubTasks"
+                        control={control}
+                        render={({ field }) => (
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 rounded-lg border bg-muted/20 p-4">
+                                {mecanizadoSubTasks.map(subtask => (
+                                    <div key={subtask.id} className="flex items-center space-x-2">
+                                        <input 
+                                            type="checkbox" 
+                                            id={`subtask-${subtask.id}`}
+                                            value={subtask.id}
+                                            checked={field.value?.includes(subtask.id) || false}
+                                            onChange={(e) => {
+                                                const newSubTasks = e.target.checked
+                                                    ? [...(field.value || []), subtask.id]
+                                                    : (field.value || []).filter(v => v !== subtask.id);
+                                                field.onChange(newSubTasks);
+                                            }}
+                                            className="peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+                                        />
+                                        <Label htmlFor={`subtask-${subtask.id}`} className="text-sm font-normal">{subtask.label}</Label>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    />
+                </div>
+            )}
+
 
             <div className="grid gap-3 rounded-lg border p-4">
                 <h4 className="font-semibold text-sm">Asistente de Estimación IA</h4>
