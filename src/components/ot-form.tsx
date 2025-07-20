@@ -143,6 +143,13 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                                     <SelectItem value="motor">Motor</SelectItem>
                                     <SelectItem value="bomba">Bomba</SelectItem>
                                     <SelectItem value="reductor">Reductor</SelectItem>
+                                    <SelectItem value="estator">Estator</SelectItem>
+                                    <SelectItem value="generador">Generador</SelectItem>
+                                    <SelectItem value="maquina de soldar">Maquina de soldar</SelectItem>
+                                    <SelectItem value="motor no normalizado">Motor no normalizado</SelectItem>
+                                    <SelectItem value="transformador">Transformador</SelectItem>
+                                    <SelectItem value="rotor">Rotor</SelectItem>
+                                    <SelectItem value="tapa/s">Tapa/s</SelectItem>
                                 </SelectContent>
                             </Select>
                         )}
