@@ -65,6 +65,7 @@ export const initialOts: OT[] = [
     status: 'Ingresado',
     prioridad: 'Normal',
     tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'limpieza_partes', 'armado_ensayos'],
+    mecanizadoSubTasks: ['rellenar_mecanizar_alojamiento', 'fabricar_buje'],
     fallaAparente: 'Ruido metálico y pérdida de aceite.',
     observaciones: 'Inspeccionar estado de los engranajes.'
   },
@@ -79,6 +80,8 @@ export const initialOts: OT[] = [
     status: 'Ingresado',
     prioridad: 'Urgente',
     tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'balanceos_dinamicos', 'armado_ensayos'],
+    mecanizadoSubTasks: ['fabricar_eje', 'rectificado_eje', 'otros'],
+    mecanizadoOtros: 'Ajuste de sello mecánico especial',
     fallaAparente: 'Fuga por el sello mecánico.',
     observaciones: 'El cliente solicita cambio de rodamientos preventivo.'
   },
@@ -121,6 +124,7 @@ export const initialOts: OT[] = [
     status: 'Ingresado',
     prioridad: 'Normal',
     tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'armado_ensayos', 'inspeccion_ensayos_informes'],
+    mecanizadoSubTasks: ['rectificado_eje'],
     fallaAparente: 'No levanta presión.',
     observaciones: 'Impulsor con posible desgaste.'
   },
@@ -135,6 +139,7 @@ export const initialOts: OT[] = [
     status: 'Ingresado',
     prioridad: 'Normal',
     tasks: ['desarmado_presupuesto', 'limpieza_partes', 'mecanizado_torneria', 'armado_ensayos'],
+    mecanizadoSubTasks: ['soldadura_mecanizado', 'mecanizar_tapa'],
     fallaAparente: 'Vibraciones y ruido anormal.',
     observaciones: ''
   },
@@ -177,6 +182,7 @@ export const initialOts: OT[] = [
     status: 'Ingresado',
     prioridad: 'Alto',
     tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'armado_ensayos'],
+    mecanizadoSubTasks: ['chavetero_eje'],
     fallaAparente: 'Pérdida de caudal.',
     observaciones: 'El cliente sospecha de desgaste en el impulsor y los anillos.'
   }

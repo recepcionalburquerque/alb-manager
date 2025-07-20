@@ -96,8 +96,6 @@ const MecanizadoDialogContent = ({ task }: { task: AggregatedTask }) => {
 
     const otrosText = task.details.mecanizadoOtros;
 
-    if (!subTasks?.length && !otrosText) return null;
-
     return (
         <DialogContent>
             <DialogHeader>
@@ -106,10 +104,14 @@ const MecanizadoDialogContent = ({ task }: { task: AggregatedTask }) => {
             </DialogHeader>
             <div className="p-2">
                 <p className="font-semibold mb-2 flex items-center gap-2"><Wrench className="h-4 w-4" /> Subtareas Asignadas:</p>
-                <ul className="list-disc list-inside space-y-1 text-sm ml-4">
-                    {subTasks?.map(label => <li key={label}>{label}</li>)}
-                    {otrosText && <li>Otros: {otrosText}</li>}
-                </ul>
+                {(subTasks?.length || otrosText) ? (
+                    <ul className="list-disc list-inside space-y-1 text-sm ml-4">
+                        {subTasks?.map(label => <li key={label}>{label}</li>)}
+                        {otrosText && <li>Otros: {otrosText}</li>}
+                    </ul>
+                ) : (
+                    <p className="text-sm text-muted-foreground ml-4">No se especificaron subtareas para esta OT.</p>
+                )}
             </div>
         </DialogContent>
     );
