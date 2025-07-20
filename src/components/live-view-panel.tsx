@@ -11,7 +11,7 @@ import { Building, Briefcase, User, Search, Users, Wrench } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
