@@ -10,29 +10,6 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 
-const LogoSvg = () => (
-  <svg
-    width="64"
-    height="64"
-    viewBox="0 0 100 100"
-    xmlns="http://www.w3.org/2000/svg"
-    className="w-16 h-16"
-    preserveAspectRatio="xMidYMid meet"
-  >
-    <g>
-      <path
-        d="M 50,15 L 90,90 L 10,90 Z"
-        style={{ fill: '#E67E22' }}
-      />
-      <path
-        d="M 70,50 L 80,35 L 70,30 Z"
-        style={{ fill: '#34495E' }}
-      />
-    </g>
-  </svg>
-);
-
-
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
@@ -72,8 +49,25 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm mx-auto">
         <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <LogoSvg />
+          <div className="flex justify-center mb-4 h-16 w-16">
+            <svg
+                width="64"
+                height="64"
+                viewBox="0 0 100 100"
+                xmlns="http://www.w3.org/2000/svg"
+                preserveAspectRatio="xMidYMid meet"
+            >
+                <g>
+                    <path
+                        d="M 50,15 L 90,90 L 10,90 Z"
+                        style={{ fill: '#E67E22' }}
+                    />
+                    <path
+                        d="M 70,50 L 80,35 L 70,30 Z"
+                        style={{ fill: '#34495E' }}
+                    />
+                </g>
+            </svg>
           </div>
           <CardTitle className="font-headline text-2xl">OT Manager</CardTitle>
           <CardDescription>Ingrese sus credenciales para continuar</CardDescription>
