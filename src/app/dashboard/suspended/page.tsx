@@ -12,6 +12,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
+import type { Priority } from '../ots/page';
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
@@ -25,6 +27,15 @@ const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
 
 const allUsers = userDatabase.users;
 const operators = allUsers.filter(u => u.role === 'Operario');
+
+const getPriorityColor = (priority?: Priority) => {
+    switch (priority) {
+        case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+        case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+        case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
+        default: return "bg-gray-400";
+    }
+};
 
 export default function CoordinatorSuspendedTasksPage() {
     const [suspendedTasks, setSuspendedTasks] = useState<SuspendedTask[]>([]);
@@ -109,6 +120,7 @@ export default function CoordinatorSuspendedTasksPage() {
                             <TableRow>
                                 <TableHead>OT / Cliente</TableHead>
                                 <TableHead>Tarea</TableHead>
+                                <TableHead>Prioridad</TableHead>
                                 <TableHead>Operario</TableHead>
                                 <TableHead>Motivo de la Suspensión</TableHead>
                                 <TableHead className="text-right">Acción</TableHead>
@@ -123,6 +135,9 @@ export default function CoordinatorSuspendedTasksPage() {
                                           <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                         </TableCell>
                                         <TableCell>{task.taskName}</TableCell>
+                                        <TableCell>
+                                            <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                        </TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
                                                 <User className="h-4 w-4 text-muted-foreground" />
@@ -139,7 +154,7 @@ export default function CoordinatorSuspendedTasksPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">
+                                    <TableCell colSpan={6} className="h-24 text-center">
                                         No hay tareas en suspensión.
                                     </TableCell>
                                 </TableRow>

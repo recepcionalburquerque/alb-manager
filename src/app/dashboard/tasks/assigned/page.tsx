@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import type { CurrentTaskInfo } from '../current/page';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
+import type { Priority } from '../../ots/page';
 
 
 const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
@@ -18,6 +19,15 @@ const CURRENT_TASKS_KEY = 'current_tasks_map';
 interface AssignedTask extends CurrentTaskInfo {
   elapsedTime?: number; // Optional elapsed time in seconds from suspension
 }
+
+const getPriorityColor = (priority?: Priority) => {
+    switch (priority) {
+        case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+        case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+        case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
+        default: return "bg-gray-400";
+    }
+};
 
 export default function AssignedTasksPage() {
     const [assignedTasks, setAssignedTasks] = useState<AssignedTask[]>([]);
@@ -121,7 +131,7 @@ export default function AssignedTasksPage() {
                             <TableRow>
                                 <TableHead>OT / Cliente</TableHead>
                                 <TableHead>Tarea</TableHead>
-                                <TableHead>Especificaciones</TableHead>
+                                <TableHead>Prioridad</TableHead>
                                 <TableHead>Estado</TableHead>
                                 <TableHead className="text-right">Acción</TableHead>
                             </TableRow>
@@ -135,7 +145,9 @@ export default function AssignedTasksPage() {
                                             <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                         </TableCell>
                                         <TableCell>{(task as any).taskName || 'N/A'}</TableCell>
-                                        <TableCell>{task.details.power} / {task.details.rpm} RPM</TableCell>
+                                        <TableCell>
+                                            <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                        </TableCell>
                                         <TableCell>
                                             <Badge variant="outline">{task.status}</Badge>
                                         </TableCell>

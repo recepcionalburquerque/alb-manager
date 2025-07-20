@@ -7,13 +7,14 @@ import { TaskTracker } from "@/components/task-tracker";
 import { availableTasks } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
 import type { TaskStatus } from '@/components/task-tracker';
-import type { OT } from '../../ots/page';
+import type { OT, Priority } from '../../ots/page';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import type { AuthorizationRequest } from '../../authorizations/page';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertCircle, Timer } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 
 
 interface LoggedInUser {
@@ -48,6 +49,15 @@ const CURRENT_TASKS_KEY = 'current_tasks_map';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
+
+const getPriorityColor = (priority?: Priority) => {
+    switch (priority) {
+        case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+        case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+        case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
+        default: return "bg-gray-400";
+    }
+};
 
 
 export default function CurrentTaskPage() {
@@ -333,8 +343,13 @@ export default function CurrentTaskPage() {
             </div>
             <Card className='mb-4'>
                 <CardHeader>
-                    <CardTitle>Detalles de la OT: {currentTaskInfo.details.id} - {currentTaskInfo.details.cliente}</CardTitle>
-                    <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle>Detalles de la OT: {currentTaskInfo.details.id} - {currentTaskInfo.details.cliente}</CardTitle>
+                            <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
+                        </div>
+                        <Badge className={getPriorityColor(currentTaskInfo.details.prioridad)}>{currentTaskInfo.details.prioridad || 'Normal'}</Badge>
+                    </div>
                 </CardHeader>
             </Card>
             <TaskTracker
@@ -351,4 +366,3 @@ export default function CurrentTaskPage() {
         </div>
     );
 }
-

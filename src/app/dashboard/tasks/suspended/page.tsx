@@ -10,6 +10,8 @@ import type { CurrentTaskInfo } from '../current/page';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
+import type { Priority } from '../../ots/page';
+import { Badge } from '@/components/ui/badge';
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
@@ -20,6 +22,16 @@ interface SuspendedTask extends CurrentTaskInfo {
 
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
+
+const getPriorityColor = (priority?: Priority) => {
+    switch (priority) {
+        case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+        case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+        case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
+        default: return "bg-gray-400";
+    }
+};
+
 
 export default function SuspendedTasksPage() {
     const [suspendedTasks, setSuspendedTasks] = useState<SuspendedTask[]>([]);
@@ -116,6 +128,7 @@ export default function SuspendedTasksPage() {
                             <TableRow>
                                 <TableHead>OT / Cliente</TableHead>
                                 <TableHead>Tarea</TableHead>
+                                <TableHead>Prioridad</TableHead>
                                 <TableHead>Motivo de la Suspensión</TableHead>
                                 <TableHead className="text-right">Acción</TableHead>
                             </TableRow>
@@ -129,6 +142,9 @@ export default function SuspendedTasksPage() {
                                           <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                         </TableCell>
                                         <TableCell>{task.taskName}</TableCell>
+                                        <TableCell>
+                                            <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                        </TableCell>
                                         <TableCell className="text-muted-foreground capitalize">{task.suspensionReason}</TableCell>
                                         <TableCell className="text-right">
                                             <Button variant="outline" onClick={() => handleResumeTask(task)}>
@@ -139,7 +155,7 @@ export default function SuspendedTasksPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="h-24 text-center">
+                                    <TableCell colSpan={5} className="h-24 text-center">
                                         No tienes tareas en suspensión.
                                     </TableCell>
                                 </TableRow>
