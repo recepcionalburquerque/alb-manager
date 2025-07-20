@@ -18,6 +18,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import type { CurrentTaskInfo, CompletedTask } from '../tasks/page';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 
@@ -44,6 +45,8 @@ const CURRENT_TASKS_KEY = 'current_tasks_map';
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -211,19 +214,19 @@ export default function OTsPage() {
   
   const filteredOts = useMemo(() => {
     const query = searchQuery.toLowerCase();
-    if (!query) return processedOts;
-
+    
     return processedOts.filter(ot => {
-        const specs = `${ot.type} / ${ot.power} / ${getDisplayRpm(ot)}`;
-        return (
+        const searchMatch = query === '' || 
             ot.id.toLowerCase().includes(query) ||
-            ot.cliente?.toLowerCase().includes(query) ||
-            specs.toLowerCase().includes(query) ||
-            ot.prioridad?.toLowerCase().includes(query) ||
-            ot.status.toLowerCase().includes(query)
-        );
+            ot.cliente?.toLowerCase().includes(query);
+
+        const priorityMatch = priorityFilter === 'all' || ot.prioridad === priorityFilter;
+
+        const statusMatch = statusFilter === 'all' || ot.status === statusFilter;
+
+        return searchMatch && priorityMatch && statusMatch;
     });
-  }, [searchQuery, processedOts]);
+  }, [searchQuery, priorityFilter, statusFilter, processedOts]);
 
 
   const getStatusColor = (status: string) => {
@@ -292,15 +295,39 @@ export default function OTsPage() {
 
       <Card>
         <CardHeader>
-            <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                    type="search"
-                    placeholder="Buscar en OTs..."
-                    className="pl-8 sm:w-[300px]"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                />
+            <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        type="search"
+                        placeholder="Buscar por OT o Cliente..."
+                        className="pl-8 sm:w-[300px]"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                </div>
+                <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                    <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectValue placeholder="Filtrar por prioridad" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todas las prioridades</SelectItem>
+                        <SelectItem value="Normal">Normal</SelectItem>
+                        <SelectItem value="Alto">Alto</SelectItem>
+                        <SelectItem value="Urgente">Urgente</SelectItem>
+                    </SelectContent>
+                </Select>
+                 <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <SelectTrigger className="w-full sm:w-[180px]">
+                        <SelectValue placeholder="Filtrar por estado" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">Todos los estados</SelectItem>
+                        <SelectItem value="Ingresado">Ingresado</SelectItem>
+                        <SelectItem value="En Proceso">En Proceso</SelectItem>
+                        <SelectItem value="Finalizado">Finalizado</SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -374,7 +401,7 @@ export default function OTsPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={7} className="h-24 text-center">
-                    No se encontraron órdenes de trabajo.
+                    No se encontraron órdenes de trabajo para los filtros seleccionados.
                   </TableCell>
                 </TableRow>
               )}
