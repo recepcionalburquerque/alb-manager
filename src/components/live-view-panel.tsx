@@ -7,16 +7,19 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Building, Briefcase, User, Search, Users } from 'lucide-react';
+import { Building, Briefcase, User, Search, Users, Tool } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks } from '@/lib/constants';
+import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
 import type { Priority } from '@/app/dashboard/ots/page';
 import { PriorityIcon } from '@/components/priority-icon';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
+
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
@@ -37,6 +40,7 @@ const getStatusColor = (status: string) => {
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
         case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
+        case 'Esperando Autorización': return "bg-yellow-600 text-white hover:bg-yellow-600";
         default: return "bg-gray-400";
     }
 };
@@ -51,7 +55,7 @@ type AggregatedTask = CurrentTaskInfo & {
 };
 
 
-const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
+const LiveTaskCard = ({ task, avatar, children }: { task: AggregatedTask, avatar: string | null, children: React.ReactNode }) => {
     return (
         <Card key={task.userId} className="flex flex-col justify-between">
             <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
@@ -65,25 +69,40 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                         <p className="text-xs text-muted-foreground">{task.details.id} - {task.clientName}</p>
                     </div>
                 </div>
+                 <PriorityIcon priority={task.details.prioridad} className="-mt-14" />
             </CardHeader>
             <CardContent className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                         <p className="font-medium pt-2">{task.taskName}</p>
-                        <PriorityIcon priority={task.details.prioridad} className="-mt-14" />
                     </div>
-                    <div className="flex items-center justify-between text-sm">
-                        <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
-                        <div className="text-right">
-                           <LiveTaskTimer startTime={task.startTime} status={task.status}/>
-                           <div className="text-xs text-muted-foreground font-mono">
-                               Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
-                           </div>
-                        </div>
-                    </div>
+                    {children}
             </CardContent>
         </Card>
     )
 }
+
+const MecanizadoTooltipContent = ({ task }: { task: AggregatedTask }) => {
+    const subTasks = task.details.mecanizadoSubTasks?.map(subId => {
+        return allMecanizadoSubTasks.find(s => s.id === subId)?.label;
+    }).filter(Boolean);
+
+    const otrosText = task.details.mecanizadoOtros;
+
+    if (!subTasks?.length && !otrosText) return null;
+
+    return (
+        <TooltipContent>
+            <div className="p-2">
+                <p className="font-semibold mb-2 flex items-center gap-2"><Tool className="h-4 w-4" /> Subtareas de Mecanizado:</p>
+                <ul className="list-disc list-inside space-y-1 text-sm">
+                    {subTasks?.map(label => <li key={label}>{label}</li>)}
+                    {otrosText && <li>Otros: {otrosText}</li>}
+                </ul>
+            </div>
+        </TooltipContent>
+    );
+};
+
 
 export function LiveViewPanel() {
     const [liveTasks, setLiveTasks] = useState<AggregatedTask[]>([]);
@@ -105,7 +124,7 @@ export function LiveViewPanel() {
             const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
              if (storedSuspendedTasks) {
                 const suspendedTasks: SuspendedTask[] = JSON.parse(storedSuspendedTasks);
-                allTasks.push(...suspendedTasks);
+                allTasks.push(...suspendedTasks.map(t => ({...t, status: 'Suspendida' as const})));
             }
 
             const aggregatedTasks = allTasks.map(taskInfo => {
@@ -159,6 +178,44 @@ export function LiveViewPanel() {
         );
     });
 
+    const renderTask = (task: AggregatedTask) => {
+        const isMecanizado = task.details.task === 'mecanizado_torneria';
+
+        const cardContent = (
+            <div className="flex items-center justify-between text-sm">
+                <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
+                <div className="text-right">
+                   <LiveTaskTimer startTime={task.startTime} status={task.status}/>
+                   <div className="text-xs text-muted-foreground font-mono">
+                       Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
+                   </div>
+                </div>
+            </div>
+        );
+
+        if (isMecanizado) {
+            return (
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                             <LiveTaskCard task={task} avatar={avatars[task.userId]}>
+                                {cardContent}
+                            </LiveTaskCard>
+                        </TooltipTrigger>
+                        <MecanizadoTooltipContent task={task} />
+                    </Tooltip>
+                </TooltipProvider>
+            );
+        }
+
+        return (
+             <LiveTaskCard task={task} avatar={avatars[task.userId]}>
+                {cardContent}
+            </LiveTaskCard>
+        );
+    }
+
+
     const renderLiveView = () => {
         switch (filter) {
             case 'sector': {
@@ -174,7 +231,7 @@ export function LiveViewPanel() {
                                     <div className="cursor-pointer">
                                         <h3 className="text-lg font-semibold mb-3 hover:text-primary">{sector}</h3>
                                         <div className="space-y-4 pointer-events-none grid grid-cols-1">
-                                            {tasks.slice(0, 3).map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} avatar={avatars[task.userId]} />)}
+                                            {tasks.slice(0, 3).map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
                                             {tasks.length > 3 && <Card className="p-4 text-center text-sm text-muted-foreground">Y {tasks.length - 3} más...</Card>}
                                         </div>
                                     </div>
@@ -184,9 +241,7 @@ export function LiveViewPanel() {
                                         <DialogTitle>Tareas Activas en {sector}</DialogTitle>
                                     </DialogHeader>
                                     <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                                        {tasks.map(task => (
-                                            <LiveTaskCard key={`${task.userId}-${task.details.id}-modal`} task={task} avatar={avatars[task.userId]} />
-                                        ))}
+                                        {tasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
                                     </div>
                                 </DialogContent>
                             </Dialog>
@@ -209,7 +264,7 @@ export function LiveViewPanel() {
                                         <div className="cursor-pointer">
                                             <h3 className="text-lg font-semibold mb-3 font-mono hover:text-primary">{otNumber} <span className="text-sm font-sans font-normal text-muted-foreground">({clientName})</span></h3>
                                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pointer-events-none">
-                                                {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}-${task.taskName}`} task={task} avatar={avatars[task.userId]} />)}
+                                                {tasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
                                             </div>
                                         </div>
                                     </DialogTrigger>
@@ -219,9 +274,7 @@ export function LiveViewPanel() {
                                             <DialogDescription>{clientName}</DialogDescription>
                                         </DialogHeader>
                                         <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                                            {tasks.map(task => (
-                                                 <LiveTaskCard key={`${task.userId}-${task.details.id}-${task.taskName}-modal`} task={task} avatar={avatars[task.userId]} />
-                                            ))}
+                                            {tasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
                                         </div>
                                     </DialogContent>
                                 </Dialog>
@@ -241,7 +294,7 @@ export function LiveViewPanel() {
                             <div key={userName}>
                                 <h3 className="text-lg font-semibold mb-3">{userName}</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {tasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} avatar={avatars[task.userId]} />)}
+                                    {tasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
                                 </div>
                             </div>
                         ))}
@@ -271,7 +324,7 @@ export function LiveViewPanel() {
                 
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {filteredLiveTasks.map(task => <LiveTaskCard key={`${task.userId}-${task.details.id}`} task={task} avatar={avatars[task.userId]} />)}
+                        {filteredLiveTasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
                         
                         {inactiveOperators > 0 && (
                              <Card className="border-dashed flex items-center justify-center">
@@ -325,3 +378,5 @@ export function LiveViewPanel() {
         </Card>
     );
 }
+
+    
