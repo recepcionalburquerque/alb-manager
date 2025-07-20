@@ -181,7 +181,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                             <Select onValueChange={field.onChange} value={field.value}>
                                 <SelectTrigger id="ot-rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
                                 <SelectContent>
-                                    {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'Otras' ? rpm : `${rpm} RPM`}</SelectItem>)}
+                                    {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'Otras' || rpm === 'N/A' ? rpm : `${rpm} RPM`}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                         )}
