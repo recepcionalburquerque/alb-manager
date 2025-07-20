@@ -49,7 +49,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm mx-auto">
         <CardHeader className="text-center">
-          <div className="flex justify-center mb-4 h-16 w-16">
+          <div className="mx-auto mb-4 h-16 w-16">
             <Logo />
           </div>
           <CardTitle className="font-headline text-2xl">OT Manager</CardTitle>
