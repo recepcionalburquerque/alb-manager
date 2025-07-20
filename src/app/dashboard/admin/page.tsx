@@ -7,10 +7,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, FileUp } from 'lucide-react';
+import { Clock, Edit, Users, FileUp, Wrench } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, hpOptions, suggestedTimes } from '@/lib/constants';
+import { availableTasks, hpOptions, suggestedTimes, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT, Priority } from '../ots/page';
@@ -269,9 +269,45 @@ export default function AdminDashboardPage() {
                                                 const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
                                                 const userName = users.find(u => u.id === task.userId)?.name || 'N/A';
                                                 const performance = getPerformanceLabelFromTimes(task.suggestedTime, task.actualTime);
+                                                const isMecanizado = task.details.task === 'mecanizado_torneria';
+                                                const originalOt = ots.find(o => o.id === ot.id);
+                                                
+                                                const subTasks = originalOt?.mecanizadoSubTasks?.map(subId => {
+                                                    return allMecanizadoSubTasks.find(s => s.id === subId)?.label;
+                                                }).filter(Boolean);
+
+                                                const otrosText = originalOt?.mecanizadoOtros;
+
                                                 return (
                                                     <TableRow key={`${task.details.task}-${task.userId}-${index}`}>
-                                                        <TableCell>{taskLabel}</TableCell>
+                                                        <TableCell>
+                                                            {isMecanizado ? (
+                                                                <Dialog>
+                                                                    <DialogTrigger asChild>
+                                                                        <span className="cursor-pointer font-medium text-primary hover:underline">{taskLabel}</span>
+                                                                    </DialogTrigger>
+                                                                    <DialogContent>
+                                                                        <DialogHeader>
+                                                                            <DialogTitle>Detalle de Mecanizado: {ot.id}</DialogTitle>
+                                                                            <DialogDescription>Cliente: {ot.cliente}</DialogDescription>
+                                                                        </DialogHeader>
+                                                                        <div className="p-2">
+                                                                            <p className="font-semibold mb-2 flex items-center gap-2"><Wrench className="h-4 w-4" /> Subtareas Realizadas:</p>
+                                                                            {(subTasks?.length || otrosText) ? (
+                                                                                <ul className="list-disc list-inside space-y-1 text-sm ml-4">
+                                                                                    {subTasks?.map(label => <li key={label}>{label}</li>)}
+                                                                                    {otrosText && <li>Otros: {otrosText}</li>}
+                                                                                </ul>
+                                                                            ) : (
+                                                                                <p className="text-sm text-muted-foreground ml-4">No se especificaron subtareas para esta OT.</p>
+                                                                            )}
+                                                                        </div>
+                                                                    </DialogContent>
+                                                                </Dialog>
+                                                            ) : (
+                                                                taskLabel
+                                                            )}
+                                                        </TableCell>
                                                         <TableCell>{userName}</TableCell>
                                                         <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
                                                         <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
