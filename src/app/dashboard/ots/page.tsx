@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +19,9 @@ import type { CurrentTaskInfo, CompletedTask } from '../tasks/page';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 
@@ -41,12 +44,18 @@ export interface OT {
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
+const OTS_PER_PAGE = 10;
 
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<Record<OT['status'], boolean>>({
+    Ingresado: true,
+    'En Proceso': true,
+    Finalizado: true,
+  });
+  const [currentPage, setCurrentPage] = useState(1);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -194,7 +203,8 @@ export default function OTsPage() {
   }
 
   const processedOts = useMemo(() => {
-    return ots.map(ot => {
+    // Reverse the array to show newest first, then map to add live status
+    return [...ots].reverse().map(ot => {
         const isLive = liveTasks.some(task => task.details.id === ot.id);
         const tasksForOt = completedTasks.filter(task => task.details.id === ot.id);
         
@@ -222,11 +232,18 @@ export default function OTsPage() {
 
         const priorityMatch = priorityFilter === 'all' || ot.prioridad === priorityFilter;
 
-        const statusMatch = statusFilter === 'all' || ot.status === statusFilter;
+        const statusMatch = statusFilter[ot.status];
 
         return searchMatch && priorityMatch && statusMatch;
     });
   }, [searchQuery, priorityFilter, statusFilter, processedOts]);
+  
+  const paginatedOts = useMemo(() => {
+    const startIndex = (currentPage - 1) * OTS_PER_PAGE;
+    return filteredOts.slice(startIndex, startIndex + OTS_PER_PAGE);
+  }, [filteredOts, currentPage]);
+  
+  const totalPages = Math.ceil(filteredOts.length / OTS_PER_PAGE);
 
 
   const getStatusColor = (status: string) => {
@@ -246,7 +263,6 @@ export default function OTsPage() {
           default: return "bg-gray-400";
       }
   };
-
 
   return (
     <div className="space-y-8">
@@ -317,17 +333,31 @@ export default function OTsPage() {
                         <SelectItem value="Urgente">Urgente</SelectItem>
                     </SelectContent>
                 </Select>
-                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-full sm:w-[180px]">
-                        <SelectValue placeholder="Filtrar por estado" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todos los estados</SelectItem>
-                        <SelectItem value="Ingresado">Ingresado</SelectItem>
-                        <SelectItem value="En Proceso">En Proceso</SelectItem>
-                        <SelectItem value="Finalizado">Finalizado</SelectItem>
-                    </SelectContent>
-                </Select>
+                 <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" className="w-full sm:w-auto">
+                            <SlidersHorizontal className="mr-2 h-4 w-4" />
+                            Filtrar por Estado
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-4">
+                        <div className="grid gap-4">
+                            <p className="text-sm font-medium">Estados a mostrar</p>
+                            {(Object.keys(statusFilter) as Array<OT['status']>).map((status) => (
+                                <div key={status} className="flex items-center space-x-2">
+                                    <Checkbox
+                                        id={`status-${status}`}
+                                        checked={statusFilter[status]}
+                                        onCheckedChange={(checked) => {
+                                            setStatusFilter(prev => ({ ...prev, [status]: !!checked }))
+                                        }}
+                                    />
+                                    <Label htmlFor={`status-${status}`} className="font-normal">{status}</Label>
+                                </div>
+                            ))}
+                        </div>
+                    </PopoverContent>
+                </Popover>
             </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -343,8 +373,8 @@ export default function OTsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredOts.length > 0 ? (
-                filteredOts.map((ot) => (
+              {paginatedOts.length > 0 ? (
+                paginatedOts.map((ot) => (
                   <TableRow key={ot.id}>
                     <TableCell>
                       <div className="font-mono font-semibold">{ot.id}</div>
@@ -408,6 +438,27 @@ export default function OTsPage() {
             </TableBody>
           </Table>
         </CardContent>
+         <div className="flex items-center justify-end space-x-2 p-4 border-t">
+            <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+            >
+                Anterior
+            </Button>
+            <span className="text-sm text-muted-foreground">
+                Página {currentPage} de {totalPages > 0 ? totalPages : 1}
+            </span>
+            <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                disabled={currentPage === totalPages || totalPages === 0}
+            >
+                Siguiente
+            </Button>
+        </div>
       </Card>
 
       <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
@@ -439,3 +490,5 @@ export default function OTsPage() {
     </div>
   );
 }
+
+    
