@@ -76,7 +76,7 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                       <PriorityIcon priority={task.details.prioridad} />
                     </div>
                     <div className="flex items-center justify-between text-sm">
-                        <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
+                        <Badge variant="default" className={cn(getStatusColor(task.status), "whitespace-nowrap")}>{task.status}</Badge>
                         <div className="text-right">
                            <LiveTaskTimer startTime={task.startTime} status={task.status}/>
                            <div className="text-xs text-muted-foreground font-mono">
