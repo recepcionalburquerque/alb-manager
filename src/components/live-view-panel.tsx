@@ -55,7 +55,7 @@ type AggregatedTask = CurrentTaskInfo & {
 };
 
 
-const LiveTaskCard = ({ task, avatar, children }: { task: AggregatedTask, avatar: string | null, children: React.ReactNode }) => {
+const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
     return (
         <Card key={task.userId} className="flex flex-col justify-between">
             <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
@@ -75,13 +75,21 @@ const LiveTaskCard = ({ task, avatar, children }: { task: AggregatedTask, avatar
                     <div className="flex items-start justify-between gap-2">
                         <p className="font-medium pt-2">{task.taskName}</p>
                     </div>
-                    {children}
+                    <div className="flex items-center justify-between text-sm">
+                        <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
+                        <div className="text-right">
+                           <LiveTaskTimer startTime={task.startTime} status={task.status}/>
+                           <div className="text-xs text-muted-foreground font-mono">
+                               Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
+                           </div>
+                        </div>
+                    </div>
             </CardContent>
         </Card>
     )
 }
 
-const MecanizadoTooltipContent = ({ task }: { task: AggregatedTask }) => {
+const MecanizadoDialogContent = ({ task }: { task: AggregatedTask }) => {
     const subTasks = task.details.mecanizadoSubTasks?.map(subId => {
         return allMecanizadoSubTasks.find(s => s.id === subId)?.label;
     }).filter(Boolean);
@@ -91,15 +99,19 @@ const MecanizadoTooltipContent = ({ task }: { task: AggregatedTask }) => {
     if (!subTasks?.length && !otrosText) return null;
 
     return (
-        <TooltipContent>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Detalle de Mecanizado: {task.details.id}</DialogTitle>
+                <DialogDescription>Cliente: {task.clientName}</DialogDescription>
+            </DialogHeader>
             <div className="p-2">
-                <p className="font-semibold mb-2 flex items-center gap-2"><Wrench className="h-4 w-4" /> Subtareas de Mecanizado:</p>
-                <ul className="list-disc list-inside space-y-1 text-sm">
+                <p className="font-semibold mb-2 flex items-center gap-2"><Wrench className="h-4 w-4" /> Subtareas Asignadas:</p>
+                <ul className="list-disc list-inside space-y-1 text-sm ml-4">
                     {subTasks?.map(label => <li key={label}>{label}</li>)}
                     {otrosText && <li>Otros: {otrosText}</li>}
                 </ul>
             </div>
-        </TooltipContent>
+        </DialogContent>
     );
 };
 
@@ -181,37 +193,21 @@ export function LiveViewPanel() {
     const renderTask = (task: AggregatedTask) => {
         const isMecanizado = task.details.task === 'mecanizado_torneria';
 
-        const cardContent = (
-            <div className="flex items-center justify-between text-sm">
-                <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
-                <div className="text-right">
-                   <LiveTaskTimer startTime={task.startTime} status={task.status}/>
-                   <div className="text-xs text-muted-foreground font-mono">
-                       Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
-                   </div>
-                </div>
-            </div>
-        );
-
         if (isMecanizado) {
             return (
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                             <LiveTaskCard task={task} avatar={avatars[task.userId]}>
-                                {cardContent}
-                            </LiveTaskCard>
-                        </TooltipTrigger>
-                        <MecanizadoTooltipContent task={task} />
-                    </Tooltip>
-                </TooltipProvider>
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <div className="cursor-pointer">
+                            <LiveTaskCard task={task} avatar={avatars[task.userId]} />
+                        </div>
+                    </DialogTrigger>
+                    <MecanizadoDialogContent task={task} />
+                </Dialog>
             );
         }
 
         return (
-             <LiveTaskCard task={task} avatar={avatars[task.userId]}>
-                {cardContent}
-            </LiveTaskCard>
+             <LiveTaskCard task={task} avatar={avatars[task.userId]} />
         );
     }
 
