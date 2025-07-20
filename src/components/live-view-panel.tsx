@@ -54,7 +54,7 @@ type AggregatedTask = CurrentTaskInfo & {
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
     return (
         <Card key={task.userId} className="flex flex-col justify-between">
-            <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
+            <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
                 <div className="flex items-center gap-4">
                     <Avatar>
                         <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
@@ -67,9 +67,9 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                        <p className="font-medium">{task.taskName}</p>
-                        <PriorityIcon priority={task.details.prioridad} />
+                    <div className="flex items-start justify-between gap-2">
+                        <p className="font-medium pt-2">{task.taskName}</p>
+                        <PriorityIcon priority={task.details.prioridad} className="-mt-16" />
                     </div>
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
