@@ -20,7 +20,7 @@ export function PriorityIcon({ priority, className }: PriorityIconProps) {
   const textLength = text.length;
 
   // Adjust font size based on number of characters to prevent overflow
-  const fontSize = 30 - (textLength > 1 ? (textLength-1) * 5 : 0);
+  const fontSize = 20 - (textLength > 1 ? (textLength-1) * 2 : 0);
 
   return (
     <div className={cn('relative h-12 w-12', className)}>
@@ -30,9 +30,10 @@ export function PriorityIcon({ priority, className }: PriorityIconProps) {
         xmlns="http://www.w3.org/2000/svg"
         fillRule="evenodd"
         clipRule="evenodd"
+        strokeLinejoin="round" 
+        strokeMiterlimit={2}
       >
-        <path d="m12 2-1 2-9 16c-1.12 2 0 3 2 3h16c2 0 3.12-1 2-3l-9-16-1-2z" strokeLinejoin="round" strokeMiterlimit="1.5" strokeWidth="1.2" />
-
+        <path d="M12 1.5a1 1 0 0 1 .86.5l10 17a1 1 0 0 1 -.86 1.5H2a1 1 0 0 1 -.86-1.5l10-17a1 1 0 0 1 .86-.5z" />
       </svg>
       <span
         className="absolute inset-0 flex items-center justify-center text-white font-bold"
