@@ -3,10 +3,10 @@
 export const hpOptions = [
     '0.5 HP', '0.75 HP', '1 HP', '1.5 HP', '2 HP', '3 HP', '4 HP', '5.5 HP', 
     '7.5 HP', '10 HP', '13.5 HP', '15 HP', '20 HP', '25 HP', '30 HP', '40 HP', 
-    '50 HP', '60 HP', '75 HP', '100 HP', '125 HP'
+    '50 HP', '60 HP', '75 HP', '100 HP', '125 HP', 'N/A'
 ];
 
-export const rpmOptions = ['600', '750', '1000', '1500', '3000', 'Otras'];
+export const rpmOptions = ['600', '750', '1000', '1500', '3000', 'Otras', 'N/A'];
 export const tensionOptions = ['220V', '380V', 'Otras'];
 
 export const availableTasks = [
