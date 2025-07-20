@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { initialOts, initialCompletedTasks } from '@/lib/mock-data';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import type { CurrentTaskInfo, CompletedTask } from '../tasks/page';
 import { cn } from '@/lib/utils';
+import { Input } from '@/components/ui/input';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 
@@ -42,6 +43,7 @@ const CURRENT_TASKS_KEY = 'current_tasks_map';
 
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -206,6 +208,23 @@ export default function OTsPage() {
         return { ...ot, status };
     });
   }, [ots, liveTasks, completedTasks]);
+  
+  const filteredOts = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    if (!query) return processedOts;
+
+    return processedOts.filter(ot => {
+        const specs = `${ot.type} / ${ot.power} / ${getDisplayRpm(ot)}`;
+        return (
+            ot.id.toLowerCase().includes(query) ||
+            ot.cliente?.toLowerCase().includes(query) ||
+            specs.toLowerCase().includes(query) ||
+            ot.prioridad?.toLowerCase().includes(query) ||
+            ot.status.toLowerCase().includes(query)
+        );
+    });
+  }, [searchQuery, processedOts]);
+
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -272,6 +291,18 @@ export default function OTsPage() {
       </div>
 
       <Card>
+        <CardHeader>
+            <div className="relative">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                    type="search"
+                    placeholder="Buscar en OTs..."
+                    className="pl-8 sm:w-[300px]"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                />
+            </div>
+        </CardHeader>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
@@ -285,8 +316,8 @@ export default function OTsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {processedOts.length > 0 ? (
-                processedOts.map((ot) => (
+              {filteredOts.length > 0 ? (
+                filteredOts.map((ot) => (
                   <TableRow key={ot.id}>
                     <TableCell>
                       <div className="font-mono font-semibold">{ot.id}</div>
