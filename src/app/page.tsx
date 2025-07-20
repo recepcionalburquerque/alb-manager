@@ -50,24 +50,16 @@ export default function LoginPage() {
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4 h-16 w-16">
             <svg
-                width="64"
-                height="64"
-                viewBox="0 0 100 100"
-                xmlns="http://www.w3.org/2000/svg"
-                preserveAspectRatio="xMidYMid meet"
+              width="64"
+              height="64"
+              viewBox="0 0 100 100"
+              xmlns="http://www.w3.org/2000/svg"
+              preserveAspectRatio="xMidYMid meet"
             >
-                <g>
-                    {/* Triángulo oscuro (detrás) */}
-                    <path
-                        d="M 65,45 L 75,30 L 65,25 Z"
-                        style={{ fill: '#34495E' }}
-                    />
-                    {/* Triángulo naranja (delante) */}
-                    <path
-                        d="M 50,15 L 85,80 L 15,80 Z"
-                        style={{ fill: '#E67E22' }}
-                    />
-                </g>
+              <g>
+                <polygon points="65,45 75,30 65,25" style={{ fill: '#34495E' }} />
+                <polygon points="50,15 85,80 15,80" style={{ fill: '#E67E22' }} />
+              </g>
             </svg>
           </div>
           <CardTitle className="font-headline text-2xl">OT Manager</CardTitle>
