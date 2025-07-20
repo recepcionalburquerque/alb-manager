@@ -1,18 +1,23 @@
 import type { HTMLAttributes } from 'react';
+import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
-// The component now accepts standard HTML div props.
-// The className will be passed to the container div.
 export function Logo(props: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       {...props}
       className={cn(
-        'flex h-full w-full items-center justify-center border border-dashed bg-muted/50 text-muted-foreground',
+        'flex h-full w-full items-center justify-center',
         props.className
       )}
     >
-      <span className="text-xs text-center">logo de mi empresa</span>
+      <Image
+        src="/logo.png"
+        alt="OT Manager Logo"
+        width={50}
+        height={50}
+        priority
+      />
     </div>
   );
 }
