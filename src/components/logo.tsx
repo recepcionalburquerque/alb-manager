@@ -18,14 +18,16 @@ export function Logo(props: HTMLAttributes<HTMLDivElement>) {
         preserveAspectRatio="xMidYMid meet"
       >
         <g>
-          <path
-            d="M 50,15 L 90,90 L 10,90 Z"
-            style={{ fill: '#E67E22' }}
-          />
-          <path
-            d="M 70,50 L 80,35 L 70,30 Z"
-            style={{ fill: '#34495E' }}
-          />
+            {/* Triángulo oscuro (detrás) */}
+            <path
+                d="M 65,45 L 75,30 L 65,25 Z"
+                style={{ fill: '#34495E' }}
+            />
+            {/* Triángulo naranja (delante) */}
+            <path
+                d="M 50,15 L 85,80 L 15,80 Z"
+                style={{ fill: '#E67E22' }}
+            />
         </g>
       </svg>
     </div>
