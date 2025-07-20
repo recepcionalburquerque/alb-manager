@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
 import { availableTasks, suggestedTimes as suggestedTimesData } from '@/lib/constants';
 import { initialOts, initialCompletedTasks } from '@/lib/mock-data';
-import type { OT } from '../ots/page';
+import type { OT, Priority } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { CurrentTaskInfo, CompletedTask } from './current/page';
@@ -252,6 +252,14 @@ export default function TasksPage() {
     setOtSearchQuery(filteredValue);
   };
 
+  const getPriorityColor = (priority?: Priority) => {
+      switch (priority) {
+          case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+          case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+          case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
+          default: return "bg-gray-400";
+      }
+  };
 
   const renderContent = () => {
     if (hasActiveTask && mode !== 'selection') {
@@ -342,7 +350,10 @@ export default function TasksPage() {
                             </div>
                              <div className="grid gap-2">
                                 <Label>Tipo</Label>
-                                <Input readOnly disabled value={foundOt.type} />
+                                <div className="h-10 flex items-center gap-2 px-3 rounded-md border border-input bg-background text-sm">
+                                   <span>{foundOt.type}</span>
+                                   <Badge className={getPriorityColor(foundOt.prioridad)}>{foundOt.prioridad || 'Normal'}</Badge>
+                                </div>
                             </div>
                             <div className="grid gap-2">
                                 <Label>Falla Aparente</Label>

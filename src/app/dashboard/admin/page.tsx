@@ -13,7 +13,7 @@ import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, hpOptions, suggestedTimes } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
-import type { OT } from '../ots/page';
+import type { OT, Priority } from '../ots/page';
 import { initialOts, userDatabase, initialCompletedTasks } from '@/lib/mock-data';
 import type { CompletedTask, CurrentTaskInfo } from '../tasks/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
@@ -40,6 +40,15 @@ const getStatusColor = (status: string) => {
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
         case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
+        default: return "bg-gray-400";
+    }
+};
+
+const getPriorityColor = (priority?: Priority) => {
+    switch (priority) {
+        case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+        case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+        case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
         default: return "bg-gray-400";
     }
 };
@@ -162,6 +171,7 @@ export default function AdminDashboardPage() {
                 id: ot.id,
                 cliente: ot.cliente,
                 status: status,
+                prioridad: ot.prioridad,
                 tasks: tasksForThisOt,
                 totalExpectedTime,
                 totalRealTime,
@@ -230,6 +240,7 @@ export default function AdminDashboardPage() {
                                                 <span className="text-sm text-muted-foreground font-sans">({ot.cliente})</span>
                                             </div>
                                             <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                            <Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge>
                                         </div>
                                         <div className="flex items-center gap-4 text-sm">
                                             <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(ot.totalRealTime)} / {formatHoursAndMinutes(ot.totalExpectedTime)}</span>
