@@ -11,7 +11,7 @@ import { Building, Briefcase, User, Search, Users, Wrench } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
@@ -69,10 +69,12 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                         <p className="text-xs text-muted-foreground">{task.details.id} - {task.clientName}</p>
                     </div>
                 </div>
-                 <PriorityIcon priority={task.details.prioridad} className="-mt-14" />
             </CardHeader>
             <CardContent className="space-y-2">
-                    <p className="font-medium pt-2">{task.taskName}</p>
+                    <div className="flex justify-between items-center pt-2">
+                      <p className="font-medium">{task.taskName}</p>
+                      <PriorityIcon priority={task.details.prioridad} />
+                    </div>
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={getStatusColor(task.status)}>{task.status}</Badge>
                         <div className="text-right">
@@ -374,3 +376,5 @@ export function LiveViewPanel() {
         </Card>
     );
 }
+
+    
