@@ -57,7 +57,7 @@ type AggregatedTask = CurrentTaskInfo & {
 
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
     return (
-        <Card key={task.userId} className="flex flex-col justify-between">
+        <Card className="flex flex-col justify-between">
             <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
                 <div className="flex items-center gap-4">
                     <Avatar>
@@ -227,7 +227,7 @@ export function LiveViewPanel() {
                                     <div className="cursor-pointer">
                                         <h3 className="text-lg font-semibold mb-3 hover:text-primary">{sector}</h3>
                                         <div className="space-y-4 pointer-events-none grid grid-cols-1">
-                                            {tasks.slice(0, 3).map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
+                                            {tasks.slice(0, 3).map(task => <div key={task.userId + '-' + task.details.id}>{renderTask(task)}</div>)}
                                             {tasks.length > 3 && <Card className="p-4 text-center text-sm text-muted-foreground">Y {tasks.length - 3} más...</Card>}
                                         </div>
                                     </div>
@@ -237,7 +237,7 @@ export function LiveViewPanel() {
                                         <DialogTitle>Tareas Activas en {sector}</DialogTitle>
                                     </DialogHeader>
                                     <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                                        {tasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
+                                        {tasks.map(task => <div key={task.userId + '-' + task.details.id}>{renderTask(task)}</div>)}
                                     </div>
                                 </DialogContent>
                             </Dialog>
@@ -260,7 +260,7 @@ export function LiveViewPanel() {
                                         <div className="cursor-pointer">
                                             <h3 className="text-lg font-semibold mb-3 font-mono hover:text-primary">{otNumber} <span className="text-sm font-sans font-normal text-muted-foreground">({clientName})</span></h3>
                                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pointer-events-none">
-                                                {tasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
+                                                {tasks.map(task => <div key={task.userId + '-' + task.details.id}>{renderTask(task)}</div>)}
                                             </div>
                                         </div>
                                     </DialogTrigger>
@@ -270,7 +270,7 @@ export function LiveViewPanel() {
                                             <DialogDescription>{clientName}</DialogDescription>
                                         </DialogHeader>
                                         <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                                            {tasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
+                                            {tasks.map(task => <div key={task.userId + '-' + task.details.id}>{renderTask(task)}</div>)}
                                         </div>
                                     </DialogContent>
                                 </Dialog>
@@ -290,7 +290,7 @@ export function LiveViewPanel() {
                             <div key={userName}>
                                 <h3 className="text-lg font-semibold mb-3">{userName}</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {tasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
+                                    {tasks.map(task => <div key={task.userId + '-' + task.details.id}>{renderTask(task)}</div>)}
                                 </div>
                             </div>
                         ))}
@@ -320,7 +320,7 @@ export function LiveViewPanel() {
                 
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {filteredLiveTasks.map(task => <div key={task.uniqueId || task.userId}>{renderTask(task)}</div>)}
+                        {filteredLiveTasks.map(task => <div key={task.userId + '-' + task.details.id}>{renderTask(task)}</div>)}
                         
                         {inactiveOperators > 0 && (
                              <Card className="border-dashed flex items-center justify-center">
@@ -374,7 +374,3 @@ export function LiveViewPanel() {
         </Card>
     );
 }
-
-    
-
-    
