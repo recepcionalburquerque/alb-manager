@@ -25,18 +25,18 @@ export const availableTasks = [
 ];
 
 export const mecanizadoSubTasks = [
-    { id: 'encamizar_tapa_rod_lm', label: 'ENCAMIZAR TAPA/ROD (LM)' },
-    { id: 'encamizar_tapa_rod_lom', label: 'ENCAMIZAR TAPA/ROD (LOM)' },
-    { id: 'rellenar_eje_rod_lm', label: 'RELLENAR EJE/ROD (LM)' },
-    { id: 'rellenar_eje_rod_lom', label: 'RELLENAR EJE/ROD (LOM)' },
-    { id: 'reparar_eje_reten_lm', label: 'REPARAR EJE/RETEN (LM)' },
-    { id: 'reparar_eje_reten_lom', label: 'REPARAR EJE/RETEN (LOM)' },
-    { id: 'reparar_eje_ajuste_polea', label: 'REPARAR EJE AJUSTE POLEA' },
-    { id: 'reparar_eje_ajuste_eje_ventilador', label: 'REPARAR EJE AJUSTE EJE VENTILADOR' },
-    { id: 'soldar_pata', label: 'SOLDAR PATA' },
-    { id: 'encamisar_pta_eje_inox_ajuste_sello', label: 'ENCAMISAR PTA EJE INOX AJUSTE SELLO' },
-    { id: 'rellenar_rect_pta_eje_inox_ajuste_turbina', label: 'RELLENAR Y RECT PTA EJE INOX AJUSTE TURBINA' },
-    { id: 'encamisar_alojamiento_sello_tapa', label: 'ENCAMISAR ALOJAMIENTO SELLO EN TAPA' },
+    { id: 'encamizar_tapa_rod_lm', label: 'encamizar tapa/rod (LM)' },
+    { id: 'encamizar_tapa_rod_lom', label: 'encamizar tapa/rod (LOM)' },
+    { id: 'rellenar_eje_rod_lm', label: 'rellenar eje/rod (LM)' },
+    { id: 'rellenar_eje_rod_lom', label: 'rellenar eje/rod (LOM)' },
+    { id: 'reparar_eje_reten_lm', label: 'reparar eje/reten (LM)' },
+    { id: 'reparar_eje_reten_lom', label: 'reparar eje/reten (LOM)' },
+    { id: 'reparar_eje_ajuste_polea', label: 'reparar eje ajuste polea' },
+    { id: 'reparar_eje_ajuste_eje_ventilador', label: 'reparar eje ajuste eje ventilador' },
+    { id: 'soldar_pata', label: 'soldar pata' },
+    { id: 'encamisar_pta_eje_inox_ajuste_sello', label: 'encamisar pta eje inox ajuste sello' },
+    { id: 'rellenar_rect_pta_eje_inox_ajuste_turbina', label: 'rellenar y rect pta eje inox ajuste turbina' },
+    { id: 'encamisar_alojamiento_sello_tapa', label: 'encamisar alojamiento sello en tapa' },
 ];
 
 
