@@ -99,6 +99,8 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         resolver: zodResolver(otFormSchema),
         defaultValues: initialData || defaultFormValues
     });
+
+    const [binaryShortcut, setBinaryShortcut] = useState('');
     
     useEffect(() => {
         if(initialData) {
@@ -110,10 +112,47 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
 
     const watchRpm = watch('rpm');
     const watchTasks = watch('tasks');
-    const watchMecanizadoSubTasks = watch('mecanizadoSubTasks');
+    const watchMecanizadoSubTasks = watch('mecanizadoSubTasks') || [];
 
     const showMecanizadoSubTasks = watchTasks?.includes('mecanizado_torneria');
     const showMecanizadoOtrosInput = watchMecanizadoSubTasks?.includes('otros');
+    
+    // Effect to update binary string when checkboxes change
+    useEffect(() => {
+        const binaryString = mecanizadoSubTasks
+            .map(subtask => (watchMecanizadoSubTasks.includes(subtask.id) ? '1' : '0'))
+            .join('');
+        setBinaryShortcut(binaryString);
+    }, [watchMecanizadoSubTasks]);
+
+    const handleBinaryShortcutChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const value = e.target.value.replace(/[^01]/g, '').slice(0, 12);
+        setBinaryShortcut(value);
+
+        if (value.length === 12) {
+            const newSubTasks = mecanizadoSubTasks
+                .filter((subtask, index) => value[index] === '1')
+                .map(subtask => subtask.id);
+            
+            // Check if "otros" is one of the selected tasks
+            const hasOtros = newSubTasks.includes('otros');
+
+            // Get current value of "otros" checkbox from overall form state
+            const isOtrosCheckedInForm = watchMecanizadoSubTasks.includes('otros');
+
+            if (hasOtros && !isOtrosCheckedInForm) {
+                // if binary string adds 'otros', add it to the form
+                setValue('mecanizadoSubTasks', [...newSubTasks]);
+            } else if (!hasOtros && isOtrosCheckedInForm) {
+                // if binary string removes 'otros', keep it if it was there
+                 setValue('mecanizadoSubTasks', [...newSubTasks, 'otros']);
+            }
+            else {
+                 setValue('mecanizadoSubTasks', newSubTasks);
+            }
+        }
+    };
+
 
     const handleFormSubmit = (data: OtFormData) => {
         // Clear 'mecanizadoOtros' if 'otros' is not selected
@@ -303,6 +342,20 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
 
             {showMecanizadoSubTasks && (
                 <div className="grid gap-4 animate-in fade-in-50 rounded-lg border bg-muted/20 p-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="binary-shortcut">Atajo de Selección</Label>
+                        <Input
+                            id="binary-shortcut"
+                            placeholder="Ej: 110000000000"
+                            value={binaryShortcut}
+                            onChange={handleBinaryShortcutChange}
+                            maxLength={12}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                            Use una cadena de 12 dígitos (1 para marcar, 0 para desmarcar) para una selección rápida.
+                        </p>
+                    </div>
+
                     <Label>Subtareas de Mecanizado y Tornería</Label>
                     <Controller
                         name="mecanizadoSubTasks"
@@ -406,3 +459,5 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         </form>
     );
 }
+
+    
