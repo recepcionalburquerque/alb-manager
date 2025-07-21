@@ -315,22 +315,37 @@ export function LiveViewPanel() {
                         </div>
                     );
                 }
-
-                const operatorCount = userDatabase.users.filter(u => u.role === 'Operario').length;
-                const activeOperatorIds = new Set(filteredLiveTasks.map(t => t.userId));
-                const inactiveOperators = operatorCount - activeOperatorIds.size;
+                
+                const allOperators = userDatabase.users.filter(u => u.role === 'Operario');
+                const activeOperatorIds = new Set(filteredLiveTasks.filter(t => t.status === 'En Proceso').map(t => t.userId));
+                const inactiveOperators = allOperators.filter(op => !activeOperatorIds.has(op.id));
                 
                 return (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         {filteredLiveTasks.map(task => <div key={task.userId + '-' + task.details.id}>{renderTask(task)}</div>)}
                         
-                        {inactiveOperators > 0 && (
-                             <Card className="border-dashed flex items-center justify-center">
-                                <div className="text-center text-muted-foreground">
-                                    <Users className="mx-auto h-8 w-8 mb-2" />
-                                    <p>{inactiveOperators} operarios inactivos.</p>
-                                </div>
-                            </Card>
+                        {inactiveOperators.length > 0 && (
+                             <Dialog>
+                                <DialogTrigger asChild>
+                                    <Card className="border-dashed flex items-center justify-center cursor-pointer hover:border-primary hover:bg-muted/50 transition-colors">
+                                        <div className="text-center text-muted-foreground">
+                                            <Users className="mx-auto h-8 w-8 mb-2" />
+                                            <p>{inactiveOperators.length} operarios inactivos.</p>
+                                        </div>
+                                    </Card>
+                                </DialogTrigger>
+                                <DialogContent>
+                                    <DialogHeader>
+                                        <DialogTitle>Operarios Inactivos</DialogTitle>
+                                        <DialogDescription>
+                                            Estos operarios no tienen ninguna tarea en estado "En Proceso".
+                                        </DialogDescription>
+                                    </DialogHeader>
+                                    <ul className="list-disc list-inside space-y-2 pt-2">
+                                        {inactiveOperators.map(op => <li key={op.id}>{op.name}</li>)}
+                                    </ul>
+                                </DialogContent>
+                            </Dialog>
                         )}
                     </div>
                 );
