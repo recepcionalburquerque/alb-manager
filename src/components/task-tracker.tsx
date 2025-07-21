@@ -271,6 +271,10 @@ export function TaskTracker({
                             <RadioGroupItem value="falta de material/repuesto" id="r4" />
                             <Label htmlFor="r4">Falta de material/repuesto</Label>
                         </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="servicio/retiro de equipos y/o materiales" id="r5" />
+                            <Label htmlFor="r5">Servicio/Retiro de equipos y/o materiales</Label>
+                        </div>
                     </RadioGroup>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
@@ -291,4 +295,3 @@ export function TaskTracker({
     </Card>
   );
 }
-
