@@ -25,15 +25,20 @@ export const availableTasks = [
 ];
 
 export const mecanizadoSubTasks = [
-    { id: 'fabricar_eje', label: 'Fabricar eje' },
-    { id: 'rellenar_mecanizar_alojamiento', label: 'Rellenar y mecanizar alojamiento' },
-    { id: 'mecanizar_tapa', label: 'Mecanizar tapa' },
-    { id: 'roscar_eje', label: 'Roscar eje' },
-    { id: 'chavetero_eje', label: 'Chavetero en eje' },
-    { id: 'fabricar_buje', label: 'Fabricar buje' },
-    { id: 'rectificado_eje', label: 'Rectificado de eje' },
-    { id: 'soldadura_mecanizado', label: 'Soldadura y mecanizado' },
+    { id: 'encamizar_tapa_rod_lm', label: 'ENCAMIZAR TAPA/ROD (LM)' },
+    { id: 'encamizar_tapa_rod_lom', label: 'ENCAMIZAR TAPA/ROD (LOM)' },
+    { id: 'rellenar_eje_rod_lm', label: 'RELLENAR EJE/ROD (LM)' },
+    { id: 'rellenar_eje_rod_lom', label: 'RELLENAR EJE/ROD (LOM)' },
+    { id: 'reparar_eje_reten_lm', label: 'REPARAR EJE/RETEN (LM)' },
+    { id: 'reparar_eje_reten_lom', label: 'REPARAR EJE/RETEN (LOM)' },
+    { id: 'reparar_eje_ajuste_polea', label: 'REPARAR EJE AJUSTE POLEA' },
+    { id: 'reparar_eje_ajuste_eje_ventilador', label: 'REPARAR EJE AJUSTE EJE VENTILADOR' },
+    { id: 'soldar_pata', label: 'SOLDAR PATA' },
+    { id: 'encamisar_pta_eje_inox_ajuste_sello', label: 'ENCAMISAR PTA EJE INOX AJUSTE SELLO' },
+    { id: 'rellenar_rect_pta_eje_inox_ajuste_turbina', label: 'RELLENAR Y RECT PTA EJE INOX AJUSTE TURBINA' },
+    { id: 'encamisar_alojamiento_sello_tapa', label: 'ENCAMISAR ALOJAMIENTO SELLO EN TAPA' },
 ];
+
 
 export const suggestedTimes: Record<string, Record<string, number>> = {
   '0.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },

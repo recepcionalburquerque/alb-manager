@@ -308,7 +308,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         name="mecanizadoSubTasks"
                         control={control}
                         render={({ field }) => (
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2">
                                 {mecanizadoSubTasks.map(subtask => (
                                     <div key={subtask.id} className="flex items-center space-x-2">
                                         <Checkbox
