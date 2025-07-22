@@ -233,6 +233,7 @@ export default function UsersPage() {
                                      <TableHead>$/hora</TableHead>
                                 )}
                                 <TableHead>Rol</TableHead>
+                                <TableHead>Especialidades</TableHead>
                                 <TableHead><span className="sr-only">Acciones</span></TableHead>
                             </TableRow>
                         </TableHeader>
@@ -268,6 +269,10 @@ export default function UsersPage() {
                                         <Badge variant={getBadgeVariant(user.role)}>
                                             {user.role}
                                         </Badge>
+                                    </TableCell>
+                                    <TableCell className="text-muted-foreground">
+                                        {/* Placeholder for future functionality */}
+                                        N/A
                                     </TableCell>
                                     <TableCell className="text-right">
                                          {user.id !== 'admin01' && (

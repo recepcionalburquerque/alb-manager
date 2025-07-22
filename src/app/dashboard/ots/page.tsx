@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
+import * as XLSX from 'xlsx';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 
@@ -266,6 +267,30 @@ export default function OTsPage() {
       }
   };
 
+  const handleExport = () => {
+    const dataToExport = filteredOts.map(ot => ({
+        'OT Nº': ot.id,
+        'Cliente': ot.cliente || 'N/A',
+        'Marca': ot.marca || 'N/A',
+        'Tipo': ot.type,
+        'Potencia': ot.power,
+        'RPM': getDisplayRpm(ot),
+        'Tension': ot.tension,
+        'Prioridad': ot.prioridad || 'Normal',
+        'Estado': ot.status,
+        'Falla Aparente': ot.fallaAparente || '',
+        'Observaciones': ot.observaciones || '',
+    }));
+    
+    const ws = XLSX.utils.json_to_sheet(dataToExport);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Órdenes de Trabajo");
+    XLSX.writeFile(wb, "export_ots.xlsx");
+    
+    toast({ title: "Exportación Exitosa", description: `${dataToExport.length} OTs han sido exportadas.` });
+  };
+
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -278,7 +303,7 @@ export default function OTsPage() {
               <DialogTrigger asChild>
                  <Button variant="outline">
                     <FileUp className="mr-2 h-4 w-4" />
-                    Importar desde Excel
+                    Importar
                 </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-[625px]">
@@ -291,6 +316,10 @@ export default function OTsPage() {
                 <OtImporter onImport={addImportedOts} />
               </DialogContent>
             </Dialog>
+            <Button variant="outline" onClick={handleExport}>
+                <FileDown className="mr-2 h-4 w-4" />
+                Exportar
+            </Button>
             <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
               <DialogTrigger asChild>
                 <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
@@ -492,5 +521,3 @@ export default function OTsPage() {
     </div>
   );
 }
-
-    

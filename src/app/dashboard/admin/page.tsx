@@ -173,6 +173,30 @@ export default function AdminDashboardPage() {
 
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
 
+            // --- START: Proportional Performance Logic ---
+            const transferGroups = tasksForThisOt.reduce((acc, task) => {
+                if (task.transferId) {
+                    if (!acc[task.transferId]) {
+                        acc[task.transferId] = [];
+                    }
+                    acc[task.transferId].push(task);
+                }
+                return acc;
+            }, {} as Record<string, CompletedTask[]>);
+
+            const performanceByTransferId: Record<string, string> = {};
+            for (const transferId in transferGroups) {
+                const group = transferGroups[transferId];
+                const totalActualTime = group.reduce((sum, t) => sum + t.actualTime, 0) / 3600;
+                // Use originalSuggestedTime from the "Recibida" task part if available, otherwise fallback.
+                const originalTask = group.find(t => t.completionStatus === 'Recibida');
+                const suggestedTime = originalTask?.originalSuggestedTime || group[0]?.suggestedTime;
+                
+                performanceByTransferId[transferId] = getPerformanceFromTimes(suggestedTime, totalActualTime);
+            }
+            // --- END: Proportional Performance Logic ---
+
+
             return {
                 id: ot.id,
                 cliente: ot.cliente,
@@ -183,6 +207,7 @@ export default function AdminDashboardPage() {
                 totalRealTime,
                 performance,
                 interventions,
+                performanceByTransferId, // Pass the calculated performances down
             };
         });
     }, [ots, allCompletedTasks, liveTasks]);
@@ -329,7 +354,13 @@ export default function AdminDashboardPage() {
                                             {ot.tasks.length > 0 ? ot.tasks.map((task: CompletedTask, index: number) => {
                                                 const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
                                                 const userName = users.find(u => u.id === task.userId)?.name || 'N/A';
-                                                const performance = getPerformanceLabelFromTimes(task.suggestedTime, task.actualTime);
+                                                
+                                                // --- START: Proportional Performance Logic ---
+                                                const performance = task.transferId
+                                                    ? ot.performanceByTransferId[task.transferId]
+                                                    : getPerformanceLabelFromTimes(task.suggestedTime, task.actualTime);
+                                                // --- END: Proportional Performance Logic ---
+
                                                 const isMecanizado = task.details.task === 'mecanizado_torneria';
                                                 const originalOt = ots.find(o => o.id === ot.id);
                                                 
