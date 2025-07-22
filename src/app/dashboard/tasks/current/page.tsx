@@ -203,14 +203,14 @@ export default function CurrentTaskPage() {
                 } else {
                     localStorage.removeItem(CURRENT_TASKS_KEY);
                 }
+                
+                setCurrentTaskInfo(null);
                 window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
                 window.dispatchEvent(new StorageEvent('storage', { key: COMPLETED_TASKS_KEY }));
           } catch(e) {
               console.error(e)
           }
-
         }
-        setCurrentTaskInfo(null);
     };
 
     const handleSuspendTask = (reason: string, elapsedTime: number) => {
@@ -238,13 +238,12 @@ export default function CurrentTaskPage() {
             } else {
                 localStorage.removeItem(CURRENT_TASKS_KEY);
             }
+            setCurrentTaskInfo(null);
             window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
             window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
         } catch(e) {
             console.error(e)
         }
-        
-        setCurrentTaskInfo(null); 
         
         toast({
             title: "Tarea Suspendida",
