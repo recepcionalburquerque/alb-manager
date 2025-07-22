@@ -197,12 +197,13 @@ export default function CurrentTaskPage() {
                 const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
                 const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
                 delete allTasksMap[currentUser.id];
+
                  if (Object.keys(allTasksMap).length > 0) {
                     localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
                 } else {
                     localStorage.removeItem(CURRENT_TASKS_KEY);
                 }
-                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
                 window.dispatchEvent(new StorageEvent('storage', { key: COMPLETED_TASKS_KEY }));
           } catch(e) {
               console.error(e)
@@ -237,7 +238,7 @@ export default function CurrentTaskPage() {
             } else {
                 localStorage.removeItem(CURRENT_TASKS_KEY);
             }
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
             window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
         } catch(e) {
             console.error(e)

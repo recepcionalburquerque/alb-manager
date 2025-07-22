@@ -41,8 +41,7 @@ export default function VarnishSessionPage() {
     const { toast } = useToast();
     const router = useRouter();
 
-    // Initial data load from localStorage on component mount
-    useEffect(() => {
+    const loadData = useCallback(() => {
         if (!currentUser) return;
         try {
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
@@ -66,15 +65,10 @@ export default function VarnishSessionPage() {
         }
     }, [currentUser, router]);
 
-    // Effect to PERSIST batchOts changes to localStorage
+    // Initial data load from localStorage on component mount
     useEffect(() => {
-        if (currentUser && batchOts.length > 0) {
-            localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(batchOts));
-        } else if (currentUser && batchOts.length === 0 && sessionInfo) {
-             // If the batch becomes empty after the session has started, clear storage.
-            localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
-        }
-    }, [batchOts, currentUser, sessionInfo]);
+        loadData();
+    }, [loadData]);
     
     // Effect to LISTEN for external changes from other tabs
     useEffect(() => {
@@ -114,13 +108,23 @@ export default function VarnishSessionPage() {
     }, [searchQuery, allOts, batchOts]);
 
     const handleAddOt = (ot: OT) => {
-        setBatchOts(prev => [...prev, ot]);
+        const newBatch = [...batchOts, ot];
+        setBatchOts(newBatch);
+        if (currentUser) {
+            localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(newBatch));
+            window.dispatchEvent(new StorageEvent('storage', { key: `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` }));
+        }
         setSearchQuery('');
         toast({ title: `OT ${ot.id} añadida al lote.` });
     };
     
     const handleRemoveOt = (otId: string) => {
-        setBatchOts(prev => prev.filter(ot => ot.id !== otId));
+        const newBatch = batchOts.filter(ot => ot.id !== otId);
+        setBatchOts(newBatch);
+        if (currentUser) {
+            localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(newBatch));
+            window.dispatchEvent(new StorageEvent('storage', { key: `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` }));
+        }
     };
 
     const handleCancelSession = () => {
@@ -129,11 +133,16 @@ export default function VarnishSessionPage() {
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             delete allTasksMap[currentUser.id];
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            
+            if (Object.keys(allTasksMap).length > 0) {
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            } else {
+                localStorage.removeItem(CURRENT_TASKS_KEY);
+            }
             
             localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
 
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
             toast({ title: "Sesión Cancelada", description: "Has vuelto al panel de tareas.", variant: "destructive" });
             router.push('/dashboard/tasks');
         } catch (error) {
@@ -202,14 +211,19 @@ export default function VarnishSessionPage() {
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             delete allTasksMap[currentUser.id];
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            
+            if (Object.keys(allTasksMap).length > 0) {
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            } else {
+                localStorage.removeItem(CURRENT_TASKS_KEY);
+            }
             
             // Clear batch
             localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
 
             // Dispatch events to notify other tabs/components
             window.dispatchEvent(new StorageEvent('storage', { key: COMPLETED_TASKS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
 
             toast({ title: "Sesión de Barnizado Finalizada", description: `${batchOts.length} tareas han sido registradas.` });
             router.push('/dashboard/tasks');
@@ -256,9 +270,14 @@ export default function VarnishSessionPage() {
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             delete allTasksMap[currentUser.id];
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            
+            if (Object.keys(allTasksMap).length > 0) {
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            } else {
+                localStorage.removeItem(CURRENT_TASKS_KEY);
+            }
 
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
             window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
         } catch(e) { console.error(e) }
         
@@ -453,5 +472,3 @@ export default function VarnishSessionPage() {
         </div>
     );
 }
-
-    
