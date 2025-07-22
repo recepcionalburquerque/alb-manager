@@ -354,7 +354,7 @@ export default function TasksPage() {
                             id="ot-search"
                             placeholder="Escriba el número de OT o el nombre del cliente..."
                             value={otSearchQuery}
-                            onChange={handleOtSearchChange}
+                            onChange={(e) => setOtSearchQuery(e.target.value)}
                             className="pl-10"
                         />
                          {otSearchQuery && (

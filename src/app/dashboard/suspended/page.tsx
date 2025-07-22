@@ -6,9 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { User, Shuffle } from "lucide-react";
-import type { CurrentTaskInfo } from '../tasks/current/page';
+import type { CurrentTaskInfo, CompletedTask } from '../tasks/current/page';
 import { userDatabase } from '@/lib/mock-data';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
@@ -24,6 +24,7 @@ interface SuspendedTask extends CurrentTaskInfo {
 
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
+const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 
 const allUsers = userDatabase.users;
 const operators = allUsers.filter(u => u.role === 'Operario');
@@ -44,7 +45,7 @@ export default function CoordinatorSuspendedTasksPage() {
     const [isReassignDialogOpen, setIsReassignDialogOpen] = useState(false);
     const { toast } = useToast();
     
-    useEffect(() => {
+    const loadData = () => {
         try {
             const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
             const allSuspendedTasks: SuspendedTask[] = storedSuspended ? JSON.parse(storedSuspended) : [];
@@ -52,6 +53,12 @@ export default function CoordinatorSuspendedTasksPage() {
         } catch (error) {
             console.error("Failed to load suspended tasks from localStorage:", error);
         }
+    };
+    
+    useEffect(() => {
+        loadData();
+        window.addEventListener('storage', loadData);
+        return () => window.removeEventListener('storage', loadData);
     }, []);
 
     const getUserName = (userId: string) => {
@@ -70,17 +77,40 @@ export default function CoordinatorSuspendedTasksPage() {
             return;
         }
 
-        // 1. Remove from suspended tasks
+        const transferId = `transfer-${Date.now()}`;
+
+        // 1. Finalize and log the first operator's task part
+        const originalUser = getUserName(selectedTask.userId);
+        const newUser = getUserName(selectedOperator);
+
+        const transferredTask: CompletedTask = {
+            ...selectedTask,
+            actualTime: selectedTask.elapsedTime,
+            date: new Date().toLocaleDateString('es-AR'),
+            completionStatus: 'Transferida',
+            transferId: transferId,
+            transferInfo: { toUser: newUser }
+        };
+
+        const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
+        const completedTasks: CompletedTask[] = storedCompleted ? JSON.parse(storedCompleted) : [];
+        localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify([transferredTask, ...completedTasks]));
+
+        // 2. Remove from suspended tasks
         const updatedSuspendedTasks = suspendedTasks.filter(t => t.uniqueId !== selectedTask.uniqueId);
         localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
         setSuspendedTasks(updatedSuspendedTasks);
 
-        // 2. Add to assigned tasks for the new operator
+        // 3. Add to assigned tasks for the new operator
         const assignedTask = {
             ...selectedTask,
             userId: selectedOperator, // Update to the new operator's ID
-            status: 'Pendiente', // Reset status for the new operator
-            // The elapsed time is already on the selectedTask object
+            status: 'Pendiente', 
+            completionStatus: 'Recibida', // New status for the receiving user
+            transferId: transferId,
+            transferInfo: { fromUser: originalUser },
+            startTime: 0, // Reset start time
+            // The elapsed time is already on the selectedTask object, it will be used for the new task.
         };
         
         const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
@@ -89,11 +119,14 @@ export default function CoordinatorSuspendedTasksPage() {
 
         toast({
             title: "Tarea Reasignada",
-            description: `La tarea ${selectedTask.taskName} ha sido asignada a ${getUserName(selectedOperator)}.`,
+            description: `La tarea de ${originalUser} ha sido transferida a ${newUser}.`,
         });
 
-        // Manually dispatch a storage event to notify other components (like the sidebar)
+        // Manually dispatch storage events to notify other components
         window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
+        window.dispatchEvent(new StorageEvent('storage', { key: COMPLETED_TASKS_KEY }));
+        window.dispatchEvent(new StorageEvent('storage', { key: ASSIGNED_TASKS_KEY }));
+
 
         setIsReassignDialogOpen(false);
         setSelectedTask(null);
@@ -169,7 +202,7 @@ export default function CoordinatorSuspendedTasksPage() {
                     <DialogHeader>
                         <DialogTitle>Reasignar Tarea</DialogTitle>
                         <DialogDescription>
-                            Seleccione un nuevo operario para la tarea "{selectedTask?.taskName}" de la OT {selectedTask?.details.id}.
+                            Seleccione un nuevo operario para la tarea "{selectedTask?.taskName}" de la OT {selectedTask?.details.id}. El tiempo trabajado por el operario actual será guardado.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="py-4 space-y-4">

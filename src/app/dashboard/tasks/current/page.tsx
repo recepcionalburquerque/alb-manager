@@ -27,6 +27,9 @@ export interface OTDetails extends OT {
   task: string;
 }
 
+// Add new states for transferred tasks
+export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida';
+
 export interface CurrentTaskInfo {
   details: OTDetails;
   suggestedTime: number | null; // in hours
@@ -43,6 +46,12 @@ export interface CompletedTask extends CurrentTaskInfo {
     date: string;
     userId: string;
     taskName: string;
+    completionStatus?: CompletedTaskStatus;
+    transferId?: string; // To link transferred tasks
+    transferInfo?: { // Details about the transfer
+        fromUser?: string;
+        toUser?: string;
+    }
 }
 
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
@@ -172,7 +181,8 @@ export default function CurrentTaskPage() {
             actualTime: finalTime,
             date: new Date().toLocaleDateString('es-AR'),
             userId: currentUser.id,
-            taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A'
+            taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
+            completionStatus: 'Finalizada',
           };
           
           try {

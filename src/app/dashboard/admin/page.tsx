@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, FileUp, Wrench } from 'lucide-react';
+import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, hpOptions, suggestedTimes, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
@@ -17,6 +17,8 @@ import type { OT, Priority } from '../ots/page';
 import { initialOts, userDatabase, initialCompletedTasks } from '@/lib/mock-data';
 import type { CompletedTask, CurrentTaskInfo } from '../tasks/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
@@ -265,7 +267,7 @@ export default function AdminDashboardPage() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {ot.tasks.length > 0 ? ot.tasks.map((task: any, index: number) => {
+                                            {ot.tasks.length > 0 ? ot.tasks.map((task: CompletedTask, index: number) => {
                                                 const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
                                                 const userName = users.find(u => u.id === task.userId)?.name || 'N/A';
                                                 const performance = getPerformanceLabelFromTimes(task.suggestedTime, task.actualTime);
@@ -278,9 +280,16 @@ export default function AdminDashboardPage() {
 
                                                 const otrosText = originalOt?.mecanizadoOtros;
 
+                                                const transferTooltip = task.completionStatus === 'Transferida' 
+                                                    ? `Transferida a: ${task.transferInfo?.toUser}` 
+                                                    : task.completionStatus === 'Recibida'
+                                                    ? `Recibida de: ${task.transferInfo?.fromUser}`
+                                                    : null;
+
                                                 return (
                                                     <TableRow key={`${task.details.task}-${task.userId}-${index}`}>
                                                         <TableCell>
+                                                          <div className="flex items-center gap-2">
                                                             {isMecanizado ? (
                                                                 <Dialog>
                                                                     <DialogTrigger asChild>
@@ -307,6 +316,25 @@ export default function AdminDashboardPage() {
                                                             ) : (
                                                                 taskLabel
                                                             )}
+                                                             {task.completionStatus && task.completionStatus !== 'Finalizada' && (
+                                                                <TooltipProvider>
+                                                                    <Tooltip>
+                                                                        <TooltipTrigger>
+                                                                            <Badge variant="outline" className={cn(
+                                                                                task.completionStatus === 'Transferida' && 'border-orange-500 text-orange-600',
+                                                                                task.completionStatus === 'Recibida' && 'border-blue-500 text-blue-600'
+                                                                            )}>
+                                                                                <LinkIcon className="h-3 w-3 mr-1" />
+                                                                                {task.completionStatus}
+                                                                            </Badge>
+                                                                        </TooltipTrigger>
+                                                                        <TooltipContent>
+                                                                            <p>{transferTooltip}</p>
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                </TooltipProvider>
+                                                            )}
+                                                          </div>
                                                         </TableCell>
                                                         <TableCell>{userName}</TableCell>
                                                         <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
