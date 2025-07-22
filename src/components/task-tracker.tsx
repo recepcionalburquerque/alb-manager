@@ -229,14 +229,14 @@ export function TaskTracker({
                 {(status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo') && (
                      <AlertDialog>
                         <AlertDialogTrigger asChild>
-                           <Button variant="destructive" disabled={isBatchTask && batchTaskCount === 0}><SkipForward className="mr-2"/> {finishButtonText}</Button>
+                           <Button variant="destructive"><SkipForward className="mr-2"/> {finishButtonText}</Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
                                 <AlertDialogTitle>¿Está seguro que desea finalizar la tarea?</AlertDialogTitle>
                                 <AlertDialogDescription>
                                     Esta acción no se puede deshacer. Se registrará la hora de finalización y el tiempo total.
-                                    {isBatchTask && ` Se distribuirá el tiempo entre las ${batchTaskCount} OTs del lote.`}
+                                    {isBatchTask && batchTaskCount && batchTaskCount > 0 ? ` Se distribuirá el tiempo entre las ${batchTaskCount} OTs del lote.` : ''}
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
