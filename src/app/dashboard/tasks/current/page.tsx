@@ -15,6 +15,7 @@ import type { AuthorizationRequest } from '../../authorizations/page';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertCircle, Timer } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { formatHoursAndMinutes } from '@/lib/utils';
 
 
 interface LoggedInUser {
@@ -36,9 +37,17 @@ export interface CurrentTaskInfo {
   userId: string;
   startTime: number; // Timestamp of when the task started
   status: TaskStatus;
-  elapsedTime?: number;
   uniqueId?: string; // Add uniqueId to track authorization requests
   requestTime?: number; // Add requestTime for authorization requests
+  // --- Fields for transferred tasks ---
+  completionStatus?: CompletedTaskStatus;
+  transferId?: string;
+  transferInfo?: {
+    fromUser?: string;
+    toUser?: string;
+  }
+  elapsedTime?: number; // Time in seconds from previous user
+  originalSuggestedTime?: number | null; // Original suggested time before transfer
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -46,12 +55,6 @@ export interface CompletedTask extends CurrentTaskInfo {
     date: string;
     userId: string;
     taskName: string;
-    completionStatus?: CompletedTaskStatus;
-    transferId?: string; // To link transferred tasks
-    transferInfo?: { // Details about the transfer
-        fromUser?: string;
-        toUser?: string;
-    }
 }
 
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
@@ -182,7 +185,7 @@ export default function CurrentTaskPage() {
             date: new Date().toLocaleDateString('es-AR'),
             userId: currentUser.id,
             taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
-            completionStatus: 'Finalizada',
+            completionStatus: currentTaskInfo.completionStatus || 'Finalizada',
           };
           
           try {
@@ -362,6 +365,11 @@ export default function CurrentTaskPage() {
                         <div>
                             <CardTitle>Detalles de la OT: {currentTaskInfo.details.id} - {currentTaskInfo.details.cliente}</CardTitle>
                             <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
+                             {currentTaskInfo.completionStatus === 'Recibida' && currentTaskInfo.elapsedTime && (
+                                <p className="text-sm text-blue-600 mt-2">
+                                    (-{formatHoursAndMinutes(currentTaskInfo.elapsedTime / 3600)} de {currentTaskInfo.transferInfo?.fromUser})
+                                </p>
+                            )}
                         </div>
                         <Badge className={getPriorityColor(currentTaskInfo.details.prioridad)}>{currentTaskInfo.details.prioridad || 'Normal'}</Badge>
                     </div>
@@ -381,3 +389,5 @@ export default function CurrentTaskPage() {
         </div>
     );
 }
+
+    

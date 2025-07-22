@@ -16,9 +16,7 @@ import type { Priority } from '../../ots/page';
 const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
 
-interface AssignedTask extends CurrentTaskInfo {
-  elapsedTime?: number; // Optional elapsed time in seconds from suspension
-}
+interface AssignedTask extends CurrentTaskInfo {}
 
 const getPriorityColor = (priority?: Priority) => {
     switch (priority) {
@@ -82,7 +80,7 @@ export default function AssignedTasksPage() {
             const newTaskInfo: CurrentTaskInfo = {
                 ...taskToStart,
                 status: 'En Proceso',
-                startTime: Date.now() - ((taskToStart.elapsedTime || 0) * 1000), // Use elapsed time if available from suspension
+                startTime: Date.now(), // Start time is always fresh for the new user
             };
             
             currentTasksMap[user.id] = newTaskInfo;
@@ -170,3 +168,5 @@ export default function AssignedTasksPage() {
         </div>
     );
 }
+
+    
