@@ -41,7 +41,8 @@ export default function VarnishSessionPage() {
     const { toast } = useToast();
     const router = useRouter();
 
-    const loadData = useCallback(() => {
+    // Initial data load from localStorage on component mount
+    useEffect(() => {
         if (!currentUser) return;
         try {
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
@@ -49,9 +50,7 @@ export default function VarnishSessionPage() {
             const taskFromStorage = allTasksMap[currentUser.id];
             
             if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_TASK_ID) {
-                if (sessionInfo) { 
-                    router.replace('/dashboard/tasks');
-                }
+                router.replace('/dashboard/tasks');
                 return;
             }
             setSessionInfo(taskFromStorage);
@@ -65,29 +64,44 @@ export default function VarnishSessionPage() {
         } catch (error) {
             console.error("Failed to load session data from localStorage:", error);
         }
-    }, [currentUser, router, sessionInfo]);
+    }, [currentUser, router]);
 
-
+    // Effect to PERSIST batchOts changes to localStorage
     useEffect(() => {
-        loadData();
-
+        if (currentUser && batchOts.length > 0) {
+            localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(batchOts));
+        } else if (currentUser && batchOts.length === 0 && sessionInfo) {
+             // If the batch becomes empty after the session has started, clear storage.
+            localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
+        }
+    }, [batchOts, currentUser, sessionInfo]);
+    
+    // Effect to LISTEN for external changes from other tabs
+    useEffect(() => {
         const handleStorageChange = (e: StorageEvent) => {
-            if (!currentUser) return;
-            if (e.key === CURRENT_TASKS_KEY || e.key === OT_STORAGE_KEY || e.key === `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` || e.key === null) {
-                loadData();
-            }
+             if (!currentUser) return;
+             // If the change is to our batch key, reload the batch state
+             if (e.key === `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`) {
+                const storedBatchOts = localStorage.getItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
+                setBatchOts(storedBatchOts ? JSON.parse(storedBatchOts) : []);
+             }
+             // If the current task map changes, reload the session info
+             if (e.key === CURRENT_TASKS_KEY) {
+                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+                const taskFromStorage = allTasksMap[currentUser.id];
+                if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_TASK_ID) {
+                   router.replace('/dashboard/tasks');
+                } else {
+                   setSessionInfo(taskFromStorage);
+                }
+             }
         };
         
         window.addEventListener('storage', handleStorageChange);
         return () => window.removeEventListener('storage', handleStorageChange);
-    }, [currentUser, loadData]);
+    }, [currentUser, router]);
 
-
-     useEffect(() => {
-        if (currentUser) {
-            localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(batchOts));
-        }
-    }, [batchOts, currentUser]);
 
     const searchResults = useMemo(() => {
         if (!searchQuery) return [];
