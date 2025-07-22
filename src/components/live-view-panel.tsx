@@ -66,16 +66,14 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
 
     return (
         <Card>
-            <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
-                <div className="flex items-center gap-4 overflow-hidden">
-                    <Avatar>
-                        <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
-                        <AvatarFallback>{task.userName.substring(0, 2)}</AvatarFallback>
-                    </Avatar>
-                    <div className="overflow-hidden">
-                        <p className="font-semibold">{task.userName}</p>
-                        <p className="text-xs text-muted-foreground truncate">{subtitle}</p>
-                    </div>
+            <CardHeader className="flex flex-row items-start gap-4 pb-2">
+                 <Avatar>
+                    <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
+                    <AvatarFallback>{task.userName.substring(0, 2)}</AvatarFallback>
+                </Avatar>
+                <div className="flex-1">
+                    <p className="font-semibold">{task.userName}</p>
+                    <p className="text-xs text-muted-foreground">{subtitle}</p>
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
