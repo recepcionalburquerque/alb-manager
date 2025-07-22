@@ -34,6 +34,7 @@ type Mode = 'selection' | 'manual' | 'qr';
 const OT_STORAGE_KEY = 'ots_data';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
+const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
 
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
@@ -151,8 +152,7 @@ export default function TasksPage() {
   }, [otSearchQuery, allOts]);
 
 
-  const handleStartTask = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleStartTask = () => {
     if (!currentUser || currentUser.role !== 'Operario') {
       toast({ title: "Acción no permitida", description: "Solo los operarios pueden iniciar tareas.", variant: 'destructive' });
       return;
@@ -192,8 +192,8 @@ export default function TasksPage() {
   };
 
   const handleStartVarnishSession = () => {
-     if (!currentUser || currentUser.role !== 'Operario') {
-      toast({ title: "Acción no permitida", description: "Solo los operarios pueden iniciar tareas.", variant: 'destructive' });
+     if (!currentUser || currentUser.role !== 'Operario' || !foundOt) {
+      toast({ title: "Acción no permitida", variant: 'destructive' });
       return;
     }
 
@@ -219,6 +219,9 @@ export default function TasksPage() {
         allTasksMap[currentUser.id] = varnishSessionTask;
         localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
         
+        // Add the current OT as the first item in the batch
+        localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify([foundOt]));
+
         window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
         router.push('/dashboard/tasks/current/varnish-session');
     } catch (error) {
@@ -284,7 +287,7 @@ export default function TasksPage() {
 
   const handleOtSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
-    // Allow only numbers and hyphens
+    // Allow numbers and hyphens
     const filteredValue = value.replace(/[^0-9-]/g, '');
     setOtSearchQuery(filteredValue);
   };
@@ -342,7 +345,7 @@ export default function TasksPage() {
                 </div>
             </CardHeader>
             <CardContent>
-                <form onSubmit={handleStartTask} className="space-y-6">
+                <div className="space-y-6">
                  <div className="space-y-2">
                     <Label htmlFor="ot-search">Buscar por Número de OT o Cliente</Label>
                     <div className="relative">
@@ -429,10 +432,39 @@ export default function TasksPage() {
                 )}
 
 
-                <Button type="submit" className="w-full sm:w-auto" disabled={!foundOt || !formData.task}>
-                    Comenzar Tarea <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-                </form>
+                <div className="flex flex-col sm:flex-row gap-2 mt-4">
+                    {formData.task === VARNISH_TASK_ID ? (
+                        <>
+                            <Button 
+                                type="button" 
+                                className="w-full sm:w-auto" 
+                                disabled={!foundOt || !formData.task}
+                                onClick={handleStartTask}
+                            >
+                                Comenzar Tarea (Solo esta OT)
+                            </Button>
+                            <Button 
+                                type="button" 
+                                variant="outline" 
+                                className="w-full sm:w-auto" 
+                                disabled={!foundOt || !formData.task}
+                                onClick={handleStartVarnishSession}
+                            >
+                                <Wind className="mr-2 h-4 w-4" /> Iniciar Lote de Barnizado
+                            </Button>
+                        </>
+                    ) : (
+                        <Button 
+                            type="button" 
+                            className="w-full sm:w-auto" 
+                            disabled={!foundOt || !formData.task}
+                            onClick={handleStartTask}
+                        >
+                            Comenzar Tarea <ArrowRight className="ml-2 h-4 w-4" />
+                        </Button>
+                    )}
+                </div>
+                </div>
             </CardContent>
             </Card>
         );
@@ -481,8 +513,8 @@ export default function TasksPage() {
                     </CardContent>
                 </Card>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    <Card className="hover:shadow-lg transition-shadow md:col-span-1 lg:col-span-1">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <Card className="hover:shadow-lg transition-shadow">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2"><Edit /> Ingreso Manual</CardTitle>
                             <CardDescription>Busque una OT por su número y seleccione la tarea para iniciar el registro.</CardDescription>
@@ -491,22 +523,13 @@ export default function TasksPage() {
                             <Button className="w-full" onClick={() => setMode('manual')}>Iniciar Tarea Manualmente</Button>
                         </CardFooter>
                     </Card>
-                    <Card className="hover:shadow-lg transition-shadow md:col-span-1 lg:col-span-1">
+                    <Card className="hover:shadow-lg transition-shadow">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2"><QrCode /> Escanear QR</CardTitle>
                             <CardDescription>Escanee el código QR de la OT para cargar los datos automáticamente.</CardDescription>
                         </CardHeader>
                         <CardFooter>
                             <Button className="w-full" variant="outline" onClick={() => setMode('qr')}>Escanear Código QR</Button>
-                        </CardFooter>
-                    </Card>
-                     <Card className="hover:shadow-lg transition-shadow md:col-span-2 lg:col-span-1 bg-primary/10 border-primary/20">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><Wind /> Lote de Barnizado</CardTitle>
-                            <CardDescription>Inicie una sesión para barnizar múltiples OTs y registrar el tiempo en lote.</CardDescription>
-                        </CardHeader>
-                        <CardFooter>
-                            <Button className="w-full" onClick={handleStartVarnishSession}>Iniciar Lote de Barnizado</Button>
                         </CardFooter>
                     </Card>
                 </div>
@@ -581,4 +604,3 @@ export default function TasksPage() {
     </div>
   );
 }
-
