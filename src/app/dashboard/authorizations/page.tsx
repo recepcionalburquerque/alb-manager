@@ -31,6 +31,7 @@ export interface AuthorizationRecord extends AuthorizationRequest {
 const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
+const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
 
 const APPROVED_AUTHORIZATIONS_KEY = 'approved_authorizations_data';
 const REJECTED_AUTHORIZATIONS_KEY = 'rejected_authorizations_data';
@@ -243,6 +244,38 @@ export default function AuthorizationsPage() {
         }
     };
 
+    const handleForceClearFigueroaTask = () => {
+        const figueroaUser = userDatabase.users.find(u => u.name === 'FIGUEROA EMMANUEL');
+        if (!figueroaUser) {
+            toast({ title: "Error", description: "No se encontró al usuario 'FIGUEROA EMMANUEL'.", variant: "destructive"});
+            return;
+        }
+
+        try {
+            // Clear current task
+            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
+            const wasTaskActive = !!allCurrentTasks[figueroaUser.id];
+            
+            if (wasTaskActive) {
+                delete allCurrentTasks[figueroaUser.id];
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
+                 // Clear varnish session data as well
+                localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${figueroaUser.id}`);
+                
+                // Notify UI to update everywhere
+                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+                window.dispatchEvent(new StorageEvent('storage', { key: `${VARNISH_SESSION_OTS_KEY}_${figueroaUser.id}` }));
+                toast({ title: "Limpieza Exitosa", description: `Se ha forzado la limpieza de la tarea activa de ${figueroaUser.name}.` });
+            } else {
+                toast({ title: "Información", description: `${figueroaUser.name} no tiene tareas activas para limpiar.`, variant: "default"});
+            }
+        } catch (error) {
+            console.error("Error forcing task clear:", error);
+            toast({ title: "Error", description: "No se pudo limpiar la tarea.", variant: "destructive"});
+        }
+    };
+
+
     return (
         <div className="space-y-8">
             <div>
@@ -370,6 +403,9 @@ export default function AuthorizationsPage() {
                             </Button>
                              <Button variant="destructive" size="sm" onClick={handleForceClearFerminTask}>
                                 Limpiar Tarea Fantasma de Fermin
+                            </Button>
+                            <Button variant="destructive" size="sm" onClick={handleForceClearFigueroaTask}>
+                                Limpiar Tarea Fantasma de Figueroa
                             </Button>
                         </div>
                     </div>
