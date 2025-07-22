@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon } from 'lucide-react';
+import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, hpOptions, suggestedTimes, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
@@ -19,6 +19,7 @@ import type { CompletedTask, CurrentTaskInfo } from '../tasks/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
@@ -86,6 +87,9 @@ export default function AdminDashboardPage() {
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
     const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [importDialogOpen, setImportDialogOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [priorityFilter, setPriorityFilter] = useState('all');
 
     const loadData = () => {
         try {
@@ -183,6 +187,27 @@ export default function AdminDashboardPage() {
         });
     }, [ots, allCompletedTasks, liveTasks]);
 
+    const filteredWorkOrders = useMemo(() => {
+        const query = searchQuery.toLowerCase();
+        return workOrders
+            .filter(ot => {
+                if (!ot) return false;
+                const searchMatch = query === '' ||
+                    ot.id.toLowerCase().includes(query) ||
+                    ot.cliente?.toLowerCase().includes(query);
+                
+                const statusMatch = statusFilter === 'all' || ot.status === statusFilter;
+                
+                const priorityMatch = priorityFilter === 'all' || ot.prioridad === priorityFilter;
+
+                return searchMatch && statusMatch && priorityMatch;
+            })
+            .sort((a, b) => {
+                // Assuming newer OTs have higher numbers, this sorts descending
+                return b.id.localeCompare(a.id);
+            });
+    }, [workOrders, searchQuery, statusFilter, priorityFilter]);
+
     const idealTimesWithAverages = useMemo(() => {
         const idealTimesData = hpOptions.flatMap(hp => 
             availableTasks.map(task => {
@@ -229,10 +254,44 @@ export default function AdminDashboardPage() {
                 <CardHeader>
                     <CardTitle>Resumen de Órdenes de Trabajo</CardTitle>
                     <CardDescription>Seguimiento del progreso y rendimiento general por OT.</CardDescription>
+                    <div className="flex flex-col sm:flex-row gap-2 pt-4">
+                        <div className="relative">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                type="search"
+                                placeholder="Buscar por OT o Cliente..."
+                                className="pl-8 sm:w-[300px]"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                            />
+                        </div>
+                        <Select value={statusFilter} onValueChange={setStatusFilter}>
+                            <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectValue placeholder="Filtrar por estado" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos los estados</SelectItem>
+                                <SelectItem value="Ingresado">Ingresado</SelectItem>
+                                <SelectItem value="En Proceso">En Proceso</SelectItem>
+                                <SelectItem value="Finalizado">Finalizado</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                            <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectValue placeholder="Filtrar por prioridad" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas las prioridades</SelectItem>
+                                <SelectItem value="Normal">Normal</SelectItem>
+                                <SelectItem value="Alto">Alto</SelectItem>
+                                <SelectItem value="Urgente">Urgente</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </CardHeader>
                 <CardContent>
                      <Accordion type="single" collapsible className="w-full">
-                        {workOrders.map(ot => ot && (
+                        {filteredWorkOrders.map(ot => ot && (
                             <AccordionItem value={ot.id} key={ot.id}>
                                 <AccordionTrigger>
                                     <div className="flex items-center justify-between w-full pr-4">
