@@ -217,6 +217,32 @@ export default function AuthorizationsPage() {
         }
     };
 
+    const handleForceClearFerminTask = () => {
+        const ferminUser = userDatabase.users.find(u => u.name === 'PEDERNERA FERMIN');
+        if (!ferminUser) {
+            toast({ title: "Error", description: "No se encontró al usuario 'PEDERNERA FERMIN'.", variant: "destructive"});
+            return;
+        }
+
+        try {
+            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
+            
+            if (allCurrentTasks[ferminUser.id]) {
+                delete allCurrentTasks[ferminUser.id];
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
+                
+                // Notify UI to update everywhere
+                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+                toast({ title: "Limpieza Exitosa", description: `Se ha forzado la limpieza de la tarea activa de ${ferminUser.name}.` });
+            } else {
+                toast({ title: "Información", description: `${ferminUser.name} no tiene tareas activas para limpiar.`, variant: "default"});
+            }
+        } catch (error) {
+            console.error("Error forcing task clear:", error);
+            toast({ title: "Error", description: "No se pudo limpiar la tarea.", variant: "destructive"});
+        }
+    };
+
     return (
         <div className="space-y-8">
             <div>
@@ -337,10 +363,15 @@ export default function AuthorizationsPage() {
                     <Bug className="h-6 w-6 text-yellow-700 mt-1" />
                     <div>
                         <h4 className="font-semibold text-yellow-800">Zona de Depuración</h4>
-                        <p className="text-sm text-yellow-700 mt-1">Usa este botón solo si un operario queda bloqueado después de un rechazo.</p>
-                        <Button variant="outline" size="sm" onClick={handleUndoRejection} className="mt-2 border-yellow-600 text-yellow-800 hover:bg-yellow-100">
-                            Deshacer último rechazo de Coronel (Debug)
-                        </Button>
+                        <p className="text-sm text-yellow-700 mt-1">Usa estos botones solo para resolver problemas específicos.</p>
+                        <div className="flex flex-col sm:flex-row gap-2 mt-2">
+                            <Button variant="outline" size="sm" onClick={handleUndoRejection} className="border-yellow-600 text-yellow-800 hover:bg-yellow-100">
+                                Deshacer último rechazo de Coronel
+                            </Button>
+                             <Button variant="destructive" size="sm" onClick={handleForceClearFerminTask}>
+                                Limpiar Tarea Fantasma de Fermin
+                            </Button>
+                        </div>
                     </div>
                 </div>
             </div>
