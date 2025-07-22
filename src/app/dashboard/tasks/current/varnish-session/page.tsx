@@ -49,8 +49,7 @@ export default function VarnishSessionPage() {
             const taskFromStorage = allTasksMap[currentUser.id];
             
             if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_TASK_ID) {
-                // If the task was removed externally (e.g., finished, suspended), redirect.
-                if (sessionInfo) { // check if there was a session before
+                if (sessionInfo) { 
                     router.replace('/dashboard/tasks');
                 }
                 return;
