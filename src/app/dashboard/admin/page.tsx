@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
@@ -435,6 +435,14 @@ export default function AdminDashboardPage() {
                                                 )
                                             }) : <TableRow><TableCell colSpan={5} className="text-center">No hay tareas completadas para esta OT.</TableCell></TableRow>}
                                         </TableBody>
+                                        <TableFooter>
+                                            <TableRow className="font-semibold bg-muted/80 hover:bg-muted/80">
+                                                <TableCell colSpan={2} className="text-right">TOTALES:</TableCell>
+                                                <TableCell>{formatHoursAndMinutes(ot.totalRealTime)}</TableCell>
+                                                <TableCell>{formatHoursAndMinutes(ot.totalExpectedTime)}</TableCell>
+                                                <TableCell><Badge variant="default" className={getPerformanceColor(ot.performance)}>{ot.performance}</Badge></TableCell>
+                                            </TableRow>
+                                        </TableFooter>
                                     </Table>
                                 </AccordionContent>
                             </AccordionItem>
