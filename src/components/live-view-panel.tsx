@@ -7,24 +7,26 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Building, Briefcase, User, Search, Users, Wrench } from 'lucide-react';
+import { Building, Briefcase, User, Search, Users, Wrench, Wind } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_TASK_ID } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
-import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
+import type { CurrentTaskInfo, OT } from '@/app/dashboard/tasks/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
 import type { Priority } from '@/app/dashboard/ots/page';
 import { PriorityIcon } from '@/components/priority-icon';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
+const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
 // --- END: MOCK DATA ---
 
 interface SuspendedTask extends CurrentTaskInfo {
@@ -51,11 +53,17 @@ type AggregatedTask = CurrentTaskInfo & {
     userName: string, 
     taskName: string, 
     clientName: string, 
-    sector: string 
+    sector: string,
+    isVarnishSession: boolean;
+    varnishBatchOts?: OT[];
 };
 
 
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
+    const subtitle = task.isVarnishSession
+        ? `Lote de ${task.varnishBatchOts?.length || 0} OTs`
+        : `${task.details.id} - ${task.clientName}`;
+
     return (
         <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
@@ -66,28 +74,70 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                     </Avatar>
                     <div className="overflow-hidden">
                         <p className="font-semibold">{task.userName}</p>
-                        <p className="text-xs text-muted-foreground">{task.details.id} - {task.clientName}</p>
+                        <p className="text-xs text-muted-foreground truncate">{subtitle}</p>
                     </div>
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
                     <div className="flex justify-between items-center pt-2">
                       <p className="font-medium">{task.taskName}</p>
-                      <PriorityIcon priority={task.details.prioridad} />
+                      {!task.isVarnishSession && <PriorityIcon priority={task.details.prioridad} />}
                     </div>
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={cn(getStatusColor(task.status), "whitespace-nowrap")}>{task.status}</Badge>
                         <div className="text-right">
                            <LiveTaskTimer startTime={task.startTime} status={task.status}/>
-                           <div className="text-xs text-muted-foreground font-mono">
-                               Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
-                           </div>
+                           {!task.isVarnishSession && (
+                             <div className="text-xs text-muted-foreground font-mono">
+                                 Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
+                             </div>
+                           )}
                         </div>
                     </div>
             </CardContent>
         </Card>
     )
 }
+
+const VarnishSessionDialogContent = ({ task }: { task: AggregatedTask }) => {
+    return (
+        <DialogContent className="sm:max-w-[625px]">
+            <DialogHeader>
+                <DialogTitle className="flex items-center gap-2"><Wind /> Sesión de Barnizado en Curso</DialogTitle>
+                <DialogDescription>
+                    Operario: {task.userName}. OTs actualmente en el lote:
+                </DialogDescription>
+            </DialogHeader>
+            <div className="max-h-[60vh] overflow-y-auto">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>OT Nº</TableHead>
+                            <TableHead>Cliente</TableHead>
+                            <TableHead>Especificaciones</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {task.varnishBatchOts && task.varnishBatchOts.length > 0 ? (
+                            task.varnishBatchOts.map(ot => (
+                                <TableRow key={ot.id}>
+                                    <TableCell className="font-mono">{ot.id}</TableCell>
+                                    <TableCell>{ot.cliente}</TableCell>
+                                    <TableCell>{ot.power} / {ot.rpm} RPM</TableCell>
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-center h-24">No hay OTs en este lote.</TableCell>
+                            </TableRow>
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+        </DialogContent>
+    );
+};
+
 
 const MecanizadoDialogContent = ({ task }: { task: AggregatedTask }) => {
     const subTasks = task.details.mecanizadoSubTasks?.map(subId => {
@@ -148,12 +198,22 @@ export function LiveViewPanel() {
                     ? 'Sesión de Barnizado'
                     : availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
                 
+                let varnishBatchOts: OT[] = [];
+                if (isVarnishSession) {
+                    const storedBatchOts = localStorage.getItem(`${VARNISH_SESSION_OTS_KEY}_${taskInfo.userId}`);
+                    if (storedBatchOts) {
+                        varnishBatchOts = JSON.parse(storedBatchOts);
+                    }
+                }
+
                 return {
                     ...taskInfo,
                     userName: user?.name || 'Usuario Desconocido',
                     clientName: taskInfo.details.cliente || 'N/A',
                     taskName: taskLabel,
                     sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') || isVarnishSession ? 'Bobinado' : 'Mecánica',
+                    isVarnishSession,
+                    varnishBatchOts,
                 };
             });
             
@@ -173,7 +233,7 @@ export function LiveViewPanel() {
     useEffect(() => {
         loadData();
         const handleStorageChange = (e: StorageEvent) => {
-            if ([CURRENT_TASKS_KEY, SUSPENDED_TASKS_KEY, AVATAR_STORAGE_KEY].includes(e.key || '')) {
+            if ([CURRENT_TASKS_KEY, SUSPENDED_TASKS_KEY, AVATAR_STORAGE_KEY, VARNISH_SESSION_OTS_KEY].some(key => e.key?.startsWith(key))) {
                 loadData();
             }
         };
@@ -197,6 +257,19 @@ export function LiveViewPanel() {
 
     const renderTask = (task: AggregatedTask) => {
         const isMecanizado = task.details.task === 'mecanizado_torneria';
+
+        if (task.isVarnishSession) {
+             return (
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <div className="cursor-pointer">
+                            <LiveTaskCard task={task} avatar={avatars[task.userId]} />
+                        </div>
+                    </DialogTrigger>
+                    <VarnishSessionDialogContent task={task} />
+                </Dialog>
+            );
+        }
 
         if (isMecanizado) {
             return (
@@ -394,5 +467,7 @@ export function LiveViewPanel() {
         </Card>
     );
 }
+
+    
 
     
