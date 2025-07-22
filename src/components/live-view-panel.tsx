@@ -12,10 +12,10 @@ import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_TASK_ID } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
-import { userDatabase } from '@/lib/mock-data';
-import type { CurrentTaskInfo, OT } from '@/app/dashboard/tasks/page';
+import { userDatabase, initialOts } from '@/lib/mock-data';
+import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
-import type { Priority } from '@/app/dashboard/ots/page';
+import type { OT, Priority } from '@/app/dashboard/ots/page';
 import { PriorityIcon } from '@/components/priority-icon';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
+const OT_STORAGE_KEY = 'ots_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -177,6 +178,9 @@ export function LiveViewPanel() {
             const users = userDatabase.users;
             let allTasks: CurrentTaskInfo[] = [];
 
+            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+            const allOts: OT[] = storedOts ? JSON.parse(storedOts) : initialOts;
+
             const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
             if (storedLiveTasksMap) {
                 const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
@@ -192,6 +196,10 @@ export function LiveViewPanel() {
             const aggregatedTasks = allTasks.map(taskInfo => {
                 const user = users.find(u => u.id === taskInfo.userId);
                 const isVarnishSession = taskInfo.details.task === VARNISH_TASK_ID;
+                
+                // Fetch the latest OT details from the main list
+                const latestOtDetails = allOts.find(ot => ot.id === taskInfo.details.id) || taskInfo.details;
+                
                 const taskLabel = isVarnishSession 
                     ? 'Sesión de Barnizado'
                     : availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
@@ -206,8 +214,9 @@ export function LiveViewPanel() {
 
                 return {
                     ...taskInfo,
+                    details: latestOtDetails, // Use the latest details
                     userName: user?.name || 'Usuario Desconocido',
-                    clientName: taskInfo.details.cliente || 'N/A',
+                    clientName: latestOtDetails.cliente || 'N/A',
                     taskName: taskLabel,
                     sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') || isVarnishSession ? 'Bobinado' : 'Mecánica',
                     isVarnishSession,
@@ -231,7 +240,7 @@ export function LiveViewPanel() {
     useEffect(() => {
         loadData();
         const handleStorageChange = (e: StorageEvent) => {
-            if ([CURRENT_TASKS_KEY, SUSPENDED_TASKS_KEY, AVATAR_STORAGE_KEY, VARNISH_SESSION_OTS_KEY].some(key => e.key?.startsWith(key))) {
+            if ([OT_STORAGE_KEY, CURRENT_TASKS_KEY, SUSPENDED_TASKS_KEY, AVATAR_STORAGE_KEY].some(key => e.key?.startsWith(key || ''))) {
                 loadData();
             }
         };
@@ -469,3 +478,4 @@ export function LiveViewPanel() {
     
 
     
+
