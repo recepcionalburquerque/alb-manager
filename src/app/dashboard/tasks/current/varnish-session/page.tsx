@@ -41,39 +41,41 @@ export default function VarnishSessionPage() {
     const { toast } = useToast();
     const router = useRouter();
 
-    const loadData = useCallback(() => {
-        if (!currentUser) return;
-        try {
-            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            const taskFromStorage = allTasksMap[currentUser.id];
-            
-            if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_TASK_ID) {
-                router.replace('/dashboard/tasks/current');
-                return;
-            }
-            setSessionInfo(taskFromStorage);
-
-            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-            setAllOts(storedOts ? JSON.parse(storedOts) : initialOts);
-            
-            const storedBatchOts = localStorage.getItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
-            setBatchOts(storedBatchOts ? JSON.parse(storedBatchOts) : []);
-
-        } catch (error) {
-            console.error("Failed to load session data from localStorage:", error);
-        }
-    }, [currentUser, router]);
-
     useEffect(() => {
+        const loadData = () => {
+            if (!currentUser) return;
+            try {
+                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+                const taskFromStorage = allTasksMap[currentUser.id];
+                
+                if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_TASK_ID) {
+                    router.replace('/dashboard/tasks/current');
+                    return;
+                }
+                setSessionInfo(taskFromStorage);
+
+                const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+                setAllOts(storedOts ? JSON.parse(storedOts) : initialOts);
+                
+                const storedBatchOts = localStorage.getItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
+                setBatchOts(storedBatchOts ? JSON.parse(storedBatchOts) : []);
+
+            } catch (error) {
+                console.error("Failed to load session data from localStorage:", error);
+            }
+        };
+        
         loadData();
         window.addEventListener('storage', loadData);
         return () => window.removeEventListener('storage', loadData);
-    }, [loadData]);
+    }, [currentUser, router]);
+
 
      useEffect(() => {
         if (currentUser) {
             localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(batchOts));
+            // Dispatch event to notify other components like the live view
             window.dispatchEvent(new StorageEvent('storage', { key: `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` }));
         }
     }, [batchOts, currentUser]);
