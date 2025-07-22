@@ -240,7 +240,7 @@ export function LiveViewPanel() {
     useEffect(() => {
         loadData();
         const handleStorageChange = (e: StorageEvent) => {
-            if ([OT_STORAGE_KEY, CURRENT_TASKS_KEY, SUSPENDED_TASKS_KEY, AVATAR_STORAGE_KEY].some(key => e.key?.startsWith(key || ''))) {
+            if ([OT_STORAGE_KEY, CURRENT_TASKS_KEY, SUSPENDED_TASKS_KEY, AVATAR_STORAGE_KEY, VARNISH_SESSION_OTS_KEY].some(key => e.key?.startsWith(key || ''))) {
                 loadData();
             }
         };
@@ -474,8 +474,3 @@ export function LiveViewPanel() {
         </Card>
     );
 }
-
-    
-
-    
-

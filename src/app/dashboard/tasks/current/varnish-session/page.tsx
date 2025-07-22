@@ -74,6 +74,7 @@ export default function VarnishSessionPage() {
      useEffect(() => {
         if (currentUser) {
             localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(batchOts));
+            window.dispatchEvent(new StorageEvent('storage', { key: `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` }));
         }
     }, [batchOts, currentUser]);
 
