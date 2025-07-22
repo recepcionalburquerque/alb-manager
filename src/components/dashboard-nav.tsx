@@ -30,6 +30,9 @@ const navItems = {
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
     { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
     { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
+    { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
+    { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
+    { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
   ],
 };
 
@@ -79,7 +82,7 @@ export function DashboardNav() {
             setAssignedTasksCount(userTasks.length);
           }
           
-          if (navRole === 'coordinador') {
+          if (navRole === 'coordinador' || navRole === 'admin') {
               const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
               const auths: AuthorizationRequest[] = storedAuths ? JSON.parse(storedAuths) : [];
               setPendingAuthsCount(auths.length);
@@ -122,7 +125,7 @@ export function DashboardNav() {
   
   const getBadgeCount = (id?: string) => {
       if (activeRole === 'operario' && id === 'assigned') return assignedTasksCount;
-      if (activeRole === 'coordinador') {
+      if (activeRole === 'coordinador' || activeRole === 'admin') {
         if(id === 'authorizations') return pendingAuthsCount;
         if(id === 'suspended') return suspendedTasksCount;
       }
