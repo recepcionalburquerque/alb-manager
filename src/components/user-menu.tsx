@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, User as UserIcon } from "lucide-react";
+import { LogOut, User as UserIcon, Bell } from "lucide-react";
 import Link from "next/link";
 import { SidebarTrigger } from "./ui/sidebar";
 import { useTabSession } from "@/hooks/use-tab-session";
@@ -60,10 +60,16 @@ export function UserMenu() {
 
 
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-2">
        <div className="md:hidden">
          <SidebarTrigger />
        </div>
+       { (user?.role === 'Administrador' || user?.role === 'Coordinador') && (
+            <Button variant="ghost" size="icon" className="rounded-full">
+                <Bell className="h-5 w-5" />
+                <span className="sr-only">Notificaciones</span>
+            </Button>
+       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="icon" className="rounded-full">

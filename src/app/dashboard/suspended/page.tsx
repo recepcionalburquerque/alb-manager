@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { User, Shuffle } from "lucide-react";
+import { User, Shuffle, BrainCircuit } from "lucide-react";
 import type { CurrentTaskInfo, CompletedTask } from '../tasks/current/page';
 import { userDatabase } from '@/lib/mock-data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import type { Priority } from '../ots/page';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
@@ -213,6 +214,13 @@ export default function CoordinatorSuspendedTasksPage() {
                         </DialogDescription>
                     </DialogHeader>
                     <div className="py-4 space-y-4">
+                        <Alert>
+                            <BrainCircuit className="h-4 w-4" />
+                            <AlertTitle>Sugerencia del Agente IA</AlertTitle>
+                            <AlertDescription>
+                                Recomendación de asignación aparecerá aquí en futuras versiones.
+                            </AlertDescription>
+                        </Alert>
                         <div className="grid gap-2">
                             <Label htmlFor="operator-select">Seleccionar Operario</Label>
                              <Select onValueChange={setSelectedOperator} value={selectedOperator}>
@@ -236,5 +244,3 @@ export default function CoordinatorSuspendedTasksPage() {
         </div>
     );
 }
-
-    

@@ -20,6 +20,7 @@ import { LiveViewPanel } from '@/components/live-view-panel';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AiAgentChat } from '@/components/ai-agent-chat';
 
 
 // --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
@@ -508,7 +509,7 @@ export default function AdminDashboardPage() {
                     </Table>
                 </CardContent>
             </Card>
-
+            <AiAgentChat />
         </div>
     );
 }
