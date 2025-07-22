@@ -20,7 +20,7 @@ const ChatWithAgentInputSchema = z.object({
 });
 export type ChatWithAgentInput = z.infer<typeof ChatWithAgentInputSchema>;
 
-export const ChatWithAgentOutputSchema = z.object({
+const ChatWithAgentOutputSchema = z.object({
   response: z.string(),
 });
 export type ChatWithAgentOutput = z.infer<typeof ChatWithAgentOutputSchema>;
