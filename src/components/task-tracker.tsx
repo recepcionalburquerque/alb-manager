@@ -229,7 +229,12 @@ export function TaskTracker({
                 {(status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo') && (
                      <AlertDialog>
                         <AlertDialogTrigger asChild>
-                           <Button variant="destructive"><SkipForward className="mr-2"/> {finishButtonText}</Button>
+                           <Button 
+                                variant="destructive" 
+                                disabled={isBatchTask && batchTaskCount === 0}
+                            >
+                                <SkipForward className="mr-2"/> {finishButtonText}
+                            </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
