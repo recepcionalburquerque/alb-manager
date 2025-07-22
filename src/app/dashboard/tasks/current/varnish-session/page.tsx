@@ -49,7 +49,10 @@ export default function VarnishSessionPage() {
             const taskFromStorage = allTasksMap[currentUser.id];
             
             if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_TASK_ID) {
-                router.replace('/dashboard/tasks/current');
+                // If the task was removed externally (e.g., finished, suspended), redirect.
+                if (sessionInfo) { // check if there was a session before
+                    router.replace('/dashboard/tasks');
+                }
                 return;
             }
             setSessionInfo(taskFromStorage);
@@ -63,15 +66,15 @@ export default function VarnishSessionPage() {
         } catch (error) {
             console.error("Failed to load session data from localStorage:", error);
         }
-    }, [currentUser, router]);
+    }, [currentUser, router, sessionInfo]);
+
 
     useEffect(() => {
         loadData();
 
         const handleStorageChange = (e: StorageEvent) => {
-             if (!currentUser) return;
-            // Check if the relevant keys have changed
-            if (e.key === CURRENT_TASKS_KEY || e.key === OT_STORAGE_KEY || e.key === `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`) {
+            if (!currentUser) return;
+            if (e.key === CURRENT_TASKS_KEY || e.key === OT_STORAGE_KEY || e.key === `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` || e.key === null) {
                 loadData();
             }
         };
@@ -82,10 +85,8 @@ export default function VarnishSessionPage() {
 
 
      useEffect(() => {
-        if (currentUser && batchOts.length > 0) {
+        if (currentUser) {
             localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(batchOts));
-            // Dispatch event to notify other components like the live view
-            window.dispatchEvent(new StorageEvent('storage', { key: `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` }));
         }
     }, [batchOts, currentUser]);
 
@@ -107,6 +108,25 @@ export default function VarnishSessionPage() {
     
     const handleRemoveOt = (otId: string) => {
         setBatchOts(prev => prev.filter(ot => ot.id !== otId));
+    };
+
+    const handleCancelSession = () => {
+        if (!currentUser) return;
+        try {
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+            delete allTasksMap[currentUser.id];
+            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            
+            localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
+
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            toast({ title: "Sesión Cancelada", description: "Has vuelto al panel de tareas.", variant: "destructive" });
+            router.push('/dashboard/tasks');
+        } catch (error) {
+            console.error("Error cancelling session:", error);
+            toast({ title: "Error", description: "No se pudo cancelar la sesión.", variant: "destructive" });
+        }
     };
 
     const handleScanSuccess = (decodedText: string) => {
@@ -380,7 +400,30 @@ export default function VarnishSessionPage() {
                                     <TableCell>{ot.power} / {ot.rpm} RPM</TableCell>
                                     <TableCell>{formatHoursAndMinutes(suggestedTime)}</TableCell>
                                     <TableCell className="text-right">
-                                        <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => handleRemoveOt(ot.id)}><Trash2/></Button>
+                                         <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive">
+                                                    <Trash2/>
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        {batchOts.length > 1 
+                                                            ? `Se quitará la OT ${ot.id} del lote de barnizado.`
+                                                            : `Esta es la última OT del lote. Al quitarla, se cancelará y finalizará toda la sesión de barnizado.`
+                                                        }
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => batchOts.length > 1 ? handleRemoveOt(ot.id) : handleCancelSession()}>
+                                                        {batchOts.length > 1 ? 'Sí, quitar OT' : 'Sí, cancelar sesión'}
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
                                     </TableCell>
                                 </TableRow>
                                 )
@@ -398,3 +441,4 @@ export default function VarnishSessionPage() {
     );
 }
 
+    
