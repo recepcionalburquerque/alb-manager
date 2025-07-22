@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Building, Briefcase, User, Search, Users, Wrench } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
+import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_TASK_ID } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
@@ -143,14 +143,17 @@ export function LiveViewPanel() {
 
             const aggregatedTasks = allTasks.map(taskInfo => {
                 const user = users.find(u => u.id === taskInfo.userId);
-                const taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
+                const isVarnishSession = taskInfo.details.task === VARNISH_TASK_ID;
+                const taskLabel = isVarnishSession 
+                    ? 'Sesión de Barnizado'
+                    : availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
                 
                 return {
                     ...taskInfo,
                     userName: user?.name || 'Usuario Desconocido',
                     clientName: taskInfo.details.cliente || 'N/A',
                     taskName: taskLabel,
-                    sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') ? 'Bobinado' : 'Mecánica',
+                    sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') || isVarnishSession ? 'Bobinado' : 'Mecánica',
                 };
             });
             

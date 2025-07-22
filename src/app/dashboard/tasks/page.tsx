@@ -9,11 +9,11 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Wind } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
-import { availableTasks, suggestedTimes as suggestedTimesData } from '@/lib/constants';
+import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID } from '@/lib/constants';
 import { initialOts, initialCompletedTasks } from '@/lib/mock-data';
 import type { OT, Priority } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
@@ -190,6 +190,43 @@ export default function TasksPage() {
       toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
     }
   };
+
+  const handleStartVarnishSession = () => {
+     if (!currentUser || currentUser.role !== 'Operario') {
+      toast({ title: "Acción no permitida", description: "Solo los operarios pueden iniciar tareas.", variant: 'destructive' });
+      return;
+    }
+
+    const varnishSessionTask: CurrentTaskInfo = {
+      details: {
+        id: `BARNIZADO-${currentUser.id.slice(-4)}-${Date.now()}`,
+        task: VARNISH_TASK_ID, // Special ID for varnish sessions
+        type: 'Sesión de Barnizado',
+        power: 'N/A',
+        rpm: 'N/A',
+        tension: 'N/A',
+        status: 'En Proceso'
+      },
+      suggestedTime: null,
+      userId: currentUser.id,
+      startTime: Date.now(),
+      status: 'En Proceso'
+    };
+
+    try {
+        const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+        const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+        allTasksMap[currentUser.id] = varnishSessionTask;
+        localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+        
+        window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+        router.push('/dashboard/tasks/current/varnish-session');
+    } catch (error) {
+        console.error("Failed to start varnish session:", error);
+        toast({ title: "Error", description: "No se pudo iniciar la sesión de barnizado.", variant: 'destructive' });
+    }
+  };
+
 
   const handleFormChange = (field: keyof OTDetails, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -444,8 +481,8 @@ export default function TasksPage() {
                     </CardContent>
                 </Card>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <Card className="hover:shadow-lg transition-shadow">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <Card className="hover:shadow-lg transition-shadow md:col-span-1 lg:col-span-1">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2"><Edit /> Ingreso Manual</CardTitle>
                             <CardDescription>Busque una OT por su número y seleccione la tarea para iniciar el registro.</CardDescription>
@@ -454,13 +491,22 @@ export default function TasksPage() {
                             <Button className="w-full" onClick={() => setMode('manual')}>Iniciar Tarea Manualmente</Button>
                         </CardFooter>
                     </Card>
-                    <Card className="hover:shadow-lg transition-shadow">
+                    <Card className="hover:shadow-lg transition-shadow md:col-span-1 lg:col-span-1">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2"><QrCode /> Escanear QR</CardTitle>
                             <CardDescription>Escanee el código QR de la OT para cargar los datos automáticamente.</CardDescription>
                         </CardHeader>
                         <CardFooter>
                             <Button className="w-full" variant="outline" onClick={() => setMode('qr')}>Escanear Código QR</Button>
+                        </CardFooter>
+                    </Card>
+                     <Card className="hover:shadow-lg transition-shadow md:col-span-2 lg:col-span-1 bg-primary/10 border-primary/20">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2"><Wind /> Lote de Barnizado</CardTitle>
+                            <CardDescription>Inicie una sesión para barnizar múltiples OTs y registrar el tiempo en lote.</CardDescription>
+                        </CardHeader>
+                        <CardFooter>
+                            <Button className="w-full" onClick={handleStartVarnishSession}>Iniciar Lote de Barnizado</Button>
                         </CardFooter>
                     </Card>
                 </div>
@@ -535,3 +581,4 @@ export default function TasksPage() {
     </div>
   );
 }
+

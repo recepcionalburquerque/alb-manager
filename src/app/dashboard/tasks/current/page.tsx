@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaskTracker } from "@/components/task-tracker";
-import { availableTasks } from '@/lib/constants';
+import { availableTasks, VARNISH_TASK_ID } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
 import type { TaskStatus } from '@/components/task-tracker';
 import type { OT, Priority } from '../../ots/page';
@@ -79,6 +79,11 @@ export default function CurrentTaskPage() {
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             const taskFromStorage = allTasksMap[currentUser.id];
 
+            if (taskFromStorage && taskFromStorage.details.task === VARNISH_TASK_ID) {
+                router.replace('/dashboard/tasks/current/varnish-session');
+                return;
+            }
+
             if (taskFromStorage) {
                 // This is the key logic for handling rejections
                 if(currentTaskInfo?.status === 'Esperando Autorización' && taskFromStorage.status !== 'Esperando Autorización') {
@@ -102,7 +107,7 @@ export default function CurrentTaskPage() {
             console.error("Failed to load data from localStorage:", error);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentUser, currentTaskInfo?.status]);
+    }, [currentUser, currentTaskInfo?.status, router]);
 
     useEffect(() => {
         if (rejectionCountdown !== null && rejectionCountdown > 0) {

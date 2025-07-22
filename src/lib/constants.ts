@@ -1,5 +1,7 @@
 
 
+export const VARNISH_TASK_ID = 'barnizado';
+
 export const hpOptions = [
     '0.5 HP', '0.75 HP', '1 HP', '1.5 HP', '2 HP', '3 HP', '4 HP', '5.5 HP', 
     '7.5 HP', '10 HP', '13.5 HP', '15 HP', '20 HP', '25 HP', '30 HP', '40 HP', 
@@ -14,7 +16,7 @@ export const availableTasks = [
     { id: 'cortado_aislado', label: 'Cortado y Aislado' },
     { id: 'bobinado', label: 'Bobinado' },
     { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera' },
-    { id: 'barnizado', label: 'Barnizado' },
+    { id: VARNISH_TASK_ID, label: 'Barnizado' },
     { id: 'limpieza_partes', label: 'Limpieza de partes' },
     { id: 'lavado_estator', label: 'Lavado de estator' },
     { id: 'mecanizado_torneria', label: 'Mecanizado y tornería' },
