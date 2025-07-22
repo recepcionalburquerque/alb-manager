@@ -340,9 +340,9 @@ export default function AdminDashboardPage() {
                                                 const otrosText = originalOt?.mecanizadoOtros;
 
                                                 const transferTooltip = task.completionStatus === 'Transferida' 
-                                                    ? `Transferida a: ${task.transferInfo?.toUser}` 
+                                                    ? `Transferida a: ${users.find(u => u.id === task.transferInfo?.toUserId)?.name || 'N/A'}` 
                                                     : task.completionStatus === 'Recibida'
-                                                    ? `Recibida de: ${task.transferInfo?.fromUser}`
+                                                    ? `Recibida de: ${users.find(u => u.id === task.transferInfo?.fromUserId)?.name || 'N/A'}`
                                                     : null;
 
                                                 return (

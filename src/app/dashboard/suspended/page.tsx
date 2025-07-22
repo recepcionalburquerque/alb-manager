@@ -78,8 +78,10 @@ export default function CoordinatorSuspendedTasksPage() {
         }
 
         const transferId = `transfer-${Date.now()}`;
-        const originalUser = getUserName(selectedTask.userId);
-        const newUser = getUserName(selectedOperator);
+        const originalUserId = selectedTask.userId;
+        const newUserId = selectedOperator;
+        const originalUser = getUserName(originalUserId);
+        const newUser = getUserName(newUserId);
 
         // 1. Finalize and log the first operator's task part
         const transferredTask: CompletedTask = {
@@ -88,7 +90,7 @@ export default function CoordinatorSuspendedTasksPage() {
             date: new Date().toLocaleDateString('es-AR'),
             completionStatus: 'Transferida',
             transferId: transferId,
-            transferInfo: { toUser: newUser }
+            transferInfo: { toUserId: newUserId }
         };
 
         const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
@@ -107,11 +109,11 @@ export default function CoordinatorSuspendedTasksPage() {
 
         const assignedTask = {
             ...selectedTask,
-            userId: selectedOperator, // Update to the new operator's ID
+            userId: newUserId, // Update to the new operator's ID
             status: 'Pendiente', 
             completionStatus: 'Recibida', // New status for the receiving user
             transferId: transferId,
-            transferInfo: { fromUser: originalUser },
+            transferInfo: { fromUserId: originalUserId },
             startTime: 0, // Reset start time for the new user
             elapsedTime: selectedTask.elapsedTime, // Keep elapsed time for context
             originalSuggestedTime: originalSuggestedTime, // Store original time

@@ -16,6 +16,7 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertCircle, Timer } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
+import { userDatabase } from '@/lib/mock-data';
 
 
 interface LoggedInUser {
@@ -43,8 +44,8 @@ export interface CurrentTaskInfo {
   completionStatus?: CompletedTaskStatus;
   transferId?: string;
   transferInfo?: {
-    fromUser?: string;
-    toUser?: string;
+    fromUserId?: string;
+    toUserId?: string;
   }
   elapsedTime?: number; // Time in seconds from previous user
   originalSuggestedTime?: number | null; // Original suggested time before transfer
@@ -307,6 +308,9 @@ export default function CurrentTaskPage() {
 
     const selectedTaskLabel = availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
 
+    const fromUserName = currentTaskInfo?.transferInfo?.fromUserId 
+        ? userDatabase.users.find(u => u.id === currentTaskInfo.transferInfo.fromUserId)?.name || 'N/A'
+        : 'N/A';
 
     if (!currentTaskInfo) {
         return (
@@ -367,7 +371,7 @@ export default function CurrentTaskPage() {
                             <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
                              {currentTaskInfo.completionStatus === 'Recibida' && currentTaskInfo.elapsedTime && (
                                 <p className="text-sm text-blue-600 mt-2">
-                                    (-{formatHoursAndMinutes(currentTaskInfo.elapsedTime / 3600)} de {currentTaskInfo.transferInfo?.fromUser})
+                                    (-{formatHoursAndMinutes(currentTaskInfo.elapsedTime / 3600)} de {fromUserName})
                                 </p>
                             )}
                         </div>
@@ -389,5 +393,3 @@ export default function CurrentTaskPage() {
         </div>
     );
 }
-
-    
