@@ -5,10 +5,9 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Clock, Search, Wind, PlusCircle, Trash2, QrCode } from 'lucide-react';
+import { Search, Wind, PlusCircle, Trash2, QrCode } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID } from '@/lib/constants';
 import { initialOts } from '@/lib/mock-data';
@@ -17,15 +16,19 @@ import { formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { CurrentTaskInfo, CompletedTask, OTDetails } from '../page';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { LiveTaskTimer } from '@/components/live-task-timer';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { QrScanner } from '@/components/qr-scanner';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
+import { TaskTracker, TaskStatus } from '@/components/task-tracker';
+import type { AuthorizationRequest } from '../../../authorizations/page';
+
 
 const OT_STORAGE_KEY = 'ots_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
+const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
+const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
 
 export default function VarnishSessionPage() {
     const [sessionInfo, setSessionInfo] = useState<CurrentTaskInfo | null>(null);
@@ -112,10 +115,10 @@ export default function VarnishSessionPage() {
         }
     };
     
-    const handleFinishSession = () => {
+    const handleFinishSession = (finalTime: number) => {
         if (!sessionInfo || !currentUser || batchOts.length === 0) return;
 
-        const totalRealSeconds = Math.floor((Date.now() - sessionInfo.startTime) / 1000);
+        const totalRealSeconds = finalTime;
         const varnishTaskLabel = availableTasks.find(t => t.id === VARNISH_TASK_ID)?.label || 'Barnizado';
 
         const otsWithSuggestedTime = batchOts.map(ot => {
@@ -172,6 +175,103 @@ export default function VarnishSessionPage() {
         }
     };
     
+    const updateCurrentTaskStatus = (status: TaskStatus) => {
+        if (sessionInfo && currentUser) {
+          const updatedTaskInfo = { ...sessionInfo, status };
+          setSessionInfo(updatedTaskInfo);
+          try {
+                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+                allTasksMap[currentUser.id] = updatedTaskInfo;
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            } catch (error) {
+                console.error("Failed to update task status in localStorage:", error);
+            }
+        }
+    };
+
+    const handleSuspendTask = (reason: string, elapsedTime: number) => {
+        if (!sessionInfo || !currentUser) return;
+
+        const suspendedTask = {
+            ...sessionInfo,
+            suspensionReason: reason,
+            elapsedTime: elapsedTime,
+            status: 'Suspendida' as TaskStatus,
+            taskName: availableTasks.find(t => t.id === sessionInfo.details.task)?.label || 'N/A',
+            uniqueId: `${sessionInfo.details.id}-${sessionInfo.details.task}-${Date.now()}`
+        };
+
+        try {
+            const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
+            const suspendedTasks = storedSuspended ? JSON.parse(storedSuspended) : [];
+            localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
+
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+            delete allTasksMap[currentUser.id];
+            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
+        } catch(e) { console.error(e) }
+        
+        setSessionInfo(null); 
+        router.push('/dashboard/tasks');
+        
+        toast({
+            title: "Sesión Suspendida",
+            description: "La sesión ha sido movida a la lista de tareas suspendidas."
+        });
+    };
+
+     const handleRequestSuspension = (reason: string, elapsedTime: number) => {
+        if (!sessionInfo || !currentUser) return;
+
+        const uniqueId = `${sessionInfo.details.id}-${sessionInfo.details.task}-${Date.now()}`;
+        const requestTime = Date.now();
+
+        const authRequest: AuthorizationRequest = {
+            ...sessionInfo,
+            status: 'Esperando Autorización',
+            elapsedTime: elapsedTime,
+            taskName: availableTasks.find(t => t.id === sessionInfo.details.task)?.label || 'N/A',
+            uniqueId: uniqueId,
+            requestTime: requestTime,
+            suspensionReason: reason,
+        };
+        
+        const updatedTaskForUI: CurrentTaskInfo = {
+            ...sessionInfo,
+            status: 'Esperando Autorización',
+            uniqueId: uniqueId,
+            requestTime: requestTime,
+        };
+
+        try {
+            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+            allTasksMap[currentUser.id] = updatedTaskForUI;
+            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+            
+            const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
+            const auths = storedAuths ? JSON.parse(storedAuths) : [];
+            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...auths, authRequest]));
+            
+            setSessionInfo(updatedTaskForUI); 
+
+            toast({
+                title: "Solicitud Enviada",
+                description: "Se ha enviado la solicitud de suspensión al coordinador."
+            });
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
+
+        } catch (e) { console.error(e) }
+    }
+
+
     if (!sessionInfo) {
         return <div className="flex h-full w-full items-center justify-center"><p>Cargando sesión...</p></div>;
     }
@@ -185,17 +285,20 @@ export default function VarnishSessionPage() {
                 </p>
             </div>
             
-             <Card>
-                <CardHeader>
-                    <div className="flex justify-between items-center">
-                         <CardTitle className="font-headline text-xl">Cronómetro de la Sesión</CardTitle>
-                         <Badge variant="default">En Proceso</Badge>
-                    </div>
-                </CardHeader>
-                <CardContent className="flex items-center justify-center text-4xl font-mono font-semibold text-primary py-6">
-                    <LiveTaskTimer startTime={sessionInfo.startTime} status={sessionInfo.status} />
-                </CardContent>
-            </Card>
+            <TaskTracker
+                key={`${sessionInfo.details.id}-${sessionInfo.startTime}`}
+                taskName="Sesión de Barnizado"
+                suggestedTime={null}
+                onFinishTask={handleFinishSession}
+                onSuspendTask={handleSuspendTask}
+                onRequestSuspension={handleRequestSuspension}
+                startTime={sessionInfo.startTime}
+                initialStatus={sessionInfo.status}
+                onStatusChange={updateCurrentTaskStatus}
+                finishButtonText="Finalizar Lote"
+                isBatchTask={true}
+                batchTaskCount={batchOts.length}
+            />
 
             <Card>
                 <CardHeader>
@@ -279,28 +382,6 @@ export default function VarnishSessionPage() {
                     </div>
                 </CardContent>
             </Card>
-
-            <AlertDialog>
-                <AlertDialogTrigger asChild>
-                    <Button size="lg" className="w-full" disabled={batchOts.length === 0}>
-                        Finalizar Lote y Registrar Tiempos
-                    </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>¿Finalizar la sesión de barnizado?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Se registrará el tiempo total y se distribuirá proporcionalmente entre las {batchOts.length} OTs del lote. Esta acción no se puede deshacer.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleFinishSession}>Sí, Finalizar</AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-
-
         </div>
     );
 }

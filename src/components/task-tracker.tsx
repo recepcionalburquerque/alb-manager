@@ -26,6 +26,9 @@ interface TaskTrackerProps {
   startTime: number; // Timestamp when the task was started
   initialStatus: TaskStatus;
   onStatusChange: (status: TaskStatus) => void;
+  finishButtonText?: string;
+  isBatchTask?: boolean;
+  batchTaskCount?: number;
 }
 
 const LUNCH_DURATION = 3600; // 1 hour in seconds
@@ -39,6 +42,9 @@ export function TaskTracker({
     startTime, 
     initialStatus,
     onStatusChange,
+    finishButtonText = 'Finalizar Tarea',
+    isBatchTask = false,
+    batchTaskCount = 0,
 }: TaskTrackerProps) {
   const [status, setStatus] = useState<TaskStatus>(initialStatus);
   const [time, setTime] = useState(0);
@@ -164,10 +170,12 @@ export function TaskTracker({
             <div className="flex justify-between items-center">
                 <div>
                     <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
-                        <Clock className="h-4 w-4" />
-                        <span>Tiempo Sugerido: {formatHoursAndMinutes(suggestedTime)}</span>
-                    </div>
+                    {suggestedTime !== null && (
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                            <Clock className="h-4 w-4" />
+                            <span>Tiempo Sugerido: {formatHoursAndMinutes(suggestedTime)}</span>
+                        </div>
+                    )}
                 </div>
                 <Badge variant={getStatusBadgeVariant()}>{status}</Badge>
             </div>
@@ -221,13 +229,14 @@ export function TaskTracker({
                 {(status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo') && (
                      <AlertDialog>
                         <AlertDialogTrigger asChild>
-                           <Button variant="destructive"><SkipForward className="mr-2"/> Finalizar Tarea</Button>
+                           <Button variant="destructive" disabled={isBatchTask && batchTaskCount === 0}><SkipForward className="mr-2"/> {finishButtonText}</Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
                                 <AlertDialogTitle>¿Está seguro que desea finalizar la tarea?</AlertDialogTitle>
                                 <AlertDialogDescription>
                                     Esta acción no se puede deshacer. Se registrará la hora de finalización y el tiempo total.
+                                    {isBatchTask && ` Se distribuirá el tiempo entre las ${batchTaskCount} OTs del lote.`}
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
