@@ -158,27 +158,35 @@ export function TaskTracker({
   }, [taskInfo, calculateElapsedTime, handleHeartbeat]);
 
   useEffect(() => {
+    let lunchInterval: NodeJS.Timeout | null = null;
     if (status === 'En Almuerzo') {
         let remainingTime = LUNCH_DURATION_SECONDS;
-        if (taskInfo.lastStartTime) { // If resuming a lunch break (unlikely but possible)
+        // This calculates remaining time based on when lunch officially started
+        if (taskInfo.lastStartTime) { 
             const elapsed = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
             remainingTime -= elapsed;
         }
         setLunchCountdown(remainingTime > 0 ? remainingTime : 0);
         
-        const lunchInterval = setInterval(() => {
+        lunchInterval = setInterval(() => {
             setLunchCountdown(prev => {
-                if (prev !== null && prev > 0) {
+                if (prev !== null && prev > 1) {
                     return prev - 1;
                 }
-                clearInterval(lunchInterval);
-                handleResume();
+                if(lunchInterval) clearInterval(lunchInterval);
+                // When timer finishes, resume automatically
+                if (status === 'En Almuerzo') {
+                   handleResume(true); 
+                }
                 return 0;
             });
         }, 1000);
-        return () => clearInterval(lunchInterval);
     }
-  }, [status, taskInfo.lastStartTime]);
+    return () => {
+        if(lunchInterval) clearInterval(lunchInterval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
 
 
   const logPause = (duration: number, type: 'pause' | 'lunch') => {
@@ -205,16 +213,28 @@ export function TaskTracker({
 
 
   const handlePause = () => {
-      const lastPauseDuration = taskInfo.lastStartTime ? Math.floor((Date.now() - taskInfo.lastStartTime) / 1000) : 0;
-      logPause(lastPauseDuration, 'pause');
+      if (taskInfo.status === 'En Proceso' && taskInfo.lastStartTime) {
+        const activeDuration = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
+        logPause(activeDuration, 'pause');
+      }
       updateTask('Pausada');
   };
-  const handleResume = () => updateTask('En Proceso');
+
+  const handleResume = (fromLunch = false) => {
+     if (fromLunch && taskInfo.status === 'En Almuerzo' && taskInfo.lastStartTime) {
+        const lunchDuration = Math.min(LUNCH_DURATION_SECONDS, Math.floor((Date.now() - taskInfo.lastStartTime) / 1000));
+        logPause(lunchDuration, 'lunch');
+     }
+     updateTask('En Proceso');
+  };
+
   const handleStartLunch = () => {
     if (!user) return;
-      const lastPauseDuration = taskInfo.lastStartTime ? Math.floor((Date.now() - taskInfo.lastStartTime) / 1000) : 0;
-      logPause(lastPauseDuration, 'pause'); // Log time since last resume as regular pause
-      logPause(LUNCH_DURATION_SECONDS, 'lunch'); // Log the full lunch duration immediately
+      if (taskInfo.status === 'En Proceso' && taskInfo.lastStartTime) {
+        // Log any active time since the last resume as a normal pause before starting lunch
+        const activeDuration = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
+        logPause(activeDuration, 'pause');
+      }
       
       try {
         const today = new Date().toISOString().split('T')[0];
@@ -228,7 +248,7 @@ export function TaskTracker({
         }
       } catch(e) { console.error(e); }
 
-      updateTask('En Almuerzo');
+      updateTask('En Almuerzo', { lastStartTime: Date.now() }); // Set a new lastStartTime for the lunch itself
   }
   const handleFinish = () => {
       const finalTime = calculateElapsedTime();
@@ -254,7 +274,7 @@ export function TaskTracker({
     if (seconds < 0) return '00:00:00';
     const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
     const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
-    const s = (seconds % 60).toString().padStart(2, '0');
+    const s = Math.floor(seconds % 60).toString().padStart(2, '0');
     return `${h}:${m}:${s}`;
   };
   
@@ -342,7 +362,7 @@ export function TaskTracker({
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
                 {status === 'Pendiente' && (
-                    <Button onClick={handleResume} size="lg"><Play className="mr-2"/> Iniciar Tarea</Button>
+                    <Button onClick={() => handleResume()} size="lg"><Play className="mr-2"/> Iniciar Tarea</Button>
                 )}
                 {status === 'En Proceso' && (
                   <>
@@ -350,8 +370,8 @@ export function TaskTracker({
                      <Button onClick={handleStartLunch} variant="secondary" disabled={hasTakenLunch}><Utensils className="mr-2"/>Almuerzo</Button>
                   </>
                 )}
-                 {status === 'Pausada' && (
-                    <Button onClick={handleResume}><Play className="mr-2"/> Reanudar Tarea</Button>
+                 {(status === 'Pausada' || status === 'En Almuerzo') && (
+                    <Button onClick={() => handleResume(status === 'En Almuerzo')}><Play className="mr-2"/> Reanudar Tarea</Button>
                 )}
                  {(status === 'En Proceso' || status === 'Pausada') && (
                      <AlertDialog>
