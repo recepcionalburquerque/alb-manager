@@ -1,4 +1,3 @@
-
 // src/hooks/use-tab-session.ts
 'use client';
 
@@ -6,7 +5,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
-import { availableTasks } from '@/lib/constants';
+import { auth } from '@/lib/firebase';
+import { signInWithEmailAndPassword, signOut, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+
 
 export const SESSIONS_KEY = 'ot_manager_sessions';
 const TAB_ID_KEY = 'ot_manager_tab_id';
@@ -45,7 +46,6 @@ const getSessions = (): Record<string, User> => {
 const saveSessions = (sessions: Record<string, User>) => {
     if (typeof window === 'undefined') return;
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-    // Dispatch a storage event to notify other tabs.
     window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }));
 };
 
@@ -53,8 +53,9 @@ const saveSessions = (sessions: Record<string, User>) => {
 export function useTabSession() {
   const [tabId] = useState(getTabId);
   const [user, setUser] = useState<User | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const router = useRouter();
-
+  
   const loadUser = useCallback(() => {
     if (!tabId) return null;
     const sessions = getSessions();
@@ -65,12 +66,39 @@ export function useTabSession() {
 
 
   useEffect(() => {
-    if (!tabId) return;
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
+      if (fbUser) {
+        // User is signed in with Firebase, now load the role info from mock db
+        const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === fbUser.email?.toLowerCase());
+        if (mockUser) {
+          const sessions = getSessions();
+          sessions[tabId] = { ...mockUser, id: fbUser.uid };
+          saveSessions(sessions);
+          setUser({ ...mockUser, id: fbUser.uid });
+        } else {
+            // User authenticated with Firebase but not in our mock DB, handle as needed
+            // For now, treat as logged out from our app's perspective
+            logout();
+        }
+      } else {
+        // User is signed out from Firebase
+        const sessions = getSessions();
+        delete sessions[tabId];
+        saveSessions(sessions);
+        setUser(null);
+      }
+    });
 
+    return () => unsubscribe();
+  }, [tabId]);
+
+
+  useEffect(() => {
     loadUser();
 
     const handleStorageChange = (event: StorageEvent) => {
-      if (event.key === SESSIONS_KEY || event.key === null) { // key is null for localStorage.clear()
+      if (event.key === SESSIONS_KEY || event.key === null) {
         loadUser();
       }
     };
@@ -82,20 +110,16 @@ export function useTabSession() {
     };
   }, [tabId, loadUser]);
 
-  const login = (email: string, password: string): User | null => {
-    const foundUser = userDatabase.users.find(
-      (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
-    );
-
-    if (foundUser) {
-      const sessions = getSessions();
-      sessions[tabId] = foundUser;
-      saveSessions(sessions);
-      // Manually update state for the current tab
-      setUser(foundUser);
-      return foundUser;
+  const login = async (email: string, password: string): Promise<User | null> => {
+    try {
+        await signInWithEmailAndPassword(auth, email, password);
+        // onAuthStateChanged will handle setting the user state
+        const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+        return mockUser || null;
+    } catch (error) {
+        console.error("Firebase Auth Error:", error);
+        return null;
     }
-    return null;
   };
   
    const checkForActiveTask = useCallback((): boolean => {
@@ -110,16 +134,15 @@ export function useTabSession() {
     }
   }, [user]);
 
-  const logout = useCallback(() => {
-    if (!tabId) return;
-
-    const sessions = getSessions();
-    delete sessions[tabId];
-    saveSessions(sessions);
-    // Manually update state for the current tab
-    setUser(null);
-    router.push('/');
-  }, [tabId, router]);
+  const logout = useCallback(async () => {
+    try {
+        await signOut(auth);
+        // onAuthStateChanged will handle cleaning up state
+        router.push('/');
+    } catch (error) {
+        console.error("Error signing out:", error);
+    }
+  }, [router]);
 
   return { user, login, logout, loadUser, tabId, checkForActiveTask };
 }
