@@ -115,7 +115,7 @@ export default function CurrentTaskPage() {
 
             if (taskFromStorage) {
                 if(prevStatusRef.current === 'Esperando Autorización' && taskFromStorage.status !== 'Esperando Autorización') {
-                    setRejectionCountdown(5);
+                    setRejectionCountdown(10);
                 } else {
                     setCurrentTaskInfo(taskFromStorage);
                 }
@@ -149,11 +149,18 @@ export default function CurrentTaskPage() {
                 const taskFromStorage = allTasksMap[currentUser.id];
                  if (taskFromStorage) {
                     // Force a resume by setting lastStartTime
-                    taskFromStorage.lastStartTime = Date.now();
-                    taskFromStorage.status = 'En Proceso';
-                    allTasksMap[currentUser.id] = taskFromStorage;
+                    const updatedTask = {
+                        ...taskFromStorage,
+                        lastStartTime: Date.now(),
+                        status: 'En Proceso' as TaskStatus,
+                    };
+                    allTasksMap[currentUser.id] = updatedTask;
                     localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-                    setCurrentTaskInfo(taskFromStorage);
+                    
+                    // Reset prevStatusRef to prevent re-triggering the countdown logic
+                    prevStatusRef.current = 'En Proceso'; 
+                    
+                    setCurrentTaskInfo(updatedTask);
                     window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
                 }
             }
@@ -401,3 +408,5 @@ export default function CurrentTaskPage() {
 }
 
       
+
+    
