@@ -190,7 +190,7 @@ export function LiveViewPanel() {
             const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
              if (storedSuspendedTasks) {
                 const suspendedTasks: SuspendedTask[] = JSON.parse(storedSuspendedTasks);
-                allTasks.push(...suspendedTasks.map(t => ({...t, status: 'Suspendida' as const})));
+                allTasks.push(...suspendedTasks.map(t => ({...t, status: 'Suspendida' as const, accumulatedTime: t.elapsedTime, lastStartTime: null})));
             }
 
             const aggregatedTasks = allTasks.map(taskInfo => {
