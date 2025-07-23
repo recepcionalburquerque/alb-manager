@@ -49,6 +49,7 @@ export interface CurrentTaskInfo {
   }
   elapsedTime?: number; // Time in seconds from previous user
   originalSuggestedTime?: number | null; // Original suggested time before transfer
+  notes?: string;
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -56,6 +57,7 @@ export interface CompletedTask extends CurrentTaskInfo {
     date: string;
     userId: string;
     taskName: string;
+    completionTimestamp: number;
 }
 
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
@@ -178,7 +180,7 @@ export default function CurrentTaskPage() {
     };
 
 
-    const handleFinishTask = (finalTime: number) => {
+    const handleFinishTask = (finalTime: number, notes: string) => {
         if (currentTaskInfo && currentUser) {
           const newCompletedTask: CompletedTask = {
             ...currentTaskInfo,
@@ -187,6 +189,8 @@ export default function CurrentTaskPage() {
             userId: currentUser.id,
             taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
             completionStatus: currentTaskInfo.completionStatus || 'Finalizada',
+            completionTimestamp: Date.now(),
+            notes,
           };
           
           try {
@@ -222,7 +226,8 @@ export default function CurrentTaskPage() {
             elapsedTime: elapsedTime,
             status: 'Suspendida' as TaskStatus,
             taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
-            uniqueId: `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`
+            uniqueId: `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`,
+            suspensionTimestamp: Date.now(), // Add suspension timestamp
         };
 
         try {

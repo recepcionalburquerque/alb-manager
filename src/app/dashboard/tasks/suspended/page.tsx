@@ -18,6 +18,7 @@ interface SuspendedTask extends CurrentTaskInfo {
     elapsedTime: number; // Time in seconds when suspended
     taskName: string;
     uniqueId: string;
+    suspensionTimestamp: number;
 }
 
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
@@ -79,12 +80,13 @@ export default function SuspendedTasksPage() {
 
             // Add back to current tasks map, adjusting start time for continuity
             const newTaskInfo = {
-                details: taskToResume.details,
-                suggestedTime: taskToResume.suggestedTime,
-                userId: taskToResume.userId,
+                ...taskToResume,
                 status: 'En Proceso',
                 startTime: Date.now() - (taskToResume.elapsedTime * 1000), 
             };
+            
+            delete (newTaskInfo as any).suspensionReason;
+            delete (newTaskInfo as any).suspensionTimestamp;
             
             currentTasksMap[user.id] = newTaskInfo;
             localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(currentTasksMap));

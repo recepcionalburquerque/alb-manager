@@ -14,13 +14,24 @@ import { Badge } from "./ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
 import { formatHoursAndMinutes } from "@/lib/utils";
 import type { CompletedTask, CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
+import { useTabSession } from "@/hooks/use-tab-session";
+
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
+
+const DAILY_PAUSES_KEY = 'daily_pauses_data';
+
+interface DailyPause {
+    userId: string;
+    date: string; // YYYY-MM-DD
+    duration: number; // in seconds
+    timestamp: number;
+}
 
 interface TaskTrackerProps {
   taskName: string;
   suggestedTime: number | null; // in hours
-  onFinishTask: (finalTime: number) => void;
+  onFinishTask: (finalTime: number, notes: string) => void;
   onSuspendTask: (reason: string, elapsedTime: number) => void;
   onRequestSuspension: (reason: string, elapsedTime: number) => void;
   startTime: number; // Timestamp when the task was started
@@ -52,11 +63,20 @@ export function TaskTracker({
   const [lunchTaken, setLunchTaken] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const [suspensionReason, setSuspensionReason] = useState('');
+  const [notes, setNotes] = useState('');
+  const [pauseStartTime, setPauseStartTime] = useState<number | null>(null);
+  const { user } = useTabSession();
+
 
   useEffect(() => {
     onStatusChange(status);
 
     if (status === 'En Proceso') {
+      if(pauseStartTime) { // Resuming from a pause
+        const pauseDuration = Math.floor((Date.now() - pauseStartTime) / 1000);
+        logPause(pauseDuration);
+        setPauseStartTime(null);
+      }
       intervalRef.current = setInterval(() => {
         if (startTime && startTime > 0) {
             setTime(Math.floor((Date.now() - startTime) / 1000));
@@ -64,16 +84,14 @@ export function TaskTracker({
             setTime(0);
         }
       }, 1000);
-    } else if (status === 'En Almuerzo') {
-        intervalRef.current = setInterval(() => {
-            setLunchTimeRemaining(prev => {
-                if (prev <= 1) {
-                    handleResume();
-                    return LUNCH_DURATION;
-                }
-                return prev - 1;
-            });
-        }, 1000);
+    } else if (status === 'En Almuerzo' || status === 'Pausada') {
+        if (!pauseStartTime) {
+          setPauseStartTime(Date.now());
+        }
+        if (intervalRef.current) clearInterval(intervalRef.current);
+        if (startTime && startTime > 0) {
+          setTime(Math.floor((Date.now() - startTime) / 1000));
+        }
     } else {
       if (intervalRef.current) clearInterval(intervalRef.current);
       if (startTime && startTime > 0) {
@@ -85,21 +103,40 @@ export function TaskTracker({
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, startTime]); 
+  
+  const logPause = (duration: number) => {
+    if (!user || duration <= 0) return;
+    try {
+        const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+        const key = `${DAILY_PAUSES_KEY}_${today}`;
+        const storedPauses = localStorage.getItem(key);
+        const dailyPauses: DailyPause[] = storedPauses ? JSON.parse(storedPauses) : [];
+        
+        dailyPauses.push({
+            userId: user.id,
+            date: today,
+            duration,
+            timestamp: Date.now()
+        });
+        
+        localStorage.setItem(key, JSON.stringify(dailyPauses));
+    } catch (e) {
+        console.error("Failed to log pause duration:", e);
+    }
+  };
 
-  const handleStart = () => setStatus('En Proceso');
+
   const handlePause = () => setStatus('Pausada');
   const handleResume = () => {
-      setLunchTimeRemaining(LUNCH_DURATION);
       setStatus('En Proceso');
   };
   const handleStartLunch = () => {
-      setLunchTaken(true);
       setStatus('En Almuerzo');
   }
   const handleFinish = () => {
       setStatus('Finalizada');
       if (intervalRef.current) clearInterval(intervalRef.current);
-      onFinishTask(time);
+      onFinishTask(time, notes);
   }
 
   const handleSuspend = () => {
@@ -184,15 +221,15 @@ export function TaskTracker({
         <div className="border bg-background rounded-lg p-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
                 <span className="text-sm font-medium">
-                  {status === 'En Almuerzo' ? 'Tiempo de Almuerzo Restante:' : 'Tiempo Real de Ejecución:'}
+                  {status === 'En Almuerzo' || status === 'Pausada' ? 'Tiempo en Pausa:' : 'Tiempo Real de Ejecución:'}
                 </span>
-                <span className={`text-2xl font-mono font-semibold w-[100px] ${status === 'En Almuerzo' ? 'text-red-500' : 'text-primary'}`}>
-                    {status === 'En Almuerzo' ? formatTime(lunchTimeRemaining) : formatTime(time)}
+                <span className={`text-2xl font-mono font-semibold w-[100px] ${status === 'En Almuerzo' || status === 'Pausada' ? 'text-red-500' : 'text-primary'}`}>
+                    {formatTime(time)}
                 </span>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
                 {status === 'Pendiente' && (
-                    <Button onClick={handleStart} size="lg"><Play className="mr-2"/> Iniciar Tarea</Button>
+                    <Button onClick={handleResume} size="lg"><Play className="mr-2"/> Iniciar Tarea</Button>
                 )}
                 {status === 'En Proceso' && (
                   <>
@@ -204,12 +241,12 @@ export function TaskTracker({
                             <AlertDialogHeader>
                             <AlertDialogTitle>Justificación de la Pausa</AlertDialogTitle>
                             <AlertDialogDescription>
-                                Por favor, ingrese el motivo por el cual está pausando la tarea. Esto quedará registrado.
+                                Se registrará el tiempo de esta pausa. Por favor, ingrese un motivo si es necesario.
                             </AlertDialogDescription>
                             </AlertDialogHeader>
                             <div className="grid gap-2">
                                <Label htmlFor="pause-reason" className="sr-only">Motivo</Label>
-                               <Textarea id="pause-reason" placeholder="Ej: Faltante de material, consulta técnica, etc." />
+                               <Textarea id="pause-reason" placeholder="Opcional: Faltante de material, consulta técnica, etc." />
                             </div>
                             <AlertDialogFooter>
                             <AlertDialogCancel>Cancelar</AlertDialogCancel>
@@ -217,13 +254,10 @@ export function TaskTracker({
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
-                    <Button onClick={handleStartLunch} variant="secondary" disabled={lunchTaken}><Utensils className="mr-2"/>Almuerzo</Button>
+                    <Button onClick={handleStartLunch} variant="secondary"><Utensils className="mr-2"/>Almuerzo</Button>
                   </>
                 )}
-                 {status === 'Pausada' && (
-                    <Button onClick={handleResume}><Play className="mr-2"/> Reanudar Tarea</Button>
-                )}
-                 {status === 'En Almuerzo' && (
+                 {(status === 'Pausada' || status === 'En Almuerzo') && (
                     <Button onClick={handleResume}><Play className="mr-2"/> Reanudar Tarea</Button>
                 )}
                 {(status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo') && (
@@ -301,7 +335,7 @@ export function TaskTracker({
         <div className="grid grid-cols-1">
             <div className="w-full">
                 <Label htmlFor="task-notes">Notas Adicionales</Label>
-                <Textarea id="task-notes" placeholder="Agregue notas sobre el proceso, materiales, o cualquier observación relevante..." className="mt-2 min-h-[120px]" />
+                <Textarea id="task-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Agregue notas sobre el proceso, materiales, o cualquier observación relevante..." className="mt-2 min-h-[120px]" />
             </div>
         </div>
 
