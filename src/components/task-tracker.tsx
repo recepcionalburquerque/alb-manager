@@ -1,25 +1,25 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Play, Square, Clock, Plus, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2 } from "lucide-react";
+import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2 } from "lucide-react";
 import { Textarea } from "./ui/textarea";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Label } from "./ui/label";
-import { Input } from "./ui/input";
 import { Badge } from "./ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
 import { formatHoursAndMinutes } from "@/lib/utils";
-import type { CompletedTask, CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
+import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
 
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
 
 const DAILY_PAUSES_KEY = 'daily_pauses_data';
+const CURRENT_TASKS_KEY = 'current_tasks_map';
+const HEARTBEAT_KEY = 'task_tracker_heartbeat';
 
 interface DailyPause {
     userId: string;
@@ -29,14 +29,13 @@ interface DailyPause {
 }
 
 interface TaskTrackerProps {
+  taskInfo: CurrentTaskInfo;
   taskName: string;
   suggestedTime: number | null; // in hours
   onFinishTask: (finalTime: number, notes: string) => void;
-  onSuspendTask: (reason: string, elapsedTime: number) => void;
-  onRequestSuspension: (reason: string, elapsedTime: number) => void;
-  startTime: number; // Timestamp when the task was started
-  initialStatus: TaskStatus;
-  onStatusChange: (status: TaskStatus) => void;
+  onSuspendTask: (reason: string, finalTime: number) => void;
+  onRequestSuspension: (reason: string, finalTime: number) => void;
+  onStatusChange: (updatedTask: CurrentTaskInfo) => void;
   finishButtonText?: string;
   isBatchTask?: boolean;
   batchTaskCount?: number;
@@ -45,65 +44,101 @@ interface TaskTrackerProps {
 const LUNCH_DURATION = 3600; // 1 hour in seconds
 
 export function TaskTracker({ 
+    taskInfo,
     taskName, 
     suggestedTime, 
     onFinishTask, 
     onSuspendTask,
     onRequestSuspension,
-    startTime, 
-    initialStatus,
     onStatusChange,
     finishButtonText = 'Finalizar Tarea',
     isBatchTask = false,
     batchTaskCount = 0,
 }: TaskTrackerProps) {
-  const [status, setStatus] = useState<TaskStatus>(initialStatus);
+  const [status, setStatus] = useState<TaskStatus>(taskInfo.status);
   const [time, setTime] = useState(0);
-  const [lunchTimeRemaining, setLunchTimeRemaining] = useState(LUNCH_DURATION);
-  const [lunchTaken, setLunchTaken] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const heartbeatRef = useRef<NodeJS.Timeout | null>(null);
   const [suspensionReason, setSuspensionReason] = useState('');
-  const [notes, setNotes] = useState('');
-  const [pauseStartTime, setPauseStartTime] = useState<number | null>(null);
-  const { user } = useTabSession();
+  const [notes, setNotes] = useState(taskInfo.notes || '');
+  const { user, tabId } = useTabSession();
+  const [isSyncPaused, setIsSyncPaused] = useState(false);
+
+  const calculateElapsedTime = useCallback(() => {
+      const { accumulatedTime = 0, lastStartTime, status } = taskInfo;
+      if (status !== 'En Proceso') {
+          return accumulatedTime;
+      }
+      const now = Date.now();
+      const activeDuration = lastStartTime ? Math.floor((now - lastStartTime) / 1000) : 0;
+      return accumulatedTime + activeDuration;
+  }, [taskInfo]);
+
+  const updateTask = (newStatus: TaskStatus, updates: Partial<CurrentTaskInfo> = {}) => {
+      const now = Date.now();
+      let newAccumulatedTime = calculateElapsedTime();
+      let newLastStartTime = taskInfo.lastStartTime;
+
+      if (newStatus === 'En Proceso') {
+          newLastStartTime = now;
+      } else {
+          newLastStartTime = null;
+      }
+      
+      const updatedTask: CurrentTaskInfo = {
+          ...taskInfo,
+          ...updates,
+          status: newStatus,
+          accumulatedTime: newAccumulatedTime,
+          lastStartTime: newLastStartTime,
+          lastHeartbeat: now,
+          activeTabId: tabId,
+      };
+      
+      setStatus(newStatus);
+      onStatusChange(updatedTask);
+  };
+  
+  const handleHeartbeat = useCallback(() => {
+    if (document.hidden || status !== 'En Proceso') return;
+
+    try {
+        const heartbeatStr = localStorage.getItem(HEARTBEAT_KEY);
+        if (heartbeatStr) {
+            const { tabId: activeTabId, timestamp } = JSON.parse(heartbeatStr);
+            if (activeTabId !== tabId && (Date.now() - timestamp) < 5000) {
+                setIsSyncPaused(true);
+                if (intervalRef.current) clearInterval(intervalRef.current);
+                if (heartbeatRef.current) clearInterval(heartbeatRef.current);
+                return;
+            }
+        }
+    
+        const newHeartbeat = { tabId, timestamp: Date.now() };
+        localStorage.setItem(HEARTBEAT_KEY, JSON.stringify(newHeartbeat));
+        setIsSyncPaused(false);
+    } catch (e) { console.error(e); }
+  }, [status, tabId]);
 
 
   useEffect(() => {
-    onStatusChange(status);
-
-    if (status === 'En Proceso') {
-      if(pauseStartTime) { // Resuming from a pause
-        const pauseDuration = Math.floor((Date.now() - pauseStartTime) / 1000);
-        logPause(pauseDuration);
-        setPauseStartTime(null);
-      }
-      intervalRef.current = setInterval(() => {
-        if (startTime && startTime > 0) {
-            setTime(Math.floor((Date.now() - startTime) / 1000));
-        } else {
-            setTime(0);
-        }
-      }, 1000);
-    } else if (status === 'En Almuerzo' || status === 'Pausada') {
-        if (!pauseStartTime) {
-          setPauseStartTime(Date.now());
-        }
-        if (intervalRef.current) clearInterval(intervalRef.current);
-        if (startTime && startTime > 0) {
-          setTime(Math.floor((Date.now() - startTime) / 1000));
-        }
+    setStatus(taskInfo.status);
+    
+    if (taskInfo.status === 'En Proceso') {
+      setIsSyncPaused(false);
+      intervalRef.current = setInterval(() => setTime(calculateElapsedTime()), 1000);
+      heartbeatRef.current = setInterval(handleHeartbeat, 2000);
     } else {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      if (startTime && startTime > 0) {
-        setTime(Math.floor((Date.now() - startTime) / 1000));
-      }
+      setTime(taskInfo.accumulatedTime || 0);
     }
+    
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
+      if (heartbeatRef.current) clearInterval(heartbeatRef.current);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, startTime]); 
-  
+  }, [taskInfo, calculateElapsedTime, handleHeartbeat]);
+
+
   const logPause = (duration: number) => {
     if (!user || duration <= 0) return;
     try {
@@ -126,26 +161,32 @@ export function TaskTracker({
   };
 
 
-  const handlePause = () => setStatus('Pausada');
-  const handleResume = () => {
-      setStatus('En Proceso');
+  const handlePause = () => {
+      const lastPauseDuration = taskInfo.lastStartTime ? Math.floor((Date.now() - taskInfo.lastStartTime) / 1000) : 0;
+      logPause(lastPauseDuration);
+      updateTask('Pausada');
   };
+  const handleResume = () => updateTask('En Proceso');
   const handleStartLunch = () => {
-      setStatus('En Almuerzo');
+      const lastPauseDuration = taskInfo.lastStartTime ? Math.floor((Date.now() - taskInfo.lastStartTime) / 1000) : 0;
+      logPause(lastPauseDuration);
+      updateTask('En Almuerzo');
   }
   const handleFinish = () => {
-      setStatus('Finalizada');
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      onFinishTask(time, notes);
+      const finalTime = calculateElapsedTime();
+      updateTask('Finalizada');
+      onFinishTask(finalTime, notes);
   }
 
   const handleSuspend = () => {
     if (suspensionReason) {
+        const finalTime = calculateElapsedTime();
         if(suspensionReason === 'reasignacion de tarea') {
-            setStatus('Esperando Autorización');
-            onRequestSuspension(suspensionReason, time);
+            updateTask('Esperando Autorización');
+            onRequestSuspension(suspensionReason, finalTime);
         } else {
-            onSuspendTask(suspensionReason, time);
+            updateTask('Suspendida');
+            onSuspendTask(suspensionReason, finalTime);
         }
     }
   }
@@ -168,6 +209,20 @@ export function TaskTracker({
           case 'Finalizada': return 'secondary';
           default: return 'outline';
       }
+  }
+
+  if (isSyncPaused) {
+    return (
+        <Card className="border-yellow-500 bg-yellow-50">
+            <CardHeader className="text-center">
+                 <AlertTriangle className="mx-auto h-12 w-12 text-yellow-600" />
+                <CardTitle className="text-yellow-800">Tarea abierta en otra pestaña</CardTitle>
+                <CardContent className="text-yellow-700 pt-4">
+                    Esta tarea se está gestionando en otra pestaña o ventana del navegador para evitar conflictos. Cierre la otra pestaña para continuar aquí.
+                </CardContent>
+            </CardHeader>
+        </Card>
+    );
   }
 
   const renderWaitingForAuth = () => {
@@ -221,7 +276,7 @@ export function TaskTracker({
         <div className="border bg-background rounded-lg p-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
                 <span className="text-sm font-medium">
-                  {status === 'En Almuerzo' || status === 'Pausada' ? 'Tiempo en Pausa:' : 'Tiempo Real de Ejecución:'}
+                  {status === 'En Almuerzo' || status === 'Pausada' ? 'Tiempo Acumulado:' : 'Tiempo Real de Ejecución:'}
                 </span>
                 <span className={`text-2xl font-mono font-semibold w-[100px] ${status === 'En Almuerzo' || status === 'Pausada' ? 'text-red-500' : 'text-primary'}`}>
                     {formatTime(time)}
@@ -233,28 +288,8 @@ export function TaskTracker({
                 )}
                 {status === 'En Proceso' && (
                   <>
-                    <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                            <Button variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                            <AlertDialogTitle>Justificación de la Pausa</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                Se registrará el tiempo de esta pausa. Por favor, ingrese un motivo si es necesario.
-                            </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <div className="grid gap-2">
-                               <Label htmlFor="pause-reason" className="sr-only">Motivo</Label>
-                               <Textarea id="pause-reason" placeholder="Opcional: Faltante de material, consulta técnica, etc." />
-                            </div>
-                            <AlertDialogFooter>
-                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                            <AlertDialogAction onClick={handlePause}>Confirmar Pausa</AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
-                    <Button onClick={handleStartLunch} variant="secondary"><Utensils className="mr-2"/>Almuerzo</Button>
+                     <Button onClick={handlePause} variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
+                     <Button onClick={handleStartLunch} variant="secondary"><Utensils className="mr-2"/>Almuerzo</Button>
                   </>
                 )}
                  {(status === 'Pausada' || status === 'En Almuerzo') && (
@@ -278,6 +313,10 @@ export function TaskTracker({
                                     {isBatchTask && batchTaskCount && batchTaskCount > 0 ? ` Se distribuirá el tiempo entre las ${batchTaskCount} OTs del lote.` : ''}
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
+                             <div className="py-2">
+                                <Label htmlFor="final-notes">Notas Finales (Opcional)</Label>
+                                <Textarea id="final-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Agregue notas sobre el proceso, materiales, etc." className="mt-2" />
+                            </div>
                             <AlertDialogFooter>
                                 <AlertDialogCancel>Cancelar</AlertDialogCancel>
                                 <AlertDialogAction onClick={handleFinish}>Sí, Finalizar</AlertDialogAction>
@@ -330,13 +369,9 @@ export function TaskTracker({
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </div>
-
-        <div className="grid grid-cols-1">
-            <div className="w-full">
-                <Label htmlFor="task-notes">Notas Adicionales</Label>
-                <Textarea id="task-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Agregue notas sobre el proceso, materiales, o cualquier observación relevante..." className="mt-2 min-h-[120px]" />
-            </div>
+             <Button variant="outline" disabled className="w-full">
+                <Save className="mr-2"/> Guardar Avance (Próximamente)
+            </Button>
         </div>
 
       </CardContent>

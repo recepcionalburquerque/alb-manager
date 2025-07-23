@@ -29,27 +29,34 @@ export interface OTDetails extends OT {
   task: string;
 }
 
-// Add new states for transferred tasks
 export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida';
 
 export interface CurrentTaskInfo {
   details: OTDetails;
   suggestedTime: number | null; // in hours
   userId: string;
-  startTime: number; // Timestamp of when the task started
   status: TaskStatus;
-  uniqueId?: string; // Add uniqueId to track authorization requests
-  requestTime?: number; // Add requestTime for authorization requests
-  // --- Fields for transferred tasks ---
+  
+  // New timestamp-based fields
+  startTime: number; // The very first time the task was started
+  lastStartTime: number | null; // Timestamp of the last resume action
+  accumulatedTime: number; // Total time in seconds accrued during 'En Proceso' states
+
+  uniqueId?: string; 
+  requestTime?: number; 
   completionStatus?: CompletedTaskStatus;
   transferId?: string;
   transferInfo?: {
     fromUserId?: string;
     toUserId?: string;
   }
-  elapsedTime?: number; // Time in seconds from previous user
-  originalSuggestedTime?: number | null; // Original suggested time before transfer
+  elapsedTime?: number; 
+  originalSuggestedTime?: number | null; 
   notes?: string;
+
+  // Sync fields
+  lastHeartbeat?: number;
+  activeTabId?: string;
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -100,19 +107,15 @@ export default function CurrentTaskPage() {
             }
 
             if (taskFromStorage) {
-                // This is the key logic for handling rejections
                 if(currentTaskInfo?.status === 'Esperando Autorización' && taskFromStorage.status !== 'Esperando Autorización') {
                     setRejectionCountdown(5);
                 } else {
                     setCurrentTaskInfo(taskFromStorage);
                 }
             } else {
-                // If there's no task in storage, check if the current state was 'waiting'
-                // This implies the request was approved or the task was otherwise removed.
                 if(currentTaskInfo?.status === 'Esperando Autorización') {
-                     // Task was likely approved and moved to suspended. Redirect or show a message.
                      toast({ title: "Solicitud Aprobada", description: "Su tarea ha sido suspendida por el coordinador." });
-                     setCurrentTaskInfo(null); // Clear the task
+                     setCurrentTaskInfo(null);
                 } else {
                     setCurrentTaskInfo(null);
                 }
@@ -132,12 +135,20 @@ export default function CurrentTaskPage() {
         } else if (rejectionCountdown === 0) {
             if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
             setRejectionCountdown(null);
-            // After countdown, reload the task state from storage, which should now be "En Proceso"
+
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             if(currentUser) {
                 const taskFromStorage = allTasksMap[currentUser.id];
-                setCurrentTaskInfo(taskFromStorage);
+                 if (taskFromStorage) {
+                    // Force a resume by setting lastStartTime
+                    taskFromStorage.lastStartTime = Date.now();
+                    taskFromStorage.status = 'En Proceso';
+                    allTasksMap[currentUser.id] = taskFromStorage;
+                    localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+                    setCurrentTaskInfo(taskFromStorage);
+                    window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+                }
             }
         }
 
@@ -163,14 +174,13 @@ export default function CurrentTaskPage() {
     }, [loadTask]);
 
 
-    const updateCurrentTaskStatus = (status: TaskStatus) => {
-        if (currentTaskInfo && currentUser) {
-          const updatedTaskInfo = { ...currentTaskInfo, status };
-          setCurrentTaskInfo(updatedTaskInfo);
+    const updateCurrentTaskStatus = (updatedTask: CurrentTaskInfo) => {
+        if (currentUser) {
+          setCurrentTaskInfo(updatedTask);
           try {
                 const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
                 const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-                allTasksMap[currentUser.id] = updatedTaskInfo;
+                allTasksMap[currentUser.id] = updatedTask;
                 localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
                 window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
             } catch (error) {
@@ -217,17 +227,17 @@ export default function CurrentTaskPage() {
         }
     };
 
-    const handleSuspendTask = (reason: string, elapsedTime: number) => {
+    const handleSuspendTask = (reason: string, finalTime: number) => {
         if (!currentTaskInfo || !currentUser) return;
 
         const suspendedTask = {
             ...currentTaskInfo,
             suspensionReason: reason,
-            elapsedTime: elapsedTime,
+            elapsedTime: finalTime,
             status: 'Suspendida' as TaskStatus,
             taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
             uniqueId: `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`,
-            suspensionTimestamp: Date.now(), // Add suspension timestamp
+            suspensionTimestamp: Date.now(),
         };
 
         try {
@@ -256,7 +266,7 @@ export default function CurrentTaskPage() {
         });
     };
 
-     const handleRequestSuspension = (reason: string, elapsedTime: number) => {
+     const handleRequestSuspension = (reason: string, finalTime: number) => {
         if (!currentTaskInfo || !currentUser) return;
 
         const uniqueId = `${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${Date.now()}`;
@@ -265,37 +275,22 @@ export default function CurrentTaskPage() {
         const authRequest: AuthorizationRequest = {
             ...currentTaskInfo,
             status: 'Esperando Autorización',
-            elapsedTime: elapsedTime,
+            elapsedTime: finalTime,
             taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
             uniqueId: uniqueId,
             requestTime: requestTime,
             suspensionReason: reason,
         };
         
-        const updatedTaskForUI: CurrentTaskInfo = {
-            ...currentTaskInfo,
-            status: 'Esperando Autorización',
-            uniqueId: uniqueId,
-            requestTime: requestTime,
-        };
-
         try {
-            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            allTasksMap[currentUser.id] = updatedTaskForUI;
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-            
             const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
             const auths = storedAuths ? JSON.parse(storedAuths) : [];
             localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...auths, authRequest]));
             
-            setCurrentTaskInfo(updatedTaskForUI); 
-
             toast({
                 title: "Solicitud Enviada",
                 description: "Se ha enviado la solicitud de suspensión al coordinador."
             });
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
             window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
 
         } catch (e) {
@@ -386,13 +381,12 @@ export default function CurrentTaskPage() {
             </Card>
             <TaskTracker
                 key={`${currentTaskInfo.details.id}-${currentTaskInfo.details.task}-${currentTaskInfo.startTime}`}
+                taskInfo={currentTaskInfo}
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onFinishTask={handleFinishTask}
                 onSuspendTask={handleSuspendTask}
                 onRequestSuspension={handleRequestSuspension}
-                startTime={currentTaskInfo.startTime}
-                initialStatus={currentTaskInfo.status}
                 onStatusChange={updateCurrentTaskStatus}
             />
         </div>

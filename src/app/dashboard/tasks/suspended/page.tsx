@@ -36,7 +36,7 @@ const getPriorityColor = (priority?: Priority) => {
 
 export default function SuspendedTasksPage() {
     const [suspendedTasks, setSuspendedTasks] = useState<SuspendedTask[]>([]);
-    const { user } = useTabSession();
+    const { user, tabId } = useTabSession();
     const router = useRouter();
     const { toast } = useToast();
 
@@ -72,17 +72,19 @@ export default function SuspendedTasksPage() {
                 return;
             }
 
-            // Remove from suspended list
             const allSuspendedTasks: SuspendedTask[] = JSON.parse(localStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
             const updatedSuspendedTasks = allSuspendedTasks.filter(t => t.uniqueId !== taskToResume.uniqueId);
             localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
             setSuspendedTasks(updatedSuspendedTasks.filter(t => t.userId === user.id));
 
-            // Add back to current tasks map, adjusting start time for continuity
-            const newTaskInfo = {
+            const now = Date.now();
+            const newTaskInfo: CurrentTaskInfo = {
                 ...taskToResume,
                 status: 'En Proceso',
-                startTime: Date.now() - (taskToResume.elapsedTime * 1000), 
+                lastStartTime: now,
+                accumulatedTime: taskToResume.elapsedTime, // Use elapsedTime as the new accumulatedTime
+                activeTabId: tabId,
+                lastHeartbeat: now,
             };
             
             delete (newTaskInfo as any).suspensionReason;

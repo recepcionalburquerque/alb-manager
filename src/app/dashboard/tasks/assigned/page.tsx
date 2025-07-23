@@ -29,7 +29,7 @@ const getPriorityColor = (priority?: Priority) => {
 
 export default function AssignedTasksPage() {
     const [assignedTasks, setAssignedTasks] = useState<AssignedTask[]>([]);
-    const { user } = useTabSession();
+    const { user, tabId } = useTabSession();
     const router = useRouter();
     const { toast } = useToast();
 
@@ -70,17 +70,21 @@ export default function AssignedTasksPage() {
                 return;
             }
 
-            // Remove from assigned list
             const allAssignedTasks: AssignedTask[] = JSON.parse(localStorage.getItem(ASSIGNED_TASKS_KEY) || '[]');
             const updatedAssignedTasks = allAssignedTasks.filter(t => t.details.id !== taskToStart.details.id || t.details.task !== taskToStart.details.task);
             localStorage.setItem(ASSIGNED_TASKS_KEY, JSON.stringify(updatedAssignedTasks));
             setAssignedTasks(updatedAssignedTasks.filter(t => t.userId === user.id));
 
-            // Add to current tasks map
+            const now = Date.now();
             const newTaskInfo: CurrentTaskInfo = {
                 ...taskToStart,
                 status: 'En Proceso',
-                startTime: Date.now(), // Start time is always fresh for the new user
+                startTime: now,
+                lastStartTime: now,
+                // If it's a received task, keep accumulated time, otherwise start from 0
+                accumulatedTime: taskToStart.completionStatus === 'Recibida' ? taskToStart.elapsedTime || 0 : 0,
+                activeTabId: tabId,
+                lastHeartbeat: now,
             };
             
             currentTasksMap[user.id] = newTaskInfo;
@@ -91,7 +95,6 @@ export default function AssignedTasksPage() {
                 description: `Has iniciado la tarea ${(taskToStart as any).taskName || taskToStart.details.id}.`,
             });
             
-            // Dispatch storage event to notify other components/tabs
             window.dispatchEvent(new StorageEvent('storage', { key: ASSIGNED_TASKS_KEY }));
             window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
 
@@ -147,7 +150,9 @@ export default function AssignedTasksPage() {
                                             <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
                                         </TableCell>
                                         <TableCell>
-                                            <Badge variant="outline">{task.status}</Badge>
+                                            <Badge variant={task.completionStatus === 'Recibida' ? 'default' : 'outline'} className={task.completionStatus === 'Recibida' ? 'bg-blue-600' : ''}>
+                                                {task.completionStatus === 'Recibida' ? 'Recibida' : task.status}
+                                            </Badge>
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <Button onClick={() => handleStartTask(task)}>Iniciar Tarea</Button>

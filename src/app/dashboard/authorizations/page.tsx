@@ -84,21 +84,20 @@ export default function AuthorizationsPage() {
         }
 
         try {
-            // 1. Remove from pending authorizations
             const allRequests: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
             const updatedRequests = allRequests.filter(req => req.uniqueId !== requestToApprove.uniqueId);
             localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify(updatedRequests));
 
-            // 2. Add to suspended tasks
             const suspendedTask = {
                 ...requestToApprove,
                 status: 'Suspendida',
-                suspensionReason: requestToApprove.suspensionReason || 'reasignacion de tarea'
+                suspensionReason: requestToApprove.suspensionReason || 'reasignacion de tarea',
+                accumulatedTime: requestToApprove.elapsedTime, // The final time is the accumulated time now
+                lastStartTime: null,
             };
             const allSuspended: AuthorizationRequest[] = JSON.parse(localStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
             localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...allSuspended]));
 
-            // 3. Remove from operator's current tasks
             const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
             delete allCurrentTasks[requestToApprove.userId];
             if (Object.keys(allCurrentTasks).length > 0) {
@@ -107,12 +106,10 @@ export default function AuthorizationsPage() {
                 localStorage.removeItem(CURRENT_TASKS_KEY);
             }
             
-            // 4. Add to history
             const record: AuthorizationRecord = { ...requestToApprove, status: 'Aprobada', processedBy: coordinator.id, processedAt: Date.now() };
             const allApproved: AuthorizationRecord[] = JSON.parse(localStorage.getItem(APPROVED_AUTHORIZATIONS_KEY) || '[]');
             localStorage.setItem(APPROVED_AUTHORIZATIONS_KEY, JSON.stringify([...allApproved, record]));
 
-            // 5. Update local state and notify
             loadData();
             toast({
                 title: "Solicitud Aprobada",
@@ -135,27 +132,23 @@ export default function AuthorizationsPage() {
             return;
         }
        try {
-            // 1. Remove from pending authorizations
             const allRequests: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
             const updatedRequests = allRequests.filter(req => req.uniqueId !== requestToReject.uniqueId);
             localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify(updatedRequests));
 
-            // 2. Set operator's task back to "En Proceso"
             const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
             if (allCurrentTasks[requestToReject.userId]) {
+                // To reject, we simply set the status back to 'En Proceso' and set a new lastStartTime.
+                // The accumulatedTime is already correct from before the request.
                 allCurrentTasks[requestToReject.userId].status = 'En Proceso';
-                // To resume correctly, we recalculate the start time based on the elapsed time.
-                // This prevents the timer from jumping ahead by the paused duration.
-                allCurrentTasks[requestToReject.userId].startTime = Date.now() - (requestToReject.elapsedTime * 1000);
+                allCurrentTasks[requestToReject.userId].lastStartTime = Date.now();
                 localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
             }
             
-            // 3. Add to history
             const record: AuthorizationRecord = { ...requestToReject, status: 'Rechazada', processedBy: coordinator.id, processedAt: Date.now() };
             const allRejected: AuthorizationRecord[] = JSON.parse(localStorage.getItem(REJECTED_AUTHORIZATIONS_KEY) || '[]');
             localStorage.setItem(REJECTED_AUTHORIZATIONS_KEY, JSON.stringify([...allRejected, record]));
             
-            // 4. Update local state and notify
             loadData();
             toast({
                 title: "Solicitud Rechazada",

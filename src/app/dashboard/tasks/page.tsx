@@ -49,7 +49,7 @@ export default function TasksPage() {
 
   const { toast } = useToast();
   const router = useRouter();
-  const { user: currentUser } = useTabSession();
+  const { user: currentUser, tabId } = useTabSession();
 
 
   const loadData = () => {
@@ -164,12 +164,17 @@ export default function TasksPage() {
         task: formData.task
       };
       
+      const now = Date.now();
       const newTaskInfo: CurrentTaskInfo = { 
         details: details,
         suggestedTime: formData.suggestedTime || null,
         userId: currentUser.id,
-        startTime: Date.now(),
-        status: 'En Proceso'
+        status: 'En Proceso',
+        startTime: now,
+        lastStartTime: now,
+        accumulatedTime: 0,
+        activeTabId: tabId,
+        lastHeartbeat: now,
       };
       
       try {
@@ -196,7 +201,8 @@ export default function TasksPage() {
       toast({ title: "Acción no permitida", variant: 'destructive' });
       return;
     }
-
+    
+    const now = Date.now();
     const varnishSessionTask: CurrentTaskInfo = {
       details: {
         id: `BARNIZADO-${currentUser.id.slice(-4)}-${Date.now()}`,
@@ -209,8 +215,12 @@ export default function TasksPage() {
       },
       suggestedTime: null,
       userId: currentUser.id,
-      startTime: Date.now(),
-      status: 'En Proceso'
+      status: 'En Proceso',
+      startTime: now,
+      lastStartTime: now,
+      accumulatedTime: 0,
+      activeTabId: tabId,
+      lastHeartbeat: now,
     };
 
     try {
