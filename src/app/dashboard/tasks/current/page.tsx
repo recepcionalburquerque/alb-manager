@@ -89,6 +89,13 @@ export default function CurrentTaskPage() {
     const router = useRouter();
     const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
     const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const prevStatusRef = useRef<TaskStatus | undefined>();
+
+    useEffect(() => {
+        if (currentTaskInfo) {
+            prevStatusRef.current = currentTaskInfo.status;
+        }
+    }, [currentTaskInfo]);
 
 
     const loadTask = useCallback(() => {
@@ -107,13 +114,13 @@ export default function CurrentTaskPage() {
             }
 
             if (taskFromStorage) {
-                if(currentTaskInfo?.status === 'Esperando Autorización' && taskFromStorage.status !== 'Esperando Autorización') {
+                if(prevStatusRef.current === 'Esperando Autorización' && taskFromStorage.status !== 'Esperando Autorización') {
                     setRejectionCountdown(5);
                 } else {
                     setCurrentTaskInfo(taskFromStorage);
                 }
             } else {
-                if(currentTaskInfo?.status === 'Esperando Autorización') {
+                if(prevStatusRef.current === 'Esperando Autorización') {
                      toast({ title: "Solicitud Aprobada", description: "Su tarea ha sido suspendida por el coordinador." });
                      setCurrentTaskInfo(null);
                 } else {
