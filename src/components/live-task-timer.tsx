@@ -1,36 +1,53 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import type { TaskStatus } from "@/components/task-tracker";
 
 interface LiveTaskTimerProps {
-    startTime: number;
-    status: TaskStatus;
+    task: {
+      accumulatedTime: number;
+      lastStartTime: number | null;
+      status: TaskStatus;
+    };
 }
 
 const formatTime = (seconds: number) => {
+    if (seconds < 0) return '00:00:00';
     const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
     const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
-    const s = (seconds % 60).toString().padStart(2, '0');
+    const s = Math.floor(seconds % 60).toString().padStart(2, '0');
     return `${h}:${m}:${s}`;
 };
 
-export function LiveTaskTimer({ startTime, status }: LiveTaskTimerProps) {
-    const [elapsedTime, setElapsedTime] = useState(Math.floor((Date.now() - startTime) / 1000));
+export function LiveTaskTimer({ task }: LiveTaskTimerProps) {
+    const [time, setTime] = useState(0);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
+    const calculateElapsedTime = useCallback(() => {
+        const { accumulatedTime, lastStartTime, status } = task;
+        if (status !== 'En Proceso' || !lastStartTime) {
+            return accumulatedTime;
+        }
+        const now = Date.now();
+        const activeDuration = Math.floor((now - lastStartTime) / 1000);
+        return accumulatedTime + activeDuration;
+    }, [task]);
+
     useEffect(() => {
-        if (status === 'En Proceso') {
+        if (task.status === 'En Proceso') {
+            // Set initial time immediately
+            setTime(calculateElapsedTime());
+
+            // Then update every second
             intervalRef.current = setInterval(() => {
-                setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
+                setTime(calculateElapsedTime());
             }, 1000);
         } else {
             if (intervalRef.current) {
                 clearInterval(intervalRef.current);
             }
-            // Ensure the time is updated one last time when paused
-            setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
+            setTime(task.accumulatedTime || 0);
         }
 
         return () => {
@@ -38,11 +55,12 @@ export function LiveTaskTimer({ startTime, status }: LiveTaskTimerProps) {
                 clearInterval(intervalRef.current);
             }
         };
-    }, [status, startTime]);
+    }, [task.status, task.accumulatedTime, task.lastStartTime, calculateElapsedTime]);
+
 
     return (
         <span className="font-mono text-sm">
-            {formatTime(elapsedTime)}
+            {formatTime(time)}
         </span>
     );
 }

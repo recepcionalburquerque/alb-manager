@@ -85,7 +85,7 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={cn(getStatusColor(task.status), "whitespace-nowrap")}>{task.status}</Badge>
                         <div className="text-right">
-                           <LiveTaskTimer startTime={task.startTime} status={task.status}/>
+                           <LiveTaskTimer task={{ status: task.status, accumulatedTime: task.accumulatedTime, lastStartTime: task.lastStartTime }}/>
                            {!task.isVarnishSession && (
                              <div className="text-xs text-muted-foreground font-mono">
                                  Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
