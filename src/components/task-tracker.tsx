@@ -18,6 +18,7 @@ import { useTabSession } from "@/hooks/use-tab-session";
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
 
 const DAILY_PAUSES_KEY = 'daily_pauses_data';
+const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
 const HEARTBEAT_KEY = 'task_tracker_heartbeat';
 
@@ -26,6 +27,7 @@ interface DailyPause {
     date: string; // YYYY-MM-DD
     duration: number; // in seconds
     timestamp: number;
+    type: 'pause' | 'lunch';
 }
 
 interface TaskTrackerProps {
@@ -41,7 +43,7 @@ interface TaskTrackerProps {
   batchTaskCount?: number;
 }
 
-const LUNCH_DURATION = 3600; // 1 hour in seconds
+const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
 
 export function TaskTracker({ 
     taskInfo,
@@ -63,6 +65,23 @@ export function TaskTracker({
   const [notes, setNotes] = useState(taskInfo.notes || '');
   const { user, tabId } = useTabSession();
   const [isSyncPaused, setIsSyncPaused] = useState(false);
+  const [lunchCountdown, setLunchCountdown] = useState<number | null>(null);
+  const [hasTakenLunch, setHasTakenLunch] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    try {
+        const today = new Date().toISOString().split('T')[0];
+        const key = `${DAILY_LUNCH_KEY}_${today}`;
+        const lunchData = localStorage.getItem(key);
+        if(lunchData) {
+            const users: string[] = JSON.parse(lunchData);
+            setHasTakenLunch(users.includes(user.id));
+        } else {
+            setHasTakenLunch(false);
+        }
+    } catch(e) { console.error(e) }
+  }, [user]);
 
   const calculateElapsedTime = useCallback(() => {
       const { accumulatedTime = 0, lastStartTime, status } = taskInfo;
@@ -138,8 +157,31 @@ export function TaskTracker({
     };
   }, [taskInfo, calculateElapsedTime, handleHeartbeat]);
 
+  useEffect(() => {
+    if (status === 'En Almuerzo') {
+        let remainingTime = LUNCH_DURATION_SECONDS;
+        if (taskInfo.lastStartTime) { // If resuming a lunch break (unlikely but possible)
+            const elapsed = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
+            remainingTime -= elapsed;
+        }
+        setLunchCountdown(remainingTime > 0 ? remainingTime : 0);
+        
+        const lunchInterval = setInterval(() => {
+            setLunchCountdown(prev => {
+                if (prev !== null && prev > 0) {
+                    return prev - 1;
+                }
+                clearInterval(lunchInterval);
+                handleResume();
+                return 0;
+            });
+        }, 1000);
+        return () => clearInterval(lunchInterval);
+    }
+  }, [status, taskInfo.lastStartTime]);
 
-  const logPause = (duration: number) => {
+
+  const logPause = (duration: number, type: 'pause' | 'lunch') => {
     if (!user || duration <= 0) return;
     try {
         const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
@@ -151,7 +193,8 @@ export function TaskTracker({
             userId: user.id,
             date: today,
             duration,
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            type
         });
         
         localStorage.setItem(key, JSON.stringify(dailyPauses));
@@ -163,13 +206,28 @@ export function TaskTracker({
 
   const handlePause = () => {
       const lastPauseDuration = taskInfo.lastStartTime ? Math.floor((Date.now() - taskInfo.lastStartTime) / 1000) : 0;
-      logPause(lastPauseDuration);
+      logPause(lastPauseDuration, 'pause');
       updateTask('Pausada');
   };
   const handleResume = () => updateTask('En Proceso');
   const handleStartLunch = () => {
+    if (!user) return;
       const lastPauseDuration = taskInfo.lastStartTime ? Math.floor((Date.now() - taskInfo.lastStartTime) / 1000) : 0;
-      logPause(lastPauseDuration);
+      logPause(lastPauseDuration, 'pause'); // Log time since last resume as regular pause
+      logPause(LUNCH_DURATION_SECONDS, 'lunch'); // Log the full lunch duration immediately
+      
+      try {
+        const today = new Date().toISOString().split('T')[0];
+        const key = `${DAILY_LUNCH_KEY}_${today}`;
+        const lunchData = localStorage.getItem(key);
+        const users: string[] = lunchData ? JSON.parse(lunchData) : [];
+        if (!users.includes(user.id)) {
+            users.push(user.id);
+            localStorage.setItem(key, JSON.stringify(users));
+            setHasTakenLunch(true);
+        }
+      } catch(e) { console.error(e); }
+
       updateTask('En Almuerzo');
   }
   const handleFinish = () => {
@@ -276,10 +334,10 @@ export function TaskTracker({
         <div className="border bg-background rounded-lg p-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
                 <span className="text-sm font-medium">
-                  {status === 'En Almuerzo' || status === 'Pausada' ? 'Tiempo Acumulado:' : 'Tiempo Real de Ejecución:'}
+                  {status === 'Pausada' ? 'Tiempo Acumulado:' : status === 'En Almuerzo' ? 'Tiempo de Almuerzo:' : 'Tiempo Real de Ejecución:'}
                 </span>
                 <span className={`text-2xl font-mono font-semibold w-[100px] ${status === 'En Almuerzo' || status === 'Pausada' ? 'text-red-500' : 'text-primary'}`}>
-                    {formatTime(time)}
+                    {status === 'En Almuerzo' ? formatTime(lunchCountdown ?? 0) : formatTime(time)}
                 </span>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -289,13 +347,13 @@ export function TaskTracker({
                 {status === 'En Proceso' && (
                   <>
                      <Button onClick={handlePause} variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
-                     <Button onClick={handleStartLunch} variant="secondary"><Utensils className="mr-2"/>Almuerzo</Button>
+                     <Button onClick={handleStartLunch} variant="secondary" disabled={hasTakenLunch}><Utensils className="mr-2"/>Almuerzo</Button>
                   </>
                 )}
-                 {(status === 'Pausada' || status === 'En Almuerzo') && (
+                 {status === 'Pausada' && (
                     <Button onClick={handleResume}><Play className="mr-2"/> Reanudar Tarea</Button>
                 )}
-                {(status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo') && (
+                 {(status === 'En Proceso' || status === 'Pausada') && (
                      <AlertDialog>
                         <AlertDialogTrigger asChild>
                            <Button 
@@ -330,7 +388,7 @@ export function TaskTracker({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
              <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
                 <AlertDialogTrigger asChild>
-                    <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500">
+                    <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500" disabled={status === 'En Almuerzo'}>
                         <AlertTriangle className="mr-2"/> Suspender Tarea
                     </Button>
                 </AlertDialogTrigger>
@@ -378,3 +436,5 @@ export function TaskTracker({
     </Card>
   );
 }
+
+      

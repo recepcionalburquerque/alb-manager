@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -36,6 +36,7 @@ interface DailyPause {
     date: string; // YYYY-MM-DD
     duration: number; // in seconds
     timestamp: number;
+    type: 'pause' | 'lunch';
 }
 
 const getPerformanceColor = (performance: string) => {
@@ -223,7 +224,7 @@ export default function UserProfilePage() {
     };
 
     const performanceMetrics = useMemo(() => {
-        const dailyMetrics: Record<string, { operativeTime: number, extraTime: number, deadTime: number, pausedTime: number }> = {};
+        const dailyMetrics: Record<string, { operativeTime: number, extraTime: number, deadTime: number, pausedTime: number, lunchTime: number }> = {};
         const range = timeFilterRange ? eachDayOfInterval(timeFilterRange) : [];
 
         if(timeFilter === 'all' && filteredUserTasks.length > 0) {
@@ -255,17 +256,20 @@ export default function UserProfilePage() {
             const jornadaRealSeconds = (lastActivity - firstActivity) / 1000;
             
             let dailyPausesSeconds = 0;
+            let dailyLunchSeconds = 0;
             try {
                 const pausesRaw = localStorage.getItem(`${DAILY_PAUSES_KEY}_${isoDateKey}`);
                 if (pausesRaw) {
                     const pauses: DailyPause[] = JSON.parse(pausesRaw);
-                    dailyPausesSeconds = pauses.filter(p => p.userId === userId).reduce((acc, p) => acc + p.duration, 0);
+                    const userPauses = pauses.filter(p => p.userId === userId);
+                    dailyPausesSeconds = userPauses.filter(p => p.type === 'pause').reduce((acc, p) => acc + p.duration, 0);
+                    dailyLunchSeconds = userPauses.filter(p => p.type === 'lunch').reduce((acc, p) => acc + p.duration, 0);
                 }
             } catch (e) { console.error(e) }
 
             const operativeTimeSeconds = tasksForDay.reduce((acc, task) => acc + task.actualTime, 0);
             
-            const tiempoEsperadoSeconds = Math.max(0, jornadaRealSeconds - dailyPausesSeconds);
+            const tiempoEsperadoSeconds = Math.max(0, jornadaRealSeconds - dailyPausesSeconds - dailyLunchSeconds);
             const deadTimeSeconds = Math.max(0, tiempoEsperadoSeconds - operativeTimeSeconds);
 
             const extraTimeSeconds = Math.max(0, (operativeTimeSeconds / 3600) - WORKDAY_HOURS) * 3600;
@@ -275,7 +279,8 @@ export default function UserProfilePage() {
                 operativeTime: normalOperativeTime,
                 extraTime: extraTimeSeconds,
                 deadTime: deadTimeSeconds,
-                pausedTime: dailyPausesSeconds
+                pausedTime: dailyPausesSeconds,
+                lunchTime: dailyLunchSeconds,
             };
         }
 
@@ -284,8 +289,9 @@ export default function UserProfilePage() {
             acc.extraTime += day.extraTime;
             acc.deadTime += day.deadTime;
             acc.pausedTime += day.pausedTime;
+            acc.lunchTime += day.lunchTime;
             return acc;
-        }, { operativeTime: 0, extraTime: 0, deadTime: 0, pausedTime: 0 });
+        }, { operativeTime: 0, extraTime: 0, deadTime: 0, pausedTime: 0, lunchTime: 0 });
 
         const performanceRatios = filteredUserTasks
             .map(t => (t.suggestedTime ? (t.actualTime / 3600) / t.suggestedTime : null))
@@ -299,6 +305,7 @@ export default function UserProfilePage() {
             operativeTimeHours: totals.operativeTime / 3600,
             extraTimeHours: totals.extraTime / 3600,
             pausedTimeHours: totals.pausedTime / 3600,
+            lunchTimeHours: totals.lunchTime / 3600,
             deadTimeHours: totals.deadTime / 3600,
             totalTasks: filteredUserTasks.length,
             avgPerformance,
@@ -384,41 +391,46 @@ export default function UserProfilePage() {
                         </CardHeader>
                         {user.role === 'Operario' && (
                             <CardContent>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 text-center">
-                                    <div className="p-4 bg-muted/50 rounded-lg">
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-center">
+                                    <div className="p-4 bg-muted/50 rounded-lg col-span-2 md:col-span-3 lg:col-span-6">
+                                         <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
+                                        <p className="text-2xl font-bold flex items-center justify-center gap-2">
+                                            <Badge className={getPerformanceColor(performanceMetrics.avgPerformance)}>{performanceMetrics.avgPerformance}</Badge>
+                                        </p>
+                                        <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
+                                    </div>
+                                     <div className="p-4 bg-muted/50 rounded-lg col-span-1 lg:col-span-2">
                                         <CheckCircle className="h-6 w-6 mx-auto text-primary mb-2" />
                                         <p className="text-2xl font-bold">{performanceMetrics.totalTasks}</p>
                                         <p className="text-sm text-muted-foreground">Tareas Completadas</p>
                                     </div>
-                                    <div className="p-4 bg-muted/50 rounded-lg">
+                                    <div className="p-4 bg-muted/50 rounded-lg col-span-1 lg:col-span-2">
                                         <Timer className="h-6 w-6 mx-auto text-green-600 mb-2" />
                                         <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.operativeTimeHours)}</p>
                                         <p className="text-sm text-muted-foreground">T. Operativo</p>
                                     </div>
                                      {isAdminViewing && (
-                                        <div className="p-4 bg-muted/50 rounded-lg">
+                                        <div className="p-4 bg-muted/50 rounded-lg col-span-1 lg:col-span-2">
                                             <PlusCircle className="h-6 w-6 mx-auto text-blue-600 mb-2" />
                                             <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.extraTimeHours)}</p>
                                             <p className="text-sm text-muted-foreground">T. Extra</p>
                                         </div>
                                     )}
-                                    <div className="p-4 bg-muted/50 rounded-lg">
+                                    <div className="p-4 bg-muted/50 rounded-lg col-span-1 lg:col-span-2">
+                                        <Utensils className="h-6 w-6 mx-auto text-orange-600 mb-2" />
+                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.lunchTimeHours)}</p>
+                                        <p className="text-sm text-muted-foreground">T. de Almuerzo</p>
+                                    </div>
+                                    <div className="p-4 bg-muted/50 rounded-lg col-span-1 lg:col-span-2">
                                         <Coffee className="h-6 w-6 mx-auto text-yellow-600 mb-2" />
                                         <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.pausedTimeHours)}</p>
                                         <p className="text-sm text-muted-foreground">T. en Pausa</p>
                                     </div>
-                                     <div className="p-4 bg-muted/50 rounded-lg">
+                                     <div className="p-4 bg-muted/50 rounded-lg col-span-1 lg:col-span-2">
                                         <Skull className="h-6 w-6 mx-auto mb-2 text-red-600" />
                                         <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.deadTimeHours)}</p>
                                         <p className="text-sm text-muted-foreground">T. Muerto</p>
                                     </div>
-                                </div>
-                                <div className="mt-4 p-4 bg-muted/50 rounded-lg text-center">
-                                     <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
-                                    <p className="text-2xl font-bold flex items-center justify-center gap-2">
-                                        <Badge className={getPerformanceColor(performanceMetrics.avgPerformance)}>{performanceMetrics.avgPerformance}</Badge>
-                                    </p>
-                                    <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
                                 </div>
                             </CardContent>
                         )}
@@ -550,3 +562,5 @@ export default function UserProfilePage() {
         </div>
     );
 }
+
+      
