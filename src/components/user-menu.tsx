@@ -16,12 +16,15 @@ import Link from "next/link";
 import { SidebarTrigger } from "./ui/sidebar";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { useEffect, useState } from "react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
+
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 export function UserMenu() {
-    const { user, logout } = useTabSession();
+    const { user, logout, checkForActiveTask } = useTabSession();
     const [avatar, setAvatar] = useState<string | null>(null);
+    const [isLogoutAlertOpen, setIsLogoutAlertOpen] = useState(false);
 
     useEffect(() => {
         const loadAvatar = () => {
@@ -50,16 +53,26 @@ export function UserMenu() {
         return () => window.removeEventListener('storage', handleStorageChange);
 
     }, [user]);
+    
+    const handleLogoutClick = () => {
+        if (checkForActiveTask()) {
+            setIsLogoutAlertOpen(true);
+        } else {
+            logout();
+        }
+    };
 
-    const handleLogout = () => {
+    const confirmLogout = () => {
+        setIsLogoutAlertOpen(false);
         logout();
-    }
+    };
     
     const fallback = user ? user.name.substring(0, 2).toUpperCase() : 'U';
     const profileLink = user ? `/dashboard/admin/users/${user.id}` : '#';
 
 
   return (
+    <>
     <div className="flex items-center gap-2">
        <div className="md:hidden">
          <SidebarTrigger />
@@ -90,12 +103,31 @@ export function UserMenu() {
              </Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={handleLogout}>
+          <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleLogoutClick(); }}>
               <LogOut className="mr-2 h-4 w-4" />
               <span>Cerrar Sesión</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+     <AlertDialog open={isLogoutAlertOpen} onOpenChange={setIsLogoutAlertOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>¡Atención! Tienes una tarea en curso.</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Cerrar la sesión NO detendrá el cronómetro. El tiempo seguirá contando para la tarea actual y no podrás pausarla o suspenderla hasta que vuelvas a iniciar sesión.
+                        <br /><br />
+                        ¿Estás seguro de que quieres continuar?
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={confirmLogout} className="bg-destructive hover:bg-destructive/90">
+                        Sí, cerrar sesión
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    </>
   );
 }

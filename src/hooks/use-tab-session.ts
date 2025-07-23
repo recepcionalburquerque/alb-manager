@@ -1,3 +1,4 @@
+
 // src/hooks/use-tab-session.ts
 'use client';
 
@@ -96,45 +97,21 @@ export function useTabSession() {
     }
     return null;
   };
-
-  const logout = useCallback(() => {
-    if (!tabId || !user) return;
-
-    // --- START: LOGIC TO SUSPEND ACTIVE TASK ---
+  
+   const checkForActiveTask = useCallback((): boolean => {
+    if (!user) return false;
     try {
         const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-        const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-        const activeTask: CurrentTaskInfo | undefined = allTasksMap[user.id];
-
-        if (activeTask) {
-            const elapsedTime = Math.floor((Date.now() - activeTask.startTime) / 1000);
-            const suspendedTask = {
-                ...activeTask,
-                suspensionReason: 'Cierre de sesión',
-                elapsedTime: elapsedTime,
-                status: 'Suspendida' as const,
-                taskName: availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
-                uniqueId: `${activeTask.details.id}-${activeTask.details.task}-${Date.now()}`
-            };
-
-            const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
-            const suspendedTasks = storedSuspended ? JSON.parse(storedSuspended) : [];
-            localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
-
-            delete allTasksMap[user.id];
-            
-            if (Object.keys(allTasksMap).length > 0) {
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-            } else {
-                localStorage.removeItem(CURRENT_TASKS_KEY);
-            }
-             window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-             window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
-        }
-    } catch (e) {
-        console.error("Error trying to suspend task on logout:", e);
+        if (!allTasksStr) return false;
+        const allTasksMap = JSON.parse(allTasksStr);
+        return !!allTasksMap[user.id];
+    } catch {
+        return false;
     }
-    // --- END: LOGIC TO SUSPEND ACTIVE TASK ---
+  }, [user]);
+
+  const logout = useCallback(() => {
+    if (!tabId) return;
 
     const sessions = getSessions();
     delete sessions[tabId];
@@ -142,7 +119,7 @@ export function useTabSession() {
     // Manually update state for the current tab
     setUser(null);
     router.push('/');
-  }, [tabId, user, router]);
+  }, [tabId, router]);
 
-  return { user, login, logout, loadUser, tabId };
+  return { user, login, logout, loadUser, tabId, checkForActiveTask };
 }
