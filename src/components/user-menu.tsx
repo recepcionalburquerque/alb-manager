@@ -16,7 +16,7 @@ import Link from "next/link";
 import { SidebarTrigger } from "./ui/sidebar";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { useEffect, useState } from "react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
