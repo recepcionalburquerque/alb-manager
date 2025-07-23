@@ -1,0 +1,199 @@
+
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Bug, AlertTriangle } from "lucide-react";
+import { userDatabase } from '@/lib/mock-data';
+import { useToast } from '@/hooks/use-toast';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
+
+
+interface User {
+  id: string;
+  name: string;
+  role: 'Administrador' | 'Operario' | 'Coordinador';
+}
+
+const CURRENT_TASKS_KEY = 'current_tasks_map';
+const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
+const AVATAR_STORAGE_KEY = 'user_avatars_data';
+const CONFIRMATION_TEXT = 'CONFIRMAR';
+
+const operators = userDatabase.users.filter(u => u.role === 'Operario');
+
+export default function DebugToolsPage() {
+    const { toast } = useToast();
+    const [selectedUser, setSelectedUser] = useState<User | null>(null);
+    const [isAlertOpen, setIsAlertOpen] = useState(false);
+    const [confirmationInput, setConfirmationInput] = useState('');
+    const [avatars, setAvatars] = useState<Record<string, string>>({});
+    const [liveTasks, setLiveTasks] = useState<Record<string, any>>({});
+
+    const loadData = () => {
+        try {
+            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+            if (storedAvatars) setAvatars(JSON.parse(storedAvatars));
+
+            const storedLiveTasks = localStorage.getItem(CURRENT_TASKS_KEY);
+            if(storedLiveTasks) setLiveTasks(JSON.parse(storedLiveTasks));
+            else setLiveTasks({});
+
+        } catch (e) { console.error(e); }
+    };
+    
+    useEffect(() => {
+        loadData();
+        window.addEventListener('storage', loadData);
+        return () => window.removeEventListener('storage', loadData);
+    }, []);
+
+    const handleOpenAlert = (user: User) => {
+        setSelectedUser(user);
+        setIsAlertOpen(true);
+        setConfirmationInput('');
+    };
+    
+    const handleForceClearState = () => {
+        if (!selectedUser) return;
+        
+        try {
+            const allCurrentTasks: Record<string, any> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
+            
+            let taskWasCleared = false;
+            if (allCurrentTasks[selectedUser.id]) {
+                delete allCurrentTasks[selectedUser.id];
+                taskWasCleared = true;
+            }
+            
+            if (Object.keys(allCurrentTasks).length > 0) {
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
+            } else {
+                localStorage.removeItem(CURRENT_TASKS_KEY);
+            }
+            
+            // Also clear any lingering varnish session data
+            localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${selectedUser.id}`);
+            
+            // Notify UI to update everywhere
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
+
+            if(taskWasCleared) {
+                toast({ title: "Estado Limpiado", description: `Se ha forzado la limpieza de la tarea activa de ${selectedUser.name}.` });
+            } else {
+                 toast({ title: "Sin Tareas Activas", description: `${selectedUser.name} no tenía una tarea activa para limpiar.`, variant: "default" });
+            }
+
+        } catch (error) {
+            console.error("Error forcing task clear:", error);
+            toast({ title: "Error", description: "No se pudo limpiar la tarea.", variant: "destructive"});
+        }
+        
+        setIsAlertOpen(false);
+        setSelectedUser(null);
+    };
+
+    return (
+        <div className="space-y-8">
+            <div>
+                <h1 className="text-3xl font-headline font-bold flex items-center gap-2">
+                    <Bug className="h-8 w-8"/> Herramientas de Soporte
+                </h1>
+                <p className="text-muted-foreground">
+                    Utilice estas herramientas para resolver problemas o estados inconsistentes en la aplicación.
+                </p>
+            </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Limpieza de Tareas Atascadas</CardTitle>
+                    <CardDescription>
+                        Si un operario se queda "atascado" con una tarea que no puede finalizar, puede forzar la limpieza de su estado aquí. Esta acción lo liberará para comenzar una nueva tarea.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Operario</TableHead>
+                                <TableHead>Estado Actual</TableHead>
+                                <TableHead className="text-right">Acción</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {operators.map((user) => {
+                                const isActive = !!liveTasks[user.id];
+                                return (
+                                    <TableRow key={user.id}>
+                                        <TableCell>
+                                            <div className='flex items-center gap-3'>
+                                                <Avatar>
+                                                     <AvatarImage src={avatars[user.id] || `https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
+                                                     <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+                                                </Avatar>
+                                                <span className="font-medium">{user.name}</span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <span className={cn("text-sm font-semibold", isActive ? 'text-destructive' : 'text-green-600')}>
+                                                {isActive ? 'Tarea Activa (Posiblemente Atascado)' : 'Libre'}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <Button 
+                                                variant="destructive" 
+                                                onClick={() => handleOpenAlert(user)}
+                                                disabled={!isActive}
+                                            >
+                                                Forzar Limpieza de Estado
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
+            <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                            <AlertTriangle className="text-destructive"/> ¿Está absolutamente seguro?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción es irreversible. Se eliminará la tarea en curso de <strong>{selectedUser?.name}</strong>, y cualquier tiempo no guardado se perderá. Esta acción solo debe usarse si el operario está realmente bloqueado y no puede finalizar su tarea de forma normal.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="py-2">
+                        <Label htmlFor="confirmation-input" className="font-semibold">
+                            Para confirmar, escriba <strong className="text-destructive">{CONFIRMATION_TEXT}</strong> a continuación:
+                        </Label>
+                        <Input 
+                            id="confirmation-input"
+                            value={confirmationInput}
+                            onChange={(e) => setConfirmationInput(e.target.value)}
+                            className="mt-2"
+                        />
+                    </div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={handleForceClearState} 
+                            disabled={confirmationInput !== CONFIRMATION_TEXT}
+                            className="bg-destructive hover:bg-destructive/90"
+                        >
+                            Sí, limpiar estado
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+}

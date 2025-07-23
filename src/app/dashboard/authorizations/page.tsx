@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Check, X, History, User, Bug } from 'lucide-react';
+import { Check, X, History, User } from 'lucide-react';
 import { userDatabase } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '../tasks/current/page';
 import { useToast } from '@/hooks/use-toast';
@@ -31,7 +31,6 @@ export interface AuthorizationRecord extends AuthorizationRequest {
 const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
-const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
 
 const APPROVED_AUTHORIZATIONS_KEY = 'approved_authorizations_data';
 const REJECTED_AUTHORIZATIONS_KEY = 'rejected_authorizations_data';
@@ -102,7 +101,11 @@ export default function AuthorizationsPage() {
             // 3. Remove from operator's current tasks
             const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
             delete allCurrentTasks[requestToApprove.userId];
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
+            if (Object.keys(allCurrentTasks).length > 0) {
+                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
+            } else {
+                localStorage.removeItem(CURRENT_TASKS_KEY);
+            }
             
             // 4. Add to history
             const record: AuthorizationRecord = { ...requestToApprove, status: 'Aprobada', processedBy: coordinator.id, processedAt: Date.now() };
@@ -117,7 +120,7 @@ export default function AuthorizationsPage() {
             });
             window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
             window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
+            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
 
 
         } catch (error) {
@@ -168,113 +171,6 @@ export default function AuthorizationsPage() {
            toast({ title: "Error", description: "No se pudo rechazar la solicitud.", variant: "destructive"});
        }
     };
-
-    const handleUndoRejection = () => {
-        const coronelUser = userDatabase.users.find(u => u.name === 'CORONEL DANIEL');
-        if (!coronelUser) {
-            toast({ title: "Error", description: "No se encontró al usuario 'CORONEL DANIEL'.", variant: "destructive"});
-            return;
-        }
-    
-        try {
-            const allRejected: AuthorizationRecord[] = JSON.parse(localStorage.getItem(REJECTED_AUTHORIZATIONS_KEY) || '[]');
-            const rejectedCoronelTasks = allRejected.filter(r => r.userId === coronelUser.id);
-            
-            if (rejectedCoronelTasks.length === 0) {
-                toast({ title: "Información", description: "No hay rechazos para deshacer para Coronel Daniel.", variant: "default"});
-                return;
-            }
-    
-            // Find the most recent rejection for Coronel
-            const lastRejection = rejectedCoronelTasks.sort((a, b) => b.processedAt - a.processedAt)[0];
-    
-            // Remove it from the rejected list
-            const updatedRejected = allRejected.filter(r => r.uniqueId !== lastRejection.uniqueId);
-            localStorage.setItem(REJECTED_AUTHORIZATIONS_KEY, JSON.stringify(updatedRejected));
-    
-            // Add it back to the pending list
-            const allPending: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
-            const { status, processedAt, processedBy, ...originalRequest } = lastRejection;
-            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...allPending, originalRequest]));
-    
-            // Restore the operator's state to "Esperando Autorización"
-            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
-            allCurrentTasks[coronelUser.id] = {
-                ...originalRequest,
-                status: 'Esperando Autorización'
-            };
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
-    
-            // Notify UI
-            loadData();
-            window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: REJECTED_AUTHORIZATIONS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-            toast({ title: "Acción Deshecha", description: `Se ha restaurado la solicitud de ${coronelUser.name} a pendiente.` });
-    
-        } catch (error) {
-            console.error("Error undoing rejection:", error);
-            toast({ title: "Error", description: "No se pudo deshacer la acción.", variant: "destructive"});
-        }
-    };
-
-    const handleForceClearFerminTask = () => {
-        const ferminUser = userDatabase.users.find(u => u.name === 'PEDERNERA FERMIN');
-        if (!ferminUser) {
-            toast({ title: "Error", description: "No se encontró al usuario 'PEDERNERA FERMIN'.", variant: "destructive"});
-            return;
-        }
-
-        try {
-            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
-            
-            if (allCurrentTasks[ferminUser.id]) {
-                delete allCurrentTasks[ferminUser.id];
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
-                
-                // Notify UI to update everywhere
-                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-                toast({ title: "Limpieza Exitosa", description: `Se ha forzado la limpieza de la tarea activa de ${ferminUser.name}.` });
-            } else {
-                toast({ title: "Información", description: `${ferminUser.name} no tiene tareas activas para limpiar.`, variant: "default"});
-            }
-        } catch (error) {
-            console.error("Error forcing task clear:", error);
-            toast({ title: "Error", description: "No se pudo limpiar la tarea.", variant: "destructive"});
-        }
-    };
-
-    const handleForceClearFigueroaTask = () => {
-        const figueroaUser = userDatabase.users.find(u => u.name === 'FIGUEROA EMMANUEL');
-        if (!figueroaUser) {
-            toast({ title: "Error", description: "No se encontró al usuario 'FIGUEROA EMMANUEL'.", variant: "destructive"});
-            return;
-        }
-
-        try {
-            // Clear current task
-            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
-            const wasTaskActive = !!allCurrentTasks[figueroaUser.id];
-            
-            if (wasTaskActive) {
-                delete allCurrentTasks[figueroaUser.id];
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
-                 // Clear varnish session data as well
-                localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${figueroaUser.id}`);
-                
-                // Notify UI to update everywhere
-                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-                window.dispatchEvent(new StorageEvent('storage', { key: `${VARNISH_SESSION_OTS_KEY}_${figueroaUser.id}` }));
-                toast({ title: "Limpieza Exitosa", description: `Se ha forzado la limpieza de la tarea activa de ${figueroaUser.name}.` });
-            } else {
-                toast({ title: "Información", description: `${figueroaUser.name} no tiene tareas activas para limpiar.`, variant: "default"});
-            }
-        } catch (error) {
-            console.error("Error forcing task clear:", error);
-            toast({ title: "Error", description: "No se pudo limpiar la tarea.", variant: "destructive"});
-        }
-    };
-
 
     return (
         <div className="space-y-8">
@@ -391,26 +287,6 @@ export default function AuthorizationsPage() {
                     </Table>
                 </CardContent>
             </Card>
-            <div className="p-4 border-2 border-dashed border-yellow-500 rounded-lg bg-yellow-50">
-                <div className="flex items-start gap-4">
-                    <Bug className="h-6 w-6 text-yellow-700 mt-1" />
-                    <div>
-                        <h4 className="font-semibold text-yellow-800">Zona de Depuración</h4>
-                        <p className="text-sm text-yellow-700 mt-1">Usa estos botones solo para resolver problemas específicos.</p>
-                        <div className="flex flex-col sm:flex-row gap-2 mt-2">
-                            <Button variant="outline" size="sm" onClick={handleUndoRejection} className="border-yellow-600 text-yellow-800 hover:bg-yellow-100">
-                                Deshacer último rechazo de Coronel
-                            </Button>
-                             <Button variant="destructive" size="sm" onClick={handleForceClearFerminTask}>
-                                Limpiar Tarea Fantasma de Fermin
-                            </Button>
-                            <Button variant="destructive" size="sm" onClick={handleForceClearFigueroaTask}>
-                                Limpiar Tarea Fantasma de Figueroa
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
         </div>
     );
+}
