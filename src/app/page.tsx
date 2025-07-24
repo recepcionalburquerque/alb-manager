@@ -10,6 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Logo } from '@/components/logo';
 import { Loader2 } from 'lucide-react';
+import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,6 +50,35 @@ export default function LoginPage() {
     }
   };
 
+  const handlePasswordReset = async () => {
+    if (!email) {
+      toast({
+        title: "Campo Requerido",
+        description: "Por favor, ingrese su email para restablecer la contraseña.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const auth = getAuth();
+      await sendPasswordResetEmail(auth, email);
+      toast({
+        title: "Correo Enviado",
+        description: "Se ha enviado un enlace para restablecer su contraseña a su correo electrónico.",
+      });
+    } catch (error: any) {
+      console.error("Error sending password reset email:", error);
+      toast({
+        title: "Error",
+        description: "No se pudo enviar el correo de restablecimiento. Verifique el email ingresado.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm mx-auto">
@@ -74,8 +104,16 @@ export default function LoginPage() {
               />
             </div>
             <div className="grid gap-2">
-              <div className="flex items-center">
+              <div className="flex items-center justify-between">
                 <Label htmlFor="password">Contraseña</Label>
+                <button
+                  type="button"
+                  onClick={handlePasswordReset}
+                  className="text-sm font-medium text-primary hover:underline"
+                  disabled={isLoading}
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
               </div>
               <Input 
                 id="password" 

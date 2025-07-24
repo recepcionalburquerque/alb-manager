@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
-import { auth } from '@/lib/firebase';
+import { getAuth } from 'firebase/auth';
 import { 
   onAuthStateChanged, 
   signInWithEmailAndPassword, 
@@ -12,6 +12,7 @@ import {
   setPersistence,
   browserSessionPersistence 
 } from 'firebase/auth';
+import { app } from '@/lib/firebase';
 
 export const SESSIONS_KEY = 'ot_manager_sessions';
 const TAB_ID_KEY = 'ot_manager_tab_id';
@@ -65,6 +66,7 @@ export function useTabSession() {
   }, [tabId]);
   
   useEffect(() => {
+    const auth = getAuth(app);
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       const sessions = getSessions();
       if (firebaseUser) {
@@ -101,6 +103,7 @@ export function useTabSession() {
   }, [tabId, loadUser]);
   
   const login = async (email: string, password: string): Promise<User | null> => {
+    const auth = getAuth(app);
     try {
         await setPersistence(auth, browserSessionPersistence);
         await signInWithEmailAndPassword(auth, email, password);
@@ -131,6 +134,7 @@ export function useTabSession() {
   }, [user]);
 
   const logout = useCallback(async () => {
+    const auth = getAuth(app);
     try {
       await signOut(auth);
       const sessions = getSessions();
