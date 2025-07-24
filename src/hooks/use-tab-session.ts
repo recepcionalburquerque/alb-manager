@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
-import { auth, setPersistence, browserSessionPersistence, signInWithEmailAndPassword, onAuthStateChanged, signOut } from '@/lib/firebase';
+import { app, getAuth, setPersistence, browserSessionPersistence, signInWithEmailAndPassword, onAuthStateChanged, signOut } from '@/lib/firebase';
 
 
 export const SESSIONS_KEY = 'ot_manager_sessions';
@@ -72,6 +72,7 @@ export function useTabSession() {
 
     window.addEventListener('storage', handleStorageChange);
 
+    const auth = getAuth(app);
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
         if (!firebaseUser) {
              const sessions = getSessions();
@@ -89,6 +90,7 @@ export function useTabSession() {
   }, [tabId, loadUser]);
 
   const login = async (email: string, password: string): Promise<User | null> => {
+    const auth = getAuth(app);
     try {
         await setPersistence(auth, browserSessionPersistence);
         await signInWithEmailAndPassword(auth, email, password);
@@ -103,7 +105,8 @@ export function useTabSession() {
             return mockUser;
         }
         // If user is valid in firebase but not in our mock db, sign them out.
-        await signOut(auth);
+        const authSignOut = getAuth(app);
+        await signOut(authSignOut);
         return null;
 
     } catch (error) {
@@ -125,6 +128,7 @@ export function useTabSession() {
   }, [user]);
 
   const logout = useCallback(async () => {
+    const auth = getAuth(app);
     try {
         await signOut(auth);
     } catch (error) {
