@@ -43,7 +43,7 @@ const initialUsers: User[] = [
     ...operatorNames.map((op, i) => ({
         id: `user${String(i + 1).padStart(2, '0')}`,
         name: op.name,
-        email: `${op.name.toLowerCase().replace(/\s+/g, '.')}@taller.com`,
+        email: `${op.name.toLowerCase().replace(' ', '.')}@taller.com`,
         role: 'Operario' as const,
         password: '123456',
         ratePerHour: 0,
