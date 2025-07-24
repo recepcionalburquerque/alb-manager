@@ -4,16 +4,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
-import { auth } from '@/lib/firebase';
-import { 
-  signInWithEmailAndPassword, 
-  signOut, 
-  onAuthStateChanged, 
-  User as FirebaseUser,
-  setPersistence,
-  browserSessionPersistence 
-} from 'firebase/auth';
-
 
 export const SESSIONS_KEY = 'ot_manager_sessions';
 const TAB_ID_KEY = 'ot_manager_tab_id';
@@ -58,7 +48,6 @@ const saveSessions = (sessions: Record<string, User>) => {
 export function useTabSession() {
   const [tabId] = useState(getTabId);
   const [user, setUser] = useState<User | null>(null);
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const router = useRouter();
   
   const loadUser = useCallback(() => {
@@ -67,35 +56,6 @@ export function useTabSession() {
     const currentUser = sessions[tabId] || null;
     setUser(currentUser);
     return currentUser;
-  }, [tabId]);
-
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
-      setFirebaseUser(fbUser);
-      if (fbUser) {
-        // User is signed in with Firebase, now load the role info from mock db
-        const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === fbUser.email?.toLowerCase());
-        if (mockUser) {
-          const sessions = getSessions();
-          sessions[tabId] = { ...mockUser, id: fbUser.uid };
-          saveSessions(sessions);
-          setUser({ ...mockUser, id: fbUser.uid });
-        } else {
-            // User authenticated with Firebase but not in our mock DB, handle as needed
-            // For now, treat as logged out from our app's perspective
-            logout();
-        }
-      } else {
-        // User is signed out from Firebase
-        const sessions = getSessions();
-        delete sessions[tabId];
-        saveSessions(sessions);
-        setUser(null);
-      }
-    });
-
-    return () => unsubscribe();
   }, [tabId]);
 
 
@@ -116,16 +76,19 @@ export function useTabSession() {
   }, [tabId, loadUser]);
 
   const login = async (email: string, password: string): Promise<User | null> => {
-    try {
-        await setPersistence(auth, browserSessionPersistence);
-        await signInWithEmailAndPassword(auth, email, password);
-        // onAuthStateChanged will handle setting the user state
-        const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === email.toLowerCase());
-        return mockUser || null;
-    } catch (error) {
-        console.error("Firebase Auth Error:", error);
-        return null;
+    const foundUser = userDatabase.users.find(
+      (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
+    );
+
+    if (foundUser) {
+      const sessions = getSessions();
+      sessions[tabId] = foundUser;
+      saveSessions(sessions);
+      setUser(foundUser);
+      return foundUser;
     }
+    
+    return null;
   };
   
    const checkForActiveTask = useCallback((): boolean => {
@@ -141,14 +104,12 @@ export function useTabSession() {
   }, [user]);
 
   const logout = useCallback(async () => {
-    try {
-        await signOut(auth);
-        // onAuthStateChanged will handle cleaning up state
-        router.push('/');
-    } catch (error) {
-        console.error("Error signing out:", error);
-    }
-  }, [router]);
+    const sessions = getSessions();
+    delete sessions[tabId];
+    saveSessions(sessions);
+    setUser(null);
+    router.push('/');
+  }, [router, tabId]);
 
   return { user, login, logout, loadUser, tabId, checkForActiveTask };
 }
