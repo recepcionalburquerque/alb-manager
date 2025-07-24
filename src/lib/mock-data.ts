@@ -40,15 +40,141 @@ const initialUsers: User[] = [
     { id: 'admin06', name: 'Bruno Acevedo', email: 'administracion@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/2C3E50/FFFFFF.png?text=BA' },
     { id: 'coord01', name: 'Gabriel Miana', email: 'coordinador@taller.com', role: 'Coordinador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/95A5A6/FFFFFF.png?text=GM' },
     { id: 'coord02', name: 'Rafael Nuñez', email: 'recepcion@alburquerquesrl.com.ar', role: 'Coordinador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/95A5A6/FFFFFF.png?text=RN' },
-    ...operatorNames.map((op, i) => ({
-        id: `user${String(i + 1).padStart(2, '0')}`,
-        name: op.name,
-        email: `${op.name.toLowerCase().replace(' ', '.')}@taller.com`,
-        role: 'Operario' as const,
+    {
+        id: 'user01',
+        name: 'PAEZ ALBERTO',
+        email: 'paez.alberto@taller.com',
+        role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: op.avatar,
-    })),
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=AP'
+    },
+    {
+        id: 'user02',
+        name: 'PAEZ GABRIEL',
+        email: 'paez.gabriel@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GP'
+    },
+    {
+        id: 'user03',
+        name: 'OSCARI LUIS',
+        email: 'oscari.luis@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=LO'
+    },
+    {
+        id: 'user04',
+        name: 'PEDERNERA WALTER',
+        email: 'pedernera.walter@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=WP'
+    },
+    {
+        id: 'user05',
+        name: 'SANCHEZ GONZALO',
+        email: 'sanchez.gonzalo@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GS'
+    },
+    {
+        id: 'user06',
+        name: 'CORONEL DANIEL',
+        email: 'coronel.daniel@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=DC'
+    },
+    {
+        id: 'user07',
+        name: 'NUÑEZ VICTOR',
+        email: 'nunez.victor@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=VN'
+    },
+    {
+        id: 'user08',
+        name: 'FIGUEROA EMMANUEL',
+        email: 'figueroa.emmanuel@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=EF'
+    },
+    {
+        id: 'user09',
+        name: 'LEGUIZAMON GONZALO',
+        email: 'leguizamon.gonzalo@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GL'
+    },
+    {
+        id: 'user10',
+        name: 'GRAMAJO MATIAS',
+        email: 'gramajo.matias@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=MG'
+    },
+    {
+        id: 'user11',
+        name: 'PEDERNERA MATIAS',
+        email: 'pedernera.matias@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=MP'
+    },
+    {
+        id: 'user12',
+        name: 'ARROYO JONATHAN',
+        email: 'arroyo.jonathan@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=JA'
+    },
+    {
+        id: 'user13',
+        name: 'PEDERNERA FERMIN',
+        email: 'pedernera.fermin@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=FP'
+    },
+    {
+        id: 'user14',
+        name: 'RODRIGUEZ LEANDRO',
+        email: 'rodriguez.leandro@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=LR'
+    },
+    {
+        id: 'user15',
+        name: 'MIANA GABRIEL',
+        email: 'miana.gabriel@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GM'
+    }
 ];
 
 // We wrap the users array in an object to simulate a mutable "database"
