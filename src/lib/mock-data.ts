@@ -20,8 +20,7 @@ const operatorNames = [
 ];
 
 const initialUsers: User[] = [
-    { id: 'admin01', name: 'Admin Principal', email: 'admin@alburquerque.com', role: 'Administrador', password: '123456', ratePerHour: 0 },
-    { id: 'admin02', name: 'Admin Secundario', email: 'albur1987@gmail.com', role: 'Administrador', password: '123456', ratePerHour: 0 },
+    { id: 'admin01', name: 'Admin Principal', email: 'albur1987@gmail.com', role: 'Administrador', password: '123456', ratePerHour: 0 },
     { id: 'admin03', name: 'Roberto Alburquerque', email: 'roberto.o@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0 },
     { id: 'admin04', name: 'Analia Alburquerque', email: 'analia@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0 },
     { id: 'admin05', name: 'Fernando Alburquerque', email: 'fernando@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0 },
