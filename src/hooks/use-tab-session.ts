@@ -5,7 +5,14 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
 import { auth } from '@/lib/firebase';
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { 
+  signInWithEmailAndPassword, 
+  signOut, 
+  onAuthStateChanged, 
+  User as FirebaseUser,
+  setPersistence,
+  browserSessionPersistence 
+} from 'firebase/auth';
 
 
 export const SESSIONS_KEY = 'ot_manager_sessions';
@@ -110,6 +117,7 @@ export function useTabSession() {
 
   const login = async (email: string, password: string): Promise<User | null> => {
     try {
+        await setPersistence(auth, browserSessionPersistence);
         await signInWithEmailAndPassword(auth, email, password);
         // onAuthStateChanged will handle setting the user state
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === email.toLowerCase());

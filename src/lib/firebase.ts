@@ -15,12 +15,7 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const db = getFirestore(app);
-const auth = getAuth(app, {
-  persistence: undefined,
-  // This is the key change to fix the auth/requests-are-blocked error
-  // By explicitly setting the authDomain, we ensure requests are correctly routed.
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-});
+const auth = getAuth(app);
 
 
 export { app, db, auth };
