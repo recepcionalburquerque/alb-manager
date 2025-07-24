@@ -133,7 +133,25 @@ export default function TasksPage() {
           return;
       }
       
-      const results = allOts.filter(ot => 
+      // Calculate status for all OTs first
+      const processedOts = allOts.map(ot => {
+          const tasksForOt = completedTasks.filter(task => task.details.id === ot.id);
+          let status: OT['status'] = 'Ingresado';
+          // A task is only live if it's in the current tasks map
+          const isLive = Object.values(JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}')).some((task: any) => task.details.id === ot.id);
+
+          if (isLive || tasksForOt.length > 0) {
+              status = 'En Proceso';
+          }
+          if (ot.tasks && ot.tasks.length > 0 && tasksForOt.length === ot.tasks.length && !isLive) {
+              status = 'Finalizado';
+          }
+          return { ...ot, status };
+      });
+      
+      const availableOts = processedOts.filter(ot => ot.status !== 'Finalizado');
+
+      const results = availableOts.filter(ot => 
           ot.id.toLowerCase().includes(query) || (ot.cliente && ot.cliente.toLowerCase().includes(query))
       );
 
@@ -146,10 +164,10 @@ export default function TasksPage() {
           setSearchMessage(`${results.length} coincidencias. Sea más específico.`);
       } else {
           setFoundOt(null);
-          setSearchMessage('OT no encontrada.');
+          setSearchMessage('OT no encontrada o ya está finalizada.');
       }
 
-  }, [otSearchQuery, allOts]);
+  }, [otSearchQuery, allOts, completedTasks]);
 
 
   const handleStartTask = () => {
