@@ -61,6 +61,7 @@ type TimeFilter = 'all' | 'today' | 'last7' | 'last30';
 
 export default function UserProfilePage() {
     const params = useParams();
+    const router = useRouter();
     const userId = params.userId as string;
     const { toast } = useToast();
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -323,21 +324,11 @@ export default function UserProfilePage() {
     const canEditAvatar = loggedInUser?.role === 'Administrador';
     const isAdminViewing = loggedInUser?.role === 'Administrador';
 
-    const backPath = useMemo(() => {
-        if (!loggedInUser) return '#';
-        if (loggedInUser.role === 'Administrador') return '/dashboard/admin/reports';
-        if (loggedInUser.role === 'Coordinador') return '/dashboard/overview';
-        if (loggedInUser.role === 'Operario') return '/dashboard/tasks';
-        return '#';
-    }, [loggedInUser]);
-
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div className="flex items-center gap-4">
-                 <Button variant="outline" size="icon" asChild>
-                    <Link href={backPath}>
-                        <ArrowLeft className="h-4 w-4" />
-                    </Link>
+                 <Button variant="outline" size="icon" onClick={() => router.back()}>
+                    <ArrowLeft className="h-4 w-4" />
                 </Button>
                 <div>
                     <h1 className="text-3xl font-headline font-bold">Perfil de Usuario</h1>
