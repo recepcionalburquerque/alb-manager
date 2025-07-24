@@ -17,6 +17,7 @@ import { SidebarTrigger } from "./ui/sidebar";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { useEffect, useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
+import { userDatabase } from "@/lib/mock-data";
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -30,6 +31,12 @@ export function UserMenu() {
         const loadAvatar = () => {
              if (user) {
                 try {
+                    const dbUser = userDatabase.users.find(u => u.id === user.id);
+                    if (dbUser?.avatarUrl) {
+                        setAvatar(dbUser.avatarUrl);
+                        return;
+                    }
+
                     const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
                     if (storedAvatars) {
                         const avatars = JSON.parse(storedAvatars);
@@ -87,7 +94,7 @@ export function UserMenu() {
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="icon" className="rounded-full">
             <Avatar>
-              <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${user?.id}`} data-ai-hint="user avatar"/>
+              <AvatarImage src={avatar || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`} data-ai-hint="user avatar"/>
               <AvatarFallback>{fallback}</AvatarFallback>
             </Avatar>
             <span className="sr-only">Toggle user menu</span>

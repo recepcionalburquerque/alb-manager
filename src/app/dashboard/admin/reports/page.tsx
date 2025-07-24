@@ -215,7 +215,7 @@ export default function ReportsPage() {
                 else avgPerformance = 'Lento';
             }
 
-            return { id: user.id, name: user.name, tasksCompleted: userTasks.length, avgPerformance, operativeTimeHours, pausedTimeHours, deadTimeHours };
+            return { id: user.id, name: user.name, avatarUrl: user.avatarUrl, tasksCompleted: userTasks.length, avgPerformance, operativeTimeHours, pausedTimeHours, deadTimeHours };
         });
 
         const sortedData = [...performanceByOperator].sort((a, b) => {
@@ -558,7 +558,7 @@ export default function ReportsPage() {
                                         <TableCell>
                                             <Link href={`/dashboard/admin/users/${op.id}`} className="flex items-center gap-2 hover:underline">
                                                 <Avatar className="h-8 w-8">
-                                                    <AvatarImage src={avatars[op.id] || `https://i.pravatar.cc/40?u=${op.id}`} data-ai-hint="user avatar" />
+                                                    <AvatarImage src={op.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${op.name.substring(0, 2)}`} data-ai-hint="user avatar" />
                                                     <AvatarFallback>{op.name.substring(0, 2)}</AvatarFallback>
                                                 </Avatar>
                                                 <span className="font-medium">{op.name}</span>

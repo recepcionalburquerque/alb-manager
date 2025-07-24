@@ -19,6 +19,7 @@ interface User {
   id: string;
   name: string;
   role: 'Administrador' | 'Operario' | 'Coordinador';
+  avatarUrl?: string;
 }
 
 const CURRENT_TASKS_KEY = 'current_tasks_map';
@@ -128,13 +129,14 @@ export default function DebugToolsPage() {
                         <TableBody>
                             {operators.map((user) => {
                                 const isActive = !!liveTasks[user.id];
+                                const fallback = user.name.substring(0, 2).toUpperCase();
                                 return (
                                     <TableRow key={user.id}>
                                         <TableCell>
                                             <div className='flex items-center gap-3'>
                                                 <Avatar>
-                                                     <AvatarImage src={avatars[user.id] || `https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
-                                                     <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+                                                     <AvatarImage src={avatars[user.id] || user.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`} data-ai-hint="user avatar" />
+                                                     <AvatarFallback>{fallback}</AvatarFallback>
                                                 </Avatar>
                                                 <span className="font-medium">{user.name}</span>
                                             </div>

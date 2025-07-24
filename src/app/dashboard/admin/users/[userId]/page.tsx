@@ -80,11 +80,16 @@ export default function UserProfilePage() {
         setUser(foundUser);
         
         try {
-            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
-            if (storedAvatars) {
-                const avatars = JSON.parse(storedAvatars);
-                setAvatar(avatars[userId]);
+            if (foundUser?.avatarUrl) {
+                setAvatar(foundUser.avatarUrl);
+            } else {
+                const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+                if (storedAvatars) {
+                    const avatars = JSON.parse(storedAvatars);
+                    setAvatar(avatars[userId]);
+                }
             }
+
             const storedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
             if(storedTasks) {
                 const allTasks: CompletedTask[] = JSON.parse(storedTasks);
@@ -348,7 +353,7 @@ export default function UserProfilePage() {
                         <CardHeader className="flex flex-col md:flex-row items-start gap-6 space-y-0">
                             <div className="relative group">
                                 <Avatar className="h-20 w-20">
-                                    <AvatarImage src={avatar || `https://i.pravatar.cc/150?u=${user.id}`} data-ai-hint="user avatar" />
+                                    <AvatarImage src={avatar || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${(user.name || 'U').substring(0, 2).toUpperCase()}`} data-ai-hint="user avatar" />
                                     <AvatarFallback>{(user.name || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
                                 </Avatar>
                                 {canEditAvatar && (

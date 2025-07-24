@@ -11,28 +11,42 @@ interface User {
   role: 'Administrador' | 'Operario' | 'Coordinador';
   password?: string;
   ratePerHour?: number;
+  avatarUrl?: string;
 }
 
 const operatorNames = [
-    'PAEZ ALBERTO', 'PAEZ GABRIEL', 'OSCARI LUIS', 'PEDERNERA WALTER', 'SANCHEZ GONZALO',
-    'CORONEL DANIEL', 'NUÑEZ VICTOR', 'FIGUEROA EMMANUEL', 'LEGUIZAMON GONZALO', 'GRAMAJO MATIAS',
-    'PEDERNERA MATIAS', 'ARROYO JONATHAN', 'PEDERNERA FERMIN', 'RODRIGUEZ LEANDRO', 'MIANA GABRIEL'
+    { name: 'PAEZ ALBERTO', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=AP' },
+    { name: 'PAEZ GABRIEL', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=GP' },
+    { name: 'OSCARI LUIS', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=LO' },
+    { name: 'PEDERNERA WALTER', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=WP' },
+    { name: 'SANCHEZ GONZALO', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=GS' },
+    { name: 'CORONEL DANIEL', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=DC' },
+    { name: 'NUÑEZ VICTOR', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=VN' },
+    { name: 'FIGUEROA EMMANUEL', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=EF' },
+    { name: 'LEGUIZAMON GONZALO', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=GL' },
+    { name: 'GRAMAJO MATIAS', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=MG' },
+    { name: 'PEDERNERA MATIAS', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=MP' },
+    { name: 'ARROYO JONATHAN', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=JA' },
+    { name: 'PEDERNERA FERMIN', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=FP' },
+    { name: 'RODRIGUEZ LEANDRO', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=LR' },
+    { name: 'MIANA GABRIEL', avatar: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=GM' }
 ];
 
 const initialUsers: User[] = [
-    { id: 'admin01', name: 'Admin Principal', email: 'albur1987@gmail.com', role: 'Administrador', password: '123456', ratePerHour: 0 },
-    { id: 'admin03', name: 'Roberto Alburquerque', email: 'roberto.o@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0 },
-    { id: 'admin04', name: 'Analia Alburquerque', email: 'analia@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0 },
-    { id: 'admin05', name: 'Fernando Alburquerque', email: 'fernando@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0 },
-    { id: 'admin06', name: 'Bruno Acevedo', email: 'administracion@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0 },
-    { id: 'coord01', name: 'Coordinador Taller', email: 'coordinador@taller.com', role: 'Coordinador', password: '123456', ratePerHour: 0 },
-    ...operatorNames.map((name, i) => ({
+    { id: 'admin01', name: 'Admin Principal', email: 'albur1987@gmail.com', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=AP' },
+    { id: 'admin03', name: 'Roberto Alburquerque', email: 'roberto.o@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=RA' },
+    { id: 'admin04', name: 'Analia Alburquerque', email: 'analia@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/E67E22/FFFFFF.png?text=AA' },
+    { id: 'admin05', name: 'Fernando Alburquerque', email: 'fernando@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=FA' },
+    { id: 'admin06', name: 'Bruno Acevedo', email: 'administracion@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=BA' },
+    { id: 'coord01', name: 'Coordinador Taller', email: 'coordinador@taller.com', role: 'Coordinador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/34495E/FFFFFF.png?text=CT' },
+    ...operatorNames.map((op, i) => ({
         id: `user${String(i + 1).padStart(2, '0')}`,
-        name: name,
-        email: `${name.toLowerCase().replace(/\s+/g, '.')}@taller.com`,
+        name: op.name,
+        email: `${op.name.toLowerCase().replace(/\s+/g, '.')}@taller.com`,
         role: 'Operario' as const,
         password: '123456',
         ratePerHour: 0,
+        avatarUrl: op.avatar,
     })),
 ];
 

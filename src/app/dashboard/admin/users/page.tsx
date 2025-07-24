@@ -26,6 +26,7 @@ interface User {
   email: string;
   role: 'Administrador' | 'Coordinador' | 'Operario';
   ratePerHour?: number;
+  avatarUrl?: string;
 }
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -238,13 +239,15 @@ export default function UsersPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {filteredAndSortedUsers.map((user) => (
+                            {filteredAndSortedUsers.map((user) => {
+                                const fallback = user.name.substring(0, 2).toUpperCase();
+                                return (
                                 <TableRow key={user.id}>
                                     <TableCell>
                                         <Link href={`/dashboard/admin/users/${user.id}`} className='flex items-center gap-3 hover:underline'>
                                             <Avatar>
-                                                 <AvatarImage src={avatars[user.id] || `https://i.pravatar.cc/40?u=${user.id}`} data-ai-hint="user avatar" />
-                                                 <AvatarFallback>{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+                                                 <AvatarImage src={avatars[user.id] || user.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`} data-ai-hint="user avatar" />
+                                                 <AvatarFallback>{fallback}</AvatarFallback>
                                             </Avatar>
                                             <span className="font-medium">{user.name}</span>
                                         </Link>
@@ -318,7 +321,8 @@ export default function UsersPage() {
                                         )}
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                                );
+                            })}
                         </TableBody>
                     </Table>
                 </CardContent>
