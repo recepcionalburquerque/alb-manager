@@ -4,7 +4,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
-import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
 import { auth } from '@/lib/firebase';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 
@@ -12,7 +11,6 @@ import { signInWithEmailAndPassword, signOut, onAuthStateChanged, User as Fireba
 export const SESSIONS_KEY = 'ot_manager_sessions';
 const TAB_ID_KEY = 'ot_manager_tab_id';
 const CURRENT_TASKS_KEY = 'current_tasks_map';
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 
 
 interface User {
