@@ -10,8 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getEstimatedDuration } from '@/lib/actions';
-import { useEffect, useState } from 'react';
-import { useFormState } from 'react-dom';
+import { useEffect, useState, useActionState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -60,14 +59,21 @@ const otFormSchema = z.object({
 
 type OtFormData = z.infer<typeof otFormSchema>;
 
-function EstimateButton() {
+function EstimateButton({ formAction }: { formAction: (payload: FormData) => void; }) {
      const [pending, setPending] = useState(false);
-     const handleClick = () => {
-         setPending(true);
-         setTimeout(() => setPending(false), 2000); 
+     
+     const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+         e.preventDefault(); 
+         const form = e.currentTarget.closest('form');
+         if(form) {
+            setPending(true);
+            const formData = new FormData(form);
+            formAction(formData);
+            setTimeout(() => setPending(false), 2000); 
+         }
      }
     return (
-        <Button type="submit" variant="outline" size="sm" disabled={pending} onClick={handleClick}>
+        <Button type="button" variant="outline" size="sm" disabled={pending} onClick={handleClick}>
             <Bot className="mr-2 h-4 w-4" />
             {pending ? 'Estimando...' : 'Estimar Duración con IA'}
         </Button>
@@ -93,7 +99,7 @@ const defaultFormValues: OtFormData = {
 
 export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const { toast } = useToast();
-    const [estimationState, formAction] = useFormState(getEstimatedDuration, null);
+    const [estimationState, formAction] = useActionState(getEstimatedDuration, null);
     
     const { register, handleSubmit, control, watch, formState: { errors }, reset, setValue } = useForm<OtFormData>({
         resolver: zodResolver(otFormSchema),
@@ -412,28 +418,26 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
 
             <div className="grid gap-3 rounded-lg border p-4">
                 <h4 className="font-semibold text-sm">Asistente de Estimación IA</h4>
-                 <form action={formAction}>
-                     <div className="grid gap-3">
-                        <div className="grid gap-2">
-                             <Label htmlFor="taskType" className="text-xs">Tarea a Estimar</Label>
-                             <Select name="taskType">
-                                <SelectTrigger id="taskType"><SelectValue placeholder="Seleccione Tarea" /></SelectTrigger>
-                                <SelectContent>
-                                    {availableTasks.map(task => (
-                                        <SelectItem key={task.id} value={task.label}>{task.label}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <input type="hidden" name="powerHp" value={watch('power')} />
-                        <input type="hidden" name="rpm" value={watchRpm === 'Otras' ? watch('customRpm') || '' : watchRpm} />
-                        <div className="grid gap-2">
-                            <Label htmlFor="historical-data" className="text-xs">Datos Históricos de Referencia</Label>
-                            <Textarea id="historical-data" name="historicalData" placeholder="Ingrese datos históricos aquí..." rows={4} defaultValue={historicalDataExample}/>
-                        </div>
-                        <EstimateButton />
+                 <div className="grid gap-3">
+                    <div className="grid gap-2">
+                         <Label htmlFor="taskType" className="text-xs">Tarea a Estimar</Label>
+                         <Select name="taskType">
+                            <SelectTrigger id="taskType"><SelectValue placeholder="Seleccione Tarea" /></SelectTrigger>
+                            <SelectContent>
+                                {availableTasks.map(task => (
+                                    <SelectItem key={task.id} value={task.label}>{task.label}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
-                </form>
+                    <input type="hidden" name="powerHp" value={watch('power')} />
+                    <input type="hidden" name="rpm" value={watchRpm === 'Otras' ? watch('customRpm') || '' : watchRpm} />
+                    <div className="grid gap-2">
+                        <Label htmlFor="historical-data" className="text-xs">Datos Históricos de Referencia</Label>
+                        <Textarea id="historical-data" name="historicalData" placeholder="Ingrese datos históricos aquí..." rows={4} defaultValue={historicalDataExample}/>
+                    </div>
+                    <EstimateButton formAction={formAction} />
+                </div>
 
                 {estimationState?.estimation && (
                     <Alert className="mt-4 bg-primary/5 border-primary/20">
@@ -459,5 +463,3 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         </form>
     );
 }
-
-    
