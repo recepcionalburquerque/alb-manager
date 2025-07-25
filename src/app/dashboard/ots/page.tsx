@@ -1,19 +1,18 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useTransition } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2 } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import QRCode from 'qrcode.react';
 import { useToast } from '@/hooks/use-toast';
-import { initialOts } from '@/lib/mock-data';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,6 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
+import { getOts, addOt as addOtToDb, updateOt as updateOtInDb, deleteOt as deleteOtFromDb } from '@/lib/firestore';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 
@@ -42,11 +42,12 @@ export interface OT {
   prioridad?: Priority;
 }
 
-const OT_STORAGE_KEY = 'ots_data';
 const OTS_PER_PAGE = 10;
 
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isPending, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<Record<OT['status'], boolean>>({
@@ -63,72 +64,87 @@ export default function OTsPage() {
   const [editingOt, setEditingOt] = useState<OT | null>(null);
   const { toast } = useToast();
 
-  const loadData = () => {
-      try {
-          const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-          if (storedOts && storedOts !== '[]') {
-              setOts(JSON.parse(storedOts));
-          } else {
-              setOts(initialOts);
-              localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
-          }
-      } catch (error) {
-          console.error("Failed to load data from localStorage:", error);
-          setOts(initialOts);
-      }
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const firestoreOts = await getOts();
+      setOts(firestoreOts);
+    } catch (error) {
+      console.error("Failed to load data from Firestore:", error);
+      toast({
+        title: "Error de Carga",
+        description: "No se pudieron cargar las órdenes de trabajo. Por favor, intente de nuevo.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   useEffect(() => {
-      loadData();
-      const handleStorageChange = (e: StorageEvent) => {
-          if (e.key === OT_STORAGE_KEY) {
-              loadData();
-          }
-      };
-
-      window.addEventListener('storage', handleStorageChange);
-      return () => {
-          window.removeEventListener('storage', handleStorageChange);
-      };
+    loadData();
   }, []);
 
-  const addOt = (newOt: Omit<OT, 'status'>) => {
-    const newId = newOt.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
-    
-    if (ots.some(ot => ot.id.toLowerCase() === newId.toLowerCase())) {
+  const handleAddOt = (newOtData: Omit<OT, 'status'>) => {
+    startTransition(async () => {
+      const newId = newOtData.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
+      if (ots.some(ot => ot.id.toLowerCase() === newId.toLowerCase())) {
         toast({
             title: "Error al crear OT",
             description: "El número de OT ya existe. Por favor, ingrese un número único.",
             variant: "destructive",
         });
         return;
-    }
+      }
 
-    const updatedOts = [...ots, { ...newOt, id: newId, status: 'Ingresado', prioridad: newOt.prioridad || 'Normal' }];
-    setOts(updatedOts);
-    localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(updatedOts));
-    setCreateDialogOpen(false);
+      const newOt: OT = { ...newOtData, id: newId, status: 'Ingresado', prioridad: newOtData.prioridad || 'Normal' };
+      
+      try {
+        await addOtToDb(newOt);
+        setOts(prevOts => [...prevOts, newOt]);
+        setCreateDialogOpen(false);
+        toast({ title: "OT Creada", description: `La OT ${newOt.id} ha sido creada exitosamente.` });
+      } catch (error) {
+        console.error("Error adding OT to Firestore:", error);
+        toast({ title: "Error", description: "No se pudo guardar la nueva OT.", variant: "destructive" });
+      }
+    });
   };
   
-  const updateOt = (updatedOt: OT) => {
-    const originalId = editingOt?.id;
+  const handleUpdateOt = (updatedOt: OT) => {
+    startTransition(async () => {
+      const originalId = editingOt?.id;
+      if (!originalId) return;
 
-    if (ots.some(ot => ot.id.toLowerCase() === updatedOt.id.toLowerCase() && ot.id !== originalId)) {
+      if (ots.some(ot => ot.id.toLowerCase() === updatedOt.id.toLowerCase() && ot.id !== originalId)) {
+          toast({
+              title: "Error al actualizar",
+              description: "El nuevo número de OT ya está en uso por otra orden de trabajo.",
+              variant: "destructive",
+          });
+          return;
+      }
+      
+      try {
+        // If the ID has changed, we need to delete the old and create a new one.
+        if (originalId !== updatedOt.id) {
+            await addOtToDb(updatedOt);
+            await deleteOtFromDb(originalId);
+        } else {
+            await updateOtInDb(originalId, updatedOt);
+        }
+
+        setOts(ots.map(ot => (ot.id === originalId ? updatedOt : ot)));
+        setEditingOt(null);
+        setEditDialogOpen(false);
         toast({
-            title: "Error al actualizar",
-            description: "El nuevo número de OT ya está en uso por otra orden de trabajo.",
-            variant: "destructive",
+            title: "OT Actualizada",
+            description: `La orden de trabajo ${updatedOt.id} ha sido modificada.`,
         });
-        return;
-    }
-    const updatedOts = ots.map(ot => (ot.id === originalId ? updatedOt : ot));
-    setOts(updatedOts);
-    localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(updatedOts));
-    setEditingOt(null);
-    setEditDialogOpen(false);
-     toast({
-        title: "OT Actualizada",
-        description: `La orden de trabajo ${updatedOt.id} ha sido modificada.`,
+      } catch (error) {
+        console.error("Error updating OT in Firestore:", error);
+        toast({ title: "Error", description: "No se pudo actualizar la OT.", variant: "destructive" });
+      }
     });
   }
   
@@ -137,32 +153,45 @@ export default function OTsPage() {
     setEditDialogOpen(true);
   }
 
-  const addImportedOts = (importedOts: Omit<OT, 'status'>[]) => {
-    const newOts = importedOts.map((ot, index) => ({
-        ...ot,
-        id: ot.id || `OT-${(ots.length + index + 1).toString().padStart(5, '0')}`,
-        status: 'Ingresado' as const
-    }));
+  const handleAddImportedOts = (importedOts: Omit<OT, 'status'>[]) => {
+    startTransition(async () => {
+        const newOts = importedOts.map((ot, index) => ({
+            ...ot,
+            id: ot.id || `TEMP-ID-${Date.now() + index}`, // Temporary ID
+            status: 'Ingresado' as const
+        }));
 
-    const updatedOts = [...ots, ...newOts];
-    setOts(updatedOts);
-    localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(updatedOts));
-    setImportDialogOpen(false);
-    toast({
-        title: "Importación Exitosa",
-        description: `${newOts.length} nuevas órdenes de trabajo han sido añadidas.`,
+        try {
+            // Here you'd ideally use a batch write
+            for (const ot of newOts) {
+                await addOtToDb(ot);
+            }
+            await loadData(); // Reload all data from server
+            setImportDialogOpen(false);
+            toast({
+                title: "Importación Exitosa",
+                description: `${newOts.length} nuevas órdenes de trabajo han sido añadidas.`,
+            });
+        } catch(e) {
+            toast({ title: "Error de Importación", description: "Algunas OTs no pudieron ser importadas.", variant: "destructive" });
+        }
     });
   }
 
   const handleDeleteOt = (otId: string) => {
-    const otToDelete = ots.find(ot => ot.id === otId);
-    const updatedOts = ots.filter(ot => ot.id !== otId);
-    setOts(updatedOts);
-    localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(updatedOts));
-    toast({
-        title: "OT Eliminada",
-        description: `La orden de trabajo ${otToDelete?.id} ha sido eliminada.`,
-        variant: "destructive"
+    startTransition(async () => {
+        const otToDelete = ots.find(ot => ot.id === otId);
+        try {
+            await deleteOtFromDb(otId);
+            setOts(ots.filter(ot => ot.id !== otId));
+            toast({
+                title: "OT Eliminada",
+                description: `La orden de trabajo ${otToDelete?.id} ha sido eliminada.`,
+                variant: "destructive"
+            });
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo eliminar la OT.", variant: "destructive" });
+        }
     });
   };
 
@@ -252,7 +281,7 @@ export default function OTsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 className="text-3xl font-headline font-bold">Gestión de Órdenes de Trabajo</h1>
-            <p className="text-muted-foreground">Cree, importe y administre las OTs de la planta.</p>
+            <p className="text-muted-foreground">Cree, importe y administre las OTs de la planta desde la nube.</p>
         </div>
         <div className="flex items-center gap-2">
            <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
@@ -269,7 +298,7 @@ export default function OTsPage() {
                     Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
                   </DialogDescription>
                 </DialogHeader>
-                <OtImporter onImport={addImportedOts} />
+                <OtImporter onImport={handleAddImportedOts} />
               </DialogContent>
             </Dialog>
             <Button variant="outline" onClick={handleExport}>
@@ -290,7 +319,7 @@ export default function OTsPage() {
                     Complete los detalles de la nueva orden de trabajo.
                   </DialogDescription>
                 </DialogHeader>
-                <OtForm onSubmit={addOt} />
+                <OtForm onSubmit={handleAddOt} />
               </DialogContent>
             </Dialog>
         </div>
@@ -360,7 +389,9 @@ export default function OTsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginatedOts.length > 0 ? (
+              {isLoading ? (
+                <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
+              ) : paginatedOts.length > 0 ? (
                 paginatedOts.map((ot) => (
                   <TableRow key={ot.id}>
                     <TableCell>
@@ -375,7 +406,7 @@ export default function OTsPage() {
                       <AlertDialog>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button aria-haspopup="true" size="icon" variant="ghost">
+                              <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isPending}>
                                 <MoreHorizontal className="h-4 w-4" />
                                 <span className="sr-only">Toggle menu</span>
                               </Button>
@@ -417,8 +448,8 @@ export default function OTsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-24 text-center">
-                    No se encontraron órdenes de trabajo para los filtros seleccionados.
+                  <TableCell colSpan={6} className="h-24 text-center">
+                    No se encontraron órdenes de trabajo. ¡Cree la primera para comenzar!
                   </TableCell>
                 </TableRow>
               )}
@@ -470,10 +501,14 @@ export default function OTsPage() {
               Modifique los detalles de la orden de trabajo.
             </DialogDescription>
           </DialogHeader>
-          <OtForm onSubmit={updateOt} initialData={editingOt}/>
+          <OtForm onSubmit={handleUpdateOt} initialData={editingOt}/>
         </DialogContent>
       </Dialog>
-
+      {(isPending || isLoading) && (
+        <div className="fixed inset-0 bg-black/20 z-50 flex items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-white" />
+        </div>
+      )}
     </div>
   );
 }
