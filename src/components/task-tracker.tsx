@@ -405,7 +405,7 @@ export function TaskTracker({
             </div>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="mt-4">
              <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
                 <AlertDialogTrigger asChild>
                     <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500" disabled={status === 'En Almuerzo'}>
@@ -447,9 +447,6 @@ export function TaskTracker({
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-             <Button variant="outline" disabled className="w-full">
-                <Save className="mr-2"/> Guardar Avance (Próximamente)
-            </Button>
         </div>
 
       </CardContent>
