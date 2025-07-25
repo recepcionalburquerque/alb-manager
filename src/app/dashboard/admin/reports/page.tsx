@@ -121,7 +121,6 @@ export default function ReportsPage() {
     // --- STATE MANAGEMENT ---
     const [ots, setOts] = useState<OT[]>([]);
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
-    const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
 
     // State for KPIs
@@ -152,14 +151,6 @@ export default function ReportsPage() {
 
             const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
             if(storedCompleted) setAllCompletedTasks(JSON.parse(storedCompleted));
-
-            const storedLiveTasks = localStorage.getItem(CURRENT_TASKS_KEY);
-            if (storedLiveTasks) {
-                const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasks);
-                setLiveTasks(Object.values(liveTasksMap));
-            } else {
-                setLiveTasks([]);
-            }
 
         } catch (e) { console.error(e); }
     }, []);
@@ -320,13 +311,10 @@ export default function ReportsPage() {
         }).filter((op): op is NonNullable<typeof op> => op !== null);
         perfByOp.sort((a,b) => a.avgRatio - b.avgRatio);
 
-        const otsInPeriod = [...new Set(kpiTasks.map(t => t.details.id))];
+        const otsInPeriodIds = [...new Set(kpiTasks.map(t => t.details.id))];
+        const otsInPeriod = ots.filter(ot => otsInPeriodIds.includes(ot.id));
 
-        const completedOtsCount = otsInPeriod.filter(otId => {
-            const otDetails = ots.find(ot => ot.id === otId);
-            const tasksForOt = allCompletedTasks.filter(t => t.details.id === otId);
-            return otDetails?.tasks?.length === tasksForOt.length;
-        }).length;
+        const completedOtsCount = otsInPeriod.filter(ot => ot.status === 'Finalizado').length;
 
         return {
             overallPerformance,
@@ -336,7 +324,7 @@ export default function ReportsPage() {
             totalOtsInPeriod: otsInPeriod.length,
         }
 
-    }, [kpiTasks, ots, allCompletedTasks]);
+    }, [kpiTasks, ots]);
 
     // --- OT HIGHLIGHTS LOGIC ---
     const otHighlightsData = useMemo(() => {
@@ -367,22 +355,12 @@ export default function ReportsPage() {
     
     // --- COST ANALYSIS LOGIC ---
     const costAnalysisData = useMemo(() => {
-        const otsInPeriod = [...new Set(costTasks.map(task => task.details.id))];
+        const otsInPeriodIds = [...new Set(costTasks.map(task => task.details.id))];
         
-        let data = otsInPeriod.map(otId => {
-            const otDetails = ots.find(ot => ot.id === otId);
-            if (!otDetails) return null;
+        let data = ots.filter(ot => otsInPeriodIds.includes(ot.id)).map(otDetails => {
             
-            const tasksForThisOt = costTasks.filter(task => task.details.id === otId);
+            const tasksForThisOt = costTasks.filter(task => task.details.id === otDetails.id);
             if (tasksForThisOt.length === 0) return null;
-
-            const isLive = liveTasks.some(task => task.details.id === otId);
-            const allTasksForOt = allCompletedTasks.filter(task => task.details.id === otId);
-
-            let status: OT['status'] = 'Ingresado';
-            if (isLive) status = 'En Proceso';
-            else if (otDetails.tasks && allTasksForOt.length > 0 && allTasksForOt.length === otDetails.tasks.length) status = 'Finalizado';
-            else if (allTasksForOt.length > 0) status = 'En Proceso';
             
             const breakdownByTask = tasksForThisOt.map(task => {
                  const user = userDatabase.users.find(u => u.id === task.userId);
@@ -411,12 +389,12 @@ export default function ReportsPage() {
             }, { totalActualTime: 0, totalActualCost: 0, totalIdealTime: 0, totalIdealCost: 0 });
 
             return {
-                otId,
+                otId: otDetails.id,
                 cliente: otDetails.cliente || 'N/A',
                 type: otDetails.type,
                 power: otDetails.power,
                 rpm: otDetails.rpm,
-                status: status,
+                status: otDetails.status,
                 ...totals,
                 breakdown: breakdownByTask,
             };
@@ -438,7 +416,7 @@ export default function ReportsPage() {
 
         return data;
 
-    }, [costTasks, ots, liveTasks, allCompletedTasks, costStatusFilter, costSearchQuery]);
+    }, [costTasks, ots, costStatusFilter, costSearchQuery]);
 
 
     return (

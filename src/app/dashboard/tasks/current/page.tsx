@@ -67,6 +67,7 @@ export interface CompletedTask extends CurrentTaskInfo {
     completionTimestamp: number;
 }
 
+const OT_STORAGE_KEY = 'ots_data';
 const CURRENT_TASKS_KEY = 'current_tasks_map'; 
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
@@ -219,7 +220,7 @@ export default function CurrentTaskPage() {
           
           try {
                 const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
-                const completedTasks = storedCompleted ? JSON.parse(storedCompleted) : [];
+                const completedTasks: CompletedTask[] = storedCompleted ? JSON.parse(storedCompleted) : [];
                 localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify([newCompletedTask, ...completedTasks]));
                 
                 const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
@@ -230,6 +231,20 @@ export default function CurrentTaskPage() {
                     localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
                 } else {
                     localStorage.removeItem(CURRENT_TASKS_KEY);
+                }
+
+                // Update OT status
+                const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+                const ots: OT[] = storedOts ? JSON.parse(storedOts) : [];
+                const otIndex = ots.findIndex(ot => ot.id === newCompletedTask.details.id);
+                if (otIndex !== -1) {
+                    const ot = ots[otIndex];
+                    const tasksForOt = [newCompletedTask, ...completedTasks].filter(t => t.details.id === ot.id);
+                    if (ot.tasks && tasksForOt.length === ot.tasks.length) {
+                        ots[otIndex].status = 'Finalizado';
+                        localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+                        window.dispatchEvent(new StorageEvent('storage', { key: OT_STORAGE_KEY }));
+                    }
                 }
                 
                 setCurrentTaskInfo(null);

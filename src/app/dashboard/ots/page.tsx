@@ -13,10 +13,8 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import QRCode from 'qrcode.react';
 import { useToast } from '@/hooks/use-toast';
-import { initialOts, initialCompletedTasks } from '@/lib/mock-data';
+import { initialOts } from '@/lib/mock-data';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import type { CurrentTaskInfo, CompletedTask } from '../tasks/page';
-import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -45,8 +43,6 @@ export interface OT {
 }
 
 const OT_STORAGE_KEY = 'ots_data';
-const COMPLETED_TASKS_KEY = 'completed_tasks_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map';
 const OTS_PER_PAGE = 10;
 
 export default function OTsPage() {
@@ -65,8 +61,6 @@ export default function OTsPage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
-  const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
-  const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
   const { toast } = useToast();
 
   const loadData = () => {
@@ -78,30 +72,16 @@ export default function OTsPage() {
               setOts(initialOts);
               localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
           }
-          
-          const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
-          setCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
-          
-          const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
-          if (storedLiveTasksMap) {
-              const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-              setLiveTasks(Object.values(liveTasksMap));
-          } else {
-              setLiveTasks([]);
-          }
-
       } catch (error) {
           console.error("Failed to load data from localStorage:", error);
           setOts(initialOts);
-          setCompletedTasks(initialCompletedTasks);
-          setLiveTasks([]);
       }
   };
 
   useEffect(() => {
       loadData();
       const handleStorageChange = (e: StorageEvent) => {
-          if (e.key === OT_STORAGE_KEY || e.key === COMPLETED_TASKS_KEY || e.key === CURRENT_TASKS_KEY) {
+          if (e.key === OT_STORAGE_KEY) {
               loadData();
           }
       };
@@ -111,17 +91,6 @@ export default function OTsPage() {
           window.removeEventListener('storage', handleStorageChange);
       };
   }, []);
-
-  useEffect(() => {
-    try {
-        if (ots.length > 0) {
-            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
-        }
-    } catch (error) {
-        console.error("Failed to save to localStorage:", error);
-    }
-  }, [ots]);
-
 
   const addOt = (newOt: Omit<OT, 'status'>) => {
     const newId = newOt.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
@@ -135,7 +104,9 @@ export default function OTsPage() {
         return;
     }
 
-    setOts(prevOts => [...prevOts, { ...newOt, id: newId, status: 'Ingresado', prioridad: newOt.prioridad || 'Normal' }]);
+    const updatedOts = [...ots, { ...newOt, id: newId, status: 'Ingresado', prioridad: newOt.prioridad || 'Normal' }];
+    setOts(updatedOts);
+    localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(updatedOts));
     setCreateDialogOpen(false);
   };
   
@@ -150,8 +121,9 @@ export default function OTsPage() {
         });
         return;
     }
-
-    setOts(prevOts => prevOts.map(ot => (ot.id === originalId ? updatedOt : ot)));
+    const updatedOts = ots.map(ot => (ot.id === originalId ? updatedOt : ot));
+    setOts(updatedOts);
+    localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(updatedOts));
     setEditingOt(null);
     setEditDialogOpen(false);
      toast({
@@ -172,7 +144,9 @@ export default function OTsPage() {
         status: 'Ingresado' as const
     }));
 
-    setOts(prevOts => [...prevOts, ...newOts]);
+    const updatedOts = [...ots, ...newOts];
+    setOts(updatedOts);
+    localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(updatedOts));
     setImportDialogOpen(false);
     toast({
         title: "Importación Exitosa",
@@ -182,7 +156,9 @@ export default function OTsPage() {
 
   const handleDeleteOt = (otId: string) => {
     const otToDelete = ots.find(ot => ot.id === otId);
-    setOts(prevOts => prevOts.filter(ot => ot.id !== otId));
+    const updatedOts = ots.filter(ot => ot.id !== otId);
+    setOts(updatedOts);
+    localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(updatedOts));
     toast({
         title: "OT Eliminada",
         description: `La orden de trabajo ${otToDelete?.id} ha sido eliminada.`,
@@ -204,31 +180,11 @@ export default function OTsPage() {
     }
     return `${ot.rpm} RPM`;
   }
-
-  const processedOts = useMemo(() => {
-    // Reverse the array to show newest first, then map to add live status
-    return [...ots].reverse().map(ot => {
-        const isLive = liveTasks.some(task => task.details.id === ot.id);
-        const tasksForOt = completedTasks.filter(task => task.details.id === ot.id);
-        
-        let status: OT['status'] = 'Ingresado';
-
-        if (isLive || tasksForOt.length > 0) {
-            status = 'En Proceso';
-        }
-
-        if (ot.tasks && ot.tasks.length > 0 && tasksForOt.length === ot.tasks.length && !isLive) {
-            status = 'Finalizado';
-        }
-
-        return { ...ot, status };
-    });
-  }, [ots, liveTasks, completedTasks]);
   
   const filteredOts = useMemo(() => {
     const query = searchQuery.toLowerCase();
     
-    return processedOts.filter(ot => {
+    return [...ots].reverse().filter(ot => {
         const searchMatch = query === '' || 
             ot.id.toLowerCase().includes(query) ||
             ot.cliente?.toLowerCase().includes(query);
@@ -239,7 +195,7 @@ export default function OTsPage() {
 
         return searchMatch && priorityMatch && statusMatch;
     });
-  }, [searchQuery, priorityFilter, statusFilter, processedOts]);
+  }, [searchQuery, priorityFilter, statusFilter, ots]);
   
   const paginatedOts = useMemo(() => {
     const startIndex = (currentPage - 1) * OTS_PER_PAGE;

@@ -141,17 +141,6 @@ export default function AdminDashboardPage() {
             const tasksForThisOt = allCompletedTasks.filter(t => t.details.id === ot.id);
             const isLive = liveTasks.some(t => t.details.id === ot.id);
 
-            // Determine Status
-            let status = ot.status; // Default to 'Ingresado'
-            if (isLive) {
-                status = 'En Proceso';
-            } else if (tasksForThisOt.length > 0 && ot.tasks && tasksForThisOt.length === ot.tasks.length) {
-                status = 'Finalizado';
-            } else if (tasksForThisOt.length > 0) {
-                 status = 'En Proceso';
-            }
-
-
             // Calculate Times
             const totalExpectedTime = (ot.tasks || [])
                 .map(taskId => {
@@ -201,7 +190,7 @@ export default function AdminDashboardPage() {
             return {
                 id: ot.id,
                 cliente: ot.cliente,
-                status: status,
+                status: ot.status,
                 prioridad: ot.prioridad,
                 tasks: tasksForThisOt,
                 totalExpectedTime,

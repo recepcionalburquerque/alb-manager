@@ -133,24 +133,7 @@ export default function TasksPage() {
           return;
       }
       
-      const processedOts = allOts.map(ot => {
-          const tasksForOt = completedTasks.filter(task => task.details.id === ot.id);
-          let status: OT['status'] = 'Ingresado';
-          
-          const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-          const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-          const isLive = Object.values(allTasksMap).some((task: any) => task.details.id === ot.id);
-
-          if (isLive || tasksForOt.length > 0) {
-              status = 'En Proceso';
-          }
-          if (ot.tasks && ot.tasks.length > 0 && tasksForOt.length === ot.tasks.length && !isLive) {
-              status = 'Finalizado';
-          }
-          return { ...ot, status };
-      });
-      
-      const availableOts = processedOts.filter(ot => ot.status !== 'Finalizado');
+      const availableOts = allOts.filter(ot => ot.status !== 'Finalizado');
 
       const results = availableOts.filter(ot => 
           ot.id.toLowerCase().includes(query) || (ot.cliente && ot.cliente.toLowerCase().includes(query))
@@ -196,6 +179,16 @@ export default function TasksPage() {
         const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
         allTasksMap[currentUser.id] = newTaskInfo;
         localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+
+        // Update OT status to 'En Proceso' if it's 'Ingresado'
+        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+        const ots: OT[] = storedOts ? JSON.parse(storedOts) : [];
+        const otIndex = ots.findIndex(ot => ot.id === foundOt.id);
+        if (otIndex !== -1 && ots[otIndex].status === 'Ingresado') {
+            ots[otIndex].status = 'En Proceso';
+            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+            window.dispatchEvent(new StorageEvent('storage', { key: OT_STORAGE_KEY }));
+        }
         
         window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
         router.push('/dashboard/tasks/current');
@@ -236,6 +229,16 @@ export default function TasksPage() {
         localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
         
         localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify([foundOt]));
+
+        // Update OT status to 'En Proceso' if it's 'Ingresado'
+        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
+        const ots: OT[] = storedOts ? JSON.parse(storedOts) : [];
+        const otIndex = ots.findIndex(ot => ot.id === foundOt.id);
+        if (otIndex !== -1 && ots[otIndex].status === 'Ingresado') {
+            ots[otIndex].status = 'En Proceso';
+            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
+            window.dispatchEvent(new StorageEvent('storage', { key: OT_STORAGE_KEY }));
+        }
 
         window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
         router.push('/dashboard/tasks/current/varnish-session');
