@@ -16,11 +16,10 @@ interface OtImporterProps {
 
 const BRAND_CATALOG_KEY = 'brand_catalog_data';
 
-// Updated headers to match the user's Excel file
 const requiredHeaders = ['OT', 'CLIENTE', 'MARCA', 'EQUIPO', 'HP', 'RPM', 'TENSION', 'FALLA', 'OBSERVACION'];
 const allPossibleHeaders = [
-    'OT', 'FECHA', 'CLIENTE', 'CONTACTO', 'REMITO', 'EQUIPO', 'MARCA', 'MODELO', 'HP', 'RPM', 
-    'KW', 'TENSION', 'Nº SERIE', 'OBSERVACION', 'FALLA', 'SOLICITO', 'ESTADO DE TRABAJO', 
+    'OT', 'FECHA', 'CLIENTE', 'CONTACTO', 'REMITO', 'CODIGO CLIENTE', 'SOLICITO', 'EQUIPO', 'MARCA', 'MODELO', 'HP', 'RPM', 
+    'KW', 'TENSION', 'Nº SERIE', 'OBSERVACION', 'FALLA', 'ESTADO DE TRABAJO', 
     'Presup Nº', 'ORDEN', 'Fecha entrega', 'PRECIO FINAL', 'SEÑA'
 ];
 
@@ -137,7 +136,7 @@ export function OtImporter({ onImport }: OtImporterProps) {
         }
     });
 
-    const ws = XLSX.utils.json_to_sheet([templateData]);
+    const ws = XLSX.utils.json_to_sheet([templateData], { header: allPossibleHeaders });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Plantilla Importacion");
     XLSX.writeFile(wb, "plantilla_importacion_ots.xlsx");
