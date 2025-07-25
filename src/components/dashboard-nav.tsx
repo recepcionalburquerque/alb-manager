@@ -12,7 +12,6 @@ import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
 import type { AuthorizationRequest } from '@/app/dashboard/authorizations/page';
 import type { OT } from '@/app/dashboard/ots/page';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { WegLogo } from './weg-logo';
 
 const navItems = {
   operario: [
@@ -144,10 +143,6 @@ export function DashboardNav() {
         <div className="flex items-center gap-2 p-2">
           <Logo className="w-8 h-8 text-sidebar-primary" />
           <h1 className="text-xl font-headline font-semibold text-sidebar-foreground">OT Manager</h1>
-        </div>
-         <div className="flex flex-col items-center gap-2 py-2">
-          <WegLogo className="h-8 w-auto text-sidebar-foreground" />
-          <p className="text-xs font-semibold tracking-widest text-sidebar-foreground/80">DISTRIBUIDOR</p>
         </div>
       </SidebarHeader>
 
