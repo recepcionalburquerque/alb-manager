@@ -33,12 +33,18 @@ const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 export default function UsersPage() {
     const { user: loggedInUser } = useTabSession();
-    const [users, setUsers] = useState<User[]>(userDatabase.users);
+    const [users, setUsers] = useState<User[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editUser, setEditUser] = useState<User | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const { toast } = useToast();
+    const [isClient, setIsClient] = useState(false);
+
+    useEffect(() => {
+        setIsClient(true);
+        setUsers(userDatabase.users);
+    }, []);
 
     const loadAvatars = () => {
         try {
@@ -165,6 +171,9 @@ export default function UsersPage() {
             });
     }, [users, searchQuery]);
 
+    if (!isClient) {
+        return null; // or a loading skeleton
+    }
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">

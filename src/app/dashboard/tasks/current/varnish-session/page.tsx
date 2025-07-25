@@ -168,7 +168,7 @@ export default function VarnishSessionPage() {
         }
     };
     
-    const handleFinishSession = (finalTime: number) => {
+    const handleFinishSession = (finalTime: number, notes: string) => {
         if (!sessionInfo || !currentUser || batchOts.length === 0) return;
 
         const totalRealSeconds = finalTime;
@@ -189,6 +189,7 @@ export default function VarnishSessionPage() {
             const details: OTDetails = { ...ot, task: VARNISH_TASK_ID };
 
             return {
+                ...sessionInfo,
                 details,
                 suggestedTime: ot.suggestedTimeInSeconds / 3600,
                 userId: currentUser.id,
@@ -196,7 +197,9 @@ export default function VarnishSessionPage() {
                 status: 'Finalizada',
                 actualTime: Math.round(actualTime),
                 date: new Date().toLocaleDateString('es-AR'),
-                taskName: varnishTaskLabel
+                taskName: varnishTaskLabel,
+                notes,
+                completionTimestamp: Date.now(),
             };
         });
 
@@ -233,14 +236,13 @@ export default function VarnishSessionPage() {
         }
     };
     
-    const updateCurrentTaskStatus = (status: TaskStatus) => {
+    const updateCurrentTaskStatus = (updatedTask: CurrentTaskInfo) => {
         if (sessionInfo && currentUser) {
-          const updatedTaskInfo = { ...sessionInfo, status };
-          setSessionInfo(updatedTaskInfo);
+          setSessionInfo(updatedTask);
           try {
                 const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
                 const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-                allTasksMap[currentUser.id] = updatedTaskInfo;
+                allTasksMap[currentUser.id] = updatedTask;
                 localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
                 window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
             } catch (error) {
@@ -249,13 +251,13 @@ export default function VarnishSessionPage() {
         }
     };
 
-    const handleSuspendTask = (reason: string, elapsedTime: number) => {
+    const handleSuspendTask = (reason: string, finalTime: number) => {
         if (!sessionInfo || !currentUser) return;
 
         const suspendedTask = {
             ...sessionInfo,
             suspensionReason: reason,
-            elapsedTime: elapsedTime,
+            elapsedTime: finalTime,
             status: 'Suspendida' as TaskStatus,
             taskName: availableTasks.find(t => t.id === sessionInfo.details.task)?.label || 'N/A',
             uniqueId: `${sessionInfo.details.id}-${sessionInfo.details.task}-${Date.now()}`
@@ -288,7 +290,7 @@ export default function VarnishSessionPage() {
         } catch(e) { console.error(e) }
     };
 
-     const handleRequestSuspension = (reason: string, elapsedTime: number) => {
+     const handleRequestSuspension = (reason: string, finalTime: number) => {
         if (!sessionInfo || !currentUser) return;
 
         const uniqueId = `${sessionInfo.details.id}-${sessionInfo.details.task}-${Date.now()}`;
@@ -297,7 +299,7 @@ export default function VarnishSessionPage() {
         const authRequest: AuthorizationRequest = {
             ...sessionInfo,
             status: 'Esperando Autorización',
-            elapsedTime: elapsedTime,
+            elapsedTime: finalTime,
             taskName: availableTasks.find(t => t.id === sessionInfo.details.task)?.label || 'N/A',
             uniqueId: uniqueId,
             requestTime: requestTime,
@@ -349,13 +351,12 @@ export default function VarnishSessionPage() {
             
             <TaskTracker
                 key={`${sessionInfo.details.id}-${sessionInfo.startTime}`}
+                taskInfo={sessionInfo}
                 taskName="Sesión de Barnizado"
                 suggestedTime={null}
                 onFinishTask={handleFinishSession}
                 onSuspendTask={handleSuspendTask}
                 onRequestSuspension={handleRequestSuspension}
-                startTime={sessionInfo.startTime}
-                initialStatus={sessionInfo.status}
                 onStatusChange={updateCurrentTaskStatus}
                 finishButtonText="Finalizar Lote"
                 isBatchTask={true}
