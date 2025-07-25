@@ -132,7 +132,7 @@ export default function CurrentTaskPage() {
             console.error("Failed to load data from localStorage:", error);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentUser, router, toast]);
+    }, [currentUser, router]);
 
     useEffect(() => {
         if (rejectionCountdown !== null && rejectionCountdown > 0) {

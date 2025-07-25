@@ -173,19 +173,14 @@ export default function TasksPage() {
 
 
   const handleStartTask = () => {
-    if (!currentUser || currentUser.role !== 'Operario') {
-      toast({ title: "Acción no permitida", description: "Solo los operarios pueden iniciar tareas.", variant: 'destructive' });
-      return;
+    if (!currentUser || currentUser.role !== 'Operario' || !foundOt || !formData.task) {
+        toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
+        return;
     }
-    
-    if (foundOt && formData.task) {
-      const details: OTDetails = {
-        ...foundOt,
-        task: formData.task
-      };
-      
-      const now = Date.now();
-      const newTaskInfo: CurrentTaskInfo = { 
+
+    const details: OTDetails = { ...foundOt, task: formData.task };
+    const now = Date.now();
+    const newTaskInfo: CurrentTaskInfo = {
         details: details,
         suggestedTime: formData.suggestedTime || null,
         userId: currentUser.id,
@@ -195,9 +190,9 @@ export default function TasksPage() {
         accumulatedTime: 0,
         activeTabId: tabId,
         lastHeartbeat: now,
-      };
-      
-      try {
+    };
+
+    try {
         const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
         const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
         allTasksMap[currentUser.id] = newTaskInfo;
@@ -206,15 +201,12 @@ export default function TasksPage() {
         window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
         router.push('/dashboard/tasks/current');
 
-      } catch (error) {
+    } catch (error) {
         console.error("Failed to save current task to localStorage:", error);
         toast({ title: "Error", description: "No se pudo guardar la tarea actual.", variant: 'destructive' });
-      }
-
-    } else {
-      toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
     }
-  };
+};
+
 
   const handleStartVarnishSession = () => {
      if (!currentUser || currentUser.role !== 'Operario' || !foundOt) {
@@ -224,14 +216,9 @@ export default function TasksPage() {
     
     const now = Date.now();
     const varnishSessionTask: CurrentTaskInfo = {
-      details: {
-        id: `BARNIZADO-${currentUser.id.slice(-4)}-${Date.now()}`,
+       details: {
+        ...foundOt, // Pass the full OT details
         task: VARNISH_SESSION_TASK_ID, 
-        type: 'Sesión de Barnizado',
-        power: 'N/A',
-        rpm: 'N/A',
-        tension: 'N/A',
-        status: 'En Proceso'
       },
       suggestedTime: null,
       userId: currentUser.id,
