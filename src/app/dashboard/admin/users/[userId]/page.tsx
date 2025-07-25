@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -20,6 +20,8 @@ import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
 import type { CompletedTask, CurrentTaskInfo } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, eachDayOfInterval, format, startOfDay } from 'date-fns';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+
 
 const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -74,6 +76,8 @@ export default function UserProfilePage() {
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
+    const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
+    const [showAvatarActions, setShowAvatarActions] = useState(false);
 
 
     useEffect(() => {
@@ -228,6 +232,25 @@ export default function UserProfilePage() {
         };
         reader.readAsDataURL(file);
     };
+
+    const handleRemoveAvatar = () => {
+        try {
+            setAvatar(null);
+            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+            if (storedAvatars) {
+                const avatars = JSON.parse(storedAvatars);
+                delete avatars[userId];
+                localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(avatars));
+                window.dispatchEvent(new StorageEvent('storage', { key: AVATAR_STORAGE_KEY }));
+            }
+            toast({ title: 'Avatar eliminado', description: 'Se ha restaurado la imagen por defecto.' });
+        } catch (err) {
+            console.error("Failed to remove avatar", err);
+            toast({ title: 'Error', description: 'No se pudo eliminar la foto de perfil.', variant: 'destructive' });
+        }
+        setIsDeleteAlertOpen(false);
+    };
+
 
     const performanceMetrics = useMemo(() => {
         const dailyMetrics: Record<string, { operativeTime: number, extraTime: number, deadTime: number, pausedTime: number, lunchTime: number }> = {};
@@ -388,19 +411,36 @@ export default function UserProfilePage() {
                 <div className="lg:col-span-2 space-y-8">
                      <Card>
                         <CardHeader className="flex flex-col md:flex-row items-start gap-6 space-y-0">
-                            <div className="relative group">
+                            <div 
+                                className="relative group"
+                                onMouseEnter={() => setShowAvatarActions(true)}
+                                onMouseLeave={() => setShowAvatarActions(false)}
+                                onClick={() => setShowAvatarActions(prev => !prev)}
+                            >
                                 <Avatar className="h-20 w-20">
                                     <AvatarImage src={avatar || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${(user.name || 'U').substring(0, 2).toUpperCase()}`} data-ai-hint="user avatar" />
                                     <AvatarFallback>{(user.name || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
                                 </Avatar>
                                 {canEditAvatar && (
                                     <>
-                                        <button
-                                            onClick={() => fileInputRef.current?.click()}
-                                            className="absolute inset-0 bg-black/50 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                                        >
-                                            <Pencil className="h-6 w-6 text-white" />
-                                        </button>
+                                        <div className={`absolute inset-0 bg-black/50 flex items-center justify-center rounded-full transition-opacity ${showAvatarActions ? 'opacity-100' : 'opacity-0 md:group-hover:opacity-100'}`}>
+                                            <button
+                                                onClick={() => fileInputRef.current?.click()}
+                                                className="p-2 text-white hover:bg-white/20 rounded-full"
+                                                aria-label="Cambiar foto"
+                                            >
+                                                <Pencil className="h-5 w-5" />
+                                            </button>
+                                            {avatar && (
+                                                <button
+                                                    onClick={() => setIsDeleteAlertOpen(true)}
+                                                    className="p-2 text-white hover:bg-white/20 rounded-full"
+                                                    aria-label="Eliminar foto"
+                                                >
+                                                    <Trash2 className="h-5 w-5" />
+                                                </button>
+                                            )}
+                                        </div>
                                         <input
                                             type="file"
                                             ref={fileInputRef}
@@ -453,7 +493,7 @@ export default function UserProfilePage() {
                                     })}
                                 </div>
                                  <div className="flex justify-center">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                         {metricCards.slice(3).map((metric) => {
                                             const Icon = metric.icon;
                                             return (
@@ -593,6 +633,28 @@ export default function UserProfilePage() {
                     <Button className="w-full" onClick={handleUpdateUser}>Actualizar Perfil</Button>
                 </div>
             </div>
+
+            <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                           <AlertTriangle className="text-destructive"/> ¿Eliminar foto de perfil?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción es irreversible. Se quitará la foto de perfil actual y se restaurará el avatar por defecto con las iniciales del usuario.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleRemoveAvatar} className="bg-destructive hover:bg-destructive/90">
+                            Sí, eliminar foto
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
         </div>
     );
 }
+
+    
