@@ -239,7 +239,7 @@ export default function UserProfilePage() {
             const firstDate = startOfDay(new Date(Math.min(firstDateCompleted, firstDateSuspended)));
             const lastDate = startOfDay(new Date());
 
-            if (firstDate < lastDate) {
+            if (isFinite(firstDate.getTime()) && firstDate < lastDate) {
               range.push(...eachDayOfInterval({start: firstDate, end: lastDate}));
             }
         }
@@ -394,15 +394,15 @@ export default function UserProfilePage() {
                         </CardHeader>
                         {user.role === 'Operario' && (
                             <CardContent>
-                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-center">
-                                    <div className="p-4 bg-muted/50 rounded-lg col-span-2 md:col-span-3 lg:col-span-6">
+                                <div className="grid grid-cols-2 lg:grid-cols-6 gap-4 text-center">
+                                    <div className="p-4 bg-muted/50 rounded-lg col-span-2 lg:col-span-3">
                                          <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
                                         <div className="text-2xl font-bold flex items-center justify-center gap-2">
                                             <Badge className={getPerformanceColor(performanceMetrics.avgPerformance)}>{performanceMetrics.avgPerformance}</Badge>
                                         </div>
                                         <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
                                     </div>
-                                     <div className="p-4 bg-muted/50 rounded-lg col-span-1 lg:col-span-2">
+                                     <div className="p-4 bg-muted/50 rounded-lg col-span-2 lg:col-span-3">
                                         <CheckCircle className="h-6 w-6 mx-auto text-primary mb-2" />
                                         <p className="text-2xl font-bold">{performanceMetrics.totalTasks}</p>
                                         <p className="text-sm text-muted-foreground">Tareas Completadas</p>
@@ -429,7 +429,7 @@ export default function UserProfilePage() {
                                         <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.pausedTimeHours)}</p>
                                         <p className="text-sm text-muted-foreground">T. en Pausa</p>
                                     </div>
-                                     <div className="p-4 bg-muted/50 rounded-lg col-span-1 lg:col-span-2">
+                                     <div className="p-4 bg-muted/50 rounded-lg col-span-2 lg:col-span-2">
                                         <Skull className="h-6 w-6 mx-auto mb-2 text-red-600" />
                                         <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.deadTimeHours)}</p>
                                         <p className="text-sm text-muted-foreground">T. Muerto</p>
