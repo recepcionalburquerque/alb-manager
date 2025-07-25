@@ -97,6 +97,8 @@ const defaultFormValues: OtFormData = {
     observaciones: '',
 };
 
+const BRAND_CATALOG_KEY = 'brand_catalog_data';
+
 export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const { toast } = useToast();
     const [estimationState, formAction] = useActionState(getEstimatedDuration, null);
@@ -123,7 +125,6 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const showMecanizadoSubTasks = watchTasks?.includes('mecanizado_torneria');
     const showMecanizadoOtrosInput = watchMecanizadoSubTasks?.includes('otros');
     
-    // Effect to update binary string when checkboxes change
     useEffect(() => {
         const binaryString = mecanizadoSubTasks
             .map(subtask => (watchMecanizadoSubTasks.includes(subtask.id) ? '1' : '0'))
@@ -140,17 +141,12 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 .filter((subtask, index) => value[index] === '1')
                 .map(subtask => subtask.id);
             
-            // Check if "otros" is one of the selected tasks
             const hasOtros = newSubTasks.includes('otros');
-
-            // Get current value of "otros" checkbox from overall form state
             const isOtrosCheckedInForm = watchMecanizadoSubTasks.includes('otros');
 
             if (hasOtros && !isOtrosCheckedInForm) {
-                // if binary string adds 'otros', add it to the form
                 setValue('mecanizadoSubTasks', [...newSubTasks]);
             } else if (!hasOtros && isOtrosCheckedInForm) {
-                // if binary string removes 'otros', keep it if it was there
                  setValue('mecanizadoSubTasks', [...newSubTasks, 'otros']);
             }
             else {
@@ -159,12 +155,26 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         }
     };
 
-
     const handleFormSubmit = (data: OtFormData) => {
         // Clear 'mecanizadoOtros' if 'otros' is not selected
         if (!data.mecanizadoSubTasks?.includes('otros')) {
             data.mecanizadoOtros = '';
         }
+
+        // Add brand to catalog
+        if (data.marca) {
+            try {
+                const storedBrands = localStorage.getItem(BRAND_CATALOG_KEY);
+                const brands: string[] = storedBrands ? JSON.parse(storedBrands) : [];
+                if (!brands.includes(data.marca.trim())) {
+                    brands.push(data.marca.trim());
+                    localStorage.setItem(BRAND_CATALOG_KEY, JSON.stringify(brands));
+                }
+            } catch (e) {
+                console.error("Failed to update brand catalog:", e);
+            }
+        }
+
         const dataToSubmit = initialData ? { ...initialData, ...data } : data;
         onSubmit(dataToSubmit);
         if (!initialData) {
@@ -228,34 +238,18 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="ot-power">Potencia en HP</Label>
-                    <Controller
-                        name="power"
-                        control={control}
-                        render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger id="ot-power"><SelectValue placeholder="Seleccione HP" /></SelectTrigger>
-                                <SelectContent className="max-h-60">
-                                    {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        )}
-                    />
+                    <Input id="ot-power" {...register('power')} list="hp-options" placeholder="Ej: 10 HP" />
+                    <datalist id="hp-options">
+                        {hpOptions.map(hp => <option key={hp} value={hp} />)}
+                    </datalist>
                     {errors.power && <p className="text-sm text-destructive">{errors.power.message}</p>}
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="ot-rpm">RPM</Label>
-                    <Controller
-                        name="rpm"
-                        control={control}
-                        render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger id="ot-rpm"><SelectValue placeholder="Seleccione RPM" /></SelectTrigger>
-                                <SelectContent>
-                                    {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'Otras' || rpm === 'N/A' ? rpm : `${rpm} RPM`}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        )}
-                    />
+                    <Input id="ot-rpm" {...register('rpm')} list="rpm-options" placeholder="Ej: 1500" />
+                    <datalist id="rpm-options">
+                        {rpmOptions.map(rpm => <option key={rpm} value={rpm} />)}
+                    </datalist>
                     {errors.rpm && <p className="text-sm text-destructive">{errors.rpm.message}</p>}
                 </div>
                 {watchRpm === 'Otras' && (
@@ -272,18 +266,10 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 )}
                  <div className="grid gap-2">
                     <Label htmlFor="ot-voltage">Tensión</Label>
-                     <Controller
-                        name="tension"
-                        control={control}
-                        render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger id="ot-voltage"><SelectValue placeholder="Seleccione Tensión" /></SelectTrigger>
-                                <SelectContent>
-                                    {tensionOptions.map(tension => <SelectItem key={tension} value={tension}>{tension}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        )}
-                    />
+                    <Input id="ot-voltage" {...register('tension')} list="tension-options" placeholder="Ej: 380V" />
+                    <datalist id="tension-options">
+                        {tensionOptions.map(tension => <option key={tension} value={tension} />)}
+                    </datalist>
                     {errors.tension && <p className="text-sm text-destructive">{errors.tension.message}</p>}
                 </div>
                  <div className="grid gap-2">

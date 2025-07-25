@@ -10,12 +10,19 @@ import { UploadCloud, FileText, CheckCircle } from 'lucide-react';
 import type { OT } from '@/app/dashboard/ots/page';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
-
 interface OtImporterProps {
   onImport: (data: Omit<OT, 'status'>[]) => void;
 }
 
-const requiredHeaders = ['OT Nº', 'Cliente', 'Marca', 'Tipo', 'Potencia', 'RPM', 'Tension', 'Falla Aparente', 'Observaciones'];
+const BRAND_CATALOG_KEY = 'brand_catalog_data';
+
+// Updated headers to match the user's Excel file
+const requiredHeaders = ['OT', 'CLIENTE', 'MARCA', 'EQUIPO', 'HP', 'RPM', 'TENSION', 'FALLA', 'OBSERVACION'];
+const allPossibleHeaders = [
+    'OT', 'FECHA', 'CLIENTE', 'CONTACTO', 'REMITO', 'EQUIPO', 'MARCA', 'MODELO', 'HP', 'RPM', 
+    'KW', 'TENSION', 'Nº SERIE', 'OBSERVACION', 'FALLA', 'SOLICITO', 'ESTADO DE TRABAJO', 
+    'Presup Nº', 'ORDEN', 'Fecha entrega', 'PRECIO FINAL', 'SEÑA'
+];
 
 export function OtImporter({ onImport }: OtImporterProps) {
   const [importedData, setImportedData] = useState<Omit<OT, 'status'>[]>([]);
@@ -48,21 +55,48 @@ export function OtImporter({ onImport }: OtImporterProps) {
         const missingHeaders = requiredHeaders.filter(h => !headers.includes(h));
 
         if (missingHeaders.length > 0) {
-            setError(`Faltan las siguientes columnas requeridas: ${missingHeaders.join(', ')}`);
+            setError(`Faltan las siguientes columnas requeridas en el Excel: ${missingHeaders.join(', ')}`);
             return;
         }
         
-        const formattedData = json.map(row => ({
-          id: String(row['OT Nº']),
-          cliente: String(row['Cliente']),
-          marca: String(row['Marca']),
-          type: String(row['Tipo']),
-          power: String(row['Potencia']),
-          rpm: String(row['RPM']),
-          tension: String(row['Tension']),
-          fallaAparente: String(row['Falla Aparente']),
-          observaciones: String(row['Observaciones']),
-        }));
+        const newBrands: string[] = [];
+        const formattedData = json.map(row => {
+          const marca = String(row['MARCA'] || '').trim();
+          if (marca && !newBrands.includes(marca)) {
+              newBrands.push(marca);
+          }
+          return {
+            id: String(row['OT']),
+            cliente: String(row['CLIENTE']),
+            marca: marca,
+            type: String(row['EQUIPO']),
+            power: String(row['HP']),
+            rpm: String(row['RPM']),
+            tension: String(row['TENSION']),
+            fallaAparente: String(row['FALLA'] || ''),
+            observaciones: String(row['OBSERVACION'] || ''),
+          }
+        });
+        
+        // Update brand catalog "behind the scenes"
+        if (newBrands.length > 0) {
+           try {
+                const storedBrands = localStorage.getItem(BRAND_CATALOG_KEY);
+                const brands: string[] = storedBrands ? JSON.parse(storedBrands) : [];
+                let brandsUpdated = false;
+                newBrands.forEach(brand => {
+                    if (!brands.includes(brand)) {
+                        brands.push(brand);
+                        brandsUpdated = true;
+                    }
+                });
+                if (brandsUpdated) {
+                    localStorage.setItem(BRAND_CATALOG_KEY, JSON.stringify(brands));
+                }
+            } catch (e) {
+                console.error("Failed to update brand catalog from import:", e);
+            }
+        }
         
         setImportedData(formattedData);
       } catch (e) {
@@ -86,33 +120,27 @@ export function OtImporter({ onImport }: OtImporterProps) {
   };
   
   const downloadTemplate = () => {
-    const ws = XLSX.utils.json_to_sheet([
-        { 
-            'OT Nº': 'OT-00001', 
-            'Cliente': 'Cliente A',
-            'Marca': 'WEG',
-            'Tipo': 'Motor', 
-            'Potencia': '10 HP', 
-            'RPM': '1500', 
-            'Tension': '380V',
-            'Falla Aparente': 'No arranca',
-            'Observaciones': 'Carcasa con óxido'
-        },
-        { 
-            'OT Nº': 'OT-00002', 
-            'Cliente': 'Cliente B',
-            'Marca': 'Grundfos',
-            'Tipo': 'Bomba', 
-            'Potencia': '5.5 HP', 
-            'RPM': '3000', 
-            'Tension': '220V',
-            'Falla Aparente': 'Pierde agua por el sello',
-            'Observaciones': 'Viene sin caja de conexiones'
-        },
-    ]);
+    const templateData: Record<string, string> = {};
+    allPossibleHeaders.forEach(header => {
+        // Pre-fill with example data for clarity
+        switch(header) {
+            case 'OT': templateData[header] = 'OT-00001'; break;
+            case 'CLIENTE': templateData[header] = 'Cliente de Ejemplo'; break;
+            case 'MARCA': templateData[header] = 'WEG'; break;
+            case 'EQUIPO': templateData[header] = 'Motor'; break;
+            case 'HP': templateData[header] = '10 HP'; break;
+            case 'RPM': templateData[header] = '1500'; break;
+            case 'TENSION': templateData[header] = '380V'; break;
+            case 'FALLA': templateData[header] = 'No arranca'; break;
+            case 'OBSERVACION': templateData[header] = 'Revisar rodamientos'; break;
+            default: templateData[header] = '';
+        }
+    });
+
+    const ws = XLSX.utils.json_to_sheet([templateData]);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Plantilla OTs");
-    XLSX.writeFile(wb, "plantilla_ots.xlsx");
+    XLSX.utils.book_append_sheet(wb, ws, "Plantilla Importacion");
+    XLSX.writeFile(wb, "plantilla_importacion_ots.xlsx");
   };
 
   return (
@@ -121,7 +149,7 @@ export function OtImporter({ onImport }: OtImporterProps) {
             <FileText className="h-4 w-4" />
             <AlertTitle>Formato del Archivo</AlertTitle>
             <AlertDescription className="flex flex-col sm:flex-row justify-between sm:items-center">
-                <span>El Excel debe tener las columnas requeridas.</span>
+                <span>El Excel debe tener las columnas requeridas. Las demás serán ignoradas.</span>
                  <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto self-start sm:self-center">Descargar Plantilla</Button>
             </AlertDescription>
         </Alert>
@@ -159,9 +187,9 @@ export function OtImporter({ onImport }: OtImporterProps) {
             <Table>
                 <TableHeader>
                 <TableRow>
-                    <TableHead>OT Nº</TableHead>
+                    <TableHead>OT</TableHead>
                     <TableHead>Cliente</TableHead>
-                    <TableHead>Tipo</TableHead>
+                    <TableHead>Equipo</TableHead>
                 </TableRow>
                 </TableHeader>
                 <TableBody>
