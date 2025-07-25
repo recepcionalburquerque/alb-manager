@@ -330,6 +330,45 @@ export default function UserProfilePage() {
     const canEditName = loggedInUser?.role === 'Administrador';
     const canEditAvatar = loggedInUser?.role === 'Administrador';
     const isAdminViewing = loggedInUser?.role === 'Administrador';
+    
+    const metricCards = [
+        {
+            icon: CheckCircle,
+            label: "Tareas Completadas",
+            value: performanceMetrics.totalTasks,
+            iconColor: "text-primary",
+        },
+        {
+            icon: Timer,
+            label: "T. Operativo",
+            value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours),
+            iconColor: "text-green-600",
+        },
+        ...(isAdminViewing ? [{
+            icon: PlusCircle,
+            label: "T. Extra",
+            value: formatHoursAndMinutes(performanceMetrics.extraTimeHours),
+            iconColor: "text-blue-600",
+        }] : []),
+        {
+            icon: Utensils,
+            label: "T. de Almuerzo",
+            value: formatHoursAndMinutes(performanceMetrics.lunchTimeHours),
+            iconColor: "text-orange-600",
+        },
+        {
+            icon: Coffee,
+            label: "T. en Pausa",
+            value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours),
+            iconColor: "text-yellow-600",
+        },
+        {
+            icon: Skull,
+            label: "T. Muerto",
+            value: formatHoursAndMinutes(performanceMetrics.deadTimeHours),
+            iconColor: "text-red-600",
+        },
+    ];
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -393,46 +432,38 @@ export default function UserProfilePage() {
                             </div>
                         </CardHeader>
                         {user.role === 'Operario' && (
-                            <CardContent>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
-                                    <div className="p-4 bg-muted/50 rounded-lg md:col-span-3">
-                                         <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
-                                        <div className="text-2xl font-bold flex items-center justify-center gap-2">
-                                            <Badge className={getPerformanceColor(performanceMetrics.avgPerformance)}>{performanceMetrics.avgPerformance}</Badge>
-                                        </div>
-                                        <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
+                            <CardContent className="space-y-4">
+                               <div className="p-4 bg-muted/50 rounded-lg text-center">
+                                     <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
+                                    <div className="text-2xl font-bold flex items-center justify-center gap-2">
+                                        <Badge className={getPerformanceColor(performanceMetrics.avgPerformance)}>{performanceMetrics.avgPerformance}</Badge>
                                     </div>
-                                    <div className="p-4 bg-muted/50 rounded-lg">
-                                        <CheckCircle className="h-6 w-6 mx-auto text-primary mb-2" />
-                                        <p className="text-2xl font-bold">{performanceMetrics.totalTasks}</p>
-                                        <p className="text-sm text-muted-foreground">Tareas Completadas</p>
-                                    </div>
-                                    <div className="p-4 bg-muted/50 rounded-lg">
-                                        <Timer className="h-6 w-6 mx-auto text-green-600 mb-2" />
-                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.operativeTimeHours)}</p>
-                                        <p className="text-sm text-muted-foreground">T. Operativo</p>
-                                    </div>
-                                     {isAdminViewing && (
-                                        <div className="p-4 bg-muted/50 rounded-lg">
-                                            <PlusCircle className="h-6 w-6 mx-auto text-blue-600 mb-2" />
-                                            <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.extraTimeHours)}</p>
-                                            <p className="text-sm text-muted-foreground">T. Extra</p>
-                                        </div>
-                                    )}
-                                    <div className="p-4 bg-muted/50 rounded-lg">
-                                        <Utensils className="h-6 w-6 mx-auto text-orange-600 mb-2" />
-                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.lunchTimeHours)}</p>
-                                        <p className="text-sm text-muted-foreground">T. de Almuerzo</p>
-                                    </div>
-                                    <div className="p-4 bg-muted/50 rounded-lg">
-                                        <Coffee className="h-6 w-6 mx-auto text-yellow-600 mb-2" />
-                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.pausedTimeHours)}</p>
-                                        <p className="text-sm text-muted-foreground">T. en Pausa</p>
-                                    </div>
-                                     <div className="p-4 bg-muted/50 rounded-lg">
-                                        <Skull className="h-6 w-6 mx-auto mb-2 text-red-600" />
-                                        <p className="text-2xl font-bold">{formatHoursAndMinutes(performanceMetrics.deadTimeHours)}</p>
-                                        <p className="text-sm text-muted-foreground">T. Muerto</p>
+                                    <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                     {metricCards.slice(0, 3).map((metric) => {
+                                        const Icon = metric.icon;
+                                        return (
+                                            <div key={metric.label} className="p-4 bg-muted/50 rounded-lg text-center">
+                                                <Icon className={`h-6 w-6 mx-auto mb-2 ${metric.iconColor}`} />
+                                                <p className="text-2xl font-bold">{metric.value}</p>
+                                                <p className="text-sm text-muted-foreground">{metric.label}</p>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                                 <div className="flex justify-center">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        {metricCards.slice(3).map((metric) => {
+                                            const Icon = metric.icon;
+                                            return (
+                                                <div key={metric.label} className="p-4 bg-muted/50 rounded-lg text-center w-[180px]">
+                                                    <Icon className={`h-6 w-6 mx-auto mb-2 ${metric.iconColor}`} />
+                                                    <p className="text-2xl font-bold">{metric.value}</p>
+                                                    <p className="text-sm text-muted-foreground">{metric.label}</p>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             </CardContent>
