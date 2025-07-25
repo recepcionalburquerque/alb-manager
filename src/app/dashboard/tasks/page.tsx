@@ -138,7 +138,9 @@ export default function TasksPage() {
           const tasksForOt = completedTasks.filter(task => task.details.id === ot.id);
           let status: OT['status'] = 'Ingresado';
           // A task is only live if it's in the current tasks map
-          const isLive = Object.values(JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}')).some((task: any) => task.details.id === ot.id);
+          const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
+          const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
+          const isLive = Object.values(allTasksMap).some((task: any) => task.details.id === ot.id);
 
           if (isLive || tasksForOt.length > 0) {
               status = 'En Proceso';
