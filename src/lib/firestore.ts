@@ -15,9 +15,12 @@ import {
   getDoc,
 } from 'firebase/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
-import { initialOts } from './mock-data';
+import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/current/page';
+import type { AuthorizationRequest } from '@/app/dashboard/authorizations/page';
 
 const OTsCollection = collection(db, 'ots');
+const TasksCollection = collection(db, 'tasks');
+const AuthorizationsCollection = collection(db, 'authorizations');
 
 // --- OT Management ---
 
@@ -58,7 +61,6 @@ export async function updateOt(otId: string, otData: Partial<OT>): Promise<void>
   }
 }
 
-
 export async function deleteOt(otId: string): Promise<void> {
   try {
     const otRef = doc(db, 'ots', otId);
@@ -69,21 +71,48 @@ export async function deleteOt(otId: string): Promise<void> {
   }
 }
 
-// NOTE: This function is for seeding the database if it's empty.
-// We are choosing not to use it based on the user's request.
-// It's kept here for potential future testing/development needs.
-export async function seedInitialOts() {
-    const snapshot = await getDocs(OTsCollection);
+
+// --- Task Management ---
+
+// This function will get the current active task for a user
+export async function getCurrentTaskForUser(userId: string): Promise<CurrentTaskInfo | null> {
+    const q = query(TasksCollection, where("userId", "==", userId), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
+    const snapshot = await getDocs(q);
     if (snapshot.empty) {
-        const batch = writeBatch(db);
-        initialOts.forEach((ot) => {
-            const docRef = doc(db, "ots", ot.id);
-            batch.set(docRef, ot);
-        });
-        await batch.commit();
-        console.log("Firestore has been seeded with initial OTs.");
-        return true;
+        return null;
     }
-    console.log("Firestore already contains data, skipping seed.");
-    return false;
+    // Assuming a user can only have one active task at a time
+    return snapshot.docs[0].data() as CurrentTaskInfo;
+}
+
+// Start a new task
+export async function startTask(taskInfo: CurrentTaskInfo): Promise<void> {
+    const taskRef = doc(TasksCollection, taskInfo.uniqueId);
+    await setDoc(taskRef, taskInfo);
+}
+
+// Update an existing task
+export async function updateTask(taskId: string, updates: Partial<CurrentTaskInfo>): Promise<void> {
+    const taskRef = doc(TasksCollection, taskId);
+    await updateDoc(taskRef, updates);
+}
+
+// Finish a task (move it to a 'completed' state/collection could be a strategy)
+export async function completeTask(completedTask: CompletedTask): Promise<void> {
+    const taskRef = doc(TasksCollection, completedTask.uniqueId!);
+    await setDoc(taskRef, completedTask, { merge: true }); // Using set with merge to handle it like an update/insert
+}
+
+// Get completed tasks for a user
+export async function getCompletedTasksForUser(userId: string): Promise<CompletedTask[]> {
+  const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Finalizada"));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(doc => doc.data() as CompletedTask);
+}
+
+
+// --- Authorization Management ---
+export async function createAuthorizationRequest(authRequest: AuthorizationRequest): Promise<void> {
+    const authRef = doc(AuthorizationsCollection, authRequest.uniqueId);
+    await setDoc(authRef, authRequest);
 }

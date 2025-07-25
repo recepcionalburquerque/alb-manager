@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Button } from '@/components/ui/button';
@@ -9,12 +9,11 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Wind } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Wind, Loader2 } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
 import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
-import { initialOts, initialCompletedTasks } from '@/lib/mock-data';
 import type { OT, Priority } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -22,6 +21,7 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt } from '@/lib/firestore';
 
 
 export interface OTDetails extends OT {
@@ -30,11 +30,6 @@ export interface OTDetails extends OT {
 
 
 type Mode = 'selection' | 'manual' | 'qr';
-
-const OT_STORAGE_KEY = 'ots_data';
-const COMPLETED_TASKS_KEY = 'completed_tasks_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map'; 
-const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
 
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
@@ -46,56 +41,46 @@ export default function TasksPage() {
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [allOts, setAllOts] = useState<OT[]>([]);
   const [hasActiveTask, setHasActiveTask] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isPending, startTransition] = useTransition();
 
   const { toast } = useToast();
   const router = useRouter();
   const { user: currentUser, tabId } = useTabSession();
 
 
-  const loadData = () => {
+  const loadData = async () => {
+    setIsLoading(true);
     try {
-        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-        if (storedOts && storedOts !== '[]') {
-            setAllOts(JSON.parse(storedOts));
-        } else {
-            setAllOts(initialOts);
-            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
-        }
-        
-        const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
-        setCompletedTasks(storedCompleted ? JSON.parse(storedCompleted) : initialCompletedTasks);
+        const firestoreOts = await getOts();
+        setAllOts(firestoreOts);
     
         if (currentUser) {
-            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            if (allTasksMap[currentUser.id]) {
-                setHasActiveTask(true);
-            } else {
-                setHasActiveTask(false);
-            }
+            const userTasks = await getCompletedTasksForUser(currentUser.id);
+            setCompletedTasks(userTasks);
+
+            const activeTask = await getCurrentTaskForUser(currentUser.id);
+            setHasActiveTask(!!activeTask);
         } else {
             setHasActiveTask(false);
         }
     } catch (error) {
-        console.error("Failed to load data from localStorage:", error);
+        console.error("Failed to load data from Firestore:", error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
-
-    const handleStorageChange = () => {
-        loadData();
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-
+    if(currentUser) {
+      loadData();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
   
   const userCompletedTasks = useMemo(() => {
       if (!currentUser) return [];
-      return completedTasks.filter(task => task.userId === currentUser.id);
+      return completedTasks.sort((a,b) => b.completionTimestamp - a.completionTimestamp);
   }, [completedTasks, currentUser]);
 
 
@@ -151,52 +136,47 @@ export default function TasksPage() {
           setSearchMessage('OT no encontrada o ya está finalizada.');
       }
 
-  }, [otSearchQuery, allOts, completedTasks]);
+  }, [otSearchQuery, allOts]);
 
 
   const handleStartTask = () => {
-    if (!currentUser || currentUser.role !== 'Operario' || !foundOt || !formData.task) {
-        toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
-        return;
-    }
+    startTransition(async () => {
+      if (!currentUser || currentUser.role !== 'Operario' || !foundOt || !formData.task) {
+          toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
+          return;
+      }
 
-    const details: OTDetails = { ...foundOt, task: formData.task };
-    const now = Date.now();
-    const newTaskInfo: CurrentTaskInfo = {
-        details: details,
-        suggestedTime: formData.suggestedTime || null,
-        userId: currentUser.id,
-        status: 'En Proceso',
-        startTime: now,
-        lastStartTime: now,
-        accumulatedTime: 0,
-        activeTabId: tabId,
-        lastHeartbeat: now,
-    };
+      const details: OTDetails = { ...foundOt, task: formData.task };
+      const now = Date.now();
+      const uniqueId = `${details.id}-${details.task}-${currentUser.id}-${now}`;
 
-    try {
-        const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-        const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-        allTasksMap[currentUser.id] = newTaskInfo;
-        localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+      const newTaskInfo: CurrentTaskInfo = {
+          details: details,
+          suggestedTime: formData.suggestedTime || null,
+          userId: currentUser.id,
+          status: 'En Proceso',
+          startTime: now,
+          lastStartTime: now,
+          accumulatedTime: 0,
+          activeTabId: tabId,
+          lastHeartbeat: now,
+          uniqueId,
+      };
 
-        // Update OT status to 'En Proceso' if it's 'Ingresado'
-        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-        const ots: OT[] = storedOts ? JSON.parse(storedOts) : [];
-        const otIndex = ots.findIndex(ot => ot.id === foundOt.id);
-        if (otIndex !== -1 && ots[otIndex].status === 'Ingresado') {
-            ots[otIndex].status = 'En Proceso';
-            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
-            window.dispatchEvent(new StorageEvent('storage', { key: OT_STORAGE_KEY }));
-        }
-        
-        window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-        router.push('/dashboard/tasks/current');
+      try {
+          await startTask(newTaskInfo);
 
-    } catch (error) {
-        console.error("Failed to save current task to localStorage:", error);
-        toast({ title: "Error", description: "No se pudo guardar la tarea actual.", variant: 'destructive' });
-    }
+          if (foundOt.status === 'Ingresado') {
+              await updateOt(foundOt.id, { status: 'En Proceso' });
+          }
+          
+          router.push('/dashboard/tasks/current');
+
+      } catch (error) {
+          console.error("Failed to save current task to Firestore:", error);
+          toast({ title: "Error", description: "No se pudo guardar la tarea actual.", variant: "destructive" });
+      }
+    });
 };
 
 
@@ -206,46 +186,10 @@ export default function TasksPage() {
       return;
     }
     
-    const now = Date.now();
-    const varnishSessionTask: CurrentTaskInfo = {
-       details: {
-        ...foundOt,
-        task: VARNISH_SESSION_TASK_ID, 
-      },
-      suggestedTime: null,
-      userId: currentUser.id,
-      status: 'En Proceso',
-      startTime: now,
-      lastStartTime: now,
-      accumulatedTime: 0,
-      activeTabId: tabId,
-      lastHeartbeat: now,
-    };
+    // This function will need a more complex migration later if we need to store varnish sessions in firestore
+    // For now, it will be disabled.
+    toast({ title: "Función no disponible", description: "El lote de barnizado se activará en una futura versión.", variant: 'default' });
 
-    try {
-        const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-        const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-        allTasksMap[currentUser.id] = varnishSessionTask;
-        localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-        
-        localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify([foundOt]));
-
-        // Update OT status to 'En Proceso' if it's 'Ingresado'
-        const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-        const ots: OT[] = storedOts ? JSON.parse(storedOts) : [];
-        const otIndex = ots.findIndex(ot => ot.id === foundOt.id);
-        if (otIndex !== -1 && ots[otIndex].status === 'Ingresado') {
-            ots[otIndex].status = 'En Proceso';
-            localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(ots));
-            window.dispatchEvent(new StorageEvent('storage', { key: OT_STORAGE_KEY }));
-        }
-
-        window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-        router.push('/dashboard/tasks/current/varnish-session');
-    } catch (error) {
-        console.error("Failed to start varnish session:", error);
-        toast({ title: "Error", description: "No se pudo iniciar la sesión de barnizado.", variant: 'destructive' });
-    }
   };
 
 
@@ -456,16 +400,17 @@ export default function TasksPage() {
                             <Button 
                                 type="button" 
                                 className="w-full sm:w-auto" 
-                                disabled={!foundOt || !formData.task}
+                                disabled={!foundOt || !formData.task || isPending}
                                 onClick={handleStartTask}
                             >
+                                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 Comenzar Tarea (Solo esta OT)
                             </Button>
                             <Button 
                                 type="button" 
                                 variant="outline" 
                                 className="w-full sm:w-auto" 
-                                disabled={!foundOt || !formData.task}
+                                disabled={!foundOt || !formData.task || isPending}
                                 onClick={handleStartVarnishSession}
                             >
                                 <Wind className="mr-2 h-4 w-4" /> Iniciar Lote de Barnizado
@@ -475,9 +420,10 @@ export default function TasksPage() {
                         <Button 
                             type="button" 
                             className="w-full sm:w-auto" 
-                            disabled={!foundOt || !formData.task}
+                            disabled={!foundOt || !formData.task || isPending}
                             onClick={handleStartTask}
                         >
+                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Comenzar Tarea <ArrowRight className="ml-2 h-4 w-4" />
                         </Button>
                     )}
@@ -574,7 +520,9 @@ export default function TasksPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {userCompletedTasks.length > 0 ? (
+                            {isLoading ? (
+                                <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando tareas...</TableCell></TableRow>
+                            ) : userCompletedTasks.length > 0 ? (
                                 userCompletedTasks.slice(0, 5).map((task, index) => {
                                     const performance = getPerformance(task.suggestedTime, task.actualTime);
                                     return (
