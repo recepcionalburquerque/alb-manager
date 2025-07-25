@@ -133,11 +133,10 @@ export default function TasksPage() {
           return;
       }
       
-      // Calculate status for all OTs first
       const processedOts = allOts.map(ot => {
           const tasksForOt = completedTasks.filter(task => task.details.id === ot.id);
           let status: OT['status'] = 'Ingresado';
-          // A task is only live if it's in the current tasks map
+          
           const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
           const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
           const isLive = Object.values(allTasksMap).some((task: any) => task.details.id === ot.id);
@@ -217,7 +216,7 @@ export default function TasksPage() {
     const now = Date.now();
     const varnishSessionTask: CurrentTaskInfo = {
        details: {
-        ...foundOt, // Pass the full OT details
+        ...foundOt,
         task: VARNISH_SESSION_TASK_ID, 
       },
       suggestedTime: null,
