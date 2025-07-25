@@ -252,7 +252,7 @@ export default function UserProfilePage() {
 
             const firstActivity = Math.min(
                 ...tasksForDay.map(t => t.startTime),
-                ...suspendedForDay.map(t => t.startTime)
+                ...suspendedForDay.map(t => t.suspensionTimestamp)
             );
             const lastActivity = Math.max(
                 ...tasksForDay.map(t => t.completionTimestamp),
@@ -390,9 +390,9 @@ export default function UserProfilePage() {
                                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-center">
                                     <div className="p-4 bg-muted/50 rounded-lg col-span-2 md:col-span-3 lg:col-span-6">
                                          <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
-                                        <p className="text-2xl font-bold flex items-center justify-center gap-2">
+                                        <div className="text-2xl font-bold flex items-center justify-center gap-2">
                                             <Badge className={getPerformanceColor(performanceMetrics.avgPerformance)}>{performanceMetrics.avgPerformance}</Badge>
-                                        </p>
+                                        </div>
                                         <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
                                     </div>
                                      <div className="p-4 bg-muted/50 rounded-lg col-span-1 lg:col-span-2">
@@ -558,5 +558,3 @@ export default function UserProfilePage() {
         </div>
     );
 }
-
-      
