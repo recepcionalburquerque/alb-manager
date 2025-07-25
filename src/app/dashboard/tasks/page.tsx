@@ -13,7 +13,7 @@ import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, 
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
-import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID } from '@/lib/constants';
+import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { initialOts, initialCompletedTasks } from '@/lib/mock-data';
 import type { OT, Priority } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
@@ -226,7 +226,7 @@ export default function TasksPage() {
     const varnishSessionTask: CurrentTaskInfo = {
       details: {
         id: `BARNIZADO-${currentUser.id.slice(-4)}-${Date.now()}`,
-        task: VARNISH_TASK_ID, // Special ID for varnish sessions
+        task: VARNISH_SESSION_TASK_ID, 
         type: 'Sesión de Barnizado',
         power: 'N/A',
         rpm: 'N/A',
@@ -249,7 +249,6 @@ export default function TasksPage() {
         allTasksMap[currentUser.id] = varnishSessionTask;
         localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
         
-        // Add the current OT as the first item in the batch
         localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify([foundOt]));
 
         window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));

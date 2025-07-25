@@ -1,6 +1,7 @@
 
 
 export const VARNISH_TASK_ID = 'barnizado';
+export const VARNISH_SESSION_TASK_ID = 'BARNIZADO-SESION-LOTE';
 
 export const hpOptions = [
     '0.5 HP', '0.75 HP', '1 HP', '1.5 HP', '2 HP', '3 HP', '4 HP', '5.5 HP', 

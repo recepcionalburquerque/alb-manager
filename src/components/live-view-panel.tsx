@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Building, Briefcase, User, Search, Users, Wrench, Wind } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_TASK_ID } from '@/lib/constants';
+import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase, initialOts } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
@@ -195,14 +195,16 @@ export function LiveViewPanel() {
 
             const aggregatedTasks = allTasks.map(taskInfo => {
                 const user = users.find(u => u.id === taskInfo.userId);
-                const isVarnishSession = taskInfo.details.task === VARNISH_TASK_ID;
+                const isVarnishSession = taskInfo.details.task === VARNISH_SESSION_TASK_ID;
                 
-                // Fetch the latest OT details from the main list
                 const latestOtDetails = allOts.find(ot => ot.id === taskInfo.details.id) || taskInfo.details;
                 
-                const taskLabel = isVarnishSession 
-                    ? 'Sesión de Barnizado'
-                    : availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
+                let taskLabel = 'Tarea no definida';
+                if (isVarnishSession) {
+                    taskLabel = 'Sesión de Barnizado';
+                } else {
+                    taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
+                }
                 
                 let varnishBatchOts: OT[] = [];
                 if (isVarnishSession) {
@@ -214,7 +216,7 @@ export function LiveViewPanel() {
 
                 return {
                     ...taskInfo,
-                    details: latestOtDetails, // Use the latest details
+                    details: latestOtDetails, 
                     userName: user?.name || 'Usuario Desconocido',
                     clientName: latestOtDetails.cliente || 'N/A',
                     taskName: taskLabel,

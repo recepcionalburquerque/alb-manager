@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Search, Wind, PlusCircle, Trash2, QrCode } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID } from '@/lib/constants';
+import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { initialOts } from '@/lib/mock-data';
 import type { OT } from '../../../ots/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -48,8 +48,8 @@ export default function VarnishSessionPage() {
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             const taskFromStorage = allTasksMap[currentUser.id];
             
-            if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_TASK_ID) {
-                // If there's no task, redirect safely.
+            if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_SESSION_TASK_ID) {
+                // If there's no task, or not a session task, redirect safely.
                 if (typeof window !== 'undefined') {
                     router.replace('/dashboard/tasks');
                 }
@@ -84,7 +84,7 @@ export default function VarnishSessionPage() {
                  }
                  const allTasksMap = JSON.parse(allTasksStr);
                  const taskFromStorage = allTasksMap[currentUser.id];
-                 if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_TASK_ID) {
+                 if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_SESSION_TASK_ID) {
                     router.replace('/dashboard/tasks');
                  } else {
                     setSessionInfo(taskFromStorage);
@@ -259,7 +259,7 @@ export default function VarnishSessionPage() {
             suspensionReason: reason,
             elapsedTime: finalTime,
             status: 'Suspendida' as TaskStatus,
-            taskName: availableTasks.find(t => t.id === sessionInfo.details.task)?.label || 'N/A',
+            taskName: 'Sesión de Barnizado',
             uniqueId: `${sessionInfo.details.id}-${sessionInfo.details.task}-${Date.now()}`
         };
 
@@ -300,7 +300,7 @@ export default function VarnishSessionPage() {
             ...sessionInfo,
             status: 'Esperando Autorización',
             elapsedTime: finalTime,
-            taskName: availableTasks.find(t => t.id === sessionInfo.details.task)?.label || 'N/A',
+            taskName: 'Sesión de Barnizado',
             uniqueId: uniqueId,
             requestTime: requestTime,
             suspensionReason: reason,

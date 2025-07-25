@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaskTracker } from "@/components/task-tracker";
-import { availableTasks, VARNISH_TASK_ID } from '@/lib/constants';
+import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
 import type { TaskStatus } from '@/components/task-tracker';
 import type { OT, Priority } from '../../ots/page';
@@ -107,8 +107,8 @@ export default function CurrentTaskPage() {
             const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
             const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
             const taskFromStorage = allTasksMap[currentUser.id];
-
-            if (taskFromStorage && taskFromStorage.details.task === VARNISH_TASK_ID) {
+            
+            if (taskFromStorage && taskFromStorage.details.task === VARNISH_SESSION_TASK_ID) {
                 router.replace('/dashboard/tasks/current/varnish-session');
                 return;
             }
@@ -406,7 +406,3 @@ export default function CurrentTaskPage() {
         </div>
     );
 }
-
-      
-
-    
