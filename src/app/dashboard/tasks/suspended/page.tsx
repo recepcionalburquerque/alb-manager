@@ -12,17 +12,17 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Priority } from '../../ots/page';
 import { Badge } from '@/components/ui/badge';
+import { getSuspendedTasksForUser, getCurrentTaskForUser, updateTask } from '@/lib/firestore';
+import { onSnapshot, collection, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
-    elapsedTime: number; // Time in seconds when suspended
+    elapsedTime: number; 
     taskName: string;
     uniqueId: string;
     suspensionTimestamp: number;
 }
-
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map';
 
 const getPriorityColor = (priority?: Priority) => {
     switch (priority) {
@@ -41,29 +41,25 @@ export default function SuspendedTasksPage() {
     const { toast } = useToast();
 
     useEffect(() => {
-        const loadData = () => {
-            if (user) {
-                const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
-                const allSuspendedTasks: SuspendedTask[] = storedSuspended ? JSON.parse(storedSuspended) : [];
-                setSuspendedTasks(allSuspendedTasks.filter(t => t.userId === user.id));
-            }
-        };
-
-        loadData();
-
-        window.addEventListener('storage', loadData);
-        return () => window.removeEventListener('storage', loadData);
-
-    }, [user]);
-
-    const handleResumeTask = (taskToResume: SuspendedTask) => {
         if (!user) return;
 
-        try {
-            const currentTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const currentTasksMap = currentTasksStr ? JSON.parse(currentTasksStr) : {};
+        const q = query(collection(db, 'tasks'), where('userId', '==', user.id), where('status', '==', 'Suspendida'));
 
-            if (currentTasksMap[user.id]) {
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const tasks = snapshot.docs.map(doc => doc.data() as SuspendedTask);
+            setSuspendedTasks(tasks);
+        });
+
+        return () => unsubscribe();
+    }, [user]);
+
+    const handleResumeTask = async (taskToResume: SuspendedTask) => {
+        if (!user || !tabId) return;
+
+        try {
+            const activeTask = await getCurrentTaskForUser(user.id);
+
+            if (activeTask) {
                 toast({
                     title: "Acción no permitida",
                     description: "No puede reanudar una tarea suspendida mientras otra tarea está en curso. Por favor, finalice o suspenda la tarea actual primero.",
@@ -72,34 +68,23 @@ export default function SuspendedTasksPage() {
                 return;
             }
 
-            const allSuspendedTasks: SuspendedTask[] = JSON.parse(localStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
-            const updatedSuspendedTasks = allSuspendedTasks.filter(t => t.uniqueId !== taskToResume.uniqueId);
-            localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify(updatedSuspendedTasks));
-            setSuspendedTasks(updatedSuspendedTasks.filter(t => t.userId === user.id));
-
             const now = Date.now();
-            const newTaskInfo: CurrentTaskInfo = {
-                ...taskToResume,
+            const updates: Partial<CurrentTaskInfo> = {
                 status: 'En Proceso',
                 lastStartTime: now,
-                accumulatedTime: taskToResume.elapsedTime, // Use elapsedTime as the new accumulatedTime
+                accumulatedTime: taskToResume.elapsedTime,
                 activeTabId: tabId,
                 lastHeartbeat: now,
+                suspensionReason: undefined, // Clear suspension reason
+                suspensionTimestamp: undefined, // Clear suspension timestamp
             };
             
-            delete (newTaskInfo as any).suspensionReason;
-            delete (newTaskInfo as any).suspensionTimestamp;
-            
-            currentTasksMap[user.id] = newTaskInfo;
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(currentTasksMap));
+            await updateTask(taskToResume.uniqueId, updates);
 
             toast({
                 title: "Tarea Reanudada",
                 description: `La tarea ${taskToResume.taskName} ha sido reanudada.`,
             });
-            
-            window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
 
             router.push('/dashboard/tasks/current');
 
@@ -171,3 +156,5 @@ export default function SuspendedTasksPage() {
         </div>
     );
 }
+
+    

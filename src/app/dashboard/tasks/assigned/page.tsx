@@ -11,10 +11,9 @@ import type { CurrentTaskInfo } from '../current/page';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Priority } from '../../ots/page';
-
-
-const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map';
+import { getAssignedTasksForUser, startTask, getCurrentTaskForUser } from '@/lib/firestore';
+import { onSnapshot, query, collection, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 interface AssignedTask extends CurrentTaskInfo {}
 
@@ -34,34 +33,31 @@ export default function AssignedTasksPage() {
     const { toast } = useToast();
 
     useEffect(() => {
-        const loadData = () => {
-             if (user) {
-                try {
-                    const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
-                    const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
-                    setAssignedTasks(allAssigned.filter(t => t.userId === user.id));
-                } catch (e) {
-                    console.error("Failed to parse assigned tasks from localStorage", e);
-                    setAssignedTasks([]);
-                }
-            }
-        };
-        
-        loadData();
-
-        window.addEventListener('storage', loadData);
-        return () => window.removeEventListener('storage', loadData);
-
-    }, [user]);
-
-    const handleStartTask = (taskToStart: AssignedTask) => {
         if (!user) return;
 
-         try {
-            const currentTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const currentTasksMap = currentTasksStr ? JSON.parse(currentTasksStr) : {};
+        const q = query(
+            collection(db, 'tasks'), 
+            where('userId', '==', user.id), 
+            where('status', '==', 'Pendiente')
+        );
 
-            if (currentTasksMap[user.id]) {
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const tasks = snapshot.docs.map(doc => doc.data() as AssignedTask);
+            setAssignedTasks(tasks);
+        }, (error) => {
+            console.error("Error fetching assigned tasks:", error);
+            toast({ title: "Error", description: "No se pudieron cargar las tareas asignadas.", variant: "destructive" });
+        });
+
+        return () => unsubscribe();
+    }, [user, toast]);
+
+    const handleStartTask = async (taskToStart: AssignedTask) => {
+        if (!user || !tabId) return;
+
+        try {
+            const activeTask = await getCurrentTaskForUser(user.id);
+            if (activeTask) {
                 toast({
                     title: "Acción no permitida",
                     description: "No puede iniciar una nueva tarea mientras otra está en curso. Por favor, finalice o suspenda la tarea actual primero.",
@@ -70,34 +66,24 @@ export default function AssignedTasksPage() {
                 return;
             }
 
-            const allAssignedTasks: AssignedTask[] = JSON.parse(localStorage.getItem(ASSIGNED_TASKS_KEY) || '[]');
-            const updatedAssignedTasks = allAssignedTasks.filter(t => t.details.id !== taskToStart.details.id || t.details.task !== taskToStart.details.task);
-            localStorage.setItem(ASSIGNED_TASKS_KEY, JSON.stringify(updatedAssignedTasks));
-            setAssignedTasks(updatedAssignedTasks.filter(t => t.userId === user.id));
-
             const now = Date.now();
             const newTaskInfo: CurrentTaskInfo = {
                 ...taskToStart,
                 status: 'En Proceso',
                 startTime: now,
                 lastStartTime: now,
-                // If it's a received task, keep accumulated time, otherwise start from 0
                 accumulatedTime: taskToStart.completionStatus === 'Recibida' ? taskToStart.elapsedTime || 0 : 0,
                 activeTabId: tabId,
                 lastHeartbeat: now,
             };
             
-            currentTasksMap[user.id] = newTaskInfo;
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(currentTasksMap));
+            await startTask(newTaskInfo);
 
             toast({
                 title: "Tarea Iniciada",
-                description: `Has iniciado la tarea ${(taskToStart as any).taskName || taskToStart.details.id}.`,
+                description: `Has iniciado la tarea ${taskToStart.taskName || taskToStart.details.id}.`,
             });
             
-            window.dispatchEvent(new StorageEvent('storage', { key: ASSIGNED_TASKS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-
             router.push('/dashboard/tasks/current');
 
         } catch (error) {
@@ -139,13 +125,13 @@ export default function AssignedTasksPage() {
                         </TableHeader>
                         <TableBody>
                             {assignedTasks.length > 0 ? (
-                                assignedTasks.map((task, index) => (
-                                    <TableRow key={`${task.details.id}-${task.details.task}-${index}`}>
+                                assignedTasks.map((task) => (
+                                    <TableRow key={task.uniqueId}>
                                         <TableCell>
                                             <div className="font-medium">{task.details.id}</div>
                                             <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                         </TableCell>
-                                        <TableCell>{(task as any).taskName || 'N/A'}</TableCell>
+                                        <TableCell>{task.taskName || 'N/A'}</TableCell>
                                         <TableCell>
                                             <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
                                         </TableCell>

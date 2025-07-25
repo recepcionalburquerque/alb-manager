@@ -2,14 +2,13 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks } from '@/lib/constants';
 import { Label } from '@/components/ui/label';
@@ -21,11 +20,10 @@ import type { CompletedTask, CurrentTaskInfo } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, eachDayOfInterval, format, startOfDay } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { getCompletedTasksForUser, getSuspendedTasksForUser } from '@/lib/firestore';
 
 
-const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
 const DAILY_PAUSES_KEY = 'daily_pauses_data';
 const WORKDAY_HOURS = 9;
 
@@ -78,7 +76,24 @@ export default function UserProfilePage() {
     const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
     const [showAvatarActions, setShowAvatarActions] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
 
+    const loadData = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const [completed, suspended] = await Promise.all([
+                getCompletedTasksForUser(userId),
+                getSuspendedTasksForUser(userId)
+            ]);
+            setAllUserTasks(completed);
+            setAllSuspendedTasks(suspended as SuspendedTask[]); // Casting as SuspendedTask
+        } catch (error) {
+            console.error("Failed to load user tasks:", error);
+            toast({ title: "Error", description: "No se pudieron cargar los datos del usuario.", variant: "destructive" });
+        } finally {
+            setIsLoading(false);
+        }
+    }, [userId, toast]);
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -94,19 +109,10 @@ export default function UserProfilePage() {
                     setAvatar(avatars[userId]);
                 }
             }
-
-            const storedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
-            if(storedTasks) {
-                const allTasks: CompletedTask[] = JSON.parse(storedTasks);
-                setAllUserTasks(allTasks.filter(t => t.userId === userId));
-            }
-            const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
-            if (storedSuspended) {
-                const allSuspended: SuspendedTask[] = JSON.parse(storedSuspended);
-                setAllSuspendedTasks(allSuspended.filter(t => t.userId === userId));
-            }
         } catch (e) { console.error(e); }
-    }, [userId]);
+
+        loadData();
+    }, [userId, loadData]);
 
     useEffect(() => {
       loadUser();
@@ -128,9 +134,8 @@ export default function UserProfilePage() {
         if (!timeFilterRange) return allUserTasks;
         
         return allUserTasks.filter(task => {
-            if (!task.date) return false;
-            const [day, month, year] = task.date.split('/').map(Number);
-            const taskDate = new Date(year, month - 1, day);
+            if (!task.completionTimestamp) return false;
+            const taskDate = new Date(task.completionTimestamp);
             return isWithinInterval(taskDate, timeFilterRange);
         });
     }, [allUserTasks, timeFilterRange]);
@@ -271,7 +276,7 @@ export default function UserProfilePage() {
             const dateKey = format(day, 'dd/MM/yyyy');
             const isoDateKey = format(day, 'yyyy-MM-dd');
 
-            const tasksForDay = filteredUserTasks.filter(t => t.date === dateKey);
+            const tasksForDay = filteredUserTasks.filter(t => format(new Date(t.completionTimestamp), 'dd/MM/yyyy') === dateKey);
             const suspendedForDay = filteredSuspendedTasks.filter(t => format(new Date(t.suspensionTimestamp), 'dd/MM/yyyy') === dateKey);
 
             if (tasksForDay.length === 0 && suspendedForDay.length === 0) continue;
@@ -293,6 +298,7 @@ export default function UserProfilePage() {
             let dailyPausesSeconds = 0;
             let dailyLunchSeconds = 0;
             try {
+                // This part remains with localStorage as it's a device-specific daily log
                 const pausesRaw = localStorage.getItem(`${DAILY_PAUSES_KEY}_${isoDateKey}`);
                 if (pausesRaw) {
                     const pauses: DailyPause[] = JSON.parse(pausesRaw);
@@ -473,6 +479,12 @@ export default function UserProfilePage() {
                         </CardHeader>
                         {user.role === 'Operario' && (
                             <CardContent className="space-y-4">
+                               {isLoading ? (
+                                    <div className="flex justify-center items-center h-40">
+                                        <Loader2 className="h-8 w-8 animate-spin" />
+                                    </div>
+                               ) : (
+                                <>
                                <div className="p-4 bg-muted/50 rounded-lg text-center">
                                      <BarChart className="h-6 w-6 mx-auto text-primary mb-2" />
                                     <div className="text-2xl font-bold flex items-center justify-center gap-2">
@@ -506,6 +518,8 @@ export default function UserProfilePage() {
                                         })}
                                     </div>
                                 </div>
+                                </>
+                               )}
                             </CardContent>
                         )}
                     </Card>
@@ -530,7 +544,9 @@ export default function UserProfilePage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {filteredUserTasks.length > 0 ? (
+                                        {isLoading ? (
+                                            <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin" /></TableCell></TableRow>
+                                        ) : filteredUserTasks.length > 0 ? (
                                             filteredUserTasks.map((task: CompletedTask, index) => {
                                                 const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
                                                 return(

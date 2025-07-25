@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -11,29 +11,24 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { format, subDays, isWithinInterval, startOfMonth, endOfMonth, startOfToday } from "date-fns";
+import { format, isWithinInterval, startOfMonth, startOfToday } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
-import { userDatabase, initialOts } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
 import type { OT } from '../../ots/page';
-import type { CompletedTask, CurrentTaskInfo } from '../../tasks/page';
+import type { CompletedTask } from '../../tasks/page';
 import Link from 'next/link';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { availableTasks } from '@/lib/constants';
 import { Input } from '@/components/ui/input';
+import { getOts, getCompletedTasks } from '@/lib/firestore';
 
-
-// --- STORAGE KEYS ---
-const OT_STORAGE_KEY = 'ots_data';
-const COMPLETED_TASKS_KEY = 'completed_tasks_data';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map';
 const WORKDAY_HOURS = 9;
 
-// --- DATA TYPES & HELPERS ---
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
 type SortableColumn = 'tasksCompleted' | 'operativeTimeHours' | 'deadTimeHours' | 'avgPerformance';
@@ -113,54 +108,49 @@ const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRang
 );
 
 
-// --- COMPONENT LOGIC ---
 export default function ReportsPage() {
     const today = startOfToday();
     const firstDayOfMonth = startOfMonth(today);
     
-    // --- STATE MANAGEMENT ---
     const [ots, setOts] = useState<OT[]>([]);
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
+    const [isLoading, setIsLoading] = useState(true);
 
-    // State for KPIs
     const [kpiDateRange, setKpiDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
-
-    // State for Operator Performance Table
     const [operatorDateRange, setOperatorDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
     const [sortConfig, setSortConfig] = useState<{ key: SortableColumn, direction: SortDirection }>({ key: 'avgPerformance', direction: 'asc' });
-    
-    // State for Cost Analysis Table
     const [costDateRange, setCostDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
     const [costStatusFilter, setCostStatusFilter] = useState<string>('all');
     const [costSearchQuery, setCostSearchQuery] = useState('');
-    
-    // State for OT Highlights
     const [otHighlightsDateRange, setOtHighlightsDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
 
 
-    // --- DATA LOADING ---
-    useEffect(() => {
+    const loadData = useCallback(async () => {
+        setIsLoading(true);
         try {
+            const [firestoreOts, firestoreTasks] = await Promise.all([getOts(), getCompletedTasks()]);
+            setOts(firestoreOts);
+            setAllCompletedTasks(firestoreTasks);
+
             const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
             if (storedAvatars) setAvatars(JSON.parse(storedAvatars));
-
-            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-            setOts(storedOts ? JSON.parse(storedOts) : initialOts);
-
-            const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
-            if(storedCompleted) setAllCompletedTasks(JSON.parse(storedCompleted));
-
-        } catch (e) { console.error(e); }
+        } catch (e) { 
+            console.error(e); 
+        } finally {
+            setIsLoading(false);
+        }
     }, []);
 
-    // --- MEMOIZED DATA FILTERING ---
+    useEffect(() => {
+        loadData();
+    }, [loadData]);
+
     const filterTasksByDate = (tasks: CompletedTask[], dateRange: DateRange | undefined) => {
         return tasks.filter(task => {
-            if (!task.date) return false;
-            const [day, month, year] = task.date.split('/').map(Number);
-            const taskDate = new Date(year, month - 1, day);
+            if (!task.completionTimestamp) return false;
+            const taskDate = new Date(task.completionTimestamp);
             if (!dateRange?.from || !dateRange?.to) return true;
             const from = new Date(dateRange.from);
             from.setHours(0,0,0,0);
@@ -175,8 +165,6 @@ export default function ReportsPage() {
     const costTasks = useMemo(() => filterTasksByDate(allCompletedTasks, costDateRange), [allCompletedTasks, costDateRange]);
     const otHighlightsTasks = useMemo(() => filterTasksByDate(allCompletedTasks, otHighlightsDateRange), [allCompletedTasks, otHighlightsDateRange]);
 
-
-    // --- OPERATOR PERFORMANCE LOGIC ---
     const operatorPerformance = useMemo(() => {
         const performanceByOperator = operators.map(user => {
             const userTasks = operatorTasks.filter(t => t.userId === user.id);
@@ -187,10 +175,7 @@ export default function ReportsPage() {
             const operativeTimeHours = Math.max(0, userTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0));
             const pausedTimeHours = 0; // TODO: Implement pause tracking
             
-            const workDays = new Set(userTasks.map(t => {
-                const [day, month, year] = t.date.split('/').map(Number);
-                return new Date(year, month - 1, day).toDateString();
-            })).size;
+            const workDays = new Set(userTasks.map(t => new Date(t.completionTimestamp).toDateString())).size;
 
             const totalWorkHours = workDays * WORKDAY_HOURS;
             const deadTimeHours = Math.max(0, totalWorkHours - operativeTimeHours - pausedTimeHours);
@@ -288,7 +273,6 @@ export default function ReportsPage() {
         );
     };
 
-    // --- KPI SUMMARY LOGIC ---
     const summaryData = useMemo(() => {
         if (kpiTasks.length === 0) {
             return {
@@ -326,7 +310,6 @@ export default function ReportsPage() {
 
     }, [kpiTasks, ots]);
 
-    // --- OT HIGHLIGHTS LOGIC ---
     const otHighlightsData = useMemo(() => {
         if (otHighlightsTasks.length === 0) {
             return { topOt: null, slowestOt: null };
@@ -353,7 +336,6 @@ export default function ReportsPage() {
     }, [otHighlightsTasks, ots]);
 
     
-    // --- COST ANALYSIS LOGIC ---
     const costAnalysisData = useMemo(() => {
         const otsInPeriodIds = [...new Set(costTasks.map(task => task.details.id))];
         
@@ -400,12 +382,10 @@ export default function ReportsPage() {
             };
         }).filter((item): item is NonNullable<typeof item> => item !== null);
 
-        // Apply status filter
         if (costStatusFilter !== 'all') {
             data = data.filter(ot => ot.status === costStatusFilter);
         }
 
-        // Apply search filter
         if (costSearchQuery) {
             const query = costSearchQuery.toLowerCase();
             data = data.filter(ot => 
@@ -428,7 +408,6 @@ export default function ReportsPage() {
                 </p>
             </div>
             
-            {/* KPI Section */}
             <Card>
                  <CardHeader>
                     <div className='flex flex-col md:flex-row md:justify-between md:items-start gap-4'>
@@ -489,7 +468,6 @@ export default function ReportsPage() {
                 </CardContent>
             </Card>
 
-            {/* Operator Performance Table */}
             <Card>
                 <CardHeader>
                     <div className="flex flex-col md:flex-row gap-4 justify-between items-start">
@@ -565,7 +543,6 @@ export default function ReportsPage() {
                 </CardContent>
             </Card>
 
-            {/* OT Highlights */}
              <Card>
                 <CardHeader>
                     <div className='flex flex-col md:flex-row md:justify-between md:items-start gap-4'>
@@ -606,7 +583,6 @@ export default function ReportsPage() {
                 </CardContent>
             </Card>
 
-            {/* Cost Analysis Table */}
              <Card>
                 <CardHeader>
                      <div className="flex flex-col md:flex-row gap-4 justify-between items-start">
@@ -709,3 +685,5 @@ export default function ReportsPage() {
         </div>
     )
 }
+
+    

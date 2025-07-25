@@ -7,11 +7,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Button } from '@/components/ui/button';
 import { Check, X, History, User } from 'lucide-react';
 import { userDatabase } from '@/lib/mock-data';
-import type { CurrentTaskInfo } from '../tasks/current/page';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useTabSession } from '@/hooks/use-tab-session';
+import { approveSuspension, rejectSuspension, getAuthorizationHistory, getPendingAuthorizations } from '@/lib/firestore';
+import { onSnapshot, collection, query } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { CurrentTaskInfo } from '../tasks/current/page';
 
 export interface AuthorizationRequest extends CurrentTaskInfo {
     taskName: string;
@@ -27,138 +30,66 @@ export interface AuthorizationRecord extends AuthorizationRequest {
     processedAt: number; // Timestamp
 }
 
-
-const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map'; 
-
-const APPROVED_AUTHORIZATIONS_KEY = 'approved_authorizations_data';
-const REJECTED_AUTHORIZATIONS_KEY = 'rejected_authorizations_data';
-
-
 export default function AuthorizationsPage() {
     const [requests, setRequests] = useState<AuthorizationRequest[]>([]);
     const [history, setHistory] = useState<AuthorizationRecord[]>([]);
     const { user: coordinator } = useTabSession();
     const { toast } = useToast();
-
-    const loadData = () => {
-        try {
-            const storedRequests = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
-            setRequests(storedRequests ? JSON.parse(storedRequests) : []);
-            
-            const storedApproved = localStorage.getItem(APPROVED_AUTHORIZATIONS_KEY);
-            const approved: AuthorizationRecord[] = storedApproved ? JSON.parse(storedApproved) : [];
-
-            const storedRejected = localStorage.getItem(REJECTED_AUTHORIZATIONS_KEY);
-            const rejected: AuthorizationRecord[] = storedRejected ? JSON.parse(storedRejected) : [];
-            
-            const combinedHistory = [...approved, ...rejected].sort((a,b) => b.processedAt - a.processedAt);
-            setHistory(combinedHistory);
-
-        } catch (error) {
-            console.error("Failed to load data from localStorage:", error);
-        }
-    };
     
     useEffect(() => {
-        loadData();
-        const handleStorageChange = (e: StorageEvent) => {
-            if (e.key === PENDING_AUTHORIZATIONS_KEY || e.key === APPROVED_AUTHORIZATIONS_KEY || e.key === REJECTED_AUTHORIZATIONS_KEY) {
-                loadData();
-            }
-        };
+        const authCollection = collection(db, 'authorizations');
+        const q = query(authCollection);
 
-        window.addEventListener('storage', handleStorageChange);
-        return () => window.removeEventListener('storage', handleStorageChange);
+        const unsubscribe = onSnapshot(q, async () => {
+            try {
+                const [pending, historyRecs] = await Promise.all([
+                    getPendingAuthorizations(),
+                    getAuthorizationHistory()
+                ]);
+                setRequests(pending);
+                setHistory(historyRecs);
+            } catch (error) {
+                console.error("Failed to refresh authorization data:", error);
+            }
+        });
+
+        return () => unsubscribe();
     }, []);
 
     const getUserName = (userId: string) => {
         return userDatabase.users.find(u => u.id === userId)?.name || 'Desconocido';
     };
 
-    const handleApprove = (requestToApprove: AuthorizationRequest) => {
+    const handleApprove = async (requestToApprove: AuthorizationRequest) => {
         if (!coordinator) {
             toast({ title: "Error", description: "No se pudo identificar al coordinador.", variant: "destructive"});
             return;
         }
 
         try {
-            const allRequests: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
-            const updatedRequests = allRequests.filter(req => req.uniqueId !== requestToApprove.uniqueId);
-            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify(updatedRequests));
-
-            const suspendedTask = {
-                ...requestToApprove,
-                status: 'Suspendida',
-                suspensionReason: requestToApprove.suspensionReason || 'reasignacion de tarea',
-                accumulatedTime: requestToApprove.elapsedTime, // The final time is the accumulated time now
-                lastStartTime: null,
-            };
-            const allSuspended: AuthorizationRequest[] = JSON.parse(localStorage.getItem(SUSPENDED_TASKS_KEY) || '[]');
-            localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...allSuspended]));
-
-            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
-            delete allCurrentTasks[requestToApprove.userId];
-            if (Object.keys(allCurrentTasks).length > 0) {
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
-            } else {
-                localStorage.removeItem(CURRENT_TASKS_KEY);
-            }
-            
-            const record: AuthorizationRecord = { ...requestToApprove, status: 'Aprobada', processedBy: coordinator.id, processedAt: Date.now() };
-            const allApproved: AuthorizationRecord[] = JSON.parse(localStorage.getItem(APPROVED_AUTHORIZATIONS_KEY) || '[]');
-            localStorage.setItem(APPROVED_AUTHORIZATIONS_KEY, JSON.stringify([...allApproved, record]));
-
-            loadData();
+            await approveSuspension(requestToApprove, coordinator.id);
             toast({
                 title: "Solicitud Aprobada",
                 description: `La tarea de ${getUserName(requestToApprove.userId)} ha sido suspendida.`,
             });
-            window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
-
-
         } catch (error) {
             console.error("Error approving request:", error);
             toast({ title: "Error", description: "No se pudo aprobar la solicitud.", variant: "destructive"});
         }
     };
 
-    const handleReject = (requestToReject: AuthorizationRequest) => {
+    const handleReject = async (requestToReject: AuthorizationRequest) => {
        if (!coordinator) {
             toast({ title: "Error", description: "No se pudo identificar al coordinador.", variant: "destructive"});
             return;
         }
        try {
-            const allRequests: AuthorizationRequest[] = JSON.parse(localStorage.getItem(PENDING_AUTHORIZATIONS_KEY) || '[]');
-            const updatedRequests = allRequests.filter(req => req.uniqueId !== requestToReject.uniqueId);
-            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify(updatedRequests));
-
-            const allCurrentTasks: Record<string, CurrentTaskInfo> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
-            if (allCurrentTasks[requestToReject.userId]) {
-                // To reject, we simply set the status back to 'En Proceso' and set a new lastStartTime.
-                // The accumulatedTime is already correct from before the request.
-                allCurrentTasks[requestToReject.userId].status = 'En Proceso';
-                allCurrentTasks[requestToReject.userId].lastStartTime = Date.now();
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
-            }
-            
-            const record: AuthorizationRecord = { ...requestToReject, status: 'Rechazada', processedBy: coordinator.id, processedAt: Date.now() };
-            const allRejected: AuthorizationRecord[] = JSON.parse(localStorage.getItem(REJECTED_AUTHORIZATIONS_KEY) || '[]');
-            localStorage.setItem(REJECTED_AUTHORIZATIONS_KEY, JSON.stringify([...allRejected, record]));
-            
-            loadData();
+            await rejectSuspension(requestToReject, coordinator.id);
             toast({
                 title: "Solicitud Rechazada",
                 description: `El operario ${getUserName(requestToReject.userId)} ha sido notificado para continuar su tarea.`,
                 variant: "destructive"
             });
-            window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-
-
        } catch (error) {
            console.error("Error rejecting request:", error);
            toast({ title: "Error", description: "No se pudo rechazar la solicitud.", variant: "destructive"});
@@ -283,3 +214,5 @@ export default function AuthorizationsPage() {
         </div>
     );
 }
+
+    

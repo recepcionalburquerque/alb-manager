@@ -1,32 +1,31 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search } from 'lucide-react';
+import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, hpOptions, suggestedTimes, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT, Priority } from '../ots/page';
-import { initialOts, userDatabase, initialCompletedTasks } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
 import type { CompletedTask, CurrentTaskInfo } from '../tasks/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AiAgentChat } from '@/components/ai-agent-chat';
+import { getOts, getCompletedTasks, getLiveTasks } from '@/lib/firestore';
+import { onSnapshot, collection } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
-
-// --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
 const users = userDatabase.users;
-
-// --- END: MOCK DATA ---
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -77,64 +76,58 @@ const getPerformanceLabelFromTimes = (suggestedHours: number | null, actualSecon
       return "Lento";
   }
 
-
-const OT_STORAGE_KEY = 'ots_data';
-const COMPLETED_TASKS_KEY = 'completed_tasks_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map'; 
-
-
 export default function AdminDashboardPage() {
     const [ots, setOts] = useState<OT[]>([]);
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
     const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [importDialogOpen, setImportDialogOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [priorityFilter, setPriorityFilter] = useState('all');
 
-    const loadData = () => {
+    const loadInitialData = useCallback(async () => {
+        setIsLoading(true);
         try {
-            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-            if (storedOts && storedOts !== '[]') {
-                setOts(JSON.parse(storedOts));
-            } else {
-                setOts(initialOts);
-                localStorage.setItem(OT_STORAGE_KEY, JSON.stringify(initialOts));
-            }
-
-            const storedCompletedTasks = localStorage.getItem(COMPLETED_TASKS_KEY);
-            setAllCompletedTasks(storedCompletedTasks ? JSON.parse(storedCompletedTasks) : initialCompletedTasks);
-
-            const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
-            if (storedLiveTasksMap) {
-                const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-                setLiveTasks(Object.values(liveTasksMap));
-            } else {
-                setLiveTasks([]);
-            }
+            const [firestoreOts, firestoreCompletedTasks, firestoreLiveTasks] = await Promise.all([
+                getOts(),
+                getCompletedTasks(),
+                getLiveTasks()
+            ]);
+            setOts(firestoreOts);
+            setAllCompletedTasks(firestoreCompletedTasks);
+            setLiveTasks(Object.values(firestoreLiveTasks));
         } catch (error) {
-            console.error("Failed to access localStorage:", error);
-            setOts(initialOts);
-            setAllCompletedTasks(initialCompletedTasks);
-            setLiveTasks([]);
+            console.error("Failed to load initial data:", error);
+        } finally {
+            setIsLoading(false);
         }
-    };
-
+    }, []);
+    
     useEffect(() => {
-        loadData();
+        loadInitialData();
 
-        const handleStorageChange = (e: StorageEvent) => {
-            if (e.key === OT_STORAGE_KEY || e.key === COMPLETED_TASKS_KEY || e.key === CURRENT_TASKS_KEY) {
-                loadData();
-            }
-        };
-
-        window.addEventListener('storage', handleStorageChange);
+        const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
+            const updatedOts = snapshot.docs.map(doc => doc.data() as OT);
+            setOts(updatedOts);
+        });
+        
+        const tasksUnsubscribe = onSnapshot(collection(db, 'tasks'), async () => {
+             // This is a simplified listener. On any task change, we refetch completed and live tasks.
+             const [firestoreCompletedTasks, firestoreLiveTasks] = await Promise.all([
+                getCompletedTasks(),
+                getLiveTasks()
+            ]);
+            setAllCompletedTasks(firestoreCompletedTasks);
+            setLiveTasks(Object.values(firestoreLiveTasks));
+        });
 
         return () => {
-            window.removeEventListener('storage', handleStorageChange);
+            otsUnsubscribe();
+            tasksUnsubscribe();
         };
-    }, []);
+    }, [loadInitialData]);
+
 
     const workOrders = useMemo(() => {
         return ots.map(ot => {
@@ -163,7 +156,6 @@ export default function AdminDashboardPage() {
 
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
 
-            // --- START: Proportional Performance Logic ---
             const transferGroups = tasksForThisOt.reduce((acc, task) => {
                 if (task.transferId) {
                     if (!acc[task.transferId]) {
@@ -178,14 +170,11 @@ export default function AdminDashboardPage() {
             for (const transferId in transferGroups) {
                 const group = transferGroups[transferId];
                 const totalActualTime = group.reduce((sum, t) => sum + t.actualTime, 0) / 3600;
-                // Use originalSuggestedTime from the "Recibida" task part if available, otherwise fallback.
                 const originalTask = group.find(t => t.completionStatus === 'Recibida');
                 const suggestedTime = originalTask?.originalSuggestedTime || group[0]?.suggestedTime;
                 
                 performanceByTransferId[transferId] = getPerformanceFromTimes(suggestedTime, totalActualTime);
             }
-            // --- END: Proportional Performance Logic ---
-
 
             return {
                 id: ot.id,
@@ -197,7 +186,7 @@ export default function AdminDashboardPage() {
                 totalRealTime,
                 performance,
                 interventions,
-                performanceByTransferId, // Pass the calculated performances down
+                performanceByTransferId,
             };
         });
     }, [ots, allCompletedTasks, liveTasks]);
@@ -218,7 +207,6 @@ export default function AdminDashboardPage() {
                 return searchMatch && statusMatch && priorityMatch;
             })
             .sort((a, b) => {
-                // Assuming newer OTs have higher numbers, this sorts descending
                 return b.id.localeCompare(a.id);
             });
     }, [workOrders, searchQuery, statusFilter, priorityFilter]);
@@ -261,10 +249,8 @@ export default function AdminDashboardPage() {
                 </p>
             </div>
 
-            {/* Live Status Panel */}
             <LiveViewPanel />
             
-            {/* Work Orders Summary */}
             <Card>
                 <CardHeader>
                     <CardTitle>Resumen de Órdenes de Trabajo</CardTitle>
@@ -305,6 +291,11 @@ export default function AdminDashboardPage() {
                     </div>
                 </CardHeader>
                 <CardContent>
+                     {isLoading ? (
+                        <div className="flex justify-center items-center h-40">
+                            <Loader2 className="h-8 w-8 animate-spin" />
+                        </div>
+                     ) : (
                      <Accordion type="single" collapsible className="w-full">
                         {filteredWorkOrders.map(ot => ot && (
                             <AccordionItem value={ot.id} key={ot.id}>
@@ -345,11 +336,9 @@ export default function AdminDashboardPage() {
                                                 const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
                                                 const userName = users.find(u => u.id === task.userId)?.name || 'N/A';
                                                 
-                                                // --- START: Proportional Performance Logic ---
                                                 const performance = task.transferId
                                                     ? ot.performanceByTransferId[task.transferId]
                                                     : getPerformanceLabelFromTimes(task.suggestedTime, task.actualTime);
-                                                // --- END: Proportional Performance Logic ---
 
                                                 const isMecanizado = task.details.task === 'mecanizado_torneria';
                                                 const originalOt = ots.find(o => o.id === ot.id);
@@ -437,11 +426,11 @@ export default function AdminDashboardPage() {
                             </AccordionItem>
                         ))}
                      </Accordion>
+                     )}
                 </CardContent>
             </Card>
 
-            {/* Ideal Times Table */}
-             <Card>
+            <Card>
                 <CardHeader className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                     <div>
                         <CardTitle>Gestión de Tiempos Ideales</CardTitle>
@@ -510,3 +499,5 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
+
+    

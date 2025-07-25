@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle } from "lucide-react";
+import { Bug, AlertTriangle, Loader2 } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -13,7 +13,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-
+import { collection, query, where, getDocs, writeBatch } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { CurrentTaskInfo } from '../../tasks/current/page';
 
 interface User {
   id: string;
@@ -22,8 +24,6 @@ interface User {
   avatarUrl?: string;
 }
 
-const CURRENT_TASKS_KEY = 'current_tasks_map';
-const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT = 'CONFIRMAR';
 
@@ -35,24 +35,34 @@ export default function DebugToolsPage() {
     const [isAlertOpen, setIsAlertOpen] = useState(false);
     const [confirmationInput, setConfirmationInput] = useState('');
     const [avatars, setAvatars] = useState<Record<string, string>>({});
-    const [liveTasks, setLiveTasks] = useState<Record<string, any>>({});
+    const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
+    const [isLoading, setIsLoading] = useState(true);
 
-    const loadData = () => {
+    const loadData = async () => {
+        setIsLoading(true);
         try {
             const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
             if (storedAvatars) setAvatars(JSON.parse(storedAvatars));
 
-            const storedLiveTasks = localStorage.getItem(CURRENT_TASKS_KEY);
-            if(storedLiveTasks) setLiveTasks(JSON.parse(storedLiveTasks));
-            else setLiveTasks({});
+            const tasksQuery = query(collection(db, 'tasks'), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
+            const querySnapshot = await getDocs(tasksQuery);
+            const tasksMap: Record<string, CurrentTaskInfo> = {};
+            querySnapshot.forEach(doc => {
+                const task = doc.data() as CurrentTaskInfo;
+                tasksMap[task.userId] = task;
+            });
+            setLiveTasks(tasksMap);
 
-        } catch (e) { console.error(e); }
+        } catch (e) { 
+            console.error(e); 
+            toast({ title: "Error", description: "No se pudieron cargar las tareas activas.", variant: "destructive" });
+        } finally {
+            setIsLoading(false);
+        }
     };
     
     useEffect(() => {
         loadData();
-        window.addEventListener('storage', loadData);
-        return () => window.removeEventListener('storage', loadData);
     }, []);
 
     const handleOpenAlert = (user: User) => {
@@ -61,35 +71,33 @@ export default function DebugToolsPage() {
         setConfirmationInput('');
     };
     
-    const handleForceClearState = () => {
+    const handleForceClearState = async () => {
         if (!selectedUser) return;
         
         try {
-            const allCurrentTasks: Record<string, any> = JSON.parse(localStorage.getItem(CURRENT_TASKS_KEY) || '{}');
-            
-            let taskWasCleared = false;
-            if (allCurrentTasks[selectedUser.id]) {
-                delete allCurrentTasks[selectedUser.id];
-                taskWasCleared = true;
+            const userTask = liveTasks[selectedUser.id];
+            if (!userTask || !userTask.uniqueId) {
+                toast({ title: "Sin Tareas Activas", description: `${selectedUser.name} no tenía una tarea activa para limpiar.`, variant: "default" });
+                setIsAlertOpen(false);
+                return;
             }
-            
-            if (Object.keys(allCurrentTasks).length > 0) {
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allCurrentTasks));
-            } else {
-                localStorage.removeItem(CURRENT_TASKS_KEY);
-            }
-            
-            // Also clear any lingering varnish session data
-            localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${selectedUser.id}`);
-            
-            // Notify UI to update everywhere
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
 
-            if(taskWasCleared) {
-                toast({ title: "Estado Limpiado", description: `Se ha forzado la limpieza de la tarea activa de ${selectedUser.name}.` });
-            } else {
-                 toast({ title: "Sin Tareas Activas", description: `${selectedUser.name} no tenía una tarea activa para limpiar.`, variant: "default" });
-            }
+            const batch = writeBatch(db);
+
+            // Delete the active task document
+            const taskRef = doc(db, 'tasks', userTask.uniqueId);
+            batch.delete(taskRef);
+            
+            // If it was an authorization request, delete that too
+            const authRef = doc(db, 'authorizations', userTask.uniqueId);
+            batch.delete(authRef); // It's safe to delete even if it doesn't exist
+
+            await batch.commit();
+            
+            toast({ title: "Estado Limpiado", description: `Se ha forzado la limpieza de la tarea activa de ${selectedUser.name}.` });
+            
+            // Refresh data
+            await loadData();
 
         } catch (error) {
             console.error("Error forcing task clear:", error);
@@ -118,6 +126,11 @@ export default function DebugToolsPage() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="overflow-x-auto">
+                    {isLoading ? (
+                         <div className="flex justify-center items-center h-40">
+                            <Loader2 className="h-8 w-8 animate-spin" />
+                         </div>
+                    ) : (
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -160,6 +173,7 @@ export default function DebugToolsPage() {
                             })}
                         </TableBody>
                     </Table>
+                    )}
                 </CardContent>
             </Card>
 
@@ -199,3 +213,5 @@ export default function DebugToolsPage() {
         </div>
     );
 }
+
+    
