@@ -233,9 +233,12 @@ export default function UserProfilePage() {
         const dailyMetrics: Record<string, { operativeTime: number, extraTime: number, deadTime: number, pausedTime: number, lunchTime: number }> = {};
         const range = timeFilterRange ? eachDayOfInterval(timeFilterRange) : [];
 
-        if(timeFilter === 'all' && filteredUserTasks.length > 0) {
-            const firstDate = startOfDay(new Date(Math.min(...filteredUserTasks.map(t => t.startTime))));
+        if(timeFilter === 'all' && (filteredUserTasks.length > 0 || filteredSuspendedTasks.length > 0)) {
+            const firstDateCompleted = filteredUserTasks.length > 0 ? Math.min(...filteredUserTasks.map(t => t.startTime)) : Infinity;
+            const firstDateSuspended = filteredSuspendedTasks.length > 0 ? Math.min(...filteredSuspendedTasks.map(t => t.suspensionTimestamp)) : Infinity;
+            const firstDate = startOfDay(new Date(Math.min(firstDateCompleted, firstDateSuspended)));
             const lastDate = startOfDay(new Date());
+
             if (firstDate < lastDate) {
               range.push(...eachDayOfInterval({start: firstDate, end: lastDate}));
             }
@@ -251,13 +254,16 @@ export default function UserProfilePage() {
             if (tasksForDay.length === 0 && suspendedForDay.length === 0) continue;
 
             const firstActivity = Math.min(
-                ...tasksForDay.map(t => t.startTime),
-                ...suspendedForDay.map(t => t.suspensionTimestamp)
+                ...(tasksForDay.length > 0 ? tasksForDay.map(t => t.startTime) : [Infinity]),
+                ...(suspendedForDay.length > 0 ? suspendedForDay.map(t => t.startTime) : [Infinity])
             );
+
             const lastActivity = Math.max(
-                ...tasksForDay.map(t => t.completionTimestamp),
-                ...suspendedForDay.map(t => t.suspensionTimestamp)
+                ...(tasksForDay.length > 0 ? tasksForDay.map(t => t.completionTimestamp) : [-Infinity]),
+                ...(suspendedForDay.length > 0 ? suspendedForDay.map(t => t.suspensionTimestamp) : [-Infinity])
             );
+
+            if (!isFinite(firstActivity) || !isFinite(lastActivity)) continue;
 
             const jornadaRealSeconds = (lastActivity - firstActivity) / 1000;
             
@@ -273,7 +279,8 @@ export default function UserProfilePage() {
                 }
             } catch (e) { console.error(e) }
 
-            const operativeTimeSeconds = tasksForDay.reduce((acc, task) => acc + task.actualTime, 0);
+            const operativeTimeSeconds = tasksForDay.reduce((acc, task) => acc + task.actualTime, 0)
+                + suspendedForDay.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
             
             const tiempoEsperadoSeconds = Math.max(0, jornadaRealSeconds - dailyPausesSeconds - dailyLunchSeconds);
             const deadTimeSeconds = Math.max(0, tiempoEsperadoSeconds - operativeTimeSeconds);
