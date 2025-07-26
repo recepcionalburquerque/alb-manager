@@ -7,10 +7,8 @@ import { cn } from '@/lib/utils';
 import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
-import { useEffect, useState } from 'react';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { useNotificationCounts } from '@/hooks/use-notification-counts';
 
 
 const navItems = {
@@ -56,56 +54,10 @@ export function DashboardNav() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { user } = useTabSession();
-  
-  const [assignedTasksCount, setAssignedTasksCount] = useState(0);
-  const [pendingAuthsCount, setPendingAuthsCount] = useState(0);
-  const [suspendedTasksCount, setSuspendedTasksCount] = useState(0);
+  const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount } = useNotificationCounts();
   
   const activeRole = user ? mapUserRoleToNavRole(user.role) : null;
   
-
-  useEffect(() => {
-    if (!user || !activeRole) return;
-
-    let unsubscribers: (() => void)[] = [];
-
-    // Listener for Assigned Tasks (Operator)
-    if (activeRole === 'operario') {
-      const q = query(
-        collection(db, 'tasks'),
-        where('userId', '==', user.id),
-        where('status', '==', 'Pendiente')
-      );
-      const unsubscribe = onSnapshot(q, (snapshot) => {
-        setAssignedTasksCount(snapshot.size);
-      });
-      unsubscribers.push(unsubscribe);
-    }
-
-    // Listeners for Suspended Tasks and Authorizations (Admin/Coordinator)
-    if (activeRole === 'admin' || activeRole === 'coordinador') {
-      // Suspended Tasks
-      const suspendedQuery = query(collection(db, 'tasks'), where('status', '==', 'Suspendida'));
-      const unsubSuspended = onSnapshot(suspendedQuery, (snapshot) => {
-        setSuspendedTasksCount(snapshot.size);
-      });
-      unsubscribers.push(unsubSuspended);
-
-      // Pending Authorizations
-      const authsQuery = query(collection(db, 'authorizations'));
-      const unsubAuths = onSnapshot(authsQuery, (snapshot) => {
-        setPendingAuthsCount(snapshot.size);
-      });
-      unsubscribers.push(unsubAuths);
-    }
-
-    // Cleanup function to unsubscribe from all listeners
-    return () => {
-      unsubscribers.forEach(unsub => unsub());
-    };
-  }, [user, activeRole]);
-
-
   const items = activeRole ? navItems[activeRole] : [];
   
   const handleLinkClick = () => {

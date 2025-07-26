@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, User as UserIcon, Bell } from "lucide-react";
+import { LogOut, User as UserIcon, Bell, CheckCircle, PauseCircle } from "lucide-react";
 import Link from "next/link";
 import { SidebarTrigger } from "./ui/sidebar";
 import { useTabSession } from "@/hooks/use-tab-session";
@@ -19,15 +19,20 @@ import { useEffect, useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { userDatabase } from "@/lib/mock-data";
 import { Skeleton } from "./ui/skeleton";
+import { useNotificationCounts } from "@/hooks/use-notification-counts";
+import { Badge } from "./ui/badge";
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 export function UserMenu() {
     const { user, logout, checkForActiveTask } = useTabSession();
+    const { pendingAuthsCount, suspendedTasksCount } = useNotificationCounts();
     const [avatar, setAvatar] = useState<string | null>(null);
     const [isLogoutAlertOpen, setIsLogoutAlertOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+
+    const totalNotifications = pendingAuthsCount + suspendedTasksCount;
 
     useEffect(() => {
         const loadAvatar = () => {
@@ -50,8 +55,6 @@ export function UserMenu() {
             }
         };
 
-        // This effect runs when the user object is available or changes.
-        // We set loading to false once we have a definitive user state (either logged in or null).
         setIsLoading(false);
         loadAvatar();
 
@@ -91,8 +94,6 @@ export function UserMenu() {
   }
 
   if (!user) {
-      // User is definitively logged out, don't show the menu.
-      // You might want a login button here in a real-world scenario.
       return null;
   }
 
@@ -104,10 +105,44 @@ export function UserMenu() {
          <SidebarTrigger />
        </div>
        { (user.role === 'Administrador' || user.role === 'Coordinador') && (
-            <Button variant="ghost" size="icon" className="rounded-full">
-                <Bell className="h-5 w-5" />
-                <span className="sr-only">Notificaciones</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="relative rounded-full">
+                    <Bell className="h-5 w-5" />
+                    {totalNotifications > 0 && (
+                        <Badge className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs bg-red-600 hover:bg-red-600 text-white">
+                            {totalNotifications}
+                        </Badge>
+                    )}
+                    <span className="sr-only">Notificaciones</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Notificaciones</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                    <Link href="/dashboard/authorizations" className="flex justify-between items-center w-full">
+                        <div className="flex items-center">
+                           <CheckCircle className="mr-2 h-4 w-4" />
+                           <span>Autorizaciones</span>
+                        </div>
+                        {pendingAuthsCount > 0 && <Badge variant="secondary">{pendingAuthsCount}</Badge>}
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/dashboard/suspended" className="flex justify-between items-center w-full">
+                       <div className="flex items-center">
+                           <PauseCircle className="mr-2 h-4 w-4" />
+                           <span>Suspendidas</span>
+                       </div>
+                        {suspendedTasksCount > 0 && <Badge variant="secondary">{suspendedTasksCount}</Badge>}
+                    </Link>
+                </DropdownMenuItem>
+                 {totalNotifications === 0 && (
+                    <DropdownMenuItem disabled>No hay notificaciones</DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
        )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
