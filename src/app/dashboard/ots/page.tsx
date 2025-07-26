@@ -187,7 +187,6 @@ export default function OTsPage() {
         toast({
           title: "OT Eliminada",
           description: `La OT ${otId} y todas sus tareas asociadas han sido eliminadas.`,
-          variant: "destructive"
         });
       } catch (error) {
         console.error("Error deleting OT with tasks:", error);
