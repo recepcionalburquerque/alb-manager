@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, use } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { BrainCircuit, Send, Loader2, User, Bot } from 'lucide-react';
+import { Bot, Send, Loader2, User } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { chatWithAgent } from '@/ai/flows/agent-flow';
 import { Avatar, AvatarFallback } from './ui/avatar';
@@ -62,7 +62,7 @@ export function AiAgentChat() {
                 onClick={() => setIsOpen(true)}
                 className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg"
             >
-                <BrainCircuit className="h-8 w-8" />
+                <Bot className="h-8 w-8" />
                 <span className="sr-only">Abrir Asistente IA</span>
             </Button>
 
@@ -70,7 +70,7 @@ export function AiAgentChat() {
                 <DialogContent className="sm:max-w-[625px] h-[70vh] flex flex-col">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <BrainCircuit /> Asistente Inteligente de OT Manager
+                            <Bot /> Asistente Inteligente de OT Manager
                         </DialogTitle>
                         <DialogDescription>
                             Haz preguntas sobre el estado del taller, operarios, o pide recomendaciones.
