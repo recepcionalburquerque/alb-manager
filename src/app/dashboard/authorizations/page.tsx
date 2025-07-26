@@ -25,6 +25,7 @@ export interface AuthorizationRequest extends CurrentTaskInfo {
 }
 
 export interface AuthorizationRecord extends AuthorizationRequest {
+    id: string; // Unique ID for the history record itself
     status: 'Aprobada' | 'Rechazada';
     processedBy: string; // User ID of the coordinator
     processedAt: number; // Timestamp
@@ -64,7 +65,7 @@ export default function AuthorizationsPage() {
         const historyCollection = collection(db, 'authorization_history');
         const historyQuery = query(historyCollection);
         const unsubscribeHistory = onSnapshot(historyQuery, (snapshot) => {
-             const historyRecs = snapshot.docs.map(doc => doc.data() as AuthorizationRecord).sort((a,b) => b.processedAt - a.processedAt);
+             const historyRecs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a,b) => b.processedAt - a.processedAt);
              setHistory(historyRecs);
         });
 
@@ -196,7 +197,7 @@ export default function AuthorizationsPage() {
                         <TableBody>
                             {history.length > 0 ? (
                                 history.map((rec) => (
-                                    <TableRow key={rec.uniqueId}>
+                                    <TableRow key={rec.id}>
                                         <TableCell>
                                             <div className="font-medium">{rec.details.id}</div>
                                             <div className="text-sm text-muted-foreground">{rec.taskName}</div>

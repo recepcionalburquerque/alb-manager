@@ -31,6 +31,7 @@ export interface DailyActivity {
 const OTsCollection = collection(db, 'ots');
 const TasksCollection = collection(db, 'tasks');
 const AuthorizationsCollection = collection(db, 'authorizations');
+const AuthorizationHistoryCollection = collection(db, 'authorization_history');
 const DailyActivityCollection = collection(db, 'daily_activity');
 
 
@@ -165,9 +166,9 @@ export async function getPendingAuthorizations(): Promise<AuthorizationRequest[]
 }
 
 export async function getAuthorizationHistory(): Promise<AuthorizationRecord[]> {
-    const q = query(collection(db, 'authorization_history'));
+    const q = query(AuthorizationHistoryCollection);
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => doc.data() as AuthorizationRecord).sort((a,b) => b.processedAt - a.processedAt);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a,b) => b.processedAt - a.processedAt);
 }
 
 export async function approveSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
@@ -189,10 +190,11 @@ export async function approveSuspension(request: AuthorizationRequest, coordinat
     batch.delete(authRef);
 
     // 3. Create a history record
-    const historyRef = doc(collection(db, 'authorization_history'));
-    const historyRecord: AuthorizationRecord = {
-        ...request,
-        status: 'Aprobada',
+    const historyRef = doc(AuthorizationHistoryCollection); // Auto-generates a unique ID
+    const { id, ...requestData } = request as AuthorizationRecord; // Exclude id if it exists
+    const historyRecord = {
+        ...requestData,
+        status: 'Aprobada' as const,
         processedBy: coordinatorId,
         processedAt: Date.now(),
     };
@@ -216,10 +218,11 @@ export async function rejectSuspension(request: AuthorizationRequest, coordinato
     batch.delete(authRef);
 
     // 3. Create a history record
-    const historyRef = doc(collection(db, 'authorization_history'));
-    const historyRecord: AuthorizationRecord = {
-        ...request,
-        status: 'Rechazada',
+    const historyRef = doc(AuthorizationHistoryCollection); // Auto-generates a unique ID
+    const { id, ...requestData } = request as AuthorizationRecord; // Exclude id if it exists
+    const historyRecord = {
+        ...requestData,
+        status: 'Rechazada' as const,
         processedBy: coordinatorId,
         processedAt: Date.now(),
     };
