@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { getSuspendedTasksForUser, getCurrentTaskForUser, updateTask, deleteField } from '@/lib/firestore';
 import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { availableTasks } from '@/lib/constants';
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
@@ -81,9 +82,11 @@ export default function SuspendedTasksPage() {
             
             await updateTask(taskToResume.uniqueId, updates);
 
+            const taskLabel = availableTasks.find(t => t.id === taskToResume.details.task)?.label || 'desconocida';
+
             toast({
                 title: "Tarea Reanudada",
-                description: `La tarea ${taskToResume.taskName} ha sido reanudada.`,
+                description: `La tarea ${taskLabel} ha sido reanudada.`,
             });
 
             router.push('/dashboard/tasks/current');
@@ -124,24 +127,27 @@ export default function SuspendedTasksPage() {
                         </TableHeader>
                         <TableBody>
                             {suspendedTasks.length > 0 ? (
-                                suspendedTasks.map((task) => (
-                                    <TableRow key={task.uniqueId}>
-                                        <TableCell>
-                                          <div className="font-medium">{task.details.id}</div>
-                                          <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
-                                        </TableCell>
-                                        <TableCell>{task.taskName}</TableCell>
-                                        <TableCell>
-                                            <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
-                                        </TableCell>
-                                        <TableCell className="text-muted-foreground capitalize">{task.suspensionReason}</TableCell>
-                                        <TableCell className="text-right">
-                                            <Button variant="outline" onClick={() => handleResumeTask(task)}>
-                                                <Play className="mr-2 h-4 w-4"/> Reanudar
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
+                                suspendedTasks.map((task) => {
+                                    const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'Tarea desconocida';
+                                    return (
+                                        <TableRow key={task.uniqueId}>
+                                            <TableCell>
+                                              <div className="font-medium">{task.details.id}</div>
+                                              <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
+                                            </TableCell>
+                                            <TableCell>{taskLabel}</TableCell>
+                                            <TableCell>
+                                                <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground capitalize">{task.suspensionReason}</TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="outline" onClick={() => handleResumeTask(task)}>
+                                                    <Play className="mr-2 h-4 w-4"/> Reanudar
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={5} className="h-24 text-center">
@@ -156,5 +162,3 @@ export default function SuspendedTasksPage() {
         </div>
     );
 }
-
-    
