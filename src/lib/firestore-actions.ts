@@ -12,7 +12,7 @@ import {
   getDoc,
 } from 'firebase/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
-import { getFirestore } from 'firebase-admin/firestore';
+import * as admin from 'firebase-admin';
 import { initializeAdminApp } from './firebase-admin';
 
 /**
@@ -27,7 +27,7 @@ export async function deleteOtWithTasks(otId: string): Promise<void> {
   try {
     // Initialize the admin app to get privileged access
     const adminApp = initializeAdminApp();
-    const db = getFirestore(adminApp);
+    const db = admin.firestore(adminApp);
 
     const batch = db.batch();
     const otRef = db.collection('ots').doc(otId);
