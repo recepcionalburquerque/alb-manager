@@ -21,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AiAgentChat } from '@/components/ai-agent-chat';
-import { onSnapshot, collection } from 'firebase/firestore';
+import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { getOts, getCompletedTasks, getLiveTasks } from '@/lib/firestore';
 
@@ -85,48 +85,38 @@ export default function AdminDashboardPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [priorityFilter, setPriorityFilter] = useState('all');
-
-    const loadInitialData = useCallback(async () => {
-        setIsLoading(true);
-        try {
-            const [firestoreOts, firestoreCompletedTasks, firestoreLiveTasks] = await Promise.all([
-                getOts(),
-                getCompletedTasks(),
-                getLiveTasks()
-            ]);
-            setOts(firestoreOts);
-            setAllCompletedTasks(firestoreCompletedTasks);
-            setLiveTasks(Object.values(firestoreLiveTasks));
-        } catch (error) {
-            console.error("Failed to load initial data:", error);
-        } finally {
-            setIsLoading(false);
-        }
-    }, []);
     
     useEffect(() => {
-        loadInitialData();
+        setIsLoading(true);
 
-        const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
+        const otsQuery = query(collection(db, 'ots'));
+        const otsUnsubscribe = onSnapshot(otsQuery, (snapshot) => {
             const updatedOts = snapshot.docs.map(doc => doc.data() as OT);
             setOts(updatedOts);
+            if (isLoading) setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching OTs:", error);
+            if (isLoading) setIsLoading(false);
         });
         
-        const tasksUnsubscribe = onSnapshot(collection(db, 'tasks'), async () => {
-             // This is a simplified listener. On any task change, we refetch completed and live tasks.
-             const [firestoreCompletedTasks, firestoreLiveTasks] = await Promise.all([
-                getCompletedTasks(),
-                getLiveTasks()
-            ]);
-            setAllCompletedTasks(firestoreCompletedTasks);
-            setLiveTasks(Object.values(firestoreLiveTasks));
-        });
+        const completedTasksQuery = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
+        const completedUnsubscribe = onSnapshot(completedTasksQuery, (snapshot) => {
+            const updatedTasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
+            setAllCompletedTasks(updatedTasks);
+        }, (error) => console.error("Error fetching completed tasks:", error));
+        
+        const liveTasksQuery = query(collection(db, 'tasks'), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
+        const liveUnsubscribe = onSnapshot(liveTasksQuery, (snapshot) => {
+            const updatedTasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+            setLiveTasks(updatedTasks);
+        }, (error) => console.error("Error fetching live tasks:", error));
 
         return () => {
             otsUnsubscribe();
-            tasksUnsubscribe();
+            completedUnsubscribe();
+            liveUnsubscribe();
         };
-    }, [loadInitialData]);
+    }, []);
 
 
     const workOrders = useMemo(() => {

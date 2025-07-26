@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Priority } from '../../ots/page';
 import { Badge } from '@/components/ui/badge';
-import { getSuspendedTasksForUser, getCurrentTaskForUser, updateTask, deleteField } from '@/lib/firestore';
+import { getCurrentTaskForUser, updateTask, deleteField } from '@/lib/firestore';
 import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { availableTasks } from '@/lib/constants';
@@ -49,10 +49,13 @@ export default function SuspendedTasksPage() {
         const unsubscribe = onSnapshot(q, (snapshot) => {
             const tasks = snapshot.docs.map(doc => doc.data() as SuspendedTask);
             setSuspendedTasks(tasks);
+        }, (error) => {
+            console.error("Error fetching suspended tasks:", error);
+            toast({ title: "Error", description: "No se pudieron cargar las tareas suspendidas.", variant: "destructive" });
         });
 
         return () => unsubscribe();
-    }, [user]);
+    }, [user, toast]);
 
     const handleResumeTask = async (taskToResume: SuspendedTask) => {
         if (!user || !tabId) return;

@@ -20,8 +20,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { getOts, addOt as addOtToDb, updateOt as updateOtInDb, deleteOt as deleteOtFromDb } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt as updateOtInDb, deleteOt as deleteOtFromDb } from '@/lib/firestore';
 import { deleteOtWithTasks } from '@/lib/firestore-actions';
+import { onSnapshot, collection } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -49,7 +51,7 @@ const OTS_PER_PAGE = 10;
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isPending, startTransition] = useTransition();
+  const [isProcessing, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<Record<OT['status'], boolean>>({
@@ -66,26 +68,24 @@ export default function OTsPage() {
   const [editingOt, setEditingOt] = useState<OT | null>(null);
   const { toast } = useToast();
 
-  const loadData = useCallback(async () => {
+  useEffect(() => {
     setIsLoading(true);
-    try {
-      const firestoreOts = await getOts();
+    const unsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
+      const firestoreOts = snapshot.docs.map(doc => doc.data() as OT);
       setOts(firestoreOts);
-    } catch (error) {
-      console.error("Failed to load data from Firestore:", error);
+      setIsLoading(false);
+    }, (error) => {
+      console.error("Failed to listen to OT updates:", error);
       toast({
-        title: "Error de Carga",
-        description: "No se pudieron cargar las órdenes de trabajo. Verifique su conexión y los permisos de la base de datos.",
+        title: "Error de Conexión",
+        description: "No se pudieron cargar las órdenes de trabajo en tiempo real.",
         variant: "destructive",
       });
-    } finally {
       setIsLoading(false);
-    }
-  }, [toast]);
+    });
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+    return () => unsubscribe();
+  }, [toast]);
 
   const handleAddOt = (newOtData: Omit<OT, 'status'>) => {
     startTransition(async () => {
@@ -103,7 +103,7 @@ export default function OTsPage() {
       
       try {
         await addOtToDb(newOt);
-        setOts(prevOts => [...prevOts, newOt]);
+        // No need to setOts locally, onSnapshot will handle it.
         setCreateDialogOpen(false);
         toast({ title: "OT Creada", description: `La OT ${newOt.id} ha sido creada exitosamente.` });
       } catch (error) {
@@ -136,7 +136,7 @@ export default function OTsPage() {
             await updateOtInDb(originalId, updatedOt);
         }
 
-        setOts(ots.map(ot => (ot.id === originalId ? updatedOt : ot)));
+        // onSnapshot will update the local state.
         setEditingOt(null);
         setEditDialogOpen(false);
         toast({
@@ -159,16 +159,15 @@ export default function OTsPage() {
     startTransition(async () => {
         const newOts = importedOts.map((ot, index) => ({
             ...ot,
-            id: ot.id || `TEMP-ID-${Date.now() + index}`, // Temporary ID
+            id: ot.id || `TEMP-ID-${Date.now() + index}`,
             status: 'Ingresado' as const
         }));
 
         try {
-            // Here you'd ideally use a batch write
             for (const ot of newOts) {
                 await addOtToDb(ot);
             }
-            await loadData(); // Reload all data from server
+            // onSnapshot will update the UI.
             setImportDialogOpen(false);
             toast({
                 title: "Importación Exitosa",
@@ -184,7 +183,7 @@ export default function OTsPage() {
     startTransition(async () => {
       try {
         await deleteOtWithTasks(otId);
-        setOts(ots.filter(ot => ot.id !== otId));
+        // onSnapshot will handle the state update.
         toast({
           title: "OT Eliminada",
           description: `La OT ${otId} y todas sus tareas asociadas han sido eliminadas.`,
@@ -412,7 +411,7 @@ export default function OTsPage() {
                       <AlertDialog>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isPending}>
+                              <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isProcessing}>
                                 <MoreHorizontal className="h-4 w-4" />
                                 <span className="sr-only">Toggle menu</span>
                               </Button>
@@ -510,7 +509,7 @@ export default function OTsPage() {
           <OtForm onSubmit={handleUpdateOt} initialData={editingOt}/>
         </DialogContent>
       </Dialog>
-      {(isPending || isLoading) && (
+      {(isProcessing) && (
         <div className="fixed inset-0 bg-black/20 z-50 flex items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-white" />
         </div>

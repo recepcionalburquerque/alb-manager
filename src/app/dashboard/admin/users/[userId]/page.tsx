@@ -2,7 +2,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -69,6 +69,7 @@ export default function UserProfilePage() {
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
     const [showAvatarActions, setShowAvatarActions] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    const [isPending, startTransition] = useTransition();
 
     const timeFilterRange = useMemo(() => {
         const today = startOfToday();
@@ -85,24 +86,23 @@ export default function UserProfilePage() {
         if (!userId) return;
         setIsLoading(true);
         try {
-            const dateRange = timeFilterRange || { start: new Date(0), end: new Date() };
-            
-            const [completed, suspended, activity] = await Promise.all([
+            const [completed, suspended] = await Promise.all([
                 getCompletedTasksForUser(userId),
                 getSuspendedTasksForUser(userId),
-                getDailyActivityForUser(userId, dateRange.start, dateRange.end)
             ]);
             setAllUserTasks(completed);
             setAllSuspendedTasks(suspended as SuspendedTask[]);
-            setAllDailyActivity(activity);
-
         } catch (error) {
             console.error("Failed to load user data:", error);
             toast({ title: "Error", description: "No se pudieron cargar los datos del usuario.", variant: "destructive" });
         } finally {
             setIsLoading(false);
         }
-    }, [userId, toast, timeFilterRange]);
+    }, [userId, toast]);
+    
+    useEffect(() => {
+        loadData();
+    }, [userId, loadData]);
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -120,12 +120,22 @@ export default function UserProfilePage() {
             }
         } catch (e) { console.error(e); }
 
-        loadData();
-    }, [userId, loadData]);
+        loadUser();
+    }, [userId, loadUser]);
 
-    useEffect(() => {
-      loadUser();
-    }, [loadUser]);
+     useEffect(() => {
+        const fetchActivity = async () => {
+            if (!userId || !timeFilterRange) {
+                setAllDailyActivity([]);
+                return;
+            };
+            const activity = await getDailyActivityForUser(userId, timeFilterRange.start, timeFilterRange.end);
+            setAllDailyActivity(activity);
+        };
+        startTransition(() => {
+            fetchActivity();
+        });
+    }, [userId, timeFilterRange]);
 
 
     const filteredUserTasks = useMemo(() => {
@@ -472,7 +482,7 @@ export default function UserProfilePage() {
                         </CardHeader>
                         {user.role === 'Operario' && (
                             <CardContent className="space-y-4">
-                               {isLoading ? (
+                               { (isLoading || isPending) ? (
                                     <div className="flex justify-center items-center h-40">
                                         <Loader2 className="h-8 w-8 animate-spin" />
                                     </div>
@@ -537,7 +547,7 @@ export default function UserProfilePage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {isLoading ? (
+                                        {(isLoading || isPending) ? (
                                             <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin" /></TableCell></TableRow>
                                         ) : filteredUserTasks.length > 0 ? (
                                             filteredUserTasks.map((task: CompletedTask, index) => {

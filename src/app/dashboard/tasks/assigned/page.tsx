@@ -11,7 +11,7 @@ import type { CurrentTaskInfo } from '../current/page';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Priority } from '../../ots/page';
-import { getAssignedTasksForUser, startTask, getCurrentTaskForUser } from '@/lib/firestore';
+import { startTask, getCurrentTaskForUser } from '@/lib/firestore';
 import { onSnapshot, query, collection, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -159,5 +159,3 @@ export default function AssignedTasksPage() {
         </div>
     );
 }
-
-    
