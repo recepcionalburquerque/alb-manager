@@ -104,7 +104,15 @@ export default function OTsPage() {
         await addOtToDb(newOt);
         // No need to setOts locally, onSnapshot will handle it.
         setCreateDialogOpen(false);
-        toast({ title: "OT Creada", description: `La OT ${newOt.id} ha sido creada exitosamente.` });
+        toast({ 
+            title: (
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <span className="font-semibold">OT Creada</span>
+                </div>
+            ),
+            description: `La OT ${newOt.id} ha sido creada exitosamente.` 
+        });
       } catch (error) {
         console.error("Error adding OT to Firestore:", error);
         toast({ title: "Error", description: "No se pudo guardar la nueva OT.", variant: "destructive" });
@@ -140,7 +148,12 @@ export default function OTsPage() {
         setEditingOt(null);
         setEditDialogOpen(false);
         toast({
-            title: "OT Actualizada",
+            title: (
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <span className="font-semibold">OT Actualizada</span>
+                </div>
+            ),
             description: `La orden de trabajo ${updatedOt.id} ha sido modificada.`,
         });
       } catch (error) {
@@ -170,7 +183,12 @@ export default function OTsPage() {
             // onSnapshot will update the UI.
             setImportDialogOpen(false);
             toast({
-                title: "Importación Exitosa",
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Importación Exitosa</span>
+                    </div>
+                ),
                 description: `${newOts.length} nuevas órdenes de trabajo han sido añadidas.`,
             });
         } catch(e) {
@@ -281,7 +299,15 @@ export default function OTsPage() {
     XLSX.utils.book_append_sheet(wb, ws, "Órdenes de Trabajo");
     XLSX.writeFile(wb, "export_ots.xlsx");
     
-    toast({ title: "Exportación Exitosa", description: `${dataToExport.length} OTs han sido exportadas.` });
+    toast({ 
+        title: (
+            <div className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-green-600" />
+              <span className="font-semibold">Exportación Exitosa</span>
+            </div>
+        ),
+        description: `${dataToExport.length} OTs han sido exportadas.` 
+    });
   };
 
 

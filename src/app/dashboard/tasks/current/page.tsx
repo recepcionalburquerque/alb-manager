@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import type { AuthorizationRequest } from '../../authorizations/page';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { AlertCircle, Timer, Loader2 } from 'lucide-react';
+import { AlertCircle, Timer, Loader2, CheckCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
@@ -111,7 +111,14 @@ export default function CurrentTaskPage() {
             setIsLoading(false);
             if (querySnapshot.empty) {
                 if (prevStatusRef.current === 'Esperando Autorización') {
-                    toast({ title: "Solicitud Aprobada", description: "Su tarea ha sido suspendida por el coordinador." });
+                    toast({ 
+                        title: (
+                            <div className="flex items-center gap-2">
+                              <CheckCircle className="h-5 w-5 text-green-600" />
+                              <span className="font-semibold">Solicitud Aprobada</span>
+                            </div>
+                        ), 
+                        description: "Su tarea ha sido suspendida por el coordinador." });
                 }
                 setCurrentTaskInfo(null);
                 return;

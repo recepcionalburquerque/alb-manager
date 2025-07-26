@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Check, X, History, User } from 'lucide-react';
+import { Check, X, History, User, CheckCircle } from 'lucide-react';
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -88,7 +88,12 @@ export default function AuthorizationsPage() {
         try {
             await approveSuspension(requestToApprove, coordinator.id);
             toast({
-                title: "Solicitud Aprobada",
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Solicitud Aprobada</span>
+                    </div>
+                ),
                 description: `La tarea de ${getUserName(requestToApprove.userId)} ha sido suspendida.`,
             });
         } catch (error) {

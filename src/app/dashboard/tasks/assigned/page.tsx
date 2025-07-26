@@ -14,6 +14,7 @@ import type { Priority } from '../../ots/page';
 import { startTask, getCurrentTaskForUser } from '@/lib/firestore';
 import { onSnapshot, query, collection, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { CheckCircle } from 'lucide-react';
 
 interface AssignedTask extends CurrentTaskInfo {}
 
@@ -80,7 +81,12 @@ export default function AssignedTasksPage() {
             await startTask(newTaskInfo);
 
             toast({
-                title: "Tarea Iniciada",
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Tarea Iniciada</span>
+                    </div>
+                ),
                 description: `Has iniciado la tarea ${taskToStart.taskName || taskToStart.otId}.`,
             });
             

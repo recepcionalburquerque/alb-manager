@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, User, Trash2, Edit, Search } from "lucide-react";
+import { PlusCircle, MoreHorizontal, User, Trash2, Edit, Search, CheckCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -78,7 +78,12 @@ export default function UsersPage() {
         userDatabase.users.push(newUser);
         setUsers([...userDatabase.users]);
         toast({
-            title: "Usuario Invitado",
+            title: (
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <span className="font-semibold">Usuario Invitado</span>
+                </div>
+            ),
             description: `Se ha enviado una invitación a ${email}.`,
         });
         setDialogOpen(false);
@@ -115,7 +120,12 @@ export default function UsersPage() {
         }
         
         toast({
-            title: "Usuario Actualizado",
+            title: (
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <span className="font-semibold">Usuario Actualizado</span>
+                </div>
+            ),
             description: `El rol de ${editUser.name} ha sido actualizado a ${role}.`,
         });
         setEditUser(null);
@@ -126,9 +136,13 @@ export default function UsersPage() {
         userDatabase.users = userDatabase.users.filter(u => u.id !== userId);
         setUsers(userDatabase.users);
         toast({
-            title: "Usuario Eliminado",
+            title: (
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <span className="font-semibold">Usuario Eliminado</span>
+                </div>
+            ),
             description: `El usuario ${userToDelete?.name} ha sido eliminado.`,
-            variant: "destructive"
         });
     }
     

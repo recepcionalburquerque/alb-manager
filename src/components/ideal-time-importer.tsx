@@ -83,7 +83,12 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
     if (importedData.length > 0) {
       onImport(importedData);
       toast({
-          title: "Importación Exitosa",
+          title: (
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <span className="font-semibold">Importación Exitosa</span>
+                </div>
+            ),
           description: `${importedData.length} registros de tiempo ideal han sido cargados.`,
       });
     }

@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { User, Shuffle, BrainCircuit } from "lucide-react";
+import { User, Shuffle, BrainCircuit, CheckCircle } from "lucide-react";
 import type { CurrentTaskInfo } from '../tasks/current/page';
 import { userDatabase } from '@/lib/mock-data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -79,7 +79,12 @@ export default function CoordinatorSuspendedTasksPage() {
             const newUser = getUserName(selectedOperator);
 
             toast({
-                title: "Tarea Reasignada",
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Tarea Reasignada</span>
+                    </div>
+                ),
                 description: `La tarea de ${originalUser} ha sido transferida a ${newUser}.`,
             });
             

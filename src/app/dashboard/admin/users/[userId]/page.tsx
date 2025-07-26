@@ -218,7 +218,12 @@ export default function UserProfilePage() {
 
 
             toast({
-                title: "Perfil Actualizado",
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Perfil Actualizado</span>
+                    </div>
+                ),
                 description: `Los datos de ${user.name} han sido actualizados con éxito.`
             });
             setNewPassword('');
@@ -240,7 +245,15 @@ export default function UserProfilePage() {
                 avatars[userId] = dataUrl;
                 localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(avatars));
                 window.dispatchEvent(new StorageEvent('storage', { key: AVATAR_STORAGE_KEY }));
-                toast({ title: 'Avatar actualizado', description: 'La foto de perfil ha sido cambiada.' });
+                toast({ 
+                    title: (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle className="h-5 w-5 text-green-600" />
+                          <span className="font-semibold">Avatar actualizado</span>
+                        </div>
+                    ),
+                    description: 'La foto de perfil ha sido cambiada.'
+                });
             } catch (err) {
                 console.error("Failed to save avatar", err);
                 toast({ title: 'Error', description: 'No se pudo guardar la foto de perfil.', variant: 'destructive' });
@@ -259,7 +272,15 @@ export default function UserProfilePage() {
                 localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(avatars));
                 window.dispatchEvent(new StorageEvent('storage', { key: AVATAR_STORAGE_KEY }));
             }
-            toast({ title: 'Avatar eliminado', description: 'Se ha restaurado la imagen por defecto.' });
+             toast({ 
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Avatar eliminado</span>
+                    </div>
+                ),
+                description: 'Se ha restaurado la imagen por defecto.'
+            });
         } catch (err) {
             console.error("Failed to remove avatar", err);
             toast({ title: 'Error', description: 'No se pudo eliminar la foto de perfil.', variant: 'destructive' });
@@ -496,9 +517,9 @@ export default function UserProfilePage() {
                                             userTasks.map((task: CompletedTask, index) => {
                                                 const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
                                                 return(
-                                                <TableRow key={`${task.details.id}-${index}`}>
+                                                <TableRow key={`${task.otId}-${index}`}>
                                                     <TableCell>{task.date}</TableCell>
-                                                    <TableCell className="font-mono">{task.details.id}</TableCell>
+                                                    <TableCell className="font-mono">{task.otId}</TableCell>
                                                     <TableCell>{task.taskName}</TableCell>
                                                     <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
                                                     <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
