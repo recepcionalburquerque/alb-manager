@@ -18,6 +18,7 @@ import { useTabSession } from "@/hooks/use-tab-session";
 import { useEffect, useState } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "./ui/alert-dialog";
 import { userDatabase } from "@/lib/mock-data";
+import { Skeleton } from "./ui/skeleton";
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -26,6 +27,7 @@ export function UserMenu() {
     const { user, logout, checkForActiveTask } = useTabSession();
     const [avatar, setAvatar] = useState<string | null>(null);
     const [isLogoutAlertOpen, setIsLogoutAlertOpen] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
         const loadAvatar = () => {
@@ -48,6 +50,9 @@ export function UserMenu() {
             }
         };
 
+        // This effect runs when the user object is available or changes.
+        // We set loading to false once we have a definitive user state (either logged in or null).
+        setIsLoading(false);
         loadAvatar();
 
         const handleStorageChange = (e: StorageEvent) => {
@@ -77,6 +82,20 @@ export function UserMenu() {
     const fallback = user ? user.name.substring(0, 2).toUpperCase() : 'U';
     const profileLink = user ? `/dashboard/admin/users/${user.id}` : '#';
 
+  if (isLoading) {
+    return (
+        <div className="flex items-center gap-2">
+            <Skeleton className="h-10 w-10 rounded-full" />
+        </div>
+    );
+  }
+
+  if (!user) {
+      // User is definitively logged out, don't show the menu.
+      // You might want a login button here in a real-world scenario.
+      return null;
+  }
+
 
   return (
     <>
@@ -84,7 +103,7 @@ export function UserMenu() {
        <div className="md:hidden">
          <SidebarTrigger />
        </div>
-       { (user?.role === 'Administrador' || user?.role === 'Coordinador') && (
+       { (user.role === 'Administrador' || user.role === 'Coordinador') && (
             <Button variant="ghost" size="icon" className="rounded-full">
                 <Bell className="h-5 w-5" />
                 <span className="sr-only">Notificaciones</span>
@@ -101,10 +120,10 @@ export function UserMenu() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel>{user ? user.name : "Mi Cuenta"}</DropdownMenuLabel>
+          <DropdownMenuLabel>{user.name}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
-             <Link href={profileLink} className={!user ? 'pointer-events-none text-muted-foreground' : ''}>
+             <Link href={profileLink}>
               <UserIcon className="mr-2 h-4 w-4" />
               <span>Perfil</span>
              </Link>
