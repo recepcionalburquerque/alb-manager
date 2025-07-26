@@ -184,6 +184,51 @@ const initialUsers: User[] = [
         password: '123456', 
         ratePerHour: 0, 
         avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=TO' 
+    },
+    { 
+        id: 'user17', 
+        name: 'Test Operario 2', 
+        email: 'test.operario2@taller.com', 
+        role: 'Operario', 
+        password: '123456', 
+        ratePerHour: 0, 
+        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T2' 
+    },
+    { 
+        id: 'user18', 
+        name: 'Test Operario 3', 
+        email: 'test.operario3@taller.com', 
+        role: 'Operario', 
+        password: '123456', 
+        ratePerHour: 0, 
+        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T3' 
+    },
+    { 
+        id: 'user19', 
+        name: 'Test Operario 4', 
+        email: 'test.operario4@taller.com', 
+        role: 'Operario', 
+        password: '123456', 
+        ratePerHour: 0, 
+        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T4' 
+    },
+    { 
+        id: 'user20', 
+        name: 'Test Operario 5', 
+        email: 'test.operario5@taller.com', 
+        role: 'Operario', 
+        password: '123456', 
+        ratePerHour: 0, 
+        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T5' 
+    },
+    { 
+        id: 'user21', 
+        name: 'Test Operario 6', 
+        email: 'test.operario6@taller.com', 
+        role: 'Operario', 
+        password: '123456', 
+        ratePerHour: 0, 
+        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T6' 
     }
 ];
 
