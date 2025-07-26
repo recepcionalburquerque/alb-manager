@@ -59,12 +59,15 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
         ? `Lote de ${task.varnishBatchOtIds?.length || 0} OTs`
         : `${task.details.id} - ${task.clientName}`;
 
+    const dbUser = userDatabase.users.find(u => u.id === task.userId);
+    const fallback = task.userName.substring(0, 2).toUpperCase();
+
     return (
         <Card>
             <CardHeader className="flex flex-row items-start gap-4 pb-2">
                  <Avatar>
-                    <AvatarImage src={avatar || `https://i.pravatar.cc/40?u=${task.userId}`} data-ai-hint="user avatar" />
-                    <AvatarFallback>{task.userName.substring(0, 2)}</AvatarFallback>
+                    <AvatarImage src={avatar || dbUser?.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`} data-ai-hint="user avatar" />
+                    <AvatarFallback>{fallback}</AvatarFallback>
                 </Avatar>
                 <div className="flex-1">
                     <p className="font-semibold">{task.userName}</p>
@@ -461,5 +464,3 @@ export function LiveViewPanel() {
         </Card>
     );
 }
-
-    
