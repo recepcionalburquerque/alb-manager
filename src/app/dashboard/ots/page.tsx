@@ -20,8 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt as updateOtInDb, deleteOt as deleteOtFromDb } from '@/lib/firestore';
-import { deleteOtWithTasks } from '@/lib/firestore-actions';
+import { addOt as addOtToDb, updateOt as updateOtInDb, deleteOtWithTasks } from '@/lib/firestore';
 import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -128,10 +127,11 @@ export default function OTsPage() {
       }
       
       try {
-        // If the ID has changed, we need to delete the old and create a new one.
+        // Since Firestore doesn't allow changing document IDs, we delete the old one and create a new one.
+        // This is a simple approach for this app. A more complex app might handle ID changes differently.
         if (originalId !== updatedOt.id) {
             await addOtToDb(updatedOt);
-            await deleteOtFromDb(originalId);
+            await deleteOtWithTasks(originalId);
         } else {
             await updateOtInDb(originalId, updatedOt);
         }

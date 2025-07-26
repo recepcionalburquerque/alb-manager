@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -94,14 +93,35 @@ export async function updateOt(otId: string, otData: Partial<OT>): Promise<void>
   }
 }
 
-export async function deleteOt(otId: string): Promise<void> {
+export async function deleteOtWithTasks(otId: string): Promise<void> {
+  if (!otId) {
+    throw new Error('OT ID is required for deletion.');
+  }
+  await waitForAuth();
+  
   try {
-    await waitForAuth();
-    const otRef = doc(db, 'ots', otId);
-    await deleteDoc(otRef);
+    const batch = writeBatch(db);
+    const otRef = doc(OTsCollection, otId);
+
+    // 1. Find all tasks associated with the OT
+    const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+    const tasksSnapshot = await getDocs(tasksQuery);
+
+    // 2. Add deletion of each task to the batch
+    if (!tasksSnapshot.empty) {
+      tasksSnapshot.forEach((taskDoc) => {
+        batch.delete(taskDoc.ref);
+      });
+    }
+
+    // 3. Add deletion of the OT itself to the batch
+    batch.delete(otRef);
+
+    // 4. Commit the batch
+    await batch.commit();
   } catch (error) {
-    console.error("Error deleting OT: ", error);
-    throw new Error("Could not delete OT from Firestore.");
+    console.error('Error deleting OT with tasks:', error);
+    throw new Error('Failed to delete OT and associated tasks.');
   }
 }
 
@@ -291,9 +311,10 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     
     // 2. Create a new task for the new user, marking it as 'Recibida'
     const now = Date.now();
-    const newTaskId = `${task.details.id}-${task.details.task}-${newUserId}-${now}`;
+    const newTaskId = `${task.otId}-${task.details.task}-${newUserId}-${now}`;
 
     const newTask: CurrentTaskInfo = {
+        otId: task.otId,
         details: task.details,
         suggestedTime: task.suggestedTime,
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime, // Preserve original estimate
