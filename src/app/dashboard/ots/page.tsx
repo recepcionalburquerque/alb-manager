@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2 } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -185,7 +185,12 @@ export default function OTsPage() {
         await deleteOtWithTasks(otId);
         // onSnapshot will handle the state update.
         toast({
-          title: "OT Eliminada",
+          title: (
+            <div className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-green-600" />
+              <span className="font-semibold">OT Eliminada</span>
+            </div>
+          ),
           description: `La OT ${otId} y todas sus tareas asociadas han sido eliminadas.`,
         });
       } catch (error) {
