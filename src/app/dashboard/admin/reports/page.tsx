@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -116,6 +116,7 @@ export default function ReportsPage() {
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [isLoading, setIsLoading] = useState(true);
+    const [isPending, startTransition] = useTransition();
 
     const [kpiDateRange, setKpiDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
     const [operatorDateRange, setOperatorDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
@@ -125,7 +126,6 @@ export default function ReportsPage() {
     const [costStatusFilter, setCostStatusFilter] = useState<string>('all');
     const [costSearchQuery, setCostSearchQuery] = useState('');
     const [otHighlightsDateRange, setOtHighlightsDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
-
 
     const loadData = useCallback(async () => {
         setIsLoading(true);
@@ -148,14 +148,14 @@ export default function ReportsPage() {
     }, [loadData]);
 
     const filterTasksByDate = (tasks: CompletedTask[], dateRange: DateRange | undefined) => {
+        if (!dateRange?.from || !dateRange?.to) return tasks;
+        const from = new Date(dateRange.from);
+        from.setHours(0,0,0,0);
+        const to = new Date(dateRange.to);
+        to.setHours(23,59,59,999);
         return tasks.filter(task => {
             if (!task.completionTimestamp) return false;
             const taskDate = new Date(task.completionTimestamp);
-            if (!dateRange?.from || !dateRange?.to) return true;
-            const from = new Date(dateRange.from);
-            from.setHours(0,0,0,0);
-            const to = new Date(dateRange.to);
-            to.setHours(23,59,59,999);
             return isWithinInterval(taskDate, { start: from, end: to });
         });
     };
@@ -217,10 +217,12 @@ export default function ReportsPage() {
     }, [operatorTasks, performanceFilter, sortConfig]);
 
      const handleSort = (key: SortableColumn) => {
-        setSortConfig(prev => ({
-            key,
-            direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
-        }));
+        startTransition(() => {
+            setSortConfig(prev => ({
+                key,
+                direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
+            }));
+        });
     };
 
     const handleExportPDF = () => {
@@ -424,55 +426,59 @@ export default function ReportsPage() {
                             <CardDescription>Indicadores clave de rendimiento para el rango de fechas seleccionado.</CardDescription>
                         </div>
                          <div className="flex flex-col sm:flex-row items-center gap-2">
-                             <DateRangePicker dateRange={kpiDateRange} onDateRangeChange={setKpiDateRange} />
+                             <DateRangePicker dateRange={kpiDateRange} onDateRangeChange={(range) => startTransition(() => setKpiDateRange(range))} />
                          </div>
                     </div>
                  </CardHeader>
                  <CardContent>
-                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Rendimiento General</CardTitle>
-                                <Badge variant="default" className={getPerformanceColor(summaryData.overallPerformance)}>{summaryData.overallPerformance}</Badge>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{summaryData.overallPerformance}</div>
-                                <p className="text-xs text-muted-foreground">Promedio del período</p>
-                            </CardContent>
-                        </Card>
-                         <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">OTs Finalizadas</CardTitle>
-                                <Trophy className="h-4 w-4 text-muted-foreground" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{summaryData.completedOts} / {summaryData.totalOtsInPeriod}</div>
-                                <p className="text-xs text-muted-foreground">
-                                   {summaryData.totalOtsInPeriod > 0 ? `${((summaryData.completedOts/summaryData.totalOtsInPeriod)*100).toFixed(0)}% completadas en período` : 'Sin datos'}
-                                </p>
-                            </CardContent>
-                        </Card>
-                         <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Top Rendimiento</CardTitle>
-                                <Star className="h-4 w-4 text-yellow-400" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold truncate">{summaryData.mostEfficient.name}</div>
-                                <p className="text-xs text-muted-foreground">Más eficiente del período</p>
-                            </CardContent>
-                        </Card>
-                         <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">A Mejorar</CardTitle>
-                                <TrendingDown className="h-4 w-4 text-muted-foreground" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold truncate">{summaryData.leastEfficient.name}</div>
-                                <p className="text-xs text-muted-foreground">Con mayor tiempo promedio</p>
-                            </CardContent>
-                        </Card>
-                    </div>
+                     {isPending ? (
+                         <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                     ) : (
+                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                            <Card>
+                                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                    <CardTitle className="text-sm font-medium">Rendimiento General</CardTitle>
+                                    <Badge variant="default" className={getPerformanceColor(summaryData.overallPerformance)}>{summaryData.overallPerformance}</Badge>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold">{summaryData.overallPerformance}</div>
+                                    <p className="text-xs text-muted-foreground">Promedio del período</p>
+                                </CardContent>
+                            </Card>
+                             <Card>
+                                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                    <CardTitle className="text-sm font-medium">OTs Finalizadas</CardTitle>
+                                    <Trophy className="h-4 w-4 text-muted-foreground" />
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold">{summaryData.completedOts} / {summaryData.totalOtsInPeriod}</div>
+                                    <p className="text-xs text-muted-foreground">
+                                       {summaryData.totalOtsInPeriod > 0 ? `${((summaryData.completedOts/summaryData.totalOtsInPeriod)*100).toFixed(0)}% completadas en período` : 'Sin datos'}
+                                    </p>
+                                </CardContent>
+                            </Card>
+                             <Card>
+                                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                    <CardTitle className="text-sm font-medium">Top Rendimiento</CardTitle>
+                                    <Star className="h-4 w-4 text-yellow-400" />
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold truncate">{summaryData.mostEfficient.name}</div>
+                                    <p className="text-xs text-muted-foreground">Más eficiente del período</p>
+                                </CardContent>
+                            </Card>
+                             <Card>
+                                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                    <CardTitle className="text-sm font-medium">A Mejorar</CardTitle>
+                                    <TrendingDown className="h-4 w-4 text-muted-foreground" />
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold truncate">{summaryData.leastEfficient.name}</div>
+                                    <p className="text-xs text-muted-foreground">Con mayor tiempo promedio</p>
+                                </CardContent>
+                            </Card>
+                        </div>
+                     )}
                 </CardContent>
             </Card>
 
@@ -484,7 +490,7 @@ export default function ReportsPage() {
                             <CardDescription>Análisis individual de eficiencia en el período seleccionado.</CardDescription>
                         </div>
                         <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-                            <Select value={performanceFilter} onValueChange={setPerformanceFilter}>
+                            <Select value={performanceFilter} onValueChange={(value) => startTransition(() => setPerformanceFilter(value))}>
                                 <SelectTrigger className="w-full sm:w-[180px]">
                                     <SelectValue placeholder="Filtrar por rendimiento" />
                                 </SelectTrigger>
@@ -495,7 +501,7 @@ export default function ReportsPage() {
                                     <SelectItem value="Lento">Lento</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <DateRangePicker dateRange={operatorDateRange} onDateRangeChange={setOperatorDateRange} />
+                            <DateRangePicker dateRange={operatorDateRange} onDateRangeChange={(range) => startTransition(() => setOperatorDateRange(range))} />
                             <Button variant="outline" size="sm" onClick={handleExportPDF} className="h-10">
                                 <FileDown className="mr-2 h-4 w-4" />
                                 Exportar
@@ -504,6 +510,9 @@ export default function ReportsPage() {
                     </div>
                 </CardHeader>
                 <CardContent>
+                    {isPending ? (
+                        <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : (
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
@@ -548,6 +557,7 @@ export default function ReportsPage() {
                             </TableBody>
                         </Table>
                     </div>
+                    )}
                 </CardContent>
             </Card>
 
@@ -558,37 +568,43 @@ export default function ReportsPage() {
                             <CardTitle>Órdenes de Trabajo Destacadas</CardTitle>
                             <CardDescription>Las OTs con mejor y peor rendimiento del período seleccionado.</CardDescription>
                         </div>
-                        <DateRangePicker dateRange={otHighlightsDateRange} onDateRangeChange={setOtHighlightsDateRange} />
+                        <DateRangePicker dateRange={otHighlightsDateRange} onDateRangeChange={(range) => startTransition(() => setOtHighlightsDateRange(range))} />
                     </div>
                 </CardHeader>
-                <CardContent className="grid md:grid-cols-2 gap-6">
-                    {otHighlightsData.topOt ? (
-                        <div className="p-4 rounded-lg bg-green-50 border border-green-200">
-                            <h4 className="font-semibold text-green-800 flex items-center gap-2"><TrendingUp />OT más eficiente: {otHighlightsData.topOt.id} ({otHighlightsData.topOt.cliente})</h4>
-                            <div className="flex items-center gap-4 text-sm mt-2">
-                                <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(otHighlightsData.topOt.realTime)} / {formatHoursAndMinutes(otHighlightsData.topOt.expectedTime)}</span>
-                                <Badge variant="default" className={getPerformanceColor('Eficiente')}>Eficiente</Badge>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="p-4 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-center text-muted-foreground">
-                           <ServerCrash className="mr-2 h-4 w-4" /> Sin datos para OT eficiente.
-                        </div>
-                    )}
-                     {otHighlightsData.slowestOt ? (
-                        <div className="p-4 rounded-lg bg-red-50 border border-red-200">
-                            <h4 className="font-semibold text-red-800 flex items-center gap-2"><TrendingDown />OT con mayor demora: {otHighlightsData.slowestOt.id} ({otHighlightsData.slowestOt.cliente})</h4>
-                            <div className="flex items-center gap-4 text-sm mt-2">
-                                <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(otHighlightsData.slowestOt.realTime)} / {formatHoursAndMinutes(otHighlightsData.slowestOt.expectedTime)}</span>
-                                <Badge variant="default" className={getPerformanceColor('Lento')}>Lento</Badge>
-                            </div>
-                        </div>
+                 <CardContent className="grid md:grid-cols-2 gap-6">
+                     {isPending ? (
+                         <div className="md:col-span-2 flex justify-center items-center h-24"><Loader2 className="h-8 w-8 animate-spin" /></div>
                      ) : (
-                         <div className="p-4 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-center text-muted-foreground">
-                            <ServerCrash className="mr-2 h-4 w-4" /> Sin datos para OT con demora.
-                        </div>
+                         <>
+                             {otHighlightsData.topOt ? (
+                                 <div className="p-4 rounded-lg bg-green-50 border border-green-200">
+                                     <h4 className="font-semibold text-green-800 flex items-center gap-2"><TrendingUp />OT más eficiente: {otHighlightsData.topOt.id} ({otHighlightsData.topOt.cliente})</h4>
+                                     <div className="flex items-center gap-4 text-sm mt-2">
+                                         <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(otHighlightsData.topOt.realTime)} / {formatHoursAndMinutes(otHighlightsData.topOt.expectedTime)}</span>
+                                         <Badge variant="default" className={getPerformanceColor('Eficiente')}>Eficiente</Badge>
+                                     </div>
+                                 </div>
+                             ) : (
+                                 <div className="p-4 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-center text-muted-foreground">
+                                    <ServerCrash className="mr-2 h-4 w-4" /> Sin datos para OT eficiente.
+                                 </div>
+                             )}
+                              {otHighlightsData.slowestOt ? (
+                                 <div className="p-4 rounded-lg bg-red-50 border border-red-200">
+                                     <h4 className="font-semibold text-red-800 flex items-center gap-2"><TrendingDown />OT con mayor demora: {otHighlightsData.slowestOt.id} ({otHighlightsData.slowestOt.cliente})</h4>
+                                     <div className="flex items-center gap-4 text-sm mt-2">
+                                         <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(otHighlightsData.slowestOt.realTime)} / {formatHoursAndMinutes(otHighlightsData.slowestOt.expectedTime)}</span>
+                                         <Badge variant="default" className={getPerformanceColor('Lento')}>Lento</Badge>
+                                     </div>
+                                 </div>
+                              ) : (
+                                  <div className="p-4 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-center text-muted-foreground">
+                                     <ServerCrash className="mr-2 h-4 w-4" /> Sin datos para OT con demora.
+                                 </div>
+                              )}
+                         </>
                      )}
-                </CardContent>
+                 </CardContent>
             </Card>
 
              <Card>
@@ -606,10 +622,10 @@ export default function ReportsPage() {
                                     placeholder="Buscar OT o cliente..."
                                     className="pl-8 sm:w-[200px]"
                                     value={costSearchQuery}
-                                    onChange={(e) => setCostSearchQuery(e.target.value)}
+                                    onChange={(e) => startTransition(() => setCostSearchQuery(e.target.value))}
                                 />
                             </div>
-                           <Select value={costStatusFilter} onValueChange={setCostStatusFilter}>
+                           <Select value={costStatusFilter} onValueChange={(value) => startTransition(() => setCostStatusFilter(value))}>
                                 <SelectTrigger className="w-full sm:w-[180px]">
                                     <SelectValue placeholder="Filtrar por estado" />
                                 </SelectTrigger>
@@ -620,73 +636,77 @@ export default function ReportsPage() {
                                     <SelectItem value="Finalizado">Finalizado</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <DateRangePicker dateRange={costDateRange} onDateRangeChange={setCostDateRange} />
+                            <DateRangePicker dateRange={costDateRange} onDateRangeChange={(range) => startTransition(() => setCostDateRange(range))} />
                         </div>
                     </div>
                 </CardHeader>
                 <CardContent>
-                     <Accordion type="single" collapsible className="w-full">
-                        {costAnalysisData.length > 0 ? costAnalysisData.map(ot => (
-                            <AccordionItem value={ot.otId} key={ot.otId}>
-                                <AccordionTrigger>
-                                    <div className="grid grid-cols-2 md:grid-cols-5 items-center w-full pr-4 text-sm text-left">
-                                        <div className="font-mono font-semibold col-span-2 md:col-span-1 space-y-1">
-                                            <div className='flex items-center gap-2 flex-wrap'>
-                                                {ot.otId} 
-                                                <Badge variant="outline" className={cn("ml-2", getStatusColor(ot.status))}>{ot.status}</Badge>
+                     {isPending ? (
+                         <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                     ) : (
+                         <Accordion type="single" collapsible className="w-full">
+                            {costAnalysisData.length > 0 ? costAnalysisData.map(ot => (
+                                <AccordionItem value={ot.otId} key={ot.otId}>
+                                    <AccordionTrigger>
+                                        <div className="grid grid-cols-2 md:grid-cols-5 items-center w-full pr-4 text-sm text-left">
+                                            <div className="font-mono font-semibold col-span-2 md:col-span-1 space-y-1">
+                                                <div className='flex items-center gap-2 flex-wrap'>
+                                                    {ot.otId} 
+                                                    <Badge variant="outline" className={cn("ml-2", getStatusColor(ot.status))}>{ot.status}</Badge>
+                                                </div>
+                                                <div className="text-muted-foreground font-sans font-normal truncate">
+                                                    {ot.cliente}
+                                                </div>
+                                                <div className="text-muted-foreground font-sans text-xs font-normal hidden sm:block">
+                                                    {ot.type} - {ot.power} - {ot.rpm} RPM
+                                                </div>
                                             </div>
-                                            <div className="text-muted-foreground font-sans font-normal truncate">
-                                                {ot.cliente}
-                                            </div>
-                                            <div className="text-muted-foreground font-sans text-xs font-normal hidden sm:block">
-                                                {ot.type} - {ot.power} - {ot.rpm} RPM
+                                            <div className="hidden md:block text-center"><span className='text-muted-foreground'>T. Real</span><br/>{formatHoursAndMinutes(ot.totalActualTime)}</div>
+                                            <div className="hidden md:block text-center"><span className='text-muted-foreground'>C. Real</span><br/>{formatCurrency(ot.totalActualCost)}</div>
+                                            <div className="hidden md:block text-center"><span className='text-muted-foreground'>T. Ideal</span><br/>{formatHoursAndMinutes(ot.totalIdealTime)}</div>
+                                            <div className="hidden md:block text-center"><span className='text-muted-foreground'>C. Ideal</span><br/>{formatCurrency(ot.totalIdealCost)}</div>
+                                            <div className='block md:hidden col-span-2 text-left mt-2'>
+                                                <p><strong>Costo Real:</strong> {formatCurrency(ot.totalActualCost)} ({formatHoursAndMinutes(ot.totalActualTime)})</p>
+                                                <p><strong>Costo Ideal:</strong> {formatCurrency(ot.totalIdealCost)} ({formatHoursAndMinutes(ot.totalIdealTime)})</p>
                                             </div>
                                         </div>
-                                        <div className="hidden md:block text-center"><span className='text-muted-foreground'>T. Real</span><br/>{formatHoursAndMinutes(ot.totalActualTime)}</div>
-                                        <div className="hidden md:block text-center"><span className='text-muted-foreground'>C. Real</span><br/>{formatCurrency(ot.totalActualCost)}</div>
-                                        <div className="hidden md:block text-center"><span className='text-muted-foreground'>T. Ideal</span><br/>{formatHoursAndMinutes(ot.totalIdealTime)}</div>
-                                        <div className="hidden md:block text-center"><span className='text-muted-foreground'>C. Ideal</span><br/>{formatCurrency(ot.totalIdealCost)}</div>
-                                        <div className='block md:hidden col-span-2 text-left mt-2'>
-                                            <p><strong>Costo Real:</strong> {formatCurrency(ot.totalActualCost)} ({formatHoursAndMinutes(ot.totalActualTime)})</p>
-                                            <p><strong>Costo Ideal:</strong> {formatCurrency(ot.totalIdealCost)} ({formatHoursAndMinutes(ot.totalIdealTime)})</p>
-                                        </div>
-                                    </div>
-                                </AccordionTrigger>
-                                <AccordionContent className="p-2 bg-muted/50 rounded-md">
-                                    <div className="overflow-x-auto">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Operario</TableHead>
-                                                    <TableHead>Tarea</TableHead>
-                                                    <TableHead>T. Empleado</TableHead>
-                                                    <TableHead>Costo</TableHead>
-                                                    <TableHead>T. Ideal</TableHead>
-                                                    <TableHead>Costo Ideal</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {ot.breakdown.map((task, index) => (
-                                                    <TableRow key={index}>
-                                                        <TableCell>{task.userName}</TableCell>
-                                                        <TableCell>{task.taskName}</TableCell>
-                                                        <TableCell>{formatHoursAndMinutes(task.actualTime)}</TableCell>
-                                                        <TableCell>{formatCurrency(task.actualCost)}</TableCell>
-                                                        <TableCell>{formatHoursAndMinutes(task.idealTime)}</TableCell>
-                                                        <TableCell>{formatCurrency(task.idealCost)}</TableCell>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="p-2 bg-muted/50 rounded-md">
+                                        <div className="overflow-x-auto">
+                                            <Table>
+                                                <TableHeader>
+                                                    <TableRow>
+                                                        <TableHead>Operario</TableHead>
+                                                        <TableHead>Tarea</TableHead>
+                                                        <TableHead>T. Empleado</TableHead>
+                                                        <TableHead>Costo</TableHead>
+                                                        <TableHead>T. Ideal</TableHead>
+                                                        <TableHead>Costo Ideal</TableHead>
                                                     </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                </AccordionContent>
-                            </AccordionItem>
-                        )) : (
-                            <div className="text-center text-muted-foreground py-10">
-                                No hay datos de costos para el período o filtros seleccionados.
-                            </div>
-                        )}
-                     </Accordion>
+                                                </TableHeader>
+                                                <TableBody>
+                                                    {ot.breakdown.map((task, index) => (
+                                                        <TableRow key={index}>
+                                                            <TableCell>{task.userName}</TableCell>
+                                                            <TableCell>{task.taskName}</TableCell>
+                                                            <TableCell>{formatHoursAndMinutes(task.actualTime)}</TableCell>
+                                                            <TableCell>{formatCurrency(task.actualCost)}</TableCell>
+                                                            <TableCell>{formatHoursAndMinutes(task.idealTime)}</TableCell>
+                                                            <TableCell>{formatCurrency(task.idealCost)}</TableCell>
+                                                        </TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
+                                        </div>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            )) : (
+                                <div className="text-center text-muted-foreground py-10">
+                                    No hay datos de costos para el período o filtros seleccionados.
+                                </div>
+                            )}
+                         </Accordion>
+                     )}
                 </CardContent>
             </Card>
 
