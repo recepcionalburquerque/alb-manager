@@ -1,6 +1,6 @@
 
 // src/lib/firestore.ts
-import { db } from '@/lib/firebase';
+import { db, auth } from '@/lib/firebase';
 import {
   collection,
   getDocs,
@@ -16,6 +16,7 @@ import {
   addDoc,
   deleteField,
 } from 'firebase/firestore';
+import { onAuthStateChanged } from 'firebase/auth';
 import type { OT } from '@/app/dashboard/ots/page';
 import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/current/page';
 import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
@@ -28,6 +29,21 @@ export interface DailyActivity {
     type: 'pause' | 'lunch';
 }
 
+// --- Auth Helper ---
+// This function ensures that we wait for Firebase Auth to be initialized
+// before making any calls to Firestore. This prevents permission errors
+// on initial page load.
+const waitForAuth = () => new Promise<void>((resolve, reject) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+        unsubscribe();
+        resolve();
+    }, (error) => {
+        unsubscribe();
+        reject(error);
+    });
+});
+
+
 const OTsCollection = collection(db, 'ots');
 const TasksCollection = collection(db, 'tasks');
 const AuthorizationsCollection = collection(db, 'authorizations');
@@ -39,6 +55,7 @@ const DailyActivityCollection = collection(db, 'daily_activity');
 
 export async function getOts(): Promise<OT[]> {
   try {
+    await waitForAuth();
     const snapshot = await getDocs(OTsCollection);
     if (snapshot.empty) {
       return [];
@@ -52,6 +69,7 @@ export async function getOts(): Promise<OT[]> {
 
 export async function addOt(ot: OT): Promise<void> {
   try {
+    await waitForAuth();
     const otRef = doc(db, 'ots', ot.id);
     const docSnap = await getDoc(otRef);
     if (docSnap.exists()) {
@@ -66,6 +84,7 @@ export async function addOt(ot: OT): Promise<void> {
 
 export async function updateOt(otId: string, otData: Partial<OT>): Promise<void> {
   try {
+    await waitForAuth();
     const otRef = doc(db, 'ots', otId);
     await updateDoc(otRef, otData);
   } catch (error)
@@ -77,6 +96,7 @@ export async function updateOt(otId: string, otData: Partial<OT>): Promise<void>
 
 export async function deleteOt(otId: string): Promise<void> {
   try {
+    await waitForAuth();
     const otRef = doc(db, 'ots', otId);
     await deleteDoc(otRef);
   } catch (error) {
@@ -89,6 +109,7 @@ export async function deleteOt(otId: string): Promise<void> {
 // --- Task Management ---
 
 export async function getLiveTasks(): Promise<Record<string, CurrentTaskInfo>> {
+    await waitForAuth();
     const q = query(TasksCollection, where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
     const snapshot = await getDocs(q);
     const tasksMap: Record<string, CurrentTaskInfo> = {};
@@ -100,18 +121,21 @@ export async function getLiveTasks(): Promise<Record<string, CurrentTaskInfo>> {
 }
 
 export async function getCompletedTasks(): Promise<CompletedTask[]> {
+  await waitForAuth();
   const q = query(TasksCollection, where("status", "==", "Finalizada"));
   const snapshot = await getDocs(q);
   return snapshot.docs.map(doc => doc.data() as CompletedTask);
 }
 
 export async function getSuspendedTasks(): Promise<CurrentTaskInfo[]> {
+    await waitForAuth();
     const q = query(TasksCollection, where("status", "==", "Suspendida"));
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
 }
 
 export async function getCurrentTaskForUser(userId: string): Promise<CurrentTaskInfo | null> {
+    await waitForAuth();
     const q = query(TasksCollection, where("userId", "==", userId), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
@@ -121,33 +145,39 @@ export async function getCurrentTaskForUser(userId: string): Promise<CurrentTask
 }
 
 export async function startTask(taskInfo: CurrentTaskInfo): Promise<void> {
+    await waitForAuth();
     const taskRef = doc(TasksCollection, taskInfo.uniqueId);
     await setDoc(taskRef, taskInfo);
 }
 
 export async function updateTask(taskId: string, updates: Record<string, any>): Promise<void> {
+    await waitForAuth();
     const taskRef = doc(TasksCollection, taskId);
     await updateDoc(taskRef, updates);
 }
 
 export async function completeTask(completedTask: CompletedTask): Promise<void> {
+    await waitForAuth();
     const taskRef = doc(TasksCollection, completedTask.uniqueId);
     await setDoc(taskRef, completedTask, { merge: true });
 }
 
 export async function getCompletedTasksForUser(userId: string): Promise<CompletedTask[]> {
+  await waitForAuth();
   const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Finalizada"));
   const snapshot = await getDocs(q);
   return snapshot.docs.map(doc => doc.data() as CompletedTask).sort((a, b) => b.completionTimestamp - a.completionTimestamp);
 }
 
 export async function getSuspendedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
+    await waitForAuth();
     const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Suspendida"));
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
 }
 
 export async function getAssignedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
+    await waitForAuth();
     const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Pendiente"));
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
@@ -156,22 +186,26 @@ export async function getAssignedTasksForUser(userId: string): Promise<CurrentTa
 
 // --- Authorization Management ---
 export async function createAuthorizationRequest(authRequest: AuthorizationRequest): Promise<void> {
+    await waitForAuth();
     const authRef = doc(AuthorizationsCollection, authRequest.uniqueId);
     await setDoc(authRef, authRequest);
 }
 
 export async function getPendingAuthorizations(): Promise<AuthorizationRequest[]> {
+    await waitForAuth();
     const snapshot = await getDocs(AuthorizationsCollection);
     return snapshot.docs.map(doc => doc.data() as AuthorizationRequest);
 }
 
 export async function getAuthorizationHistory(): Promise<AuthorizationRecord[]> {
+    await waitForAuth();
     const q = query(AuthorizationHistoryCollection);
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a,b) => b.processedAt - a.processedAt);
 }
 
 export async function approveSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
+    await waitForAuth();
     const batch = writeBatch(db);
     
     // 1. Update the task to 'Suspended'
@@ -204,6 +238,7 @@ export async function approveSuspension(request: AuthorizationRequest, coordinat
 }
 
 export async function rejectSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
+    await waitForAuth();
     const batch = writeBatch(db);
 
     // 1. Revert the task status to 'En Proceso'
@@ -234,6 +269,7 @@ export async function rejectSuspension(request: AuthorizationRequest, coordinato
 
 // --- Reassignment ---
 export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Promise<void> {
+    await waitForAuth();
     const batch = writeBatch(db);
 
     // 1. Complete the original task segment
@@ -284,6 +320,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
 
 export async function logDailyActivity(activity: DailyActivity): Promise<void> {
     try {
+        await waitForAuth();
         await addDoc(DailyActivityCollection, activity);
     } catch (error) {
         console.error("Error logging daily activity:", error);
@@ -292,6 +329,7 @@ export async function logDailyActivity(activity: DailyActivity): Promise<void> {
 
 export async function getDailyActivityForUser(userId: string, startDate: Date, endDate: Date): Promise<DailyActivity[]> {
     try {
+        await waitForAuth();
         const q = query(
             DailyActivityCollection,
             where("userId", "==", userId),
