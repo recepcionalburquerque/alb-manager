@@ -29,13 +29,23 @@ export interface DailyActivity {
 }
 
 // --- Auth Helper ---
-// This function ensures that we wait for Firebase Auth to be initialized
-// before making any calls to Firestore. This prevents permission errors
-// on initial page load.
 const waitForAuth = () => new Promise<void>((resolve, reject) => {
+    // If a user is already authenticated, resolve immediately.
+    if (auth.currentUser) {
+        return resolve();
+    }
     const unsubscribe = onAuthStateChanged(auth, (user) => {
         unsubscribe();
-        resolve();
+        if (user) {
+            resolve();
+        } else {
+            // This case should ideally not be hit if pages are protected,
+            // but it's good practice to handle it.
+            // We resolve instead of reject to avoid uncaught promise rejections
+            // on pages that might attempt reads before redirecting.
+            // The Firestore rules will enforce security.
+            resolve();
+        }
     }, (error) => {
         unsubscribe();
         reject(error);
