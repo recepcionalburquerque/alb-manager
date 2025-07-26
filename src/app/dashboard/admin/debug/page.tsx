@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import { collection, query, where, getDocs, writeBatch, doc } from 'firebase/firestore';
+import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
 
@@ -38,32 +38,33 @@ export default function DebugToolsPage() {
     const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
     const [isLoading, setIsLoading] = useState(true);
 
-    const loadData = useCallback(async () => {
-        setIsLoading(true);
+    useEffect(() => {
+        // Load non-Firestore data initially
         try {
             const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
             if (storedAvatars) setAvatars(JSON.parse(storedAvatars));
+        } catch (e) { console.error("Failed to load avatars:", e); }
 
-            const tasksQuery = query(collection(db, 'tasks'), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
-            const querySnapshot = await getDocs(tasksQuery);
+        // Set up the real-time listener for tasks
+        const tasksQuery = query(collection(db, 'tasks'), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
+        
+        const unsubscribe = onSnapshot(tasksQuery, (querySnapshot) => {
             const tasksMap: Record<string, CurrentTaskInfo> = {};
             querySnapshot.forEach(doc => {
                 const task = doc.data() as CurrentTaskInfo;
                 tasksMap[task.userId] = task;
             });
             setLiveTasks(tasksMap);
-
-        } catch (e) { 
-            console.error(e); 
-            toast({ title: "Error", description: "No se pudieron cargar las tareas activas.", variant: "destructive" });
-        } finally {
             setIsLoading(false);
-        }
+        }, (error) => {
+            console.error("Error listening to live tasks:", error);
+            toast({ title: "Error de Conexión", description: "No se pudieron cargar las tareas activas en tiempo real.", variant: "destructive" });
+            setIsLoading(false);
+        });
+
+        // Cleanup listener on component unmount
+        return () => unsubscribe();
     }, [toast]);
-    
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
 
     const handleOpenAlert = (user: User) => {
         setSelectedUser(user);
@@ -96,8 +97,7 @@ export default function DebugToolsPage() {
             
             toast({ title: "Estado Limpiado", description: `Se ha forzado la limpieza de la tarea activa de ${selectedUser.name}.` });
             
-            // Refresh data
-            await loadData();
+            // Data will refresh automatically due to the onSnapshot listener
 
         } catch (error) {
             console.error("Error forcing task clear:", error);
