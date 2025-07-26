@@ -62,7 +62,7 @@ export function AiAgentChat() {
                 onClick={() => setIsOpen(true)}
                 className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg"
             >
-                <Bot className="h-10 w-10" />
+                <Bot className="h-12 w-12" />
                 <span className="sr-only">Abrir Asistente IA</span>
             </Button>
 
