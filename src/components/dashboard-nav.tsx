@@ -1,10 +1,10 @@
-
+// src/components/dashboard-nav.tsx
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -21,6 +21,7 @@ const navItems = {
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
+    { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
   ],
@@ -28,6 +29,7 @@ const navItems = {
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
     { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
     { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
+    { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },

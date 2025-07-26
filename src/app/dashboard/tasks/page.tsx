@@ -1,4 +1,4 @@
-
+// src/app/dashboard/tasks/page.tsx
 'use client';
 
 import { useState, useMemo, useEffect, useTransition } from 'react';
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Wind, Loader2 } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Wind, Loader2, AlertTriangle } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
@@ -21,11 +21,14 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients } from '@/lib/firestore';
+import { Client, ClientWithId, Specification } from '@/components/client-form';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 
 export interface OTDetails extends OT {
   task: string;
+  clientSpecifications?: Specification[];
 }
 
 
@@ -40,6 +43,8 @@ export default function TasksPage() {
   const [foundOt, setFoundOt] = useState<OT | null>(null);
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [allOts, setAllOts] = useState<OT[]>([]);
+  const [allClients, setAllClients] = useState<ClientWithId[]>([]);
+  const [selectedClient, setSelectedClient] = useState<ClientWithId | null>(null);
   const [hasActiveTask, setHasActiveTask] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
@@ -52,8 +57,9 @@ export default function TasksPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-        const firestoreOts = await getOts();
+        const [firestoreOts, firestoreClients] = await Promise.all([getOts(), getClients()]);
         setAllOts(firestoreOts);
+        setAllClients(firestoreClients);
     
         if (currentUser) {
             const userTasks = await getCompletedTasksForUser(currentUser.id);
@@ -125,18 +131,29 @@ export default function TasksPage() {
       );
 
       if (results.length === 1) {
-          setFoundOt(results[0]);
-          setFormData({ id: results[0].id });
+          const ot = results[0];
+          setFoundOt(ot);
+          
+          const client = allClients.find(c => c.name.toLowerCase() === ot.cliente?.toLowerCase());
+          setSelectedClient(client || null);
+
+          setFormData({ 
+              id: ot.id, 
+              cliente: ot.cliente,
+              clientSpecifications: client?.specifications || [],
+          });
           setSearchMessage(null);
       } else if (results.length > 1) {
           setFoundOt(null);
+          setSelectedClient(null);
           setSearchMessage(`${results.length} coincidencias. Sea más específico.`);
       } else {
           setFoundOt(null);
+          setSelectedClient(null);
           setSearchMessage('OT no encontrada o ya está finalizada.');
       }
 
-  }, [otSearchQuery, allOts]);
+  }, [otSearchQuery, allOts, allClients]);
 
 
   const handleStartTask = () => {
@@ -146,7 +163,11 @@ export default function TasksPage() {
           return;
       }
 
-      const details: OTDetails = { ...foundOt, task: formData.task };
+      const details: OTDetails = { 
+        ...foundOt, 
+        task: formData.task, 
+        clientSpecifications: selectedClient?.specifications || []
+      };
       const now = Date.now();
       const uniqueId = `${details.id}-${details.task}-${currentUser.id}-${now}`;
 
@@ -204,7 +225,13 @@ export default function TasksPage() {
      if (ot) {
           setFoundOt(ot);
           setOtSearchQuery(ot.id);
-          setFormData({ id: ot.id });
+          const client = allClients.find(c => c.name.toLowerCase() === ot.cliente?.toLowerCase());
+          setSelectedClient(client || null);
+          setFormData({ 
+              id: ot.id, 
+              cliente: ot.cliente,
+              clientSpecifications: client?.specifications || [],
+          });
           setMode('manual');
       } else {
           toast({ title: "OT no encontrada", description: "La OT del QR no existe en el sistema.", variant: 'destructive'});
@@ -246,6 +273,7 @@ export default function TasksPage() {
     setFoundOt(null);
     setOtSearchQuery('');
     setSearchMessage(null);
+    setSelectedClient(null);
   }
 
   const handleOtSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -368,6 +396,16 @@ export default function TasksPage() {
                             </div>
                         </div>
 
+                        {selectedClient && selectedClient.specifications && selectedClient.specifications.length > 0 && (
+                            <Alert variant="destructive" className="border-orange-500 text-orange-800 [&>svg]:text-orange-600 bg-orange-50">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertTitle>Este cliente tiene condiciones especiales</AlertTitle>
+                                <AlertDescription>
+                                    Las instrucciones se mostrarán al iniciar la tarea correspondiente.
+                                </AlertDescription>
+                            </Alert>
+                        )}
+
                         <div className="grid gap-2">
                             <Label htmlFor="task">Tarea a Realizar</Label>
                             <Select name="task" required onValueChange={(value) => handleFormChange('task', value)} value={formData.task || ''}>
@@ -376,9 +414,17 @@ export default function TasksPage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     {tasksForSelectedOt.length > 0 ? (
-                                        tasksForSelectedOt.map(task => (
-                                            <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
-                                        ))
+                                        tasksForSelectedOt.map(task => {
+                                            const hasSpec = selectedClient?.specifications?.some(spec => spec.tasks.includes(task.id));
+                                            return (
+                                                <SelectItem key={task.id} value={task.id}>
+                                                    <div className="flex items-center gap-2">
+                                                        {hasSpec && <AlertTriangle className="h-4 w-4 text-orange-500" />}
+                                                        <span>{task.label}</span>
+                                                    </div>
+                                                </SelectItem>
+                                            )
+                                        })
                                     ) : (
                                         <SelectItem value="no-tasks" disabled>No hay tareas asignadas a esta OT</SelectItem>
                                     )}

@@ -1,4 +1,4 @@
-
+// src/app/dashboard/tasks/current/page.tsx
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -13,13 +13,15 @@ import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import type { AuthorizationRequest } from '../../authorizations/page';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { AlertCircle, Timer, Loader2, CheckCircle } from 'lucide-react';
+import { AlertCircle, Timer, Loader2, CheckCircle, ClipboardList } from 'lucide-react';
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
 import { getCurrentTaskForUser, updateTask, completeTask, updateOt, getOts, createAuthorizationRequest } from '@/lib/firestore';
 import { onSnapshot, doc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import type { Specification } from '@/components/client-form';
 
 interface LoggedInUser {
     id: string;
@@ -29,6 +31,7 @@ interface LoggedInUser {
 
 export interface OTDetails extends OT {
   task: string;
+  clientSpecifications?: Specification[];
 }
 
 export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida';
@@ -278,6 +281,10 @@ export default function CurrentTaskPage() {
     const fromUserName = currentTaskInfo?.transferInfo?.fromUserId 
         ? userDatabase.users.find(u => u.id === currentTaskInfo.transferInfo.fromUserId)?.name || 'N/A'
         : 'N/A';
+
+    const relevantSpecifications = currentTaskInfo?.details.clientSpecifications?.filter(spec => 
+        spec.tasks.includes(currentTaskInfo.details.task)
+    );
     
     if (isLoading) {
        return (
@@ -358,6 +365,21 @@ export default function CurrentTaskPage() {
                     </div>
                 </CardHeader>
             </Card>
+            
+            {relevantSpecifications && relevantSpecifications.length > 0 && (
+                <Alert variant="destructive" className="border-orange-500 text-orange-800 [&>svg]:text-orange-600 bg-orange-50">
+                    <ClipboardList className="h-4 w-4" />
+                    <AlertTitle className="font-bold">¡Atención! Condiciones Especiales del Cliente</AlertTitle>
+                    <AlertDescription>
+                        <ul className="list-disc list-inside mt-1">
+                            {relevantSpecifications.map((spec, index) => (
+                                <li key={index}>{spec.description}</li>
+                            ))}
+                        </ul>
+                    </AlertDescription>
+                </Alert>
+            )}
+
             <TaskTracker
                 key={`${currentTaskInfo.uniqueId}-${currentTaskInfo.status}`}
                 taskInfo={currentTaskInfo}

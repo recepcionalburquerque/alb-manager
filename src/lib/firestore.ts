@@ -19,6 +19,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import type { OT } from '@/app/dashboard/ots/page';
 import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/current/page';
 import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
+import type { Client, ClientWithId } from '@/components/client-form';
 
 export interface DailyActivity {
     userId: string;
@@ -58,6 +59,23 @@ const TasksCollection = collection(db, 'tasks');
 const AuthorizationsCollection = collection(db, 'authorizations');
 const AuthorizationHistoryCollection = collection(db, 'authorization_history');
 const DailyActivityCollection = collection(db, 'daily_activity');
+const ClientsCollection = collection(db, 'clients');
+
+
+// --- Client Management ---
+export async function getClients(): Promise<ClientWithId[]> {
+  try {
+    await waitForAuth();
+    const snapshot = await getDocs(ClientsCollection);
+    if (snapshot.empty) {
+      return [];
+    }
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClientWithId));
+  } catch (error) {
+    console.error("Error getting clients: ", error);
+    throw new Error("Could not fetch clients from Firestore.");
+  }
+}
 
 
 // --- OT Management ---
