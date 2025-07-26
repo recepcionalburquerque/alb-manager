@@ -82,6 +82,7 @@ export default function UserProfilePage() {
     }, [timeFilter]);
 
     const loadData = useCallback(async () => {
+        if (!userId) return;
         setIsLoading(true);
         try {
             const dateRange = timeFilterRange || { start: new Date(0), end: new Date() };
@@ -148,7 +149,11 @@ export default function UserProfilePage() {
 
 
     if (!user) {
-        return null; 
+        return (
+             <div className="flex h-full w-full items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
     }
     
      const handleUpdateUser = () => {
