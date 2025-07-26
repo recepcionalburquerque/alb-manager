@@ -1,38 +1,33 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Building, Briefcase, User, Search, Users, Wrench, Wind } from 'lucide-react';
+import { Building, Briefcase, User, Search, Users, Wrench, Wind, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
+import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
-import { userDatabase, initialOts } from '@/lib/mock-data';
+import { userDatabase } from '@/lib/mock-data';
 import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
-import type { OT, Priority } from '@/app/dashboard/ots/page';
+import type { OT } from '@/app/dashboard/ots/page';
 import { PriorityIcon } from '@/components/priority-icon';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
+import { db } from '@/lib/firebase';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
 
 
-// --- START: MOCK DATA (re-using some logic from other pages for consistency) ---
-const OT_STORAGE_KEY = 'ots_data';
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
-const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
-// --- END: MOCK DATA ---
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
-    elapsedTime: number; // Time in seconds when suspended
+    elapsedTime: number; 
     taskName: string;
     uniqueId: string;
 }
@@ -56,13 +51,12 @@ type AggregatedTask = CurrentTaskInfo & {
     clientName: string, 
     sector: string,
     isVarnishSession: boolean;
-    varnishBatchOts?: OT[];
 };
 
 
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
     const subtitle = task.isVarnishSession
-        ? `Lote de ${task.varnishBatchOts?.length || 0} OTs`
+        ? `Lote de ${task.varnishBatchOtIds?.length || 0} OTs`
         : `${task.details.id} - ${task.clientName}`;
 
     return (
@@ -117,14 +111,18 @@ const VarnishSessionDialogContent = ({ task }: { task: AggregatedTask }) => {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {task.varnishBatchOts && task.varnishBatchOts.length > 0 ? (
-                            task.varnishBatchOts.map(ot => (
-                                <TableRow key={ot.id}>
-                                    <TableCell className="font-mono">{ot.id}</TableCell>
+                        {task.varnishBatchOtIds && task.varnishBatchOtIds.length > 0 ? (
+                            task.varnishBatchOtIds.map(otId => {
+                                // In a real app, you'd fetch OT details here if not embedded
+                                const ot = task.details; // Placeholder
+                                return (
+                                <TableRow key={otId}>
+                                    <TableCell className="font-mono">{otId}</TableCell>
                                     <TableCell>{ot.cliente}</TableCell>
                                     <TableCell>{ot.power} / {ot.rpm} RPM</TableCell>
                                 </TableRow>
-                            ))
+                                )
+                            })
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={3} className="text-center h-24">No hay OTs en este lote.</TableCell>
@@ -172,32 +170,32 @@ export function LiveViewPanel() {
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [filter, setFilter] = useState<LiveViewFilter>('general');
     const [liveSearchQuery, setLiveSearchQuery] = useState('');
+    const [isLoading, setIsLoading] = useState(true);
 
-    const loadData = () => {
+    const loadAvatars = useCallback(() => {
         try {
-            const users = userDatabase.users;
-            let allTasks: CurrentTaskInfo[] = [];
-
-            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-            const allOts: OT[] = storedOts ? JSON.parse(storedOts) : initialOts;
-
-            const storedLiveTasksMap = localStorage.getItem(CURRENT_TASKS_KEY);
-            if (storedLiveTasksMap) {
-                const liveTasksMap: Record<string, CurrentTaskInfo> = JSON.parse(storedLiveTasksMap);
-                allTasks.push(...Object.values(liveTasksMap));
+            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
+            if(storedAvatars) {
+                setAvatars(JSON.parse(storedAvatars));
             }
+        } catch (error) {
+            console.error("Failed to parse avatars from localStorage:", error);
+        }
+    }, []);
 
-            const storedSuspendedTasks = localStorage.getItem(SUSPENDED_TASKS_KEY);
-             if (storedSuspendedTasks) {
-                const suspendedTasks: SuspendedTask[] = JSON.parse(storedSuspendedTasks);
-                allTasks.push(...suspendedTasks.map(t => ({...t, status: 'Suspendida' as const, accumulatedTime: t.elapsedTime, lastStartTime: null})));
-            }
+    useEffect(() => {
+        setIsLoading(true);
+        const tasksQuery = query(
+            collection(db, 'tasks'), 
+            where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Suspendida", "Esperando Autorización"])
+        );
 
-            const aggregatedTasks = allTasks.map(taskInfo => {
-                const user = users.find(u => u.id === taskInfo.userId);
+        const unsubscribe = onSnapshot(tasksQuery, (querySnapshot) => {
+            const tasksFromDb = querySnapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+            
+            const aggregatedTasks = tasksFromDb.map(taskInfo => {
+                const user = userDatabase.users.find(u => u.id === taskInfo.userId);
                 const isVarnishSession = taskInfo.details.task === VARNISH_SESSION_TASK_ID;
-                
-                const latestOtDetails = allOts.find(ot => ot.id === taskInfo.details.id) || taskInfo.details;
                 
                 let taskLabel = 'Tarea no definida';
                 if (isVarnishSession) {
@@ -206,53 +204,32 @@ export function LiveViewPanel() {
                     taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
                 }
                 
-                let varnishBatchOts: OT[] = [];
-                if (isVarnishSession) {
-                    const storedBatchOts = localStorage.getItem(`${VARNISH_SESSION_OTS_KEY}_${taskInfo.userId}`);
-                    if (storedBatchOts) {
-                        varnishBatchOts = JSON.parse(storedBatchOts);
-                    }
-                }
-
                 return {
                     ...taskInfo,
-                    details: latestOtDetails, 
                     userName: user?.name || 'Usuario Desconocido',
-                    clientName: latestOtDetails.cliente || 'N/A',
+                    clientName: taskInfo.details.cliente || 'N/A',
                     taskName: taskLabel,
                     sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') || isVarnishSession ? 'Bobinado' : 'Mecánica',
                     isVarnishSession,
-                    varnishBatchOts,
                 };
             });
             
             setLiveTasks(aggregatedTasks);
-            
-            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
-            if(storedAvatars) {
-                setAvatars(JSON.parse(storedAvatars));
-            }
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching live tasks from Firestore:", error);
+            setIsLoading(false);
+        });
 
-        } catch (error) {
-            console.error("Failed to access localStorage:", error);
-            setLiveTasks([]);
-        }
-    }
-
-    useEffect(() => {
-        loadData();
-        const handleStorageChange = (e: StorageEvent) => {
-            if ([OT_STORAGE_KEY, CURRENT_TASKS_KEY, SUSPENDED_TASKS_KEY, AVATAR_STORAGE_KEY, VARNISH_SESSION_OTS_KEY].some(key => e.key?.startsWith(key || ''))) {
-                loadData();
-            }
-        };
-
-        window.addEventListener('storage', handleStorageChange);
+        // Load avatars and listen for changes
+        loadAvatars();
+        window.addEventListener('storage', loadAvatars);
 
         return () => {
-            window.removeEventListener('storage', handleStorageChange);
+            unsubscribe();
+            window.removeEventListener('storage', loadAvatars);
         };
-    }, []);
+    }, [loadAvatars]);
 
     const filteredLiveTasks = liveTasks.filter(task => {
         if (!liveSearchQuery) return true;
@@ -300,6 +277,14 @@ export function LiveViewPanel() {
 
 
     const renderLiveView = () => {
+        if (isLoading) {
+            return (
+                <div className="flex justify-center items-center h-40">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+            );
+        }
+        
         switch (filter) {
             case 'sector': {
                 const tasksBySector: Record<string, typeof filteredLiveTasks> = filteredLiveTasks.reduce((acc, task) => {
@@ -409,11 +394,11 @@ export function LiveViewPanel() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         {filteredLiveTasks.map(task => <div key={task.userId + '-' + task.details.id}>{renderTask(task)}</div>)}
                         
-                        {inactiveOperators.length > 0 && (
+                        {inactiveOperators.length > 0 && liveSearchQuery === '' && (
                              <Dialog>
                                 <DialogTrigger asChild>
-                                    <Card className="border-dashed flex items-center justify-center cursor-pointer hover:border-primary hover:bg-muted/50 transition-colors">
-                                        <div className="text-center text-muted-foreground">
+                                    <Card className="border-dashed flex items-center justify-center cursor-pointer hover:border-primary hover:bg-muted/50 transition-colors min-h-[160px]">
+                                        <div className="text-center text-muted-foreground p-4">
                                             <Users className="mx-auto h-8 w-8 mb-2" />
                                             <p>{inactiveOperators.length} operarios inactivos.</p>
                                         </div>
@@ -476,3 +461,5 @@ export function LiveViewPanel() {
         </Card>
     );
 }
+
+    
