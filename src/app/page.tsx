@@ -9,8 +9,8 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Logo } from '@/components/logo';
-import { Loader2 } from 'lucide-react';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
+import { LoadingLogo } from '@/components/loading-logo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -81,7 +81,13 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm mx-auto">
+      <Card className="w-full max-w-sm mx-auto relative">
+        {isLoading && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-card/80 backdrop-blur-sm">
+            <LoadingLogo />
+            <p className="mt-4 text-sm text-muted-foreground animate-pulse">Verificando...</p>
+          </div>
+        )}
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 h-16 w-16">
             <Logo />
@@ -125,7 +131,6 @@ export default function LoginPage() {
               />
             </div>
             <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" disabled={isLoading}>
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Ingresar
             </Button>
           </form>
