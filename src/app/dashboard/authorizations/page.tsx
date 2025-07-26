@@ -146,7 +146,7 @@ export default function AuthorizationsPage() {
                                     <TableRow key={req.uniqueId}>
                                         <TableCell>{getUserName(req.userId)}</TableCell>
                                         <TableCell>
-                                            <div className="font-medium">{req.details.id}</div>
+                                            <div className="font-medium">{req.otId}</div>
                                             <div className="text-sm text-muted-foreground">{req.taskName}</div>
                                         </TableCell>
                                         <TableCell>
@@ -199,7 +199,7 @@ export default function AuthorizationsPage() {
                                 history.map((rec) => (
                                     <TableRow key={rec.id}>
                                         <TableCell>
-                                            <div className="font-medium">{rec.details.id}</div>
+                                            <div className="font-medium">{rec.otId}</div>
                                             <div className="text-sm text-muted-foreground">{rec.taskName}</div>
                                         </TableCell>
                                          <TableCell>

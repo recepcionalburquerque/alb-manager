@@ -81,7 +81,7 @@ export default function AssignedTasksPage() {
 
             toast({
                 title: "Tarea Iniciada",
-                description: `Has iniciado la tarea ${taskToStart.taskName || taskToStart.details.id}.`,
+                description: `Has iniciado la tarea ${taskToStart.taskName || taskToStart.otId}.`,
             });
             
             router.push('/dashboard/tasks/current');
@@ -128,7 +128,7 @@ export default function AssignedTasksPage() {
                                 assignedTasks.map((task) => (
                                     <TableRow key={task.uniqueId}>
                                         <TableCell>
-                                            <div className="font-medium">{task.details.id}</div>
+                                            <div className="font-medium">{task.otId}</div>
                                             <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                         </TableCell>
                                         <TableCell>{task.taskName || 'N/A'}</TableCell>

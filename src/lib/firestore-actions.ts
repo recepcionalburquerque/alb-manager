@@ -1,16 +1,7 @@
+
 // src/lib/firestore-actions.ts
 'use server';
 
-import { db as clientDb } from '@/lib/firebase';
-import {
-  collection,
-  doc,
-  writeBatch,
-  query,
-  where,
-  getDocs,
-  getDoc,
-} from 'firebase/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
 import * as admin from 'firebase-admin';
 import { initializeAdminApp } from './firebase-admin';
@@ -34,7 +25,7 @@ export async function deleteOtWithTasks(otId: string): Promise<void> {
 
     // 1. Find all tasks associated with the OT
     const tasksCollection = db.collection('tasks');
-    const q = tasksCollection.where('details.id', '==', otId);
+    const q = tasksCollection.where('otId', '==', otId);
     const tasksSnapshot = await q.get();
 
     // 2. Add deletion of each task to the batch

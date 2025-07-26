@@ -297,7 +297,7 @@ export default function ReportsPage() {
         }).filter((op): op is NonNullable<typeof op> => op !== null);
         perfByOp.sort((a,b) => a.avgRatio - b.avgRatio);
 
-        const otsInPeriodIds = [...new Set(kpiTasks.map(t => t.details.id))];
+        const otsInPeriodIds = [...new Set(kpiTasks.map(t => t.otId))];
         const otsInPeriod = ots.filter(ot => otsInPeriodIds.includes(ot.id));
 
         const completedOtsCount = otsInPeriod.filter(ot => ot.status === 'Finalizado').length;
@@ -317,11 +317,11 @@ export default function ReportsPage() {
             return { topOt: null, slowestOt: null };
         }
         
-        const otsInPeriod = [...new Set(otHighlightsTasks.map(t => t.details.id))];
+        const otsInPeriod = [...new Set(otHighlightsTasks.map(t => t.otId))];
         const otPerformances = otsInPeriod.map(otId => {
             const otDetails = ots.find(ot => ot.id === otId);
             if (!otDetails) return null;
-            const tasksForOt = otHighlightsTasks.filter(t => t.details.id === otId);
+            const tasksForOt = otHighlightsTasks.filter(t => t.otId === otId);
             const totalRealTime = tasksForOt.reduce((acc, t) => acc + (t.actualTime / 3600), 0);
             const totalExpectedTime = tasksForOt.reduce((acc, t) => acc + (t.suggestedTime ?? 0), 0);
             const ratio = getPerformanceRatio(totalExpectedTime, totalRealTime);
@@ -339,11 +339,11 @@ export default function ReportsPage() {
 
     
     const costAnalysisData = useMemo(() => {
-        const otsInPeriodIds = [...new Set(costTasks.map(task => task.details.id))];
+        const otsInPeriodIds = [...new Set(costTasks.map(task => task.otId))];
         
         let data = ots.filter(ot => otsInPeriodIds.includes(ot.id)).map(otDetails => {
             
-            const tasksForThisOt = costTasks.filter(task => task.details.id === otDetails.id);
+            const tasksForThisOt = costTasks.filter(task => task.otId === otDetails.id);
             if (tasksForThisOt.length === 0) return null;
             
             const breakdownByTask = tasksForThisOt.map(task => {

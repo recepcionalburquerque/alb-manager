@@ -121,8 +121,8 @@ export default function AdminDashboardPage() {
 
     const workOrders = useMemo(() => {
         return ots.map(ot => {
-            const tasksForThisOt = allCompletedTasks.filter(t => t.details.id === ot.id);
-            const isLive = liveTasks.some(t => t.details.id === ot.id);
+            const tasksForThisOt = allCompletedTasks.filter(t => t.otId === ot.id);
+            const isLive = liveTasks.some(t => t.otId === ot.id);
 
             // Calculate Times
             const totalExpectedTime = (ot.tasks || [])
@@ -141,7 +141,7 @@ export default function AdminDashboardPage() {
             
             const userIds = new Set(tasksForThisOt.map(t => t.userId));
             if (isLive) {
-                liveTasks.filter(t => t.details.id === ot.id).forEach(t => userIds.add(t.userId));
+                liveTasks.filter(t => t.otId === ot.id).forEach(t => userIds.add(t.userId));
             }
 
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];

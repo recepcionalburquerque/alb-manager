@@ -151,6 +151,7 @@ export default function TasksPage() {
       const uniqueId = `${details.id}-${details.task}-${currentUser.id}-${now}`;
 
       const newTaskInfo: CurrentTaskInfo = {
+          otId: details.id,
           details: details,
           suggestedTime: formData.suggestedTime || null,
           userId: currentUser.id,

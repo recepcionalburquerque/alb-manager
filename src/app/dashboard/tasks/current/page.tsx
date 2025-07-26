@@ -34,6 +34,7 @@ export interface OTDetails extends OT {
 export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida';
 
 export interface CurrentTaskInfo {
+  otId: string;
   details: OTDetails;
   suggestedTime: number | null; // in hours
   userId: string;
@@ -193,10 +194,10 @@ export default function CurrentTaskPage() {
                 
           // Check if all tasks for the OT are completed
           const allOts = await getOts();
-          const ot = allOts.find(o => o.id === newCompletedTask.details.id);
+          const ot = allOts.find(o => o.id === newCompletedTask.otId);
           
           if (ot && ot.tasks) {
-            const q = query(collection(db, 'tasks'), where("details.id", "==", ot.id), where("status", "==", "Finalizada"));
+            const q = query(collection(db, 'tasks'), where("otId", "==", ot.id), where("status", "==", "Finalizada"));
             const completedTasksSnapshot = await getDocs(q);
             if (completedTasksSnapshot.docs.length >= ot.tasks.length) {
               await updateOt(ot.id, { status: 'Finalizado' });
@@ -338,7 +339,7 @@ export default function CurrentTaskPage() {
                 <CardHeader>
                     <div className="flex justify-between items-start">
                         <div>
-                            <CardTitle>Detalles de la OT: {currentTaskInfo.details.id} - {currentTaskInfo.details.cliente}</CardTitle>
+                            <CardTitle>Detalles de la OT: {currentTaskInfo.otId} - {currentTaskInfo.details.cliente}</CardTitle>
                             <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
                              {currentTaskInfo.completionStatus === 'Recibida' && currentTaskInfo.elapsedTime && (
                                 <p className="text-sm text-blue-600 mt-2">

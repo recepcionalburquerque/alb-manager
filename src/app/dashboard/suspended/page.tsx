@@ -123,7 +123,7 @@ export default function CoordinatorSuspendedTasksPage() {
                                 suspendedTasks.map((task) => (
                                     <TableRow key={task.uniqueId}>
                                         <TableCell>
-                                          <div className="font-medium">{task.details.id}</div>
+                                          <div className="font-medium">{task.otId}</div>
                                           <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                         </TableCell>
                                         <TableCell>{task.taskName}</TableCell>
@@ -161,7 +161,7 @@ export default function CoordinatorSuspendedTasksPage() {
                     <DialogHeader>
                         <DialogTitle>Reasignar Tarea</DialogTitle>
                         <DialogDescription>
-                            Seleccione un nuevo operario para la tarea "{selectedTask?.taskName}" de la OT {selectedTask?.details.id}. El tiempo trabajado por el operario actual será guardado.
+                            Seleccione un nuevo operario para la tarea "{selectedTask?.taskName}" de la OT {selectedTask?.otId}. El tiempo trabajado por el operario actual será guardado.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="py-4 space-y-4">
@@ -195,5 +195,3 @@ export default function CoordinatorSuspendedTasksPage() {
         </div>
     );
 }
-
-    
