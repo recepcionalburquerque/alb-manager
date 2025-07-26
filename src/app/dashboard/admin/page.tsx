@@ -21,9 +21,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AiAgentChat } from '@/components/ai-agent-chat';
-import { getOts, getCompletedTasks, getLiveTasks } from '@/lib/firestore';
 import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { getOts, getCompletedTasks, getLiveTasks } from '@/lib/firestore';
 
 const users = userDatabase.users;
 
@@ -499,7 +499,3 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
-
-    
-
-    
