@@ -17,7 +17,7 @@ import { AlertCircle, Timer, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import { getCurrentTaskForUser, updateTask, completeTask, updateOt, getOts } from '@/lib/firestore';
+import { getCurrentTaskForUser, updateTask, completeTask, updateOt, getOts, createAuthorizationRequest } from '@/lib/firestore';
 import { onSnapshot, doc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -98,7 +98,7 @@ export default function CurrentTaskPage() {
 
 
     useEffect(() => {
-        if (!currentUser) {
+        if (!currentUser?.id) {
             setIsLoading(false);
             return;
         }
@@ -135,7 +135,7 @@ export default function CurrentTaskPage() {
 
         return () => unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentUser, router]);
+    }, [currentUser?.id, router]);
 
     useEffect(() => {
         if (rejectionCountdown !== null && rejectionCountdown > 0) {
