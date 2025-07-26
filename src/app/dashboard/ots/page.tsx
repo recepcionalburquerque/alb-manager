@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useTransition } from 'react';
+import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -21,6 +21,8 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
 import { getOts, addOt as addOtToDb, updateOt as updateOtInDb, deleteOt as deleteOtFromDb } from '@/lib/firestore';
+import { deleteOtWithTasks } from '@/lib/firestore-actions';
+
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 
@@ -64,7 +66,7 @@ export default function OTsPage() {
   const [editingOt, setEditingOt] = useState<OT | null>(null);
   const { toast } = useToast();
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
       const firestoreOts = await getOts();
@@ -73,17 +75,17 @@ export default function OTsPage() {
       console.error("Failed to load data from Firestore:", error);
       toast({
         title: "Error de Carga",
-        description: "No se pudieron cargar las órdenes de trabajo. Por favor, intente de nuevo.",
+        description: "No se pudieron cargar las órdenes de trabajo. Verifique su conexión y los permisos de la base de datos.",
         variant: "destructive",
       });
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleAddOt = (newOtData: Omit<OT, 'status'>) => {
     startTransition(async () => {
@@ -180,18 +182,22 @@ export default function OTsPage() {
 
   const handleDeleteOt = (otId: string) => {
     startTransition(async () => {
-        const otToDelete = ots.find(ot => ot.id === otId);
-        try {
-            await deleteOtFromDb(otId);
-            setOts(ots.filter(ot => ot.id !== otId));
-            toast({
-                title: "OT Eliminada",
-                description: `La orden de trabajo ${otToDelete?.id} ha sido eliminada.`,
-                variant: "destructive"
-            });
-        } catch (error) {
-            toast({ title: "Error", description: "No se pudo eliminar la OT.", variant: "destructive" });
-        }
+      try {
+        await deleteOtWithTasks(otId);
+        setOts(ots.filter(ot => ot.id !== otId));
+        toast({
+          title: "OT Eliminada",
+          description: `La OT ${otId} y todas sus tareas asociadas han sido eliminadas.`,
+          variant: "destructive"
+        });
+      } catch (error) {
+        console.error("Error deleting OT with tasks:", error);
+        toast({
+          title: "Error al Eliminar",
+          description: "No se pudo eliminar la OT y sus tareas. Por favor, intente de nuevo.",
+          variant: "destructive",
+        });
+      }
     });
   };
 
@@ -434,7 +440,7 @@ export default function OTsPage() {
                                 <AlertDialogHeader>
                                     <AlertDialogTitle>¿Está seguro de eliminar la OT {ot.id}?</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                        Esta acción no se puede deshacer. Se eliminará permanentemente la orden de trabajo.
+                                        Esta acción no se puede deshacer. Se eliminará permanentemente la orden de trabajo y todas sus tareas asociadas.
                                     </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
