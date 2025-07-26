@@ -124,8 +124,11 @@ export default function CurrentTaskPage() {
             }
 
             if (prevStatusRef.current === 'Esperando Autorización' && taskFromDb.status !== 'Esperando Autorización') {
+                 // The request was processed (rejected). Start the countdown.
+                setCurrentTaskInfo(taskFromDb); // Store the task, but don't show it yet
                 setRejectionCountdown(10);
             } else {
+                 // Normal update
                 setCurrentTaskInfo(taskFromDb);
             }
         }, (error) => {
@@ -146,13 +149,16 @@ export default function CurrentTaskPage() {
             if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
             setRejectionCountdown(null);
 
-            if (currentUser && currentTaskInfo) {
+             if (currentUser && currentTaskInfo && currentTaskInfo.status !== 'En Proceso') {
                 const updatedTask = {
                     ...currentTaskInfo,
                     lastStartTime: Date.now(),
                     status: 'En Proceso' as TaskStatus,
                 };
-                updateTask(currentTaskInfo.uniqueId, updatedTask);
+                updateTask(currentTaskInfo.uniqueId, updatedTask).then(() => {
+                    // Force a state update to ensure UI re-renders correctly with the timer running
+                    setCurrentTaskInfo(updatedTask);
+                });
             }
         }
 
@@ -277,26 +283,7 @@ export default function CurrentTaskPage() {
         )
     }
 
-    if (!currentTaskInfo) {
-        return (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-                <h1 className="text-2xl font-bold mb-2">No hay tareas en curso</h1>
-                <p className="text-muted-foreground mb-4">
-                    Cuando inicies una tarea, aparecerá aquí para que puedas seguir su progreso.
-                </p>
-                 <div className="flex gap-4">
-                    <Button asChild>
-                        <Link href="/dashboard/tasks">Iniciar una Nueva Tarea</Link>
-                    </Button>
-                    <Button asChild variant="outline">
-                        <Link href="/dashboard/tasks/assigned">Ver Tareas Asignadas</Link>
-                    </Button>
-                </div>
-            </div>
-        )
-    }
-
-    if (rejectionCountdown !== null) {
+     if (rejectionCountdown !== null) {
         return (
             <div className="relative h-full flex items-center justify-center">
                 <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-10" />
@@ -318,6 +305,25 @@ export default function CurrentTaskPage() {
                 </Card>
             </div>
         );
+    }
+
+    if (!currentTaskInfo) {
+        return (
+            <div className="flex flex-col items-center justify-center h-full text-center">
+                <h1 className="text-2xl font-bold mb-2">No hay tareas en curso</h1>
+                <p className="text-muted-foreground mb-4">
+                    Cuando inicies una tarea, aparecerá aquí para que puedas seguir su progreso.
+                </p>
+                 <div className="flex gap-4">
+                    <Button asChild>
+                        <Link href="/dashboard/tasks">Iniciar una Nueva Tarea</Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                        <Link href="/dashboard/tasks/assigned">Ver Tareas Asignadas</Link>
+                    </Button>
+                </div>
+            </div>
+        )
     }
     
     return (
