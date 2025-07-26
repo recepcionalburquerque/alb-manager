@@ -8,10 +8,10 @@ import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, Pause
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useEffect, useState } from 'react';
-import type { CurrentTaskInfo } from '@/app/dashboard/tasks/page';
-import type { AuthorizationRequest } from '@/app/dashboard/authorizations/page';
-import type { OT } from '@/app/dashboard/ots/page';
 import { useTabSession } from '@/hooks/use-tab-session';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+
 
 const navItems = {
   operario: [
@@ -37,10 +37,6 @@ const navItems = {
   ],
 };
 
-const ASSIGNED_TASKS_KEY = 'assigned_tasks_data';
-const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
-
 
 type UserRole = 'Administrador' | 'Operario' | 'Coordinador';
 type NavRole = keyof typeof navItems;
@@ -55,10 +51,6 @@ const mapUserRoleToNavRole = (userRole: UserRole): NavRole => {
     }
 }
 
-interface AssignedTask extends CurrentTaskInfo {
-  elapsedTime?: number; 
-}
-
 
 export function DashboardNav() {
   const pathname = usePathname();
@@ -71,49 +63,47 @@ export function DashboardNav() {
   
   const activeRole = user ? mapUserRoleToNavRole(user.role) : null;
   
-  const loadData = () => {
-    try {
-        if(user) {
-          const navRole = mapUserRoleToNavRole(user.role);
-
-          if (navRole === 'operario') {
-            const storedAssigned = localStorage.getItem(ASSIGNED_TASKS_KEY);
-            const allAssigned: AssignedTask[] = storedAssigned ? JSON.parse(storedAssigned) : [];
-            const userTasks = allAssigned.filter(t => t.userId === user.id);
-            setAssignedTasksCount(userTasks.length);
-          }
-          
-          if (navRole === 'coordinador' || navRole === 'admin') {
-              const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
-              const auths: AuthorizationRequest[] = storedAuths ? JSON.parse(storedAuths) : [];
-              setPendingAuthsCount(auths.length);
-              
-              const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
-              const suspended = storedSuspended ? JSON.parse(storedSuspended) : [];
-              setSuspendedTasksCount(suspended.length);
-          }
-        }
-    } catch(e) {
-        console.error("Could not parse data from local storage", e)
-    }
-  };
 
   useEffect(() => {
-    loadData();
+    if (!user || !activeRole) return;
 
-    const handleStorageChange = (e: StorageEvent) => {
-        if ([ASSIGNED_TASKS_KEY, PENDING_AUTHORIZATIONS_KEY, SUSPENDED_TASKS_KEY].includes(e.key || '')) {
-            loadData();
-        }
-    };
+    let unsubscribers: (() => void)[] = [];
 
-    window.addEventListener('storage', handleStorageChange);
+    // Listener for Assigned Tasks (Operator)
+    if (activeRole === 'operario') {
+      const q = query(
+        collection(db, 'tasks'),
+        where('userId', '==', user.id),
+        where('status', '==', 'Pendiente')
+      );
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        setAssignedTasksCount(snapshot.size);
+      });
+      unsubscribers.push(unsubscribe);
+    }
 
+    // Listeners for Suspended Tasks and Authorizations (Admin/Coordinator)
+    if (activeRole === 'admin' || activeRole === 'coordinador') {
+      // Suspended Tasks
+      const suspendedQuery = query(collection(db, 'tasks'), where('status', '==', 'Suspendida'));
+      const unsubSuspended = onSnapshot(suspendedQuery, (snapshot) => {
+        setSuspendedTasksCount(snapshot.size);
+      });
+      unsubscribers.push(unsubSuspended);
+
+      // Pending Authorizations
+      const authsQuery = query(collection(db, 'authorizations'));
+      const unsubAuths = onSnapshot(authsQuery, (snapshot) => {
+        setPendingAuthsCount(snapshot.size);
+      });
+      unsubscribers.push(unsubAuths);
+    }
+
+    // Cleanup function to unsubscribe from all listeners
     return () => {
-        window.removeEventListener('storage', handleStorageChange);
+      unsubscribers.forEach(unsub => unsub());
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  }, [user, activeRole]);
 
 
   const items = activeRole ? navItems[activeRole] : [];
