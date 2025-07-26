@@ -18,8 +18,7 @@ import { logDailyActivity } from "@/lib/firestore";
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
 
-const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data'; // We can keep this one in local storage for simplicity
-const HEARTBEAT_KEY = 'task_tracker_heartbeat';
+const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data';
 
 interface TaskTrackerProps {
   taskInfo: CurrentTaskInfo;
@@ -51,7 +50,6 @@ export function TaskTracker({
   const [status, setStatus] = useState<TaskStatus>(taskInfo.status);
   const [time, setTime] = useState(0);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const heartbeatRef = useRef<NodeJS.Timeout | null>(null);
   const [suspensionReason, setSuspensionReason] = useState('');
   const [notes, setNotes] = useState(taskInfo.notes || '');
   const { user, tabId } = useTabSession();
@@ -109,44 +107,29 @@ export function TaskTracker({
       onStatusChange(updatedTask);
   };
   
-  const handleHeartbeat = useCallback(() => {
-    if (document.hidden || status !== 'En Proceso') return;
-
-    try {
-        const heartbeatStr = localStorage.getItem(HEARTBEAT_KEY);
-        if (heartbeatStr) {
-            const { tabId: activeTabId, timestamp } = JSON.parse(heartbeatStr);
-            if (activeTabId !== tabId && (Date.now() - timestamp) < 5000) {
-                setIsSyncPaused(true);
-                if (intervalRef.current) clearInterval(intervalRef.current);
-                if (heartbeatRef.current) clearInterval(heartbeatRef.current);
-                return;
-            }
-        }
-    
-        const newHeartbeat = { tabId, timestamp: Date.now() };
-        localStorage.setItem(HEARTBEAT_KEY, JSON.stringify(newHeartbeat));
-        setIsSyncPaused(false);
-    } catch (e) { console.error(e); }
-  }, [status, tabId]);
+  useEffect(() => {
+    if (taskInfo.activeTabId && taskInfo.activeTabId !== tabId && taskInfo.status === 'En Proceso') {
+      setIsSyncPaused(true);
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    } else {
+      setIsSyncPaused(false);
+    }
+  }, [taskInfo.activeTabId, tabId, taskInfo.status]);
 
 
   useEffect(() => {
     setStatus(taskInfo.status);
     
-    if (taskInfo.status === 'En Proceso') {
-      setIsSyncPaused(false);
+    if (taskInfo.status === 'En Proceso' && !isSyncPaused) {
       intervalRef.current = setInterval(() => setTime(calculateElapsedTime()), 1000);
-      heartbeatRef.current = setInterval(handleHeartbeat, 2000);
     } else {
       setTime(taskInfo.accumulatedTime || 0);
     }
     
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
-      if (heartbeatRef.current) clearInterval(heartbeatRef.current);
     };
-  }, [taskInfo, calculateElapsedTime, handleHeartbeat]);
+  }, [taskInfo, calculateElapsedTime, isSyncPaused]);
 
   useEffect(() => {
     let lunchInterval: NodeJS.Timeout | null = null;
