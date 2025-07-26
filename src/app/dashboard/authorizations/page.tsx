@@ -37,23 +37,41 @@ export default function AuthorizationsPage() {
     const { toast } = useToast();
     
     useEffect(() => {
-        const authCollection = collection(db, 'authorizations');
-        const q = query(authCollection);
-
-        const unsubscribe = onSnapshot(q, async () => {
+        // Initial data load
+        const fetchInitialData = async () => {
             try {
-                const [pending, historyRecs] = await Promise.all([
+                const [initialRequests, initialHistory] = await Promise.all([
                     getPendingAuthorizations(),
                     getAuthorizationHistory()
                 ]);
-                setRequests(pending);
-                setHistory(historyRecs);
+                setRequests(initialRequests);
+                setHistory(initialHistory);
             } catch (error) {
-                console.error("Failed to refresh authorization data:", error);
+                console.error("Failed to fetch initial authorization data:", error);
             }
+        };
+        fetchInitialData();
+
+        // Listener for pending authorizations
+        const authCollection = collection(db, 'authorizations');
+        const q = query(authCollection);
+        const unsubscribePending = onSnapshot(q, (snapshot) => {
+            const pending = snapshot.docs.map(doc => doc.data() as AuthorizationRequest);
+            setRequests(pending);
         });
 
-        return () => unsubscribe();
+        // Listener for history
+        const historyCollection = collection(db, 'authorization_history');
+        const historyQuery = query(historyCollection);
+        const unsubscribeHistory = onSnapshot(historyQuery, (snapshot) => {
+             const historyRecs = snapshot.docs.map(doc => doc.data() as AuthorizationRecord).sort((a,b) => b.processedAt - a.processedAt);
+             setHistory(historyRecs);
+        });
+
+        return () => {
+            unsubscribePending();
+            unsubscribeHistory();
+        };
     }, []);
 
     const getUserName = (userId: string) => {
@@ -214,5 +232,3 @@ export default function AuthorizationsPage() {
         </div>
     );
 }
-
-    
