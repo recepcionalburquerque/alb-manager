@@ -17,8 +17,8 @@ import { AlertCircle, Timer, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import { getCurrentTaskForUser, updateTask, completeTask, updateOt, createAuthorizationRequest, getOts } from '@/lib/firestore';
-import { onSnapshot, doc, collection, query, where } from 'firebase/firestore';
+import { getCurrentTaskForUser, updateTask, completeTask, updateOt, getOts } from '@/lib/firestore';
+import { onSnapshot, doc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 interface LoggedInUser {
@@ -55,6 +55,7 @@ export interface CurrentTaskInfo {
   elapsedTime?: number; 
   originalSuggestedTime?: number | null; 
   notes?: string;
+  varnishBatchOtIds?: string[];
 
   // Sync fields
   lastHeartbeat?: number;

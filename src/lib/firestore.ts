@@ -13,14 +13,26 @@ import {
   where,
   writeBatch,
   getDoc,
+  Timestamp,
+  addDoc,
 } from 'firebase/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
 import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/current/page';
-import type { AuthorizationRequest } from '@/app/dashboard/authorizations/page';
+import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
+
+export interface DailyActivity {
+    userId: string;
+    date: string; // YYYY-MM-DD
+    duration: number; // in seconds
+    timestamp: number;
+    type: 'pause' | 'lunch';
+}
 
 const OTsCollection = collection(db, 'ots');
 const TasksCollection = collection(db, 'tasks');
 const AuthorizationsCollection = collection(db, 'authorizations');
+const DailyActivityCollection = collection(db, 'daily_activity');
+
 
 // --- OT Management ---
 
@@ -55,7 +67,8 @@ export async function updateOt(otId: string, otData: Partial<OT>): Promise<void>
   try {
     const otRef = doc(db, 'ots', otId);
     await updateDoc(otRef, otData);
-  } catch (error) {
+  } catch (error)
+  {
     console.error("Error updating OT: ", error);
     throw new Error("Could not update OT in Firestore.");
   }
@@ -74,40 +87,69 @@ export async function deleteOt(otId: string): Promise<void> {
 
 // --- Task Management ---
 
-// This function will get the current active task for a user
+export async function getLiveTasks(): Promise<Record<string, CurrentTaskInfo>> {
+    const q = query(TasksCollection, where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
+    const snapshot = await getDocs(q);
+    const tasksMap: Record<string, CurrentTaskInfo> = {};
+    snapshot.forEach(doc => {
+        const task = doc.data() as CurrentTaskInfo;
+        tasksMap[task.userId] = task;
+    });
+    return tasksMap;
+}
+
+export async function getCompletedTasks(): Promise<CompletedTask[]> {
+  const q = query(TasksCollection, where("status", "==", "Finalizada"));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map(doc => doc.data() as CompletedTask);
+}
+
+export async function getSuspendedTasks(): Promise<CurrentTaskInfo[]> {
+    const q = query(TasksCollection, where("status", "==", "Suspendida"));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+}
+
 export async function getCurrentTaskForUser(userId: string): Promise<CurrentTaskInfo | null> {
     const q = query(TasksCollection, where("userId", "==", userId), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
         return null;
     }
-    // Assuming a user can only have one active task at a time
     return snapshot.docs[0].data() as CurrentTaskInfo;
 }
 
-// Start a new task
 export async function startTask(taskInfo: CurrentTaskInfo): Promise<void> {
     const taskRef = doc(TasksCollection, taskInfo.uniqueId);
     await setDoc(taskRef, taskInfo);
 }
 
-// Update an existing task
 export async function updateTask(taskId: string, updates: Partial<CurrentTaskInfo>): Promise<void> {
     const taskRef = doc(TasksCollection, taskId);
     await updateDoc(taskRef, updates);
 }
 
-// Finish a task (move it to a 'completed' state/collection could be a strategy)
 export async function completeTask(completedTask: CompletedTask): Promise<void> {
-    const taskRef = doc(TasksCollection, completedTask.uniqueId!);
-    await setDoc(taskRef, completedTask, { merge: true }); // Using set with merge to handle it like an update/insert
+    const taskRef = doc(TasksCollection, completedTask.uniqueId);
+    await setDoc(taskRef, completedTask, { merge: true });
 }
 
-// Get completed tasks for a user
 export async function getCompletedTasksForUser(userId: string): Promise<CompletedTask[]> {
   const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Finalizada"));
   const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => doc.data() as CompletedTask);
+  return snapshot.docs.map(doc => doc.data() as CompletedTask).sort((a, b) => b.completionTimestamp - a.completionTimestamp);
+}
+
+export async function getSuspendedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
+    const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Suspendida"));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+}
+
+export async function getAssignedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
+    const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Pendiente"));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
 }
 
 
@@ -115,4 +157,148 @@ export async function getCompletedTasksForUser(userId: string): Promise<Complete
 export async function createAuthorizationRequest(authRequest: AuthorizationRequest): Promise<void> {
     const authRef = doc(AuthorizationsCollection, authRequest.uniqueId);
     await setDoc(authRef, authRequest);
+}
+
+export async function getPendingAuthorizations(): Promise<AuthorizationRequest[]> {
+    const snapshot = await getDocs(AuthorizationsCollection);
+    return snapshot.docs.map(doc => doc.data() as AuthorizationRequest);
+}
+
+export async function getAuthorizationHistory(): Promise<AuthorizationRecord[]> {
+    const q = query(collection(db, 'authorization_history'));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => doc.data() as AuthorizationRecord).sort((a,b) => b.processedAt - a.processedAt);
+}
+
+export async function approveSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
+    const batch = writeBatch(db);
+    
+    // 1. Update the task to 'Suspended'
+    const taskRef = doc(TasksCollection, request.uniqueId);
+    batch.update(taskRef, {
+        status: 'Suspendida',
+        suspensionReason: request.suspensionReason,
+        elapsedTime: request.elapsedTime,
+        accumulatedTime: request.elapsedTime,
+        lastStartTime: null,
+        suspensionTimestamp: Date.now(),
+    });
+
+    // 2. Delete the pending authorization
+    const authRef = doc(AuthorizationsCollection, request.uniqueId);
+    batch.delete(authRef);
+
+    // 3. Create a history record
+    const historyRef = doc(collection(db, 'authorization_history'));
+    const historyRecord: AuthorizationRecord = {
+        ...request,
+        status: 'Aprobada',
+        processedBy: coordinatorId,
+        processedAt: Date.now(),
+    };
+    batch.set(historyRef, historyRecord);
+
+    await batch.commit();
+}
+
+export async function rejectSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
+    const batch = writeBatch(db);
+
+    // 1. Revert the task status to 'En Proceso'
+    const taskRef = doc(TasksCollection, request.uniqueId);
+    batch.update(taskRef, {
+        status: 'En Proceso', // Reverted by client-side logic
+        requestTime: null, // Clear the request time
+    });
+
+    // 2. Delete the pending authorization
+    const authRef = doc(AuthorizationsCollection, request.uniqueId);
+    batch.delete(authRef);
+
+    // 3. Create a history record
+    const historyRef = doc(collection(db, 'authorization_history'));
+    const historyRecord: AuthorizationRecord = {
+        ...request,
+        status: 'Rechazada',
+        processedBy: coordinatorId,
+        processedAt: Date.now(),
+    };
+    batch.set(historyRef, historyRecord);
+
+    await batch.commit();
+}
+
+
+// --- Reassignment ---
+export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Promise<void> {
+    const batch = writeBatch(db);
+
+    // 1. Complete the original task segment
+    const originalTaskCompletion: CompletedTask = {
+        ...(task as CompletedTask),
+        actualTime: task.elapsedTime || task.accumulatedTime,
+        status: 'Finalizada',
+        completionStatus: 'Transferida',
+        completionTimestamp: Date.now(),
+        date: new Date().toLocaleDateString('es-AR'),
+        transferId: task.transferId || `${task.uniqueId}-transfer-${Date.now()}`,
+        transferInfo: {
+            ...task.transferInfo,
+            toUserId: newUserId,
+        },
+    };
+    const oldTaskRef = doc(TasksCollection, task.uniqueId);
+    batch.set(oldTaskRef, originalTaskCompletion);
+    
+    // 2. Create a new task for the new user, marking it as 'Recibida'
+    const now = Date.now();
+    const newTaskId = `${task.details.id}-${task.details.task}-${newUserId}-${now}`;
+
+    const newTask: CurrentTaskInfo = {
+        details: task.details,
+        suggestedTime: task.suggestedTime,
+        originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime, // Preserve original estimate
+        userId: newUserId,
+        status: 'Pendiente',
+        startTime: now,
+        lastStartTime: null,
+        accumulatedTime: 0,
+        uniqueId: newTaskId,
+        completionStatus: 'Recibida',
+        transferId: originalTaskCompletion.transferId,
+        transferInfo: {
+            fromUserId: task.userId,
+        },
+        elapsedTime: task.elapsedTime || task.accumulatedTime, // Carry over the time from the previous user
+    };
+    const newTaskRef = doc(TasksCollection, newTaskId);
+    batch.set(newTaskRef, newTask);
+
+    await batch.commit();
+}
+
+// --- Daily Activity Logging ---
+
+export async function logDailyActivity(activity: DailyActivity): Promise<void> {
+    try {
+        await addDoc(DailyActivityCollection, activity);
+    } catch (error) {
+        console.error("Error logging daily activity:", error);
+    }
+}
+
+export async function getDailyActivityForUser(userId: string, startDate: Date, endDate: Date): Promise<DailyActivity[]> {
+    try {
+        const q = query(
+            DailyActivityCollection,
+            where("userId", "==", userId),
+            where("timestamp", ">=", Timestamp.fromDate(startDate)),
+            where("timestamp", "<=", Timestamp.fromDate(endDate))
+        );
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => doc.data() as DailyActivity);
+    } catch (error) {
+        console.error("Error fetching daily activity:", error);
+        return [];
+    }
 }

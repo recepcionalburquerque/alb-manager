@@ -18,25 +18,16 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
 import type { CompletedTask, CurrentTaskInfo } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { subDays, startOfToday, isWithinInterval, eachDayOfInterval, format, startOfDay } from 'date-fns';
+import { subDays, startOfToday, isWithinInterval, eachDayOfInterval, format, startOfDay, endOfDay } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { getCompletedTasksForUser, getSuspendedTasksForUser } from '@/lib/firestore';
+import { getCompletedTasksForUser, getSuspendedTasksForUser, getDailyActivityForUser, DailyActivity } from '@/lib/firestore';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
-const DAILY_PAUSES_KEY = 'daily_pauses_data';
 const WORKDAY_HOURS = 9;
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionTimestamp: number;
-}
-
-interface DailyPause {
-    userId: string;
-    date: string; // YYYY-MM-DD
-    duration: number; // in seconds
-    timestamp: number;
-    type: 'pause' | 'lunch';
 }
 
 const getPerformanceColor = (performance: string) => {
@@ -70,6 +61,7 @@ export default function UserProfilePage() {
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
     const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]);
     const [allSuspendedTasks, setAllSuspendedTasks] = useState<SuspendedTask[]>([]);
+    const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [avatar, setAvatar] = useState<string | null>(null);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -78,22 +70,38 @@ export default function UserProfilePage() {
     const [showAvatarActions, setShowAvatarActions] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
 
+    const timeFilterRange = useMemo(() => {
+        const today = startOfToday();
+        switch(timeFilter) {
+            case 'today': return { start: today, end: endOfDay(new Date()) };
+            case 'last7': return { start: subDays(today, 6), end: endOfDay(new Date()) };
+            case 'last30': return { start: subDays(today, 29), end: endOfDay(new Date()) };
+            case 'all':
+            default: return null;
+        }
+    }, [timeFilter]);
+
     const loadData = useCallback(async () => {
         setIsLoading(true);
         try {
-            const [completed, suspended] = await Promise.all([
+            const dateRange = timeFilterRange || { start: new Date(0), end: new Date() };
+            
+            const [completed, suspended, activity] = await Promise.all([
                 getCompletedTasksForUser(userId),
-                getSuspendedTasksForUser(userId)
+                getSuspendedTasksForUser(userId),
+                getDailyActivityForUser(userId, dateRange.start, dateRange.end)
             ]);
             setAllUserTasks(completed);
-            setAllSuspendedTasks(suspended as SuspendedTask[]); // Casting as SuspendedTask
+            setAllSuspendedTasks(suspended as SuspendedTask[]);
+            setAllDailyActivity(activity);
+
         } catch (error) {
-            console.error("Failed to load user tasks:", error);
+            console.error("Failed to load user data:", error);
             toast({ title: "Error", description: "No se pudieron cargar los datos del usuario.", variant: "destructive" });
         } finally {
             setIsLoading(false);
         }
-    }, [userId, toast]);
+    }, [userId, toast, timeFilterRange]);
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -118,17 +126,6 @@ export default function UserProfilePage() {
       loadUser();
     }, [loadUser]);
 
-
-    const timeFilterRange = useMemo(() => {
-        const today = startOfToday();
-        switch(timeFilter) {
-            case 'today': return { start: today, end: new Date() };
-            case 'last7': return { start: subDays(today, 6), end: new Date() };
-            case 'last30': return { start: subDays(today, 29), end: new Date() };
-            case 'all':
-            default: return null;
-        }
-    }, [timeFilter]);
 
     const filteredUserTasks = useMemo(() => {
         if (!timeFilterRange) return allUserTasks;
@@ -267,7 +264,7 @@ export default function UserProfilePage() {
             const firstDate = startOfDay(new Date(Math.min(firstDateCompleted, firstDateSuspended)));
             const lastDate = startOfDay(new Date());
 
-            if (isFinite(firstDate.getTime()) && firstDate < lastDate) {
+            if (isFinite(firstDate.getTime()) && firstDate <= lastDate) {
               range.push(...eachDayOfInterval({start: firstDate, end: lastDate}));
             }
         }
@@ -295,18 +292,9 @@ export default function UserProfilePage() {
 
             const jornadaRealSeconds = (lastActivity - firstActivity) / 1000;
             
-            let dailyPausesSeconds = 0;
-            let dailyLunchSeconds = 0;
-            try {
-                // This part remains with localStorage as it's a device-specific daily log
-                const pausesRaw = localStorage.getItem(`${DAILY_PAUSES_KEY}_${isoDateKey}`);
-                if (pausesRaw) {
-                    const pauses: DailyPause[] = JSON.parse(pausesRaw);
-                    const userPauses = pauses.filter(p => p.userId === userId);
-                    dailyPausesSeconds = userPauses.filter(p => p.type === 'pause').reduce((acc, p) => acc + p.duration, 0);
-                    dailyLunchSeconds = userPauses.filter(p => p.type === 'lunch').reduce((acc, p) => acc + p.duration, 0);
-                }
-            } catch (e) { console.error(e) }
+            const userActivityForDay = allDailyActivity.filter(act => act.date === isoDateKey);
+            const dailyPausesSeconds = userActivityForDay.filter(p => p.type === 'pause').reduce((acc, p) => acc + p.duration, 0);
+            const dailyLunchSeconds = userActivityForDay.filter(p => p.type === 'lunch').reduce((acc, p) => acc + p.duration, 0);
 
             const operativeTimeSeconds = tasksForDay.reduce((acc, task) => acc + task.actualTime, 0)
                 + suspendedForDay.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
@@ -353,7 +341,7 @@ export default function UserProfilePage() {
             avgPerformance,
         }
 
-    }, [filteredUserTasks, filteredSuspendedTasks, timeFilterRange, timeFilter, userId]);
+    }, [filteredUserTasks, filteredSuspendedTasks, timeFilterRange, timeFilter, allDailyActivity]);
     
 
     const canEditName = loggedInUser?.role === 'Administrador';
@@ -672,5 +660,3 @@ export default function UserProfilePage() {
         </div>
     );
 }
-
-    

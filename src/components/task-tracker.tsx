@@ -13,22 +13,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { formatHoursAndMinutes } from "@/lib/utils";
 import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
+import { logDailyActivity } from "@/lib/firestore";
 
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
 
-const DAILY_PAUSES_KEY = 'daily_pauses_data';
-const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map';
+const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data'; // We can keep this one in local storage for simplicity
 const HEARTBEAT_KEY = 'task_tracker_heartbeat';
-
-interface DailyPause {
-    userId: string;
-    date: string; // YYYY-MM-DD
-    duration: number; // in seconds
-    timestamp: number;
-    type: 'pause' | 'lunch';
-}
 
 interface TaskTrackerProps {
   taskInfo: CurrentTaskInfo;
@@ -189,41 +180,30 @@ export function TaskTracker({
   }, [status]);
 
 
-  const logPause = (duration: number, type: 'pause' | 'lunch') => {
-    if (!user || duration <= 0) return;
-    try {
-        const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-        const key = `${DAILY_PAUSES_KEY}_${today}`;
-        const storedPauses = localStorage.getItem(key);
-        const dailyPauses: DailyPause[] = storedPauses ? JSON.parse(storedPauses) : [];
-        
-        dailyPauses.push({
-            userId: user.id,
-            date: today,
-            duration,
-            timestamp: Date.now(),
-            type
-        });
-        
-        localStorage.setItem(key, JSON.stringify(dailyPauses));
-    } catch (e) {
-        console.error("Failed to log pause duration:", e);
-    }
-  };
-
-
   const handlePause = () => {
-      if (taskInfo.status === 'En Proceso' && taskInfo.lastStartTime) {
+      if (taskInfo.status === 'En Proceso' && taskInfo.lastStartTime && user) {
         const activeDuration = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
-        logPause(activeDuration, 'pause');
+        logDailyActivity({
+            userId: user.id,
+            date: new Date().toISOString().split('T')[0],
+            duration: activeDuration,
+            timestamp: Date.now(),
+            type: 'pause'
+        });
       }
       updateTask('Pausada');
   };
 
   const handleResume = (fromLunch = false) => {
-     if (fromLunch && taskInfo.status === 'En Almuerzo' && taskInfo.lastStartTime) {
+     if (fromLunch && taskInfo.status === 'En Almuerzo' && taskInfo.lastStartTime && user) {
         const lunchDuration = Math.min(LUNCH_DURATION_SECONDS, Math.floor((Date.now() - taskInfo.lastStartTime) / 1000));
-        logPause(lunchDuration, 'lunch');
+        logDailyActivity({
+            userId: user.id,
+            date: new Date().toISOString().split('T')[0],
+            duration: lunchDuration,
+            timestamp: Date.now(),
+            type: 'lunch'
+        });
      }
      updateTask('En Proceso');
   };
@@ -233,7 +213,13 @@ export function TaskTracker({
       if (taskInfo.status === 'En Proceso' && taskInfo.lastStartTime) {
         // Log any active time since the last resume as a normal pause before starting lunch
         const activeDuration = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
-        logPause(activeDuration, 'pause');
+        logDailyActivity({
+            userId: user.id,
+            date: new Date().toISOString().split('T')[0],
+            duration: activeDuration,
+            timestamp: Date.now(),
+            type: 'pause'
+        });
       }
       
       try {
@@ -453,5 +439,3 @@ export function TaskTracker({
     </Card>
   );
 }
-
-      

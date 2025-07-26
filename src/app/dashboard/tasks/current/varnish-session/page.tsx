@@ -10,7 +10,6 @@ import { Badge } from "@/components/ui/badge";
 import { Search, Wind, PlusCircle, Trash2, QrCode } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
-import { initialOts } from '@/lib/mock-data';
 import type { OT } from '../../../ots/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -21,14 +20,10 @@ import { QrScanner } from '@/components/qr-scanner';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TaskTracker, TaskStatus } from '@/components/task-tracker';
 import type { AuthorizationRequest } from '../../../authorizations/page';
+import { getOts, updateTask, completeTask, createAuthorizationRequest, deleteDoc, doc } from '@/lib/firestore';
+import { onSnapshot, query, collection, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
-
-const OT_STORAGE_KEY = 'ots_data';
-const CURRENT_TASKS_KEY = 'current_tasks_map';
-const COMPLETED_TASKS_KEY = 'completed_tasks_data';
-const VARNISH_SESSION_OTS_KEY = 'varnish_session_ots_data';
-const SUSPENDED_TASKS_KEY = 'suspended_tasks_data';
-const PENDING_AUTHORIZATIONS_KEY = 'pending_authorizations_data';
 
 export default function VarnishSessionPage() {
     const [sessionInfo, setSessionInfo] = useState<CurrentTaskInfo | null>(null);
@@ -37,64 +32,50 @@ export default function VarnishSessionPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [qrScannerOpen, setQrScannerOpen] = useState(false);
     
-    const { user: currentUser } = useTabSession();
+    const { user: currentUser, tabId } = useTabSession();
     const { toast } = useToast();
     const router = useRouter();
 
-    const loadData = useCallback(() => {
-        if (!currentUser) return;
+    const loadInitialOts = useCallback(async () => {
         try {
-            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            const taskFromStorage = allTasksMap[currentUser.id];
-            
-            if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_SESSION_TASK_ID) {
-                // If there's no task, or not a session task, redirect safely.
-                if (typeof window !== 'undefined') {
-                    router.replace('/dashboard/tasks');
-                }
-                return;
-            }
-            setSessionInfo(taskFromStorage);
-
-            const storedOts = localStorage.getItem(OT_STORAGE_KEY);
-            setAllOts(storedOts ? JSON.parse(storedOts) : initialOts);
-            
-            const storedBatchOts = localStorage.getItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
-            setBatchOts(storedBatchOts ? JSON.parse(storedBatchOts) : []);
-
+            const firestoreOts = await getOts();
+            setAllOts(firestoreOts);
         } catch (error) {
-            console.error("Failed to load session data from localStorage:", error);
+            console.error("Failed to load OTs:", error);
         }
-    }, [currentUser, router]);
+    }, []);
 
     useEffect(() => {
-        loadData();
+        loadInitialOts();
+    }, [loadInitialOts]);
+    
+    useEffect(() => {
+        if (!currentUser) return;
 
-        const handleStorageChange = (e: StorageEvent) => {
-             if (!currentUser) return;
-             if (e.key === `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` || e.key === OT_STORAGE_KEY) {
-                loadData();
-             }
-             if (e.key === CURRENT_TASKS_KEY) {
-                 const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-                 if (!allTasksStr) {
-                    router.replace('/dashboard/tasks');
-                    return;
-                 }
-                 const allTasksMap = JSON.parse(allTasksStr);
-                 const taskFromStorage = allTasksMap[currentUser.id];
-                 if (!taskFromStorage || taskFromStorage.details.task !== VARNISH_SESSION_TASK_ID) {
-                    router.replace('/dashboard/tasks');
-                 } else {
-                    setSessionInfo(taskFromStorage);
-                 }
-             }
-        };
+        const q = query(collection(db, 'tasks'), where("userId", "==", currentUser.id), where("details.task", "==", VARNISH_SESSION_TASK_ID));
         
-        window.addEventListener('storage', handleStorageChange);
-        return () => window.removeEventListener('storage', handleStorageChange);
-    }, [currentUser, loadData, router]);
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            if (snapshot.empty) {
+                if (sessionInfo) { // If there was a session before, it means it ended.
+                    router.replace('/dashboard/tasks');
+                }
+                setSessionInfo(null);
+                return;
+            }
+
+            const taskFromDb = snapshot.docs[0].data() as CurrentTaskInfo;
+            setSessionInfo(taskFromDb);
+            
+            const batchOtIds = taskFromDb.varnishBatchOtIds || [];
+            const newBatchOts = allOts.filter(ot => batchOtIds.includes(ot.id));
+            setBatchOts(newBatchOts);
+
+        }, (error) => {
+            console.error("Error listening to varnish session:", error);
+        });
+
+        return () => unsubscribe();
+    }, [currentUser, router, allOts, sessionInfo]);
 
 
     const searchResults = useMemo(() => {
@@ -107,43 +88,30 @@ export default function VarnishSessionPage() {
         ).slice(0, 5);
     }, [searchQuery, allOts, batchOts]);
 
-    const handleAddOt = (ot: OT) => {
-        if (!currentUser) return;
-        const newBatch = [...batchOts, ot];
-        setBatchOts(newBatch);
-        localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(newBatch));
-        window.dispatchEvent(new StorageEvent('storage', { key: `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` }));
+    const handleAddOt = async (ot: OT) => {
+        if (!currentUser || !sessionInfo) return;
+        const currentBatchIds = sessionInfo.varnishBatchOtIds || [];
+        const newBatchIds = [...currentBatchIds, ot.id];
+        
+        await updateTask(sessionInfo.uniqueId, { varnishBatchOtIds: newBatchIds });
+
         setSearchQuery('');
         toast({ title: `OT ${ot.id} añadida al lote.` });
     };
     
-    const handleRemoveOt = (otId: string) => {
-        if (!currentUser) return;
-        const newBatch = batchOts.filter(ot => ot.id !== otId);
-        setBatchOts(newBatch);
-        localStorage.setItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`, JSON.stringify(newBatch));
-        window.dispatchEvent(new StorageEvent('storage', { key: `${VARNISH_SESSION_OTS_KEY}_${currentUser.id}` }));
+    const handleRemoveOt = async (otId: string) => {
+        if (!currentUser || !sessionInfo) return;
+        const currentBatchIds = sessionInfo.varnishBatchOtIds || [];
+        const newBatchIds = currentBatchIds.filter(id => id !== otId);
+
+        await updateTask(sessionInfo.uniqueId, { varnishBatchOtIds: newBatchIds });
     };
 
-    const handleCancelSession = () => {
-        if (!currentUser) return;
+    const handleCancelSession = async () => {
+        if (!currentUser || !sessionInfo) return;
         try {
-            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            delete allTasksMap[currentUser.id];
-            
-            if (Object.keys(allTasksMap).length > 0) {
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-            } else {
-                localStorage.removeItem(CURRENT_TASKS_KEY);
-            }
-            
-            localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
-
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
-            setSessionInfo(null);
+            await deleteDoc(doc(db, 'tasks', sessionInfo.uniqueId));
             toast({ title: "Sesión Cancelada", description: "Has vuelto al panel de tareas.", variant: "destructive" });
-            router.push('/dashboard/tasks');
         } catch (error) {
             console.error("Error cancelling session:", error);
             toast({ title: "Error", description: "No se pudo cancelar la sesión.", variant: "destructive" });
@@ -168,7 +136,7 @@ export default function VarnishSessionPage() {
         }
     };
     
-    const handleFinishSession = (finalTime: number, notes: string) => {
+    const handleFinishSession = async (finalTime: number, notes: string) => {
         if (!sessionInfo || !currentUser || batchOts.length === 0) return;
 
         const totalRealSeconds = finalTime;
@@ -181,15 +149,20 @@ export default function VarnishSessionPage() {
         });
 
         const totalSuggestedSeconds = otsWithSuggestedTime.reduce((acc, ot) => acc + ot.suggestedTimeInSeconds, 0);
+        const now = Date.now();
 
-        const newCompletedTasks: CompletedTask[] = otsWithSuggestedTime.map(ot => {
+        const batch = writeBatch(db);
+
+        otsWithSuggestedTime.forEach(ot => {
             const weight = totalSuggestedSeconds > 0 ? ot.suggestedTimeInSeconds / totalSuggestedSeconds : 1 / batchOts.length;
             const actualTime = totalSuggestedSeconds > 0 ? totalRealSeconds * weight : totalRealSeconds / batchOts.length;
             
             const details: OTDetails = { ...ot, task: VARNISH_TASK_ID };
+            const newCompletedTaskId = `${ot.id}-${VARNISH_TASK_ID}-${currentUser.id}-${now}-${Math.random()}`;
 
-            return {
+            const newCompletedTask: CompletedTask = {
                 ...sessionInfo,
+                uniqueId: newCompletedTaskId,
                 details,
                 suggestedTime: ot.suggestedTimeInSeconds / 3600,
                 userId: currentUser.id,
@@ -199,37 +172,21 @@ export default function VarnishSessionPage() {
                 date: new Date().toLocaleDateString('es-AR'),
                 taskName: varnishTaskLabel,
                 notes,
-                completionTimestamp: Date.now(),
+                completionTimestamp: now,
+                varnishBatchOtIds: undefined, // Clear batch data
             };
+            
+            const taskRef = doc(db, 'tasks', newCompletedTaskId);
+            batch.set(taskRef, newCompletedTask);
         });
+        
+        // Delete the session task
+        const sessionTaskRef = doc(db, 'tasks', sessionInfo.uniqueId);
+        batch.delete(sessionTaskRef);
 
         try {
-            const storedCompleted = localStorage.getItem(COMPLETED_TASKS_KEY);
-            const completedTasks = storedCompleted ? JSON.parse(storedCompleted) : [];
-            localStorage.setItem(COMPLETED_TASKS_KEY, JSON.stringify([...newCompletedTasks, ...completedTasks]));
-
-            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            delete allTasksMap[currentUser.id];
-            
-            if (Object.keys(allTasksMap).length > 0) {
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-            } else {
-                localStorage.removeItem(CURRENT_TASKS_KEY);
-            }
-            
-            localStorage.removeItem(`${VARNISH_SESSION_OTS_KEY}_${currentUser.id}`);
-            
-            setSessionInfo(null);
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
-            window.dispatchEvent(new StorageEvent('storage', { key: COMPLETED_TASKS_KEY }));
-
+            await batch.commit();
             toast({ title: "Sesión de Barnizado Finalizada", description: `${batchOts.length} tareas han sido registradas.` });
-
-            setTimeout(() => {
-                router.push('/dashboard/tasks');
-            }, 50);
-
         } catch (error) {
             console.error("Error finalizing varnish session:", error);
             toast({ title: "Error", description: "No se pudo finalizar la sesión.", variant: "destructive" });
@@ -239,100 +196,58 @@ export default function VarnishSessionPage() {
     const updateCurrentTaskStatus = (updatedTask: CurrentTaskInfo) => {
         if (sessionInfo && currentUser) {
           setSessionInfo(updatedTask);
-          try {
-                const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-                const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-                allTasksMap[currentUser.id] = updatedTask;
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-                window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-            } catch (error) {
-                console.error("Failed to update task status in localStorage:", error);
-            }
+          updateTask(updatedTask.uniqueId, updatedTask);
         }
     };
 
-    const handleSuspendTask = (reason: string, finalTime: number) => {
+    const handleSuspendTask = async (reason: string, finalTime: number) => {
         if (!sessionInfo || !currentUser) return;
-
-        const suspendedTask = {
-            ...sessionInfo,
+        
+        await updateTask(sessionInfo.uniqueId, {
             suspensionReason: reason,
             elapsedTime: finalTime,
-            status: 'Suspendida' as TaskStatus,
-            taskName: 'Sesión de Barnizado',
-            uniqueId: `${sessionInfo.details.id}-${sessionInfo.details.task}-${Date.now()}`
-        };
+            status: 'Suspendida',
+            accumulatedTime: finalTime,
+            lastStartTime: null,
+            suspensionTimestamp: Date.now(),
+        });
 
-        try {
-            const storedSuspended = localStorage.getItem(SUSPENDED_TASKS_KEY);
-            const suspendedTasks = storedSuspended ? JSON.parse(storedSuspended) : [];
-            localStorage.setItem(SUSPENDED_TASKS_KEY, JSON.stringify([suspendedTask, ...suspendedTasks]));
-
-            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            delete allTasksMap[currentUser.id];
-            
-            if (Object.keys(allTasksMap).length > 0) {
-                localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
-            } else {
-                localStorage.removeItem(CURRENT_TASKS_KEY);
-            }
-
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY, newValue: null }));
-            window.dispatchEvent(new StorageEvent('storage', { key: SUSPENDED_TASKS_KEY }));
-            
-            setSessionInfo(null); 
-            toast({
-                title: "Sesión Suspendida",
-                description: "La sesión ha sido movida a la lista de tareas suspendidas."
-            });
-            router.push('/dashboard/tasks');
-        } catch(e) { console.error(e) }
+        toast({
+            title: "Sesión Suspendida",
+            description: "La sesión ha sido movida a la lista de tareas suspendidas."
+        });
+        router.push('/dashboard/tasks');
     };
 
-     const handleRequestSuspension = (reason: string, finalTime: number) => {
+     const handleRequestSuspension = async (reason: string, finalTime: number) => {
         if (!sessionInfo || !currentUser) return;
 
-        const uniqueId = `${sessionInfo.details.id}-${sessionInfo.details.task}-${Date.now()}`;
         const requestTime = Date.now();
+        const updatedTask = {
+            status: 'Esperando Autorización' as TaskStatus,
+            accumulatedTime: finalTime,
+            lastStartTime: null,
+            requestTime: requestTime,
+        }
+
+        await updateTask(sessionInfo.uniqueId, updatedTask);
 
         const authRequest: AuthorizationRequest = {
             ...sessionInfo,
-            status: 'Esperando Autorización',
+            ...updatedTask,
             elapsedTime: finalTime,
             taskName: 'Sesión de Barnizado',
-            uniqueId: uniqueId,
+            uniqueId: sessionInfo.uniqueId,
             requestTime: requestTime,
             suspensionReason: reason,
         };
         
-        const updatedTaskForUI: CurrentTaskInfo = {
-            ...sessionInfo,
-            status: 'Esperando Autorización',
-            uniqueId: uniqueId,
-            requestTime: requestTime,
-        };
-
-        try {
-            const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-            const allTasksMap = allTasksStr ? JSON.parse(allTasksStr) : {};
-            allTasksMap[currentUser.id] = updatedTaskForUI;
-            localStorage.setItem(CURRENT_TASKS_KEY, JSON.stringify(allTasksMap));
+        await createAuthorizationRequest(authRequest);
             
-            const storedAuths = localStorage.getItem(PENDING_AUTHORIZATIONS_KEY);
-            const auths = storedAuths ? JSON.parse(storedAuths) : [];
-            localStorage.setItem(PENDING_AUTHORIZATIONS_KEY, JSON.stringify([...auths, authRequest]));
-            
-            setSessionInfo(updatedTaskForUI); 
-
-            toast({
-                title: "Solicitud Enviada",
-                description: "Se ha enviado la solicitud de suspensión al coordinador."
-            });
-            window.dispatchEvent(new StorageEvent('storage', { key: CURRENT_TASKS_KEY }));
-            window.dispatchEvent(new StorageEvent('storage', { key: PENDING_AUTHORIZATIONS_KEY }));
-
-        } catch (e) { console.error(e) }
+        toast({
+            title: "Solicitud Enviada",
+            description: "Se ha enviado la solicitud de suspensión al coordinador."
+        });
     }
 
 
@@ -350,7 +265,7 @@ export default function VarnishSessionPage() {
             </div>
             
             <TaskTracker
-                key={`${sessionInfo.details.id}-${sessionInfo.startTime}`}
+                key={`${sessionInfo.uniqueId}-${sessionInfo.status}`}
                 taskInfo={sessionInfo}
                 taskName="Sesión de Barnizado"
                 suggestedTime={null}
