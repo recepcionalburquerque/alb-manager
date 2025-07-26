@@ -307,9 +307,9 @@ export default function AdminDashboardPage() {
                                 </AccordionTrigger>
                                 <AccordionContent className="p-4 bg-muted/50 rounded-md">
                                     <h4 className="font-semibold mb-2">Detalles de la OT:</h4>
-                                    <div className='mb-4'>
-                                        <p className='text-sm'><Users className="inline h-4 w-4 mr-1" /> <strong>Intervinieron:</strong> {ot.interventions.join(', ')}</p>
-                                         <p className='text-sm'><Clock className="inline h-4 w-4 mr-1" /> <strong>Estado:</strong> <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge></p>
+                                    <div className='mb-4 space-y-2'>
+                                        <div className='text-sm flex items-center'><Users className="inline h-4 w-4 mr-2" /> <strong>Intervinieron:</strong> <span className="ml-1">{ot.interventions.join(', ')}</span></div>
+                                         <div className='text-sm flex items-center gap-2'><Clock className="inline h-4 w-4" /> <strong>Estado:</strong> <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge></div>
                                     </div>
                                     <Table>
                                         <TableHeader>
