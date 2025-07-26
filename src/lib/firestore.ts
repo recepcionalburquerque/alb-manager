@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db } from '@/lib/firebase';
 import {
@@ -13,6 +14,7 @@ import {
   getDoc,
   Timestamp,
   addDoc,
+  deleteField,
 } from 'firebase/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
 import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/current/page';
@@ -122,7 +124,7 @@ export async function startTask(taskInfo: CurrentTaskInfo): Promise<void> {
     await setDoc(taskRef, taskInfo);
 }
 
-export async function updateTask(taskId: string, updates: Partial<CurrentTaskInfo>): Promise<void> {
+export async function updateTask(taskId: string, updates: Record<string, any>): Promise<void> {
     const taskRef = doc(TasksCollection, taskId);
     await updateDoc(taskRef, updates);
 }
@@ -300,3 +302,5 @@ export async function getDailyActivityForUser(userId: string, startDate: Date, e
         return [];
     }
 }
+
+export { deleteField };

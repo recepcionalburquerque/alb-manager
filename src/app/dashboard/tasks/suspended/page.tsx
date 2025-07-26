@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Priority } from '../../ots/page';
 import { Badge } from '@/components/ui/badge';
-import { getSuspendedTasksForUser, getCurrentTaskForUser, updateTask } from '@/lib/firestore';
+import { getSuspendedTasksForUser, getCurrentTaskForUser, updateTask, deleteField } from '@/lib/firestore';
 import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -69,14 +69,14 @@ export default function SuspendedTasksPage() {
             }
 
             const now = Date.now();
-            const updates: Partial<CurrentTaskInfo> = {
+            const updates = {
                 status: 'En Proceso',
                 lastStartTime: now,
                 accumulatedTime: taskToResume.elapsedTime,
                 activeTabId: tabId,
                 lastHeartbeat: now,
-                suspensionReason: undefined, // Clear suspension reason
-                suspensionTimestamp: undefined, // Clear suspension timestamp
+                suspensionReason: deleteField(), 
+                suspensionTimestamp: deleteField(),
             };
             
             await updateTask(taskToResume.uniqueId, updates);
