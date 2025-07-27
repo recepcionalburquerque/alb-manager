@@ -23,9 +23,9 @@ import type { Client, ClientWithId } from '@/components/client-form';
 import { availableTasks } from './constants';
 
 export interface IdealTime {
-    id: string; // Composite key: e.g., "10 HP-Bobinado"
+    id: string; // Composite key: e.g., "10 HP-bobinado"
     power: string;
-    task: string;
+    task: string; // The human-readable task label
     time: number | null;
 }
 
@@ -88,12 +88,25 @@ export async function getIdealTimes(): Promise<IdealTime[]> {
 export async function upsertIdealTime(idealTime: IdealTime): Promise<void> {
     try {
         await waitForAuth();
-        const sanitizedId = idealTime.id.replace(/\s\/\s/g, '-');
+        const sanitizedId = idealTime.id.replace(/\s\/\s/g, '-').replace(/\s+/g, '-');
         const idealTimeRef = doc(db, 'idealTimes', sanitizedId);
         await setDoc(idealTimeRef, { ...idealTime, id: sanitizedId }, { merge: true });
     } catch (error) {
         console.error("Error upserting ideal time: ", error);
         throw new Error("Could not save ideal time to Firestore.");
+    }
+}
+
+export async function clearIdealTimes(): Promise<void> {
+    try {
+        await waitForAuth();
+        const snapshot = await getDocs(IdealTimesCollection);
+        const batch = writeBatch(db);
+        snapshot.docs.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+    } catch (error) {
+        console.error("Error clearing ideal times: ", error);
+        throw new Error("Could not clear ideal times in Firestore.");
     }
 }
 
@@ -146,10 +159,10 @@ export async function addOt(ot: OT, idealTimes: IdealTime[]): Promise<void> {
     if (ot.tasks) {
         const idealTimesMap = new Map(idealTimes.map(it => [it.id, it.time]));
         for (const taskId of ot.tasks) {
-            const taskLabel = availableTasks.find(t => t.id === taskId)?.label;
-            if (!taskLabel) continue;
+            const taskDef = availableTasks.find(t => t.id === taskId);
+            if (!taskDef) continue;
 
-            const idealTimeId = `${ot.power}-${taskLabel}`.replace(/\s\/\s/g, '-');
+            const idealTimeId = `${ot.power}-${taskId}`;
             const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
             
             const newPendingTaskRef = doc(collection(db, 'tasks'));
@@ -157,7 +170,7 @@ export async function addOt(ot: OT, idealTimes: IdealTime[]): Promise<void> {
                 uniqueId: newPendingTaskRef.id,
                 otId: ot.id,
                 details: { ...ot, task: taskId },
-                taskName: taskLabel,
+                taskName: taskDef.label,
                 suggestedTime,
                 status: 'Pendiente',
                 userId: null, // Unassigned initially
@@ -259,8 +272,9 @@ export async function getCurrentTaskForUser(userId: string): Promise<CurrentTask
     return snapshot.docs[0].data() as CurrentTaskInfo;
 }
 
-export async function startTask(taskInfo: CurrentTaskInfo): Promise<void> {
+export async function startTask(taskInfo: Partial<CurrentTaskInfo>): Promise<void> {
     await waitForAuth();
+    if (!taskInfo.uniqueId) throw new Error("Task uniqueId is required to start.");
     const taskRef = doc(TasksCollection, taskInfo.uniqueId);
     await updateDoc(taskRef, taskInfo);
 }

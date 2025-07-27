@@ -1,4 +1,3 @@
-
 // src/components/ideal-time-importer.tsx
 'use client';
 
@@ -10,8 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { UploadCloud, FileText, CheckCircle, DatabaseZap } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { useToast } from '@/hooks/use-toast';
-import { suggestedTimes as hardcodedSuggestedTimes, clearSuggestedTimes } from '@/lib/constants';
-import { upsertIdealTime, IdealTime } from '@/lib/firestore';
+import { suggestedTimes as hardcodedSuggestedTimes, clearSuggestedTimes, availableTasks } from '@/lib/constants';
+import { upsertIdealTime, IdealTime, clearIdealTimes } from '@/lib/firestore';
 import { Separator } from './ui/separator';
 
 interface ExcelRow {
@@ -85,17 +84,28 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
   
   const processAndSaveData = async (dataToSave: ExcelRow[], isInitialLoad = false) => {
       try {
+        if (isInitialLoad) {
+            await clearIdealTimes();
+        }
+
         const promises = dataToSave.map(item => {
             const power = item['Potencia'];
-            const task = item['Tarea'];
+            const taskLabel = item['Tarea'];
             const time = item['Tiempo (horas)'];
 
-            if (!power || !task || isNaN(time)) return Promise.resolve();
+            if (!power || !taskLabel || isNaN(time)) return Promise.resolve();
             
+            // Find the task by its label to get the consistent ID
+            const task = availableTasks.find(t => t.label === taskLabel);
+            if (!task) {
+                console.warn(`Tarea "${taskLabel}" no encontrada en availableTasks. Saltando...`);
+                return Promise.resolve();
+            }
+
             const idealTimeDoc: IdealTime = {
-                id: `${power}-${task}`,
+                id: `${power}-${task.id}`, // Use task.id for consistency
                 power,
-                task,
+                task: task.label, // Store the human-readable label
                 time,
             };
             return upsertIdealTime(idealTimeDoc);
@@ -172,7 +182,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
         <div className="space-y-2">
             <h4 className="font-semibold text-center">Opción 1: Carga Inicial (Recomendado)</h4>
             <p className="text-sm text-muted-foreground text-center">
-                Cargue la base de datos con los tiempos sugeridos predefinidos en la aplicación.
+                Cargue la base de datos con los tiempos sugeridos predefinidos en la aplicación. Esto borrará los datos anteriores.
             </p>
             <Button onClick={handleInitialLoad} className="w-full">
                 <DatabaseZap className="mr-2 h-4 w-4" />
