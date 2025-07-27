@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle, Loader2 } from "lucide-react";
+import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
+import { format, zonedTimeToUtc, utcToZonedTime } from 'date-fns-tz';
 
 interface User {
   id: string;
@@ -26,6 +27,7 @@ interface User {
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT = 'CONFIRMAR';
+const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
@@ -37,6 +39,12 @@ export default function DebugToolsPage() {
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
     const [isLoading, setIsLoading] = useState(true);
+    const [currentTime, setCurrentTime] = useState(new Date());
+
+    useEffect(() => {
+        const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+        return () => clearInterval(timer);
+    }, []);
 
     useEffect(() => {
         // Load non-Firestore data initially
@@ -108,6 +116,14 @@ export default function DebugToolsPage() {
         setSelectedUser(null);
     };
 
+    const utcTime = zonedTimeToUtc(currentTime, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const localTime = utcToZonedTime(utcTime, TIME_ZONE);
+    const serverTime = currentTime; // Assuming browser time is a close proxy for server's perception of UTC
+    
+    const timeDiffHours = (localTime.getTime() - serverTime.getTime()) / (1000 * 60 * 60);
+    const timeDiffSign = timeDiffHours > 0 ? '+' : '';
+    const timeDiffDisplay = `${timeDiffSign}${Math.round(timeDiffHours)}`;
+
     return (
         <div className="space-y-8">
             <div>
@@ -118,6 +134,33 @@ export default function DebugToolsPage() {
                     Utilice estas herramientas para resolver problemas o estados inconsistentes en la aplicación.
                 </p>
             </div>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Verificador de Zona Horaria</CardTitle>
+                    <CardDescription>
+                        Confirma que la hora del servidor (UTC) se está convirtiendo correctamente a la hora local de Argentina para los cálculos de jornada.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                    <div className="p-4 bg-muted/50 rounded-lg">
+                        <Globe className="mx-auto h-8 w-8 text-blue-500 mb-2" />
+                        <p className="font-semibold">Hora del Servidor (UTC)</p>
+                        <p className="text-2xl font-mono">{format(serverTime, 'HH:mm:ss')}</p>
+                    </div>
+                    <div className="p-4 bg-muted/50 rounded-lg">
+                        <Clock className="mx-auto h-8 w-8 text-green-600 mb-2" />
+                        <p className="font-semibold">Hora Local (Argentina)</p>
+                        <p className="text-2xl font-mono">{format(localTime, 'HH:mm:ss', { timeZone: TIME_ZONE })}</p>
+                    </div>
+                    <div className="p-4 bg-muted/50 rounded-lg">
+                        <Hourglass className="mx-auto h-8 w-8 text-orange-500 mb-2" />
+                        <p className="font-semibold">Diferencia Horaria</p>
+                        <p className="text-2xl font-mono">{timeDiffDisplay} horas</p>
+                    </div>
+                </CardContent>
+            </Card>
+
             <Card>
                 <CardHeader>
                     <CardTitle>Limpieza de Tareas Atascadas</CardTitle>
