@@ -70,41 +70,48 @@ export default function UserProfilePage() {
     const [isPending, startTransition] = useTransition();
 
     useEffect(() => {
-        if (!userId) {
-            setIsLoading(false);
-            return;
+      if (!userId) {
+        setIsLoading(false);
+        return;
+      }
+      setIsLoading(true);
+
+      const tasksUnsubscribe = onSnapshot(
+        query(collection(db, 'tasks'), where('userId', '==', userId)),
+        (snapshot) => {
+          const completed = snapshot.docs
+            .map((doc) => doc.data() as CompletedTask)
+            .filter((task) => task.status === 'Finalizada');
+          setAllUserTasks(completed);
+          if (isLoading) setIsLoading(false);
+        },
+        (error) => {
+          console.error('Failed to listen to user tasks:', error);
+          toast({
+            title: 'Error',
+            description: 'No se pudieron cargar las tareas del usuario.',
+            variant: 'destructive',
+          });
+          if (isLoading) setIsLoading(false);
         }
-        setIsLoading(true);
+      );
 
-        const tasksQuery = query(
-            collection(db, 'tasks'), 
-            where('userId', '==', userId), 
-            where('status', '==', 'Finalizada')
-        );
+      const activityUnsubscribe = onSnapshot(
+        query(collection(db, 'daily_activity'), where('userId', '==', userId)),
+        (snapshot) => {
+          const activities = snapshot.docs.map((doc) => doc.data() as DailyActivity);
+          setAllDailyActivity(activities);
+        },
+        (error) => {
+          console.error('Failed to listen to daily activities:', error);
+        }
+      );
 
-        const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
-            const completed = snapshot.docs.map(doc => doc.data() as CompletedTask);
-            setAllUserTasks(completed);
-            if (isLoading) setIsLoading(false);
-        }, (error) => {
-            console.error("Failed to listen to user tasks:", error);
-            toast({ title: "Error", description: "No se pudieron cargar las tareas del usuario.", variant: "destructive" });
-            if (isLoading) setIsLoading(false);
-        });
-
-        const activityQuery = query(collection(db, 'daily_activity'), where('userId', '==', userId));
-            
-        const activityUnsubscribe = onSnapshot(activityQuery, (snapshot) => {
-            const activities = snapshot.docs.map(doc => doc.data() as DailyActivity);
-            setAllDailyActivity(activities);
-        });
-
-        return () => {
-            tasksUnsubscribe();
-            activityUnsubscribe();
-        };
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      return () => {
+        tasksUnsubscribe();
+        activityUnsubscribe();
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userId, toast]);
     
     const filteredTasks = useMemo(() => {
@@ -461,7 +468,7 @@ export default function UserProfilePage() {
                                     </div>
                                     <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                                     {metricCards.map((metric) => {
                                         const Icon = metric.icon;
                                         const cardContent = (
