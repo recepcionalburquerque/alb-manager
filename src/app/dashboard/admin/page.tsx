@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT, Priority } from '../ots/page';
 import { userDatabase } from '@/lib/mock-data';
-import type { CompletedTask, CurrentTaskInfo } from '../tasks/page';
+import type { CompletedTask } from '../tasks/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -345,7 +345,7 @@ export default function AdminDashboardPage() {
                                                     : null;
 
                                                 return (
-                                                    <TableRow key={`${task.details.task}-${task.userId}-${index}`}>
+                                                    <TableRow key={`${task.uniqueId}-${index}`}>
                                                         <TableCell>
                                                           <div className="flex items-center gap-2">
                                                             {isMecanizado ? (
@@ -488,5 +488,3 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
-
-    
