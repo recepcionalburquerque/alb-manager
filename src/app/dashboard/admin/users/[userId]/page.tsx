@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, ArrowRight, ArrowLeftRight, Clock10, Clock2, MoreHorizontal } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, workSchedule } from '@/lib/constants';
@@ -18,10 +18,10 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
 import type { CompletedTask } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { subDays, startOfToday, isWithinInterval, eachDayOfInterval, format, startOfDay, endOfDay, set } from 'date-fns';
+import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { DailyActivity } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, Timestamp } from 'firebase/firestore';
+import { onSnapshot, query, collection, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -57,8 +57,9 @@ export default function UserProfilePage() {
     const { user: loggedInUser, loadUser } = useTabSession();
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
-    const [userTasks, setUserTasks] = useState<CompletedTask[]>([]);
-    const [dailyActivity, setDailyActivity] = useState<DailyActivity[]>([]);
+    const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]);
+    const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
+
     const [avatar, setAvatar] = useState<string | null>(null);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -68,18 +69,6 @@ export default function UserProfilePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isPending, startTransition] = useTransition();
 
-    const timeFilterRange = useMemo(() => {
-        const today = startOfToday();
-        switch(timeFilter) {
-            case 'today': return { start: today, end: endOfDay(new Date()) };
-            case 'last7': return { start: subDays(today, 6), end: endOfDay(new Date()) };
-            case 'last30': return { start: subDays(today, 29), end: endOfDay(new Date()) };
-            case 'all':
-            default: return null;
-        }
-    }, [timeFilter]);
-
-    
     useEffect(() => {
         if (!userId) {
             setIsLoading(false);
@@ -87,24 +76,15 @@ export default function UserProfilePage() {
         }
         setIsLoading(true);
 
-        const tasksQuery = timeFilterRange
-            ? query(
-                collection(db, 'tasks'), 
-                where('userId', '==', userId), 
-                where('status', '==', 'Finalizada'),
-                where('completionTimestamp', '>=', Timestamp.fromDate(timeFilterRange.start)),
-                where('completionTimestamp', '<=', Timestamp.fromDate(timeFilterRange.end))
-              )
-            : query(
-                collection(db, 'tasks'), 
-                where('userId', '==', userId), 
-                where('status', '==', 'Finalizada')
-              );
+        const tasksQuery = query(
+            collection(db, 'tasks'), 
+            where('userId', '==', userId), 
+            where('status', '==', 'Finalizada')
+        );
 
         const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
             const completed = snapshot.docs.map(doc => doc.data() as CompletedTask);
-            setUserTasks(completed);
-            // This ensures loading is only turned off once on initial load inside this listener.
+            setAllUserTasks(completed);
             if (isLoading) setIsLoading(false);
         }, (error) => {
             console.error("Failed to listen to user tasks:", error);
@@ -112,18 +92,11 @@ export default function UserProfilePage() {
             if (isLoading) setIsLoading(false);
         });
 
-        const activityQuery = timeFilterRange
-            ? query(
-                collection(db, 'daily_activity'),
-                where('userId', '==', userId),
-                where('timestamp', '>=', Timestamp.fromDate(timeFilterRange.start)),
-                where('timestamp', '<=', Timestamp.fromDate(timeFilterRange.end))
-              )
-            : query(collection(db, 'daily_activity'), where('userId', '==', userId));
+        const activityQuery = query(collection(db, 'daily_activity'), where('userId', '==', userId));
             
         const activityUnsubscribe = onSnapshot(activityQuery, (snapshot) => {
             const activities = snapshot.docs.map(doc => doc.data() as DailyActivity);
-            setDailyActivity(activities);
+            setAllDailyActivity(activities);
         });
 
         return () => {
@@ -131,10 +104,45 @@ export default function UserProfilePage() {
             activityUnsubscribe();
         };
 
-    // We only want to re-run this ENTIRE effect if the user or filter changes.
-    // isLoading is managed inside to prevent re-subscribing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userId, timeFilterRange, toast]);
+    }, [userId, toast]);
+    
+    const filteredTasks = useMemo(() => {
+        if (timeFilter === 'all') return allUserTasks;
+        const today = startOfToday();
+        const range = {
+            today: { start: today, end: endOfDay(new Date()) },
+            last7: { start: subDays(today, 6), end: endOfDay(new Date()) },
+            last30: { start: subDays(today, 29), end: endOfDay(new Date()) },
+        }[timeFilter];
+        
+        if (!range) return allUserTasks;
+        
+        return allUserTasks.filter(task => {
+            if (!task.completionTimestamp) return false;
+            const taskDate = new Date(task.completionTimestamp);
+            return isWithinInterval(taskDate, range);
+        });
+    }, [allUserTasks, timeFilter]);
+
+    const filteredActivity = useMemo(() => {
+        if (timeFilter === 'all') return allDailyActivity;
+        const today = startOfToday();
+        const range = {
+            today: { start: today, end: endOfDay(new Date()) },
+            last7: { start: subDays(today, 6), end: endOfDay(new Date()) },
+            last30: { start: subDays(today, 29), end: endOfDay(new Date()) },
+        }[timeFilter];
+
+        if (!range) return allDailyActivity;
+        
+        return allDailyActivity.filter(activity => {
+            if (!activity.timestamp) return false;
+            const activityDate = new Date(activity.timestamp);
+            return isWithinInterval(activityDate, range);
+        });
+    }, [allDailyActivity, timeFilter]);
+
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -281,11 +289,11 @@ export default function UserProfilePage() {
 
 
     const performanceMetrics = useMemo(() => {
-        const operativeTimeSeconds = userTasks.reduce((acc, task) => acc + task.actualTime, 0);
-        const pausesSeconds = dailyActivity.filter(p => p.type === 'pause').reduce((acc, p) => acc + p.duration, 0);
-        const lunchSeconds = dailyActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + p.duration, 0);
+        const operativeTimeSeconds = filteredTasks.reduce((acc, task) => acc + task.actualTime, 0);
+        const pausesSeconds = filteredActivity.filter(p => p.type === 'pause').reduce((acc, p) => acc + p.duration, 0);
+        const lunchSeconds = filteredActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + p.duration, 0);
 
-        const workDays = new Set(userTasks.map(t => new Date(t.completionTimestamp).toDateString()));
+        const workDays = new Set(filteredTasks.map(t => new Date(t.completionTimestamp).toDateString()));
         const totalWorkHours = workDays.size * 9;
         const totalWorkSeconds = totalWorkHours * 3600;
 
@@ -294,7 +302,7 @@ export default function UserProfilePage() {
         const extraTimeSeconds = Math.max(0, totalAccountedTime - totalWorkSeconds);
         const normalOperativeTime = operativeTimeSeconds - extraTimeSeconds;
 
-        const performanceRatios = userTasks
+        const performanceRatios = filteredTasks
             .map(t => (t.suggestedTime ? (t.actualTime / 3600) / t.suggestedTime : null))
             .filter((r): r is number => r !== null);
         
@@ -307,10 +315,10 @@ export default function UserProfilePage() {
             pausedTimeHours: pausesSeconds / 3600,
             lunchTimeHours: lunchSeconds / 3600,
             deadTimeHours: deadTimeSeconds / 3600,
-            totalTasks: userTasks.length,
+            totalTasks: filteredTasks.length,
             avgPerformance,
         }
-    }, [userTasks, dailyActivity]);
+    }, [filteredTasks, filteredActivity]);
 
     if (!user) {
         return (
@@ -501,8 +509,8 @@ export default function UserProfilePage() {
                                     <TableBody>
                                         {(isLoading || isPending) ? (
                                             <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
-                                        ) : userTasks.length > 0 ? (
-                                            userTasks.map((task: CompletedTask, index) => {
+                                        ) : filteredTasks.length > 0 ? (
+                                            filteredTasks.map((task: CompletedTask, index) => {
                                                 const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
                                                 return(
                                                 <TableRow key={`${task.otId}-${index}`}>
