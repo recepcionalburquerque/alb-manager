@@ -88,9 +88,8 @@ export async function getIdealTimes(): Promise<IdealTime[]> {
 export async function upsertIdealTime(idealTime: IdealTime): Promise<void> {
     try {
         await waitForAuth();
-        const sanitizedId = idealTime.id.replace(/\s\/\s/g, '-').replace(/\s+/g, '-');
-        const idealTimeRef = doc(db, 'idealTimes', sanitizedId);
-        await setDoc(idealTimeRef, { ...idealTime, id: sanitizedId }, { merge: true });
+        const idealTimeRef = doc(db, 'idealTimes', idealTime.id);
+        await setDoc(idealTimeRef, idealTime, { merge: true });
     } catch (error) {
         console.error("Error upserting ideal time: ", error);
         throw new Error("Could not save ideal time to Firestore.");
