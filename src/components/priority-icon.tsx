@@ -31,7 +31,7 @@ const UrgentPriorityIcon = () => (
         d="M 50,5 C 52,5 55,8 55,8 L 95,85 C 96,87 95,90 92,90 L 8,90 C 5,90 4,87 5,85 L 45,8 C 45,8 48,5 50,5 Z" 
         fill="currentColor"
         stroke="black"
-        strokeWidth="3"
+        strokeWidth="5"
         strokeLinejoin="round"
       />
       <g fill="white" stroke="black" strokeWidth="2.5" strokeLinejoin="round" style={{paintOrder: "stroke"}}>
