@@ -21,7 +21,8 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc, getDocs, query, where, or } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc } from '@/lib/firestore';
+import { getDocs, query, where, or } from 'firebase/firestore';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { onSnapshot } from 'firebase/firestore';
@@ -228,7 +229,6 @@ export default function TasksPage() {
         try {
             await startTask({ ...newTaskInfo, uniqueId });
 
-            // CRITICAL FIX: Only update OT status if it's 'Ingresado'
             if (foundOt.status === 'Ingresado') {
                 await updateOt(foundOt.id, { status: 'En Proceso' });
             }
