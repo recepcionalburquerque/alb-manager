@@ -142,7 +142,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
 
     const debouncedClientSearch = useCallback(
         debounce((query: string) => {
-            if (query && query.length > 2) {
+            if (query && query.length > 1) {
                 const suggestions = allClients.filter(client =>
                     client.name.toLowerCase().includes(query.toLowerCase())
                 );
@@ -262,6 +262,8 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             });
         }
     }, [estimationState, toast]);
+    
+    const showSuggestions = clientSuggestions.length > 0 && clientSuggestions.some(c => c.name.toLowerCase() !== clientSearch.toLowerCase());
 
     return (
         <form onSubmit={handleSubmit(handleFormSubmit)} className="grid gap-6">
@@ -281,7 +283,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         placeholder="Escriba para buscar o añadir nuevo cliente" 
                         autoComplete="off"
                     />
-                    {clientSuggestions.length > 0 && (
+                    {showSuggestions && (
                         <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg">
                             {clientSuggestions.map(client => (
                                 <div 
