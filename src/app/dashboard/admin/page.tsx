@@ -101,9 +101,9 @@ export default function AdminDashboardPage() {
         }
 
         const [power, ...taskParts] = id.split('-');
-        const task = taskParts.join('-'); 
+        const taskId = taskParts.join('-'); 
         
-        const taskLabel = availableTasks.find(t => t.id === task)?.label || task;
+        const taskLabel = availableTasks.find(t => t.id === taskId)?.label || taskId;
         
         const idealTimeDoc: IdealTime = { id, power, task: taskLabel, time: newTime };
         
@@ -125,8 +125,8 @@ export default function AdminDashboardPage() {
             const newTime = parseFloat(timeStr.replace(',', '.'));
             if (isNaN(newTime) || newTime < 0) return Promise.resolve();
             const [power, ...taskParts] = id.split('-');
-            const task = taskParts.join('-');
-            const taskLabel = availableTasks.find(t => t.id === task)?.label || task;
+            const taskId = taskParts.join('-');
+            const taskLabel = availableTasks.find(t => t.id === taskId)?.label || taskId;
             const idealTimeDoc: IdealTime = { id, power, task: taskLabel, time: newTime };
             return upsertIdealTime(idealTimeDoc);
         });
@@ -660,5 +660,4 @@ export default function AdminDashboardPage() {
             <AiAgentChat />
         </div>
     );
-
-    
+}
