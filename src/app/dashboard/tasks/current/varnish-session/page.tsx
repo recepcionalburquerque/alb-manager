@@ -19,7 +19,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { QrScanner } from '@/components/qr-scanner';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TaskTracker, TaskStatus } from '@/components/task-tracker';
-import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection } from '@/lib/firestore';
+import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, updateDoc } from '@/lib/firestore';
 import { onSnapshot, query, where, doc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -54,12 +54,15 @@ export default function VarnishSessionPage() {
             intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
         } else if (sessionInfo) {
             setCurrentTime(sessionInfo.accumulatedTime || 0);
+        } else {
+             if (intervalRef.current) clearInterval(intervalRef.current);
+             setCurrentTime(0);
         }
 
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
-    }, [sessionInfo?.status, sessionInfo?.lastStartTime, sessionInfo?.accumulatedTime, calculateElapsedTime]);
+    }, [sessionInfo, calculateElapsedTime]);
 
 
     const loadInitialOts = useCallback(async () => {
@@ -89,7 +92,8 @@ export default function VarnishSessionPage() {
                 return;
             }
 
-            const taskFromDb = snapshot.docs[0].data() as CurrentTaskInfo;
+            const doc = snapshot.docs[0];
+            const taskFromDb = { ...doc.data(), uniqueId: doc.id } as CurrentTaskInfo;
             setSessionInfo(taskFromDb);
             
             const batchOtIds = taskFromDb.varnishBatchOtIds || [];
@@ -231,12 +235,19 @@ export default function VarnishSessionPage() {
     };
     
     const handleFinishSession = async (finalTime: number, notes: string) => {
-        if (!sessionInfo || !currentUser || batchOts.length === 0) return;
+        if (!sessionInfo || !currentUser || !sessionInfo.varnishBatchOtIds || sessionInfo.varnishBatchOtIds.length === 0) return;
+
+        // Use the most up-to-date OT data from `allOts` state.
+        const currentBatchOtData = allOts.filter(ot => sessionInfo.varnishBatchOtIds!.includes(ot.id));
+        if (currentBatchOtData.length === 0) {
+            toast({ title: "Error", description: "No se encontraron las OTs del lote para finalizar.", variant: "destructive" });
+            return;
+        }
 
         const totalRealSeconds = finalTime;
         const varnishTaskLabel = availableTasks.find(t => t.id === VARNISH_TASK_ID)?.label || 'Barnizado';
 
-        const otsWithSuggestedTime = batchOts.map(ot => {
+        const otsWithSuggestedTime = currentBatchOtData.map(ot => {
             const powerKey = ot.power as keyof typeof suggestedTimesData;
             const timeInHours = suggestedTimesData[powerKey]?.[VARNISH_TASK_ID] ?? 0;
             return { ...ot, suggestedTimeInSeconds: timeInHours * 3600 };
@@ -248,8 +259,8 @@ export default function VarnishSessionPage() {
         const batch = writeBatch(db);
 
         otsWithSuggestedTime.forEach(ot => {
-            const weight = totalSuggestedSeconds > 0 ? ot.suggestedTimeInSeconds / totalSuggestedSeconds : 1 / batchOts.length;
-            const actualTime = totalSuggestedSeconds > 0 ? totalRealSeconds * weight : totalRealSeconds / batchOts.length;
+            const weight = totalSuggestedSeconds > 0 ? ot.suggestedTimeInSeconds / totalSuggestedSeconds : 1 / currentBatchOtData.length;
+            const actualTime = totalSuggestedSeconds > 0 ? totalRealSeconds * weight : totalRealSeconds / currentBatchOtData.length;
             
             const details: OTDetails = { ...ot, task: VARNISH_TASK_ID };
             const newCompletedTaskId = `${ot.id}-${VARNISH_TASK_ID}-${currentUser.id}-${now}-${Math.random()}`;
@@ -281,7 +292,7 @@ export default function VarnishSessionPage() {
         try {
             await batch.commit();
             setSessionInfo(null);
-            toast({ title: "Sesión de Barnizado Finalizada", description: `${batchOts.length} tareas han sido registradas.` });
+            toast({ title: "Sesión de Barnizado Finalizada", description: `${currentBatchOtData.length} tareas han sido registradas.` });
         } catch (error) {
             console.error("Error finalizing varnish session:", error);
             toast({ title: "Error", description: "No se pudo finalizar la sesión.", variant: "destructive" });
