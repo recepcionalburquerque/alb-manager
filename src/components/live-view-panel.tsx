@@ -84,7 +84,7 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                         <div className="text-right">
                            <LiveTaskTimer task={{ status: task.status, accumulatedTime: task.accumulatedTime, lastStartTime: task.lastStartTime }}/>
                            {!task.isVarnishSession && (
-                             <div className="text-xs text-muted-foreground font-mono">
+                             <div className="text-xs text-muted-foreground font-mono min-h-[16px]">
                                  Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
                              </div>
                            )}
