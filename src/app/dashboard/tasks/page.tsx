@@ -69,10 +69,8 @@ export default function TasksPage() {
     const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
       const firestoreOts = snapshot.docs.map(doc => doc.data() as OT);
       setAllOts(firestoreOts);
-      if (isLoading) setIsLoading(false);
     }, (error) => {
       console.error("Failed to listen to OT updates:", error);
-      setIsLoading(false);
     });
     
     const clientsUnsubscribe = onSnapshot(collection(db, 'clients'), (snapshot) => {
@@ -86,6 +84,10 @@ export default function TasksPage() {
     const tasksQuery = query(collection(db, 'tasks'), where("userId", "==", currentUser.id), where("status", "==", "Finalizada"));
     const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
         setCompletedTasks(snapshot.docs.map(doc => doc.data() as CompletedTask));
+        setIsLoading(false); // Set loading to false after tasks are fetched
+    }, (error) => {
+        console.error("Failed to fetch user tasks:", error);
+        setIsLoading(false);
     });
     
     getCurrentTaskForUser(currentUser.id).then(activeTask => {
@@ -99,7 +101,7 @@ export default function TasksPage() {
       tasksUnsubscribe();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser, toast]);
+  }, [currentUser]);
   
   const userCompletedTasks = useMemo(() => {
       if (!currentUser) return [];
@@ -123,12 +125,9 @@ export default function TasksPage() {
 
   useEffect(() => {
     if (foundOt?.power && formData.task) {
-      const taskDef = availableTasks.find(t => t.id === formData.task);
-      if (taskDef) {
-        const idealTimeId = `${foundOt.power}-${taskDef.label}`;
-        const time = idealTimesMap.get(idealTimeId)?.time ?? null;
-        setFormData(prev => ({ ...prev, suggestedTime: time }));
-      }
+      const idealTimeId = `${foundOt.power}-${formData.task}`;
+      const time = idealTimesMap.get(idealTimeId)?.time ?? null;
+      setFormData(prev => ({ ...prev, suggestedTime: time }));
     } else {
        setFormData(prev => ({ ...prev, suggestedTime: null }));
     }
@@ -607,7 +606,7 @@ export default function TasksPage() {
                             ) : userCompletedTasks.length > 0 ? (
                                 userCompletedTasks.slice(0, 5).map((task, index) => {
                                     const performance = getPerformance(task.suggestedTime, task.actualTime);
-                                    const idealTimeId = `${task.details.power}-${task.taskName}`;
+                                    const idealTimeId = `${task.details.power}-${task.details.task}`;
                                     const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
                                     const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
                                     return (
@@ -617,20 +616,24 @@ export default function TasksPage() {
                                                 <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                             </TableCell>
                                             <TableCell>{availableTasks.find(t => t.id === task.details.task)?.label}</TableCell>
-                                            <TableCell className="flex items-center gap-1">
-                                                {formatHoursAndMinutes(task.suggestedTime)}
-                                                {isOutdated && (
-                                                    <TooltipProvider>
-                                                        <Tooltip>
-                                                            <TooltipTrigger>
-                                                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>
-                                                                <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    </TooltipProvider>
-                                                )}
+                                            <TableCell>
+                                                <div className="flex items-center gap-1">
+                                                    {formatHoursAndMinutes(task.suggestedTime)}
+                                                    {isOutdated && (
+                                                        <TooltipProvider>
+                                                            <Tooltip>
+                                                                <TooltipTrigger asChild>
+                                                                    <button>
+                                                                        <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                    </button>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>
+                                                                    <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        </TooltipProvider>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                             <TableCell>{formatChronometerTime(task.actualTime)}</TableCell>
                                             <TableCell>
