@@ -265,8 +265,10 @@ export default function VarnishSessionPage() {
             const details: OTDetails = { ...ot, task: VARNISH_TASK_ID };
             const newCompletedTaskId = `${ot.id}-${VARNISH_TASK_ID}-${currentUser.id}-${now}-${Math.random()}`;
 
+            const { varnishBatchOtIds, ...sessionDataForTask } = sessionInfo;
+
             const newCompletedTask: CompletedTask = {
-                ...sessionInfo,
+                ...sessionDataForTask,
                 uniqueId: newCompletedTaskId,
                 details,
                 suggestedTime: ot.suggestedTimeInSeconds / 3600,
@@ -278,7 +280,6 @@ export default function VarnishSessionPage() {
                 taskName: varnishTaskLabel,
                 notes,
                 completionTimestamp: now,
-                varnishBatchOtIds: undefined, // Clear batch data
             };
             
             const taskRef = doc(db, 'tasks', newCompletedTaskId);
@@ -433,3 +434,5 @@ export default function VarnishSessionPage() {
         </div>
     );
 }
+
+    
