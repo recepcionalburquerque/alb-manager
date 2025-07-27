@@ -48,7 +48,18 @@ export const mecanizadoSubTasks = [
 ];
 
 // Deprecated - will be removed once all logic is migrated to use idealTimes from Firestore
-export const suggestedTimes: Record<string, Record<string, number>> = {};
+export let suggestedTimes: Record<string, Record<string, number>> = {
+    "10 HP": { "Bobinado": 5, "Mecanizado y tornería": 2.5, "Armado / ensayos": 3 },
+    "15 HP": { "Bobinado": 6, "Mecanizado y tornería": 3, "Armado / ensayos": 3.5 },
+    "20 HP": { "Bobinado": 8, "Mecanizado y tornería": 4, "Armado / ensayos": 4 },
+    "50 HP": { "Bobinado": 16, "Mecanizado y tornería": 8, "Armado / ensayos": 6 },
+    "75 HP": { "Bobinado": 20, "Mecanizado y tornería": 10, "Armado / ensayos": 8 },
+    "100 HP": { "Bobinado": 24, "Mecanizado y tornería": 12, "Armado / ensayos": 10 },
+};
+
+export function clearSuggestedTimes() {
+    suggestedTimes = {};
+}
 
 export const historicalDataExample = `1. Motor, Bobinado, 50HP, 1500RPM, 16h 0min.
 2. Motor, Bobinado, 60HP, 1500RPM, 18h 0min.

@@ -1,3 +1,4 @@
+
 // src/components/ideal-time-importer.tsx
 'use client';
 
@@ -9,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { UploadCloud, FileText, CheckCircle, DatabaseZap } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, suggestedTimes as hardcodedSuggestedTimes } from '@/lib/constants';
+import { suggestedTimes as hardcodedSuggestedTimes, clearSuggestedTimes } from '@/lib/constants';
 import { upsertIdealTime, IdealTime } from '@/lib/firestore';
 import { Separator } from './ui/separator';
 
@@ -82,7 +83,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
     maxFiles: 1
   });
   
-  const processAndSaveData = async (dataToSave: ExcelRow[]) => {
+  const processAndSaveData = async (dataToSave: ExcelRow[], isInitialLoad = false) => {
       try {
         const promises = dataToSave.map(item => {
             const power = item['Potencia'];
@@ -111,6 +112,11 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
               ),
             description: `${dataToSave.length} registros de tiempo ideal han sido guardados en la base de datos.`,
         });
+        
+        if (isInitialLoad) {
+            clearSuggestedTimes();
+        }
+
         onImport(); // This closes the dialog
       } catch (e) {
          console.error("Error saving ideal times:", e);
@@ -137,7 +143,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
     });
     
     if (dataFromConstants.length > 0) {
-        processAndSaveData(dataFromConstants);
+        processAndSaveData(dataFromConstants, true);
     } else {
         toast({ title: "Sin Datos", description: "No se encontraron tiempos para cargar desde las constantes.", variant: "destructive"});
     }
