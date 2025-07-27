@@ -22,10 +22,10 @@ import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
 import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc } from '@/lib/firestore';
-import { getDocs, query, where, or } from 'firebase/firestore';
+import { getDocs, query, where, or, onSnapshot } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { onSnapshot } from 'firebase/firestore';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
