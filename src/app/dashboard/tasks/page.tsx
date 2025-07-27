@@ -9,11 +9,11 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Wind, Loader2, AlertTriangle } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Wind, Loader2, AlertTriangle, Info } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
-import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
+import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import type { OT, Priority } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -21,11 +21,12 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime } from '@/lib/firestore';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { onSnapshot, collection } from 'firebase/firestore';
+import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
 export interface OTDetails extends OT {
@@ -46,6 +47,7 @@ export default function TasksPage() {
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [allOts, setAllOts] = useState<OT[]>([]);
   const [allClients, setAllClients] = useState<ClientWithId[]>([]);
+  const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
   const [selectedClient, setSelectedClient] = useState<ClientWithId | null>(null);
   const [hasActiveTask, setHasActiveTask] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -64,38 +66,37 @@ export default function TasksPage() {
 
     setIsLoading(true);
 
-    // Set up real-time listener for OTs
     const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
       const firestoreOts = snapshot.docs.map(doc => doc.data() as OT);
       setAllOts(firestoreOts);
-      if (isLoading) setIsLoading(false); // Only set loading to false on first fetch
+      if (isLoading) setIsLoading(false);
     }, (error) => {
       console.error("Failed to listen to OT updates:", error);
-      toast({ title: "Error de Conexión", description: "No se pudieron cargar las OTs en tiempo real.", variant: "destructive" });
       setIsLoading(false);
     });
     
-    // Fetch other data and set up other listeners
-    const loadOtherData = async () => {
-        try {
-            const [firestoreClients, userTasks, activeTask] = await Promise.all([
-                getClients(),
-                getCompletedTasksForUser(currentUser.id),
-                getCurrentTaskForUser(currentUser.id)
-            ]);
-            setAllClients(firestoreClients);
-            setCompletedTasks(userTasks);
-            setHasActiveTask(!!activeTask);
-        } catch (error) {
-            console.error("Failed to load initial data:", error);
-        }
-    };
+    const clientsUnsubscribe = onSnapshot(collection(db, 'clients'), (snapshot) => {
+        setAllClients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClientWithId)));
+    });
 
-    loadOtherData();
+    const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
+        setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
+    });
 
-    // Cleanup listeners on component unmount
+    const tasksQuery = query(collection(db, 'tasks'), where("userId", "==", currentUser.id), where("status", "==", "Finalizada"));
+    const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
+        setCompletedTasks(snapshot.docs.map(doc => doc.data() as CompletedTask));
+    });
+    
+    getCurrentTaskForUser(currentUser.id).then(activeTask => {
+        setHasActiveTask(!!activeTask);
+    });
+
     return () => {
       otsUnsubscribe();
+      clientsUnsubscribe();
+      idealTimesUnsubscribe();
+      tasksUnsubscribe();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser, toast]);
@@ -105,10 +106,12 @@ export default function TasksPage() {
       return completedTasks.sort((a,b) => b.completionTimestamp - a.completionTimestamp);
   }, [completedTasks, currentUser]);
 
+  const idealTimesMap = useMemo(() => {
+    const map = new Map<string, IdealTime>();
+    idealTimes.forEach(it => map.set(it.id, it));
+    return map;
+  }, [idealTimes]);
 
-  const suggestedTimes = useMemo(() => {
-    return suggestedTimesData;
-  }, []);
 
   const tasksForSelectedOt = useMemo(() => {
     if (!foundOt || !foundOt.tasks || foundOt.tasks.length === 0) {
@@ -120,17 +123,16 @@ export default function TasksPage() {
 
   useEffect(() => {
     if (foundOt?.power && formData.task) {
-      const powerKey = foundOt.power as keyof typeof suggestedTimesData;
       const taskDef = availableTasks.find(t => t.id === formData.task);
       if (taskDef) {
-        const taskKey = taskDef.label as keyof typeof suggestedTimesData[typeof powerKey];
-        const time = suggestedTimes[powerKey]?.[taskKey] ?? null;
+        const idealTimeId = `${foundOt.power}-${taskDef.label}`;
+        const time = idealTimesMap.get(idealTimeId)?.time ?? null;
         setFormData(prev => ({ ...prev, suggestedTime: time }));
       }
     } else {
        setFormData(prev => ({ ...prev, suggestedTime: null }));
     }
-  }, [foundOt, formData.task, suggestedTimes]);
+  }, [foundOt, formData.task, idealTimesMap]);
 
   useEffect(() => {
       const query = otSearchQuery.trim().toLowerCase();
@@ -179,12 +181,10 @@ export default function TasksPage() {
           return;
       }
       
-      // Log the start of the workday if it's the first task of the day
       const now = new Date();
-      const today = now.toISOString().split('T')[0];
       await logDailyActivity({
           userId: currentUser.id,
-          date: today,
+          date: now.toISOString().split('T')[0],
           timestamp: now.getTime(),
           type: 'start_workday',
       });
@@ -195,12 +195,24 @@ export default function TasksPage() {
         clientSpecifications: selectedClient?.specifications || []
       };
       const timestamp = now.getTime();
-      const uniqueId = `${details.id}-${details.task}-${currentUser.id}-${timestamp}`;
+      
+      const q = query(
+        collection(db, 'tasks'),
+        where('otId', '==', foundOt.id),
+        where('details.task', '==', formData.task),
+        where('status', '==', 'Pendiente')
+      );
+      const pendingTasksSnap = await getDocs(q);
+      
+      if (pendingTasksSnap.empty) {
+        toast({ title: "Error", description: "No se encontró la tarea pendiente para esta OT. Por favor, contacte al administrador.", variant: "destructive" });
+        return;
+      }
 
-      const newTaskInfo: CurrentTaskInfo = {
-          otId: details.id,
-          details: details,
-          suggestedTime: formData.suggestedTime || null,
+      const taskToStartDoc = pendingTasksSnap.docs[0];
+      const uniqueId = taskToStartDoc.id;
+
+      const newTaskInfo: Partial<CurrentTaskInfo> = {
           userId: currentUser.id,
           status: 'En Proceso',
           startTime: timestamp,
@@ -208,7 +220,7 @@ export default function TasksPage() {
           accumulatedTime: 0,
           activeTabId: tabId,
           lastHeartbeat: timestamp,
-          uniqueId,
+          uniqueId: uniqueId,
       };
 
       try {
@@ -234,8 +246,6 @@ export default function TasksPage() {
       return;
     }
     
-    // This function will need a more complex migration later if we need to store varnish sessions in firestore
-    // For now, it will be disabled.
     toast({ title: "Función no disponible", description: "El lote de barnizado se activará en una futura versión.", variant: 'default' });
 
   };
@@ -304,7 +314,6 @@ export default function TasksPage() {
 
   const handleOtSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
-    // Allow numbers and hyphens
     const filteredValue = value.replace(/[^0-9-]/g, '');
     setOtSearchQuery(filteredValue);
   };
@@ -598,6 +607,9 @@ export default function TasksPage() {
                             ) : userCompletedTasks.length > 0 ? (
                                 userCompletedTasks.slice(0, 5).map((task, index) => {
                                     const performance = getPerformance(task.suggestedTime, task.actualTime);
+                                    const idealTimeId = `${task.details.power}-${task.taskName}`;
+                                    const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
+                                    const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
                                     return (
                                         <TableRow key={index}>
                                             <TableCell>
@@ -605,7 +617,21 @@ export default function TasksPage() {
                                                 <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                             </TableCell>
                                             <TableCell>{availableTasks.find(t => t.id === task.details.task)?.label}</TableCell>
-                                            <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
+                                            <TableCell className="flex items-center gap-1">
+                                                {formatHoursAndMinutes(task.suggestedTime)}
+                                                {isOutdated && (
+                                                    <TooltipProvider>
+                                                        <Tooltip>
+                                                            <TooltipTrigger>
+                                                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </TooltipProvider>
+                                                )}
+                                            </TableCell>
                                             <TableCell>{formatChronometerTime(task.actualTime)}</TableCell>
                                             <TableCell>
                                                 <Badge variant="default" className={cn(performance.color, "text-white")}>{performance.label}</Badge>

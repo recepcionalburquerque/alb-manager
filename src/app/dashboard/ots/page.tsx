@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt as updateOtInDb, deleteOtWithTasks } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt as updateOtInDb, deleteOtWithTasks, getIdealTimes, IdealTime } from '@/lib/firestore';
 import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -49,6 +49,7 @@ const OTS_PER_PAGE = 10;
 
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
+  const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,6 +70,9 @@ export default function OTsPage() {
 
   useEffect(() => {
     setIsLoading(true);
+    
+    getIdealTimes().then(setIdealTimes);
+
     const unsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
       const firestoreOts = snapshot.docs.map(doc => doc.data() as OT);
       setOts(firestoreOts);
@@ -101,7 +105,7 @@ export default function OTsPage() {
       const newOt: OT = { ...newOtData, id: newId, status: 'Ingresado', prioridad: newOtData.prioridad || 'Normal' };
       
       try {
-        await addOtToDb(newOt);
+        await addOtToDb(newOt, idealTimes);
         // No need to setOts locally, onSnapshot will handle it.
         setCreateDialogOpen(false);
         toast({ 
@@ -138,7 +142,7 @@ export default function OTsPage() {
         // Since Firestore doesn't allow changing document IDs, we delete the old one and create a new one.
         // This is a simple approach for this app. A more complex app might handle ID changes differently.
         if (originalId !== updatedOt.id) {
-            await addOtToDb(updatedOt);
+            await addOtToDb(updatedOt, idealTimes);
             await deleteOtWithTasks(originalId);
         } else {
             await updateOtInDb(originalId, updatedOt);
@@ -178,7 +182,7 @@ export default function OTsPage() {
 
         try {
             for (const ot of newOts) {
-                await addOtToDb(ot);
+                await addOtToDb(ot, idealTimes);
             }
             // onSnapshot will update the UI.
             setImportDialogOpen(false);

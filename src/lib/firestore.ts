@@ -16,10 +16,18 @@ import {
   deleteField,
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
-import type { OT } from '@/app/dashboard/ots/page';
+import type { OT, Priority } from '@/app/dashboard/ots/page';
 import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/current/page';
 import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
 import type { Client, ClientWithId } from '@/components/client-form';
+import { availableTasks } from './constants';
+
+export interface IdealTime {
+    id: string; // Composite key: e.g., "10 HP-Bobinado"
+    power: string;
+    task: string;
+    time: number | null;
+}
 
 export interface DailyActivity {
     userId: string;
@@ -60,6 +68,33 @@ const AuthorizationsCollection = collection(db, 'authorizations');
 const AuthorizationHistoryCollection = collection(db, 'authorization_history');
 const DailyActivityCollection = collection(db, 'daily_activity');
 const ClientsCollection = collection(db, 'clients');
+const IdealTimesCollection = collection(db, 'idealTimes');
+
+// --- Ideal Times Management ---
+export async function getIdealTimes(): Promise<IdealTime[]> {
+    try {
+        await waitForAuth();
+        const snapshot = await getDocs(IdealTimesCollection);
+        if (snapshot.empty) {
+            return [];
+        }
+        return snapshot.docs.map(doc => doc.data() as IdealTime);
+    } catch (error) {
+        console.error("Error getting ideal times: ", error);
+        throw new Error("Could not fetch ideal times from Firestore.");
+    }
+}
+
+export async function upsertIdealTime(idealTime: IdealTime): Promise<void> {
+    try {
+        await waitForAuth();
+        const idealTimeRef = doc(db, 'idealTimes', idealTime.id);
+        await setDoc(idealTimeRef, idealTime, { merge: true });
+    } catch (error) {
+        console.error("Error upserting ideal time: ", error);
+        throw new Error("Could not save ideal time to Firestore.");
+    }
+}
 
 
 // --- Client Management ---
@@ -94,7 +129,7 @@ export async function getOts(): Promise<OT[]> {
   }
 }
 
-export async function addOt(ot: OT): Promise<void> {
+export async function addOt(ot: OT, idealTimes: IdealTime[]): Promise<void> {
   try {
     await waitForAuth();
     const otRef = doc(db, 'ots', ot.id);
@@ -102,7 +137,35 @@ export async function addOt(ot: OT): Promise<void> {
     if (docSnap.exists()) {
       throw new Error(`OT with ID ${ot.id} already exists.`);
     }
-    await setDoc(otRef, ot);
+
+    const batch = writeBatch(db);
+    batch.set(otRef, ot);
+    
+    // Create pending task documents with snapshot of suggestedTime
+    if (ot.tasks) {
+        const idealTimesMap = new Map(idealTimes.map(it => [it.id, it.time]));
+        for (const taskId of ot.tasks) {
+            const taskLabel = availableTasks.find(t => t.id === taskId)?.label;
+            if (!taskLabel) continue;
+
+            const idealTimeId = `${ot.power}-${taskLabel}`;
+            const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
+            
+            const newPendingTaskRef = doc(collection(db, 'tasks'));
+            batch.set(newPendingTaskRef, {
+                uniqueId: newPendingTaskRef.id,
+                otId: ot.id,
+                details: { ...ot, task: taskId },
+                taskName: taskLabel,
+                suggestedTime,
+                status: 'Pendiente',
+                userId: null, // Unassigned initially
+            });
+        }
+    }
+    
+    await batch.commit();
+
   } catch (error) {
     console.error("Error adding OT: ", error);
     throw error;
@@ -163,10 +226,13 @@ export async function getLiveTasks(): Promise<Record<string, CurrentTaskInfo>> {
     const tasksMap: Record<string, CurrentTaskInfo> = {};
     snapshot.forEach(doc => {
         const task = doc.data() as CurrentTaskInfo;
-        tasksMap[task.userId] = task;
+        if (task.userId) { // Ensure task has a user before adding to map
+            tasksMap[task.userId] = task;
+        }
     });
     return tasksMap;
 }
+
 
 export async function getCompletedTasks(): Promise<CompletedTask[]> {
   await waitForAuth();
@@ -195,7 +261,7 @@ export async function getCurrentTaskForUser(userId: string): Promise<CurrentTask
 export async function startTask(taskInfo: CurrentTaskInfo): Promise<void> {
     await waitForAuth();
     const taskRef = doc(TasksCollection, taskInfo.uniqueId);
-    await setDoc(taskRef, taskInfo);
+    await updateDoc(taskRef, taskInfo);
 }
 
 export async function updateTask(taskId: string, updates: Record<string, any>): Promise<void> {

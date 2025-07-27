@@ -7,10 +7,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search, Loader2 } from 'lucide-react';
+import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search, Loader2, Info } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, hpOptions, suggestedTimes, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
+import { availableTasks, hpOptions, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT, Priority } from '../ots/page';
@@ -21,9 +21,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AiAgentChat } from '@/components/ai-agent-chat';
-import { onSnapshot, collection, query, where } from 'firebase/firestore';
+import { onSnapshot, collection, query, where, doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../tasks/current/page';
+import type { IdealTime } from '@/lib/firestore';
+import { upsertIdealTime } from '@/lib/firestore';
 
 const users = userDatabase.users;
 const IDEAL_TIMES_PER_PAGE = 15;
@@ -70,6 +72,7 @@ export default function AdminDashboardPage() {
     const [ots, setOts] = useState<OT[]>([]);
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
     const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
+    const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [importDialogOpen, setImportDialogOpen] = useState(false);
     
@@ -82,7 +85,50 @@ export default function AdminDashboardPage() {
     const [idealTimeTaskSearch, setIdealTimeTaskSearch] = useState('');
     const [idealTimeHpFilter, setIdealTimeHpFilter] = useState('all');
     const [idealTimeCurrentPage, setIdealTimeCurrentPage] = useState(1);
-    
+    const [editedTimes, setEditedTimes] = useState<Record<string, string>>({});
+
+    const handleIdealTimeChange = (id: string, value: string) => {
+        setEditedTimes(prev => ({ ...prev, [id]: value }));
+    };
+
+    const handleSaveIdealTime = async (id: string) => {
+        const newTimeStr = editedTimes[id];
+        if (typeof newTimeStr === 'undefined') return;
+
+        const newTime = parseFloat(newTimeStr.replace(',', '.'));
+        if (isNaN(newTime)) {
+            // handle error - maybe a toast
+            return;
+        }
+
+        const [power, task] = id.split('-');
+        const idealTimeDoc: IdealTime = { id, power, task, time: newTime };
+        
+        try {
+            await upsertIdealTime(idealTimeDoc);
+            setEditedTimes(prev => {
+                const newEdited = { ...prev };
+                delete newEdited[id];
+                return newEdited;
+            });
+            // Firestore listener will update the main idealTimes state
+        } catch (error) {
+            console.error("Error saving ideal time:", error);
+        }
+    };
+
+    const handleSaveAllIdealTimes = async () => {
+        const promises = Object.entries(editedTimes).map(([id, timeStr]) => {
+            const newTime = parseFloat(timeStr.replace(',', '.'));
+            if (isNaN(newTime)) return Promise.resolve();
+            const [power, task] = id.split('-');
+            const idealTimeDoc: IdealTime = { id, power, task, time: newTime };
+            return upsertIdealTime(idealTimeDoc);
+        });
+        await Promise.all(promises);
+        setEditedTimes({});
+    };
+
     useEffect(() => {
         setIsLoading(true);
 
@@ -108,10 +154,16 @@ export default function AdminDashboardPage() {
             setLiveTasks(updatedTasks);
         }, (error) => console.error("Error fetching live tasks:", error));
 
+        const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
+            const updatedIdealTimes = snapshot.docs.map(doc => doc.data() as IdealTime);
+            setIdealTimes(updatedIdealTimes);
+        });
+
         return () => {
             otsUnsubscribe();
             completedUnsubscribe();
             liveUnsubscribe();
+            idealTimesUnsubscribe();
         };
     }, []);
 
@@ -121,15 +173,7 @@ export default function AdminDashboardPage() {
             const tasksForThisOt = allCompletedTasks.filter(t => t.otId === ot.id);
             const isLive = liveTasks.some(t => t.otId === ot.id);
 
-            const totalExpectedTime = (ot.tasks || [])
-                .map(taskId => {
-                    const taskDef = availableTasks.find(t => t.id === taskId);
-                    if (!taskDef) return 0;
-                    const powerKey = ot.power as keyof typeof suggestedTimes;
-                    const taskKey = taskDef.label as keyof typeof suggestedTimes[typeof powerKey];
-                    return suggestedTimes[powerKey]?.[taskKey] ?? 0;
-                })
-                .reduce((acc, curr) => acc + curr, 0);
+            const totalExpectedTime = tasksForThisOt.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
 
             const totalRealTime = tasksForThisOt.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
             
@@ -142,7 +186,6 @@ export default function AdminDashboardPage() {
 
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
 
-            // --- New logic for collective performance calculation ---
             const performanceByTaskType: Record<string, string> = {};
             const tasksGroupedByType = tasksForThisOt.reduce((acc, task) => {
                 const type = task.details.task;
@@ -154,7 +197,6 @@ export default function AdminDashboardPage() {
             for (const taskType in tasksGroupedByType) {
                 const group = tasksGroupedByType[taskType];
                 const totalActualTime = group.reduce((sum, t) => sum + t.actualTime, 0) / 3600;
-                // Use the suggested time from the first task of the group, assuming it's the same for all.
                 const suggestedTime = group[0]?.suggestedTime; 
                 performanceByTaskType[taskType] = getPerformanceFromTimes(suggestedTime, totalActualTime);
             }
@@ -212,11 +254,18 @@ export default function AdminDashboardPage() {
             });
     }, [workOrders, searchQuery, statusFilter, priorityFilter]);
 
+    const idealTimesMap = useMemo(() => {
+        const map = new Map<string, IdealTime>();
+        idealTimes.forEach(it => map.set(it.id, it));
+        return map;
+    }, [idealTimes]);
+
     const filteredIdealTimes = useMemo(() => {
         const idealTimesData = hpOptions.flatMap(hp => 
             availableTasks.map(task => {
-                const time = suggestedTimes[hp as keyof typeof suggestedTimes]?.[task.label as keyof typeof suggestedTimes[keyof typeof suggestedTimes]] ?? null;
-                return { hp, task: task.label, time };
+                const id = `${hp}-${task.label}`;
+                const time = idealTimesMap.get(id)?.time ?? null;
+                return { id, hp, task: task.label, time };
             })
         );
         
@@ -241,7 +290,7 @@ export default function AdminDashboardPage() {
             return searchMatch && hpMatch;
         });
 
-    }, [allCompletedTasks, idealTimeTaskSearch, idealTimeHpFilter]);
+    }, [allCompletedTasks, idealTimeTaskSearch, idealTimeHpFilter, idealTimesMap]);
     
     const paginatedIdealTimes = useMemo(() => {
         const startIndex = (idealTimeCurrentPage - 1) * IDEAL_TIMES_PER_PAGE;
@@ -249,6 +298,8 @@ export default function AdminDashboardPage() {
     }, [filteredIdealTimes, idealTimeCurrentPage]);
     
     const totalIdealTimePages = Math.ceil(filteredIdealTimes.length / IDEAL_TIMES_PER_PAGE);
+
+    const isAnyTimeEdited = Object.keys(editedTimes).length > 0;
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -364,6 +415,10 @@ export default function AdminDashboardPage() {
                                                     : task.completionStatus === 'Recibida'
                                                     ? `Recibida de: ${users.find(u => u.id === task.transferInfo?.fromUserId)?.name || 'N/A'}`
                                                     : null;
+                                                
+                                                const idealTimeId = `${task.details.power}-${task.taskName}`;
+                                                const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
+                                                const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
 
                                                 return (
                                                     <TableRow key={`${task.uniqueId}-${index}`}>
@@ -417,7 +472,21 @@ export default function AdminDashboardPage() {
                                                         </TableCell>
                                                         <TableCell>{userName}</TableCell>
                                                         <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
-                                                        <TableCell>{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
+                                                        <TableCell className="flex items-center gap-1">
+                                                            {formatHoursAndMinutes(task.suggestedTime)}
+                                                            {isOutdated && (
+                                                                <TooltipProvider>
+                                                                    <Tooltip>
+                                                                        <TooltipTrigger>
+                                                                            <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                        </TooltipTrigger>
+                                                                        <TooltipContent>
+                                                                            <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                </TooltipProvider>
+                                                            )}
+                                                        </TableCell>
                                                         <TableCell><Badge variant="default" className={getPerformanceColor(performance)}>{performance}</Badge></TableCell>
                                                     </TableRow>
                                                 )
@@ -464,6 +533,7 @@ export default function AdminDashboardPage() {
                             </DialogContent>
                         </Dialog>
                          <Button>Agregar Nuevo</Button>
+                         {isAnyTimeEdited && <Button onClick={handleSaveAllIdealTimes}>Guardar Todo</Button>}
                     </div>
                 </CardHeader>
                 <CardContent>
@@ -500,19 +570,26 @@ export default function AdminDashboardPage() {
                                 <TableRow>
                                     <TableHead>Potencia (HP)</TableHead>
                                     <TableHead>Tarea</TableHead>
-                                    <TableHead>Tiempo Sugerido</TableHead>
+                                    <TableHead>Tiempo Sugerido (hs)</TableHead>
                                     <TableHead>Promedio Real</TableHead>
                                     <TableHead className="text-right">Acción</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                               {paginatedIdealTimes.length > 0 ? paginatedIdealTimes.map((item, index) => {
+                               {paginatedIdealTimes.length > 0 ? paginatedIdealTimes.map((item) => {
                                    const avgPerformance = getPerformanceFromTimes(item.time, item.averageTime);
+                                   const isEdited = typeof editedTimes[item.id] !== 'undefined';
                                    return (
-                                    <TableRow key={`${item.hp}-${item.task}-${index}`}>
+                                    <TableRow key={item.id}>
                                        <TableCell>{item.hp}</TableCell>
                                        <TableCell>{item.task}</TableCell>
-                                       <TableCell><Input className="max-w-[120px]" defaultValue={formatHoursAndMinutes(item.time)} /></TableCell>
+                                       <TableCell>
+                                            <Input 
+                                                className={cn("max-w-[120px]", isEdited && "border-primary ring-1 ring-primary")} 
+                                                value={isEdited ? editedTimes[item.id] : (item.time !== null ? String(item.time).replace('.', ',') : '')}
+                                                onChange={(e) => handleIdealTimeChange(item.id, e.target.value)}
+                                            />
+                                        </TableCell>
                                        <TableCell>
                                             {item.averageTime !== null ? (
                                                  <div className="flex items-center gap-2">
@@ -524,7 +601,14 @@ export default function AdminDashboardPage() {
                                             )}
                                        </TableCell>
                                        <TableCell className="text-right">
-                                           <Button variant="ghost" size="sm"><Edit className="h-4 w-4 mr-2" />Guardar</Button>
+                                           <Button 
+                                            variant={isEdited ? "default" : "ghost"} 
+                                            size="sm"
+                                            onClick={() => handleSaveIdealTime(item.id)}
+                                            disabled={!isEdited}
+                                            >
+                                            <Edit className="h-4 w-4 mr-2" />Guardar
+                                           </Button>
                                        </TableCell>
                                    </TableRow>
                                );

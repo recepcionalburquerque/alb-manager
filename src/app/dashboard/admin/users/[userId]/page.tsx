@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, workSchedule } from '@/lib/constants';
@@ -20,10 +20,11 @@ import type { CompletedTask } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import type { DailyActivity } from '@/lib/firestore';
+import type { DailyActivity, IdealTime } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -59,6 +60,7 @@ export default function UserProfilePage() {
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
     const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]);
     const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
+    const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
 
     const [avatar, setAvatar] = useState<string | null>(null);
     const [newPassword, setNewPassword] = useState('');
@@ -88,17 +90,27 @@ export default function UserProfilePage() {
         const activityUnsubscribe = onSnapshot(activityQuery, (snapshot) => {
             const activities = snapshot.docs.map((doc) => doc.data() as DailyActivity);
             setAllDailyActivity(activities);
-            setIsLoading(false); 
         }, (error) => {
             console.error('Failed to listen to daily activities:', error);
-            setIsLoading(false);
+        });
+
+        const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
+            setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
+            setIsLoading(false); 
         });
 
         return () => {
             tasksUnsubscribe();
             activityUnsubscribe();
+            idealTimesUnsubscribe();
         };
     }, [userId]);
+
+    const idealTimesMap = useMemo(() => {
+        const map = new Map<string, IdealTime>();
+        idealTimes.forEach(it => map.set(it.id, it));
+        return map;
+    }, [idealTimes]);
     
     const filteredTasks = useMemo(() => {
         if (timeFilter === 'all') return allUserTasks;
@@ -505,13 +517,33 @@ export default function UserProfilePage() {
                                         ) : filteredTasks.length > 0 ? (
                                             filteredTasks.map((task: CompletedTask, index) => {
                                                 const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
+                                                const idealTimeId = `${task.details.power}-${task.taskName}`;
+                                                const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
+                                                const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
+
                                                 return(
                                                 <TableRow key={`${task.otId}-${index}`}>
                                                     <TableCell>{task.date}</TableCell>
                                                     <TableCell className="font-mono">{task.otId}</TableCell>
                                                     <TableCell>{task.taskName}</TableCell>
                                                     <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
-                                                    <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
+                                                    <TableCell className="hidden md:table-cell">
+                                                        <div className="flex items-center gap-1">
+                                                            {formatHoursAndMinutes(task.suggestedTime)}
+                                                            {isOutdated && (
+                                                                <TooltipProvider>
+                                                                    <Tooltip>
+                                                                        <TooltipTrigger>
+                                                                            <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                        </TooltipTrigger>
+                                                                        <TooltipContent>
+                                                                            <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                </TooltipProvider>
+                                                            )}
+                                                        </div>
+                                                    </TableCell>
                                                     <TableCell><Badge variant="default" className={getPerformanceColor(performanceLabel)}>{performanceLabel}</Badge></TableCell>
                                                 </TableRow>
                                             )})

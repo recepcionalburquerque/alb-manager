@@ -47,30 +47,8 @@ export const mecanizadoSubTasks = [
     { id: 'encamisar_alojamiento_sello_tapa', label: 'Encamisar alojamiento sello en tapa' },
 ];
 
-
-export const suggestedTimes: Record<string, Record<string, number>> = {
-  '0.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '0.75 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '1 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 3.5, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '1.5 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 4.0, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '2 HP': { 'Desarmado y presupuesto': 0.5, 'Cortado y Aislado': 1.5, 'Bobinado': 4.0, 'Armado / ensayos': 1.5, 'Raspado y Armado Bornera': 0.58, 'Pintura': 0.5, 'Barnizado': 0.25 },
-  '3 HP': { 'Desarmado y presupuesto': 0.67, 'Cortado y Aislado': 2.0, 'Bobinado': 4.5, 'Armado / ensayos': 2.0, 'Raspado y Armado Bornera': 0.67, 'Pintura': 0.58, 'Barnizado': 0.33 },
-  '4 HP': { 'Desarmado y presupuesto': 0.67, 'Cortado y Aislado': 2.0, 'Bobinado': 4.5, 'Armado / ensayos': 2.0, 'Raspado y Armado Bornera': 0.67, 'Pintura': 0.58, 'Barnizado': 0.33 },
-  '5.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.0, 'Bobinado': 4.5, 'Armado / ensayos': 2.0, 'Raspado y Armado Bornera': 0.67, 'Pintura': 0.67, 'Barnizado': 0.33 },
-  '7.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.0, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
-  '10 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.5, 'Bobinado': 5.0, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
-  '13.5 HP': { 'Desarmado y presupuesto': 1.0, 'Cortado y Aislado': 2.5, 'Bobinado': 5.5, 'Armado / ensayos': 2.5, 'Raspado y Armado Bornera': 0.75, 'Pintura': 0.67, 'Barnizado': 0.5 },
-  '15 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.0, 'Bobinado': 6.5, 'Armado / ensayos': 3.0, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.5 },
-  '20 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.0, 'Bobinado': 6.5, 'Armado / ensayos': 3.0, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.5 },
-  '25 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.5, 'Bobinado': 9.0, 'Armado / ensayos': 3.5, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.67 },
-  '30 HP': { 'Desarmado y presupuesto': 1.5, 'Cortado y Aislado': 3.5, 'Bobinado': 9.0, 'Armado / ensayos': 3.5, 'Raspado y Armado Bornera': 1.0, 'Pintura': 1.0, 'Barnizado': 0.67 },
-  '40 HP': { 'Desarmado y presupuesto': 2.5, 'Cortado y Aislado': 4.5, 'Bobinado': 10.0, 'Armado / ensayos': 4.5, 'Raspado y Armado Bornera': 1.5, 'Pintura': 1.5, 'Barnizado': 0.67 },
-  '50 HP': { 'Desarmado y presupuesto': 2.5, 'Cortado y Aislado': 7.0, 'Bobinado': 12.0, 'Armado / ensayos': 4.5, 'Raspado y Armado Bornera': 1.5, 'Pintura': 1.5, 'Barnizado': 0.83 },
-  '60 HP': { 'Desarmado y presupuesto': 2.5, 'Cortado y Aislado': 7.0, 'Bobinado': 12.0, 'Armado / ensayos': 5.0, 'Raspado y Armado Bornera': 1.5, 'Pintura': 1.5, 'Barnizado': 0.83 },
-  '75 HP': { 'Desarmado y presupuesto': 3.5, 'Cortado y Aislado': 8.0, 'Bobinado': 15.0, 'Armado / ensayos': 6.0, 'Raspado y Armado Bornera': 2.5, 'Pintura': 2.0, 'Barnizado': 1.5 },
-  '100 HP': { 'Desarmado y presupuesto': 3.5, 'Cortado y Aislado': 10.0, 'Bobinado': 18.0, 'Armado / ensayos': 8.0, 'Raspado y Armado Bornera': 2.5, 'Pintura': 2.0, 'Barnizado': 1.5 },
-  '125 HP': { 'Desarmado y presupuesto': 3.5, 'Cortado y Aislado': 10.0, 'Bobinado': 18.0, 'Armado / ensayos': 8.0, 'Raspado y Armado Bornera': 2.5, 'Pintura': 2.0, 'Barnizado': 1.5 },
-};
+// Deprecated - will be removed once all logic is migrated to use idealTimes from Firestore
+export const suggestedTimes: Record<string, Record<string, number>> = {};
 
 export const historicalDataExample = `1. Motor, Bobinado, 50HP, 1500RPM, 16h 0min.
 2. Motor, Bobinado, 60HP, 1500RPM, 18h 0min.
