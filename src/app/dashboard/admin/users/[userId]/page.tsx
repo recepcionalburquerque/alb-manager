@@ -16,11 +16,11 @@ import { Input } from '@/components/ui/input';
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
-import type { CompletedTask, CurrentTaskInfo } from '../../../tasks/page';
+import type { CompletedTask } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, eachDayOfInterval, format, startOfDay, endOfDay, set } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { DailyActivity } from '@/lib/firestore';
+import type { DailyActivity } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -104,6 +104,7 @@ export default function UserProfilePage() {
         const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
             const completed = snapshot.docs.map(doc => doc.data() as CompletedTask);
             setUserTasks(completed);
+            // This ensures loading is only turned off once on initial load inside this listener.
             if (isLoading) setIsLoading(false);
         }, (error) => {
             console.error("Failed to listen to user tasks:", error);
@@ -130,7 +131,10 @@ export default function UserProfilePage() {
             activityUnsubscribe();
         };
 
-    }, [userId, timeFilterRange, toast, isLoading]);
+    // We only want to re-run this ENTIRE effect if the user or filter changes.
+    // isLoading is managed inside to prevent re-subscribing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userId, timeFilterRange, toast]);
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -623,3 +627,4 @@ export default function UserProfilePage() {
         </div>
     );
 }
+
