@@ -1,4 +1,4 @@
-
+// src/components/ideal-time-importer.tsx
 'use client';
 
 import { useState, useCallback } from 'react';
@@ -6,24 +6,27 @@ import { useDropzone } from 'react-dropzone';
 import * as XLSX from 'xlsx';
 import { Button } from './ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { UploadCloud, FileText, CheckCircle } from 'lucide-react';
+import { UploadCloud, FileText, CheckCircle, DatabaseZap } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { useToast } from '@/hooks/use-toast';
+import { availableTasks, suggestedTimes as hardcodedSuggestedTimes } from '@/lib/constants';
+import { upsertIdealTime, IdealTime } from '@/lib/firestore';
+import { Separator } from './ui/separator';
 
-interface IdealTime {
-    Potencia: string;
-    Tarea: string;
+interface ExcelRow {
+    'Potencia': string;
+    'Tarea': string;
     'Tiempo (horas)': number;
 }
 
 interface IdealTimeImporterProps {
-  onImport: (data: IdealTime[]) => void;
+  onImport: () => void;
 }
 
 const requiredHeaders = ['Potencia', 'Tarea', 'Tiempo (horas)'];
 
 export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
-  const [importedData, setImportedData] = useState<IdealTime[]>([]);
+  const [importedData, setImportedData] = useState<ExcelRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const { toast } = useToast();
@@ -58,10 +61,10 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
             return;
         }
         
-        const formattedData: IdealTime[] = json.map(row => ({
-          Potencia: String(row['Potencia']),
-          Tarea: String(row['Tarea']),
-          'Tiempo (horas)': Number(row['Tiempo (horas)']),
+        const formattedData: ExcelRow[] = json.map(row => ({
+          'Potencia': String(row['Potencia']),
+          'Tarea': String(row['Tarea']),
+          'Tiempo (horas)': Number(String(row['Tiempo (horas)']).replace(',', '.')),
         }));
         
         setImportedData(formattedData);
@@ -78,33 +81,79 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
     accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] },
     maxFiles: 1
   });
+  
+  const processAndSaveData = async (dataToSave: ExcelRow[]) => {
+      try {
+        const promises = dataToSave.map(item => {
+            const power = item['Potencia'];
+            const task = item['Tarea'];
+            const time = item['Tiempo (horas)'];
+
+            if (!power || !task || isNaN(time)) return Promise.resolve();
+            
+            const idealTimeDoc: IdealTime = {
+                id: `${power}-${task}`,
+                power,
+                task,
+                time,
+            };
+            return upsertIdealTime(idealTimeDoc);
+        });
+        
+        await Promise.all(promises);
+        
+        toast({
+            title: (
+                  <div className="flex items-center gap-2">
+                    <CheckCircle className="h-5 w-5 text-green-600" />
+                    <span className="font-semibold">Importación Exitosa</span>
+                  </div>
+              ),
+            description: `${dataToSave.length} registros de tiempo ideal han sido guardados en la base de datos.`,
+        });
+        onImport(); // This closes the dialog
+      } catch (e) {
+         console.error("Error saving ideal times:", e);
+         toast({ title: "Error de Importación", description: "No se pudieron guardar los tiempos en la base de datos.", variant: "destructive" });
+      }
+  };
 
   const handleConfirmImport = () => {
     if (importedData.length > 0) {
-      onImport(importedData);
-      toast({
-          title: (
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600" />
-                  <span className="font-semibold">Importación Exitosa</span>
-                </div>
-            ),
-          description: `${importedData.length} registros de tiempo ideal han sido cargados.`,
-      });
+      processAndSaveData(importedData);
     }
   };
   
+  const handleInitialLoad = () => {
+    const dataFromConstants: ExcelRow[] = [];
+    Object.entries(hardcodedSuggestedTimes).forEach(([power, tasks]) => {
+        Object.entries(tasks).forEach(([task, time]) => {
+            dataFromConstants.push({
+                'Potencia': power,
+                'Tarea': task,
+                'Tiempo (horas)': time,
+            });
+        });
+    });
+    
+    if (dataFromConstants.length > 0) {
+        processAndSaveData(dataFromConstants);
+    } else {
+        toast({ title: "Sin Datos", description: "No se encontraron tiempos para cargar desde las constantes.", variant: "destructive"});
+    }
+  };
+
   const downloadTemplate = () => {
     const ws = XLSX.utils.json_to_sheet([
         { 
             'Potencia': '10 HP', 
             'Tarea': 'Bobinado',
-            'Tiempo (horas)': 5.0
+            'Tiempo (horas)': '5,0'
         },
         { 
             'Potencia': '10 HP', 
             'Tarea': 'Mecanizado y tornería',
-            'Tiempo (horas)': 2.5
+            'Tiempo (horas)': '2,5'
         },
     ]);
     const wb = XLSX.utils.book_new();
@@ -114,71 +163,86 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
 
   return (
     <div className="space-y-4">
-        <Alert>
-            <FileText className="h-4 w-4" />
-            <AlertTitle>Formato del Archivo</AlertTitle>
-            <AlertDescription className="flex flex-col sm:flex-row justify-between sm:items-center">
-                <span>El Excel debe tener las columnas requeridas.</span>
-                 <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto self-start sm:self-center">Descargar Plantilla</Button>
-            </AlertDescription>
-        </Alert>
-    
-      {!fileName && (
-         <div {...getRootProps()} className={`p-10 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/10' : 'border-input hover:border-primary/50'}`}>
-            <input {...getInputProps()} />
-            <UploadCloud className="mx-auto h-12 w-12 text-muted-foreground" />
-            {isDragActive ?
-              <p className="mt-2 text-primary">Suelta el archivo aquí...</p> :
-              <p className="mt-2 text-muted-foreground">Arrastra y suelta un archivo .xlsx aquí, o haz clic para seleccionar</p>
-            }
-        </div>
-      )}
-
-      {fileName && (
-          <div className="p-4 border rounded-lg bg-muted/50 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <FileText className="h-6 w-6 text-primary"/>
-                <div>
-                    <p className="font-semibold">{fileName}</p>
-                    <p className="text-sm text-muted-foreground">{importedData.length} registros encontrados.</p>
-                </div>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => { setFileName(null); setImportedData([]); setError(null); }}>Cambiar Archivo</Button>
-          </div>
-      )}
-      
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      
-      {importedData.length > 0 && (
-        <div className="space-y-4">
-          <h4 className="font-semibold">Vista Previa de la Importación</h4>
-          <div className="max-h-60 overflow-auto rounded-md border">
-            <Table>
-                <TableHeader>
-                <TableRow>
-                    <TableHead>Potencia</TableHead>
-                    <TableHead>Tarea</TableHead>
-                    <TableHead>Tiempo (horas)</TableHead>
-                </TableRow>
-                </TableHeader>
-                <TableBody>
-                {importedData.map((item, index) => (
-                    <TableRow key={index}>
-                        <TableCell>{item.Potencia}</TableCell>
-                        <TableCell>{item.Tarea}</TableCell>
-                        <TableCell>{item['Tiempo (horas)']}</TableCell>
-                    </TableRow>
-                ))}
-                </TableBody>
-            </Table>
-          </div>
-           <Button onClick={handleConfirmImport} className="w-full">
-               <CheckCircle className="mr-2 h-4 w-4" />
-               Confirmar e Importar {importedData.length} Tiempos
+        <div className="space-y-2">
+            <h4 className="font-semibold text-center">Opción 1: Carga Inicial (Recomendado)</h4>
+            <p className="text-sm text-muted-foreground text-center">
+                Cargue la base de datos con los tiempos sugeridos predefinidos en la aplicación.
+            </p>
+            <Button onClick={handleInitialLoad} className="w-full">
+                <DatabaseZap className="mr-2 h-4 w-4" />
+                Cargar Tiempos Ideales Iniciales
             </Button>
         </div>
-      )}
 
+        <Separator />
+
+        <div className="space-y-2">
+            <h4 className="font-semibold text-center">Opción 2: Importar desde Excel</h4>
+            <Alert>
+                <FileText className="h-4 w-4" />
+                <AlertTitle>Formato del Archivo</AlertTitle>
+                <AlertDescription className="flex flex-col sm:flex-row justify-between sm:items-center">
+                    <span>El Excel debe tener las columnas requeridas.</span>
+                     <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto self-start sm:self-center">Descargar Plantilla</Button>
+                </AlertDescription>
+            </Alert>
+        
+            {!fileName && (
+             <div {...getRootProps()} className={`mt-2 p-10 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/10' : 'border-input hover:border-primary/50'}`}>
+                <input {...getInputProps()} />
+                <UploadCloud className="mx-auto h-12 w-12 text-muted-foreground" />
+                {isDragActive ?
+                  <p className="mt-2 text-primary">Suelta el archivo aquí...</p> :
+                  <p className="mt-2 text-muted-foreground">Arrastra y suelta un archivo .xlsx aquí, o haz clic para seleccionar</p>
+                }
+            </div>
+          )}
+
+          {fileName && (
+              <div className="p-4 border rounded-lg bg-muted/50 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <FileText className="h-6 w-6 text-primary"/>
+                    <div>
+                        <p className="font-semibold">{fileName}</p>
+                        <p className="text-sm text-muted-foreground">{importedData.length} registros encontrados.</p>
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => { setFileName(null); setImportedData([]); setError(null); }}>Cambiar Archivo</Button>
+              </div>
+          )}
+          
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          
+          {importedData.length > 0 && (
+            <div className="space-y-4">
+              <h4 className="font-semibold">Vista Previa de la Importación</h4>
+              <div className="max-h-60 overflow-auto rounded-md border">
+                <Table>
+                    <TableHeader>
+                    <TableRow>
+                        <TableHead>Potencia</TableHead>
+                        <TableHead>Tarea</TableHead>
+                        <TableHead>Tiempo (horas)</TableHead>
+                    </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                    {importedData.map((item, index) => (
+                        <TableRow key={index}>
+                            <TableCell>{item.Potencia}</TableCell>
+                            <TableCell>{item.Tarea}</TableCell>
+                            <TableCell>{item['Tiempo (horas)']}</TableCell>
+                        </TableRow>
+                    ))}
+                    </TableBody>
+                </Table>
+              </div>
+               <Button onClick={handleConfirmImport} className="w-full">
+                   <CheckCircle className="mr-2 h-4 w-4" />
+                   Confirmar e Importar {importedData.length} Tiempos
+                </Button>
+            </div>
+          )}
+        </div>
     </div>
   );
 }
