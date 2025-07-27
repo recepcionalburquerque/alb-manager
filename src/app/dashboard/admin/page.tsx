@@ -101,7 +101,8 @@ export default function AdminDashboardPage() {
             return;
         }
 
-        const [power, task] = id.split('-');
+        const [power, ...taskParts] = id.split('-');
+        const task = taskParts.join('-'); // Re-join in case task name had hyphens
         const idealTimeDoc: IdealTime = { id, power, task, time: newTime };
         
         try {
@@ -121,7 +122,8 @@ export default function AdminDashboardPage() {
         const promises = Object.entries(editedTimes).map(([id, timeStr]) => {
             const newTime = parseFloat(timeStr.replace(',', '.'));
             if (isNaN(newTime)) return Promise.resolve();
-            const [power, task] = id.split('-');
+            const [power, ...taskParts] = id.split('-');
+            const task = taskParts.join('-');
             const idealTimeDoc: IdealTime = { id, power, task, time: newTime };
             return upsertIdealTime(idealTimeDoc);
         });
@@ -263,7 +265,7 @@ export default function AdminDashboardPage() {
     const filteredIdealTimes = useMemo(() => {
         const idealTimesData = hpOptions.flatMap(hp => 
             availableTasks.map(task => {
-                const id = `${hp}-${task.label}`;
+                const id = `${hp}-${task.label}`.replace(/\s\/\s/g, '-');
                 const time = idealTimesMap.get(id)?.time ?? null;
                 return { id, hp, task: task.label, time };
             })
@@ -416,7 +418,7 @@ export default function AdminDashboardPage() {
                                                     ? `Recibida de: ${users.find(u => u.id === task.transferInfo?.fromUserId)?.name || 'N/A'}`
                                                     : null;
                                                 
-                                                const idealTimeId = `${task.details.power}-${task.taskName}`;
+                                                const idealTimeId = `${task.details.power}-${task.taskName}`.replace(/\s\/\s/g, '-');
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
                                                 const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
 

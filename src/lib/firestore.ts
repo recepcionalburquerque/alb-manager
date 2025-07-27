@@ -88,8 +88,9 @@ export async function getIdealTimes(): Promise<IdealTime[]> {
 export async function upsertIdealTime(idealTime: IdealTime): Promise<void> {
     try {
         await waitForAuth();
-        const idealTimeRef = doc(db, 'idealTimes', idealTime.id);
-        await setDoc(idealTimeRef, idealTime, { merge: true });
+        const sanitizedId = idealTime.id.replace(/\s\/\s/g, '-');
+        const idealTimeRef = doc(db, 'idealTimes', sanitizedId);
+        await setDoc(idealTimeRef, { ...idealTime, id: sanitizedId }, { merge: true });
     } catch (error) {
         console.error("Error upserting ideal time: ", error);
         throw new Error("Could not save ideal time to Firestore.");
@@ -148,7 +149,7 @@ export async function addOt(ot: OT, idealTimes: IdealTime[]): Promise<void> {
             const taskLabel = availableTasks.find(t => t.id === taskId)?.label;
             if (!taskLabel) continue;
 
-            const idealTimeId = `${ot.power}-${taskLabel}`;
+            const idealTimeId = `${ot.power}-${taskLabel}`.replace(/\s\/\s/g, '-');
             const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
             
             const newPendingTaskRef = doc(collection(db, 'tasks'));
