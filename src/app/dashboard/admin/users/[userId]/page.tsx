@@ -2,7 +2,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useState, useEffect, useRef, useMemo, useCallback, useTransition } from 'react';
+import { useState, useEffect, useRef, useMemo, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { DailyActivity } from '@/lib/firestore';
-import { onSnapshot, query, collection, where } from 'firebase/firestore';
+import { onSnapshot, query, collection, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -70,49 +70,36 @@ export default function UserProfilePage() {
     const [isPending, startTransition] = useTransition();
 
     useEffect(() => {
-      if (!userId) {
-        setIsLoading(false);
-        return;
-      }
-      setIsLoading(true);
-
-      const tasksUnsubscribe = onSnapshot(
-        query(collection(db, 'tasks'), where('userId', '==', userId)),
-        (snapshot) => {
-          const completed = snapshot.docs
-            .map((doc) => doc.data() as CompletedTask)
-            .filter((task) => task.status === 'Finalizada');
-          setAllUserTasks(completed);
-          if (isLoading) setIsLoading(false);
-        },
-        (error) => {
-          console.error('Failed to listen to user tasks:', error);
-          toast({
-            title: 'Error',
-            description: 'No se pudieron cargar las tareas del usuario.',
-            variant: 'destructive',
-          });
-          if (isLoading) setIsLoading(false);
+        if (!userId) {
+            setIsLoading(false);
+            return;
         }
-      );
+        setIsLoading(true);
 
-      const activityUnsubscribe = onSnapshot(
-        query(collection(db, 'daily_activity'), where('userId', '==', userId)),
-        (snapshot) => {
-          const activities = snapshot.docs.map((doc) => doc.data() as DailyActivity);
-          setAllDailyActivity(activities);
-        },
-        (error) => {
-          console.error('Failed to listen to daily activities:', error);
-        }
-      );
+        const tasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Finalizada'));
+        const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
+            const completed = snapshot.docs.map((doc) => doc.data() as CompletedTask);
+            setAllUserTasks(completed);
+        }, (error) => {
+            console.error('Failed to listen to user tasks:', error);
+            // Don't toast here as it might be an index issue during filtering
+        });
 
-      return () => {
-        tasksUnsubscribe();
-        activityUnsubscribe();
-      };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userId, toast]);
+        const activityQuery = query(collection(db, 'daily_activity'), where('userId', '==', userId));
+        const activityUnsubscribe = onSnapshot(activityQuery, (snapshot) => {
+            const activities = snapshot.docs.map((doc) => doc.data() as DailyActivity);
+            setAllDailyActivity(activities);
+            setIsLoading(false); // Consider loading complete after activity is fetched
+        }, (error) => {
+            console.error('Failed to listen to daily activities:', error);
+            setIsLoading(false);
+        });
+
+        return () => {
+            tasksUnsubscribe();
+            activityUnsubscribe();
+        };
+    }, [userId]);
     
     const filteredTasks = useMemo(() => {
         if (timeFilter === 'all') return allUserTasks;
@@ -468,11 +455,11 @@ export default function UserProfilePage() {
                                     </div>
                                     <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
                                 </div>
-                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                <div className="flex flex-wrap gap-4 justify-center">
                                     {metricCards.map((metric) => {
                                         const Icon = metric.icon;
                                         const cardContent = (
-                                            <div className="p-4 bg-muted/50 rounded-lg text-center h-full flex flex-col justify-center">
+                                            <div className="p-4 bg-muted/50 rounded-lg text-center h-full flex flex-col justify-center min-w-[160px] flex-1">
                                                 <Icon className={`h-6 w-6 mx-auto mb-2 ${metric.iconColor}`} />
                                                 <p className="text-2xl font-bold">{metric.value}</p>
                                                 <p className="text-sm text-muted-foreground">{metric.label}</p>
@@ -480,11 +467,11 @@ export default function UserProfilePage() {
                                         );
                                         return metric.popoverContent ? (
                                             <Popover key={metric.label}>
-                                                <PopoverTrigger className="w-full text-left cursor-pointer">{cardContent}</PopoverTrigger>
-                                                <PopoverContent className="text-sm">{metric.popoverContent}</PopoverContent>
+                                                <PopoverTrigger className="text-left cursor-pointer flex-grow">{cardContent}</PopoverTrigger>
+                                                <PopoverContent className="text-sm w-auto">{metric.popoverContent}</PopoverContent>
                                             </Popover>
                                         ) : (
-                                            <div key={metric.label}>{cardContent}</div>
+                                            <div key={metric.label} className="flex-grow">{cardContent}</div>
                                         );
                                     })}
                                 </div>
@@ -642,4 +629,3 @@ export default function UserProfilePage() {
         </div>
     );
 }
-
