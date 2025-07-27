@@ -489,4 +489,4 @@ export async function getDailyActivityForUser(userId: string, startDate: Date, e
     }
 }
 
-export { deleteField, collection, addDoc, doc };
+export { deleteField, collection, addDoc, doc, setDoc };

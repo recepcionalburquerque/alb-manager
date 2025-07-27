@@ -21,7 +21,7 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime, addDoc, collection } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc } from '@/lib/firestore';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { onSnapshot, query, where, getDocs } from 'firebase/firestore';
@@ -265,7 +265,10 @@ export default function TasksPage() {
       });
   
       const timestamp = now.getTime();
-      const sessionTaskId = `BARNIZADO-SESION-${currentUser.id}-${timestamp}`;
+      
+      // Use Firestore's auto-ID generation for the document reference
+      const sessionTaskRef = doc(collection(db, 'tasks'));
+      const sessionTaskId = sessionTaskRef.id;
   
       const sessionTaskInfo: CurrentTaskInfo = {
         otId: `LOTE-${timestamp}`,
@@ -276,14 +279,14 @@ export default function TasksPage() {
         startTime: timestamp,
         lastStartTime: timestamp,
         accumulatedTime: 0,
-        uniqueId: sessionTaskId,
+        uniqueId: sessionTaskId, // Ensure the generated ID is saved in the document
         activeTabId: tabId,
         lastHeartbeat: timestamp,
-        varnishBatchOtIds: [foundOt.id], // Start the batch with the currently selected OT
+        varnishBatchOtIds: [foundOt.id],
       };
       
       try {
-        await addDoc(collection(db, 'tasks'), sessionTaskInfo);
+        await setDoc(sessionTaskRef, sessionTaskInfo);
         router.push('/dashboard/tasks/current/varnish-session');
       } catch (error) {
         console.error("Failed to create varnish session:", error);
