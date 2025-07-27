@@ -209,7 +209,7 @@ export default function TasksPage() {
         const pendingTasksSnap = await getDocs(q);
 
         if (pendingTasksSnap.empty) {
-            toast({ title: "Error", description: "No se encontró la tarea pendiente para esta OT. Puede que ya haya sido iniciada por otro operario.", variant: "destructive" });
+            toast({ title: "Error", description: "No se encontró la tarea pendiente para esta OT. Puede que ya haya sido iniciada por otro operario o ya no esté disponible.", variant: "destructive" });
             return;
         }
         
