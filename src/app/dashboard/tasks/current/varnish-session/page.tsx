@@ -50,7 +50,7 @@ export default function VarnishSessionPage() {
 
     useEffect(() => {
         if (sessionInfo?.status === 'En Proceso') {
-            setCurrentTime(calculateElapsedTime()); // Set initial time immediately
+            setCurrentTime(calculateElapsedTime());
             intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
         } else if (sessionInfo) {
             setCurrentTime(sessionInfo.accumulatedTime || 0);
@@ -62,7 +62,7 @@ export default function VarnishSessionPage() {
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
-    }, [sessionInfo, calculateElapsedTime]);
+    }, [sessionInfo, calculateElapsedTime, sessionInfo?.status]);
 
 
     const loadInitialOts = useCallback(async () => {
@@ -92,8 +92,8 @@ export default function VarnishSessionPage() {
                 return;
             }
 
-            const doc = snapshot.docs[0];
-            const taskFromDb = { ...doc.data(), uniqueId: doc.id } as CurrentTaskInfo;
+            const docData = snapshot.docs[0];
+            const taskFromDb = { ...docData.data(), uniqueId: docData.id } as CurrentTaskInfo;
             setSessionInfo(taskFromDb);
             
             const batchOtIds = taskFromDb.varnishBatchOtIds || [];
@@ -119,7 +119,7 @@ export default function VarnishSessionPage() {
     }, [searchQuery, allOts, batchOts]);
 
     const handleAddOt = async (ot: OT) => {
-        if (!currentUser || !sessionInfo) return;
+        if (!currentUser || !sessionInfo || !sessionInfo.uniqueId) return;
         const currentBatchIds = sessionInfo.varnishBatchOtIds || [];
         const newBatchIds = [...currentBatchIds, ot.id];
         
@@ -132,7 +132,7 @@ export default function VarnishSessionPage() {
     };
     
     const handleRemoveOt = async (otId: string) => {
-        if (!currentUser || !sessionInfo) return;
+        if (!currentUser || !sessionInfo || !sessionInfo.uniqueId) return;
         const currentBatchIds = sessionInfo.varnishBatchOtIds || [];
         const newBatchIds = currentBatchIds.filter(id => id !== otId);
 
@@ -142,7 +142,7 @@ export default function VarnishSessionPage() {
     };
 
     const handleCancelSession = async () => {
-        if (!currentUser || !sessionInfo) return;
+        if (!currentUser || !sessionInfo || !sessionInfo.uniqueId) return;
         try {
             await deleteDoc(doc(db, 'tasks', sessionInfo.uniqueId));
             setSessionInfo(null);
@@ -172,7 +172,7 @@ export default function VarnishSessionPage() {
     };
 
     const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
-        if (!sessionInfo || !currentUser) return;
+        if (!sessionInfo || !currentUser || !sessionInfo.uniqueId) return;
     
         const finalTime = calculateElapsedTime();
         let newStatus: TaskStatus = sessionInfo.status;
@@ -268,7 +268,7 @@ export default function VarnishSessionPage() {
             const { varnishBatchOtIds, ...sessionDataForTask } = sessionInfo;
 
             const newCompletedTask: CompletedTask = {
-                ...sessionDataForTask,
+                ...(sessionDataForTask as Omit<CurrentTaskInfo, 'varnishBatchOtIds'>),
                 uniqueId: newCompletedTaskId,
                 details,
                 suggestedTime: ot.suggestedTimeInSeconds / 3600,
@@ -434,5 +434,7 @@ export default function VarnishSessionPage() {
         </div>
     );
 }
+
+    
 
     
