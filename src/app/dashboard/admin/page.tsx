@@ -93,10 +93,10 @@ export default function AdminDashboardPage() {
         const otsUnsubscribe = onSnapshot(otsQuery, (snapshot) => {
             const updatedOts = snapshot.docs.map(doc => doc.data() as OT);
             setOts(updatedOts);
-            setIsLoading(false);
+            if (isLoading) setIsLoading(false);
         }, (error) => {
             console.error("Error fetching OTs:", error);
-            setIsLoading(false);
+            if (isLoading) setIsLoading(false);
         });
         
         const completedTasksQuery = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
@@ -131,6 +131,7 @@ export default function AdminDashboardPage() {
                     if (!taskDef) return 0;
                     const powerKey = ot.power as keyof typeof suggestedTimes;
                     const taskKey = taskDef.label as keyof typeof suggestedTimes[typeof powerKey];
+                    // Ensure that suggestedTimes[powerKey] exists before trying to access a property on it
                     return suggestedTimes[powerKey]?.[taskKey] ?? 0;
                 })
                 .reduce((acc, curr) => acc + curr, 0);
@@ -488,5 +489,7 @@ export default function AdminDashboardPage() {
             <AiAgentChat />
         </div>
     );
+
+    
 
     
