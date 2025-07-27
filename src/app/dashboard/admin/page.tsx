@@ -87,7 +87,15 @@ export default function AdminDashboardPage() {
     const [editedTimes, setEditedTimes] = useState<Record<string, string>>({});
 
     const handleIdealTimeChange = (id: string, value: string) => {
-        setEditedTimes(prev => ({ ...prev, [id]: value }));
+        setEditedTimes(prev => {
+            const newEdited = { ...prev };
+            if (value.trim() === '') {
+                delete newEdited[id];
+            } else {
+                newEdited[id] = value;
+            }
+            return newEdited;
+        });
     };
 
     const handleSaveIdealTime = async (id: string) => {
