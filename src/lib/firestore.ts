@@ -24,9 +24,9 @@ import type { Client, ClientWithId } from '@/components/client-form';
 export interface DailyActivity {
     userId: string;
     date: string; // YYYY-MM-DD
-    duration: number; // in seconds
+    duration?: number; // in seconds
     timestamp: number;
-    type: 'pause' | 'lunch';
+    type: 'pause' | 'lunch' | 'start_workday' | 'end_workday';
 }
 
 // --- Auth Helper ---
@@ -370,6 +370,22 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
 export async function logDailyActivity(activity: DailyActivity): Promise<void> {
     try {
         await waitForAuth();
+        
+        // If it's a start_workday event, check if one already exists for the user today
+        if (activity.type === 'start_workday') {
+            const q = query(
+                DailyActivityCollection,
+                where("userId", "==", activity.userId),
+                where("date", "==", activity.date),
+                where("type", "==", "start_workday")
+            );
+            const snapshot = await getDocs(q);
+            if (!snapshot.empty) {
+                // A start_workday event already exists for this user today, so do nothing.
+                return;
+            }
+        }
+        
         await addDoc(DailyActivityCollection, activity);
     } catch (error) {
         console.error("Error logging daily activity:", error);

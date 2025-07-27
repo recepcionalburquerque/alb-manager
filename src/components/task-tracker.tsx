@@ -225,9 +225,19 @@ export function TaskTracker({
       onFinishTask(finalTime, notes);
   }
 
-  const handleSuspend = () => {
-    if (suspensionReason) {
+  const handleSuspend = async () => {
+    if (suspensionReason && user) {
         const finalTime = calculateElapsedTime();
+        
+        if (suspensionReason === 'final de jornada') {
+            await logDailyActivity({
+                userId: user.id,
+                date: new Date().toISOString().split('T')[0],
+                timestamp: Date.now(),
+                type: 'end_workday',
+            });
+        }
+        
         if(suspensionReason === 'reasignacion de tarea') {
             updateTask('Esperando Autorización');
             onRequestSuspension(suspensionReason, finalTime);

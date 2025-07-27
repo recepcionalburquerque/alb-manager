@@ -21,7 +21,7 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity } from '@/lib/firestore';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { onSnapshot, collection } from 'firebase/firestore';
@@ -178,14 +178,24 @@ export default function TasksPage() {
           toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
           return;
       }
+      
+      // Log the start of the workday if it's the first task of the day
+      const now = new Date();
+      const today = now.toISOString().split('T')[0];
+      await logDailyActivity({
+          userId: currentUser.id,
+          date: today,
+          timestamp: now.getTime(),
+          type: 'start_workday',
+      });
 
       const details: OTDetails = { 
         ...foundOt, 
         task: formData.task, 
         clientSpecifications: selectedClient?.specifications || []
       };
-      const now = Date.now();
-      const uniqueId = `${details.id}-${details.task}-${currentUser.id}-${now}`;
+      const timestamp = now.getTime();
+      const uniqueId = `${details.id}-${details.task}-${currentUser.id}-${timestamp}`;
 
       const newTaskInfo: CurrentTaskInfo = {
           otId: details.id,
@@ -193,11 +203,11 @@ export default function TasksPage() {
           suggestedTime: formData.suggestedTime || null,
           userId: currentUser.id,
           status: 'En Proceso',
-          startTime: now,
-          lastStartTime: now,
+          startTime: timestamp,
+          lastStartTime: timestamp,
           accumulatedTime: 0,
           activeTabId: tabId,
-          lastHeartbeat: now,
+          lastHeartbeat: timestamp,
           uniqueId,
       };
 
