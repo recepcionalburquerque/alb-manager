@@ -1,5 +1,4 @@
 
-
 export const VARNISH_TASK_ID = 'barnizado';
 export const VARNISH_SESSION_TASK_ID = 'BARNIZADO-SESION-LOTE';
 

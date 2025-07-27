@@ -82,14 +82,13 @@ export default function UserProfilePage() {
             setAllUserTasks(completed);
         }, (error) => {
             console.error('Failed to listen to user tasks:', error);
-            // Don't toast here as it might be an index issue during filtering
         });
 
         const activityQuery = query(collection(db, 'daily_activity'), where('userId', '==', userId));
         const activityUnsubscribe = onSnapshot(activityQuery, (snapshot) => {
             const activities = snapshot.docs.map((doc) => doc.data() as DailyActivity);
             setAllDailyActivity(activities);
-            setIsLoading(false); // Consider loading complete after activity is fetched
+            setIsLoading(false); 
         }, (error) => {
             console.error('Failed to listen to daily activities:', error);
             setIsLoading(false);
