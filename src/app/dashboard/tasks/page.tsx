@@ -24,7 +24,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc } from '@/lib/firestore';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { onSnapshot, query, where, getDocs } from 'firebase/firestore';
+import { onSnapshot, query, where, getDocs, or } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -175,66 +175,73 @@ export default function TasksPage() {
 
   const handleStartTask = () => {
     startTransition(async () => {
-      if (!currentUser || currentUser.role !== 'Operario' || !foundOt || !formData.task) {
-          toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
-          return;
-      }
-      
-      const now = new Date();
-      await logDailyActivity({
-          userId: currentUser.id,
-          date: now.toISOString().split('T')[0],
-          timestamp: now.getTime(),
-          type: 'start_workday',
-      });
+        if (!currentUser || currentUser.role !== 'Operario' || !foundOt || !formData.task) {
+            toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
+            return;
+        }
 
-      const details: OTDetails = { 
-        ...foundOt, 
-        task: formData.task, 
-        clientSpecifications: selectedClient?.specifications || []
-      };
-      const timestamp = now.getTime();
-      
-      const q = query(
-        collection(db, 'tasks'),
-        where('otId', '==', foundOt.id),
-        where('details.task', '==', formData.task),
-        where('status', '==', 'Pendiente')
-      );
-      const pendingTasksSnap = await getDocs(q);
-      
-      if (pendingTasksSnap.empty) {
-        toast({ title: "Error", description: "No se encontró la tarea pendiente para esta OT. Por favor, contacte al administrador.", variant: "destructive" });
-        return;
-      }
+        const activeTaskCheck = await getCurrentTaskForUser(currentUser.id);
+        if (activeTaskCheck) {
+            toast({
+              title: "Tarea en curso",
+              description: "Finalice o suspenda su tarea actual antes de iniciar una nueva.",
+              variant: "destructive",
+            });
+            return;
+        }
 
-      const taskToStartDoc = pendingTasksSnap.docs[0];
-      const uniqueId = taskToStartDoc.id;
+        const now = new Date();
+        await logDailyActivity({
+            userId: currentUser.id,
+            date: now.toISOString().split('T')[0],
+            timestamp: now.getTime(),
+            type: 'start_workday',
+        });
 
-      const newTaskInfo: Partial<CurrentTaskInfo> = {
-          userId: currentUser.id,
-          status: 'En Proceso',
-          startTime: timestamp,
-          lastStartTime: timestamp,
-          accumulatedTime: 0,
-          activeTabId: tabId,
-          lastHeartbeat: timestamp,
-          uniqueId: uniqueId,
-      };
+        const timestamp = now.getTime();
+        
+        // Find the unassigned pending task for this OT and task type
+        const q = query(
+            collection(db, 'tasks'),
+            where('otId', '==', foundOt.id),
+            where('details.task', '==', formData.task),
+            where('status', '==', 'Pendiente')
+        );
+        const pendingTasksSnap = await getDocs(q);
 
-      try {
-          await startTask(newTaskInfo);
+        if (pendingTasksSnap.empty) {
+            toast({ title: "Error", description: "No se encontró la tarea pendiente para esta OT. Puede que ya haya sido iniciada.", variant: "destructive" });
+            return;
+        }
+        
+        // Take the first available task
+        const taskToStartDoc = pendingTasksSnap.docs[0];
+        const uniqueId = taskToStartDoc.id;
 
-          if (foundOt.status === 'Ingresado') {
-              await updateOt(foundOt.id, { status: 'En Proceso' });
-          }
-          
-          router.push('/dashboard/tasks/current');
+        // Prepare update object with all necessary fields to start it
+        const newTaskInfo: Partial<CurrentTaskInfo> = {
+            userId: currentUser.id,
+            status: 'En Proceso',
+            startTime: timestamp,
+            lastStartTime: timestamp,
+            accumulatedTime: 0,
+            activeTabId: tabId,
+            lastHeartbeat: timestamp,
+        };
 
-      } catch (error) {
-          console.error("Failed to save current task to Firestore:", error);
-          toast({ title: "Error", description: "No se pudo guardar la tarea actual.", variant: "destructive" });
-      }
+        try {
+            await startTask({ ...newTaskInfo, uniqueId });
+
+            if (foundOt.status === 'Ingresado') {
+                await updateOt(foundOt.id, { status: 'En Proceso' });
+            }
+            
+            router.push('/dashboard/tasks/current');
+
+        } catch (error) {
+            console.error("Failed to save current task to Firestore:", error);
+            toast({ title: "Error", description: "No se pudo guardar la tarea actual.", variant: "destructive" });
+        }
     });
 };
 

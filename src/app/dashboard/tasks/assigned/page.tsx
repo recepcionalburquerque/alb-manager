@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Priority } from '../../ots/page';
 import { startTask, getCurrentTaskForUser } from '@/lib/firestore';
-import { onSnapshot, query, collection, where } from 'firebase/firestore';
+import { onSnapshot, query, collection, where, or } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { CheckCircle } from 'lucide-react';
 
@@ -36,10 +36,15 @@ export default function AssignedTasksPage() {
     useEffect(() => {
         if (!user) return;
 
+        // This query now finds tasks explicitly assigned to the user
+        // OR tasks that are unassigned (userId is null), making them available for any operator.
         const q = query(
             collection(db, 'tasks'), 
-            where('userId', '==', user.id), 
-            where('status', '==', 'Pendiente')
+            where('status', '==', 'Pendiente'),
+            or(
+                where('userId', '==', user.id),
+                where('userId', '==', null)
+            )
         );
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -68,8 +73,9 @@ export default function AssignedTasksPage() {
             }
 
             const now = Date.now();
-            const newTaskInfo: CurrentTaskInfo = {
+            const newTaskInfo: Partial<CurrentTaskInfo> = {
                 ...taskToStart,
+                userId: user.id, // Explicitly assign the user ID
                 status: 'En Proceso',
                 startTime: now,
                 lastStartTime: now,
@@ -78,7 +84,7 @@ export default function AssignedTasksPage() {
                 lastHeartbeat: now,
             };
             
-            await startTask(newTaskInfo);
+            await startTask({ ...newTaskInfo, uniqueId: taskToStart.uniqueId });
 
             toast({
                 title: (

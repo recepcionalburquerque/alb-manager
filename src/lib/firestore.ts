@@ -14,6 +14,7 @@ import {
   Timestamp,
   addDoc,
   deleteField,
+  or,
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
@@ -172,7 +173,7 @@ export async function addOt(ot: OT, idealTimes: IdealTime[]): Promise<void> {
                 taskName: taskDef.label,
                 suggestedTime,
                 status: 'Pendiente',
-                userId: null, // Unassigned initially
+                userId: null, // Correctly set to null for unassigned tasks
             });
         }
     }
@@ -306,7 +307,13 @@ export async function getSuspendedTasksForUser(userId: string): Promise<CurrentT
 
 export async function getAssignedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
     await waitForAuth();
-    const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Pendiente"));
+    const q = query(TasksCollection, 
+        where("status", "==", "Pendiente"),
+        or(
+            where("userId", "==", userId),
+            where("userId", "==", null)
+        )
+    );
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
 }
