@@ -75,7 +75,7 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                 </div>
             </CardHeader>
             <CardContent className="space-y-2">
-                    <div className="flex justify-between items-center pt-2">
+                    <div className="flex justify-between items-center pt-2 min-h-10">
                       <p className="font-medium">{task.taskName}</p>
                       {!task.isVarnishSession && <PriorityIcon priority={task.details.prioridad} />}
                     </div>

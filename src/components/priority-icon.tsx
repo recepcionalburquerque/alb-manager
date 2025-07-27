@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Priority } from '@/app/dashboard/ots/page';
@@ -16,7 +17,7 @@ const HighPriorityIcon = () => (
           .text {
             font-family: Arial, sans-serif;
             font-weight: bold;
-            font-size: 38px;
+            font-size: 48px;
             fill: white;
             stroke: black;
             stroke-width: 2.5px;
@@ -32,7 +33,7 @@ const HighPriorityIcon = () => (
       strokeWidth="3"
       strokeLinejoin="round"
     />
-    <text x="50" y="70" textAnchor="middle" className="text">!!</text>
+    <text x="50" y="74" textAnchor="middle" className="text">!!</text>
   </svg>
 );
 
@@ -44,7 +45,7 @@ const UrgentPriorityIcon = () => (
           .text {
             font-family: Arial, sans-serif;
             font-weight: bold;
-            font-size: 38px;
+            font-size: 48px;
             fill: white;
             stroke: black;
             stroke-width: 2.5px;
@@ -60,7 +61,7 @@ const UrgentPriorityIcon = () => (
       strokeWidth="3"
       strokeLinejoin="round"
     />
-    <text x="50" y="70" textAnchor="middle" className="text">!!!</text>
+    <text x="50" y="74" textAnchor="middle" className="text">!!!</text>
   </svg>
 );
 
