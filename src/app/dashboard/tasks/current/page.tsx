@@ -18,7 +18,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import { getCurrentTaskForUser, updateTask, completeTask, updateOt, getOts, createAuthorizationRequest } from '@/lib/firestore';
+import { getCurrentTaskForUser, updateTask, completeTask, updateOt, getOts, createAuthorizationRequest, logDailyActivity } from '@/lib/firestore';
 import { onSnapshot, doc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Specification } from '@/components/client-form';
@@ -86,7 +86,7 @@ const getPriorityColor = (priority?: Priority) => {
 
 export default function CurrentTaskPage() {
     const [currentTaskInfo, setCurrentTaskInfo] = useState<CurrentTaskInfo | null>(null);
-    const { user: currentUser } = useTabSession();
+    const { user: currentUser, tabId } = useTabSession();
     const { toast } = useToast();
     const router = useRouter();
     const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
@@ -179,9 +179,84 @@ export default function CurrentTaskPage() {
     }, [rejectionCountdown, currentUser, currentTaskInfo]);
     
     const updateCurrentTaskStatus = (updatedTask: CurrentTaskInfo) => {
-        if (currentUser) {
+        if (currentUser && currentTaskInfo) {
           setCurrentTaskInfo(updatedTask);
           updateTask(updatedTask.uniqueId, updatedTask);
+        }
+    };
+
+    const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
+        if (!currentTaskInfo || !currentUser) return;
+    
+        const calculateElapsedTime = () => {
+            const { accumulatedTime = 0, lastStartTime, status } = currentTaskInfo;
+            if (status !== 'En Proceso' || !lastStartTime) {
+                return accumulatedTime;
+            }
+            const now = Date.now();
+            const activeDuration = Math.floor((now - lastStartTime) / 1000);
+            return accumulatedTime + activeDuration;
+        };
+    
+        const finalTime = calculateElapsedTime();
+        let newStatus: TaskStatus = currentTaskInfo.status;
+        let updates: Partial<CurrentTaskInfo> = {};
+    
+        switch (action) {
+            case 'pause':
+                newStatus = 'Pausada';
+                if (currentTaskInfo.lastStartTime) {
+                    logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: finalTime - currentTaskInfo.accumulatedTime, timestamp: Date.now(), type: 'pause' });
+                }
+                break;
+            case 'resume':
+                newStatus = 'En Proceso';
+                updates.lastStartTime = Date.now();
+                break;
+            case 'lunch':
+                newStatus = 'En Almuerzo';
+                if (currentTaskInfo.lastStartTime) {
+                     logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: finalTime - currentTaskInfo.accumulatedTime, timestamp: Date.now(), type: 'pause' });
+                }
+                updates.lastStartTime = Date.now(); // Special start time for lunch itself
+                break;
+            case 'finish':
+                await handleFinishTask(finalTime, payload.notes);
+                return; // Return early as it navigates away
+            case 'suspend':
+                 if (payload.reason === 'final de jornada') {
+                    await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], timestamp: Date.now(), type: 'end_workday' });
+                }
+                newStatus = 'Suspendida';
+                updates = { suspensionReason: payload.reason, elapsedTime: finalTime, accumulatedTime: finalTime, lastStartTime: null, suspensionTimestamp: Date.now() };
+                break;
+            case 'request_suspend':
+                newStatus = 'Esperando Autorización';
+                const requestTime = Date.now();
+                updates = { accumulatedTime: finalTime, lastStartTime: null, requestTime };
+                await createAuthorizationRequest({ ...currentTaskInfo, ...updates, status: newStatus, elapsedTime: finalTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason });
+                toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
+                break;
+        }
+    
+        const updatedTask: CurrentTaskInfo = {
+            ...currentTaskInfo,
+            status: newStatus,
+            accumulatedTime: finalTime,
+            lastStartTime: newStatus === 'En Proceso' || newStatus === 'En Almuerzo' ? updates.lastStartTime || Date.now() : null,
+            ...updates
+        };
+        
+        setCurrentTaskInfo(updatedTask);
+        await updateTask(currentTaskInfo.uniqueId, { 
+            status: newStatus, 
+            accumulatedTime: finalTime, 
+            lastStartTime: updatedTask.lastStartTime, 
+            ...updates 
+        });
+
+        if (action === 'suspend') {
+             toast({ title: "Tarea Suspendida", description: "La tarea ha sido movida a la lista de tareas suspendidas." });
         }
     };
 
@@ -217,57 +292,6 @@ export default function CurrentTaskPage() {
           setCurrentTaskInfo(null);
         }
     };
-
-    const handleSuspendTask = async (reason: string, finalTime: number) => {
-        if (!currentTaskInfo || !currentUser) return;
-        
-        await updateTask(currentTaskInfo.uniqueId, {
-            suspensionReason: reason,
-            elapsedTime: finalTime,
-            status: 'Suspendida',
-            accumulatedTime: finalTime,
-            lastStartTime: null,
-            suspensionTimestamp: Date.now(),
-        });
-        
-        toast({
-            title: "Tarea Suspendida",
-            description: "La tarea ha sido movida a la lista de tareas suspendidas."
-        });
-        setCurrentTaskInfo(null);
-    };
-
-     const handleRequestSuspension = async (reason: string, finalTime: number) => {
-        if (!currentTaskInfo || !currentUser) return;
-
-        const requestTime = Date.now();
-        const updatedTask = {
-            status: 'Esperando Autorización' as TaskStatus,
-            accumulatedTime: finalTime,
-            lastStartTime: null,
-            requestTime: requestTime,
-        }
-
-        await updateTask(currentTaskInfo.uniqueId, updatedTask);
-
-        const authRequest: AuthorizationRequest = {
-            ...currentTaskInfo,
-            ...updatedTask,
-            elapsedTime: finalTime,
-            taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
-            uniqueId: currentTaskInfo.uniqueId,
-            requestTime: requestTime,
-            suspensionReason: reason,
-        };
-        
-        await createAuthorizationRequest(authRequest);
-            
-        toast({
-            title: "Solicitud Enviada",
-            description: "Se ha enviado la solicitud de suspensión al coordinador."
-        });
-    }
-
 
     const getDisplayRpm = (details: Partial<OTDetails>) => {
         if (details.rpm === 'Otras' && details.customRpm) {
@@ -381,14 +405,11 @@ export default function CurrentTaskPage() {
             )}
 
             <TaskTracker
-                key={`${currentTaskInfo.uniqueId}-${currentTaskInfo.status}`}
+                key={currentTaskInfo.uniqueId}
                 taskInfo={currentTaskInfo}
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
-                onFinishTask={handleFinishTask}
-                onSuspendTask={handleSuspendTask}
-                onRequestSuspension={handleRequestSuspension}
-                onStatusChange={updateCurrentTaskStatus}
+                onAction={handleTaskAction}
             />
         </div>
     );
