@@ -65,17 +65,6 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
     return 'Lento';
 }
 
-const getPerformanceLabelFromTimes = (suggestedHours: number | null, actualSeconds: number) => {
-      if (suggestedHours === null || suggestedHours <= 0) return "N/A";
-      
-      const actualHours = actualSeconds / 3600;
-      const ratio = actualHours / suggestedHours;
-
-      if (ratio < 0.90) return "Eficiente";
-      if (ratio <= 1.10) return "Normal";
-      return "Lento";
-  }
-
 export default function AdminDashboardPage() {
     const [ots, setOts] = useState<OT[]>([]);
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
@@ -124,14 +113,12 @@ export default function AdminDashboardPage() {
             const tasksForThisOt = allCompletedTasks.filter(t => t.otId === ot.id);
             const isLive = liveTasks.some(t => t.otId === ot.id);
 
-            // Calculate Times
             const totalExpectedTime = (ot.tasks || [])
                 .map(taskId => {
                     const taskDef = availableTasks.find(t => t.id === taskId);
                     if (!taskDef) return 0;
                     const powerKey = ot.power as keyof typeof suggestedTimes;
                     const taskKey = taskDef.label as keyof typeof suggestedTimes[typeof powerKey];
-                    // Ensure that suggestedTimes[powerKey] exists before trying to access a property on it
                     return suggestedTimes[powerKey]?.[taskKey] ?? 0;
                 })
                 .reduce((acc, curr) => acc + curr, 0);
@@ -147,23 +134,37 @@ export default function AdminDashboardPage() {
 
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
 
+            // --- New logic for collective performance calculation ---
+            const performanceByTaskType: Record<string, string> = {};
+            const tasksGroupedByType = tasksForThisOt.reduce((acc, task) => {
+                const type = task.details.task;
+                if (!acc[type]) acc[type] = [];
+                acc[type].push(task);
+                return acc;
+            }, {} as Record<string, CompletedTask[]>);
+
+            for (const taskType in tasksGroupedByType) {
+                const group = tasksGroupedByType[taskType];
+                const totalActualTime = group.reduce((sum, t) => sum + t.actualTime, 0) / 3600;
+                // Use the suggested time from the first task of the group, assuming it's the same for all.
+                const suggestedTime = group[0]?.suggestedTime; 
+                performanceByTaskType[taskType] = getPerformanceFromTimes(suggestedTime, totalActualTime);
+            }
+
+            const performanceByTransferId: Record<string, string> = {};
             const transferGroups = tasksForThisOt.reduce((acc, task) => {
                 if (task.transferId) {
-                    if (!acc[task.transferId]) {
-                        acc[task.transferId] = [];
-                    }
+                    if (!acc[task.transferId]) acc[task.transferId] = [];
                     acc[task.transferId].push(task);
                 }
                 return acc;
             }, {} as Record<string, CompletedTask[]>);
 
-            const performanceByTransferId: Record<string, string> = {};
             for (const transferId in transferGroups) {
                 const group = transferGroups[transferId];
                 const totalActualTime = group.reduce((sum, t) => sum + t.actualTime, 0) / 3600;
                 const originalTask = group.find(t => t.completionStatus === 'Recibida');
                 const suggestedTime = originalTask?.originalSuggestedTime || group[0]?.suggestedTime;
-                
                 performanceByTransferId[transferId] = getPerformanceFromTimes(suggestedTime, totalActualTime);
             }
 
@@ -178,6 +179,7 @@ export default function AdminDashboardPage() {
                 performance,
                 interventions,
                 performanceByTransferId,
+                performanceByTaskType,
             };
         });
     }, [ots, allCompletedTasks, liveTasks]);
@@ -329,7 +331,7 @@ export default function AdminDashboardPage() {
                                                 
                                                 const performance = task.transferId
                                                     ? ot.performanceByTransferId[task.transferId]
-                                                    : getPerformanceLabelFromTimes(task.suggestedTime, task.actualTime);
+                                                    : ot.performanceByTaskType[task.details.task];
 
                                                 const isMecanizado = task.details.task === 'mecanizado_torneria';
                                                 const originalOt = ots.find(o => o.id === ot.id);
@@ -489,6 +491,8 @@ export default function AdminDashboardPage() {
             <AiAgentChat />
         </div>
     );
+
+    
 
     
 
