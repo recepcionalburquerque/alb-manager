@@ -197,10 +197,10 @@ export function LiveViewPanel() {
         const tasksUnsubscribe = onSnapshot(tasksQuery, (querySnapshot) => {
             const tasksFromDb = querySnapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
             setLiveTasks(tasksFromDb);
-            if (isLoading) setIsLoading(false);
+            setIsLoading(false);
         }, (error) => {
             console.error("Error fetching live tasks from Firestore:", error);
-            if (isLoading) setIsLoading(false);
+            setIsLoading(false);
         });
 
         const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
@@ -218,7 +218,7 @@ export function LiveViewPanel() {
             otsUnsubscribe();
             window.removeEventListener('storage', loadAvatars);
         };
-    }, [loadAvatars, isLoading]);
+    }, [loadAvatars]);
 
     const aggregatedLiveTasks = useMemo(() => {
         const otsMap = new Map(allOts.map(ot => [ot.id, ot]));
