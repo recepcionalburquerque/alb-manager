@@ -353,7 +353,7 @@ export const initialOts: OT[] = [
     tension: '220V',
     status: 'Ingresado',
     prioridad: 'Normal',
-    tasks: ['desarmado_prespuesto', 'bobinado', 'armado_ensayos', 'pintura'],
+    tasks: ['desarmado_presupuesto', 'bobinado', 'armado_ensayos', 'pintura'],
     fallaAparente: 'Bajo aislamiento.',
     observaciones: 'El motor trabaja en un ambiente muy húmedo.'
   },
