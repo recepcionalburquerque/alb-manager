@@ -1,4 +1,3 @@
-
 // src/components/ideal-time-importer.tsx
 'use client';
 
@@ -10,9 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { UploadCloud, FileText, CheckCircle, DatabaseZap } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { useToast } from '@/hooks/use-toast';
-import { suggestedTimes as hardcodedSuggestedTimes, clearSuggestedTimes, availableTasks } from '@/lib/constants';
+import { availableTasks, suggestedTimes as hardcodedSuggestedTimes } from '@/lib/constants';
 import { upsertIdealTime, IdealTime, clearIdealTimes } from '@/lib/firestore';
-import { Separator } from './ui/separator';
 
 interface ExcelRow {
     'Potencia': string;
@@ -83,33 +81,28 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
     maxFiles: 1
   });
   
-  const processAndSaveData = async (dataToSave: ExcelRow[], isInitialLoad = false) => {
+  const processAndSaveData = async (dataToSave: ExcelRow[]) => {
       try {
-        if (isInitialLoad) {
-            await clearIdealTimes();
-        }
-        
         let processedCount = 0;
 
         const promises = dataToSave.map(item => {
             const power = item['Potencia'];
-            const taskIdentifier = item['Tarea']; 
+            const taskLabel = item['Tarea']; 
             const time = item['Tiempo (horas)'];
 
-            if (!power || !taskIdentifier || isNaN(time)) return Promise.resolve();
+            if (!power || !taskLabel || isNaN(time)) return Promise.resolve();
             
-            // For initial load, taskIdentifier is an ID. For Excel import, it's a label.
-            const task = availableTasks.find(t => isInitialLoad ? t.id === taskIdentifier : t.label === taskIdentifier);
+            const task = availableTasks.find(t => t.label === taskLabel);
             
             if (!task) {
-                console.warn(`Tarea "${taskIdentifier}" no encontrada en availableTasks. Saltando...`);
+                console.warn(`Tarea "${taskLabel}" no encontrada en availableTasks. Saltando...`);
                 return Promise.resolve();
             }
 
             const idealTimeDoc: IdealTime = {
-                id: `${power}-${task.id}`, // ALWAYS use task.id for consistency
+                id: `${power}-${task.id}`,
                 power,
-                task: task.label, // Store the human-readable label
+                task: task.label,
                 time,
             };
             processedCount++;
@@ -127,10 +120,6 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
               ),
             description: `${processedCount} registros de tiempo ideal han sido guardados.`,
         });
-        
-        if (isInitialLoad) {
-            clearSuggestedTimes();
-        }
 
         onImport(); // This closes the dialog
       } catch (e) {
@@ -142,25 +131,6 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
   const handleConfirmImport = () => {
     if (importedData.length > 0) {
        processAndSaveData(importedData);
-    }
-  };
-  
-  const handleInitialLoad = () => {
-    const dataFromConstants: ExcelRow[] = [];
-    Object.entries(hardcodedSuggestedTimes).forEach(([power, tasks]) => {
-        Object.entries(tasks).forEach(([taskId, time]) => {
-            dataFromConstants.push({
-                'Potencia': power,
-                'Tarea': taskId, // Use task ID from constants
-                'Tiempo (horas)': time,
-            });
-        });
-    });
-    
-    if (dataFromConstants.length > 0) {
-        processAndSaveData(dataFromConstants, true);
-    } else {
-        toast({ title: "Sin Datos", description: "No se encontraron tiempos para cargar.", variant: "destructive"});
     }
   };
 
@@ -185,20 +155,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
   return (
     <div className="space-y-4">
         <div className="space-y-2">
-            <h4 className="font-semibold text-center">Opción 1: Carga Inicial (Recomendado)</h4>
-            <p className="text-sm text-muted-foreground text-center">
-                Cargue la base de datos con los tiempos sugeridos predefinidos. Esto borrará los datos anteriores.
-            </p>
-            <Button onClick={handleInitialLoad} className="w-full">
-                <DatabaseZap className="mr-2 h-4 w-4" />
-                Cargar Tiempos Ideales Iniciales
-            </Button>
-        </div>
-
-        <Separator />
-
-        <div className="space-y-2">
-            <h4 className="font-semibold text-center">Opción 2: Importar desde Excel</h4>
+            <h4 className="font-semibold text-center">Importar desde Excel</h4>
             <Alert>
                 <FileText className="h-4 w-4" />
                 <AlertTitle>Formato del Archivo</AlertTitle>
