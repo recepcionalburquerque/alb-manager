@@ -49,27 +49,27 @@ export const mecanizadoSubTasks = [
 
 // Re-structured to use task IDs for consistency
 export let suggestedTimes: Record<string, Record<string, number>> = {
-  "0.5 HP": { "bobinado": 2.5, "mecanizado_torneria": 1.5, "armado_ensayos": 2 },
-  "0.75 HP": { "bobinado": 2.75, "mecanizado_torneria": 1.75, "armado_ensayos": 2.25 },
-  "1 HP": { "bobinado": 3, "mecanizado_torneria": 2, "armado_ensayos": 2.5 },
-  "1.5 HP": { "bobinado": 3.5, "mecanizado_torneria": 2, "armado_ensayos": 2.5 },
-  "2 HP": { "bobinado": 4, "mecanizado_torneria": 2.25, "armado_ensayos": 2.75 },
-  "3 HP": { "bobinado": 4.5, "mecanizado_torneria": 2.25, "armado_ensayos": 2.75 },
-  "4 HP": { "bobinado": 5, "mecanizado_torneria": 2.5, "armado_ensayos": 3 },
-  "5.5 HP": { "bobinado": 5.5, "mecanizado_torneria": 2.5, "armado_ensayos": 3 },
-  "7.5 HP": { "bobinado": 6, "mecanizado_torneria": 3, "armado_ensayos": 3.5 },
-  "10 HP": { "bobinado": 7, "mecanizado_torneria": 3, "armado_ensayos": 3.5 },
-  "13.5 HP": { "bobinado": 8, "mecanizado_torneria": 4, "armado_ensayos": 4 },
-  "15 HP": { "bobinado": 9, "mecanizado_torneria": 4, "armado_ensayos": 4.5 },
-  "20 HP": { "bobinado": 10, "mecanizado_torneria": 5, "armado_ensayos": 5 },
-  "25 HP": { "bobinado": 12, "mecanizado_torneria": 6, "armado_ensayos": 5.5 },
-  "30 HP": { "bobinado": 14, "mecanizado_torneria": 7, "armado_ensayos": 6 },
-  "40 HP": { "bobinado": 16, "mecanizado_torneria": 8, "armado_ensayos": 7 },
-  "50 HP": { "bobinado": 18, "mecanizado_torneria": 9, "armado_ensayos": 8 },
-  "60 HP": { "bobinado": 20, "mecanizado_torneria": 10, "armado_ensayos": 9 },
-  "75 HP": { "bobinado": 22, "mecanizado_torneria": 11, "armado_ensayos": 10 },
-  "100 HP": { "bobinado": 24, "mecanizado_torneria": 12, "armado_ensayos": 11 },
-  "125 HP": { "bobinado": 28, "mecanizado_torneria": 14, "armado_ensayos": 12 }
+  "0.5 HP": { "desarmado_presupuesto": 0.5, "cortado_aislado": 1.5, "bobinado": 3.5, "raspado_armado_bornera": 0.58, "barnizado": 0.25, "limpieza_partes": 0.5, "lavado_estator": 0.5, "mecanizado_torneria": 2, "armado_ensayos": 1, "pintura": 0.5, "inspeccion_ensayos_informes": 1.5, "balanceos_dinamicos": 1 },
+  "0.75 HP": { "desarmado_presupuesto": 0.5, "cortado_aislado": 1.5, "bobinado": 3.5, "raspado_armado_bornera": 0.58, "barnizado": 0.25, "limpieza_partes": 0.5, "lavado_estator": 0.5, "mecanizado_torneria": 2, "armado_ensayos": 1, "pintura": 0.5, "inspeccion_ensayos_informes": 1.5, "balanceos_dinamicos": 1 },
+  "1 HP": { "desarmado_presupuesto": 0.5, "cortado_aislado": 1.5, "bobinado": 4, "raspado_armado_bornera": 0.58, "barnizado": 0.25, "limpieza_partes": 0.5, "lavado_estator": 0.5, "mecanizado_torneria": 2, "armado_ensayos": 1, "pintura": 0.5, "inspeccion_ensayos_informes": 1.5, "balanceos_dinamicos": 1 },
+  "1.5 HP": { "desarmado_presupuesto": 0.75, "cortado_aislado": 2, "bobinado": 4.5, "raspado_armado_bornera": 0.67, "barnizado": 0.33, "limpieza_partes": 0.75, "lavado_estator": 0.5, "mecanizado_torneria": 2.5, "armado_ensayos": 1.5, "pintura": 0.5, "inspeccion_ensayos_informes": 2, "balanceos_dinamicos": 1.5 },
+  "2 HP": { "desarmado_presupuesto": 0.75, "cortado_aislado": 2, "bobinado": 5, "raspado_armado_bornera": 0.67, "barnizado": 0.33, "limpieza_partes": 0.75, "lavado_estator": 0.5, "mecanizado_torneria": 2.5, "armado_ensayos": 1.5, "pintura": 0.5, "inspeccion_ensayos_informes": 2, "balanceos_dinamicos": 1.5 },
+  "3 HP": { "desarmado_presupuesto": 0.75, "cortado_aislado": 2.5, "bobinado": 5.5, "raspado_armado_bornera": 0.75, "barnizado": 0.42, "limpieza_partes": 1, "lavado_estator": 0.75, "mecanizado_torneria": 3, "armado_ensayos": 2, "pintura": 0.75, "inspeccion_ensayos_informes": 2, "balanceos_dinamicos": 2 },
+  "4 HP": { "desarmado_presupuesto": 1, "cortado_aislado": 2.5, "bobinado": 6, "raspado_armado_bornera": 0.75, "barnizado": 0.42, "limpieza_partes": 1, "lavado_estator": 0.75, "mecanizado_torneria": 3.5, "armado_ensayos": 2.5, "pintura": 1, "inspeccion_ensayos_informes": 2.5, "balanceos_dinamicos": 2 },
+  "5.5 HP": { "desarmado_presupuesto": 1, "cortado_aislado": 3, "bobinado": 7, "raspado_armado_bornera": 1, "barnizado": 0.5, "limpieza_partes": 1, "lavado_estator": 1, "mecanizado_torneria": 4, "armado_ensayos": 2.5, "pintura": 1, "inspeccion_ensayos_informes": 2.5, "balanceos_dinamicos": 2.5 },
+  "7.5 HP": { "desarmado_presupuesto": 1.5, "cortado_aislado": 3.5, "bobinado": 8, "raspado_armado_bornera": 1, "barnizado": 0.5, "limpieza_partes": 1.5, "lavado_estator": 1, "mecanizado_torneria": 4.5, "armado_ensayos": 3, "pintura": 1, "inspeccion_ensayos_informes": 3, "balanceos_dinamicos": 2.5 },
+  "10 HP": { "desarmado_presupuesto": 1.5, "cortado_aislado": 4, "bobinado": 10, "raspado_armado_bornera": 1.5, "barnizado": 0.75, "limpieza_partes": 1.5, "lavado_estator": 1, "mecanizado_torneria": 5, "armado_ensayos": 3.5, "pintura": 1, "inspeccion_ensayos_informes": 3, "balanceos_dinamicos": 3 },
+  "13.5 HP": { "desarmado_presupuesto": 2, "cortado_aislado": 5, "bobinado": 12, "raspado_armado_bornera": 1.5, "barnizado": 0.75, "limpieza_partes": 2, "lavado_estator": 1.5, "mecanizado_torneria": 6, "armado_ensayos": 4, "pintura": 1.5, "inspeccion_ensayos_informes": 3.5, "balanceos_dinamicos": 3.5 },
+  "15 HP": { "desarmado_presupuesto": 2, "cortado_aislado": 5.5, "bobinado": 14, "raspado_armado_bornera": 2, "barnizado": 1, "limpieza_partes": 2, "lavado_estator": 1.5, "mecanizado_torneria": 6.5, "armado_ensayos": 4.5, "pintura": 1.5, "inspeccion_ensayos_informes": 3.5, "balanceos_dinamicos": 3.5 },
+  "20 HP": { "desarmado_presupuesto": 2.5, "cortado_aislado": 6, "bobinado": 16, "raspado_armado_bornera": 2, "barnizado": 1, "limpieza_partes": 2.5, "lavado_estator": 2, "mecanizado_torneria": 7, "armado_ensayos": 5, "pintura": 2, "inspeccion_ensayos_informes": 4, "balanceos_dinamicos": 4 },
+  "25 HP": { "desarmado_presupuesto": 2.5, "cortado_aislado": 7, "bobinado": 18, "raspado_armado_bornera": 2.5, "barnizado": 1.25, "limpieza_partes": 2.5, "lavado_estator": 2, "mecanizado_torneria": 8, "armado_ensayos": 5.5, "pintura": 2, "inspeccion_ensayos_informes": 4, "balanceos_dinamicos": 4.5 },
+  "30 HP": { "desarmado_presupuesto": 3, "cortado_aislado": 8, "bobinado": 20, "raspado_armado_bornera": 2.5, "barnizado": 1.25, "limpieza_partes": 3, "lavado_estator": 2.5, "mecanizado_torneria": 9, "armado_ensayos": 6, "pintura": 2.5, "inspeccion_ensayos_informes": 4.5, "balanceos_dinamicos": 5 },
+  "40 HP": { "desarmado_presupuesto": 3, "cortado_aislado": 9, "bobinado": 24, "raspado_armado_bornera": 3, "barnizado": 1.5, "limpieza_partes": 3, "lavado_estator": 2.5, "mecanizado_torneria": 10, "armado_ensayos": 7, "pintura": 2.5, "inspeccion_ensayos_informes": 4.5, "balanceos_dinamicos": 5.5 },
+  "50 HP": { "desarmado_presupuesto": 3.5, "cortado_aislado": 11, "bobinado": 28, "raspado_armado_bornera": 3.5, "barnizado": 1.75, "limpieza_partes": 3.5, "lavado_estator": 3, "mecanizado_torneria": 12, "armado_ensayos": 8, "pintura": 3, "inspeccion_ensayos_informes": 5, "balanceos_dinamicos": 6 },
+  "60 HP": { "desarmado_presupuesto": 4, "cortado_aislado": 12, "bobinado": 32, "raspado_armado_bornera": 4, "barnizado": 2, "limpieza_partes": 4, "lavado_estator": 3, "mecanizado_torneria": 14, "armado_ensayos": 9, "pintura": 3, "inspeccion_ensayos_informes": 5.5, "balanceos_dinamicos": 6.5 },
+  "75 HP": { "desarmado_presupuesto": 4.5, "cortado_aislado": 14, "bobinado": 36, "raspado_armado_bornera": 4.5, "barnizado": 2.25, "limpieza_partes": 4.5, "lavado_estator": 3.5, "mecanizado_torneria": 16, "armado_ensayos": 10, "pintura": 3.5, "inspeccion_ensayos_informes": 6, "balanceos_dinamicos": 7 },
+  "100 HP": { "desarmado_presupuesto": 5, "cortado_aislado": 16, "bobinado": 40, "raspado_armado_bornera": 5, "barnizado": 2.5, "limpieza_partes": 5, "lavado_estator": 4, "mecanizado_torneria": 18, "armado_ensayos": 11, "pintura": 4, "inspeccion_ensayos_informes": 6.5, "balanceos_dinamicos": 8 },
+  "125 HP": { "desarmado_presupuesto": 6, "cortado_aislado": 18, "bobinado": 48, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 }
 };
 
 export function clearSuggestedTimes() {
@@ -79,3 +79,4 @@ export function clearSuggestedTimes() {
 export const historicalDataExample = `1. Motor, Bobinado, 50HP, 1500RPM, 16h 0min.
 2. Motor, Bobinado, 60HP, 1500RPM, 18h 0min.
 3. Bomba, Armado / ensayos, 20HP, 3000RPM, 4h 0min.`;
+

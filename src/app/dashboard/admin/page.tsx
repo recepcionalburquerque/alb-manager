@@ -537,7 +537,6 @@ export default function AdminDashboardPage() {
                                 }}/>
                             </DialogContent>
                         </Dialog>
-                         <Button>Agregar Nuevo</Button>
                          {isAnyTimeEdited && <Button onClick={handleSaveAllIdealTimes}>Guardar Todo</Button>}
                     </div>
                 </CardHeader>

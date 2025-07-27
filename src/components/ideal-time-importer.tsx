@@ -1,3 +1,4 @@
+
 // src/components/ideal-time-importer.tsx
 'use client';
 
@@ -87,6 +88,8 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
         if (isInitialLoad) {
             await clearIdealTimes();
         }
+        
+        let processedCount = 0;
 
         const promises = dataToSave.map(item => {
             const power = item['Potencia'];
@@ -95,18 +98,21 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
 
             if (!power || !taskIdentifier || isNaN(time)) return Promise.resolve();
             
-            const task = availableTasks.find(t => t.id === taskIdentifier);
+            // For initial load, taskIdentifier is an ID. For Excel import, it's a label.
+            const task = availableTasks.find(t => isInitialLoad ? t.id === taskIdentifier : t.label === taskIdentifier);
+            
             if (!task) {
-                console.warn(`Tarea con ID "${taskIdentifier}" no encontrada en availableTasks. Saltando...`);
+                console.warn(`Tarea "${taskIdentifier}" no encontrada en availableTasks. Saltando...`);
                 return Promise.resolve();
             }
 
             const idealTimeDoc: IdealTime = {
-                id: `${power}-${task.id}`,
+                id: `${power}-${task.id}`, // ALWAYS use task.id for consistency
                 power,
                 task: task.label, // Store the human-readable label
                 time,
             };
+            processedCount++;
             return upsertIdealTime(idealTimeDoc);
         });
         
@@ -119,7 +125,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
                     <span className="font-semibold">Importación Exitosa</span>
                   </div>
               ),
-            description: `${dataToSave.length} registros de tiempo ideal han sido guardados en la base de datos.`,
+            description: `${processedCount} registros de tiempo ideal han sido guardados.`,
         });
         
         if (isInitialLoad) {
@@ -135,14 +141,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
 
   const handleConfirmImport = () => {
     if (importedData.length > 0) {
-       const dataToProcess = importedData.map(item => {
-           const task = availableTasks.find(t => t.label === item.Tarea);
-           return {
-               ...item,
-               Tarea: task ? task.id : item.Tarea, // Convert label to ID
-           };
-       });
-       processAndSaveData(dataToProcess);
+       processAndSaveData(importedData);
     }
   };
   
@@ -161,7 +160,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
     if (dataFromConstants.length > 0) {
         processAndSaveData(dataFromConstants, true);
     } else {
-        toast({ title: "Sin Datos", description: "No se encontraron tiempos para cargar desde las constantes.", variant: "destructive"});
+        toast({ title: "Sin Datos", description: "No se encontraron tiempos para cargar.", variant: "destructive"});
     }
   };
 
@@ -188,7 +187,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
         <div className="space-y-2">
             <h4 className="font-semibold text-center">Opción 1: Carga Inicial (Recomendado)</h4>
             <p className="text-sm text-muted-foreground text-center">
-                Cargue la base de datos con los tiempos sugeridos predefinidos en la aplicación. Esto borrará los datos anteriores.
+                Cargue la base de datos con los tiempos sugeridos predefinidos. Esto borrará los datos anteriores.
             </p>
             <Button onClick={handleInitialLoad} className="w-full">
                 <DatabaseZap className="mr-2 h-4 w-4" />
