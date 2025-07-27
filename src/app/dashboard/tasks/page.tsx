@@ -21,11 +21,10 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc, getDocs, query, where, or } from '@/lib/firestore';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { onSnapshot, query, where, getDocs, or } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { onSnapshot } from 'firebase/firestore';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
@@ -200,7 +199,6 @@ export default function TasksPage() {
 
         const timestamp = now.getTime();
         
-        // Find the unassigned pending task for this OT and task type
         const q = query(
             collection(db, 'tasks'),
             where('otId', '==', foundOt.id),
@@ -210,15 +208,13 @@ export default function TasksPage() {
         const pendingTasksSnap = await getDocs(q);
 
         if (pendingTasksSnap.empty) {
-            toast({ title: "Error", description: "No se encontró la tarea pendiente para esta OT. Puede que ya haya sido iniciada.", variant: "destructive" });
+            toast({ title: "Error", description: "No se encontró la tarea pendiente para esta OT. Puede que ya haya sido iniciada por otro operario.", variant: "destructive" });
             return;
         }
         
-        // Take the first available task
         const taskToStartDoc = pendingTasksSnap.docs[0];
         const uniqueId = taskToStartDoc.id;
 
-        // Prepare update object with all necessary fields to start it
         const newTaskInfo: Partial<CurrentTaskInfo> = {
             userId: currentUser.id,
             status: 'En Proceso',
@@ -232,6 +228,7 @@ export default function TasksPage() {
         try {
             await startTask({ ...newTaskInfo, uniqueId });
 
+            // CRITICAL FIX: Only update OT status if it's 'Ingresado'
             if (foundOt.status === 'Ingresado') {
                 await updateOt(foundOt.id, { status: 'En Proceso' });
             }
@@ -273,7 +270,6 @@ export default function TasksPage() {
   
       const timestamp = now.getTime();
       
-      // Use Firestore's auto-ID generation for the document reference
       const sessionTaskRef = doc(collection(db, 'tasks'));
       const sessionTaskId = sessionTaskRef.id;
   
@@ -286,7 +282,7 @@ export default function TasksPage() {
         startTime: timestamp,
         lastStartTime: timestamp,
         accumulatedTime: 0,
-        uniqueId: sessionTaskId, // Ensure the generated ID is saved in the document
+        uniqueId: sessionTaskId,
         activeTabId: tabId,
         lastHeartbeat: timestamp,
         varnishBatchOtIds: [foundOt.id],
