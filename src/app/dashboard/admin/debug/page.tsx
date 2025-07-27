@@ -63,8 +63,6 @@ export default function DebugToolsPage() {
             const tasksMap: Record<string, CurrentTaskInfo> = {};
             querySnapshot.forEach(doc => {
                 const task = doc.data() as CurrentTaskInfo;
-                // For Varnish sessions, the uniqueId might be different from the doc id if we change logic later.
-                // It's safer to use the document's own ID for deletion.
                 task.uniqueId = doc.id;
                 tasksMap[task.userId] = task;
             });
@@ -99,7 +97,8 @@ export default function DebugToolsPage() {
 
             const batch = writeBatch(db);
 
-            // Delete the active task document using its actual document ID
+            // This logic now handles any type of task, including regular tasks and varnish sessions,
+            // as long as it's found by the query.
             const taskRef = doc(db, 'tasks', userTask.uniqueId);
             batch.delete(taskRef);
             
@@ -264,5 +263,3 @@ export default function DebugToolsPage() {
         </div>
     );
 }
-
-    
