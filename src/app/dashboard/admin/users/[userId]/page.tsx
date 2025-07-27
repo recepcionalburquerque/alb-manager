@@ -298,8 +298,11 @@ export default function UserProfilePage() {
         const pausesSeconds = dailyActivity.filter(p => p.type === 'pause').reduce((acc, p) => acc + p.duration, 0);
         const lunchSeconds = dailyActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + p.duration, 0);
         
-        const deadTimeSeconds = Math.max(0, (totalWorkHours * 3600) - operativeTimeSeconds - pausesSeconds - lunchSeconds);
-        const extraTimeSeconds = Math.max(0, (operativeTimeSeconds / 3600) - totalWorkHours) * 3600;
+        const totalWorkSeconds = totalWorkHours * 3600;
+        const totalAccountedTime = operativeTimeSeconds + pausesSeconds + lunchSeconds;
+
+        const deadTimeSeconds = Math.max(0, totalWorkSeconds - totalAccountedTime);
+        const extraTimeSeconds = Math.max(0, operativeTimeSeconds - totalWorkSeconds);
         const normalOperativeTime = operativeTimeSeconds - extraTimeSeconds;
         
         const performanceRatios = userTasks
