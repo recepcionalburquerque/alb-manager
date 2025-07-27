@@ -17,6 +17,7 @@ import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
 import { format, toZonedTime } from 'date-fns-tz';
+import { VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 
 interface User {
   id: string;
@@ -62,6 +63,9 @@ export default function DebugToolsPage() {
             const tasksMap: Record<string, CurrentTaskInfo> = {};
             querySnapshot.forEach(doc => {
                 const task = doc.data() as CurrentTaskInfo;
+                // For Varnish sessions, the uniqueId might be different from the doc id if we change logic later.
+                // It's safer to use the document's own ID for deletion.
+                task.uniqueId = doc.id;
                 tasksMap[task.userId] = task;
             });
             setLiveTasks(tasksMap);
@@ -95,13 +99,13 @@ export default function DebugToolsPage() {
 
             const batch = writeBatch(db);
 
-            // Delete the active task document
+            // Delete the active task document using its actual document ID
             const taskRef = doc(db, 'tasks', userTask.uniqueId);
             batch.delete(taskRef);
             
-            // If it was an authorization request, delete that too
+            // If it was an authorization request, delete that too (safe to do even if it doesn't exist)
             const authRef = doc(db, 'authorizations', userTask.uniqueId);
-            batch.delete(authRef); // It's safe to delete even if it doesn't exist
+            batch.delete(authRef);
 
             await batch.commit();
             
@@ -260,3 +264,5 @@ export default function DebugToolsPage() {
         </div>
     );
 }
+
+    
