@@ -95,7 +95,6 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
 
             if (!power || !taskLabel || isNaN(time)) return Promise.resolve();
             
-            // Find the task by its label to get the consistent ID
             const task = availableTasks.find(t => t.label === taskLabel);
             if (!task) {
                 console.warn(`Tarea "${taskLabel}" no encontrada en availableTasks. Saltando...`);
@@ -103,9 +102,9 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
             }
 
             const idealTimeDoc: IdealTime = {
-                id: `${power}-${task.id}`, // Use task.id for consistency
+                id: `${power}-${task.id}`,
                 power,
-                task: task.label, // Store the human-readable label
+                task: task.label,
                 time,
             };
             return upsertIdealTime(idealTimeDoc);
