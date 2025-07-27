@@ -47,29 +47,29 @@ export const mecanizadoSubTasks = [
     { id: 'encamisar_alojamiento_sello_tapa', label: 'Encamisar alojamiento sello en tapa' },
 ];
 
-// Deprecated - will be removed once all logic is migrated to use idealTimes from Firestore
+// Re-structured to use task IDs for consistency
 export let suggestedTimes: Record<string, Record<string, number>> = {
-  "0.5 HP": { "Bobinado": 2.5, "Mecanizado y tornería": 1.5, "Armado / ensayos": 2 },
-  "0.75 HP": { "Bobinado": 2.75, "Mecanizado y tornería": 1.75, "Armado / ensayos": 2.25 },
-  "1 HP": { "Bobinado": 3, "Mecanizado y tornería": 2, "Armado / ensayos": 2.5 },
-  "1.5 HP": { "Bobinado": 3.5, "Mecanizado y tornería": 2, "Armado / ensayos": 2.5 },
-  "2 HP": { "Bobinado": 4, "Mecanizado y tornería": 2.25, "Armado / ensayos": 2.75 },
-  "3 HP": { "Bobinado": 4.5, "Mecanizado y tornería": 2.25, "Armado / ensayos": 2.75 },
-  "4 HP": { "Bobinado": 5, "Mecanizado y tornería": 2.5, "Armado / ensayos": 3 },
-  "5.5 HP": { "Bobinado": 5.5, "Mecanizado y tornería": 2.5, "Armado / ensayos": 3 },
-  "7.5 HP": { "Bobinado": 6, "Mecanizado y tornería": 3, "Armado / ensayos": 3.5 },
-  "10 HP": { "Bobinado": 7, "Mecanizado y tornería": 3, "Armado / ensayos": 3.5 },
-  "13.5 HP": { "Bobinado": 8, "Mecanizado y tornería": 4, "Armado / ensayos": 4 },
-  "15 HP": { "Bobinado": 9, "Mecanizado y tornería": 4, "Armado / ensayos": 4.5 },
-  "20 HP": { "Bobinado": 10, "Mecanizado y tornería": 5, "Armado / ensayos": 5 },
-  "25 HP": { "Bobinado": 12, "Mecanizado y tornería": 6, "Armado / ensayos": 5.5 },
-  "30 HP": { "Bobinado": 14, "Mecanizado y tornería": 7, "Armado / ensayos": 6 },
-  "40 HP": { "Bobinado": 16, "Mecanizado y tornería": 8, "Armado / ensayos": 7 },
-  "50 HP": { "Bobinado": 18, "Mecanizado y tornería": 9, "Armado / ensayos": 8 },
-  "60 HP": { "Bobinado": 20, "Mecanizado y tornería": 10, "Armado / ensayos": 9 },
-  "75 HP": { "Bobinado": 22, "Mecanizado y tornería": 11, "Armado / ensayos": 10 },
-  "100 HP": { "Bobinado": 24, "Mecanizado y tornería": 12, "Armado / ensayos": 11 },
-  "125 HP": { "Bobinado": 28, "Mecanizado y tornería": 14, "Armado / ensayos": 12 }
+  "0.5 HP": { "bobinado": 2.5, "mecanizado_torneria": 1.5, "armado_ensayos": 2 },
+  "0.75 HP": { "bobinado": 2.75, "mecanizado_torneria": 1.75, "armado_ensayos": 2.25 },
+  "1 HP": { "bobinado": 3, "mecanizado_torneria": 2, "armado_ensayos": 2.5 },
+  "1.5 HP": { "bobinado": 3.5, "mecanizado_torneria": 2, "armado_ensayos": 2.5 },
+  "2 HP": { "bobinado": 4, "mecanizado_torneria": 2.25, "armado_ensayos": 2.75 },
+  "3 HP": { "bobinado": 4.5, "mecanizado_torneria": 2.25, "armado_ensayos": 2.75 },
+  "4 HP": { "bobinado": 5, "mecanizado_torneria": 2.5, "armado_ensayos": 3 },
+  "5.5 HP": { "bobinado": 5.5, "mecanizado_torneria": 2.5, "armado_ensayos": 3 },
+  "7.5 HP": { "bobinado": 6, "mecanizado_torneria": 3, "armado_ensayos": 3.5 },
+  "10 HP": { "bobinado": 7, "mecanizado_torneria": 3, "armado_ensayos": 3.5 },
+  "13.5 HP": { "bobinado": 8, "mecanizado_torneria": 4, "armado_ensayos": 4 },
+  "15 HP": { "bobinado": 9, "mecanizado_torneria": 4, "armado_ensayos": 4.5 },
+  "20 HP": { "bobinado": 10, "mecanizado_torneria": 5, "armado_ensayos": 5 },
+  "25 HP": { "bobinado": 12, "mecanizado_torneria": 6, "armado_ensayos": 5.5 },
+  "30 HP": { "bobinado": 14, "mecanizado_torneria": 7, "armado_ensayos": 6 },
+  "40 HP": { "bobinado": 16, "mecanizado_torneria": 8, "armado_ensayos": 7 },
+  "50 HP": { "bobinado": 18, "mecanizado_torneria": 9, "armado_ensayos": 8 },
+  "60 HP": { "bobinado": 20, "mecanizado_torneria": 10, "armado_ensayos": 9 },
+  "75 HP": { "bobinado": 22, "mecanizado_torneria": 11, "armado_ensayos": 10 },
+  "100 HP": { "bobinado": 24, "mecanizado_torneria": 12, "armado_ensayos": 11 },
+  "125 HP": { "bobinado": 28, "mecanizado_torneria": 14, "armado_ensayos": 12 }
 };
 
 export function clearSuggestedTimes() {

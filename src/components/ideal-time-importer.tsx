@@ -1,3 +1,4 @@
+
 // src/components/ideal-time-importer.tsx
 'use client';
 
@@ -90,19 +91,20 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
 
         const promises = dataToSave.map(item => {
             const power = item['Potencia'];
-            const taskLabel = item['Tarea'];
+            const taskIdentifier = item['Tarea']; // This can be label or id
             const time = item['Tiempo (horas)'];
 
-            if (!power || !taskLabel || isNaN(time)) return Promise.resolve();
+            if (!power || !taskIdentifier || isNaN(time)) return Promise.resolve();
             
-            const task = availableTasks.find(t => t.label === taskLabel);
+            // Find task by ID first, then by label, for flexibility
+            const task = availableTasks.find(t => t.id === taskIdentifier) || availableTasks.find(t => t.label === taskIdentifier);
             if (!task) {
-                console.warn(`Tarea "${taskLabel}" no encontrada en availableTasks. Saltando...`);
+                console.warn(`Tarea "${taskIdentifier}" no encontrada en availableTasks. Saltando...`);
                 return Promise.resolve();
             }
 
             const idealTimeDoc: IdealTime = {
-                id: `${power}-${task.id}`, // Use task.id for consistency
+                id: `${power}-${task.id}`, // Always use task.id for consistency
                 power,
                 task: task.label, // Store the human-readable label
                 time,
@@ -142,10 +144,10 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
   const handleInitialLoad = () => {
     const dataFromConstants: ExcelRow[] = [];
     Object.entries(hardcodedSuggestedTimes).forEach(([power, tasks]) => {
-        Object.entries(tasks).forEach(([task, time]) => {
+        Object.entries(tasks).forEach(([taskId, time]) => {
             dataFromConstants.push({
                 'Potencia': power,
-                'Tarea': task,
+                'Tarea': taskId, // Use task ID from constants
                 'Tiempo (horas)': time,
             });
         });
