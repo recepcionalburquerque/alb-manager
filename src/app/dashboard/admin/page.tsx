@@ -101,8 +101,11 @@ export default function AdminDashboardPage() {
         }
 
         const [power, ...taskParts] = id.split('-');
-        const task = taskParts.join('-').replace(/-/g, ' / '); // Re-join and re-format
-        const idealTimeDoc: IdealTime = { id, power, task, time: newTime };
+        const task = taskParts.join('-'); 
+        
+        const taskLabel = availableTasks.find(t => t.id === task)?.label || task;
+        
+        const idealTimeDoc: IdealTime = { id, power, task: taskLabel, time: newTime };
         
         try {
             await upsertIdealTime(idealTimeDoc);
@@ -122,8 +125,9 @@ export default function AdminDashboardPage() {
             const newTime = parseFloat(timeStr.replace(',', '.'));
             if (isNaN(newTime) || newTime < 0) return Promise.resolve();
             const [power, ...taskParts] = id.split('-');
-            const task = taskParts.join('-').replace(/-/g, ' / ');
-            const idealTimeDoc: IdealTime = { id, power, task, time: newTime };
+            const task = taskParts.join('-');
+            const taskLabel = availableTasks.find(t => t.id === task)?.label || task;
+            const idealTimeDoc: IdealTime = { id, power, task: taskLabel, time: newTime };
             return upsertIdealTime(idealTimeDoc);
         });
         await Promise.all(promises);
@@ -264,15 +268,15 @@ export default function AdminDashboardPage() {
     const filteredIdealTimes = useMemo(() => {
         const idealTimesData = hpOptions.flatMap(hp => 
             availableTasks.map(task => {
-                const id = `${hp}-${task.label}`.replace(/\s\/\s/g, '-');
+                const id = `${hp}-${task.id}`;
                 const time = idealTimesMap.get(id)?.time ?? null;
-                return { id, hp, task: task.label, time };
+                return { id, hp, task: task.label, taskId: task.id, time };
             })
         );
         
         const withAverages = idealTimesData.map(idealTime => {
             const matchingTasks = allCompletedTasks.filter(
-                completed => completed.details.power === idealTime.hp && availableTasks.find(t => t.id === completed.details.task)?.label === idealTime.task
+                completed => completed.details.power === idealTime.hp && completed.details.task === idealTime.taskId
             );
             
             if (matchingTasks.length === 0) {
@@ -417,7 +421,7 @@ export default function AdminDashboardPage() {
                                                     ? `Recibida de: ${users.find(u => u.id === task.transferInfo?.fromUserId)?.name || 'N/A'}`
                                                     : null;
                                                 
-                                                const idealTimeId = `${task.details.power}-${task.taskName}`.replace(/\s\/\s/g, '-');
+                                                const idealTimeId = `${task.details.power}-${task.details.task}`;
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
                                                 const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
 
