@@ -28,6 +28,7 @@ interface TaskTrackerProps {
   finishButtonText?: string;
   isBatchTask?: boolean;
   batchTaskCount?: number;
+  currentTime: number; // Controlled time from parent
 }
 
 const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
@@ -40,9 +41,8 @@ export function TaskTracker({
     finishButtonText = 'Finalizar Tarea',
     isBatchTask = false,
     batchTaskCount = 0,
+    currentTime,
 }: TaskTrackerProps) {
-  const [time, setTime] = useState(taskInfo.accumulatedTime || 0);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const [suspensionReason, setSuspensionReason] = useState('');
   const [notes, setNotes] = useState(taskInfo.notes || '');
   const { user, tabId } = useTabSession();
@@ -65,21 +65,9 @@ export function TaskTracker({
     } catch(e) { console.error(e) }
   }, [user]);
 
-  const calculateElapsedTime = useCallback(() => {
-      const { accumulatedTime = 0, lastStartTime, status } = taskInfo;
-      if (status !== 'En Proceso' || !lastStartTime) {
-          return accumulatedTime;
-      }
-      const now = Date.now();
-      const activeDuration = Math.floor((now - lastStartTime) / 1000);
-      return accumulatedTime + activeDuration;
-  }, [taskInfo]);
-
-
   useEffect(() => {
     if (taskInfo.activeTabId && taskInfo.activeTabId !== tabId && taskInfo.status === 'En Proceso') {
       setIsSyncPaused(true);
-      if (intervalRef.current) clearInterval(intervalRef.current);
     } else {
       setIsSyncPaused(false);
     }
@@ -87,22 +75,9 @@ export function TaskTracker({
 
 
   useEffect(() => {
-    if (taskInfo.status === 'En Proceso' && !isSyncPaused) {
-      intervalRef.current = setInterval(() => setTime(calculateElapsedTime()), 1000);
-    } else {
-      setTime(taskInfo.accumulatedTime || 0);
-    }
-    
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [taskInfo, calculateElapsedTime, isSyncPaused]);
-
-  useEffect(() => {
     let lunchInterval: NodeJS.Timeout | null = null;
     if (taskInfo.status === 'En Almuerzo') {
         let remainingTime = LUNCH_DURATION_SECONDS;
-        // This calculates remaining time based on when lunch officially started
         if (taskInfo.lastStartTime) { 
             const elapsed = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
             remainingTime -= elapsed;
@@ -115,7 +90,6 @@ export function TaskTracker({
                     return prev - 1;
                 }
                 if(lunchInterval) clearInterval(lunchInterval);
-                // When timer finishes, resume automatically
                 if (taskInfo.status === 'En Almuerzo') {
                    handleResume(true); 
                 }
@@ -222,7 +196,7 @@ export function TaskTracker({
                         <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
                          <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                             <Clock className="h-4 w-4" />
-                            <span>Tiempo Registrado: {formatTime(time)}</span>
+                            <span>Tiempo Registrado: {formatTime(currentTime)}</span>
                         </div>
                     </div>
                     <Badge variant={getStatusBadgeVariant()}>{taskInfo.status}</Badge>
@@ -267,7 +241,7 @@ export function TaskTracker({
                   {taskInfo.status === 'Pausada' ? 'Tiempo Acumulado:' : taskInfo.status === 'En Almuerzo' ? 'Tiempo de Almuerzo:' : 'Tiempo Real de Ejecución:'}
                 </span>
                 <span className={`text-2xl font-mono font-semibold w-[100px] ${taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada' ? 'text-red-500' : 'text-primary'}`}>
-                    {taskInfo.status === 'En Almuerzo' ? formatTime(lunchCountdown ?? 0) : formatTime(time)}
+                    {taskInfo.status === 'En Almuerzo' ? formatTime(lunchCountdown ?? 0) : formatTime(currentTime)}
                 </span>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">

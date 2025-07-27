@@ -1,13 +1,13 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Search, Wind, PlusCircle, Trash2, QrCode } from 'lucide-react';
+import { Search, Wind, PlusCircle, Trash2, QrCode, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import type { OT } from '../../../ots/page';
@@ -19,9 +19,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { QrScanner } from '@/components/qr-scanner';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TaskTracker, TaskStatus } from '@/components/task-tracker';
-import type { AuthorizationRequest } from '../../../authorizations/page';
-import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, doc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection } from '@/lib/firestore';
+import { onSnapshot, query, where, doc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 
@@ -31,10 +30,36 @@ export default function VarnishSessionPage() {
     const [allOts, setAllOts] = useState<OT[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [qrScannerOpen, setQrScannerOpen] = useState(false);
+    const [currentTime, setCurrentTime] = useState(0);
+    const intervalRef = useRef<NodeJS.Timeout | null>(null);
     
     const { user: currentUser, tabId } = useTabSession();
     const { toast } = useToast();
     const router = useRouter();
+
+    const calculateElapsedTime = useCallback(() => {
+        if (!sessionInfo) return 0;
+        const { accumulatedTime = 0, lastStartTime, status } = sessionInfo;
+        if (status !== 'En Proceso' || !lastStartTime) {
+            return accumulatedTime;
+        }
+        const now = Date.now();
+        const activeDuration = Math.floor((now - lastStartTime) / 1000);
+        return accumulatedTime + activeDuration;
+    }, [sessionInfo]);
+
+    useEffect(() => {
+        if (sessionInfo?.status === 'En Proceso') {
+            intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
+        } else if (sessionInfo) {
+            setCurrentTime(sessionInfo.accumulatedTime || 0);
+        }
+
+        return () => {
+            if (intervalRef.current) clearInterval(intervalRef.current);
+        };
+    }, [sessionInfo, calculateElapsedTime]);
+
 
     const loadInitialOts = useCallback(async () => {
         try {
@@ -143,16 +168,6 @@ export default function VarnishSessionPage() {
 
     const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!sessionInfo || !currentUser) return;
-    
-        const calculateElapsedTime = () => {
-            const { accumulatedTime = 0, lastStartTime, status } = sessionInfo;
-            if (status !== 'En Proceso' || !lastStartTime) {
-                return accumulatedTime;
-            }
-            const now = Date.now();
-            const activeDuration = Math.floor((now - lastStartTime) / 1000);
-            return accumulatedTime + activeDuration;
-        };
     
         const finalTime = calculateElapsedTime();
         let newStatus: TaskStatus = sessionInfo.status;
@@ -274,7 +289,7 @@ export default function VarnishSessionPage() {
     
 
     if (!sessionInfo) {
-        return <div className="flex h-full w-full items-center justify-center"><p>Cargando sesión...</p></div>;
+        return <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
     return (
@@ -295,6 +310,7 @@ export default function VarnishSessionPage() {
                 finishButtonText="Finalizar Lote"
                 isBatchTask={true}
                 batchTaskCount={batchOts.length}
+                currentTime={currentTime}
             />
 
             <Card>

@@ -11,7 +11,6 @@ import type { OT, Priority } from '../../ots/page';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
-import type { AuthorizationRequest } from '../../authorizations/page';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertCircle, Timer, Loader2, CheckCircle, ClipboardList } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -93,6 +92,32 @@ export default function CurrentTaskPage() {
     const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const prevStatusRef = useRef<TaskStatus | undefined>();
     const [isLoading, setIsLoading] = useState(true);
+    const [currentTime, setCurrentTime] = useState(0);
+    const intervalRef = useRef<NodeJS.Timeout | null>(null);
+
+    const calculateElapsedTime = useCallback(() => {
+        if (!currentTaskInfo) return 0;
+        const { accumulatedTime = 0, lastStartTime, status } = currentTaskInfo;
+        if (status !== 'En Proceso' || !lastStartTime) {
+            return accumulatedTime;
+        }
+        const now = Date.now();
+        const activeDuration = Math.floor((now - lastStartTime) / 1000);
+        return accumulatedTime + activeDuration;
+    }, [currentTaskInfo]);
+
+    useEffect(() => {
+        if (currentTaskInfo?.status === 'En Proceso') {
+            intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
+        } else if (currentTaskInfo) {
+            setCurrentTime(currentTaskInfo.accumulatedTime || 0);
+        }
+
+        return () => {
+            if (intervalRef.current) clearInterval(intervalRef.current);
+        };
+    }, [currentTaskInfo, calculateElapsedTime]);
+
 
     useEffect(() => {
         if (currentTaskInfo) {
@@ -187,16 +212,6 @@ export default function CurrentTaskPage() {
 
     const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!currentTaskInfo || !currentUser) return;
-    
-        const calculateElapsedTime = () => {
-            const { accumulatedTime = 0, lastStartTime, status } = currentTaskInfo;
-            if (status !== 'En Proceso' || !lastStartTime) {
-                return accumulatedTime;
-            }
-            const now = Date.now();
-            const activeDuration = Math.floor((now - lastStartTime) / 1000);
-            return accumulatedTime + activeDuration;
-        };
     
         const finalTime = calculateElapsedTime();
         let newStatus: TaskStatus = currentTaskInfo.status;
@@ -410,6 +425,7 @@ export default function CurrentTaskPage() {
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onAction={handleTaskAction}
+                currentTime={currentTime}
             />
         </div>
     );
