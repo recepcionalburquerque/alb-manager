@@ -10,13 +10,15 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getEstimatedDuration } from '@/lib/actions';
-import { useEffect, useState, useActionState } from 'react';
+import { useEffect, useState, useActionState, useMemo } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, hpOptions, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
 import { Checkbox } from './ui/checkbox';
+import { getClients } from '@/lib/firestore';
+import type { ClientWithId } from './client-form';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
@@ -107,9 +109,24 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         resolver: zodResolver(otFormSchema),
         defaultValues: initialData || defaultFormValues
     });
-
-    const [binaryShortcut, setBinaryShortcut] = useState('');
     
+    const [allClients, setAllClients] = useState<ClientWithId[]>([]);
+    const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
+    const [binaryShortcut, setBinaryShortcut] = useState('');
+
+    useEffect(() => {
+        const fetchClients = async () => {
+            const clients = await getClients();
+            setAllClients(clients);
+        };
+        fetchClients();
+    }, []);
+
+    const watchClient = watch('cliente');
+    const watchRpm = watch('rpm');
+    const watchTasks = watch('tasks') || [];
+    const watchMecanizadoSubTasks = watch('mecanizadoSubTasks') || [];
+
     useEffect(() => {
         if(initialData) {
             reset(initialData);
@@ -118,9 +135,38 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         }
     }, [initialData, reset]);
 
-    const watchRpm = watch('rpm');
-    const watchTasks = watch('tasks');
-    const watchMecanizadoSubTasks = watch('mecanizadoSubTasks') || [];
+    useEffect(() => {
+        if (watchClient && watchClient.length > 2) {
+            const suggestions = allClients.filter(client => 
+                client.name.toLowerCase().includes(watchClient.toLowerCase())
+            );
+            setClientSuggestions(suggestions);
+        } else {
+            setClientSuggestions([]);
+        }
+    }, [watchClient, allClients]);
+    
+    const handleClientSelect = (client: ClientWithId) => {
+        setValue('cliente', client.name);
+        setClientSuggestions([]);
+        
+        if (client.specifications) {
+            const autoSelectTasks = client.specifications
+                .filter(spec => spec.autoSelectTask && spec.tasks.length > 0)
+                .map(spec => spec.tasks[0]); // Assuming one task per auto-select spec
+
+            if (autoSelectTasks.length > 0) {
+                const currentTasks = watchTasks;
+                const newTasks = [...new Set([...currentTasks, ...autoSelectTasks])];
+                setValue('tasks', newTasks);
+                toast({
+                    title: "Tareas Automáticas Añadidas",
+                    description: `Se han pre-seleccionado tareas basadas en las condiciones de ${client.name}. Puede modificarlas si es necesario.`,
+                });
+            }
+        }
+    };
+
 
     const showMecanizadoSubTasks = watchTasks?.includes('mecanizado_torneria');
     const showMecanizadoOtrosInput = watchMecanizadoSubTasks?.includes('otros');
@@ -200,9 +246,27 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                     <Input id="ot-number" {...register('id')} placeholder="Ej: OT-12345" />
                     {errors.id && <p className="text-sm text-destructive">{errors.id.message}</p>}
                 </div>
-                <div className="grid gap-2">
+                <div className="grid gap-2 relative">
                     <Label htmlFor="cliente">Cliente</Label>
-                    <Input id="cliente" {...register('cliente')} placeholder="Nombre del cliente" />
+                    <Input 
+                        id="cliente" 
+                        {...register('cliente')} 
+                        placeholder="Escriba para buscar o añadir nuevo cliente" 
+                        autoComplete="off"
+                    />
+                    {clientSuggestions.length > 0 && (
+                        <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg">
+                            {clientSuggestions.map(client => (
+                                <div 
+                                    key={client.id}
+                                    className="p-2 hover:bg-muted cursor-pointer"
+                                    onClick={() => handleClientSelect(client)}
+                                >
+                                    {client.name}
+                                </div>
+                            ))}
+                        </div>
+                    )}
                     {errors.cliente && <p className="text-sm text-destructive">{errors.cliente.message}</p>}
                 </div>
                 <div className="grid gap-2">
