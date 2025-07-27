@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
-import { format, zonedTimeToUtc, utcToZonedTime } from 'date-fns-tz';
+import { format, toZonedTime } from 'date-fns-tz';
 
 interface User {
   id: string;
@@ -116,9 +116,8 @@ export default function DebugToolsPage() {
         setSelectedUser(null);
     };
 
-    const utcTime = zonedTimeToUtc(currentTime, Intl.DateTimeFormat().resolvedOptions().timeZone);
-    const localTime = utcToZonedTime(utcTime, TIME_ZONE);
     const serverTime = currentTime; // Assuming browser time is a close proxy for server's perception of UTC
+    const localTime = toZonedTime(serverTime, TIME_ZONE);
     
     const timeDiffHours = (localTime.getTime() - serverTime.getTime()) / (1000 * 60 * 60);
     const timeDiffSign = timeDiffHours > 0 ? '+' : '';
