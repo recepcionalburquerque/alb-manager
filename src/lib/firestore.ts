@@ -274,19 +274,19 @@ export async function getCurrentTaskForUser(userId: string): Promise<CurrentTask
 export async function startTask(taskInfo: Partial<CurrentTaskInfo>): Promise<void> {
     await waitForAuth();
     if (!taskInfo.uniqueId) throw new Error("Task uniqueId is required to start.");
-    const taskRef = doc(TasksCollection, taskInfo.uniqueId);
+    const taskRef = doc(db, 'tasks', taskInfo.uniqueId);
     await updateDoc(taskRef, taskInfo);
 }
 
 export async function updateTask(taskId: string, updates: Record<string, any>): Promise<void> {
     await waitForAuth();
-    const taskRef = doc(TasksCollection, taskId);
+    const taskRef = doc(db, 'tasks', taskId);
     await updateDoc(taskRef, updates);
 }
 
 export async function completeTask(completedTask: CompletedTask): Promise<void> {
     await waitForAuth();
-    const taskRef = doc(TasksCollection, completedTask.uniqueId);
+    const taskRef = doc(db, 'tasks', completedTask.uniqueId);
     await setDoc(taskRef, completedTask, { merge: true });
 }
 
@@ -489,4 +489,4 @@ export async function getDailyActivityForUser(userId: string, startDate: Date, e
     }
 }
 
-export { deleteField, collection, addDoc };
+export { deleteField, collection, addDoc, doc };

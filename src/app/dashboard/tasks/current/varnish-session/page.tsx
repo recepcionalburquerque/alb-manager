@@ -20,8 +20,8 @@ import { QrScanner } from '@/components/qr-scanner';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TaskTracker, TaskStatus } from '@/components/task-tracker';
 import type { AuthorizationRequest } from '../../../authorizations/page';
-import { getOts, updateTask, completeTask, createAuthorizationRequest, deleteDoc, doc, writeBatch } from '@/lib/firestore';
-import { onSnapshot, query, collection, where } from 'firebase/firestore';
+import { getOts, updateTask, completeTask, createAuthorizationRequest } from '@/lib/firestore';
+import { onSnapshot, query, collection, where, doc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 
