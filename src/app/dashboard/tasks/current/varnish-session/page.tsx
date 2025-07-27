@@ -236,40 +236,42 @@ export default function VarnishSessionPage() {
     
     const handleFinishSession = async (finalTime: number, notes: string) => {
         if (!sessionInfo || !currentUser || !sessionInfo.varnishBatchOtIds || sessionInfo.varnishBatchOtIds.length === 0) return;
-
-        // Use the most up-to-date OT data from `allOts` state.
+    
+        // Use the most up-to-date OT data from `allOts` state to ensure data integrity
         const currentBatchOtData = allOts.filter(ot => sessionInfo.varnishBatchOtIds!.includes(ot.id));
         if (currentBatchOtData.length === 0) {
             toast({ title: "Error", description: "No se encontraron las OTs del lote para finalizar.", variant: "destructive" });
             return;
         }
-
+    
         const totalRealSeconds = finalTime;
         const varnishTaskLabel = availableTasks.find(t => t.id === VARNISH_TASK_ID)?.label || 'Barnizado';
-
+    
         const otsWithSuggestedTime = currentBatchOtData.map(ot => {
             const powerKey = ot.power as keyof typeof suggestedTimesData;
             const timeInHours = suggestedTimesData[powerKey]?.[VARNISH_TASK_ID] ?? 0;
             return { ...ot, suggestedTimeInSeconds: timeInHours * 3600 };
         });
-
+    
         const totalSuggestedSeconds = otsWithSuggestedTime.reduce((acc, ot) => acc + ot.suggestedTimeInSeconds, 0);
         const now = Date.now();
-
+    
         const batch = writeBatch(db);
-
+    
         otsWithSuggestedTime.forEach(ot => {
             const weight = totalSuggestedSeconds > 0 ? ot.suggestedTimeInSeconds / totalSuggestedSeconds : 1 / currentBatchOtData.length;
             const actualTime = totalSuggestedSeconds > 0 ? totalRealSeconds * weight : totalRealSeconds / currentBatchOtData.length;
             
             const details: OTDetails = { ...ot, task: VARNISH_TASK_ID };
             const newCompletedTaskId = `${ot.id}-${VARNISH_TASK_ID}-${currentUser.id}-${now}-${Math.random()}`;
-
+    
+            // Create a clean object, omitting session-specific fields
             const { varnishBatchOtIds, ...sessionDataForTask } = sessionInfo;
-
+    
             const newCompletedTask: CompletedTask = {
                 ...(sessionDataForTask as Omit<CurrentTaskInfo, 'varnishBatchOtIds'>),
                 uniqueId: newCompletedTaskId,
+                otId: ot.id, // **** CRITICAL FIX: Assign the correct OT ID ****
                 details,
                 suggestedTime: ot.suggestedTimeInSeconds / 3600,
                 userId: currentUser.id,
@@ -289,7 +291,7 @@ export default function VarnishSessionPage() {
         // Delete the session task
         const sessionTaskRef = doc(db, 'tasks', sessionInfo.uniqueId);
         batch.delete(sessionTaskRef);
-
+    
         try {
             await batch.commit();
             setSessionInfo(null);
@@ -300,7 +302,6 @@ export default function VarnishSessionPage() {
         }
     };
     
-
     if (!sessionInfo) {
         return <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
@@ -434,7 +435,3 @@ export default function VarnishSessionPage() {
         </div>
     );
 }
-
-    
-
-    

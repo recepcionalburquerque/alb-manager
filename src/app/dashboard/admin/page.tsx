@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT, Priority } from '../ots/page';
 import { userDatabase } from '@/lib/mock-data';
-import type { CompletedTask } from '../tasks/page';
+import type { CompletedTask, CurrentTaskInfo } from '../tasks/current/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -187,12 +187,23 @@ export default function AdminDashboardPage() {
             const isLive = liveTasks.some(t => t.otId === ot.id);
 
             const totalExpectedTime = tasksForThisOt.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
-
             const totalRealTime = tasksForThisOt.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
-            
             const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
             
-            const userIds = new Set(tasksForThisOt.map(t => t.userId));
+            // Correctly calculate interventions for transferred tasks
+            const userIds = new Set<string>();
+            tasksForThisOt.forEach(task => {
+                userIds.add(task.userId);
+                // If it's a transferred task, find all participants in the chain
+                if (task.transferId) {
+                    const transferChain = allCompletedTasks.filter(t => t.transferId === task.transferId);
+                    transferChain.forEach(t => {
+                        userIds.add(t.userId);
+                        if (t.transferInfo?.fromUserId) userIds.add(t.transferInfo.fromUserId);
+                        if (t.transferInfo?.toUserId) userIds.add(t.transferInfo.toUserId);
+                    });
+                }
+            });
             if (isLive) {
                 liveTasks.filter(t => t.otId === ot.id).forEach(t => userIds.add(t.userId));
             }
