@@ -1,4 +1,3 @@
-
 // src/components/priority-icon.tsx
 'use client';
 
@@ -77,7 +76,7 @@ export function PriorityIcon({ priority, className }: PriorityIconProps) {
   if (!config) return null;
 
   return (
-    <div className={cn('relative flex items-center justify-center', config.size, config.color, className)}>
+    <div className={cn('relative flex items-center justify-center flex-shrink-0', config.size, config.color, className)}>
       {config.icon}
     </div>
   );
