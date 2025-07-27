@@ -7,10 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, ArrowRight, ArrowLeftRight, Clock10, Clock2, MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks } from '@/lib/constants';
+import { availableTasks, workSchedule } from '@/lib/constants';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { userDatabase } from '@/lib/mock-data';
@@ -18,19 +18,15 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
 import type { CompletedTask, CurrentTaskInfo } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { subDays, startOfToday, isWithinInterval, eachDayOfInterval, format, startOfDay, endOfDay } from 'date-fns';
+import { subDays, startOfToday, isWithinInterval, eachDayOfInterval, format, startOfDay, endOfDay, set } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { DailyActivity } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
-const WORKDAY_HOURS = 9;
-
-interface SuspendedTask extends CurrentTaskInfo {
-    suspensionTimestamp: number;
-}
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -89,6 +85,7 @@ export default function UserProfilePage() {
             setIsLoading(false);
             return;
         }
+        setIsLoading(true);
 
         const tasksQuery = timeFilterRange
             ? query(
@@ -107,11 +104,11 @@ export default function UserProfilePage() {
         const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
             const completed = snapshot.docs.map(doc => doc.data() as CompletedTask);
             setUserTasks(completed);
-            setIsLoading(false); // Set loading to false once data is fetched
+            if (isLoading) setIsLoading(false);
         }, (error) => {
             console.error("Failed to listen to user tasks:", error);
             toast({ title: "Error", description: "No se pudieron cargar las tareas del usuario.", variant: "destructive" });
-            setIsLoading(false);
+            if (isLoading) setIsLoading(false);
         });
 
         const activityQuery = timeFilterRange
@@ -127,25 +124,13 @@ export default function UserProfilePage() {
             const activities = snapshot.docs.map(doc => doc.data() as DailyActivity);
             setDailyActivity(activities);
         });
-        
-        // Initial loading state should be handled on the first fetch only.
-        // Subsequent updates from onSnapshot will refresh the data without showing a loader.
-        const initialLoad = async () => {
-             try {
-                // Here you can pre-fetch if needed, but onSnapshot handles the first load too.
-             } finally {
-                // setIsLoading(false); // Handled in tasksUnsubscribe
-             }
-        };
-        
-        initialLoad();
 
         return () => {
             tasksUnsubscribe();
             activityUnsubscribe();
         };
 
-    }, [userId, timeFilterRange, toast]);
+    }, [userId, timeFilterRange, toast, isLoading]);
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -166,13 +151,6 @@ export default function UserProfilePage() {
         loadUser();
     }, [userId, loadUser]);
 
-    if (!user) {
-        return (
-             <div className="flex h-full w-full items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
-        );
-    }
     
      const handleUpdateUser = () => {
         if (!user) return;
@@ -300,27 +278,24 @@ export default function UserProfilePage() {
 
     const performanceMetrics = useMemo(() => {
         const operativeTimeSeconds = userTasks.reduce((acc, task) => acc + task.actualTime, 0);
-        
-        const workDays = new Set(userTasks.map(t => new Date(t.completionTimestamp).toDateString())).size;
-        const totalWorkHours = workDays * WORKDAY_HOURS;
-        
         const pausesSeconds = dailyActivity.filter(p => p.type === 'pause').reduce((acc, p) => acc + p.duration, 0);
         const lunchSeconds = dailyActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + p.duration, 0);
-        
-        const totalWorkSeconds = totalWorkHours * 3600;
-        const totalAccountedTime = operativeTimeSeconds + pausesSeconds + lunchSeconds;
 
+        const workDays = new Set(userTasks.map(t => new Date(t.completionTimestamp).toDateString()));
+        const totalWorkHours = workDays.size * 9;
+        const totalWorkSeconds = totalWorkHours * 3600;
+
+        const totalAccountedTime = operativeTimeSeconds + pausesSeconds + lunchSeconds;
         const deadTimeSeconds = Math.max(0, totalWorkSeconds - totalAccountedTime);
-        const extraTimeSeconds = Math.max(0, operativeTimeSeconds - totalWorkSeconds);
+        const extraTimeSeconds = Math.max(0, totalAccountedTime - totalWorkSeconds);
         const normalOperativeTime = operativeTimeSeconds - extraTimeSeconds;
-        
+
         const performanceRatios = userTasks
             .map(t => (t.suggestedTime ? (t.actualTime / 3600) / t.suggestedTime : null))
             .filter((r): r is number => r !== null);
         
         const avgPerformanceRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : 1;
         const avgPerformance = getPerformanceFromTimes(1, avgPerformanceRatio);
-
 
         return {
             operativeTimeHours: normalOperativeTime / 3600,
@@ -331,50 +306,53 @@ export default function UserProfilePage() {
             totalTasks: userTasks.length,
             avgPerformance,
         }
-
     }, [userTasks, dailyActivity]);
-    
+
+    if (!user) {
+        return (
+             <div className="flex h-full w-full items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        );
+    }
 
     const canEditName = loggedInUser?.role === 'Administrador';
     const canEditAvatar = loggedInUser?.role === 'Administrador';
     const isAdminViewing = loggedInUser?.role === 'Administrador';
     
     const metricCards = [
-        {
-            icon: CheckCircle,
-            label: "Tareas Completadas",
-            value: performanceMetrics.totalTasks,
-            iconColor: "text-primary",
+        { icon: CheckCircle, label: "Tareas Completadas", value: performanceMetrics.totalTasks, iconColor: "text-primary" },
+        { icon: Timer, label: "T. Operativo", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
+          popoverContent: (
+            <div>
+              <p>Tiempo productivo dentro de la jornada laboral estándar de 9 horas.</p>
+            </div>
+          )
         },
-        {
-            icon: Timer,
-            label: "T. Operativo",
-            value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours),
-            iconColor: "text-green-600",
-        },
-        ...(isAdminViewing ? [{
-            icon: PlusCircle,
-            label: "T. Extra",
-            value: formatHoursAndMinutes(performanceMetrics.extraTimeHours),
-            iconColor: "text-blue-600",
+        ...(isAdminViewing ? [{ icon: PlusCircle, label: "T. Extra", value: formatHoursAndMinutes(performanceMetrics.extraTimeHours), iconColor: "text-blue-600",
+            popoverContent: (
+                <div>
+                  <p className="font-semibold">Desglose Tiempo Extra:</p>
+                  <ul className="list-disc list-inside text-sm mt-1">
+                      <li>Entrada Temprana: {formatHoursAndMinutes(0)}</li>
+                      <li>Salida Tardía: {formatHoursAndMinutes(performanceMetrics.extraTimeHours)}</li>
+                  </ul>
+                </div>
+              )
         }] : []),
-        {
-            icon: Utensils,
-            label: "T. de Almuerzo",
-            value: formatHoursAndMinutes(performanceMetrics.lunchTimeHours),
-            iconColor: "text-orange-600",
-        },
-        {
-            icon: Coffee,
-            label: "T. en Pausa",
-            value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours),
-            iconColor: "text-yellow-600",
-        },
-        {
-            icon: Skull,
-            label: "T. Muerto",
-            value: formatHoursAndMinutes(performanceMetrics.deadTimeHours),
-            iconColor: "text-red-600",
+        { icon: Utensils, label: "T. de Almuerzo", value: formatHoursAndMinutes(performanceMetrics.lunchTimeHours), iconColor: "text-orange-600" },
+        { icon: Coffee, label: "T. en Pausa", value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours), iconColor: "text-yellow-600" },
+        { icon: Skull, label: "T. Muerto", value: formatHoursAndMinutes(performanceMetrics.deadTimeHours), iconColor: "text-red-600",
+            popoverContent: (
+                <div>
+                  <p className="font-semibold">Desglose Tiempo Muerto:</p>
+                   <ul className="list-disc list-inside text-sm mt-1">
+                      <li>Retraso Matutino: {formatHoursAndMinutes(0)}</li>
+                      <li>Salida Temprana: {formatHoursAndMinutes(0)}</li>
+                      <li>Pausas Inter-Tareas: {formatHoursAndMinutes(performanceMetrics.deadTimeHours)}</li>
+                  </ul>
+                </div>
+            )
         },
     ];
 
@@ -472,30 +450,24 @@ export default function UserProfilePage() {
                                     <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                     {metricCards.slice(0, 3).map((metric) => {
+                                    {metricCards.map((metric) => {
                                         const Icon = metric.icon;
-                                        return (
-                                            <div key={metric.label} className="p-4 bg-muted/50 rounded-lg text-center">
+                                        const cardContent = (
+                                            <div className="p-4 bg-muted/50 rounded-lg text-center h-full flex flex-col justify-center">
                                                 <Icon className={`h-6 w-6 mx-auto mb-2 ${metric.iconColor}`} />
                                                 <p className="text-2xl font-bold">{metric.value}</p>
                                                 <p className="text-sm text-muted-foreground">{metric.label}</p>
                                             </div>
                                         );
+                                        return metric.popoverContent ? (
+                                            <Popover key={metric.label}>
+                                                <PopoverTrigger className="w-full text-left cursor-pointer">{cardContent}</PopoverTrigger>
+                                                <PopoverContent className="text-sm">{metric.popoverContent}</PopoverContent>
+                                            </Popover>
+                                        ) : (
+                                            <div key={metric.label}>{cardContent}</div>
+                                        );
                                     })}
-                                </div>
-                                 <div className="flex justify-center">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                        {metricCards.slice(3).map((metric) => {
-                                            const Icon = metric.icon;
-                                            return (
-                                                <div key={metric.label} className="p-4 bg-muted/50 rounded-lg text-center w-[180px]">
-                                                    <Icon className={`h-6 w-6 mx-auto mb-2 ${metric.iconColor}`} />
-                                                    <p className="text-2xl font-bold">{metric.value}</p>
-                                                    <p className="text-sm text-muted-foreground">{metric.label}</p>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
                                 </div>
                                 </>
                                )}
@@ -651,5 +623,3 @@ export default function UserProfilePage() {
         </div>
     );
 }
-
-    

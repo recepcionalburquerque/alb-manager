@@ -3,6 +3,12 @@
 export const VARNISH_TASK_ID = 'barnizado';
 export const VARNISH_SESSION_TASK_ID = 'BARNIZADO-SESION-LOTE';
 
+export const workSchedule = {
+  morning: { start: { hour: 8, minute: 0 }, end: { hour: 12, minute: 30 } },
+  afternoon: { start: { hour: 13, minute: 30 }, end: { hour: 18, minute: 0 } },
+  lunchDurationMinutes: 60,
+};
+
 export const hpOptions = [
     '0.5 HP', '0.75 HP', '1 HP', '1.5 HP', '2 HP', '3 HP', '4 HP', '5.5 HP', 
     '7.5 HP', '10 HP', '13.5 HP', '15 HP', '20 HP', '25 HP', '30 HP', '40 HP', 
