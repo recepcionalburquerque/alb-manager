@@ -14,10 +14,10 @@ import { useEffect, useState, useActionState, useMemo, useCallback } from 'react
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, hpOptions, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
+import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
 import { Checkbox } from './ui/checkbox';
-import { getClients } from '@/lib/firestore';
+import { getClients, getIdealTimes } from '@/lib/firestore';
 import type { ClientWithId } from './client-form';
 import { debounce } from 'lodash';
 
@@ -115,13 +115,25 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const [clientSearch, setClientSearch] = useState(initialData?.cliente || '');
     const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
     const [binaryShortcut, setBinaryShortcut] = useState('');
+    const [hpOptions, setHpOptions] = useState<string[]>([]);
 
     useEffect(() => {
-        const fetchClients = async () => {
+        const fetchInitialData = async () => {
             const clients = await getClients();
             setAllClients(clients);
+            
+            const idealTimes = await getIdealTimes();
+            const allHps = [...new Set(idealTimes.map(it => it.power))];
+            allHps.sort((a, b) => {
+                const numA = parseFloat(a.replace(' HP', ''));
+                const numB = parseFloat(b.replace(' HP', ''));
+                if (isNaN(numA)) return 1;
+                if (isNaN(numB)) return -1;
+                return numA - numB;
+            });
+            setHpOptions(allHps);
         };
-        fetchClients();
+        fetchInitialData();
     }, []);
 
     const watchRpm = watch('rpm');

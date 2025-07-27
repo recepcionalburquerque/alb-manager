@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search, Loader2, Info } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, hpOptions, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
+import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT, Priority } from '../ots/page';
@@ -272,6 +272,20 @@ export default function AdminDashboardPage() {
         idealTimes.forEach(it => map.set(it.id, it));
         return map;
     }, [idealTimes]);
+    
+    const hpOptions = useMemo(() => {
+        const allHps = [...new Set(idealTimes.map(it => it.power))];
+        // Custom sort for HP values
+        allHps.sort((a, b) => {
+            const numA = parseFloat(a.replace(' HP', ''));
+            const numB = parseFloat(b.replace(' HP', ''));
+            if (isNaN(numA)) return 1; // 'N/A' or others go to the end
+            if (isNaN(numB)) return -1;
+            return numA - numB;
+        });
+        return allHps;
+    }, [idealTimes]);
+
 
     const filteredIdealTimes = useMemo(() => {
         const idealTimesData = hpOptions.flatMap(hp => 
@@ -303,7 +317,7 @@ export default function AdminDashboardPage() {
             return searchMatch && hpMatch;
         });
 
-    }, [allCompletedTasks, idealTimeTaskSearch, idealTimeHpFilter, idealTimesMap]);
+    }, [allCompletedTasks, idealTimeTaskSearch, idealTimeHpFilter, idealTimesMap, hpOptions]);
     
     const paginatedIdealTimes = useMemo(() => {
         const startIndex = (idealTimeCurrentPage - 1) * IDEAL_TIMES_PER_PAGE;
