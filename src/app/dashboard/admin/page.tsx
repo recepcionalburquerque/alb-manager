@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AiAgentChat } from '@/components/ai-agent-chat';
 import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import type { CurrentTaskInfo } from '../tasks/current/page';
 
 const users = userDatabase.users;
 
@@ -92,10 +93,10 @@ export default function AdminDashboardPage() {
         const otsUnsubscribe = onSnapshot(otsQuery, (snapshot) => {
             const updatedOts = snapshot.docs.map(doc => doc.data() as OT);
             setOts(updatedOts);
-            if (isLoading) setIsLoading(false);
+            setIsLoading(false);
         }, (error) => {
             console.error("Error fetching OTs:", error);
-            if (isLoading) setIsLoading(false);
+            setIsLoading(false);
         });
         
         const completedTasksQuery = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
@@ -115,7 +116,7 @@ export default function AdminDashboardPage() {
             completedUnsubscribe();
             liveUnsubscribe();
         };
-    }, [isLoading]);
+    }, []);
 
 
     const workOrders = useMemo(() => {
@@ -487,4 +488,5 @@ export default function AdminDashboardPage() {
             <AiAgentChat />
         </div>
     );
-}
+
+    
