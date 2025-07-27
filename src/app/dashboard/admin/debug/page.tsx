@@ -39,9 +39,11 @@ export default function DebugToolsPage() {
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
     const [isLoading, setIsLoading] = useState(true);
-    const [currentTime, setCurrentTime] = useState(new Date());
+    const [currentTime, setCurrentTime] = useState<Date | null>(null);
 
     useEffect(() => {
+        // Set the initial time on the client-side to avoid hydration mismatch
+        setCurrentTime(new Date());
         const timer = setInterval(() => setCurrentTime(new Date()), 1000);
         return () => clearInterval(timer);
     }, []);
@@ -116,13 +118,16 @@ export default function DebugToolsPage() {
         setSelectedUser(null);
     };
 
-    const serverTime = currentTime; // Assuming browser time is a close proxy for server's perception of UTC
-    const localTime = toZonedTime(serverTime, TIME_ZONE);
+    const serverTime = currentTime;
+    const localTime = serverTime ? toZonedTime(serverTime, TIME_ZONE) : null;
     
-    const timeDiffHours = (localTime.getTime() - serverTime.getTime()) / (1000 * 60 * 60);
-    const timeDiffSign = timeDiffHours > 0 ? '+' : '';
-    const timeDiffDisplay = `${timeDiffSign}${Math.round(timeDiffHours)}`;
-
+    let timeDiffDisplay = '...';
+    if (localTime && serverTime) {
+        const timeDiffHours = (localTime.getTime() - serverTime.getTime()) / (1000 * 60 * 60);
+        const timeDiffSign = timeDiffHours > 0 ? '+' : '';
+        timeDiffDisplay = `${timeDiffSign}${Math.round(timeDiffHours)}`;
+    }
+    
     return (
         <div className="space-y-8">
             <div>
@@ -145,17 +150,17 @@ export default function DebugToolsPage() {
                     <div className="p-4 bg-muted/50 rounded-lg">
                         <Globe className="mx-auto h-8 w-8 text-blue-500 mb-2" />
                         <p className="font-semibold">Hora del Servidor (UTC)</p>
-                        <p className="text-2xl font-mono">{format(serverTime, 'HH:mm:ss')}</p>
+                        <p className="text-2xl font-mono">{serverTime ? format(serverTime, 'HH:mm:ss') : '...'}</p>
                     </div>
                     <div className="p-4 bg-muted/50 rounded-lg">
                         <Clock className="mx-auto h-8 w-8 text-green-600 mb-2" />
                         <p className="font-semibold">Hora Local (Argentina)</p>
-                        <p className="text-2xl font-mono">{format(localTime, 'HH:mm:ss', { timeZone: TIME_ZONE })}</p>
+                        <p className="text-2xl font-mono">{localTime ? format(localTime, 'HH:mm:ss', { timeZone: TIME_ZONE }) : '...'}</p>
                     </div>
                     <div className="p-4 bg-muted/50 rounded-lg">
                         <Hourglass className="mx-auto h-8 w-8 text-orange-500 mb-2" />
                         <p className="font-semibold">Diferencia Horaria</p>
-                        <p className="text-2xl font-mono">{timeDiffDisplay} horas</p>
+                        <p className="text-2xl font-mono">{timeDiffDisplay !== '...' ? `${timeDiffDisplay} horas` : '...'}</p>
                     </div>
                 </CardContent>
             </Card>
