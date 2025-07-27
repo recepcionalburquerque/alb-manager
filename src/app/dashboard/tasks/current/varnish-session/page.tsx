@@ -20,7 +20,7 @@ import { QrScanner } from '@/components/qr-scanner';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TaskTracker, TaskStatus } from '@/components/task-tracker';
 import type { AuthorizationRequest } from '../../../authorizations/page';
-import { getOts, updateTask, completeTask, createAuthorizationRequest, deleteDoc, doc } from '@/lib/firestore';
+import { getOts, updateTask, completeTask, createAuthorizationRequest, deleteDoc, doc, writeBatch } from '@/lib/firestore';
 import { onSnapshot, query, collection, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -144,7 +144,7 @@ export default function VarnishSessionPage() {
 
         const otsWithSuggestedTime = batchOts.map(ot => {
             const powerKey = ot.power as keyof typeof suggestedTimesData;
-            const timeInHours = suggestedTimesData[powerKey]?.[varnishTaskLabel] ?? 0;
+            const timeInHours = suggestedTimesData[powerKey]?.[VARNISH_TASK_ID] ?? 0;
             return { ...ot, suggestedTimeInSeconds: timeInHours * 3600 };
         });
 
@@ -338,7 +338,7 @@ export default function VarnishSessionPage() {
                         <TableBody>
                             {batchOts.length > 0 ? batchOts.map(ot => {
                                 const powerKey = ot.power as keyof typeof suggestedTimesData;
-                                const suggestedTime = suggestedTimesData[powerKey]?.[availableTasks.find(t => t.id === VARNISH_TASK_ID)?.label || ''] ?? null;
+                                const suggestedTime = suggestedTimesData[powerKey]?.[VARNISH_TASK_ID] ?? null;
                                 return (
                                 <TableRow key={ot.id}>
                                     <TableCell className="font-mono">{ot.id}</TableCell>

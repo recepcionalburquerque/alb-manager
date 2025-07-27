@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { format, isWithinInterval, startOfMonth, startOfToday } from "date-fns";
+import { format, isWithinInterval, startOfMonth, startOfToday, endOfDay, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
@@ -26,6 +26,7 @@ import { availableTasks } from '@/lib/constants';
 import { Input } from '@/components/ui/input';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import type { DailyActivity } from '@/lib/firestore';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const WORKDAY_HOURS = 9;
@@ -115,6 +116,7 @@ export default function ReportsPage() {
     
     const [allOts, setAllOts] = useState<OT[]>([]);
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
+    const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isPending, startTransition] = useTransition();
@@ -143,6 +145,10 @@ export default function ReportsPage() {
             const firestoreTasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
             setAllCompletedTasks(firestoreTasks);
         });
+        
+        const activityUnsubscribe = onSnapshot(collection(db, 'daily_activity'), (snapshot) => {
+            setAllDailyActivity(snapshot.docs.map(doc => doc.data() as DailyActivity));
+        });
 
         try {
             const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
@@ -152,43 +158,48 @@ export default function ReportsPage() {
         return () => {
             otsUnsubscribe();
             tasksUnsubscribe();
+            activityUnsubscribe();
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const filterTasksByDate = (tasks: CompletedTask[], dateRange: DateRange | undefined) => {
-        if (!dateRange?.from) return tasks;
-        const from = new Date(dateRange.from);
-        from.setHours(0,0,0,0);
-        // If no 'to' date, use the 'from' date for single-day filtering
-        const to = dateRange.to ? new Date(dateRange.to) : new Date(dateRange.from);
-        to.setHours(23,59,59,999);
-        return tasks.filter(task => {
-            if (!task.completionTimestamp) return false;
-            const taskDate = new Date(task.completionTimestamp);
-            return isWithinInterval(taskDate, { start: from, end: to });
+    const filterByDate = <T extends { completionTimestamp?: number, timestamp?: number }>(items: T[], dateRange: DateRange | undefined): T[] => {
+        if (!dateRange?.from) return items;
+        const from = startOfDay(dateRange.from);
+        const to = endOfDay(dateRange.to || dateRange.from);
+        
+        return items.filter(item => {
+            const itemTimestamp = item.completionTimestamp || item.timestamp;
+            if (!itemTimestamp) return false;
+            const itemDate = new Date(itemTimestamp);
+            return isWithinInterval(itemDate, { start: from, end: to });
         });
     };
 
-    const kpiTasks = useMemo(() => filterTasksByDate(allCompletedTasks, kpiDateRange), [allCompletedTasks, kpiDateRange]);
-    const operatorTasks = useMemo(() => filterTasksByDate(allCompletedTasks, operatorDateRange), [allCompletedTasks, operatorDateRange]);
-    const costTasks = useMemo(() => filterTasksByDate(allCompletedTasks, costDateRange), [allCompletedTasks, costDateRange]);
-    const otHighlightsTasks = useMemo(() => filterTasksByDate(allCompletedTasks, otHighlightsDateRange), [allCompletedTasks, otHighlightsDateRange]);
+    const kpiTasks = useMemo(() => filterByDate(allCompletedTasks, kpiDateRange), [allCompletedTasks, kpiDateRange]);
+    const operatorTasks = useMemo(() => filterByDate(allCompletedTasks, operatorDateRange), [allCompletedTasks, operatorDateRange]);
+    const operatorActivity = useMemo(() => filterByDate(allDailyActivity, operatorDateRange), [allDailyActivity, operatorDateRange]);
+    const costTasks = useMemo(() => filterByDate(allCompletedTasks, costDateRange), [allCompletedTasks, costDateRange]);
+    const otHighlightsTasks = useMemo(() => filterByDate(allCompletedTasks, otHighlightsDateRange), [allCompletedTasks, otHighlightsDateRange]);
 
     const operatorPerformance = useMemo(() => {
         const performanceByOperator = operators.map(user => {
             const userTasks = operatorTasks.filter(t => t.userId === user.id);
+            const userActivity = operatorActivity.filter(a => a.userId === user.id);
+
             if (userTasks.length === 0) {
                 return { id: user.id, name: user.name, tasksCompleted: 0, avgPerformance: 'N/A', operativeTimeHours: 0, pausedTimeHours: 0, deadTimeHours: 0 };
             }
 
-            const operativeTimeHours = Math.max(0, userTasks.reduce((acc, task) => acc + (task.actualTime / 3600), 0));
-            const pausedTimeHours = 0; // TODO: Implement pause tracking
+            const operativeTimeSeconds = userTasks.reduce((acc, task) => acc + task.actualTime, 0);
+            const pausedTimeSeconds = userActivity.filter(p => p.type === 'pause').reduce((acc, p) => acc + (p.duration || 0), 0);
+            const lunchTimeSeconds = userActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
             
             const workDays = new Set(userTasks.map(t => new Date(t.completionTimestamp).toDateString())).size;
 
-            const totalWorkHours = workDays * WORKDAY_HOURS;
-            const deadTimeHours = Math.max(0, totalWorkHours - operativeTimeHours - pausedTimeHours);
+            const totalWorkSeconds = workDays * WORKDAY_HOURS * 3600;
+            const totalAccountedTime = operativeTimeSeconds + pausedTimeSeconds + lunchTimeSeconds;
+            const deadTimeSeconds = Math.max(0, totalWorkSeconds - totalAccountedTime);
             
             const performanceScores: number[] = userTasks.map(task => getPerformanceRatio(task.suggestedTime, task.actualTime / 3600))
                 .filter((r): r is number => r !== null);
@@ -201,7 +212,16 @@ export default function ReportsPage() {
                 else avgPerformance = 'Lento';
             }
 
-            return { id: user.id, name: user.name, avatarUrl: user.avatarUrl, tasksCompleted: userTasks.length, avgPerformance, operativeTimeHours, pausedTimeHours, deadTimeHours };
+            return { 
+                id: user.id, 
+                name: user.name, 
+                avatarUrl: user.avatarUrl, 
+                tasksCompleted: userTasks.length, 
+                avgPerformance, 
+                operativeTimeHours: operativeTimeSeconds / 3600, 
+                pausedTimeHours: (pausedTimeSeconds + lunchTimeSeconds) / 3600, 
+                deadTimeHours: deadTimeSeconds / 3600 
+            };
         });
 
         const sortedData = [...performanceByOperator].sort((a, b) => {
@@ -224,7 +244,7 @@ export default function ReportsPage() {
             return op.avgPerformance === performanceFilter;
         });
 
-    }, [operatorTasks, performanceFilter, sortConfig]);
+    }, [operatorTasks, operatorActivity, performanceFilter, sortConfig]);
 
      const handleSort = (key: SortableColumn) => {
         startTransition(() => {

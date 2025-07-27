@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getEstimatedDuration } from '@/lib/actions';
-import { useEffect, useState, useActionState, useMemo } from 'react';
+import { useEffect, useState, useActionState, useMemo, useCallback } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -19,6 +19,7 @@ import type { OT, Priority } from '@/app/dashboard/ots/page';
 import { Checkbox } from './ui/checkbox';
 import { getClients } from '@/lib/firestore';
 import type { ClientWithId } from './client-form';
+import { debounce } from 'lodash';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
@@ -111,6 +112,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     });
     
     const [allClients, setAllClients] = useState<ClientWithId[]>([]);
+    const [clientSearch, setClientSearch] = useState(initialData?.cliente || '');
     const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
     const [binaryShortcut, setBinaryShortcut] = useState('');
 
@@ -122,32 +124,32 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         fetchClients();
     }, []);
 
-    const watchClient = watch('cliente');
     const watchRpm = watch('rpm');
     const watchTasks = watch('tasks') || [];
     const watchMecanizadoSubTasks = watch('mecanizadoSubTasks') || [];
 
-    useEffect(() => {
-        if(initialData) {
-            reset(initialData);
-        } else {
-            reset(defaultFormValues);
-        }
-    }, [initialData, reset]);
+    const debouncedClientSearch = useCallback(
+        debounce((query: string) => {
+            if (query && query.length > 2) {
+                const suggestions = allClients.filter(client =>
+                    client.name.toLowerCase().includes(query.toLowerCase())
+                );
+                setClientSuggestions(suggestions);
+            } else {
+                setClientSuggestions([]);
+            }
+        }, 300),
+        [allClients]
+    );
 
     useEffect(() => {
-        if (watchClient && watchClient.length > 2) {
-            const suggestions = allClients.filter(client => 
-                client.name.toLowerCase().includes(watchClient.toLowerCase())
-            );
-            setClientSuggestions(suggestions);
-        } else {
-            setClientSuggestions([]);
-        }
-    }, [watchClient, allClients]);
+        debouncedClientSearch(clientSearch);
+    }, [clientSearch, debouncedClientSearch]);
+
     
     const handleClientSelect = (client: ClientWithId) => {
         setValue('cliente', client.name);
+        setClientSearch(client.name);
         setClientSuggestions([]);
         
         if (client.specifications) {
@@ -166,6 +168,16 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             }
         }
     };
+
+    useEffect(() => {
+        if(initialData) {
+            reset(initialData);
+            setClientSearch(initialData.cliente || '');
+        } else {
+            reset(defaultFormValues);
+            setClientSearch('');
+        }
+    }, [initialData, reset]);
 
 
     const showMecanizadoSubTasks = watchTasks?.includes('mecanizado_torneria');
@@ -225,6 +237,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         onSubmit(dataToSubmit);
         if (!initialData) {
             reset(defaultFormValues);
+            setClientSearch('');
         }
     };
 
@@ -250,7 +263,9 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                     <Label htmlFor="cliente">Cliente</Label>
                     <Input 
                         id="cliente" 
-                        {...register('cliente')} 
+                        {...register('cliente')}
+                        value={clientSearch}
+                        onChange={(e) => setClientSearch(e.target.value)}
                         placeholder="Escriba para buscar o añadir nuevo cliente" 
                         autoComplete="off"
                     />
