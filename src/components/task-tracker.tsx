@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2 } from "lucide-react";
@@ -74,6 +74,20 @@ export function TaskTracker({
   }, [taskInfo.activeTabId, tabId, taskInfo.status]);
 
 
+  const handleResume = useCallback((fromLunch = false) => {
+     if (fromLunch && taskInfo.status === 'En Almuerzo' && taskInfo.lastStartTime && user) {
+        const lunchDuration = Math.min(LUNCH_DURATION_SECONDS, Math.floor((Date.now() - taskInfo.lastStartTime) / 1000));
+        logDailyActivity({
+            userId: user.id,
+            date: new Date().toISOString().split('T')[0],
+            duration: lunchDuration,
+            timestamp: Date.now(),
+            type: 'lunch'
+        });
+     }
+     onAction('resume');
+  }, [onAction, taskInfo, user]);
+
   useEffect(() => {
     let lunchInterval: NodeJS.Timeout | null = null;
     if (taskInfo.status === 'En Almuerzo') {
@@ -100,28 +114,13 @@ export function TaskTracker({
     return () => {
         if(lunchInterval) clearInterval(lunchInterval);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskInfo.status]);
+  }, [taskInfo.status, taskInfo.lastStartTime, handleResume]);
 
 
   const handlePause = () => {
       onAction('pause');
   };
-
-  const handleResume = (fromLunch = false) => {
-     if (fromLunch && taskInfo.status === 'En Almuerzo' && taskInfo.lastStartTime && user) {
-        const lunchDuration = Math.min(LUNCH_DURATION_SECONDS, Math.floor((Date.now() - taskInfo.lastStartTime) / 1000));
-        logDailyActivity({
-            userId: user.id,
-            date: new Date().toISOString().split('T')[0],
-            duration: lunchDuration,
-            timestamp: Date.now(),
-            type: 'lunch'
-        });
-     }
-     onAction('resume');
-  };
-
+  
   const handleStartLunch = () => {
     if (!user) return;
       
