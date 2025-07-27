@@ -102,9 +102,9 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
             }
 
             const idealTimeDoc: IdealTime = {
-                id: `${power}-${task.id}`,
+                id: `${power}-${task.id}`, // Use task.id for consistency
                 power,
-                task: task.label,
+                task: task.label, // Store the human-readable label
                 time,
             };
             return upsertIdealTime(idealTimeDoc);
