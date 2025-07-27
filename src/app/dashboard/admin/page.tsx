@@ -95,13 +95,13 @@ export default function AdminDashboardPage() {
         if (typeof newTimeStr === 'undefined') return;
 
         const newTime = parseFloat(newTimeStr.replace(',', '.'));
-        if (isNaN(newTime)) {
+        if (isNaN(newTime) || newTime < 0) {
             // handle error - maybe a toast
             return;
         }
 
         const [power, ...taskParts] = id.split('-');
-        const task = taskParts.join('-'); // Re-join in case task name had hyphens
+        const task = taskParts.join('-').replace(/-/g, ' / '); // Re-join and re-format
         const idealTimeDoc: IdealTime = { id, power, task, time: newTime };
         
         try {
@@ -120,9 +120,9 @@ export default function AdminDashboardPage() {
     const handleSaveAllIdealTimes = async () => {
         const promises = Object.entries(editedTimes).map(([id, timeStr]) => {
             const newTime = parseFloat(timeStr.replace(',', '.'));
-            if (isNaN(newTime)) return Promise.resolve();
+            if (isNaN(newTime) || newTime < 0) return Promise.resolve();
             const [power, ...taskParts] = id.split('-');
-            const task = taskParts.join('-');
+            const task = taskParts.join('-').replace(/-/g, ' / ');
             const idealTimeDoc: IdealTime = { id, power, task, time: newTime };
             return upsertIdealTime(idealTimeDoc);
         });
@@ -571,7 +571,8 @@ export default function AdminDashboardPage() {
                                 <TableRow>
                                     <TableHead>Potencia (HP)</TableHead>
                                     <TableHead>Tarea</TableHead>
-                                    <TableHead>Tiempo Sugerido (hs)</TableHead>
+                                    <TableHead>T. Esperado Actual</TableHead>
+                                    <TableHead>Nuevo Tiempo (hs)</TableHead>
                                     <TableHead>Promedio Real</TableHead>
                                     <TableHead className="text-right">Acción</TableHead>
                                 </TableRow>
@@ -585,9 +586,14 @@ export default function AdminDashboardPage() {
                                        <TableCell>{item.hp}</TableCell>
                                        <TableCell>{item.task}</TableCell>
                                        <TableCell>
+                                           <div className="h-10 flex items-center px-3 rounded-md border border-input bg-muted/50 text-sm">
+                                               {formatHoursAndMinutes(item.time)}
+                                           </div>
+                                       </TableCell>
+                                       <TableCell>
                                             <Input 
                                                 className={cn("max-w-[120px]", isEdited && "border-primary ring-1 ring-primary")} 
-                                                value={isEdited ? editedTimes[item.id] : (item.time !== null ? String(item.time).replace('.', ',') : '')}
+                                                value={editedTimes[item.id] || ''}
                                                 onChange={(e) => handleIdealTimeChange(item.id, e.target.value)}
                                                 placeholder="Ej: 2,5"
                                             />
@@ -616,7 +622,7 @@ export default function AdminDashboardPage() {
                                );
                             }) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">
+                                    <TableCell colSpan={6} className="h-24 text-center">
                                         No se encontraron resultados para los filtros seleccionados.
                                     </TableCell>
                                 </TableRow>
