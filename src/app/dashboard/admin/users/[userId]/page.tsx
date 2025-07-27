@@ -20,7 +20,7 @@ import type { CompletedTask, CurrentTaskInfo } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, eachDayOfInterval, format, startOfDay, endOfDay } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { getCompletedTasksForUser, getSuspendedTasksForUser, getDailyActivityForUser, DailyActivity } from '@/lib/firestore';
+import { DailyActivity } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -90,8 +90,6 @@ export default function UserProfilePage() {
             return;
         }
 
-        setIsLoading(true);
-
         const tasksQuery = timeFilterRange
             ? query(
                 collection(db, 'tasks'), 
@@ -109,11 +107,11 @@ export default function UserProfilePage() {
         const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
             const completed = snapshot.docs.map(doc => doc.data() as CompletedTask);
             setUserTasks(completed);
-            if(isLoading) setIsLoading(false);
+            setIsLoading(false); // Set loading to false once data is fetched
         }, (error) => {
             console.error("Failed to listen to user tasks:", error);
             toast({ title: "Error", description: "No se pudieron cargar las tareas del usuario.", variant: "destructive" });
-            if(isLoading) setIsLoading(false);
+            setIsLoading(false);
         });
 
         const activityQuery = timeFilterRange
@@ -130,13 +128,24 @@ export default function UserProfilePage() {
             setDailyActivity(activities);
         });
         
+        // Initial loading state should be handled on the first fetch only.
+        // Subsequent updates from onSnapshot will refresh the data without showing a loader.
+        const initialLoad = async () => {
+             try {
+                // Here you can pre-fetch if needed, but onSnapshot handles the first load too.
+             } finally {
+                // setIsLoading(false); // Handled in tasksUnsubscribe
+             }
+        };
+        
+        initialLoad();
 
         return () => {
             tasksUnsubscribe();
             activityUnsubscribe();
         };
 
-    }, [userId, timeFilterRange, toast, isLoading]);
+    }, [userId, timeFilterRange, toast]);
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -642,3 +651,5 @@ export default function UserProfilePage() {
         </div>
     );
 }
+
+    
