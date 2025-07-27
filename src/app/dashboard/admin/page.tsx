@@ -23,7 +23,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AiAgentChat } from '@/components/ai-agent-chat';
 import { onSnapshot, collection, query, where, doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { CurrentTaskInfo } from '../tasks/current/page';
 import type { IdealTime } from '@/lib/firestore';
 import { upsertIdealTime } from '@/lib/firestore';
 
@@ -590,6 +589,7 @@ export default function AdminDashboardPage() {
                                                 className={cn("max-w-[120px]", isEdited && "border-primary ring-1 ring-primary")} 
                                                 value={isEdited ? editedTimes[item.id] : (item.time !== null ? String(item.time).replace('.', ',') : '')}
                                                 onChange={(e) => handleIdealTimeChange(item.id, e.target.value)}
+                                                placeholder="Ej: 2,5"
                                             />
                                         </TableCell>
                                        <TableCell>
