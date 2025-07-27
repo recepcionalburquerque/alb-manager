@@ -1,7 +1,7 @@
 // src/app/dashboard/tasks/page.tsx
 'use client';
 
-import { useState, useMemo, useEffect, useTransition } from 'react';
+import { useState, useMemo, useEffect, useTransition, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients } from '@/lib/firestore';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { onSnapshot, collection } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 
 export interface OTDetails extends OT {
@@ -54,35 +56,49 @@ export default function TasksPage() {
   const { user: currentUser, tabId } = useTabSession();
 
 
-  const loadData = async () => {
-    setIsLoading(true);
-    try {
-        const [firestoreOts, firestoreClients] = await Promise.all([getOts(), getClients()]);
-        setAllOts(firestoreOts);
-        setAllClients(firestoreClients);
-    
-        if (currentUser) {
-            const userTasks = await getCompletedTasksForUser(currentUser.id);
-            setCompletedTasks(userTasks);
-
-            const activeTask = await getCurrentTaskForUser(currentUser.id);
-            setHasActiveTask(!!activeTask);
-        } else {
-            setHasActiveTask(false);
-        }
-    } catch (error) {
-        console.error("Failed to load data from Firestore:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
-    if(currentUser) {
-      loadData();
+    if (!currentUser) {
+      setIsLoading(false);
+      return;
     }
+
+    setIsLoading(true);
+
+    // Set up real-time listener for OTs
+    const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
+      const firestoreOts = snapshot.docs.map(doc => doc.data() as OT);
+      setAllOts(firestoreOts);
+      if (isLoading) setIsLoading(false); // Only set loading to false on first fetch
+    }, (error) => {
+      console.error("Failed to listen to OT updates:", error);
+      toast({ title: "Error de Conexión", description: "No se pudieron cargar las OTs en tiempo real.", variant: "destructive" });
+      setIsLoading(false);
+    });
+    
+    // Fetch other data and set up other listeners
+    const loadOtherData = async () => {
+        try {
+            const [firestoreClients, userTasks, activeTask] = await Promise.all([
+                getClients(),
+                getCompletedTasksForUser(currentUser.id),
+                getCurrentTaskForUser(currentUser.id)
+            ]);
+            setAllClients(firestoreClients);
+            setCompletedTasks(userTasks);
+            setHasActiveTask(!!activeTask);
+        } catch (error) {
+            console.error("Failed to load initial data:", error);
+        }
+    };
+
+    loadOtherData();
+
+    // Cleanup listeners on component unmount
+    return () => {
+      otsUnsubscribe();
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser]);
+  }, [currentUser, toast]);
   
   const userCompletedTasks = useMemo(() => {
       if (!currentUser) return [];
