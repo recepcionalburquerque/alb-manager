@@ -1,3 +1,4 @@
+// src/components/priority-icon.tsx
 
 'use client';
 
@@ -10,10 +11,10 @@ interface PriorityIconProps {
 }
 
 const HighPriorityIcon = () => (
-  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <style>
-        {`
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <style>
+          {`
           .text {
             font-family: Arial, sans-serif;
             font-weight: bold;
@@ -24,45 +25,45 @@ const HighPriorityIcon = () => (
             paint-order: stroke;
           }
         `}
-      </style>
-    </defs>
-    <path 
-      d="M 50,5 C 52,5 55,8 55,8 L 95,85 C 96,87 95,90 92,90 L 8,90 C 5,90 4,87 5,85 L 45,8 C 45,8 48,5 50,5 Z"
-      fill="currentColor"
-      stroke="black"
-      strokeWidth="3"
-      strokeLinejoin="round"
-    />
-    <text x="50" y="74" textAnchor="middle" className="text">!!</text>
-  </svg>
+        </style>
+      </defs>
+      <path
+        d="M 50,5 C 52,5 55,8 55,8 L 95,85 C 96,87 95,90 92,90 L 8,90 C 5,90 4,87 5,85 L 45,8 C 45,8 48,5 50,5 Z"
+        fill="currentColor"
+        stroke="black"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <text x="50" y="72" text-anchor="middle" className="text">!!</text>
+    </svg>
 );
 
 const UrgentPriorityIcon = () => (
-  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <style>
-        {`
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <style>
+          {`
           .text {
             font-family: Arial, sans-serif;
             font-weight: bold;
-            font-size: 48px;
+            font-size: 44px;
             fill: white;
             stroke: black;
             stroke-width: 2.5px;
             paint-order: stroke;
           }
         `}
-      </style>
-    </defs>
-    <path 
-      d="M 50,5 C 52,5 55,8 55,8 L 95,85 C 96,87 95,90 92,90 L 8,90 C 5,90 4,87 5,85 L 45,8 C 45,8 48,5 50,5 Z"
-      fill="currentColor"
-      stroke="black"
-      strokeWidth="3"
-      strokeLinejoin="round"
-    />
-    <text x="50" y="74" textAnchor="middle" className="text">!!!</text>
-  </svg>
+        </style>
+      </defs>
+      <path
+        d="M 50,5 C 52,5 55,8 55,8 L 95,85 C 96,87 95,90 92,90 L 8,90 C 5,90 4,87 5,85 L 45,8 C 45,8 48,5 50,5 Z"
+        fill="currentColor"
+        stroke="black"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <text x="50" y="72" text-anchor="middle" className="text">!!!</text>
+    </svg>
 );
 
 
