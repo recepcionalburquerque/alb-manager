@@ -108,6 +108,7 @@ export default function CurrentTaskPage() {
 
     useEffect(() => {
         if (currentTaskInfo?.status === 'En Proceso') {
+            setCurrentTime(calculateElapsedTime()); // Set initial time immediately
             intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
         } else if (currentTaskInfo) {
             setCurrentTime(currentTaskInfo.accumulatedTime || 0);
@@ -116,7 +117,7 @@ export default function CurrentTaskPage() {
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
-    }, [currentTaskInfo, calculateElapsedTime]);
+    }, [currentTaskInfo?.status, currentTaskInfo?.lastStartTime, currentTaskInfo?.accumulatedTime, calculateElapsedTime]);
 
 
     useEffect(() => {

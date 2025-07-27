@@ -50,6 +50,7 @@ export default function VarnishSessionPage() {
 
     useEffect(() => {
         if (sessionInfo?.status === 'En Proceso') {
+            setCurrentTime(calculateElapsedTime()); // Set initial time immediately
             intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
         } else if (sessionInfo) {
             setCurrentTime(sessionInfo.accumulatedTime || 0);
@@ -58,7 +59,7 @@ export default function VarnishSessionPage() {
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
-    }, [sessionInfo, calculateElapsedTime]);
+    }, [sessionInfo?.status, sessionInfo?.lastStartTime, sessionInfo?.accumulatedTime, calculateElapsedTime]);
 
 
     const loadInitialOts = useCallback(async () => {
