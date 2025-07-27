@@ -24,7 +24,8 @@ import autoTable from 'jspdf-autotable';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { availableTasks } from '@/lib/constants';
 import { Input } from '@/components/ui/input';
-import { getOts, getCompletedTasks } from '@/lib/firestore';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const WORKDAY_HOURS = 9;
@@ -112,7 +113,7 @@ export default function ReportsPage() {
     const today = startOfToday();
     const firstDayOfMonth = startOfMonth(today);
     
-    const [ots, setOts] = useState<OT[]>([]);
+    const [allOts, setAllOts] = useState<OT[]>([]);
     const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [isLoading, setIsLoading] = useState(true);
@@ -127,31 +128,40 @@ export default function ReportsPage() {
     const [costSearchQuery, setCostSearchQuery] = useState('');
     const [otHighlightsDateRange, setOtHighlightsDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
 
-    const loadData = useCallback(async () => {
+    useEffect(() => {
         setIsLoading(true);
-        try {
-            const [firestoreOts, firestoreTasks] = await Promise.all([getOts(), getCompletedTasks()]);
-            setOts(firestoreOts);
-            setAllCompletedTasks(firestoreTasks);
 
+        const otsQuery = query(collection(db, 'ots'));
+        const otsUnsubscribe = onSnapshot(otsQuery, (snapshot) => {
+            const firestoreOts = snapshot.docs.map(doc => doc.data() as OT);
+            setAllOts(firestoreOts);
+            if (isLoading) setIsLoading(false);
+        }, () => setIsLoading(false));
+
+        const tasksQuery = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
+        const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
+            const firestoreTasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
+            setAllCompletedTasks(firestoreTasks);
+        });
+
+        try {
             const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
             if (storedAvatars) setAvatars(JSON.parse(storedAvatars));
-        } catch (e) { 
-            console.error(e); 
-        } finally {
-            setIsLoading(false);
-        }
+        } catch (e) { console.error(e); }
+
+        return () => {
+            otsUnsubscribe();
+            tasksUnsubscribe();
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
-
     const filterTasksByDate = (tasks: CompletedTask[], dateRange: DateRange | undefined) => {
-        if (!dateRange?.from || !dateRange?.to) return tasks;
+        if (!dateRange?.from) return tasks;
         const from = new Date(dateRange.from);
         from.setHours(0,0,0,0);
-        const to = new Date(dateRange.to);
+        // If no 'to' date, use the 'from' date for single-day filtering
+        const to = dateRange.to ? new Date(dateRange.to) : new Date(dateRange.from);
         to.setHours(23,59,59,999);
         return tasks.filter(task => {
             if (!task.completionTimestamp) return false;
@@ -298,7 +308,7 @@ export default function ReportsPage() {
         perfByOp.sort((a,b) => a.avgRatio - b.avgRatio);
 
         const otsInPeriodIds = [...new Set(kpiTasks.map(t => t.otId))];
-        const otsInPeriod = ots.filter(ot => otsInPeriodIds.includes(ot.id));
+        const otsInPeriod = allOts.filter(ot => otsInPeriodIds.includes(ot.id));
 
         const completedOtsCount = otsInPeriod.filter(ot => ot.status === 'Finalizado').length;
 
@@ -310,7 +320,7 @@ export default function ReportsPage() {
             totalOtsInPeriod: otsInPeriod.length,
         }
 
-    }, [kpiTasks, ots]);
+    }, [kpiTasks, allOts]);
 
     const otHighlightsData = useMemo(() => {
         if (otHighlightsTasks.length === 0) {
@@ -319,7 +329,7 @@ export default function ReportsPage() {
         
         const otsInPeriod = [...new Set(otHighlightsTasks.map(t => t.otId))];
         const otPerformances = otsInPeriod.map(otId => {
-            const otDetails = ots.find(ot => ot.id === otId);
+            const otDetails = allOts.find(ot => ot.id === otId);
             if (!otDetails) return null;
             const tasksForOt = otHighlightsTasks.filter(t => t.otId === otId);
             const totalRealTime = tasksForOt.reduce((acc, t) => acc + (t.actualTime / 3600), 0);
@@ -335,13 +345,13 @@ export default function ReportsPage() {
              topOt: otPerformances.length > 0 ? otPerformances[0] : null,
              slowestOt: otPerformances.length > 0 ? otPerformances[otPerformances.length - 1] : null,
         }
-    }, [otHighlightsTasks, ots]);
+    }, [otHighlightsTasks, allOts]);
 
     
     const costAnalysisData = useMemo(() => {
         const otsInPeriodIds = [...new Set(costTasks.map(task => task.otId))];
         
-        let data = ots.filter(ot => otsInPeriodIds.includes(ot.id)).map(otDetails => {
+        let data = allOts.filter(ot => otsInPeriodIds.includes(ot.id)).map(otDetails => {
             
             const tasksForThisOt = costTasks.filter(task => task.otId === otDetails.id);
             if (tasksForThisOt.length === 0) return null;
@@ -398,7 +408,7 @@ export default function ReportsPage() {
 
         return data;
 
-    }, [costTasks, ots, costStatusFilter, costSearchQuery]);
+    }, [costTasks, allOts, costStatusFilter, costSearchQuery]);
 
 
     if (isLoading) {
