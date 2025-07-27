@@ -26,6 +26,7 @@ import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../tasks/current/page';
 
 const users = userDatabase.users;
+const IDEAL_TIMES_PER_PAGE = 15;
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -71,9 +72,16 @@ export default function AdminDashboardPage() {
     const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [importDialogOpen, setImportDialogOpen] = useState(false);
+    
+    // Filters for OTs
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [priorityFilter, setPriorityFilter] = useState('all');
+    
+    // Filters and pagination for Ideal Times
+    const [idealTimeTaskSearch, setIdealTimeTaskSearch] = useState('');
+    const [idealTimeHpFilter, setIdealTimeHpFilter] = useState('all');
+    const [idealTimeCurrentPage, setIdealTimeCurrentPage] = useState(1);
     
     useEffect(() => {
         setIsLoading(true);
@@ -204,19 +212,15 @@ export default function AdminDashboardPage() {
             });
     }, [workOrders, searchQuery, statusFilter, priorityFilter]);
 
-    const idealTimesWithAverages = useMemo(() => {
+    const filteredIdealTimes = useMemo(() => {
         const idealTimesData = hpOptions.flatMap(hp => 
             availableTasks.map(task => {
                 const time = suggestedTimes[hp as keyof typeof suggestedTimes]?.[task.label as keyof typeof suggestedTimes[keyof typeof suggestedTimes]] ?? null;
-                return {
-                    hp,
-                    task: task.label,
-                    time
-                };
+                return { hp, task: task.label, time };
             })
         );
         
-        return idealTimesData.map(idealTime => {
+        const withAverages = idealTimesData.map(idealTime => {
             const matchingTasks = allCompletedTasks.filter(
                 completed => completed.details.power === idealTime.hp && availableTasks.find(t => t.id === completed.details.task)?.label === idealTime.task
             );
@@ -230,8 +234,21 @@ export default function AdminDashboardPage() {
 
             return { ...idealTime, averageTime: averageTimeInHours };
         });
-    }, [allCompletedTasks]);
 
+        return withAverages.filter(item => {
+            const searchMatch = idealTimeTaskSearch === '' || item.task.toLowerCase().includes(idealTimeTaskSearch.toLowerCase());
+            const hpMatch = idealTimeHpFilter === 'all' || item.hp === idealTimeHpFilter;
+            return searchMatch && hpMatch;
+        });
+
+    }, [allCompletedTasks, idealTimeTaskSearch, idealTimeHpFilter]);
+    
+    const paginatedIdealTimes = useMemo(() => {
+        const startIndex = (idealTimeCurrentPage - 1) * IDEAL_TIMES_PER_PAGE;
+        return filteredIdealTimes.slice(startIndex, startIndex + IDEAL_TIMES_PER_PAGE);
+    }, [filteredIdealTimes, idealTimeCurrentPage]);
+    
+    const totalIdealTimePages = Math.ceil(filteredIdealTimes.length / IDEAL_TIMES_PER_PAGE);
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -429,10 +446,10 @@ export default function AdminDashboardPage() {
                         <CardTitle>Gestión de Tiempos Ideales</CardTitle>
                         <CardDescription>Modificar los tiempos de trabajo sugeridos y comparar con promedios reales.</CardDescription>
                     </div>
-                    <div className="flex items-center gap-2">
+                     <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
                         <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
                             <DialogTrigger asChild>
-                                <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar Tiempos</Button>
+                                <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
                             </DialogTrigger>
                             <DialogContent>
                                 <DialogHeader>
@@ -446,54 +463,105 @@ export default function AdminDashboardPage() {
                                 }}/>
                             </DialogContent>
                         </Dialog>
-                         <Button>Agregar Nuevo Tiempo</Button>
+                         <Button>Agregar Nuevo</Button>
                     </div>
                 </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Potencia (HP)</TableHead>
-                                <TableHead>Tarea</TableHead>
-                                <TableHead>Tiempo Sugerido</TableHead>
-                                <TableHead>Promedio Real</TableHead>
-                                <TableHead className="text-right">Acción</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                           {idealTimesWithAverages.map((item, index) => {
-                               const avgPerformance = getPerformanceFromTimes(item.time, item.averageTime);
-                               return (
-                                <TableRow key={index}>
-                                   <TableCell>{item.hp}</TableCell>
-                                   <TableCell>{item.task}</TableCell>
-                                   <TableCell><Input className="max-w-[120px]" defaultValue={formatHoursAndMinutes(item.time)} /></TableCell>
-                                   <TableCell>
-                                        {item.averageTime !== null ? (
-                                             <div className="flex items-center gap-2">
-                                                <span>{formatHoursAndMinutes(item.averageTime)}</span>
-                                                <Badge variant="default" className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
-                                             </div>
-                                        ) : (
-                                            <span className="text-muted-foreground">N/A</span>
-                                        )}
-                                   </TableCell>
-                                   <TableCell className="text-right">
-                                       <Button variant="ghost" size="sm"><Edit className="h-4 w-4 mr-2" />Guardar</Button>
-                                   </TableCell>
-                               </TableRow>
-                           );
-                        })}
-                        </TableBody>
-                    </Table>
+                    <div className="flex flex-col sm:flex-row gap-2 mb-4">
+                        <div className="relative">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                type="search"
+                                placeholder="Buscar por tarea..."
+                                className="pl-8 sm:w-[250px]"
+                                value={idealTimeTaskSearch}
+                                onChange={(e) => {
+                                    setIdealTimeTaskSearch(e.target.value);
+                                    setIdealTimeCurrentPage(1);
+                                }}
+                            />
+                        </div>
+                        <Select value={idealTimeHpFilter} onValueChange={(value) => {
+                            setIdealTimeHpFilter(value);
+                            setIdealTimeCurrentPage(1);
+                        }}>
+                            <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectValue placeholder="Filtrar por potencia" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas las potencias</SelectItem>
+                                {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Potencia (HP)</TableHead>
+                                    <TableHead>Tarea</TableHead>
+                                    <TableHead>Tiempo Sugerido</TableHead>
+                                    <TableHead>Promedio Real</TableHead>
+                                    <TableHead className="text-right">Acción</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                               {paginatedIdealTimes.length > 0 ? paginatedIdealTimes.map((item, index) => {
+                                   const avgPerformance = getPerformanceFromTimes(item.time, item.averageTime);
+                                   return (
+                                    <TableRow key={`${item.hp}-${item.task}-${index}`}>
+                                       <TableCell>{item.hp}</TableCell>
+                                       <TableCell>{item.task}</TableCell>
+                                       <TableCell><Input className="max-w-[120px]" defaultValue={formatHoursAndMinutes(item.time)} /></TableCell>
+                                       <TableCell>
+                                            {item.averageTime !== null ? (
+                                                 <div className="flex items-center gap-2">
+                                                    <span>{formatHoursAndMinutes(item.averageTime)}</span>
+                                                    <Badge variant="default" className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
+                                                 </div>
+                                            ) : (
+                                                <span className="text-muted-foreground">N/A</span>
+                                            )}
+                                       </TableCell>
+                                       <TableCell className="text-right">
+                                           <Button variant="ghost" size="sm"><Edit className="h-4 w-4 mr-2" />Guardar</Button>
+                                       </TableCell>
+                                   </TableRow>
+                               );
+                            }) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="h-24 text-center">
+                                        No se encontraron resultados para los filtros seleccionados.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                     <div className="flex items-center justify-end space-x-2 p-4">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setIdealTimeCurrentPage(prev => Math.max(prev - 1, 1))}
+                            disabled={idealTimeCurrentPage === 1}
+                        >
+                            Anterior
+                        </Button>
+                        <span className="text-sm text-muted-foreground">
+                            Página {idealTimeCurrentPage} de {totalIdealTimePages > 0 ? totalIdealTimePages : 1}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setIdealTimeCurrentPage(prev => Math.min(prev + 1, totalIdealTimePages))}
+                            disabled={idealTimeCurrentPage === totalIdealTimePages || totalIdealTimePages === 0}
+                        >
+                            Siguiente
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
             <AiAgentChat />
         </div>
     );
-
-    
-
-    
-
-    
+}
