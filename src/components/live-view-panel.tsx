@@ -188,7 +188,6 @@ export function LiveViewPanel() {
     }, []);
 
     useEffect(() => {
-        setIsLoading(true);
         const tasksQuery = query(
             collection(db, 'tasks'), 
             where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Suspendida", "Esperando Autorización"])
@@ -197,10 +196,10 @@ export function LiveViewPanel() {
         const tasksUnsubscribe = onSnapshot(tasksQuery, (querySnapshot) => {
             const tasksFromDb = querySnapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
             setLiveTasks(tasksFromDb);
-            setIsLoading(false);
+            if (isLoading) setIsLoading(false);
         }, (error) => {
             console.error("Error fetching live tasks from Firestore:", error);
-            setIsLoading(false);
+            if (isLoading) setIsLoading(false);
         });
 
         const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
@@ -218,7 +217,7 @@ export function LiveViewPanel() {
             otsUnsubscribe();
             window.removeEventListener('storage', loadAvatars);
         };
-    }, [loadAvatars]);
+    }, [loadAvatars, isLoading]);
 
     const aggregatedLiveTasks = useMemo(() => {
         const otsMap = new Map(allOts.map(ot => [ot.id, ot]));
@@ -407,7 +406,7 @@ export function LiveViewPanel() {
                     );
                 }
                 
-                const allOperators = userDatabase.users.filter(u => u.role === 'Operario');
+                const allOperators = userDatabase.users.filter(u => u.role === 'Operario' && !u.name.startsWith('Test'));
                 const activeOperatorIds = new Set(filteredLiveTasks.filter(t => t.status === 'En Proceso').map(t => t.userId));
                 const inactiveOperators = allOperators.filter(op => !activeOperatorIds.has(op.id));
                 
