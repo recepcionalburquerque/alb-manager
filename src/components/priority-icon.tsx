@@ -5,50 +5,42 @@ import type { Priority } from '@/app/dashboard/ots/page';
 import { cn } from '@/lib/utils';
 import React from 'react';
 
-interface PriorityIconProps {
-  priority?: Priority;
-  className?: string;
-}
-
-const textStyle: React.CSSProperties = {
-  fontFamily: 'Arial, sans-serif',
-  fontWeight: 'bold',
-  fill: 'white',
-  stroke: 'black',
-  strokeWidth: '2.5px',
-  paintOrder: 'stroke',
-  textAnchor: 'middle',
-};
-
+// Icon entirely drawn with SVG paths. Text is not selectable.
 const HighPriorityIcon = () => (
     <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-      <path
-        d="M 50,5 C 52,5 55,8 55,8 L 95,85 C 96,87 95,90 92,90 L 8,90 C 5,90 4,87 5,85 L 45,8 C 45,8 48,5 50,5 Z"
-        fill="currentColor"
-        stroke="black"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <text x="50" y="72" style={{...textStyle, fontSize: '48px'}}>!!</text>
+        <g stroke="black" strokeWidth="3" strokeLinejoin="round" fill="currentColor">
+            <path d="M 50,5 L 95,85 L 5,85 Z" />
+        </g>
+        <g fill="white" stroke="black" strokeWidth="2.5" strokeLinejoin="round" paintOrder="stroke">
+            {/* ! #1 */}
+            <path d="M 42 62 V 42 H 36 V 62 Z" />
+            <path d="M 42 72 V 66 H 36 V 72 Z" />
+            {/* ! #2 */}
+            <path d="M 64 62 V 42 H 58 V 62 Z" />
+            <path d="M 64 72 V 66 H 58 V 72 Z" />
+        </g>
     </svg>
 );
 
-const UrgentPriorityIcon = () => {
-    // By forcing the textLength to be shorter, we prevent the wider "!!!" text
-    // from shrinking the parent SVG container, thus keeping the triangle the same size.
-    return (
-        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-          <path
-            d="M 50,5 C 52,5 55,8 55,8 L 95,85 C 96,87 95,90 92,90 L 8,90 C 5,90 4,87 5,85 L 45,8 C 45,8 48,5 50,5 Z"
-            fill="currentColor"
-            stroke="black"
-            strokeWidth="3"
-            strokeLinejoin="round"
-          />
-          <text x="50" y="72" textLength="55" lengthAdjust="spacingAndGlyphs" style={{...textStyle, fontSize: '48px'}}>!!!</text>
-        </svg>
-    );
-};
+// Icon entirely drawn with SVG paths. Text is not selectable.
+const UrgentPriorityIcon = () => (
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="black" strokeWidth="3" strokeLinejoin="round" fill="currentColor">
+            <path d="M 50,5 L 95,85 L 5,85 Z" />
+        </g>
+        <g fill="white" stroke="black" strokeWidth="2.5" strokeLinejoin="round" paintOrder="stroke">
+            {/* ! #1 */}
+            <path d="M 32 62 V 42 H 26 V 62 Z" />
+            <path d="M 32 72 V 66 H 26 V 72 Z" />
+            {/* ! #2 */}
+            <path d="M 53 62 V 42 H 47 V 62 Z" />
+            <path d="M 53 72 V 66 H 47 V 72 Z" />
+            {/* ! #3 */}
+            <path d="M 74 62 V 42 H 68 V 62 Z" />
+            <path d="M 74 72 V 66 H 68 V 72 Z" />
+        </g>
+    </svg>
+);
 
 
 export function PriorityIcon({ priority, className }: PriorityIconProps) {
