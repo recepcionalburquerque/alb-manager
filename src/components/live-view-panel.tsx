@@ -63,7 +63,7 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
     const fallback = task.userName.substring(0, 2).toUpperCase();
 
     return (
-        <Card>
+        <Card className="flex flex-col h-full">
             <CardHeader className="flex flex-row items-start gap-4 pb-2">
                  <Avatar>
                     <AvatarImage src={avatar || dbUser?.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`} data-ai-hint="user avatar" />
@@ -74,8 +74,8 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                     <p className="text-xs text-muted-foreground">{subtitle}</p>
                 </div>
             </CardHeader>
-            <CardContent className="space-y-2">
-                    <div className="flex justify-between items-center pt-2 min-h-10">
+            <CardContent className="space-y-2 flex flex-col flex-grow">
+                    <div className="flex justify-between items-start pt-2 flex-grow min-h-10">
                       <p className="font-medium">{task.taskName}</p>
                       {!task.isVarnishSession && <PriorityIcon priority={task.details.prioridad} />}
                     </div>
