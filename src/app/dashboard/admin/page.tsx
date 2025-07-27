@@ -23,7 +23,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AiAgentChat } from '@/components/ai-agent-chat';
 import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { getOts, getCompletedTasks, getLiveTasks } from '@/lib/firestore';
 
 const users = userDatabase.users;
 
@@ -116,7 +115,7 @@ export default function AdminDashboardPage() {
             completedUnsubscribe();
             liveUnsubscribe();
         };
-    }, []);
+    }, [isLoading]);
 
 
     const workOrders = useMemo(() => {
@@ -489,3 +488,5 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
+
+    
