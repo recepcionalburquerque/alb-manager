@@ -5,45 +5,46 @@ import type { Priority } from '@/app/dashboard/ots/page';
 import { cn } from '@/lib/utils';
 import React from 'react';
 
-// Icon entirely drawn with SVG paths. Ensures consistent sizing.
+// Icono !! proporcionado por el usuario
 const HighPriorityIcon = () => (
-    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
-        <path 
-            stroke="black" 
-            strokeWidth="3" 
-            strokeLinejoin="round" 
-            d="M 50,5 L 95,85 L 5,85 Z" 
-        />
-        {/* !! icon paths */}
-        <g fill="white" stroke="black" strokeWidth="2.5" strokeLinejoin="round" paintOrder="stroke">
-            <path d="M 42 62 V 42 H 36 V 62 Z" />
-            <path d="M 42 72 V 66 H 36 V 72 Z" />
-            <path d="M 64 62 V 42 H 58 V 62 Z" />
-            <path d="M 64 72 V 66 H 58 V 72 Z" />
-        </g>
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <path 
+        d="M 50,5 C 52,5 55,8 55,8 L 95,85 C 96,87 95,90 92,90 L 8,90 C 5,90 4,87 5,85 L 45,8 C 45,8 48,5 50,5 Z" 
+        fill="currentColor"
+        stroke="black"
+        strokeWidth="5"
+        strokeLinejoin="round"
+      />
+      <g fill="white" stroke="black" strokeWidth="5" strokeLinejoin="round" style={{paintOrder: "stroke"}}>
+        <path d="M 48 66 V 35 H 39 V 66 Z" />
+        <path d="M 48 80 V 71 H 39 V 80 Z" />
+        <path d="M 61 66 V 35 H 52 V 66 Z" />
+        <path d="M 61 80 V 71 H 52 V 80 Z" />
+      </g>
     </svg>
 );
 
-// Icon entirely drawn with SVG paths. Uses the exact same triangle path as HighPriorityIcon.
+// Icono !!! proporcionado por el usuario
 const UrgentPriorityIcon = () => (
-    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
-        <path 
-            stroke="black" 
-            strokeWidth="3" 
-            strokeLinejoin="round" 
-            d="M 50,5 L 95,85 L 5,85 Z" 
-        />
-        {/* !!! icon paths, slightly smaller and adjusted to fit */}
-        <g fill="white" stroke="black" strokeWidth="2.5" strokeLinejoin="round" paintOrder="stroke" transform="scale(0.9) translate(5.5, 5.5)">
-            <path d="M 32 62 V 42 H 26 V 62 Z" />
-            <path d="M 32 72 V 66 H 26 V 72 Z" />
-            <path d="M 53 62 V 42 H 47 V 62 Z" />
-            <path d="M 53 72 V 66 H 47 V 72 Z" />
-            <path d="M 74 62 V 42 H 68 V 62 Z" />
-            <path d="M 74 72 V 66 H 68 V 72 Z" />
-        </g>
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <path 
+        d="M 50,5 C 52,5 55,8 55,8 L 95,85 C 96,87 95,90 92,90 L 8,90 C 5,90 4,87 5,85 L 45,8 C 45,8 48,5 50,5 Z" 
+        fill="currentColor"
+        stroke="black"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <g fill="white" stroke="black" strokeWidth="2.5" strokeLinejoin="round" style={{paintOrder: "stroke"}}>
+        <path d="M 42 66 V 35 H 33 V 66 Z" />
+        <path d="M 42 80 V 71 H 33 V 80 Z" />
+        <path d="M 54 66 V 35 H 45 V 66 Z" />
+        <path d="M 54 80 V 71 H 45 V 80 Z" />
+        <path d="M 66 66 V 35 H 57 V 66 Z" />
+        <path d="M 66 80 V 71 H 57 V 80 Z" />
+      </g>
     </svg>
 );
+
 
 interface PriorityIconProps {
   priority?: Priority;
