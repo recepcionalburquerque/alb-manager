@@ -21,10 +21,10 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, updateOt, getClients, logDailyActivity, IdealTime, addDoc, collection } from '@/lib/firestore';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { onSnapshot, collection, query, where, getDocs } from 'firebase/firestore';
+import { onSnapshot, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -240,13 +240,56 @@ export default function TasksPage() {
 
 
   const handleStartVarnishSession = () => {
-     if (!currentUser || currentUser.role !== 'Operario' || !foundOt) {
-      toast({ title: "Acción no permitida", variant: 'destructive' });
-      return;
-    }
-    
-    toast({ title: "Función no disponible", description: "El lote de barnizado se activará en una futura versión.", variant: 'default' });
-
+    startTransition(async () => {
+      if (!currentUser || !foundOt) {
+        toast({ title: "Error", description: "Debe seleccionar una OT para iniciar el lote.", variant: "destructive" });
+        return;
+      }
+  
+      const activeTask = await getCurrentTaskForUser(currentUser.id);
+      if (activeTask) {
+        toast({
+          title: "Tarea en curso",
+          description: "Finalice o suspenda su tarea actual antes de iniciar una sesión de barnizado.",
+          variant: "destructive",
+        });
+        return;
+      }
+  
+      const now = new Date();
+      await logDailyActivity({
+        userId: currentUser.id,
+        date: now.toISOString().split('T')[0],
+        timestamp: now.getTime(),
+        type: 'start_workday',
+      });
+  
+      const timestamp = now.getTime();
+      const sessionTaskId = `BARNIZADO-SESION-${currentUser.id}-${timestamp}`;
+  
+      const sessionTaskInfo: CurrentTaskInfo = {
+        otId: `LOTE-${timestamp}`,
+        details: { ...foundOt, task: VARNISH_SESSION_TASK_ID },
+        suggestedTime: null,
+        userId: currentUser.id,
+        status: 'En Proceso',
+        startTime: timestamp,
+        lastStartTime: timestamp,
+        accumulatedTime: 0,
+        uniqueId: sessionTaskId,
+        activeTabId: tabId,
+        lastHeartbeat: timestamp,
+        varnishBatchOtIds: [foundOt.id], // Start the batch with the currently selected OT
+      };
+      
+      try {
+        await addDoc(collection(db, 'tasks'), sessionTaskInfo);
+        router.push('/dashboard/tasks/current/varnish-session');
+      } catch (error) {
+        console.error("Failed to create varnish session:", error);
+        toast({ title: "Error", description: "No se pudo iniciar la sesión de barnizado.", variant: "destructive" });
+      }
+    });
   };
 
 
