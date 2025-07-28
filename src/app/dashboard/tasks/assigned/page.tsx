@@ -11,10 +11,12 @@ import type { CurrentTaskInfo } from '../current/page';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Priority } from '../../ots/page';
-import { startTask, getCurrentTaskForUser } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, or, and } from 'firebase/firestore';
+import { startTask, getCurrentTaskForUser, updateTask } from '@/lib/firestore';
+import { onSnapshot, query, collection, where, and } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { CheckCircle } from 'lucide-react';
+import { CheckCircle, Play } from 'lucide-react';
+import { formatHoursAndMinutes } from '@/lib/utils';
+import { availableTasks } from '@/lib/constants';
 
 interface AssignedTask extends CurrentTaskInfo {}
 
@@ -35,18 +37,14 @@ export default function AssignedTasksPage() {
 
     useEffect(() => {
         if (!user) return;
-
-        // This query now finds tasks explicitly assigned to the user
-        // OR tasks that are unassigned (userId is null), making them available for any operator.
-        // It uses and() to correctly combine where() and or() filters.
+        
+        // Correct Query: Look for tasks assigned to the user that are 'Recibida'
         const q = query(
             collection(db, 'tasks'), 
             and(
+                where('userId', '==', user.id),
                 where('status', '==', 'Pendiente'),
-                or(
-                    where('userId', '==', user.id),
-                    where('userId', '==', null)
-                )
+                where('completionStatus', '==', 'Recibida')
             )
         );
 
@@ -54,14 +52,14 @@ export default function AssignedTasksPage() {
             const tasks = snapshot.docs.map(doc => doc.data() as AssignedTask);
             setAssignedTasks(tasks);
         }, (error) => {
-            console.error("Error fetching assigned tasks:", error);
-            toast({ title: "Error", description: "No se pudieron cargar las tareas asignadas.", variant: "destructive" });
+            console.error("Error fetching reassigned tasks:", error);
+            toast({ title: "Error", description: "No se pudieron cargar las tareas reasignadas.", variant: "destructive" });
         });
 
         return () => unsubscribe();
     }, [user, toast]);
-
-    const handleStartTask = async (taskToStart: AssignedTask) => {
+    
+    const handleResumeTask = async (taskToResume: AssignedTask) => {
         if (!user || !tabId) return;
 
         try {
@@ -69,43 +67,40 @@ export default function AssignedTasksPage() {
             if (activeTask) {
                 toast({
                     title: "Acción no permitida",
-                    description: "No puede iniciar una nueva tarea mientras otra está en curso. Por favor, finalice o suspenda la tarea actual primero.",
+                    description: "No puede reanudar una tarea mientras otra está en curso. Por favor, finalice o suspenda la tarea actual primero.",
                     variant: "destructive",
                 });
                 return;
             }
-
+            
             const now = Date.now();
-            const newTaskInfo: Partial<CurrentTaskInfo> = {
-                ...taskToStart,
-                userId: user.id, // Explicitly assign the user ID
+            const updates = {
                 status: 'En Proceso',
-                startTime: now,
                 lastStartTime: now,
-                accumulatedTime: taskToStart.completionStatus === 'Recibida' ? taskToStart.elapsedTime || 0 : 0,
+                // accumulatedTime is already correctly set to the previous user's elapsed time
                 activeTabId: tabId,
                 lastHeartbeat: now,
             };
-            
-            await startTask({ ...newTaskInfo, uniqueId: taskToStart.uniqueId });
 
+            await updateTask(taskToResume.uniqueId, updates);
+            
             toast({
                 title: (
                     <div className="flex items-center gap-2">
                       <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Tarea Iniciada</span>
+                      <span className="font-semibold">Tarea Reanudada</span>
                     </div>
                 ),
-                description: `Has iniciado la tarea ${taskToStart.taskName || taskToStart.otId}.`,
+                description: `Has reanudado la tarea ${taskToResume.taskName || taskToResume.otId}.`,
             });
             
             router.push('/dashboard/tasks/current');
 
         } catch (error) {
-            console.error("Failed to start task:", error);
+            console.error("Failed to resume task:", error);
             toast({
                 title: "Error",
-                description: "No se pudo iniciar la tarea.",
+                description: "No se pudo reanudar la tarea.",
                 variant: "destructive"
             });
         }
@@ -117,14 +112,14 @@ export default function AssignedTasksPage() {
             <div>
                 <h1 className="text-3xl font-headline font-bold">Tareas Asignadas</h1>
                 <p className="text-muted-foreground">
-                    Aquí puedes ver todas las tareas que tienes pendientes de iniciar.
+                    Aquí puedes ver las tareas que te han sido reasignadas para continuar.
                 </p>
             </div>
             <Card>
                 <CardHeader>
-                    <CardTitle>Listado de Tareas Pendientes</CardTitle>
+                    <CardTitle>Listado de Tareas Recibidas</CardTitle>
                     <CardDescription>
-                        Selecciona una tarea para comenzar a trabajar en ella.
+                        Selecciona una tarea para reanudar el trabajo donde lo dejó el operario anterior.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="overflow-x-auto">
@@ -133,6 +128,7 @@ export default function AssignedTasksPage() {
                             <TableRow>
                                 <TableHead>OT / Cliente</TableHead>
                                 <TableHead>Tarea</TableHead>
+                                <TableHead>Tiempos (Real / Sugerido)</TableHead>
                                 <TableHead>Prioridad</TableHead>
                                 <TableHead>Estado</TableHead>
                                 <TableHead className="text-right">Acción</TableHead>
@@ -140,30 +136,47 @@ export default function AssignedTasksPage() {
                         </TableHeader>
                         <TableBody>
                             {assignedTasks.length > 0 ? (
-                                assignedTasks.map((task) => (
-                                    <TableRow key={task.uniqueId}>
-                                        <TableCell>
-                                            <div className="font-medium">{task.otId}</div>
-                                            <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
-                                        </TableCell>
-                                        <TableCell>{task.taskName || 'N/A'}</TableCell>
-                                        <TableCell>
-                                            <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant={task.completionStatus === 'Recibida' ? 'default' : 'outline'} className={task.completionStatus === 'Recibida' ? 'bg-blue-600' : ''}>
-                                                {task.completionStatus === 'Recibida' ? 'Recibida' : task.status}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <Button onClick={() => handleStartTask(task)}>Iniciar Tarea</Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
+                                assignedTasks.map((task) => {
+                                    const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
+                                    const previousTime = task.elapsedTime || 0;
+                                    
+                                    return (
+                                        <TableRow key={task.uniqueId}>
+                                            <TableCell>
+                                                <div className="font-medium">{task.otId}</div>
+                                                <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
+                                            </TableCell>
+                                            <TableCell>{taskLabel}</TableCell>
+                                            <TableCell>
+                                                <div className="flex flex-col">
+                                                    <span className="text-destructive font-semibold">
+                                                        {formatHoursAndMinutes(previousTime / 3600)}
+                                                    </span>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {formatHoursAndMinutes(task.originalSuggestedTime || task.suggestedTime)}
+                                                    </span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge variant='default' className='bg-blue-600'>
+                                                    Recibida
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="outline" onClick={() => handleResumeTask(task)}>
+                                                    <Play className="mr-2 h-4 w-4"/> Reanudar Tarea
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">
-                                        No tienes tareas asignadas.
+                                    <TableCell colSpan={6} className="h-24 text-center">
+                                        No tienes tareas reasignadas pendientes.
                                     </TableCell>
                                 </TableRow>
                             )}
