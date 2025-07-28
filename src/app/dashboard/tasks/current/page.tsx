@@ -117,7 +117,7 @@ export default function CurrentTaskPage() {
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
-    }, [currentTaskInfo?.status, currentTaskInfo?.lastStartTime, currentTaskInfo?.accumulatedTime, calculateElapsedTime]);
+    }, [currentTaskInfo]);
 
 
     useEffect(() => {
@@ -186,9 +186,10 @@ export default function CurrentTaskPage() {
             if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
             setRejectionCountdown(null);
 
-             if (currentUser && currentTaskInfo && currentTaskInfo.status !== 'En Proceso') {
+            if (currentUser && currentTaskInfo && currentTaskInfo.status !== 'En Proceso') {
+                const now = Date.now();
                 const updatesToDb = {
-                    lastStartTime: Date.now(),
+                    lastStartTime: now,
                     status: 'En Proceso' as TaskStatus,
                 };
                 
