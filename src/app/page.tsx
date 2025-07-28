@@ -90,7 +90,7 @@ export default function LoginPage() {
         )}
         <CardHeader className="text-center">
           <div className="mx-auto mb-4">
-            <Logo className="h-32 w-32 text-accent" />
+            <Logo className="h-[150px] w-[150px] text-accent" />
           </div>
           <CardTitle className="font-headline text-2xl">OT Manager</CardTitle>
           <CardDescription>Ingrese sus credenciales para continuar</CardDescription>
