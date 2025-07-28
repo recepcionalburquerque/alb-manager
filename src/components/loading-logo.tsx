@@ -14,7 +14,7 @@ export function LoadingLogo(props: HTMLAttributes<HTMLDivElement>) {
       <svg
         width="100%"
         height="100%"
-        viewBox="0 0 147 110"
+        viewBox="0 0 147 105"
         xmlns="http://www.w3.org/2000/svg"
         className="absolute inset-0 text-muted"
         fill="currentColor"
@@ -26,7 +26,7 @@ export function LoadingLogo(props: HTMLAttributes<HTMLDivElement>) {
       <svg
         width="100%"
         height="100%"
-        viewBox="0 0 147 110"
+        viewBox="0 0 147 105"
         xmlns="http://www.w3.org/2000/svg"
         className="absolute inset-0 text-accent animate-fill"
         fill="currentColor"
