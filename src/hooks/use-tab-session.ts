@@ -137,15 +137,14 @@ export function useTabSession() {
     const auth = getAuth(app);
     try {
       await signOut(auth);
-      const sessions = getSessions();
-      delete sessions[tabId];
-      saveSessions(sessions);
-      setUser(null);
-      router.push('/');
+      // No need to manually update state, onAuthStateChanged will fire
+      // and trigger a re-render.
+      // Force a hard reload to clear all states and listeners.
+      window.location.href = '/';
     } catch (error) {
       console.error("Error signing out:", error);
     }
-  }, [router, tabId]);
+  }, []);
 
   return { user, login, logout, loadUser, tabId, checkForActiveTask };
 }
