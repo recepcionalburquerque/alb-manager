@@ -112,12 +112,14 @@ export default function CurrentTaskPage() {
             intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
         } else if (currentTaskInfo) {
             setCurrentTime(currentTaskInfo.accumulatedTime || 0);
+        } else {
+            if (intervalRef.current) clearInterval(intervalRef.current);
         }
 
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
-    }, [currentTaskInfo]);
+    }, [currentTaskInfo, calculateElapsedTime]);
 
 
     useEffect(() => {
@@ -177,6 +179,27 @@ export default function CurrentTaskPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentUser?.id, router]);
 
+    const handleResume = useCallback(async (fromLunch = false) => {
+        if (!currentUser || !currentTaskInfo) return;
+
+        if (fromLunch && taskInfo.status === 'En Almuerzo' && taskInfo.lastStartTime) {
+            const lunchDuration = Math.min(3600, Math.floor((Date.now() - taskInfo.lastStartTime) / 1000));
+             logDailyActivity({
+                userId: currentUser.id,
+                date: new Date().toISOString().split('T')[0],
+                duration: lunchDuration,
+                timestamp: Date.now(),
+                type: 'lunch'
+            });
+         }
+        const updates = {
+            status: 'En Proceso' as TaskStatus,
+            lastStartTime: Date.now(),
+        };
+        await updateTask(currentTaskInfo.uniqueId, updates);
+        // Let onSnapshot handle the state update
+   }, [currentUser, currentTaskInfo]);
+
     useEffect(() => {
         if (rejectionCountdown !== null && rejectionCountdown > 0) {
             countdownIntervalRef.current = setInterval(() => {
@@ -185,33 +208,13 @@ export default function CurrentTaskPage() {
         } else if (rejectionCountdown === 0) {
             if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
             setRejectionCountdown(null);
-
-            if (currentUser && currentTaskInfo && currentTaskInfo.status !== 'En Proceso') {
-                const now = Date.now();
-                const updatesToDb = {
-                    lastStartTime: now,
-                    status: 'En Proceso' as TaskStatus,
-                };
-                
-                // Update the task in Firestore. onSnapshot will eventually update the local state.
-                updateTask(currentTaskInfo.uniqueId, updatesToDb);
-                
-                // Also update the local state immediately to make the UI responsive and ensure
-                // the timer calculation uses the preserved accumulatedTime.
-                setCurrentTaskInfo(prevTask => {
-                    if (!prevTask) return null;
-                    return {
-                        ...prevTask,
-                        ...updatesToDb
-                    };
-                });
-            }
+            handleResume();
         }
 
         return () => {
             if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
         };
-    }, [rejectionCountdown, currentUser, currentTaskInfo]);
+    }, [rejectionCountdown, handleResume]);
     
     const updateCurrentTaskStatus = (updatedTask: CurrentTaskInfo) => {
         if (currentUser && currentTaskInfo) {
@@ -272,7 +275,7 @@ export default function CurrentTaskPage() {
             ...updates
         };
         
-        setCurrentTaskInfo(updatedTask);
+        // setCurrentTaskInfo(updatedTask); // Let onSnapshot handle UI updates
         await updateTask(currentTaskInfo.uniqueId, { 
             status: newStatus, 
             accumulatedTime: finalTime, 
