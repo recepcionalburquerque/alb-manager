@@ -13,50 +13,62 @@ export function useNotificationCounts() {
     const userRole = user?.role;
 
     useEffect(() => {
-        const unsubscribers: Unsubscribe[] = [];
-
-        if (user && userRole) {
-            // Listener for Assigned Tasks (Operator)
-            if (userRole === 'Operario') {
-                const q = query(
-                    collection(db, 'tasks'),
-                    where('userId', '==', user.id),
-                    where('status', '==', 'Pendiente')
-                );
-                const unsubscribe = onSnapshot(q, (snapshot) => {
-                    setAssignedTasksCount(snapshot.size);
-                });
-                unsubscribers.push(unsubscribe);
-            }
-
-            // Listeners for Suspended Tasks and Authorizations (Admin/Coordinator)
-            if (userRole === 'Administrador' || userRole === 'Coordinador') {
-                // Suspended Tasks
-                const suspendedQuery = query(collection(db, 'tasks'), where('status', '==', 'Suspendida'));
-                const unsubSuspended = onSnapshot(suspendedQuery, (snapshot) => {
-                    setSuspendedTasksCount(snapshot.size);
-                });
-                unsubscribers.push(unsubSuspended);
-
-                // Pending Authorizations
-                const authsQuery = query(collection(db, 'authorizations'));
-                const unsubAuths = onSnapshot(authsQuery, (snapshot) => {
-                    setPendingAuthsCount(snapshot.size);
-                });
-                unsubscribers.push(unsubAuths);
-            }
-        } else {
-            // If there's no user, ensure all counts are reset.
+        // Si no hay usuario, nos aseguramos de que no haya listeners activos y reseteamos los contadores.
+        if (!user || !userRole) {
             setAssignedTasksCount(0);
             setPendingAuthsCount(0);
             setSuspendedTasksCount(0);
+            return; // Salimos temprano para no registrar listeners.
         }
 
-        // Cleanup function to unsubscribe from all listeners when the user changes or component unmounts.
+        // Creamos un arreglo para guardar todas las funciones de desuscripción.
+        const unsubscribers: Unsubscribe[] = [];
+
+        // Listener for Assigned Tasks (Operator)
+        if (userRole === 'Operario') {
+            const q = query(
+                collection(db, 'tasks'),
+                where('userId', '==', user.id),
+                where('status', '==', 'Pendiente')
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setAssignedTasksCount(snapshot.size);
+            }, (error) => {
+                console.error("Error in assigned tasks listener:", error);
+                setAssignedTasksCount(0);
+            });
+            unsubscribers.push(unsubscribe);
+        }
+
+        // Listeners for Suspended Tasks and Authorizations (Admin/Coordinator)
+        if (userRole === 'Administrador' || userRole === 'Coordinador') {
+            // Suspended Tasks
+            const suspendedQuery = query(collection(db, 'tasks'), where('status', '==', 'Suspendida'));
+            const unsubSuspended = onSnapshot(suspendedQuery, (snapshot) => {
+                setSuspendedTasksCount(snapshot.size);
+            }, (error) => {
+                console.error("Error in suspended tasks listener:", error);
+                setSuspendedTasksCount(0);
+            });
+            unsubscribers.push(unsubSuspended);
+
+            // Pending Authorizations
+            const authsQuery = query(collection(db, 'authorizations'));
+            const unsubAuths = onSnapshot(authsQuery, (snapshot) => {
+                setPendingAuthsCount(snapshot.size);
+            }, (error) => {
+                console.error("Error in authorizations listener:", error);
+                setPendingAuthsCount(0);
+            });
+            unsubscribers.push(unsubAuths);
+        }
+
+        // Función de limpieza: se ejecuta cuando el usuario cambia o el componente se desmonta.
+        // Esto es crucial para prevenir el error de permisos.
         return () => {
             unsubscribers.forEach(unsub => unsub());
         };
-    }, [user, userRole]);
+    }, [user, userRole]); // Se re-ejecuta si el usuario o su rol cambian.
 
     return { assignedTasksCount, pendingAuthsCount, suspendedTasksCount };
 }
