@@ -42,7 +42,7 @@ export default function AssignedTasksPage() {
             collection(db, 'tasks'), 
             and(
                 where('userId', '==', user.id),
-                where('status', '==', 'Suspendida')
+                where('status', '==', 'Pendiente')
             )
         );
 
