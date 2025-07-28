@@ -1,4 +1,4 @@
-
+// src/app/dashboard/tasks/assigned/page.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -11,7 +11,7 @@ import type { CurrentTaskInfo } from '../current/page';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Priority } from '../../ots/page';
-import { startTask, getCurrentTaskForUser, updateTask } from '@/lib/firestore';
+import { getCurrentTaskForUser, updateTask, deleteField } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, and } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { CheckCircle, Play } from 'lucide-react';
@@ -38,13 +38,11 @@ export default function AssignedTasksPage() {
     useEffect(() => {
         if (!user) return;
         
-        // Correct Query: Look for tasks assigned to the user that are 'Recibida'
         const q = query(
             collection(db, 'tasks'), 
             and(
                 where('userId', '==', user.id),
-                where('status', '==', 'Pendiente'),
-                where('completionStatus', '==', 'Recibida')
+                where('status', '==', 'Suspendida')
             )
         );
 
@@ -77,9 +75,11 @@ export default function AssignedTasksPage() {
             const updates = {
                 status: 'En Proceso',
                 lastStartTime: now,
-                // accumulatedTime is already correctly set to the previous user's elapsed time
+                accumulatedTime: taskToResume.elapsedTime || 0, // CRITICAL FIX: Start from previous elapsed time
                 activeTabId: tabId,
                 lastHeartbeat: now,
+                suspensionReason: deleteField(),
+                suspensionTimestamp: deleteField(),
             };
 
             await updateTask(taskToResume.uniqueId, updates);
