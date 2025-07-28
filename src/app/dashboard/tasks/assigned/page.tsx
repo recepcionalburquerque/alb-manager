@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Priority } from '../../ots/page';
 import { startTask, getCurrentTaskForUser } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, or } from 'firebase/firestore';
+import { onSnapshot, query, collection, where, or, and } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { CheckCircle } from 'lucide-react';
 
@@ -38,12 +38,15 @@ export default function AssignedTasksPage() {
 
         // This query now finds tasks explicitly assigned to the user
         // OR tasks that are unassigned (userId is null), making them available for any operator.
+        // It uses and() to correctly combine where() and or() filters.
         const q = query(
             collection(db, 'tasks'), 
-            where('status', '==', 'Pendiente'),
-            or(
-                where('userId', '==', user.id),
-                where('userId', '==', null)
+            and(
+                where('status', '==', 'Pendiente'),
+                or(
+                    where('userId', '==', user.id),
+                    where('userId', '==', null)
+                )
             )
         );
 
