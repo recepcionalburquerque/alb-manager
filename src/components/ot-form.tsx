@@ -18,7 +18,7 @@ import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, meca
 import type { OT, Priority } from '@/app/dashboard/ots/page';
 import { Checkbox } from './ui/checkbox';
 import { getClients, getIdealTimes } from '@/lib/firestore';
-import type { ClientWithId } from './client-form';
+import type { ClientWithId, Specification } from './client-form';
 import { debounce } from 'lodash';
 
 interface OtFormProps {
@@ -41,6 +41,11 @@ const otFormSchema = z.object({
     tasks: z.array(z.string()).optional(),
     mecanizadoSubTasks: z.array(z.string()).optional(),
     mecanizadoOtros: z.string().optional(),
+    clientSpecifications: z.array(z.object({
+        tasks: z.array(z.string()),
+        description: z.string(),
+        autoSelectTask: z.boolean(),
+    })).optional(),
 }).refine(data => {
     if (data.rpm === 'Otras') {
         return !!data.customRpm && !isNaN(parseInt(data.customRpm, 10));
@@ -98,6 +103,7 @@ const defaultFormValues: OtFormData = {
     marca: '',
     fallaAparente: '',
     observaciones: '',
+    clientSpecifications: [],
 };
 
 const BRAND_CATALOG_KEY = 'brand_catalog_data';
@@ -161,6 +167,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     
     const handleClientSelect = (client: ClientWithId) => {
         setValue('cliente', client.name);
+        setValue('clientSpecifications', client.specifications || []);
         setClientSearch(client.name);
         setClientSuggestions([]);
         
@@ -183,7 +190,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
 
     useEffect(() => {
         if(initialData) {
-            reset(initialData);
+            reset(initialData as OtFormData);
             setClientSearch(initialData.cliente || '');
         } else {
             reset(defaultFormValues);

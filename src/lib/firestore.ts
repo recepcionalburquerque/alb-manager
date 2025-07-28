@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -18,9 +19,9 @@ import {
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
-import type { CurrentTaskInfo, CompletedTask } from '@/app/dashboard/tasks/current/page';
+import type { CurrentTaskInfo, CompletedTask, OTDetails } from '@/app/dashboard/tasks/current/page';
 import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
-import type { Client, ClientWithId } from '@/components/client-form';
+import type { Client, ClientWithId, Specification } from '@/components/client-form';
 import { availableTasks } from './constants';
 
 export interface IdealTime {
@@ -143,9 +144,10 @@ export async function getOts(): Promise<OT[]> {
   }
 }
 
-export async function addOt(ot: OT, idealTimes: IdealTime[]): Promise<void> {
+export async function addOt(otData: OT & { clientSpecifications?: Specification[] }, idealTimes: IdealTime[]): Promise<void> {
   try {
     await waitForAuth();
+    const { clientSpecifications, ...ot } = otData;
     const otRef = doc(db, 'ots', ot.id);
     const docSnap = await getDoc(otRef);
     if (docSnap.exists()) {
@@ -171,7 +173,6 @@ export async function addOt(ot: OT, idealTimes: IdealTime[]): Promise<void> {
                 uniqueId: newPendingTaskRef.id,
                 otId: ot.id,
                 details: {
-                    // Explicitly copy all required fields from the OT
                     id: ot.id,
                     type: ot.type,
                     power: ot.power,
@@ -187,9 +188,9 @@ export async function addOt(ot: OT, idealTimes: IdealTime[]): Promise<void> {
                     observaciones: ot.observaciones,
                     fallaAparente: ot.fallaAparente,
                     prioridad: ot.prioridad,
-                    // Crucially, add the specific task ID here
-                    task: taskId,
-                },
+                    task: taskId, // This is the crucial field for task identification
+                    clientSpecifications: clientSpecifications || [], // Save the special conditions
+                } as OTDetails,
                 taskName: taskDef.label,
                 suggestedTime,
                 status: 'Pendiente' as const,
