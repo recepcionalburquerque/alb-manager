@@ -544,7 +544,7 @@ export default function TasksPage() {
                                 disabled={!foundOt || !formData.task || isPending}
                                 onClick={handleStartVarnishSession}
                             >
-                                <FuelCanIcon className="mr-2 h-4 w-4" /> Iniciar Lote de Barnizado
+                                <FuelCanIcon className="mr-2 h-5 w-5" /> Iniciar Lote de Barnizado
                             </Button>
                         </>
                     ) : (
