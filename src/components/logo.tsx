@@ -12,8 +12,8 @@ export function Logo(props: HTMLAttributes<HTMLDivElement>) {
     >
       <svg
         width="147"
-        height="141"
-        viewBox="0 0 147 141"
+        height="110"
+        viewBox="0 0 147 110"
         fill="currentColor"
         xmlns="http://www.w3.org/2000/svg"
         preserveAspectRatio="xMidYMid meet"
