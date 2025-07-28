@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Search, Wind, PlusCircle, Trash2, QrCode, Loader2 } from 'lucide-react';
+import { Search, PlusCircle, Trash2, QrCode, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import type { OT } from '../../../ots/page';
@@ -22,6 +22,7 @@ import { TaskTracker, TaskStatus } from '@/components/task-tracker';
 import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, updateDoc } from '@/lib/firestore';
 import { onSnapshot, query, where, doc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 
 
 export default function VarnishSessionPage() {
@@ -309,7 +310,7 @@ export default function VarnishSessionPage() {
     return (
         <div className="space-y-8">
             <div>
-                <h1 className="text-3xl font-headline font-bold flex items-center gap-2"><Wind /> Sesión de Barnizado en Curso</h1>
+                <h1 className="text-3xl font-headline font-bold flex items-center gap-2"><FuelCanIcon /> Sesión de Barnizado en Curso</h1>
                 <p className="text-muted-foreground">
                     Añada OTs al lote y finalice la sesión para registrar los tiempos de forma proporcional.
                 </p>

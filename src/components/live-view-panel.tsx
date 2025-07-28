@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Building, Briefcase, User, Search, Users, Wrench, Wind, Loader2 } from 'lucide-react';
+import { Building, Briefcase, User, Search, Users, Wrench, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { FuelCanIcon } from './icons/fuel-can-icon';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -101,7 +102,7 @@ const VarnishSessionDialogContent = ({ task, allOts }: { task: AggregatedTask, a
     return (
         <DialogContent className="sm:max-w-[625px]">
             <DialogHeader>
-                <DialogTitle className="flex items-center gap-2"><Wind /> Sesión de Barnizado en Curso</DialogTitle>
+                <DialogTitle className="flex items-center gap-2"><FuelCanIcon /> Sesión de Barnizado en Curso</DialogTitle>
                 <DialogDescription>
                     Operario: {task.userName}. OTs actualmente en el lote:
                 </DialogDescription>

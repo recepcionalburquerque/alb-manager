@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Wind, Loader2, AlertTriangle, Info } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Loader2, AlertTriangle, Info } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
@@ -27,6 +27,7 @@ import { db } from '@/lib/firebase';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 
 
 export interface OTDetails extends OT {
@@ -543,7 +544,7 @@ export default function TasksPage() {
                                 disabled={!foundOt || !formData.task || isPending}
                                 onClick={handleStartVarnishSession}
                             >
-                                <Wind className="mr-2 h-4 w-4" /> Iniciar Lote de Barnizado
+                                <FuelCanIcon className="mr-2 h-4 w-4" /> Iniciar Lote de Barnizado
                             </Button>
                         </>
                     ) : (
