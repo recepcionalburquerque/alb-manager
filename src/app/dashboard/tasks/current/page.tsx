@@ -161,8 +161,8 @@ export default function CurrentTaskPage() {
             }
 
             if (prevStatusRef.current === 'Esperando Autorización' && taskFromDb.status !== 'Esperando Autorización') {
-                 // The request was processed (rejected). Start the countdown.
-                setCurrentTaskInfo(taskFromDb); // Store the task, but don't show it yet
+                 // The request was processed (rejected). Store the task and start the countdown.
+                setCurrentTaskInfo(taskFromDb);
                 setRejectionCountdown(10);
             } else {
                  // Normal update
@@ -187,14 +187,22 @@ export default function CurrentTaskPage() {
             setRejectionCountdown(null);
 
              if (currentUser && currentTaskInfo && currentTaskInfo.status !== 'En Proceso') {
-                const updatedTask = {
-                    ...currentTaskInfo,
+                const updatesToDb = {
                     lastStartTime: Date.now(),
                     status: 'En Proceso' as TaskStatus,
                 };
-                updateTask(currentTaskInfo.uniqueId, updatedTask).then(() => {
-                    // Force a state update to ensure UI re-renders correctly with the timer running
-                    setCurrentTaskInfo(updatedTask);
+                
+                // Update the task in Firestore. onSnapshot will eventually update the local state.
+                updateTask(currentTaskInfo.uniqueId, updatesToDb);
+                
+                // Also update the local state immediately to make the UI responsive and ensure
+                // the timer calculation uses the preserved accumulatedTime.
+                setCurrentTaskInfo(prevTask => {
+                    if (!prevTask) return null;
+                    return {
+                        ...prevTask,
+                        ...updatesToDb
+                    };
                 });
             }
         }
