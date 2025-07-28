@@ -92,7 +92,7 @@ export default function LoginPage() {
           <div className="mx-auto mb-4">
             <Logo className="h-[150px] w-[150px] text-accent" />
           </div>
-          <CardTitle className="font-headline text-2xl">OT Manager</CardTitle>
+          <CardTitle className="font-headline text-2xl">ALB Manager</CardTitle>
           <CardDescription>Ingrese sus credenciales para continuar</CardDescription>
         </CardHeader>
         <CardContent>

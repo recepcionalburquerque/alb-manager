@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'OT Manager',
+  title: 'ALB Manager',
   description: 'Gestión de Órdenes de Trabajo para Alburquerque SRL',
 };
 
