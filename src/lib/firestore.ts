@@ -166,15 +166,37 @@ export async function addOt(ot: OT, idealTimes: IdealTime[]): Promise<void> {
             const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
             
             const newPendingTaskRef = doc(collection(db, 'tasks'));
-            batch.set(newPendingTaskRef, {
+            
+            const taskData = {
                 uniqueId: newPendingTaskRef.id,
                 otId: ot.id,
-                details: { ...ot, task: taskId },
+                details: {
+                    // Explicitly copy all required fields from the OT
+                    id: ot.id,
+                    type: ot.type,
+                    power: ot.power,
+                    rpm: ot.rpm,
+                    tension: ot.tension,
+                    status: ot.status,
+                    tasks: ot.tasks,
+                    mecanizadoSubTasks: ot.mecanizadoSubTasks,
+                    mecanizadoOtros: ot.mecanizadoOtros,
+                    customRpm: ot.customRpm,
+                    cliente: ot.cliente,
+                    marca: ot.marca,
+                    observaciones: ot.observaciones,
+                    fallaAparente: ot.fallaAparente,
+                    prioridad: ot.prioridad,
+                    // Crucially, add the specific task ID here
+                    task: taskId,
+                },
                 taskName: taskDef.label,
                 suggestedTime,
-                status: 'Pendiente',
-                userId: null, // Correctly set to null for unassigned tasks
-            });
+                status: 'Pendiente' as const,
+                userId: null,
+            };
+            
+            batch.set(newPendingTaskRef, taskData);
         }
     }
     
