@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search, Loader2, Info } from 'lucide-react';
+import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search, Loader2, Info, FileDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
@@ -25,6 +25,9 @@ import { onSnapshot, collection, query, where, doc, setDoc } from 'firebase/fire
 import { db } from '@/lib/firebase';
 import type { IdealTime } from '@/lib/firestore';
 import { upsertIdealTime } from '@/lib/firestore';
+import * as XLSX from 'xlsx';
+import { useToast } from '@/hooks/use-toast';
+
 
 const users = userDatabase.users;
 const IDEAL_TIMES_PER_PAGE = 15;
@@ -74,7 +77,8 @@ export default function AdminDashboardPage() {
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [importDialogOpen, setImportDialogOpen] = useState(false);
-    
+    const { toast } = useToast();
+
     // Filters for OTs
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
@@ -339,6 +343,30 @@ export default function AdminDashboardPage() {
 
     const isAnyTimeEdited = Object.keys(editedTimes).length > 0;
 
+    const handleExportIdealTimes = () => {
+        if (filteredIdealTimes.length === 0) {
+            toast({
+                title: "No hay datos para exportar",
+                description: "Ajuste los filtros si es necesario.",
+                variant: "default",
+            });
+            return;
+        }
+
+        const dataToExport = filteredIdealTimes.map(item => ({
+            'Potencia': item.hp,
+            'Tarea': item.task,
+            'Tiempo (horas)': item.time !== null ? String(item.time).replace('.', ',') : '',
+            'Promedio Real (horas)': item.averageTime !== null ? item.averageTime : '',
+        }));
+
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Tiempos Ideales");
+        XLSX.writeFile(wb, "tiempos_ideales_export.xlsx");
+    };
+
+
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div>
@@ -554,6 +582,7 @@ export default function AdminDashboardPage() {
                         <CardDescription>Modificar los tiempos de trabajo sugeridos y comparar con promedios reales.</CardDescription>
                     </div>
                      <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
+                        <Button variant="outline" onClick={handleExportIdealTimes}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                         <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
                             <DialogTrigger asChild>
                                 <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
