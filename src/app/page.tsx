@@ -89,7 +89,7 @@ export default function LoginPage() {
           </div>
         )}
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4">
+          <div className="mx-auto mb-2">
             <Logo className="h-[150px] w-[150px] text-accent" />
           </div>
           <CardTitle className="font-headline text-2xl">ALB Manager</CardTitle>
