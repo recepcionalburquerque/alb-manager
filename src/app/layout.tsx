@@ -1,11 +1,11 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
-import { Inter, Space_Grotesk } from 'next/font/google';
+import { Inter, Montserrat } from 'next/font/google';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
-  title: 'OT Manager',
+  title: 'ABL Manager',
   description: 'Gestión de Órdenes de Trabajo para Taller Electromecánico',
 };
 
@@ -14,9 +14,10 @@ const fontBody = Inter({
   variable: '--font-body',
 });
 
-const fontHeadline = Space_Grotesk({
+const fontHeadline = Montserrat({
   subsets: ['latin'],
   variable: '--font-headline',
+  weight: ['400', '700'],
 });
 
 
