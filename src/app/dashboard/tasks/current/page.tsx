@@ -17,7 +17,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import { getCurrentTaskForUser, updateTask, completeTask, updateOt, getOts, createAuthorizationRequest, logDailyActivity } from '@/lib/firestore';
+import { getCurrentTaskForUser, updateTask, completeTask, updateOtAndTasks, getOts, createAuthorizationRequest, logDailyActivity } from '@/lib/firestore';
 import { onSnapshot, doc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Specification } from '@/components/client-form';
@@ -313,7 +313,7 @@ export default function CurrentTaskPage() {
             const q = query(collection(db, 'tasks'), where("otId", "==", ot.id), where("status", "==", "Finalizada"));
             const completedTasksSnapshot = await getDocs(q);
             if (completedTasksSnapshot.docs.length >= ot.tasks.length) {
-              await updateOt(ot.id, { status: 'Finalizado' });
+              await updateOtAndTasks(ot, { ...ot, status: 'Finalizado' }, []); // We pass empty ideal times as it won't be used for this kind of update
             }
           }
           
