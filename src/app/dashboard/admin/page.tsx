@@ -247,10 +247,7 @@ export default function AdminDashboardPage() {
             }
 
             return {
-                id: ot.id,
-                cliente: ot.cliente,
-                status: ot.status,
-                prioridad: ot.prioridad,
+                ...ot, // Pass through all original OT properties
                 tasks: tasksForThisOt,
                 totalExpectedTime,
                 totalRealTime,
@@ -366,6 +363,16 @@ export default function AdminDashboardPage() {
         XLSX.writeFile(wb, "tiempos_ideales_export.xlsx");
     };
 
+    const getDisplayRpm = (ot: OT) => {
+        if (ot.rpm === 'Otras' && ot.customRpm) {
+          return `${ot.customRpm} RPM`;
+        }
+        if (ot.rpm === 'N/A') {
+            return 'N/A';
+        }
+        return `${ot.rpm} RPM`;
+    };
+
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -427,26 +434,29 @@ export default function AdminDashboardPage() {
                         {filteredWorkOrders.map(ot => ot && (
                             <AccordionItem value={ot.id} key={ot.id}>
                                 <AccordionTrigger>
-                                    <div className="flex items-center justify-between w-full pr-4">
-                                        <div className="flex items-center gap-4">
-                                            <div className="flex items-baseline gap-2">
-                                                <span className="font-mono font-semibold">{ot.id}</span>
-                                                <span className="text-sm text-muted-foreground font-sans">({ot.cliente})</span>
+                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full pr-4 text-left">
+                                        <div className="flex-1 space-y-1">
+                                            <div className="flex items-center gap-4">
+                                                <div className="flex items-baseline gap-2">
+                                                    <span className="font-mono font-semibold">{ot.id}</span>
+                                                    <span className="text-sm text-muted-foreground font-sans">({ot.cliente})</span>
+                                                </div>
+                                                <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                                <Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge>
                                             </div>
-                                            <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
-                                            <Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge>
+                                            <div className="text-xs text-muted-foreground capitalize">
+                                                {ot.type} {ot.marca} - {ot.power} - {getDisplayRpm(ot)}
+                                            </div>
                                         </div>
-                                        <div className="flex items-center gap-4 text-sm">
+                                        <div className="flex items-center gap-4 text-sm mt-2 sm:mt-0">
                                             <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(ot.totalRealTime)} / {formatHoursAndMinutes(ot.totalExpectedTime)}</span>
                                             <Badge variant="default" className={getPerformanceColor(ot.performance)}>{ot.performance}</Badge>
                                         </div>
                                     </div>
                                 </AccordionTrigger>
                                 <AccordionContent className="p-4 bg-muted/50 rounded-md">
-                                    <h4 className="font-semibold mb-2">Detalles de la OT:</h4>
-                                    <div className='mb-4 space-y-2'>
-                                        <div className='text-sm flex items-center'><Users className="inline h-4 w-4 mr-2" /> <strong>Intervinieron:</strong> <span className="ml-1">{ot.interventions.join(', ')}</span></div>
-                                         <div className='text-sm flex items-center gap-2'><Clock className="inline h-4 w-4" /> <strong>Estado:</strong> <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge></div>
+                                    <div className='mb-4 space-y-2 text-sm'>
+                                        <div className='flex items-center'><Users className="inline h-4 w-4 mr-2" /> <strong>Intervinieron:</strong> <span className="ml-1">{ot.interventions.join(', ')}</span></div>
                                     </div>
                                     <Table>
                                         <TableHeader>
