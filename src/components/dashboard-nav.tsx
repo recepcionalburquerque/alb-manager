@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -32,7 +33,6 @@ const navItems = {
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
-    { href: '/dashboard/admin/mobile-mockup', label: 'Mobile Mockup', icon: Smartphone },
     { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
   ],
 };
