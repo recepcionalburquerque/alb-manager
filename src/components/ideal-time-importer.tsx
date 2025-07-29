@@ -1,4 +1,3 @@
-
 // src/components/ideal-time-importer.tsx
 'use client';
 
@@ -7,11 +6,11 @@ import { useDropzone } from 'react-dropzone';
 import * as XLSX from 'xlsx';
 import { Button } from './ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { UploadCloud, FileText, CheckCircle, DatabaseZap, Info } from 'lucide-react';
+import { UploadCloud, FileText, CheckCircle, Info } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, suggestedTimes as hardcodedSuggestedTimes } from '@/lib/constants';
-import { upsertIdealTime, IdealTime, clearIdealTimes } from '@/lib/firestore';
+import { availableTasks } from '@/lib/constants';
+import { upsertIdealTime, IdealTime } from '@/lib/firestore';
 
 interface ExcelRow {
     'Potencia': string;
@@ -71,7 +70,6 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
               }
           }
           
-          // Standardize decimal separator for Potencia
           const potenciaValue = String(row['Potencia'] || '').replace(',', '.');
 
           return {
@@ -136,7 +134,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
             description: `${processedCount} registros de tiempo ideal han sido guardados.`,
         });
 
-        onImport(); // This closes the dialog
+        onImport();
       } catch (e) {
          console.error("Error saving ideal times:", e);
          toast({ title: "Error de Importación", description: "No se pudieron guardar los tiempos en la base de datos.", variant: "destructive" });
@@ -168,81 +166,72 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
   };
 
   return (
-    <div className="space-y-4">
-        <div className="space-y-2">
-            <h4 className="font-semibold text-center">Importar desde Excel</h4>
-            <Alert>
-                <FileText className="h-4 w-4" />
-                <AlertTitle>Formato del Archivo</AlertTitle>
-                <AlertDescription className="flex flex-col sm:flex-row justify-between sm:items-center">
-                    <span>El Excel debe tener las columnas requeridas.</span>
-                     <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto self-start sm:self-center">Descargar Plantilla</Button>
-                </AlertDescription>
-            </Alert>
-            <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800 [&>svg]:text-blue-600">
-                <Info className="h-4 w-4" />
-                <AlertTitle>Decimales</AlertTitle>
-                <AlertDescription>
-                    Puede usar tanto comas (,) como puntos (.) para los decimales en "Potencia" y "Tiempo (horas)". El sistema los unificará automáticamente.
-                </AlertDescription>
-            </Alert>
-        
-            {!fileName && (
-             <div {...getRootProps()} className={`mt-2 p-10 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/10' : 'border-input hover:border-primary/50'}`}>
-                <input {...getInputProps()} />
-                <UploadCloud className="mx-auto h-12 w-12 text-muted-foreground" />
-                {isDragActive ?
-                  <p className="mt-2 text-primary">Suelta el archivo aquí...</p> :
-                  <p className="mt-2 text-muted-foreground">Arrastra y suelta un archivo .xlsx aquí, o haz clic para seleccionar</p>
-                }
+    <div className="space-y-3">
+        <div className="space-y-2 text-sm">
+            <div className="flex items-center justify-between">
+                <span>El Excel debe tener las columnas requeridas.</span>
+                <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto">Descargar Plantilla</Button>
             </div>
-          )}
-
-          {fileName && (
-              <div className="p-4 border rounded-lg bg-muted/50 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <FileText className="h-6 w-6 text-primary"/>
-                    <div>
-                        <p className="font-semibold">{fileName}</p>
-                        <p className="text-sm text-muted-foreground">{importedData.length} registros encontrados.</p>
-                    </div>
-                  </div>
-                  <Button variant="outline" size="sm" onClick={() => { setFileName(null); setImportedData([]); setError(null); }}>Cambiar Archivo</Button>
-              </div>
-          )}
-          
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          
-          {importedData.length > 0 && (
-            <div className="space-y-4">
-              <h4 className="font-semibold">Vista Previa de la Importación</h4>
-              <div className="max-h-60 overflow-auto rounded-md border">
-                <Table>
-                    <TableHeader>
-                    <TableRow>
-                        <TableHead>Potencia</TableHead>
-                        <TableHead>Tarea</TableHead>
-                        <TableHead>Tiempo (horas)</TableHead>
-                    </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                    {importedData.map((item, index) => (
-                        <TableRow key={index}>
-                            <TableCell>{item.Potencia}</TableCell>
-                            <TableCell>{item.Tarea}</TableCell>
-                            <TableCell>{item['Tiempo (horas)'] !== null ? String(item['Tiempo (horas)']).replace('.', ',') : ''}</TableCell>
-                        </TableRow>
-                    ))}
-                    </TableBody>
-                </Table>
-              </div>
-               <Button onClick={handleConfirmImport} className="w-full">
-                   <CheckCircle className="mr-2 h-4 w-4" />
-                   Confirmar e Importar {importedData.length} Tiempos
-                </Button>
-            </div>
-          )}
+             <p className="text-muted-foreground">
+                Puede usar comas (,) o puntos (.) para los decimales. El sistema los unificará automáticamente.
+             </p>
         </div>
+    
+        {!fileName && (
+         <div {...getRootProps()} className={`p-8 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/10' : 'border-input hover:border-primary/50'}`}>
+            <input {...getInputProps()} />
+            <UploadCloud className="mx-auto h-10 w-10 text-muted-foreground" />
+            {isDragActive ?
+              <p className="mt-2 text-primary">Suelta el archivo aquí...</p> :
+              <p className="mt-2 text-sm text-muted-foreground">Arrastra y suelta un archivo .xlsx, o haz clic para seleccionar</p>
+            }
+        </div>
+      )}
+
+      {fileName && (
+          <div className="p-3 border rounded-lg bg-muted/50 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <FileText className="h-5 w-5 text-primary"/>
+                <div>
+                    <p className="font-semibold text-sm">{fileName}</p>
+                    <p className="text-xs text-muted-foreground">{importedData.length} registros encontrados.</p>
+                </div>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => { setFileName(null); setImportedData([]); setError(null); }}>Cambiar Archivo</Button>
+          </div>
+      )}
+      
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      
+      {importedData.length > 0 && (
+        <div className="space-y-3">
+          <h4 className="font-semibold text-sm">Vista Previa</h4>
+          <div className="max-h-40 overflow-auto rounded-md border">
+            <Table>
+                <TableHeader>
+                <TableRow>
+                    <TableHead>Potencia</TableHead>
+                    <TableHead>Tarea</TableHead>
+                    <TableHead>Tiempo</TableHead>
+                </TableRow>
+                </TableHeader>
+                <TableBody>
+                {importedData.slice(0, 100).map((item, index) => ( // Show up to 100 rows in preview
+                    <TableRow key={index}>
+                        <TableCell>{item.Potencia}</TableCell>
+                        <TableCell>{item.Tarea}</TableCell>
+                        <TableCell>{item['Tiempo (horas)'] !== null ? String(item['Tiempo (horas)']).replace('.', ',') : ''}</TableCell>
+                    </TableRow>
+                ))}
+                </TableBody>
+            </Table>
+          </div>
+           <Button onClick={handleConfirmImport} className="w-full">
+               <CheckCircle className="mr-2 h-4 w-4" />
+               Confirmar e Importar {importedData.length} Tiempos
+            </Button>
+        </div>
+      )}
     </div>
   );
 }
