@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2 } from "lucide-react";
+import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2, Users } from "lucide-react";
 import { Textarea } from "./ui/textarea";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Label } from "./ui/label";
@@ -14,6 +14,7 @@ import { formatHoursAndMinutes } from "@/lib/utils";
 import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { logDailyActivity } from "@/lib/firestore";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
@@ -250,6 +251,23 @@ export function TaskTracker({
                 {taskInfo.status === 'En Proceso' && (
                   <>
                      <Button onClick={handlePause} variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
+                     {taskName === 'Bobinado' && (
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    {/* The div is necessary for the tooltip to work on a disabled button */}
+                                    <div>
+                                        <Button variant="outline" disabled>
+                                            <Users className="mr-2" /> Añadir Colaborador
+                                        </Button>
+                                    </div>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <p>Próximamente: Tareas colaborativas</p>
+                                </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                     )}
                      <Button onClick={handleStartLunch} variant="secondary" disabled={hasTakenLunch}><Utensils className="mr-2"/>Almuerzo</Button>
                   </>
                 )}
