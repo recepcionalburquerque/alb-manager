@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass } from "lucide-react";
+import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -18,6 +18,8 @@ import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
 import { format, toZonedTime } from 'date-fns-tz';
 import { VARNISH_SESSION_TASK_ID } from '@/lib/constants';
+import { clearIdealTimes } from '@/lib/firestore';
+
 
 interface User {
   id: string;
@@ -27,7 +29,8 @@ interface User {
 }
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
-const CONFIRMATION_TEXT = 'CONFIRMAR';
+const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
+const CONFIRMATION_TEXT_RESET_TIMES = 'REINICIAR TIEMPOS';
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -35,7 +38,8 @@ const operators = userDatabase.users.filter(u => u.role === 'Operario');
 export default function DebugToolsPage() {
     const { toast } = useToast();
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
-    const [isAlertOpen, setIsAlertOpen] = useState(false);
+    const [isClearTaskAlertOpen, setIsClearTaskAlertOpen] = useState(false);
+    const [isResetTimesAlertOpen, setIsResetTimesAlertOpen] = useState(false);
     const [confirmationInput, setConfirmationInput] = useState('');
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
@@ -78,9 +82,9 @@ export default function DebugToolsPage() {
         return () => unsubscribe();
     }, [toast]);
 
-    const handleOpenAlert = (user: User) => {
+    const handleOpenClearTaskAlert = (user: User) => {
         setSelectedUser(user);
-        setIsAlertOpen(true);
+        setIsClearTaskAlertOpen(true);
         setConfirmationInput('');
     };
     
@@ -91,7 +95,7 @@ export default function DebugToolsPage() {
             const userTask = liveTasks[selectedUser.id];
             if (!userTask || !userTask.uniqueId) {
                 toast({ title: "Sin Tareas Activas", description: `${selectedUser.name} no tenía una tarea activa para limpiar.`, variant: "default" });
-                setIsAlertOpen(false);
+                setIsClearTaskAlertOpen(false);
                 return;
             }
 
@@ -117,8 +121,27 @@ export default function DebugToolsPage() {
             toast({ title: "Error", description: "No se pudo limpiar la tarea.", variant: "destructive"});
         }
         
-        setIsAlertOpen(false);
+        setIsClearTaskAlertOpen(false);
         setSelectedUser(null);
+    };
+
+    const handleResetIdealTimes = async () => {
+        try {
+            await clearIdealTimes();
+            toast({
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Base de Datos Limpiada</span>
+                    </div>
+                ),
+                description: "Todos los tiempos ideales han sido eliminados. Ahora puede importar un archivo limpio.",
+            });
+        } catch (error) {
+            console.error("Error resetting ideal times:", error);
+            toast({ title: "Error", description: "No se pudieron reiniciar los tiempos ideales.", variant: "destructive" });
+        }
+        setIsResetTimesAlertOpen(false);
     };
 
     const serverTime = currentTime;
@@ -170,6 +193,29 @@ export default function DebugToolsPage() {
 
             <Card>
                 <CardHeader>
+                    <CardTitle>Gestión de Tiempos Ideales</CardTitle>
+                    <CardDescription>
+                        Herramienta para reiniciar la base de datos de tiempos ideales en caso de corrupción de datos o importaciones fallidas.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
+                        <div>
+                             <h4 className="font-bold flex items-center gap-2"><AlertTriangle className="text-destructive"/> Acción Crítica: Reiniciar Tiempos Ideales</h4>
+                             <p className="text-sm text-muted-foreground mt-1">
+                                Esta acción eliminará permanentemente TODOS los tiempos ideales de trabajo de la base de datos. Úsela solo si necesita limpiar datos duplicados o incorrectos antes de realizar una nueva importación completa desde un archivo Excel.
+                             </p>
+                        </div>
+                        <Button variant="destructive" onClick={() => { setConfirmationInput(''); setIsResetTimesAlertOpen(true); }}>
+                            <DatabaseZap className="mr-2 h-4 w-4" />
+                            Reiniciar Tiempos
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
                     <CardTitle>Limpieza de Tareas Atascadas</CardTitle>
                     <CardDescription>
                         Si un operario se queda "atascado" con una tarea que no puede finalizar, puede forzar la limpieza de su estado aquí. Esta acción lo liberará para comenzar una nueva tarea.
@@ -212,7 +258,7 @@ export default function DebugToolsPage() {
                                         <TableCell className="text-right">
                                             <Button 
                                                 variant="destructive" 
-                                                onClick={() => handleOpenAlert(user)}
+                                                onClick={() => handleOpenClearTaskAlert(user)}
                                                 disabled={!isActive}
                                             >
                                                 Forzar Limpieza de Estado
@@ -227,7 +273,7 @@ export default function DebugToolsPage() {
                 </CardContent>
             </Card>
 
-            <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
+            <AlertDialog open={isClearTaskAlertOpen} onOpenChange={setIsClearTaskAlertOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
@@ -238,11 +284,11 @@ export default function DebugToolsPage() {
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="py-2">
-                        <Label htmlFor="confirmation-input" className="font-semibold">
-                            Para confirmar, escriba <strong className="text-destructive">{CONFIRMATION_TEXT}</strong> a continuación:
+                        <Label htmlFor="confirmation-input-task" className="font-semibold">
+                            Para confirmar, escriba <strong className="text-destructive">{CONFIRMATION_TEXT_CLEAR_TASK}</strong> a continuación:
                         </Label>
                         <Input 
-                            id="confirmation-input"
+                            id="confirmation-input-task"
                             value={confirmationInput}
                             onChange={(e) => setConfirmationInput(e.target.value)}
                             className="mt-2"
@@ -252,10 +298,44 @@ export default function DebugToolsPage() {
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
                         <AlertDialogAction 
                             onClick={handleForceClearState} 
-                            disabled={confirmationInput !== CONFIRMATION_TEXT}
+                            disabled={confirmationInput !== CONFIRMATION_TEXT_CLEAR_TASK}
                             className="bg-destructive hover:bg-destructive/90"
                         >
                             Sí, limpiar estado
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            
+            <AlertDialog open={isResetTimesAlertOpen} onOpenChange={setIsResetTimesAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                            <AlertTriangle className="text-destructive"/> ¿Reiniciar TODA la base de Tiempos Ideales?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción es irreversible y eliminará todos los registros de tiempos ideales. Es el paso necesario para corregir duplicados o errores masivos antes de una nueva importación.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="py-2">
+                        <Label htmlFor="confirmation-input-times" className="font-semibold">
+                            Para confirmar, escriba <strong className="text-destructive">{CONFIRMATION_TEXT_RESET_TIMES}</strong> a continuación:
+                        </Label>
+                        <Input 
+                            id="confirmation-input-times"
+                            value={confirmationInput}
+                            onChange={(e) => setConfirmationInput(e.target.value)}
+                            className="mt-2"
+                        />
+                    </div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={handleResetIdealTimes} 
+                            disabled={confirmationInput !== CONFIRMATION_TEXT_RESET_TIMES}
+                            className="bg-destructive hover:bg-destructive/90"
+                        >
+                            Sí, reiniciar base de datos
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

@@ -1,3 +1,4 @@
+
 // src/components/ideal-time-importer.tsx
 'use client';
 
@@ -6,7 +7,7 @@ import { useDropzone } from 'react-dropzone';
 import * as XLSX from 'xlsx';
 import { Button } from './ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { UploadCloud, FileText, CheckCircle, DatabaseZap } from 'lucide-react';
+import { UploadCloud, FileText, CheckCircle, DatabaseZap, Info } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, suggestedTimes as hardcodedSuggestedTimes } from '@/lib/constants';
@@ -69,9 +70,12 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
                   time = parsedTime;
               }
           }
+          
+          // Standardize decimal separator for Potencia
+          const potenciaValue = String(row['Potencia'] || '').replace(',', '.');
 
           return {
-            'Potencia': String(row['Potencia']),
+            'Potencia': potenciaValue,
             'Tarea': String(row['Tarea']),
             'Tiempo (horas)': time,
           }
@@ -175,6 +179,13 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
                      <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto self-start sm:self-center">Descargar Plantilla</Button>
                 </AlertDescription>
             </Alert>
+            <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800 [&>svg]:text-blue-600">
+                <Info className="h-4 w-4" />
+                <AlertTitle>Decimales</AlertTitle>
+                <AlertDescription>
+                    Puede usar tanto comas (,) como puntos (.) para los decimales en "Potencia" y "Tiempo (horas)". El sistema los unificará automáticamente.
+                </AlertDescription>
+            </Alert>
         
             {!fileName && (
              <div {...getRootProps()} className={`mt-2 p-10 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/10' : 'border-input hover:border-primary/50'}`}>
@@ -219,7 +230,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
                         <TableRow key={index}>
                             <TableCell>{item.Potencia}</TableCell>
                             <TableCell>{item.Tarea}</TableCell>
-                            <TableCell>{item['Tiempo (horas)'] !== null ? item['Tiempo (horas)'] : ''}</TableCell>
+                            <TableCell>{item['Tiempo (horas)'] !== null ? String(item['Tiempo (horas)']).replace('.', ',') : ''}</TableCell>
                         </TableRow>
                     ))}
                     </TableBody>
