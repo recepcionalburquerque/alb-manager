@@ -110,7 +110,7 @@ export function UserMenu() {
                 <Button variant="ghost" size="icon" className="relative rounded-full h-10 w-10">
                     <Bell className="h-6 w-6" />
                     {totalNotifications > 0 && (
-                        <Badge className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs bg-red-600 hover:bg-red-600 text-white">
+                        <Badge className="absolute top-0 right-0 h-5 w-5 p-0 flex items-center justify-center text-xs bg-red-600 hover:bg-red-600 text-white">
                             {totalNotifications}
                         </Badge>
                     )}
