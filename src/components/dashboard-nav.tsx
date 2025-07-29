@@ -85,7 +85,7 @@ export function DashboardNav() {
       <SidebarHeader>
         <div className="flex items-center gap-2 p-2">
           <Logo className="w-[45px] h-[45px] text-sidebar-primary" />
-          <h1 className="text-xl font-headline font-semibold text-sidebar-foreground">ALB Manager</h1>
+          <h1 className="text-xl font-headline font-semibold text-sidebar-foreground">OT Manager</h1>
         </div>
       </SidebarHeader>
 
