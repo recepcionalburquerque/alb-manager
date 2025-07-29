@@ -221,9 +221,28 @@ export function TaskTracker({
   return (
     <Card>
         <CardHeader>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-start">
                 <div>
-                    <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
+                    <div className="flex items-center gap-4">
+                        <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
+                        {taskName === 'Bobinado' && (
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        {/* The div is necessary for the tooltip to work on a disabled button */}
+                                        <div>
+                                            <Button variant="outline" size="sm" disabled>
+                                                <Users className="mr-2 h-4 w-4" /> Añadir Colaborador
+                                            </Button>
+                                        </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Próximamente: Tareas colaborativas</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        )}
+                    </div>
                     {suggestedTime !== null && (
                         <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                             <Clock className="h-4 w-4" />
@@ -251,23 +270,6 @@ export function TaskTracker({
                 {taskInfo.status === 'En Proceso' && (
                   <>
                      <Button onClick={handlePause} variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
-                     {taskName === 'Bobinado' && (
-                        <TooltipProvider>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    {/* The div is necessary for the tooltip to work on a disabled button */}
-                                    <div>
-                                        <Button variant="outline" disabled>
-                                            <Users className="mr-2" /> Añadir Colaborador
-                                        </Button>
-                                    </div>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Próximamente: Tareas colaborativas</p>
-                                </TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                     )}
                      <Button onClick={handleStartLunch} variant="secondary" disabled={hasTakenLunch}><Utensils className="mr-2"/>Almuerzo</Button>
                   </>
                 )}
