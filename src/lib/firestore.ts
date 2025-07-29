@@ -179,6 +179,37 @@ export async function getOts(): Promise<OT[]> {
   }
 }
 
+// Helper function to create pending tasks
+async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], idealTimes: IdealTime[], clientSpecifications: Specification[] | undefined) {
+    const idealTimesMap = new Map(idealTimes.map(it => [it.id, it.time]));
+    for (const taskId of tasksToCreate) {
+        const taskDef = availableTasks.find(t => t.id === taskId);
+        if (!taskDef) continue;
+
+        const idealTimeId = `${ot.power}-${taskId}`;
+        const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
+
+        const newPendingTaskRef = doc(collection(db, 'tasks'));
+
+        const taskData = {
+            uniqueId: newPendingTaskRef.id,
+            otId: ot.id,
+            details: {
+                id: ot.id, type: ot.type, power: ot.power, rpm: ot.rpm, tension: ot.tension,
+                status: ot.status, tasks: ot.tasks, mecanizadoSubTasks: ot.mecanizadoSubTasks,
+                mecanizadoOtros: ot.mecanizadoOtros, customRpm: ot.customRpm, cliente: ot.cliente,
+                marca: ot.marca, observaciones: ot.observaciones, fallaAparente: ot.fallaAparente,
+                prioridad: ot.prioridad, task: taskId, clientSpecifications: clientSpecifications || [],
+            } as OTDetails,
+            taskName: taskDef.label,
+            suggestedTime,
+            status: 'Pendiente' as const,
+            userId: null,
+        };
+        batch.set(newPendingTaskRef, taskData);
+    }
+}
+
 export async function addOt(otData: OT & { clientSpecifications?: Specification[] }, idealTimes: IdealTime[]): Promise<void> {
   try {
     await waitForAuth();
@@ -192,48 +223,8 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
     const batch = writeBatch(db);
     batch.set(otRef, ot);
     
-    // Create pending task documents with snapshot of suggestedTime
-    if (ot.tasks) {
-        const idealTimesMap = new Map(idealTimes.map(it => [it.id, it.time]));
-        for (const taskId of ot.tasks) {
-            const taskDef = availableTasks.find(t => t.id === taskId);
-            if (!taskDef) continue;
-
-            const idealTimeId = `${ot.power}-${taskId}`;
-            const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
-            
-            const newPendingTaskRef = doc(collection(db, 'tasks'));
-            
-            const taskData = {
-                uniqueId: newPendingTaskRef.id,
-                otId: ot.id,
-                details: {
-                    id: ot.id,
-                    type: ot.type,
-                    power: ot.power,
-                    rpm: ot.rpm,
-                    tension: ot.tension,
-                    status: ot.status,
-                    tasks: ot.tasks,
-                    mecanizadoSubTasks: ot.mecanizadoSubTasks,
-                    mecanizadoOtros: ot.mecanizadoOtros,
-                    customRpm: ot.customRpm,
-                    cliente: ot.cliente,
-                    marca: ot.marca,
-                    observaciones: ot.observaciones,
-                    fallaAparente: ot.fallaAparente,
-                    prioridad: ot.prioridad,
-                    task: taskId, // This is the crucial field for task identification
-                    clientSpecifications: clientSpecifications || [], // Save the special conditions
-                } as OTDetails,
-                taskName: taskDef.label,
-                suggestedTime,
-                status: 'Pendiente' as const,
-                userId: null,
-            };
-            
-            batch.set(newPendingTaskRef, taskData);
-        }
+    if (ot.tasks && ot.tasks.length > 0) {
+        await createPendingTasks(batch, ot, ot.tasks, idealTimes, clientSpecifications);
     }
     
     await batch.commit();
@@ -244,17 +235,56 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
   }
 }
 
-export async function updateOt(otId: string, otData: Partial<OT>): Promise<void> {
-  try {
+export async function updateOtAndTasks(originalOt: OT, updatedOtData: OT, idealTimes: IdealTime[]): Promise<void> {
     await waitForAuth();
-    const otRef = doc(db, 'ots', otId);
-    await updateDoc(otRef, otData);
-  } catch (error)
-  {
-    console.error("Error updating OT: ", error);
-    throw new Error("Could not update OT in Firestore.");
-  }
+    const batch = writeBatch(db);
+
+    // If ID changes, we need to delete the old one and create a new one with all tasks.
+    if (originalOt.id !== updatedOtData.id) {
+        // Delete old OT and its tasks
+        const oldOtRef = doc(OTsCollection, originalOt.id);
+        const tasksQuery = query(TasksCollection, where('otId', '==', originalOt.id));
+        const tasksSnapshot = await getDocs(tasksQuery);
+        tasksSnapshot.forEach(doc => batch.delete(doc.ref));
+        batch.delete(oldOtRef);
+
+        // Create new OT and its tasks
+        const newOtRef = doc(OTsCollection, updatedOtData.id);
+        batch.set(newOtRef, updatedOtData);
+        if (updatedOtData.tasks && updatedOtData.tasks.length > 0) {
+            const clients = await getClients();
+            const client = clients.find(c => c.name.toLowerCase() === updatedOtData.cliente?.toLowerCase());
+            await createPendingTasks(batch, updatedOtData, updatedOtData.tasks, idealTimes, client?.specifications);
+        }
+    } else {
+        // ID is the same, handle logic for task changes
+        const otRef = doc(OTsCollection, originalOt.id);
+        let finalOtData = { ...updatedOtData };
+        
+        const originalTasks = new Set(originalOt.tasks || []);
+        const updatedTasks = new Set(updatedOtData.tasks || []);
+
+        const addedTasks = [...updatedTasks].filter(task => !originalTasks.has(task));
+
+        // If OT was 'Finalizado' and new tasks were added, reopen it.
+        if (originalOt.status === 'Finalizado' && addedTasks.length > 0) {
+            finalOtData.status = 'En Proceso';
+        }
+
+        // Update the OT document
+        batch.update(otRef, finalOtData);
+
+        // Create pending tasks only for the newly added tasks
+        if (addedTasks.length > 0) {
+            const clients = await getClients();
+            const client = clients.find(c => c.name.toLowerCase() === finalOtData.cliente?.toLowerCase());
+            await createPendingTasks(batch, finalOtData, addedTasks, idealTimes, client?.specifications);
+        }
+    }
+    
+    await batch.commit();
 }
+
 
 export async function deleteOtWithTasks(otId: string): Promise<void> {
   if (!otId) {

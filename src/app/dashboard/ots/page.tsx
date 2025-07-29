@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt as updateOtInDb, deleteOtWithTasks, getIdealTimes, IdealTime } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime } from '@/lib/firestore';
 import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -124,12 +124,14 @@ export default function OTsPage() {
     });
   };
   
-  const handleUpdateOt = (updatedOt: OT) => {
+  const handleUpdateOt = (updatedOtData: OT) => {
     startTransition(async () => {
-      const originalId = editingOt?.id;
-      if (!originalId) return;
+      if (!editingOt) return;
 
-      if (ots.some(ot => ot.id.toLowerCase() === updatedOt.id.toLowerCase() && ot.id !== originalId)) {
+      const originalOt = editingOt;
+      let finalOtData = { ...updatedOtData };
+
+      if (ots.some(ot => ot.id.toLowerCase() === finalOtData.id.toLowerCase() && ot.id !== originalOt.id)) {
           toast({
               title: "Error al actualizar",
               description: "El nuevo número de OT ya está en uso por otra orden de trabajo.",
@@ -139,14 +141,7 @@ export default function OTsPage() {
       }
       
       try {
-        // Since Firestore doesn't allow changing document IDs, we delete the old one and create a new one.
-        // This is a simple approach for this app. A more complex app might handle ID changes differently.
-        if (originalId !== updatedOt.id) {
-            await addOtToDb(updatedOt, idealTimes);
-            await deleteOtWithTasks(originalId);
-        } else {
-            await updateOtInDb(originalId, updatedOt);
-        }
+        await updateOtAndTasks(originalOt, finalOtData, idealTimes);
 
         // onSnapshot will update the local state.
         setEditingOt(null);
@@ -158,11 +153,12 @@ export default function OTsPage() {
                   <span className="font-semibold">OT Actualizada</span>
                 </div>
             ),
-            description: `La orden de trabajo ${updatedOt.id} ha sido modificada.`,
+            description: `La orden de trabajo ${finalOtData.id} ha sido modificada.`,
         });
       } catch (error) {
         console.error("Error updating OT in Firestore:", error);
-        toast({ title: "Error", description: "No se pudo actualizar la OT.", variant: "destructive" });
+        const errorMessage = error instanceof Error ? error.message : "No se pudo actualizar la OT.";
+        toast({ title: "Error", description: errorMessage, variant: "destructive" });
       }
     });
   }
