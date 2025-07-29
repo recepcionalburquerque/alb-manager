@@ -15,7 +15,7 @@ import { upsertIdealTime, IdealTime, clearIdealTimes } from '@/lib/firestore';
 interface ExcelRow {
     'Potencia': string;
     'Tarea': string;
-    'Tiempo (horas)': number;
+    'Tiempo (horas)': number | null;
 }
 
 interface IdealTimeImporterProps {
@@ -60,11 +60,22 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
             return;
         }
         
-        const formattedData: ExcelRow[] = json.map(row => ({
-          'Potencia': String(row['Potencia']),
-          'Tarea': String(row['Tarea']),
-          'Tiempo (horas)': Number(String(row['Tiempo (horas)']).replace(',', '.')),
-        }));
+        const formattedData: ExcelRow[] = json.map(row => {
+          const timeValue = row['Tiempo (horas)'];
+          let time: number | null = null;
+          if (timeValue !== null && timeValue !== undefined && String(timeValue).trim() !== '') {
+              const parsedTime = Number(String(timeValue).replace(',', '.'));
+              if (!isNaN(parsedTime)) {
+                  time = parsedTime;
+              }
+          }
+
+          return {
+            'Potencia': String(row['Potencia']),
+            'Tarea': String(row['Tarea']),
+            'Tiempo (horas)': time,
+          }
+        });
         
         setImportedData(formattedData);
       } catch (e) {
@@ -90,7 +101,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
             const taskLabel = item['Tarea']; 
             const time = item['Tiempo (horas)'];
 
-            if (!power || !taskLabel || isNaN(time)) return Promise.resolve();
+            if (!power || !taskLabel || typeof time !== 'number') return Promise.resolve();
             
             const task = availableTasks.find(t => t.label === taskLabel);
             
@@ -208,7 +219,7 @@ export function IdealTimeImporter({ onImport }: IdealTimeImporterProps) {
                         <TableRow key={index}>
                             <TableCell>{item.Potencia}</TableCell>
                             <TableCell>{item.Tarea}</TableCell>
-                            <TableCell>{item['Tiempo (horas)']}</TableCell>
+                            <TableCell>{item['Tiempo (horas)'] !== null ? item['Tiempo (horas)'] : ''}</TableCell>
                         </TableRow>
                     ))}
                     </TableBody>
