@@ -17,7 +17,7 @@ import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
 import { format, toZonedTime } from 'date-fns-tz';
-import { syncSuggestedTimesInTasks } from '@/lib/firestore';
+import { syncSuggestedTimesInTasks, deleteAllIdealTimes } from '@/lib/firestore';
 
 
 interface User {
@@ -30,6 +30,7 @@ interface User {
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
 const CONFIRMATION_TEXT_SYNC_TIMES = 'SINCRONIZAR TIEMPOS';
+const CONFIRMATION_TEXT_RESET_TIMES = 'REINICIAR TIEMPOS';
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -39,11 +40,13 @@ export default function DebugToolsPage() {
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const [isClearTaskAlertOpen, setIsClearTaskAlertOpen] = useState(false);
     const [isSyncTimesAlertOpen, setIsSyncTimesAlertOpen] = useState(false);
+    const [isResetTimesAlertOpen, setIsResetTimesAlertOpen] = useState(false);
     const [confirmationInput, setConfirmationInput] = useState('');
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSyncing, setIsSyncing] = useState(false);
+    const [isResetting, setIsResetting] = useState(false);
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
 
     useEffect(() => {
@@ -121,6 +124,7 @@ export default function DebugToolsPage() {
 
     const handleSyncSuggestedTimes = async () => {
         setIsSyncing(true);
+        setConfirmationInput('');
         try {
             const result = await syncSuggestedTimesInTasks();
             toast({
@@ -138,6 +142,29 @@ export default function DebugToolsPage() {
         } finally {
             setIsSyncing(false);
             setIsSyncTimesAlertOpen(false);
+        }
+    };
+    
+     const handleResetIdealTimes = async () => {
+        setIsResetting(true);
+        setConfirmationInput('');
+        try {
+            await deleteAllIdealTimes();
+            toast({
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Tiempos Reiniciados</span>
+                    </div>
+                ),
+                description: `Se han borrado todos los Tiempos Ideales. Puede importarlos nuevamente.`,
+            });
+        } catch (error) {
+            console.error("Error resetting ideal times:", error);
+            toast({ title: "Error al Reiniciar", description: "No se pudieron borrar los tiempos ideales.", variant: "destructive" });
+        } finally {
+            setIsResetting(false);
+            setIsResetTimesAlertOpen(false);
         }
     };
 
@@ -195,10 +222,10 @@ export default function DebugToolsPage() {
                         Herramientas para actualizar datos en lote a través de todo el sistema.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-4">
                     <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
                         <div>
-                             <h4 className="font-bold flex items-center gap-2"><AlertTriangle className="text-blue-500"/> Acción Crítica: Sincronizar Tiempos Sugeridos</h4>
+                             <h4 className="font-bold flex items-center gap-2"><RefreshCw className="text-blue-500"/> Sincronizar Tiempos Sugeridos en Tareas</h4>
                              <p className="text-sm text-muted-foreground mt-1">
                                 Esta acción recalcula el 'Tiempo Sugerido' para TODAS las tareas (pasadas y presentes) basándose en la tabla actual de Tiempos Ideales. Úsela con precaución y principalmente para corregir errores de carga masivos. Modificar el objetivo de tareas ya completadas puede impactar la consistencia de los informes de rendimiento históricos.
                              </p>
@@ -206,6 +233,18 @@ export default function DebugToolsPage() {
                         <Button variant="outline" onClick={() => { setConfirmationInput(''); setIsSyncTimesAlertOpen(true); }}>
                             <RefreshCw className="mr-2 h-4 w-4" />
                             Sincronizar Tiempos
+                        </Button>
+                    </div>
+                     <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
+                        <div>
+                             <h4 className="font-bold flex items-center gap-2"><DatabaseZap className="text-destructive"/> Acción Irreversible: Reiniciar Tiempos Ideales</h4>
+                             <p className="text-sm text-muted-foreground mt-1">
+                                Esta acción **borrará permanentemente TODOS** los registros de la tabla de Tiempos Ideales. Úselo solo si necesita limpiar la base de datos para una nueva importación masiva desde cero para corregir errores estructurales (ej. duplicados por mal formato).
+                             </p>
+                        </div>
+                        <Button variant="destructive" onClick={() => { setConfirmationInput(''); setIsResetTimesAlertOpen(true); }}>
+                            <DatabaseZap className="mr-2 h-4 w-4" />
+                            Reiniciar Tiempos
                         </Button>
                     </div>
                 </CardContent>
@@ -333,6 +372,41 @@ export default function DebugToolsPage() {
                         >
                             {isSyncing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Sí, sincronizar tareas
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={isResetTimesAlertOpen} onOpenChange={setIsResetTimesAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                            <AlertTriangle className="text-destructive"/> ¿Reiniciar TODOS los Tiempos Ideales?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción **borrará permanentemente** todos los registros de Tiempos Ideales. Es irreversible. Use esto solo para limpiar la base de datos antes de una nueva importación masiva.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="py-2">
+                        <Label htmlFor="confirmation-input-reset-times" className="font-semibold">
+                            Para confirmar, escriba <strong className="text-destructive">{CONFIRMATION_TEXT_RESET_TIMES}</strong> a continuación:
+                        </Label>
+                        <Input 
+                            id="confirmation-input-reset-times"
+                            value={confirmationInput}
+                            onChange={(e) => setConfirmationInput(e.target.value)}
+                            className="mt-2"
+                        />
+                    </div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={handleResetIdealTimes} 
+                            disabled={confirmationInput !== CONFIRMATION_TEXT_RESET_TIMES || isResetting}
+                            className="bg-destructive hover:bg-destructive/90"
+                        >
+                            {isResetting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Sí, borrar todo
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

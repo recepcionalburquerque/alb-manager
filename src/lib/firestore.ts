@@ -101,10 +101,15 @@ export async function upsertIdealTime(idealTime: IdealTime): Promise<void> {
 export async function syncSuggestedTimesInTasks(): Promise<{ scannedCount: number; updatedCount: number }> {
     await waitForAuth();
     try {
-        const idealTimes = await getIdealTimes();
+        const [idealTimes, allOts, tasksSnapshot] = await Promise.all([
+            getIdealTimes(),
+            getOts(),
+            getDocs(TasksCollection)
+        ]);
+        
         const idealTimesMap = new Map(idealTimes.map(it => [it.id, it.time]));
+        const otsMap = new Map(allOts.map(ot => [ot.id, ot]));
 
-        const tasksSnapshot = await getDocs(TasksCollection);
         if (tasksSnapshot.empty) {
             return { scannedCount: 0, updatedCount: 0 };
         }
@@ -115,11 +120,14 @@ export async function syncSuggestedTimesInTasks(): Promise<{ scannedCount: numbe
 
         tasksSnapshot.docs.forEach(doc => {
             const task = doc.data() as CurrentTaskInfo;
-            // Ensure the task has the necessary details to build the key
-            if (task.details && task.details.power && task.details.task) {
-                const idealTimeId = `${task.details.power}-${task.details.task}`;
+            const parentOt = otsMap.get(task.otId);
+
+            // Ensure the task has a parent OT and the necessary details to build the key
+            if (parentOt && parentOt.power && task.details?.task) {
+                const idealTimeId = `${parentOt.power}-${task.details.task}`;
                 const newSuggestedTime = idealTimesMap.get(idealTimeId) ?? null;
 
+                // Compare and update if necessary
                 if (newSuggestedTime !== null && task.suggestedTime !== newSuggestedTime) {
                     batch.update(doc.ref, { suggestedTime: newSuggestedTime });
                     updatedCount++;
@@ -543,6 +551,23 @@ export async function getDailyActivityForUser(userId: string, startDate: Date, e
     } catch (error) {
         console.error("Error fetching daily activity:", error);
         return [];
+    }
+}
+
+export async function deleteAllIdealTimes(): Promise<void> {
+    await waitForAuth();
+    try {
+        const snapshot = await getDocs(IdealTimesCollection);
+        if (snapshot.empty) return;
+
+        const batch = writeBatch(db);
+        snapshot.docs.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+        await batch.commit();
+    } catch (error) {
+        console.error("Error deleting all ideal times:", error);
+        throw new Error("Could not delete ideal times from Firestore.");
     }
 }
 
