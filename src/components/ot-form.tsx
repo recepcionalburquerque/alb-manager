@@ -237,6 +237,12 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         if (!data.mecanizadoSubTasks?.includes('otros')) {
             data.mecanizadoOtros = '';
         }
+        
+        // Auto-append " HP" to power if it's just a number
+        const powerValue = data.power.trim();
+        if (powerValue && !isNaN(parseFloat(powerValue)) && !/hp/i.test(powerValue)) {
+            data.power = `${powerValue} HP`;
+        }
 
         // Add brand to catalog
         if (data.marca) {
