@@ -70,7 +70,7 @@ export function AiAgentChat() {
                 <DialogContent className="sm:max-w-[625px] h-[70vh] flex flex-col">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <Bot /> Asistente Inteligente de ABL Manager
+                            <Bot /> Asistente Inteligente de ALB Manager
                         </DialogTitle>
                         <DialogDescription>
                             Haz preguntas sobre el estado del taller, operarios, o pide recomendaciones.

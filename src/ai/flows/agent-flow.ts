@@ -1,7 +1,7 @@
 // src/ai/flows/agent-flow.ts
 'use server';
 /**
- * @fileOverview An intelligent agent for ABL Manager.
+ * @fileOverview An intelligent agent for ALB Manager.
  *
  * - chatWithAgent - A function to interact with the agent.
  * - ChatWithAgentInput - The input type for the chatWithAgent function.
@@ -32,7 +32,7 @@ export async function chatWithAgent(input: ChatWithAgentInput): Promise<ChatWith
 const agentPrompt = ai.definePrompt({
   name: 'agentPrompt',
   input: {schema: ChatWithAgentInputSchema},
-  prompt: `Eres un agente inteligente dentro de un sistema de gestión de órdenes de trabajo (ABL Manager) para un taller electromecánico.
+  prompt: `Eres un agente inteligente dentro de un sistema de gestión de órdenes de trabajo (ALB Manager) para un taller electromecánico.
 
 Tu objetivo es asistir a coordinadores y administradores en:
 - Asignar tareas de forma óptima.
