@@ -98,16 +98,43 @@ export async function upsertIdealTime(idealTime: IdealTime): Promise<void> {
     }
 }
 
-export async function clearIdealTimes(): Promise<void> {
+export async function syncSuggestedTimesInTasks(): Promise<{ scannedCount: number; updatedCount: number }> {
+    await waitForAuth();
     try {
-        await waitForAuth();
-        const snapshot = await getDocs(IdealTimesCollection);
+        const idealTimes = await getIdealTimes();
+        const idealTimesMap = new Map(idealTimes.map(it => [it.id, it.time]));
+
+        const tasksSnapshot = await getDocs(TasksCollection);
+        if (tasksSnapshot.empty) {
+            return { scannedCount: 0, updatedCount: 0 };
+        }
+
         const batch = writeBatch(db);
-        snapshot.docs.forEach(doc => batch.delete(doc.ref));
-        await batch.commit();
+        let updatedCount = 0;
+        const scannedCount = tasksSnapshot.docs.length;
+
+        tasksSnapshot.docs.forEach(doc => {
+            const task = doc.data() as CurrentTaskInfo;
+            // Ensure the task has the necessary details to build the key
+            if (task.details && task.details.power && task.details.task) {
+                const idealTimeId = `${task.details.power}-${task.details.task}`;
+                const newSuggestedTime = idealTimesMap.get(idealTimeId) ?? null;
+
+                if (newSuggestedTime !== null && task.suggestedTime !== newSuggestedTime) {
+                    batch.update(doc.ref, { suggestedTime: newSuggestedTime });
+                    updatedCount++;
+                }
+            }
+        });
+
+        if (updatedCount > 0) {
+            await batch.commit();
+        }
+
+        return { scannedCount, updatedCount };
     } catch (error) {
-        console.error("Error clearing ideal times: ", error);
-        throw new Error("Could not clear ideal times in Firestore.");
+        console.error("Error syncing suggested times in tasks: ", error);
+        throw new Error("Could not sync suggested times in Firestore.");
     }
 }
 

@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle } from "lucide-react";
+import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -17,8 +17,7 @@ import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
 import { format, toZonedTime } from 'date-fns-tz';
-import { VARNISH_SESSION_TASK_ID } from '@/lib/constants';
-import { clearIdealTimes } from '@/lib/firestore';
+import { syncSuggestedTimesInTasks } from '@/lib/firestore';
 
 
 interface User {
@@ -30,7 +29,7 @@ interface User {
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
-const CONFIRMATION_TEXT_RESET_TIMES = 'REINICIAR TIEMPOS';
+const CONFIRMATION_TEXT_SYNC_TIMES = 'SINCRONIZAR TIEMPOS';
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -39,11 +38,12 @@ export default function DebugToolsPage() {
     const { toast } = useToast();
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const [isClearTaskAlertOpen, setIsClearTaskAlertOpen] = useState(false);
-    const [isResetTimesAlertOpen, setIsResetTimesAlertOpen] = useState(false);
+    const [isSyncTimesAlertOpen, setIsSyncTimesAlertOpen] = useState(false);
     const [confirmationInput, setConfirmationInput] = useState('');
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
     const [isLoading, setIsLoading] = useState(true);
+    const [isSyncing, setIsSyncing] = useState(false);
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
 
     useEffect(() => {
@@ -100,13 +100,9 @@ export default function DebugToolsPage() {
             }
 
             const batch = writeBatch(db);
-
-            // This logic now handles any type of task, including regular tasks and varnish sessions,
-            // as long as it's found by the query.
             const taskRef = doc(db, 'tasks', userTask.uniqueId);
             batch.delete(taskRef);
             
-            // If it was an authorization request, delete that too (safe to do even if it doesn't exist)
             const authRef = doc(db, 'authorizations', userTask.uniqueId);
             batch.delete(authRef);
 
@@ -114,8 +110,6 @@ export default function DebugToolsPage() {
             
             toast({ title: "Estado Limpiado", description: `Se ha forzado la limpieza de la tarea activa de ${selectedUser.name}.` });
             
-            // Data will refresh automatically due to the onSnapshot listener
-
         } catch (error) {
             console.error("Error forcing task clear:", error);
             toast({ title: "Error", description: "No se pudo limpiar la tarea.", variant: "destructive"});
@@ -125,23 +119,26 @@ export default function DebugToolsPage() {
         setSelectedUser(null);
     };
 
-    const handleResetIdealTimes = async () => {
+    const handleSyncSuggestedTimes = async () => {
+        setIsSyncing(true);
         try {
-            await clearIdealTimes();
+            const result = await syncSuggestedTimesInTasks();
             toast({
                 title: (
                     <div className="flex items-center gap-2">
                       <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Base de Datos Limpiada</span>
+                      <span className="font-semibold">Sincronización Completa</span>
                     </div>
                 ),
-                description: "Todos los tiempos ideales han sido eliminados. Ahora puede importar un archivo limpio.",
+                description: `${result.updatedCount} de ${result.scannedCount} tareas fueron actualizadas al nuevo tiempo sugerido.`,
             });
         } catch (error) {
-            console.error("Error resetting ideal times:", error);
-            toast({ title: "Error", description: "No se pudieron reiniciar los tiempos ideales.", variant: "destructive" });
+            console.error("Error syncing suggested times:", error);
+            toast({ title: "Error de Sincronización", description: "No se pudieron actualizar los tiempos de las tareas.", variant: "destructive" });
+        } finally {
+            setIsSyncing(false);
+            setIsSyncTimesAlertOpen(false);
         }
-        setIsResetTimesAlertOpen(false);
     };
 
     const serverTime = currentTime;
@@ -193,22 +190,22 @@ export default function DebugToolsPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Gestión de Tiempos Ideales</CardTitle>
+                    <CardTitle>Sincronización de Datos</CardTitle>
                     <CardDescription>
-                        Herramienta para reiniciar la base de datos de tiempos ideales en caso de corrupción de datos o importaciones fallidas.
+                        Herramientas para actualizar datos en lote a través de todo el sistema.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
+                    <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
                         <div>
-                             <h4 className="font-bold flex items-center gap-2"><AlertTriangle className="text-destructive"/> Acción Crítica: Reiniciar Tiempos Ideales</h4>
+                             <h4 className="font-bold flex items-center gap-2"><AlertTriangle className="text-blue-500"/> Acción Crítica: Sincronizar Tiempos Sugeridos</h4>
                              <p className="text-sm text-muted-foreground mt-1">
-                                Esta acción eliminará permanentemente TODOS los tiempos ideales de trabajo de la base de datos. Úsela solo si necesita limpiar datos duplicados o incorrectos antes de realizar una nueva importación completa desde un archivo Excel.
+                                Esta acción recalcula el 'Tiempo Sugerido' para TODAS las tareas (pasadas y presentes) basándose en la tabla actual de Tiempos Ideales. Úsela con precaución y principalmente para corregir errores de carga masivos. Modificar el objetivo de tareas ya completadas puede impactar la consistencia de los informes de rendimiento históricos.
                              </p>
                         </div>
-                        <Button variant="destructive" onClick={() => { setConfirmationInput(''); setIsResetTimesAlertOpen(true); }}>
-                            <DatabaseZap className="mr-2 h-4 w-4" />
-                            Reiniciar Tiempos
+                        <Button variant="outline" onClick={() => { setConfirmationInput(''); setIsSyncTimesAlertOpen(true); }}>
+                            <RefreshCw className="mr-2 h-4 w-4" />
+                            Sincronizar Tiempos
                         </Button>
                     </div>
                 </CardContent>
@@ -307,19 +304,19 @@ export default function DebugToolsPage() {
                 </AlertDialogContent>
             </AlertDialog>
             
-            <AlertDialog open={isResetTimesAlertOpen} onOpenChange={setIsResetTimesAlertOpen}>
+            <AlertDialog open={isSyncTimesAlertOpen} onOpenChange={setIsSyncTimesAlertOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
-                            <AlertTriangle className="text-destructive"/> ¿Reiniciar TODA la base de Tiempos Ideales?
+                            <AlertTriangle className="text-blue-500"/> ¿Sincronizar Tiempos Sugeridos?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            Esta acción es irreversible y eliminará todos los registros de tiempos ideales. Es el paso necesario para corregir duplicados o errores masivos antes de una nueva importación.
+                            Esta acción es irreversible y actualizará el tiempo sugerido en TODAS las tareas existentes para que coincida con la tabla de Tiempos Ideales actual. Los informes históricos cambiarán.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="py-2">
                         <Label htmlFor="confirmation-input-times" className="font-semibold">
-                            Para confirmar, escriba <strong className="text-destructive">{CONFIRMATION_TEXT_RESET_TIMES}</strong> a continuación:
+                            Para confirmar, escriba <strong className="text-blue-600">{CONFIRMATION_TEXT_SYNC_TIMES}</strong> a continuación:
                         </Label>
                         <Input 
                             id="confirmation-input-times"
@@ -331,11 +328,11 @@ export default function DebugToolsPage() {
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
                         <AlertDialogAction 
-                            onClick={handleResetIdealTimes} 
-                            disabled={confirmationInput !== CONFIRMATION_TEXT_RESET_TIMES}
-                            className="bg-destructive hover:bg-destructive/90"
+                            onClick={handleSyncSuggestedTimes} 
+                            disabled={confirmationInput !== CONFIRMATION_TEXT_SYNC_TIMES || isSyncing}
                         >
-                            Sí, reiniciar base de datos
+                            {isSyncing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Sí, sincronizar tareas
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
