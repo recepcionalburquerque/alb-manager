@@ -93,7 +93,7 @@ export default function CollaborationMockupPage() {
   return (
     <div className="p-4 md:p-8 bg-muted min-h-screen flex flex-col items-center justify-center">
         <div className="mb-8 text-center max-w-2xl">
-            <h1 className="text-3xl font-bold font-headline">Simulación: Tarjeta de Colaboración (Diseño Final)</h1>
+            <h1 className="text-3xl font-bold font-headline">Simulación: Tarjeta de Colaboración (Diseño Final 2)</h1>
             <p className="text-muted-foreground mt-2">
                 Esta es una simulación visual para confirmar el diseño final de la tarjeta de colaboración en el Plano en Vivo. La tarjeta de la izquierda muestra el estado **colapsado** por defecto. La de la derecha muestra cómo se vería al ser **expandida** para ver el detalle. Nada aquí es funcional.
             </p>
