@@ -27,36 +27,38 @@ const MockCollaborationCard = ({ defaultOpen = false }) => {
                                 <PriorityIcon priority="Urgente" />
                             </div>
                         </CardHeader>
-                        <CardFooter className="flex items-center justify-between pt-2">
-                             <div className="flex items-center">
-                                <div className="flex -space-x-4">
-                                    <Avatar className="h-8 w-8 border-2 border-card">
-                                        <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=AP" data-ai-hint="user avatar" />
-                                        <AvatarFallback>AP</AvatarFallback>
-                                    </Avatar>
-                                    <Avatar className="h-8 w-8 border-2 border-card">
-                                        <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=GP" data-ai-hint="user avatar" />
-                                        <AvatarFallback>GP</AvatarFallback>
-                                    </Avatar>
+                        <CardContent className="pt-2">
+                             <div className="flex items-center justify-between pt-2">
+                                <div className="flex items-center">
+                                    <div className="flex -space-x-4">
+                                        <Avatar className="h-8 w-8 border-2 border-card">
+                                            <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=AP" data-ai-hint="user avatar" />
+                                            <AvatarFallback>AP</AvatarFallback>
+                                        </Avatar>
+                                        <Avatar className="h-8 w-8 border-2 border-card">
+                                            <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=GP" data-ai-hint="user avatar" />
+                                            <AvatarFallback>GP</AvatarFallback>
+                                        </Avatar>
+                                    </div>
+                                    <div className="ml-2 text-sm font-medium">
+                                        <span>PAEZ ALBERTO +1</span>
+                                    </div>
                                 </div>
-                                <div className="ml-2 text-sm font-medium">
-                                    <span>PAEZ ALBERTO +1</span>
+                                 <div className="text-right">
+                                    <Badge variant="outline" className="border-blue-500 text-blue-600 mb-1 flex items-center gap-1">
+                                        <Users className="h-3 w-3" /> Colaboración
+                                    </Badge>
+                                    <div className="font-mono text-sm">02:45:33</div>
                                 </div>
                             </div>
-                             <div className="text-right">
-                                <Badge variant="outline" className="border-blue-500 text-blue-600 mb-1">
-                                    <Users className="h-3 w-3 mr-1" /> Colaboración
-                                </Badge>
-                                <div className="font-mono text-sm">02:45:33</div>
-                            </div>
-                        </CardFooter>
+                        </CardContent>
                     </div>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                     <Separator />
                     <CardContent className="pt-4 space-y-3">
                         {/* Líder */}
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 p-2 rounded-md bg-muted/50">
                             <Avatar className="h-8 w-8">
                                 <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=AP" data-ai-hint="user avatar" />
                                 <AvatarFallback>AP</AvatarFallback>
@@ -68,7 +70,7 @@ const MockCollaborationCard = ({ defaultOpen = false }) => {
                             <div className="font-mono text-sm">01:30:15</div>
                         </div>
                         {/* Colaborador */}
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 p-2 rounded-md bg-muted/50">
                             <Avatar className="h-8 w-8">
                                 <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=GP" data-ai-hint="user avatar" />
                                 <AvatarFallback>GP</AvatarFallback>
@@ -83,7 +85,7 @@ const MockCollaborationCard = ({ defaultOpen = false }) => {
                 </CollapsibleContent>
             </Collapsible>
         </Card>
-    )
+    );
 };
 
 
