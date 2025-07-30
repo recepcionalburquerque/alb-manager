@@ -214,9 +214,9 @@ export default function AdminDashboardPage() {
             }
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
             
-            // Group collaborative tasks by leader's task ID, and other tasks individually.
+            // Group collaborative and transferred tasks.
             const tasksGrouped = tasksForThisOt.reduce((acc, task) => {
-                const groupKey = task.collaborationInfo?.leaderTaskId || task.uniqueId;
+                const groupKey = task.collaborationInfo?.leaderTaskId || task.transferId || task.uniqueId;
                 if (!acc[groupKey]) {
                     acc[groupKey] = [];
                 }
@@ -242,7 +242,7 @@ export default function AdminDashboardPage() {
                         actualTime: (t.actualTime || 0) / 3600,
                     })).sort((a,b) => b.actualTime - a.actualTime), // Show person with most time first
                     isMecanizado: taskType === 'mecanizado_torneria',
-                    isCollaboration: !!group[0].collaborationInfo || group.length > 1,
+                    isCollaboration: !!group[0].collaborationInfo || (group.length > 1 && !!group[0].collaborationInfo),
                     isTransfer: !!group[0].transferId,
                 };
             });
@@ -730,6 +730,8 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
+
+    
 
     
 
