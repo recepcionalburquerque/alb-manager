@@ -35,7 +35,7 @@ const MockCollaborationCard = ({ defaultOpen = false }) => {
                                     <p className="text-xs text-muted-foreground">OT-24001 - Acindar</p>
                                 </div>
                             </div>
-                            <Badge variant="outline" className="border-blue-500 text-blue-600 flex items-center gap-1">
+                            <Badge variant="outline" className="border-blue-500 text-blue-600 flex items-center gap-1 text-xs px-2 py-0.5">
                                 <Users className="h-3 w-3" /> Colaboración
                             </Badge>
                         </div>
@@ -95,7 +95,7 @@ export default function CollaborationMockupPage() {
   return (
     <div className="p-4 md:p-8 bg-muted min-h-screen flex flex-col items-center justify-center">
         <div className="mb-8 text-center max-w-2xl">
-            <h1 className="text-3xl font-bold font-headline">Simulación: Tarjeta de Colaboración (Diseño Final 4)</h1>
+            <h1 className="text-3xl font-bold font-headline">Simulación: Tarjeta de Colaboración (Diseño Final 5)</h1>
             <p className="text-muted-foreground mt-2">
                 Esta es una simulación visual basada en la imagen de referencia. La tarjeta de la izquierda es la vista por defecto. La de la derecha muestra cómo se expande para ver el detalle. Nada aquí es funcional.
             </p>
