@@ -14,7 +14,7 @@ import type { Priority } from '../../ots/page';
 import { getCurrentTaskForUser, updateTask, deleteField } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, and } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { CheckCircle, Play } from 'lucide-react';
+import { CheckCircle, Play, Users } from 'lucide-react';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks } from '@/lib/constants';
 
@@ -75,7 +75,9 @@ export default function AssignedTasksPage() {
             const updates = {
                 status: 'En Proceso',
                 lastStartTime: now,
-                accumulatedTime: taskToResume.elapsedTime || 0, // CRITICAL FIX: Start from previous elapsed time
+                // Si es una tarea reasignada, empezamos desde el tiempo del operario anterior.
+                // Si es una colaboración, empezamos de cero para este operario.
+                accumulatedTime: taskToResume.completionStatus === 'Recibida' ? (taskToResume.elapsedTime || 0) : 0,
                 activeTabId: tabId,
                 lastHeartbeat: now,
                 suspensionReason: deleteField(),
@@ -88,10 +90,10 @@ export default function AssignedTasksPage() {
                 title: (
                     <div className="flex items-center gap-2">
                       <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Tarea Reanudada</span>
+                      <span className="font-semibold">Tarea Iniciada</span>
                     </div>
                 ),
-                description: `Has reanudado la tarea ${taskToResume.taskName || taskToResume.otId}.`,
+                description: `Has iniciado la tarea ${taskToResume.taskName || taskToResume.otId}.`,
             });
             
             router.push('/dashboard/tasks/current');
@@ -112,14 +114,14 @@ export default function AssignedTasksPage() {
             <div>
                 <h1 className="text-3xl font-headline font-bold">Tareas Asignadas</h1>
                 <p className="text-muted-foreground">
-                    Aquí puedes ver las tareas que te han sido reasignadas para continuar.
+                    Aquí puedes ver las tareas que te han sido asignadas para iniciar o continuar.
                 </p>
             </div>
             <Card>
                 <CardHeader>
-                    <CardTitle>Listado de Tareas Recibidas</CardTitle>
+                    <CardTitle>Listado de Tareas Pendientes</CardTitle>
                     <CardDescription>
-                        Selecciona una tarea para reanudar el trabajo donde lo dejó el operario anterior.
+                        Selecciona una tarea para comenzar a registrar tu tiempo.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="overflow-x-auto">
@@ -139,6 +141,7 @@ export default function AssignedTasksPage() {
                                 assignedTasks.map((task) => {
                                     const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
                                     const previousTime = task.elapsedTime || 0;
+                                    const isCollaboration = task.completionStatus === 'Colaborador';
                                     
                                     return (
                                         <TableRow key={task.uniqueId}>
@@ -161,13 +164,15 @@ export default function AssignedTasksPage() {
                                                 <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant='default' className='bg-blue-600'>
-                                                    Recibida
-                                                </Badge>
+                                                {isCollaboration ? (
+                                                    <Badge variant='outline' className='border-blue-500 text-blue-600 flex items-center gap-1'><Users className="h-3 w-3" /> Invitación</Badge>
+                                                ) : (
+                                                     <Badge variant='default' className='bg-blue-600'>Recibida</Badge>
+                                                )}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <Button variant="outline" onClick={() => handleResumeTask(task)}>
-                                                    <Play className="mr-2 h-4 w-4"/> Reanudar Tarea
+                                                    <Play className="mr-2 h-4 w-4"/> {isCollaboration ? 'Unirse' : 'Reanudar Tarea'}
                                                 </Button>
                                             </TableCell>
                                         </TableRow>
@@ -176,7 +181,7 @@ export default function AssignedTasksPage() {
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={6} className="h-24 text-center">
-                                        No tienes tareas reasignadas pendientes.
+                                        No tienes tareas asignadas pendientes.
                                     </TableCell>
                                 </TableRow>
                             )}

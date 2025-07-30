@@ -1,20 +1,25 @@
-
+// src/components/task-tracker.tsx
 'use client';
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2, Users } from "lucide-react";
+import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2, Users, Send } from "lucide-react";
 import { Textarea } from "./ui/textarea";
 import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Label } from "./ui/label";
 import { Badge } from "./ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
 import { formatHoursAndMinutes } from "@/lib/utils";
 import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
-import { logDailyActivity } from "@/lib/firestore";
+import { logDailyActivity, requestCollaborator } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
+import { userDatabase } from "@/lib/mock-data";
+import { useToast } from "@/hooks/use-toast";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { ScrollArea } from "./ui/scroll-area";
 
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
@@ -33,6 +38,7 @@ interface TaskTrackerProps {
 }
 
 const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
+const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
 export function TaskTracker({ 
     taskInfo,
@@ -50,6 +56,12 @@ export function TaskTracker({
   const [isSyncPaused, setIsSyncPaused] = useState(false);
   const [lunchCountdown, setLunchCountdown] = useState<number | null>(null);
   const [hasTakenLunch, setHasTakenLunch] = useState(false);
+  const [isCollabDialogOpen, setIsCollabDialogOpen] = useState(false);
+  const [selectedCollaborator, setSelectedCollaborator] = useState('');
+  const { toast } = useToast();
+
+  const isCollaborationEnabled = taskName === 'Bobinado';
+  const collaborationStatus = taskInfo.collaborationInfo?.status;
 
   useEffect(() => {
     if (!user) return;
@@ -153,6 +165,22 @@ export function TaskTracker({
     }
   }
 
+  const handleRequestCollaborator = async () => {
+      if (!selectedCollaborator) {
+          toast({ title: "Error", description: "Debe seleccionar un operario.", variant: "destructive" });
+          return;
+      }
+      try {
+          await requestCollaborator(taskInfo, selectedCollaborator);
+          toast({ title: "Solicitud Enviada", description: "Se ha solicitado la colaboración al coordinador." });
+          setIsCollabDialogOpen(false);
+          setSelectedCollaborator('');
+      } catch (error) {
+          console.error("Error requesting collaborator:", error);
+          toast({ title: "Error", description: "No se pudo enviar la solicitud.", variant: "destructive" });
+      }
+  };
+
 
   const formatTime = (seconds: number) => {
     if (seconds < 0) return '00:00:00';
@@ -225,22 +253,43 @@ export function TaskTracker({
                 <div>
                     <div className="flex items-center gap-4">
                         <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
-                        {taskName === 'Bobinado' && (
-                            <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        {/* The div is necessary for the tooltip to work on a disabled button */}
-                                        <div>
-                                            <Button variant="outline" size="sm" disabled>
-                                                <Users className="mr-2 h-4 w-4" /> Añadir Colaborador
-                                            </Button>
-                                        </div>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <p>Próximamente: Tareas colaborativas</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
+                        {isCollaborationEnabled && (
+                             <Dialog open={isCollabDialogOpen} onOpenChange={setIsCollabDialogOpen}>
+                                <DialogTrigger asChild>
+                                    <Button variant="outline" size="sm" disabled={!!collaborationStatus}>
+                                        <Users className="mr-2 h-4 w-4" /> 
+                                        {collaborationStatus === 'pending' ? 'Solicitud Pendiente...' : collaborationStatus === 'active' ? 'Colaborando' : 'Añadir Colaborador'}
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent>
+                                    <DialogHeader>
+                                        <DialogTitle>Solicitar Colaborador</DialogTitle>
+                                        <DialogDescription>
+                                            Seleccione un operario disponible para que se una a esta tarea. La solicitud requiere la aprobación de un coordinador.
+                                        </DialogDescription>
+                                    </DialogHeader>
+                                    <div className="py-4 space-y-4">
+                                        <Label htmlFor="collaborator-select">Seleccionar Operario</Label>
+                                        <Select onValueChange={setSelectedCollaborator} value={selectedCollaborator}>
+                                            <SelectTrigger id="collaborator-select">
+                                                <SelectValue placeholder="Elija un operario..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <ScrollArea className="h-[200px]">
+                                                {operators.map(op => (
+                                                    <SelectItem key={op.id} value={op.id} disabled={op.id === user?.id}>
+                                                        {op.name}
+                                                    </SelectItem>
+                                                ))}
+                                                </ScrollArea>
+                                            </SelectContent>
+                                        </Select>
+                                        <Button onClick={handleRequestCollaborator} className="w-full" disabled={!selectedCollaborator}>
+                                            <Send className="mr-2 h-4 w-4" /> Enviar Solicitud
+                                        </Button>
+                                    </div>
+                                </DialogContent>
+                            </Dialog>
                         )}
                     </div>
                     {suggestedTime !== null && (

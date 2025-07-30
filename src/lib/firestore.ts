@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -655,6 +654,9 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
     // 1. Create sub-task for collaborator
     const collaboratorTaskRef = doc(TasksCollection);
     const leaderTaskSnap = await getDoc(doc(TasksCollection, request.leaderTaskId));
+    if (!leaderTaskSnap.exists()) {
+        throw new Error("Leader task not found, cannot approve collaboration.");
+    }
     const leaderTask = leaderTaskSnap.data() as CurrentTaskInfo;
 
     const collaboratorTask: CurrentTaskInfo = {
@@ -676,9 +678,10 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
     // 2. Update leader's task
     const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
     const newCollaborator = { userId: request.collaboratorUserId, taskId: collaboratorTaskRef.id };
+    const existingCollaborators = leaderTask.collaborationInfo?.collaborators || [];
     batch.update(leaderTaskRef, {
         'collaborationInfo.status': 'active',
-        'collaborationInfo.collaborators': [...(leaderTask.collaborationInfo?.collaborators || []), newCollaborator]
+        'collaborationInfo.collaborators': [...existingCollaborators, newCollaborator]
     });
 
     // 3. Delete request and create history record
