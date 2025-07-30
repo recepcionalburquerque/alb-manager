@@ -39,6 +39,25 @@ export interface DailyActivity {
     type: 'pause' | 'lunch' | 'start_workday' | 'end_workday';
 }
 
+// --- NEW COLLABORATION TYPES ---
+export interface CollaborationRequest {
+    uniqueId: string; // Will be the ID of the new document in 'collaborations'
+    leaderTaskId: string;
+    leaderUserId: string;
+    collaboratorUserId: string;
+    otId: string;
+    taskName: string;
+    requestTime: number;
+}
+
+export interface CollaborationRecord extends CollaborationRequest {
+    id: string;
+    status: 'Aprobada' | 'Rechazada';
+    processedBy: string; // Coordinator User ID
+    processedAt: number;
+}
+
+
 // --- Auth Helper ---
 const waitForAuth = () => new Promise<void>((resolve, reject) => {
     // If a user is already authenticated, resolve immediately.
@@ -71,6 +90,9 @@ const AuthorizationHistoryCollection = collection(db, 'authorization_history');
 const DailyActivityCollection = collection(db, 'daily_activity');
 const ClientsCollection = collection(db, 'clients');
 const IdealTimesCollection = collection(db, 'idealTimes');
+const CollaborationsCollection = collection(db, 'collaborations'); // New
+const CollaborationHistoryCollection = collection(db, 'collaboration_history'); // New
+
 
 // --- Ideal Times Management ---
 export async function getIdealTimes(): Promise<IdealTime[]> {
@@ -600,5 +622,154 @@ export async function deleteAllIdealTimes(): Promise<void> {
         throw new Error("Could not delete ideal times from Firestore.");
     }
 }
+
+// --- Collaboration Management ---
+
+export async function requestCollaborator(leaderTask: CurrentTaskInfo, collaboratorUserId: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+
+    const collaborationRef = doc(CollaborationsCollection);
+    const request: CollaborationRequest = {
+        uniqueId: collaborationRef.id,
+        leaderTaskId: leaderTask.uniqueId,
+        leaderUserId: leaderTask.userId,
+        collaboratorUserId: collaboratorUserId,
+        otId: leaderTask.otId,
+        taskName: leaderTask.taskName,
+        requestTime: Date.now(),
+    };
+    batch.set(collaborationRef, request);
+
+    const leaderTaskRef = doc(TasksCollection, leaderTask.uniqueId);
+    batch.update(leaderTaskRef, { 'collaborationInfo.status': 'pending' });
+
+    await batch.commit();
+}
+
+export async function approveCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+    const now = Date.now();
+
+    // 1. Create sub-task for collaborator
+    const collaboratorTaskRef = doc(TasksCollection);
+    const leaderTaskSnap = await getDoc(doc(TasksCollection, request.leaderTaskId));
+    const leaderTask = leaderTaskSnap.data() as CurrentTaskInfo;
+
+    const collaboratorTask: CurrentTaskInfo = {
+        ...leaderTask,
+        uniqueId: collaboratorTaskRef.id,
+        userId: request.collaboratorUserId,
+        status: 'Pendiente',
+        startTime: now,
+        lastStartTime: null,
+        accumulatedTime: 0,
+        completionStatus: 'Colaborador',
+        collaborationInfo: {
+            isCollaborator: true,
+            leaderTaskId: request.leaderTaskId,
+        }
+    };
+    batch.set(collaboratorTaskRef, collaboratorTask);
+
+    // 2. Update leader's task
+    const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
+    const newCollaborator = { userId: request.collaboratorUserId, taskId: collaboratorTaskRef.id };
+    batch.update(leaderTaskRef, {
+        'collaborationInfo.status': 'active',
+        'collaborationInfo.collaborators': [...(leaderTask.collaborationInfo?.collaborators || []), newCollaborator]
+    });
+
+    // 3. Delete request and create history record
+    const requestRef = doc(CollaborationsCollection, request.uniqueId);
+    batch.delete(requestRef);
+    const historyRef = doc(CollaborationHistoryCollection);
+    const historyRecord: CollaborationRecord = { ...request, id: historyRef.id, status: 'Aprobada', processedBy: coordinatorId, processedAt: now };
+    batch.set(historyRef, historyRecord);
+
+    await batch.commit();
+}
+
+export async function rejectCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+
+    // 1. Update leader's task status back to null/none
+    const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
+    batch.update(leaderTaskRef, { 'collaborationInfo.status': deleteField() });
+
+    // 2. Delete request and create history record
+    const requestRef = doc(CollaborationsCollection, request.uniqueId);
+    batch.delete(requestRef);
+    const historyRef = doc(CollaborationHistoryCollection);
+    const historyRecord: CollaborationRecord = { ...request, id: historyRef.id, status: 'Rechazada', processedBy: coordinatorId, processedAt: Date.now() };
+    batch.set(historyRef, historyRecord);
+
+    await batch.commit();
+}
+
+export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
+    await waitForAuth();
+    const finalTime = (collaboratorTask.accumulatedTime || 0) + (collaboratorTask.lastStartTime ? Math.floor((Date.now() - collaboratorTask.lastStartTime) / 1000) : 0);
+
+    const completedCollaboratorTask: CompletedTask = {
+        ...(collaboratorTask as CompletedTask),
+        status: 'Finalizada',
+        actualTime: finalTime,
+        date: new Date().toLocaleDateString('es-AR'),
+        completionTimestamp: Date.now(),
+    };
+
+    await setDoc(doc(TasksCollection, collaboratorTask.uniqueId), completedCollaboratorTask);
+}
+
+export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+
+    const collaboratorTasks: CurrentTaskInfo[] = [];
+    if (leaderTask.collaborationInfo?.collaborators?.length) {
+        for (const c of leaderTask.collaborationInfo.collaborators) {
+            const taskSnap = await getDoc(doc(TasksCollection, c.taskId));
+            if (taskSnap.exists()) {
+                collaboratorTasks.push(taskSnap.data() as CurrentTaskInfo);
+            }
+        }
+    }
+
+    const now = Date.now();
+    let totalTime = (leaderTask.accumulatedTime || 0) + (leaderTask.lastStartTime ? Math.floor((now - leaderTask.lastStartTime) / 1000) : 0);
+
+    // End any active collaborator tasks and sum their times
+    collaboratorTasks.forEach(cTask => {
+        const cFinalTime = (cTask.accumulatedTime || 0) + (cTask.lastStartTime && cTask.status === 'En Proceso' ? Math.floor((now - cTask.lastStartTime) / 1000) : 0);
+        totalTime += cFinalTime;
+
+        const completedCollaboratorTask: CompletedTask = {
+            ...(cTask as CompletedTask),
+            status: 'Finalizada',
+            actualTime: cFinalTime,
+            date: new Date().toLocaleDateString('es-AR'),
+            completionTimestamp: now,
+        };
+        batch.set(doc(TasksCollection, cTask.uniqueId), completedCollaboratorTask);
+    });
+
+    // Create the final completed task record for the leader
+    const finalCompletedTask: CompletedTask = {
+        ...(leaderTask as CompletedTask),
+        status: 'Finalizada',
+        actualTime: totalTime,
+        date: new Date().toLocaleDateString('es-AR'),
+        completionTimestamp: now,
+        notes: notes,
+    };
+    const leaderTaskRef = doc(TasksCollection, leaderTask.uniqueId);
+    batch.set(leaderTaskRef, finalCompletedTask);
+
+    await batch.commit();
+}
+
 
 export { deleteField, collection, addDoc, doc, setDoc };
