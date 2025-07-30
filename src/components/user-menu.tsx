@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, User as UserIcon, Bell, CheckCircle, PauseCircle } from "lucide-react";
+import { LogOut, User as UserIcon, Bell, CheckCircle, PauseCircle, Users } from "lucide-react";
 import Link from "next/link";
 import { SidebarTrigger } from "./ui/sidebar";
 import { useTabSession } from "@/hooks/use-tab-session";
@@ -27,12 +27,12 @@ const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 export function UserMenu() {
     const { user, logout, checkForActiveTask } = useTabSession();
-    const { pendingAuthsCount, suspendedTasksCount } = useNotificationCounts();
+    const { pendingAuthsCount, suspendedTasksCount, pendingCollabsCount } = useNotificationCounts();
     const [avatar, setAvatar] = useState<string | null>(null);
     const [isLogoutAlertOpen, setIsLogoutAlertOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
 
-    const totalNotifications = pendingAuthsCount + suspendedTasksCount;
+    const totalNotifications = pendingAuthsCount + suspendedTasksCount + pendingCollabsCount;
 
     useEffect(() => {
         const loadAvatar = () => {
@@ -123,8 +123,17 @@ export function UserMenu() {
                 <DropdownMenuItem asChild>
                     <Link href="/dashboard/authorizations" className="flex justify-between items-center w-full">
                         <div className="flex items-center">
+                           <Users className="mr-2 h-4 w-4" />
+                           <span>Colaboraciones</span>
+                        </div>
+                        {pendingCollabsCount > 0 && <Badge variant="secondary">{pendingCollabsCount}</Badge>}
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/dashboard/authorizations" className="flex justify-between items-center w-full">
+                        <div className="flex items-center">
                            <CheckCircle className="mr-2 h-4 w-4" />
-                           <span>Autorizaciones</span>
+                           <span>Suspensiones</span>
                         </div>
                         {pendingAuthsCount > 0 && <Badge variant="secondary">{pendingAuthsCount}</Badge>}
                     </Link>
@@ -133,7 +142,7 @@ export function UserMenu() {
                     <Link href="/dashboard/suspended" className="flex justify-between items-center w-full">
                        <div className="flex items-center">
                            <PauseCircle className="mr-2 h-4 w-4" />
-                           <span>Suspendidas</span>
+                           <span>Tareas Suspendidas</span>
                        </div>
                         {suspendedTasksCount > 0 && <Badge variant="secondary">{suspendedTasksCount}</Badge>}
                     </Link>

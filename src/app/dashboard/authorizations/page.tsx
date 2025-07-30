@@ -5,13 +5,17 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Check, X, History, User, CheckCircle } from 'lucide-react';
+import { Check, X, History, User, CheckCircle, Users } from 'lucide-react';
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { approveSuspension, rejectSuspension, getAuthorizationHistory, getPendingAuthorizations } from '@/lib/firestore';
+import { 
+    approveSuspension, rejectSuspension, getAuthorizationHistory, 
+    approveCollaboration, rejectCollaboration,
+    type CollaborationRequest, type CollaborationRecord
+} from '@/lib/firestore';
 import { onSnapshot, collection, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../tasks/current/page';
@@ -32,46 +36,43 @@ export interface AuthorizationRecord extends AuthorizationRequest {
 }
 
 export default function AuthorizationsPage() {
-    const [requests, setRequests] = useState<AuthorizationRequest[]>([]);
-    const [history, setHistory] = useState<AuthorizationRecord[]>([]);
+    const [suspensionRequests, setSuspensionRequests] = useState<AuthorizationRequest[]>([]);
+    const [collaborationRequests, setCollaborationRequests] = useState<CollaborationRequest[]>([]);
+    const [authHistory, setAuthHistory] = useState<AuthorizationRecord[]>([]);
+    const [collabHistory, setCollabHistory] = useState<CollaborationRecord[]>([]);
     const { user: coordinator } = useTabSession();
     const { toast } = useToast();
     
     useEffect(() => {
-        // Initial data load
-        const fetchInitialData = async () => {
-            try {
-                const [initialRequests, initialHistory] = await Promise.all([
-                    getPendingAuthorizations(),
-                    getAuthorizationHistory()
-                ]);
-                setRequests(initialRequests);
-                setHistory(initialHistory);
-            } catch (error) {
-                console.error("Failed to fetch initial authorization data:", error);
-            }
-        };
-        fetchInitialData();
-
-        // Listener for pending authorizations
+        // Listener for pending suspension authorizations
         const authCollection = collection(db, 'authorizations');
-        const q = query(authCollection);
-        const unsubscribePending = onSnapshot(q, (snapshot) => {
-            const pending = snapshot.docs.map(doc => doc.data() as AuthorizationRequest);
-            setRequests(pending);
+        const unsubSuspensions = onSnapshot(query(authCollection), (snapshot) => {
+            setSuspensionRequests(snapshot.docs.map(doc => doc.data() as AuthorizationRequest));
         });
 
-        // Listener for history
-        const historyCollection = collection(db, 'authorization_history');
-        const historyQuery = query(historyCollection);
-        const unsubscribeHistory = onSnapshot(historyQuery, (snapshot) => {
-             const historyRecs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a,b) => b.processedAt - a.processedAt);
-             setHistory(historyRecs);
+        // Listener for pending collaboration authorizations
+        const collabCollection = collection(db, 'collaborations');
+        const unsubCollaborations = onSnapshot(query(collabCollection), (snapshot) => {
+            setCollaborationRequests(snapshot.docs.map(doc => doc.data() as CollaborationRequest));
+        });
+
+        // Listener for suspension history
+        const authHistoryCollection = collection(db, 'authorization_history');
+        const unsubAuthHistory = onSnapshot(query(authHistoryCollection), (snapshot) => {
+             setAuthHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a,b) => b.processedAt - a.processedAt));
+        });
+
+         // Listener for collaboration history
+        const collabHistoryCollection = collection(db, 'collaboration_history');
+        const unsubCollabHistory = onSnapshot(query(collabHistoryCollection), (snapshot) => {
+             setCollabHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CollaborationRecord)).sort((a,b) => b.processedAt - a.processedAt));
         });
 
         return () => {
-            unsubscribePending();
-            unsubscribeHistory();
+            unsubSuspensions();
+            unsubCollaborations();
+            unsubAuthHistory();
+            unsubCollabHistory();
         };
     }, []);
 
@@ -79,7 +80,7 @@ export default function AuthorizationsPage() {
         return userDatabase.users.find(u => u.id === userId)?.name || 'Desconocido';
     };
 
-    const handleApprove = async (requestToApprove: AuthorizationRequest) => {
+    const handleApproveSuspension = async (requestToApprove: AuthorizationRequest) => {
         if (!coordinator) {
             toast({ title: "Error", description: "No se pudo identificar al coordinador.", variant: "destructive"});
             return;
@@ -102,7 +103,7 @@ export default function AuthorizationsPage() {
         }
     };
 
-    const handleReject = async (requestToReject: AuthorizationRequest) => {
+    const handleRejectSuspension = async (requestToReject: AuthorizationRequest) => {
        if (!coordinator) {
             toast({ title: "Error", description: "No se pudo identificar al coordinador.", variant: "destructive"});
             return;
@@ -120,6 +121,33 @@ export default function AuthorizationsPage() {
        }
     };
 
+     const handleApproveCollaboration = async (request: CollaborationRequest) => {
+        if (!coordinator) return;
+        try {
+            await approveCollaboration(request, coordinator.id);
+            toast({
+                title: "Colaboración Aprobada",
+                description: `${getUserName(request.collaboratorUserId)} ahora puede unirse a la tarea de ${getUserName(request.leaderUserId)}.`,
+            });
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo aprobar la colaboración.", variant: "destructive" });
+        }
+    };
+
+    const handleRejectCollaboration = async (request: CollaborationRequest) => {
+        if (!coordinator) return;
+        try {
+            await rejectCollaboration(request, coordinator.id);
+            toast({
+                title: "Colaboración Rechazada",
+                description: `Se ha notificado a ${getUserName(request.leaderUserId)}.`,
+                variant: "destructive",
+            });
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo rechazar la colaboración.", variant: "destructive" });
+        }
+    };
+
     return (
         <div className="space-y-8">
             <div>
@@ -130,12 +158,55 @@ export default function AuthorizationsPage() {
             </div>
             <Card>
                 <CardHeader>
-                    <CardTitle>Solicitudes de Suspensión Pendientes</CardTitle>
+                    <CardTitle>Solicitudes Pendientes</CardTitle>
                     <CardDescription>
-                        Las siguientes tareas requieren su aprobación para ser suspendidas y reasignadas.
+                        Las siguientes tareas y colaboraciones requieren su aprobación.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
+                     <h3 className="text-md font-semibold mb-2 text-muted-foreground">Solicitudes de Colaboración</h3>
+                     <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Líder</TableHead>
+                                <TableHead>Colaborador</TableHead>
+                                <TableHead>OT / Tarea</TableHead>
+                                <TableHead className="text-right">Acciones</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {collaborationRequests.length > 0 ? (
+                                collaborationRequests.map((req) => (
+                                    <TableRow key={req.uniqueId}>
+                                        <TableCell>{getUserName(req.leaderUserId)}</TableCell>
+                                        <TableCell>{getUserName(req.collaboratorUserId)}</TableCell>
+                                        <TableCell>
+                                            <div className="font-medium">{req.otId}</div>
+                                            <div className="text-sm text-muted-foreground">{req.taskName}</div>
+                                        </TableCell>
+                                        <TableCell className="text-right space-x-2">
+                                            <Button variant="outline" size="sm" onClick={() => handleRejectCollaboration(req)} className="text-red-600 border-red-600 hover:bg-red-50 hover:text-red-700">
+                                                <X className="mr-2 h-4 w-4" /> Rechazar
+                                            </Button>
+                                            <Button variant="outline" size="sm" onClick={() => handleApproveCollaboration(req)} className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700">
+                                                <Check className="mr-2 h-4 w-4" /> Aprobar
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="h-24 text-center">
+                                        No hay solicitudes de colaboración pendientes.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+
+                     <Separator className="my-6" />
+
+                     <h3 className="text-md font-semibold mb-2 text-muted-foreground">Solicitudes de Suspensión</h3>
                      <Table>
                         <TableHeader>
                             <TableRow>
@@ -146,8 +217,8 @@ export default function AuthorizationsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {requests.length > 0 ? (
-                                requests.map((req) => (
+                            {suspensionRequests.length > 0 ? (
+                                suspensionRequests.map((req) => (
                                     <TableRow key={req.uniqueId}>
                                         <TableCell>{getUserName(req.userId)}</TableCell>
                                         <TableCell>
@@ -158,10 +229,10 @@ export default function AuthorizationsPage() {
                                             {new Date(req.requestTime).toLocaleTimeString('es-AR')}
                                         </TableCell>
                                         <TableCell className="text-right space-x-2">
-                                            <Button variant="outline" size="sm" onClick={() => handleReject(req)} className="text-red-600 border-red-600 hover:bg-red-50 hover:text-red-700">
+                                            <Button variant="outline" size="sm" onClick={() => handleRejectSuspension(req)} className="text-red-600 border-red-600 hover:bg-red-50 hover:text-red-700">
                                                 <X className="mr-2 h-4 w-4" /> Rechazar
                                             </Button>
-                                            <Button variant="outline" size="sm" onClick={() => handleApprove(req)} className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700">
+                                            <Button variant="outline" size="sm" onClick={() => handleApproveSuspension(req)} className="text-green-600 border-green-600 hover:bg-green-50 hover:text-green-700">
                                                 <Check className="mr-2 h-4 w-4" /> Aprobar
                                             </Button>
                                         </TableCell>
@@ -170,7 +241,7 @@ export default function AuthorizationsPage() {
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={4} className="h-24 text-center">
-                                        No hay solicitudes de autorización pendientes.
+                                        No hay solicitudes de suspensión pendientes.
                                     </TableCell>
                                 </TableRow>
                             )}
@@ -185,51 +256,55 @@ export default function AuthorizationsPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><History /> Historial de Autorizaciones</CardTitle>
                     <CardDescription>
-                        Registro de todas las solicitudes de suspensión aprobadas y rechazadas.
+                        Registro de todas las solicitudes procesadas.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                      <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>OT / Tarea</TableHead>
-                                <TableHead>Operario</TableHead>
+                                <TableHead>Tipo</TableHead>
+                                <TableHead>Detalle</TableHead>
                                 <TableHead>Estado</TableHead>
                                 <TableHead>Gestionado por</TableHead>
                                 <TableHead>Fecha y Hora</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {history.length > 0 ? (
-                                history.map((rec) => (
-                                    <TableRow key={rec.id}>
-                                        <TableCell>
-                                            <div className="font-medium">{rec.otId}</div>
-                                            <div className="text-sm text-muted-foreground">{rec.taskName}</div>
-                                        </TableCell>
-                                         <TableCell>
-                                            <div className="flex items-center gap-2">
-                                                <User className="h-4 w-4 text-muted-foreground" />
-                                                {getUserName(rec.userId)}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant={rec.status === 'Aprobada' ? 'default' : 'destructive'} className={rec.status === 'Aprobada' ? 'bg-green-600 hover:bg-green-600' : ''}>
-                                                {rec.status}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell>{getUserName(rec.processedBy)}</TableCell>
-                                        <TableCell>
-                                            {new Date(rec.processedAt).toLocaleString('es-AR')}
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
+                            {authHistory.length === 0 && collabHistory.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={5} className="h-24 text-center">
                                         No hay registros en el historial.
                                     </TableCell>
                                 </TableRow>
+                            ) : (
+                                <>
+                                {collabHistory.map((rec) => (
+                                    <TableRow key={rec.id}>
+                                        <TableCell><Badge variant="outline" className="border-blue-500 text-blue-600 flex items-center gap-1 w-fit"><Users className="h-3 w-3" /> Colaboración</Badge></TableCell>
+                                        <TableCell>
+                                            Líder: {getUserName(rec.leaderUserId)}<br/>
+                                            Colab: {getUserName(rec.collaboratorUserId)}<br/>
+                                            <span className="text-xs text-muted-foreground">{rec.otId} - {rec.taskName}</span>
+                                        </TableCell>
+                                        <TableCell><Badge variant={rec.status === 'Aprobada' ? 'default' : 'destructive'} className={rec.status === 'Aprobada' ? 'bg-green-600 hover:bg-green-600' : ''}>{rec.status}</Badge></TableCell>
+                                        <TableCell>{getUserName(rec.processedBy)}</TableCell>
+                                        <TableCell>{new Date(rec.processedAt).toLocaleString('es-AR')}</TableCell>
+                                    </TableRow>
+                                ))}
+                                {authHistory.map((rec) => (
+                                    <TableRow key={rec.id}>
+                                        <TableCell><Badge variant="outline">Suspensión</Badge></TableCell>
+                                        <TableCell>
+                                            Operario: {getUserName(rec.userId)}<br/>
+                                            <span className="text-xs text-muted-foreground">{rec.otId} - {rec.taskName}</span>
+                                        </TableCell>
+                                        <TableCell><Badge variant={rec.status === 'Aprobada' ? 'default' : 'destructive'} className={rec.status === 'Aprobada' ? 'bg-green-600 hover:bg-green-600' : ''}>{rec.status}</Badge></TableCell>
+                                        <TableCell>{getUserName(rec.processedBy)}</TableCell>
+                                        <TableCell>{new Date(rec.processedAt).toLocaleString('es-AR')}</TableCell>
+                                    </TableRow>
+                                ))}
+                                </>
                             )}
                         </TableBody>
                     </Table>

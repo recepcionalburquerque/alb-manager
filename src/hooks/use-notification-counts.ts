@@ -9,6 +9,7 @@ export function useNotificationCounts() {
     const [assignedTasksCount, setAssignedTasksCount] = useState(0);
     const [pendingAuthsCount, setPendingAuthsCount] = useState(0);
     const [suspendedTasksCount, setSuspendedTasksCount] = useState(0);
+    const [pendingCollabsCount, setPendingCollabsCount] = useState(0);
 
     const userRole = user?.role;
 
@@ -18,6 +19,7 @@ export function useNotificationCounts() {
             setAssignedTasksCount(0);
             setPendingAuthsCount(0);
             setSuspendedTasksCount(0);
+            setPendingCollabsCount(0);
             return; // Salimos temprano para no registrar listeners.
         }
 
@@ -52,7 +54,7 @@ export function useNotificationCounts() {
             });
             unsubscribers.push(unsubSuspended);
 
-            // Pending Authorizations
+            // Pending Suspension Authorizations
             const authsQuery = query(collection(db, 'authorizations'));
             const unsubAuths = onSnapshot(authsQuery, (snapshot) => {
                 setPendingAuthsCount(snapshot.size);
@@ -61,14 +63,23 @@ export function useNotificationCounts() {
                 setPendingAuthsCount(0);
             });
             unsubscribers.push(unsubAuths);
+
+            // Pending Collaboration Authorizations
+            const collabsQuery = query(collection(db, 'collaborations'));
+            const unsubCollabs = onSnapshot(collabsQuery, (snapshot) => {
+                setPendingCollabsCount(snapshot.size);
+            }, (error) => {
+                console.error("Error in collaborations listener:", error);
+                setPendingCollabsCount(0);
+            });
+            unsubscribers.push(unsubCollabs);
         }
 
         // Función de limpieza: se ejecuta cuando el usuario cambia o el componente se desmonta.
-        // Esto es crucial para prevenir el error de permisos.
         return () => {
             unsubscribers.forEach(unsub => unsub());
         };
     }, [user, userRole]); // Se re-ejecuta si el usuario o su rol cambian.
 
-    return { assignedTasksCount, pendingAuthsCount, suspendedTasksCount };
+    return { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount };
 }
