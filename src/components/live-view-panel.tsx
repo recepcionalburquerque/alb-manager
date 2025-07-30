@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Building, Briefcase, User, Search, Users, Wrench, Loader2 } from 'lucide-react';
+import { Building, Briefcase, User, Search, Users, Wrench, Loader2, Link as LinkIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
@@ -293,6 +293,34 @@ export function LiveViewPanel() {
              <LiveTaskCard task={task} avatar={avatars[task.userId]} />
         );
     }
+    
+    // MOCKUP DATA para simulación de colaboración
+    const collaborationMock = {
+        otId: 'OT-24001',
+        clientName: 'Acindar',
+        taskName: 'Bobinado',
+        collaborators: [
+            { 
+                uniqueId: 'mock-leader',
+                userId: 'user01',
+                userName: 'PAEZ ALBERTO',
+                status: 'En Proceso' as const,
+                accumulatedTime: 5400, // 1h 30min
+                lastStartTime: Date.now() - 1800 * 1000, // started 30 mins ago
+                suggestedTime: 8,
+            },
+            {
+                uniqueId: 'mock-collaborator',
+                userId: 'user02',
+                userName: 'PAEZ GABRIEL',
+                status: 'En Proceso' as const,
+                accumulatedTime: 1800, // 30min
+                lastStartTime: Date.now() - 900 * 1000, // started 15 mins ago
+                suggestedTime: 8,
+            }
+        ]
+    };
+    const showCollaborationMock = true; // Cambiar a false para ocultar el mockup
 
 
     const renderLiveView = () => {
@@ -390,14 +418,14 @@ export function LiveViewPanel() {
             }
             case 'general':
             default:
-                if (filteredLiveTasks.length === 0 && liveSearchQuery === '') {
+                if (filteredLiveTasks.length === 0 && liveSearchQuery === '' && !showCollaborationMock) {
                     return (
                         <div className="text-center text-muted-foreground py-10">
                             <p>No hay tareas activas o en pausa.</p>
                         </div>
                     );
                 }
-                 if (filteredLiveTasks.length === 0 && liveSearchQuery !== '') {
+                 if (filteredLiveTasks.length === 0 && liveSearchQuery !== '' && !showCollaborationMock) {
                     return (
                         <div className="text-center text-muted-foreground py-10">
                             <p>No se encontraron tareas con el criterio de búsqueda.</p>
@@ -410,32 +438,58 @@ export function LiveViewPanel() {
                 const inactiveOperators = allOperators.filter(op => !activeOperatorIds.has(op.id));
                 
                 return (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {filteredLiveTasks.map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
-                        
-                        {inactiveOperators.length > 0 && liveSearchQuery === '' && (
-                             <Dialog>
-                                <DialogTrigger asChild>
-                                    <Card className="border-dashed flex items-center justify-center cursor-pointer hover:border-primary hover:bg-muted/50 transition-colors min-h-[160px]">
-                                        <div className="text-center text-muted-foreground p-4">
-                                            <Users className="mx-auto h-8 w-8 mb-2" />
-                                            <p>{inactiveOperators.length} operarios inactivos.</p>
-                                        </div>
-                                    </Card>
-                                </DialogTrigger>
-                                <DialogContent>
-                                    <DialogHeader>
-                                        <DialogTitle>Operarios Inactivos</DialogTitle>
-                                        <DialogDescription>
-                                            Estos operarios no tienen ninguna tarea en estado "En Proceso".
-                                        </DialogDescription>
-                                    </DialogHeader>
-                                    <ul className="list-disc list-inside space-y-2 pt-2">
-                                        {inactiveOperators.map(op => <li key={op.id}>{op.name}</li>)}
-                                    </ul>
-                                </DialogContent>
-                            </Dialog>
+                    <div className="space-y-6">
+                        {showCollaborationMock && (
+                            <div>
+                                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                                    <span className="font-mono">{collaborationMock.otId}</span>
+                                    <span className="text-sm font-sans font-normal text-muted-foreground">({collaborationMock.clientName})</span>
+                                    <Badge variant="secondary" className="border-blue-500 text-blue-600">
+                                        <LinkIcon className="h-3 w-3 mr-1"/> Colaborando
+                                    </Badge>
+                                </h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                    {collaborationMock.collaborators.map(mockTask => (
+                                        <LiveTaskCard key={mockTask.uniqueId} avatar={avatars[mockTask.userId]} task={{
+                                            ...mockTask,
+                                            otId: collaborationMock.otId,
+                                            clientName: collaborationMock.clientName,
+                                            taskName: collaborationMock.taskName,
+                                            details: {} as any, 
+                                            sector: 'Bobinado',
+                                            isVarnishSession: false,
+                                        } as AggregatedTask} />
+                                    ))}
+                                </div>
+                            </div>
                         )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                            {filteredLiveTasks.map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
+                            
+                            {inactiveOperators.length > 0 && liveSearchQuery === '' && (
+                                <Dialog>
+                                    <DialogTrigger asChild>
+                                        <Card className="border-dashed flex items-center justify-center cursor-pointer hover:border-primary hover:bg-muted/50 transition-colors min-h-[160px]">
+                                            <div className="text-center text-muted-foreground p-4">
+                                                <Users className="mx-auto h-8 w-8 mb-2" />
+                                                <p>{inactiveOperators.length} operarios inactivos.</p>
+                                            </div>
+                                        </Card>
+                                    </DialogTrigger>
+                                    <DialogContent>
+                                        <DialogHeader>
+                                            <DialogTitle>Operarios Inactivos</DialogTitle>
+                                            <DialogDescription>
+                                                Estos operarios no tienen ninguna tarea en estado "En Proceso".
+                                            </DialogDescription>
+                                        </DialogHeader>
+                                        <ul className="list-disc list-inside space-y-2 pt-2">
+                                            {inactiveOperators.map(op => <li key={op.id}>{op.name}</li>)}
+                                        </ul>
+                                    </DialogContent>
+                                </Dialog>
+                            )}
+                        </div>
                     </div>
                 );
         }
