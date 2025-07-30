@@ -396,8 +396,12 @@ export async function updateTask(taskId: string, updates: Record<string, any>): 
 
 export async function completeTask(completedTask: CompletedTask): Promise<void> {
     await waitForAuth();
-    const taskRef = doc(db, 'tasks', completedTask.uniqueId);
-    await setDoc(taskRef, completedTask, { merge: true });
+    if (completedTask.collaborationInfo) {
+        await finishCollaborativeTask(completedTask, completedTask.notes || '');
+    } else {
+        const taskRef = doc(db, 'tasks', completedTask.uniqueId);
+        await setDoc(taskRef, completedTask, { merge: true });
+    }
 }
 
 export async function getCompletedTasksForUser(userId: string): Promise<CompletedTask[]> {

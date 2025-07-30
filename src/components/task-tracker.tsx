@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { formatHoursAndMinutes } from "@/lib/utils";
 import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
-import { logDailyActivity, requestCollaborator } from "@/lib/firestore";
+import { logDailyActivity, requestCollaborator, getLiveTasks, endCollaboration } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { userDatabase } from "@/lib/mock-data";
 import { useToast } from "@/hooks/use-toast";
@@ -58,10 +58,20 @@ export function TaskTracker({
   const [hasTakenLunch, setHasTakenLunch] = useState(false);
   const [isCollabDialogOpen, setIsCollabDialogOpen] = useState(false);
   const [selectedCollaborator, setSelectedCollaborator] = useState('');
+  const [busyOperators, setBusyOperators] = useState<string[]>([]);
   const { toast } = useToast();
 
   const isCollaborationEnabled = taskName === 'Bobinado';
   const collaborationStatus = taskInfo.collaborationInfo?.status;
+  const isCollaborator = taskInfo.collaborationInfo?.isCollaborator;
+
+  useEffect(() => {
+    if (isCollabDialogOpen) {
+        getLiveTasks().then(liveTasks => {
+            setBusyOperators(Object.keys(liveTasks));
+        });
+    }
+  }, [isCollabDialogOpen]);
 
   useEffect(() => {
     if (!user) return;
@@ -151,8 +161,13 @@ export function TaskTracker({
 
       onAction('lunch');
   }
-  const handleFinish = () => {
-      onAction('finish', { notes });
+  const handleFinish = async () => {
+      if (isCollaborator) {
+          await endCollaboration(taskInfo);
+          toast({ title: "Colaboración Finalizada", description: "Has dejado la tarea y estás disponible." });
+      } else {
+          onAction('finish', { notes });
+      }
   }
 
   const handleSuspend = async () => {
@@ -253,7 +268,7 @@ export function TaskTracker({
                 <div>
                     <div className="flex items-center gap-4">
                         <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
-                        {isCollaborationEnabled && (
+                        {isCollaborationEnabled && !isCollaborator && (
                              <Dialog open={isCollabDialogOpen} onOpenChange={setIsCollabDialogOpen}>
                                 <DialogTrigger asChild>
                                     <Button variant="outline" size="sm" disabled={!!collaborationStatus}>
@@ -278,7 +293,10 @@ export function TaskTracker({
                                                 <ScrollArea className="h-[200px]">
                                                 {operators.map(op => (
                                                     <SelectItem key={op.id} value={op.id} disabled={op.id === user?.id}>
-                                                        {op.name}
+                                                        <div className="flex items-center justify-between w-full">
+                                                            <span>{op.name}</span>
+                                                            {busyOperators.includes(op.id) && <Badge variant="destructive">Ocupado</Badge>}
+                                                        </div>
                                                     </SelectItem>
                                                 ))}
                                                 </ScrollArea>
@@ -290,6 +308,9 @@ export function TaskTracker({
                                     </div>
                                 </DialogContent>
                             </Dialog>
+                        )}
+                         {isCollaborator && (
+                            <Badge variant='outline' className='border-blue-500 text-blue-600'><Users className="mr-2 h-4 w-4" /> Colaborando</Badge>
                         )}
                     </div>
                     {suggestedTime !== null && (
@@ -332,7 +353,7 @@ export function TaskTracker({
                                 variant="destructive" 
                                 disabled={isBatchTask && batchTaskCount === 0}
                             >
-                                <SkipForward className="mr-2"/> {finishButtonText}
+                                <SkipForward className="mr-2"/> {isCollaborator ? 'Finalizar Colaboración' : finishButtonText}
                             </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
@@ -343,10 +364,12 @@ export function TaskTracker({
                                     {isBatchTask && batchTaskCount && batchTaskCount > 0 ? ` Se distribuirá el tiempo entre las ${batchTaskCount} OTs del lote.` : ''}
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
-                             <div className="py-2">
-                                <Label htmlFor="final-notes">Notas Finales (Opcional)</Label>
-                                <Textarea id="final-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Agregue notas sobre el proceso, materiales, etc." className="mt-2" />
-                            </div>
+                             {!isCollaborator && (
+                                <div className="py-2">
+                                    <Label htmlFor="final-notes">Notas Finales (Opcional)</Label>
+                                    <Textarea id="final-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Agregue notas sobre el proceso, materiales, etc." className="mt-2" />
+                                </div>
+                            )}
                             <AlertDialogFooter>
                                 <AlertDialogCancel>Cancelar</AlertDialogCancel>
                                 <AlertDialogAction onClick={handleFinish}>Sí, Finalizar</AlertDialogAction>
@@ -357,50 +380,51 @@ export function TaskTracker({
             </div>
         </div>
         
-        <div className="mt-4">
-             <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
-                <AlertDialogTrigger asChild>
-                    <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500" disabled={taskInfo.status === 'En Almuerzo'}>
-                        <AlertTriangle className="mr-2"/> Suspender Tarea
-                    </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Suspender Tarea</AlertDialogTitle>
-                        <AlertDialogDescription>
-                           Seleccione el motivo de la suspensión. Si es por reasignación, se requerirá autorización del coordinador.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <RadioGroup onValueChange={setSuspensionReason} className="my-4">
-                        <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="reasignacion de tarea" id="r1" />
-                            <Label htmlFor="r1">Reasignación de tarea (requiere autorización)</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="final de jornada" id="r2" />
-                            <Label htmlFor="r2">Final de jornada</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="autorizado por administracion" id="r3" />
-                            <Label htmlFor="r3">Autorizado por administración</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="falta de material/repuesto" id="r4" />
-                            <Label htmlFor="r4">Falta de material/repuesto</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="servicio/retiro de equipos y/o materiales" id="r5" />
-                            <Label htmlFor="r5">Servicio/Retiro de equipos y/o materiales</Label>
-                        </div>
-                    </RadioGroup>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleSuspend} disabled={!suspensionReason}>Confirmar Suspensión</AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </div>
-
+        {!isCollaborator && (
+            <div className="mt-4">
+                <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
+                    <AlertDialogTrigger asChild>
+                        <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500" disabled={taskInfo.status === 'En Almuerzo'}>
+                            <AlertTriangle className="mr-2"/> Suspender Tarea
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Suspender Tarea</AlertDialogTitle>
+                            <AlertDialogDescription>
+                            Seleccione el motivo de la suspensión. Si es por reasignación, se requerirá autorización del coordinador.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <RadioGroup onValueChange={setSuspensionReason} className="my-4">
+                            <div className="flex items-center space-x-2">
+                                <RadioGroupItem value="reasignacion de tarea" id="r1" />
+                                <Label htmlFor="r1">Reasignación de tarea (requiere autorización)</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <RadioGroupItem value="final de jornada" id="r2" />
+                                <Label htmlFor="r2">Final de jornada</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <RadioGroupItem value="autorizado por administracion" id="r3" />
+                                <Label htmlFor="r3">Autorizado por administración</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <RadioGroupItem value="falta de material/repuesto" id="r4" />
+                                <Label htmlFor="r4">Falta de material/repuesto</Label>
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <RadioGroupItem value="servicio/retiro de equipos y/o materiales" id="r5" />
+                                <Label htmlFor="r5">Servicio/Retiro de equipos y/o materiales</Label>
+                            </div>
+                        </RadioGroup>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleSuspend} disabled={!suspensionReason}>Confirmar Suspensión</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </div>
+        )}
       </CardContent>
     </Card>
   );
