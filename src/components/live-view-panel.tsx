@@ -110,71 +110,70 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
     };
 
     return (
-        <Card className="w-full max-w-sm">
+        <Card className="flex flex-col h-full">
             <Collapsible>
-                <CollapsibleTrigger asChild>
-                    <div className="w-full space-y-3 cursor-pointer p-4 hover:bg-muted/50 rounded-t-lg">
-                        {/* Top section */}
-                        <div className="flex justify-between items-start">
-                            <div className="flex items-center gap-3">
-                                <div className="flex -space-x-4">
-                                     {allParticipants.map(p => (
-                                        <Avatar key={p.userId} className="h-9 w-9 border-2 border-card">
-                                            <AvatarImage src={getAvatar(p)} data-ai-hint="user avatar" />
-                                            <AvatarFallback>{p.userName.substring(0, 2)}</AvatarFallback>
-                                        </Avatar>
-                                    ))}
+                <div className="flex flex-col h-full">
+                    <CollapsibleTrigger asChild>
+                        <div className="cursor-pointer flex flex-col flex-grow">
+                            <CardHeader className="flex flex-row items-center justify-between pb-2">
+                                <div className="flex items-center gap-3">
+                                    <div className="flex -space-x-4">
+                                        {allParticipants.map(p => (
+                                            <Avatar key={p.userId} className="h-9 w-9 border-2 border-card">
+                                                <AvatarImage src={getAvatar(p)} data-ai-hint="user avatar" />
+                                                <AvatarFallback>{p.userName.substring(0, 2)}</AvatarFallback>
+                                            </Avatar>
+                                        ))}
+                                    </div>
+                                    <div>
+                                        <p className="font-semibold text-base">{leader.userName} +{collaborators.length}</p>
+                                        <p className="text-sm text-muted-foreground">{leader.otId} - {leader.clientName}</p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <p className="font-semibold text-sm">{leader.userName} +{collaborators.length}</p>
-                                    <p className="text-xs text-muted-foreground">{leader.otId} - {leader.clientName}</p>
+                                <Users className="h-5 w-5 text-muted-foreground" />
+                            </CardHeader>
+                            <CardContent className="space-y-2 flex flex-col flex-grow">
+                                <div className="flex justify-between items-start pt-2 flex-grow min-h-10">
+                                    <p className="font-medium flex items-center">{leader.taskName}</p>
+                                    <PriorityIcon priority={leader.details.prioridad} />
                                 </div>
-                            </div>
-                            <Users className="h-5 w-5 text-blue-600" />
+                                <div className="flex items-center justify-between text-sm">
+                                    <Badge variant="default" className={cn(getStatusColor(leader.status))}>{leader.status}</Badge>
+                                    <div className="text-right">
+                                        <p className="font-mono font-semibold text-base"><LiveTaskTimer task={{ status: 'En Proceso', accumulatedTime: group.totalTime, lastStartTime: Date.now() }} /></p>
+                                        <p className="text-xs text-muted-foreground">Sugerido: {formatHoursAndMinutes(leader.suggestedTime)}</p>
+                                    </div>
+                                </div>
+                            </CardContent>
                         </div>
-
-                        {/* Middle section */}
-                        <div className="flex justify-between items-center pt-2">
-                            <h3 className="text-lg font-semibold">{leader.taskName}</h3>
-                            <PriorityIcon priority={leader.details.prioridad} />
-                        </div>
-
-                        {/* Bottom section */}
-                        <div className="flex justify-between items-end pt-2">
-                             <Badge variant="default" className={cn(getStatusColor(leader.status))}>{leader.status}</Badge>
-                             <div className="text-right">
-                                <p className="font-mono font-semibold text-lg"><LiveTaskTimer task={{ status: 'En Proceso', accumulatedTime: group.totalTime, lastStartTime: Date.now() }} /></p>
-                                <p className="text-xs text-muted-foreground">Sugerido: {formatHoursAndMinutes(leader.suggestedTime)}</p>
-                             </div>
-                        </div>
-                    </div>
-                </CollapsibleTrigger>
-                
-                <CollapsibleContent>
-                    <Separator />
-                    <div className="p-4 pt-3 space-y-3 bg-muted/50 rounded-b-lg">
-                        {allParticipants.map(participant => (
-                            <div key={participant.uniqueId} className="flex items-center gap-3">
-                                <Avatar className="h-8 w-8">
-                                    <AvatarImage src={getAvatar(participant)} data-ai-hint="user avatar" />
-                                    <AvatarFallback>{participant.userName.substring(0, 2)}</AvatarFallback>
-                                </Avatar>
-                                <div className="flex-1">
-                                    <p className="font-medium text-sm">
-                                        {participant.userName} 
-                                        {participant.uniqueId === leader.uniqueId && <span className="text-xs text-muted-foreground"> (Líder)</span>}
-                                    </p>
-                                    <Badge variant="default" size="sm" className={cn("text-xs", getStatusColor(participant.status))}>
-                                        {participant.status}
-                                    </Badge>
+                    </CollapsibleTrigger>
+                    
+                    <CollapsibleContent>
+                        <Separator />
+                        <div className="p-4 pt-3 space-y-3 bg-muted/50 rounded-b-lg">
+                            {allParticipants.map(participant => (
+                                <div key={participant.uniqueId} className="flex items-center gap-3">
+                                    <Avatar className="h-8 w-8">
+                                        <AvatarImage src={getAvatar(participant)} data-ai-hint="user avatar" />
+                                        <AvatarFallback>{participant.userName.substring(0, 2)}</AvatarFallback>
+                                    </Avatar>
+                                    <div className="flex-1">
+                                        <p className="font-medium text-sm">
+                                            {participant.userName} 
+                                            {participant.uniqueId === leader.uniqueId && <span className="text-xs text-muted-foreground"> (Líder)</span>}
+                                        </p>
+                                        <Badge variant="default" size="sm" className={cn("text-xs", getStatusColor(participant.status))}>
+                                            {participant.status}
+                                        </Badge>
+                                    </div>
+                                    <div className="font-mono text-sm">
+                                        <LiveTaskTimer task={{ status: participant.status, accumulatedTime: participant.accumulatedTime, lastStartTime: participant.lastStartTime }}/>
+                                    </div>
                                 </div>
-                                <div className="font-mono text-sm">
-                                    <LiveTaskTimer task={{ status: participant.status, accumulatedTime: participant.accumulatedTime, lastStartTime: participant.lastStartTime }}/>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </CollapsibleContent>
+                            ))}
+                        </div>
+                    </CollapsibleContent>
+                </div>
             </Collapsible>
         </Card>
     );
