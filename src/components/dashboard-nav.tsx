@@ -34,7 +34,6 @@ const navItems = {
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
     { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
-    { href: '/dashboard/admin/collaboration-mockup', label: 'Mockup Colaboración', icon: Group }, // TEMPORAL
   ],
 };
 
@@ -57,7 +56,7 @@ export function DashboardNav() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { user } = useTabSession();
-  const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount } = useNotificationCounts();
+  const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount } = useNotificationCounts();
   
   const activeRole = user ? mapUserRoleToNavRole(user.role) : null;
   
@@ -72,7 +71,7 @@ export function DashboardNav() {
   const getBadgeCount = (id?: string) => {
       if (activeRole === 'operario' && id === 'assigned') return assignedTasksCount;
       if (activeRole === 'coordinador' || activeRole === 'admin') {
-        if(id === 'authorizations') return pendingAuthsCount;
+        if(id === 'authorizations') return pendingAuthsCount + pendingCollabsCount;
         if(id === 'suspended') return suspendedTasksCount;
       }
       return 0;
