@@ -16,7 +16,7 @@ const MockCollaborationCard = ({ defaultOpen = false }) => {
         <Card className="w-full max-w-sm">
             <Collapsible defaultOpen={defaultOpen}>
                 <CollapsibleTrigger asChild>
-                    <div className="p-4 space-y-3 cursor-pointer hover:bg-muted/50 rounded-t-lg">
+                    <div className="p-4 space-y-3 cursor-pointer hover:bg-muted/50 rounded-t-lg w-full">
                         {/* Top section */}
                         <div className="flex justify-between items-start">
                             <div className="flex items-center gap-3">
@@ -93,7 +93,7 @@ export default function CollaborationMockupPage() {
   return (
     <div className="p-4 md:p-8 bg-muted min-h-screen flex flex-col items-center justify-center">
         <div className="mb-8 text-center max-w-2xl">
-            <h1 className="text-3xl font-bold font-headline">Simulación: Tarjeta de Colaboración (Diseño Final 6)</h1>
+            <h1 className="text-3xl font-bold font-headline">Simulación: Tarjeta de Colaboración (Diseño Final 7)</h1>
             <p className="text-muted-foreground mt-2">
                 Esta es una simulación visual basada en la imagen de referencia. La tarjeta de la izquierda es la vista por defecto. La de la derecha muestra cómo se expande para ver el detalle. Nada aquí es funcional.
             </p>
