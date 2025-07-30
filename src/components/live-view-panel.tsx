@@ -294,11 +294,11 @@ export function LiveViewPanel() {
         );
     }
     
-    // MOCKUP DATA para simulación de colaboración
     const collaborationMock = {
         otId: 'OT-24001',
         clientName: 'Acindar',
         taskName: 'Bobinado',
+        suggestedTime: 8,
         collaborators: [
             { 
                 uniqueId: 'mock-leader',
@@ -307,20 +307,18 @@ export function LiveViewPanel() {
                 status: 'En Proceso' as const,
                 accumulatedTime: 5400, // 1h 30min
                 lastStartTime: Date.now() - 1800 * 1000, // started 30 mins ago
-                suggestedTime: 8,
             },
             {
                 uniqueId: 'mock-collaborator',
                 userId: 'user02',
                 userName: 'PAEZ GABRIEL',
-                status: 'En Proceso' as const,
+                status: 'Pausada' as const,
                 accumulatedTime: 1800, // 30min
-                lastStartTime: Date.now() - 900 * 1000, // started 15 mins ago
-                suggestedTime: 8,
+                lastStartTime: null,
             }
         ]
     };
-    const showCollaborationMock = true; // Cambiar a false para ocultar el mockup
+    const showCollaborationMock = true;
 
 
     const renderLiveView = () => {
@@ -435,60 +433,49 @@ export function LiveViewPanel() {
                 
                 const allOperators = userDatabase.users.filter(u => u.role === 'Operario' && !u.name.startsWith('Test'));
                 const activeOperatorIds = new Set(filteredLiveTasks.filter(t => t.status === 'En Proceso').map(t => t.userId));
-                const inactiveOperators = allOperators.filter(op => !activeOperatorIds.has(op.id));
                 
                 return (
                     <div className="space-y-6">
                         {showCollaborationMock && (
-                            <div>
-                                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                                    <span className="font-mono">{collaborationMock.otId}</span>
-                                    <span className="text-sm font-sans font-normal text-muted-foreground">({collaborationMock.clientName})</span>
-                                    <Badge variant="secondary" className="border-blue-500 text-blue-600">
-                                        <LinkIcon className="h-3 w-3 mr-1"/> Colaborando
-                                    </Badge>
-                                </h3>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {collaborationMock.collaborators.map(mockTask => (
-                                        <LiveTaskCard key={mockTask.uniqueId} avatar={avatars[mockTask.userId]} task={{
-                                            ...mockTask,
-                                            otId: collaborationMock.otId,
-                                            clientName: collaborationMock.clientName,
-                                            taskName: collaborationMock.taskName,
-                                            details: {} as any, 
-                                            sector: 'Bobinado',
-                                            isVarnishSession: false,
-                                        } as AggregatedTask} />
-                                    ))}
-                                </div>
-                            </div>
+                            <Card className="bg-muted/50">
+                                <CardHeader className="pb-4">
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                        <div>
+                                            <p className="font-mono font-semibold">{collaborationMock.otId} <span className="font-sans text-muted-foreground">({collaborationMock.clientName})</span></p>
+                                            <p className="text-sm">{collaborationMock.taskName}</p>
+                                        </div>
+                                        <Badge variant="secondary" className="border-blue-500 text-blue-600">
+                                            <Users className="h-3 w-3 mr-1"/> Colaborando
+                                        </Badge>
+                                        <div className="flex items-center gap-2 text-sm text-muted-foreground ml-auto">
+                                             <span>Sugerido: {formatHoursAndMinutes(collaborationMock.suggestedTime)}</span>
+                                        </div>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                     {collaborationMock.collaborators.map(mockTask => {
+                                        const fallback = mockTask.userName.substring(0, 2).toUpperCase();
+                                        return (
+                                            <div key={mockTask.uniqueId} className="p-3 border bg-background rounded-lg space-y-2">
+                                                <div className="flex items-center gap-2">
+                                                    <Avatar className="h-8 w-8">
+                                                         <AvatarImage src={avatars[mockTask.userId] || userDatabase.users.find(u => u.id === mockTask.userId)?.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`} data-ai-hint="user avatar" />
+                                                        <AvatarFallback>{fallback}</AvatarFallback>
+                                                    </Avatar>
+                                                    <span className="font-medium text-sm">{mockTask.userName}</span>
+                                                </div>
+                                                <div className="flex items-center justify-between">
+                                                     <Badge variant="default" className={cn(getStatusColor(mockTask.status))}>{mockTask.status}</Badge>
+                                                     <LiveTaskTimer task={mockTask} />
+                                                </div>
+                                            </div>
+                                        );
+                                     })}
+                                </CardContent>
+                            </Card>
                         )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                             {filteredLiveTasks.map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
-                            
-                            {inactiveOperators.length > 0 && liveSearchQuery === '' && (
-                                <Dialog>
-                                    <DialogTrigger asChild>
-                                        <Card className="border-dashed flex items-center justify-center cursor-pointer hover:border-primary hover:bg-muted/50 transition-colors min-h-[160px]">
-                                            <div className="text-center text-muted-foreground p-4">
-                                                <Users className="mx-auto h-8 w-8 mb-2" />
-                                                <p>{inactiveOperators.length} operarios inactivos.</p>
-                                            </div>
-                                        </Card>
-                                    </DialogTrigger>
-                                    <DialogContent>
-                                        <DialogHeader>
-                                            <DialogTitle>Operarios Inactivos</DialogTitle>
-                                            <DialogDescription>
-                                                Estos operarios no tienen ninguna tarea en estado "En Proceso".
-                                            </DialogDescription>
-                                        </DialogHeader>
-                                        <ul className="list-disc list-inside space-y-2 pt-2">
-                                            {inactiveOperators.map(op => <li key={op.id}>{op.name}</li>)}
-                                        </ul>
-                                    </DialogContent>
-                                </Dialog>
-                            )}
                         </div>
                     </div>
                 );
