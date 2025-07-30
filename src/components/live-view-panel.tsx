@@ -294,35 +294,6 @@ export function LiveViewPanel() {
              <LiveTaskCard task={task} avatar={avatars[task.userId]} />
         );
     }
-    
-    // --- MOCKUP DATA FOR HYBRID COLLABORATION CARD ---
-    const collaborationMockHybrid = {
-        otId: 'OT-24001',
-        clientName: 'Acindar',
-        taskName: 'Bobinado',
-        suggestedTime: 8,
-        totalTime: 7200, // 2h total
-        collaborators: [
-            { 
-                uniqueId: 'mock-leader',
-                userId: 'user01',
-                userName: 'PAEZ ALBERTO',
-                status: 'En Proceso' as const,
-                accumulatedTime: 5400, // 1h 30min
-                lastStartTime: Date.now() - 1800 * 1000, // started 30 mins ago
-            },
-            {
-                uniqueId: 'mock-collaborator',
-                userId: 'user02',
-                userName: 'PAEZ GABRIEL',
-                status: 'Pausada' as const,
-                accumulatedTime: 1800, // 30min
-                lastStartTime: null,
-            }
-        ]
-    };
-    const showCollaborationMock = true;
-
 
     const renderLiveView = () => {
         if (isLoading) {
@@ -419,14 +390,14 @@ export function LiveViewPanel() {
             }
             case 'general':
             default:
-                if (filteredLiveTasks.length === 0 && liveSearchQuery === '' && !showCollaborationMock) {
+                if (filteredLiveTasks.length === 0 && liveSearchQuery === '') {
                     return (
                         <div className="text-center text-muted-foreground py-10">
                             <p>No hay tareas activas o en pausa.</p>
                         </div>
                     );
                 }
-                 if (filteredLiveTasks.length === 0 && liveSearchQuery !== '' && !showCollaborationMock) {
+                 if (filteredLiveTasks.length === 0 && liveSearchQuery !== '') {
                     return (
                         <div className="text-center text-muted-foreground py-10">
                             <p>No se encontraron tareas con el criterio de búsqueda.</p>
@@ -437,73 +408,6 @@ export function LiveViewPanel() {
                 return (
                     <div className="space-y-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                            
-                             {/* --- START HYBRID COLLABORATION CARD MOCKUP --- */}
-                            {showCollaborationMock && (
-                                <Collapsible asChild>
-                                    <Card>
-                                        <CollapsibleTrigger asChild>
-                                            <div className="cursor-pointer">
-                                                {/* --- Collapsed View --- */}
-                                                <CardHeader className="flex flex-row items-start gap-3 pb-2">
-                                                    <div className="flex -space-x-4">
-                                                        <Avatar className="border-2 border-card">
-                                                            <AvatarImage src={avatars['user02'] || userDatabase.users.find(u=>u.id==='user02')?.avatarUrl} />
-                                                            <AvatarFallback>GP</AvatarFallback>
-                                                        </Avatar>
-                                                        <Avatar className="border-2 border-card">
-                                                            <AvatarImage src={avatars['user01'] || userDatabase.users.find(u=>u.id==='user01')?.avatarUrl} />
-                                                            <AvatarFallback>AP</AvatarFallback>
-                                                        </Avatar>
-                                                    </div>
-                                                    <div className="flex-1">
-                                                        <p className="font-semibold">{collaborationMockHybrid.collaborators[0].userName} <span className="text-muted-foreground font-normal">+1</span></p>
-                                                        <p className="text-xs text-muted-foreground">{collaborationMockHybrid.otId} - {collaborationMockHybrid.clientName}</p>
-                                                    </div>
-                                                    <ChevronsUpDown className="h-4 w-4 text-muted-foreground shrink-0" />
-                                                </CardHeader>
-                                                <CardContent className="space-y-2">
-                                                    <div className="flex justify-between items-start pt-2 flex-grow min-h-10">
-                                                        <p className="font-medium flex items-center">{collaborationMockHybrid.taskName}</p>
-                                                        <Badge variant="secondary" className="border-blue-500 text-blue-600"><Users className="h-3 w-3 mr-1"/> Colaborando</Badge>
-                                                    </div>
-                                                    <div className="flex items-center justify-between text-sm">
-                                                        <span className="font-semibold">Tiempo Total:</span>
-                                                        <div className="text-right">
-                                                            <span className="font-mono text-sm font-semibold">{formatHoursAndMinutes(collaborationMockHybrid.totalTime / 3600)}</span>
-                                                            <div className="text-xs text-muted-foreground font-mono">Sugerido: {formatHoursAndMinutes(collaborationMockHybrid.suggestedTime)}</div>
-                                                        </div>
-                                                    </div>
-                                                </CardContent>
-                                            </div>
-                                        </CollapsibleTrigger>
-                                        
-                                        {/* --- Expanded View --- */}
-                                        <CollapsibleContent>
-                                            <div className="p-4 pt-0 space-y-2">
-                                                <div className="text-xs text-muted-foreground font-semibold">DESGLOSE DE COLABORACIÓN:</div>
-                                                {collaborationMockHybrid.collaborators.map(mockTask => (
-                                                    <div key={mockTask.uniqueId} className="p-2 border bg-background rounded-lg space-y-1">
-                                                        <div className="flex items-center gap-2">
-                                                            <Avatar className="h-6 w-6">
-                                                                <AvatarImage src={avatars[mockTask.userId] || userDatabase.users.find(u => u.id === mockTask.userId)?.avatarUrl} />
-                                                                <AvatarFallback>{mockTask.userName.substring(0, 2)}</AvatarFallback>
-                                                            </Avatar>
-                                                            <span className="font-medium text-sm">{mockTask.userName}</span>
-                                                        </div>
-                                                        <div className="flex items-center justify-between pl-8">
-                                                            <Badge variant="default" className={cn("text-xs h-5 px-2", getStatusColor(mockTask.status))}>{mockTask.status}</Badge>
-                                                            <LiveTaskTimer task={mockTask} />
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </CollapsibleContent>
-                                    </Card>
-                                </Collapsible>
-                            )}
-                             {/* --- END HYBRID COLLABORATION CARD MOCKUP --- */}
-
                             {filteredLiveTasks.map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
                         </div>
                     </div>
