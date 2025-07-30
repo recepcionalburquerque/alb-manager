@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Users, ChevronsUpDown, Clock } from "lucide-react";
+import { Users } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Separator } from "@/components/ui/separator";
 
