@@ -213,10 +213,10 @@ export default function AdminDashboardPage() {
                 liveTasks.filter(t => t.otId === ot.id).forEach(t => userIds.add(t.userId));
             }
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
-
+            
+            // Group collaborative tasks by leader's task ID, and other tasks individually.
             const tasksGrouped = tasksForThisOt.reduce((acc, task) => {
-                // Group by a composite key of task type and transfer/collaboration ID
-                const groupKey = task.transferId || task.collaborationInfo?.leaderTaskId || `${task.details.task}-${task.uniqueId}`;
+                const groupKey = task.collaborationInfo?.leaderTaskId || task.uniqueId;
                 if (!acc[groupKey]) {
                     acc[groupKey] = [];
                 }
@@ -225,8 +225,8 @@ export default function AdminDashboardPage() {
             }, {} as Record<string, CompletedTask[]>);
             
             const aggregatedTasks: AggregatedTaskInfo[] = Object.values(tasksGrouped).map(group => {
-                const totalActualTime = group.reduce((sum, t) => sum + t.actualTime, 0) / 3600;
-                // Use the original suggested time if it exists (for transfers/collaborations)
+                const totalActualTime = group.reduce((sum, t) => sum + (t.actualTime || 0), 0) / 3600;
+                // For a group, suggested time should only be counted once. Use the leader's or the first task's.
                 const suggestedTime = group[0]?.originalSuggestedTime ?? group[0]?.suggestedTime ?? null;
                 const taskType = group[0].details.task;
                 
@@ -239,10 +239,10 @@ export default function AdminDashboardPage() {
                     participants: group.map(t => ({
                         userId: t.userId,
                         userName: users.find(u => u.id === t.userId)?.name || 'N/A',
-                        actualTime: t.actualTime / 3600,
-                    })),
+                        actualTime: (t.actualTime || 0) / 3600,
+                    })).sort((a,b) => b.actualTime - a.actualTime), // Show person with most time first
                     isMecanizado: taskType === 'mecanizado_torneria',
-                    isCollaboration: !!group[0].collaborationInfo,
+                    isCollaboration: !!group[0].collaborationInfo || group.length > 1,
                     isTransfer: !!group[0].transferId,
                 };
             });
@@ -524,7 +524,26 @@ export default function AdminDashboardPage() {
                                                                 )}
                                                               </div>
                                                             </TableCell>
-                                                            <TableCell>{task.participants.map(p => p.userName).join(', ')}</TableCell>
+                                                            <TableCell>
+                                                                <TooltipProvider>
+                                                                    <Tooltip>
+                                                                        <TooltipTrigger>
+                                                                             <span className="cursor-help hover:underline">{task.participants.map(p => p.userName).join(', ')}</span>
+                                                                        </TooltipTrigger>
+                                                                        <TooltipContent>
+                                                                            <div className="space-y-1">
+                                                                                <p className="font-bold">Desglose de Tiempos:</p>
+                                                                                {task.participants.map(p => (
+                                                                                    <div key={p.userId} className="flex justify-between gap-4">
+                                                                                        <span>{p.userName}:</span>
+                                                                                        <span className="font-mono">{formatHoursAndMinutes(p.actualTime)}</span>
+                                                                                    </div>
+                                                                                ))}
+                                                                            </div>
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                </TooltipProvider>
+                                                            </TableCell>
                                                             <TableCell>{formatHoursAndMinutes(task.totalActualTime)}</TableCell>
                                                             <TableCell className="flex items-center gap-1">
                                                                 {formatHoursAndMinutes(task.suggestedTime)}
@@ -543,20 +562,6 @@ export default function AdminDashboardPage() {
                                                             </TableCell>
                                                             <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
                                                         </TableRow>
-                                                        {(task.isCollaboration || task.isTransfer) && task.participants.length > 1 && (
-                                                            <TableRow className="bg-muted/30 hover:bg-muted/30">
-                                                                <TableCell colSpan={5} className="py-1 px-4">
-                                                                    <div className="pl-6 space-y-1">
-                                                                        {task.participants.map(p => (
-                                                                            <div key={p.userId} className="flex items-center justify-between text-xs text-muted-foreground">
-                                                                                <span className="flex items-center gap-2"><UserIcon className="h-3 w-3" /> {p.userName}</span>
-                                                                                <span>{formatHoursAndMinutes(p.actualTime)}</span>
-                                                                            </div>
-                                                                        ))}
-                                                                    </div>
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        )}
                                                     </React.Fragment>
                                                 )
                                             }) : <TableRow><TableCell colSpan={5} className="text-center">No hay tareas completadas para esta OT.</TableCell></TableRow>}
@@ -725,5 +730,7 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
+
+    
 
     
