@@ -23,6 +23,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { FuelCanIcon } from './icons/fuel-can-icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Separator } from './ui/separator';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -53,6 +54,7 @@ type CollaborationGroup = {
     leader: AggregatedTask;
     collaborators: AggregatedTask[];
     groupId: string; // Unique ID for the group, e.g., leader's task ID
+    totalTime: number;
 };
 
 type DisplayItem = AggregatedTask | CollaborationGroup;
@@ -101,55 +103,85 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
     const { leader, collaborators } = group;
     const allParticipants = [leader, ...collaborators];
 
+    const getAvatar = (user: AggregatedTask) => {
+        const dbUser = userDatabase.users.find(u => u.id === user.userId);
+        const fallback = user.userName.substring(0, 2).toUpperCase();
+        return avatars[user.userId] || dbUser?.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`;
+    };
+
     return (
-        <Card>
+        <Card className="w-full">
             <Collapsible>
-                <CollapsibleTrigger asChild>
-                    <CardHeader className="cursor-pointer hover:bg-muted/50 rounded-t-lg">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <Users className="h-6 w-6 text-primary" />
-                                <div>
-                                    <CardTitle className="text-base">{leader.taskName}</CardTitle>
-                                    <CardDescription>{leader.otId} - {leader.clientName}</CardDescription>
+                <div className="flex flex-col">
+                    <CollapsibleTrigger asChild>
+                        <div className="cursor-pointer hover:bg-muted/50 rounded-t-lg p-0">
+                            <CardHeader className="pb-2">
+                                <div className="flex items-start justify-between">
+                                    <div>
+                                        <CardTitle className="text-base font-headline">{leader.taskName}</CardTitle>
+                                        <CardDescription>{leader.otId} - {leader.clientName}</CardDescription>
+                                    </div>
+                                    <PriorityIcon priority={leader.details.prioridad} />
                                 </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Badge variant="outline" className="border-blue-500 text-blue-600">{allParticipants.length} Operarios</Badge>
-                                <ChevronsUpDown className="h-4 w-4 text-muted-foreground" />
-                            </div>
+                            </CardHeader>
+                            <CardContent className="pt-2">
+                                <div className="flex items-center justify-between pt-2">
+                                    <div className="flex items-center">
+                                        <div className="flex -space-x-4">
+                                            {allParticipants.map(p => (
+                                                <Avatar key={p.userId} className="h-8 w-8 border-2 border-card">
+                                                    <AvatarImage src={getAvatar(p)} data-ai-hint="user avatar" />
+                                                    <AvatarFallback>{p.userName.substring(0, 2)}</AvatarFallback>
+                                                </Avatar>
+                                            ))}
+                                        </div>
+                                        <div className="ml-2 text-sm font-medium">
+                                            <span>{leader.userName} +{collaborators.length}</span>
+                                        </div>
+                                    </div>
+                                    <div className="text-right">
+                                        <Badge variant="outline" className="border-blue-500 text-blue-600 mb-1 flex items-center gap-1">
+                                            <Users className="h-3 w-3" /> Colaboración
+                                        </Badge>
+                                        <div className="font-mono text-sm">
+                                            <LiveTaskTimer task={{ status: 'En Proceso', accumulatedTime: group.totalTime, lastStartTime: Date.now() }} />
+                                        </div>
+                                    </div>
+                                </div>
+                            </CardContent>
                         </div>
-                    </CardHeader>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                    <CardContent className="pt-4 space-y-3">
-                        {allParticipants.map(participant => {
-                             const dbUser = userDatabase.users.find(u => u.id === participant.userId);
-                             const fallback = participant.userName.substring(0, 2).toUpperCase();
-                             const avatarSrc = avatars[participant.userId] || dbUser?.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`;
-                             return (
+                    </CollapsibleTrigger>
+                    
+                    <CollapsibleContent>
+                        <Separator />
+                        <CardContent className="pt-4 space-y-3">
+                            {allParticipants.map(participant => (
                                 <div key={participant.uniqueId} className="flex items-center gap-3 p-2 rounded-md bg-muted/50">
-                                     <Avatar className="h-8 w-8">
-                                        <AvatarImage src={avatarSrc} data-ai-hint="user avatar" />
-                                        <AvatarFallback>{fallback}</AvatarFallback>
+                                    <Avatar className="h-8 w-8">
+                                        <AvatarImage src={getAvatar(participant)} data-ai-hint="user avatar" />
+                                        <AvatarFallback>{participant.userName.substring(0, 2)}</AvatarFallback>
                                     </Avatar>
                                     <div className="flex-1">
-                                        <p className="font-medium text-sm">{participant.userName} {participant.uniqueId === leader.uniqueId && <span className="text-xs text-muted-foreground">(Líder)</span>}</p>
-                                        <Badge variant="default" size="sm" className={cn("text-xs", getStatusColor(participant.status))}>{participant.status}</Badge>
+                                        <p className="font-medium text-sm">
+                                            {participant.userName} 
+                                            {participant.uniqueId === leader.uniqueId && <span className="text-xs text-muted-foreground"> (Líder)</span>}
+                                        </p>
+                                        <Badge variant="default" size="sm" className={cn("text-xs", getStatusColor(participant.status))}>
+                                            {participant.status}
+                                        </Badge>
                                     </div>
                                     <div className="font-mono text-sm">
                                         <LiveTaskTimer task={{ status: participant.status, accumulatedTime: participant.accumulatedTime, lastStartTime: participant.lastStartTime }}/>
                                     </div>
                                 </div>
-                             )
-                        })}
-                    </CardContent>
-                </CollapsibleContent>
+                            ))}
+                        </CardContent>
+                    </CollapsibleContent>
+                </div>
             </Collapsible>
         </Card>
-    )
+    );
 };
-
 
 const VarnishSessionDialogContent = ({ task, allOts }: { task: AggregatedTask, allOts: OT[] }) => {
     const batchOts = useMemo(() => {
@@ -308,7 +340,6 @@ export function LiveViewPanel() {
     const groupedAndFilteredTasks: DisplayItem[] = useMemo(() => {
         const query = liveSearchQuery.toLowerCase();
         
-        // First, filter all tasks based on the search query
         const filteredTasks = aggregatedLiveTasks.filter(task => {
             if (!liveSearchQuery) return true;
             return (
@@ -319,36 +350,43 @@ export function LiveViewPanel() {
         });
 
         const leaders = new Map<string, CollaborationGroup>();
-        const collaborators = new Set<string>();
+        const collaboratorsByLeader = new Map<string, AggregatedTask[]>();
+        const collaboratorTaskIds = new Set<string>();
 
-        // Identify leaders and their collaborators
-        filteredTasks.forEach(task => {
-            if (task.collaborationInfo && !task.collaborationInfo.isCollaborator) {
-                leaders.set(task.uniqueId, {
-                    isGroup: true,
-                    leader: task,
-                    collaborators: [],
-                    groupId: task.uniqueId
-                });
-            }
-        });
-
-        // Assign collaborators to their leaders
         filteredTasks.forEach(task => {
             const leaderId = task.collaborationInfo?.leaderTaskId;
-            if (leaderId && leaders.has(leaderId)) {
-                leaders.get(leaderId)!.collaborators.push(task);
-                collaborators.add(task.uniqueId);
+            if (leaderId) {
+                if (!collaboratorsByLeader.has(leaderId)) {
+                    collaboratorsByLeader.set(leaderId, []);
+                }
+                collaboratorsByLeader.get(leaderId)!.push(task);
+                collaboratorTaskIds.add(task.uniqueId);
             }
         });
 
-        // Combine groups and individual tasks
         const displayItems: DisplayItem[] = [];
-        leaders.forEach(group => displayItems.push(group));
-        
+
         filteredTasks.forEach(task => {
-            // Add task if it's not a leader and not a collaborator that's already in a group
-            if (!leaders.has(task.uniqueId) && !collaborators.has(task.uniqueId)) {
+            if (collaboratorTaskIds.has(task.uniqueId)) {
+                return;
+            }
+
+            const collaborators = collaboratorsByLeader.get(task.uniqueId) || [];
+            if (collaborators.length > 0) {
+                const now = Date.now();
+                const calculateTime = (t: AggregatedTask) => t.status === 'En Proceso' && t.lastStartTime ? (t.accumulatedTime + (now - t.lastStartTime)/1000) : t.accumulatedTime;
+                
+                const leaderTime = calculateTime(task);
+                const collabTime = collaborators.reduce((sum, c) => sum + calculateTime(c), 0);
+                
+                displayItems.push({
+                    isGroup: true,
+                    leader: task,
+                    collaborators: collaborators,
+                    groupId: task.uniqueId,
+                    totalTime: leaderTime + collabTime,
+                });
+            } else {
                 displayItems.push(task);
             }
         });
@@ -406,7 +444,6 @@ export function LiveViewPanel() {
             );
         }
         
-        // This is a simplified view for filters other than general for now
         if (filter !== 'general') {
             return (
                 <div className="text-center text-muted-foreground py-10">
@@ -471,5 +508,3 @@ export function LiveViewPanel() {
         </Card>
     );
 }
-
-    
