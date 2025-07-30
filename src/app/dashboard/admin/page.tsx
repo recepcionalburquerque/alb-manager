@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search, Loader2, Info, FileDown } from 'lucide-react';
+import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search, Loader2, Info, FileDown, User as UserIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
@@ -69,6 +69,23 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
     if (ratio <= 1.10) return 'Normal';
     return 'Lento';
 }
+
+interface AggregatedTaskInfo {
+    taskType: string;
+    taskLabel: string;
+    totalActualTime: number; // in hours
+    suggestedTime: number | null;
+    performance: string;
+    participants: {
+        userId: string;
+        userName: string;
+        actualTime: number; // in hours
+    }[];
+    isMecanizado: boolean;
+    isCollaboration: boolean;
+    isTransfer: boolean;
+}
+
 
 export default function AdminDashboardPage() {
     const [ots, setOts] = useState<OT[]>([]);
@@ -190,71 +207,57 @@ export default function AdminDashboardPage() {
             const tasksForThisOt = allCompletedTasks.filter(t => t.otId === ot.id);
             const isLive = liveTasks.some(t => t.otId === ot.id);
 
-            const totalExpectedTime = tasksForThisOt.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
-            const totalRealTime = tasksForThisOt.reduce((acc, task) => acc + (task.actualTime / 3600), 0);
-            const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
-            
-            // Correctly calculate interventions for transferred tasks
             const userIds = new Set<string>();
-            tasksForThisOt.forEach(task => {
-                userIds.add(task.userId);
-                // If it's a transferred task, find all participants in the chain
-                if (task.transferId) {
-                    const transferChain = allCompletedTasks.filter(t => t.transferId === task.transferId);
-                    transferChain.forEach(t => {
-                        userIds.add(t.userId);
-                        if (t.transferInfo?.fromUserId) userIds.add(t.transferInfo.fromUserId);
-                        if (t.transferInfo?.toUserId) userIds.add(t.transferInfo.toUserId);
-                    });
-                }
-            });
+            tasksForThisOt.forEach(task => userIds.add(task.userId));
             if (isLive) {
                 liveTasks.filter(t => t.otId === ot.id).forEach(t => userIds.add(t.userId));
             }
-
             const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
 
-            const performanceByTaskType: Record<string, string> = {};
-            const tasksGroupedByType = tasksForThisOt.reduce((acc, task) => {
-                const type = task.details.task;
-                if (!acc[type]) acc[type] = [];
-                acc[type].push(task);
-                return acc;
-            }, {} as Record<string, CompletedTask[]>);
-
-            for (const taskType in tasksGroupedByType) {
-                const group = tasksGroupedByType[taskType];
-                const totalActualTime = group.reduce((sum, t) => sum + t.actualTime, 0) / 3600;
-                const suggestedTime = group[0]?.suggestedTime; 
-                performanceByTaskType[taskType] = getPerformanceFromTimes(suggestedTime, totalActualTime);
-            }
-
-            const performanceByTransferId: Record<string, string> = {};
-            const transferGroups = tasksForThisOt.reduce((acc, task) => {
-                if (task.transferId) {
-                    if (!acc[task.transferId]) acc[task.transferId] = [];
-                    acc[task.transferId].push(task);
+            const tasksGrouped = tasksForThisOt.reduce((acc, task) => {
+                // Group by a composite key of task type and transfer/collaboration ID
+                const groupKey = task.transferId || task.collaborationInfo?.leaderTaskId || `${task.details.task}-${task.uniqueId}`;
+                if (!acc[groupKey]) {
+                    acc[groupKey] = [];
                 }
+                acc[groupKey].push(task);
                 return acc;
             }, {} as Record<string, CompletedTask[]>);
-
-            for (const transferId in transferGroups) {
-                const group = transferGroups[transferId];
+            
+            const aggregatedTasks: AggregatedTaskInfo[] = Object.values(tasksGrouped).map(group => {
                 const totalActualTime = group.reduce((sum, t) => sum + t.actualTime, 0) / 3600;
-                const originalTask = group.find(t => t.completionStatus === 'Recibida');
-                const suggestedTime = originalTask?.originalSuggestedTime || group[0]?.suggestedTime;
-                performanceByTransferId[transferId] = getPerformanceFromTimes(suggestedTime, totalActualTime);
-            }
+                // Use the original suggested time if it exists (for transfers/collaborations)
+                const suggestedTime = group[0]?.originalSuggestedTime ?? group[0]?.suggestedTime ?? null;
+                const taskType = group[0].details.task;
+                
+                return {
+                    taskType: taskType,
+                    taskLabel: availableTasks.find(t => t.id === taskType)?.label || 'N/A',
+                    totalActualTime,
+                    suggestedTime,
+                    performance: getPerformanceFromTimes(suggestedTime, totalActualTime),
+                    participants: group.map(t => ({
+                        userId: t.userId,
+                        userName: users.find(u => u.id === t.userId)?.name || 'N/A',
+                        actualTime: t.actualTime / 3600,
+                    })),
+                    isMecanizado: taskType === 'mecanizado_torneria',
+                    isCollaboration: !!group[0].collaborationInfo,
+                    isTransfer: !!group[0].transferId,
+                };
+            });
 
+            const totalExpectedTime = aggregatedTasks.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
+            const totalRealTime = aggregatedTasks.reduce((acc, task) => acc + task.totalActualTime, 0);
+            const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
+            
             return {
-                ...ot, // Pass through all original OT properties
-                tasks: tasksForThisOt,
+                ...ot,
+                tasks: aggregatedTasks,
                 totalExpectedTime,
                 totalRealTime,
                 performance,
                 interventions,
-                performanceByTransferId,
-                performanceByTaskType,
             };
         });
     }, [ots, allCompletedTasks, liveTasks]);
@@ -462,22 +465,14 @@ export default function AdminDashboardPage() {
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>Tarea</TableHead>
-                                                <TableHead>Usuario</TableHead>
+                                                <TableHead>Usuario(s)</TableHead>
                                                 <TableHead>T. Real</TableHead>
                                                 <TableHead>T. Esperado</TableHead>
                                                 <TableHead>Rendimiento</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {ot.tasks.length > 0 ? ot.tasks.map((task: CompletedTask, index: number) => {
-                                                const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
-                                                const userName = users.find(u => u.id === task.userId)?.name || 'N/A';
-                                                
-                                                const performance = task.transferId
-                                                    ? ot.performanceByTransferId[task.transferId]
-                                                    : ot.performanceByTaskType[task.details.task];
-
-                                                const isMecanizado = task.details.task === 'mecanizado_torneria';
+                                           {ot.tasks.length > 0 ? ot.tasks.map((task: AggregatedTaskInfo, index: number) => {
                                                 const originalOt = ots.find(o => o.id === ot.id);
                                                 
                                                 const subTasks = originalOt?.mecanizadoSubTasks?.map(subId => {
@@ -486,85 +481,83 @@ export default function AdminDashboardPage() {
 
                                                 const otrosText = originalOt?.mecanizadoOtros;
 
-                                                const transferTooltip = task.completionStatus === 'Transferida' 
-                                                    ? `Transferida a: ${users.find(u => u.id === task.transferInfo?.toUserId)?.name || 'N/A'}` 
-                                                    : task.completionStatus === 'Recibida'
-                                                    ? `Recibida de: ${users.find(u => u.id === task.transferInfo?.fromUserId)?.name || 'N/A'}`
-                                                    : null;
-                                                
-                                                const idealTimeId = `${task.details.power}-${task.details.task}`;
+                                                const idealTimeId = `${originalOt?.power}-${task.taskType}`;
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
                                                 const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
 
                                                 return (
-                                                    <TableRow key={`${task.uniqueId}-${index}`}>
-                                                        <TableCell>
-                                                          <div className="flex items-center gap-2">
-                                                            {isMecanizado ? (
-                                                                <Dialog>
-                                                                    <DialogTrigger asChild>
-                                                                        <span className="cursor-pointer font-medium text-primary hover:underline">{taskLabel}</span>
-                                                                    </DialogTrigger>
-                                                                    <DialogContent>
-                                                                        <DialogHeader>
-                                                                            <DialogTitle>Detalle de Mecanizado: {ot.id}</DialogTitle>
-                                                                            <DialogDescription>Cliente: {ot.cliente}</DialogDescription>
-                                                                        </DialogHeader>
-                                                                        <div className="p-2">
-                                                                            <p className="font-semibold mb-2 flex items-center gap-2"><Wrench className="h-4 w-4" /> Subtareas Realizadas:</p>
-                                                                            {(subTasks?.length || otrosText) ? (
-                                                                                <ul className="list-disc list-inside space-y-1 text-sm ml-4">
-                                                                                    {subTasks?.map(label => <li key={label}>{label}</li>)}
-                                                                                    {otrosText && <li>Otros: {otrosText}</li>}
-                                                                                </ul>
-                                                                            ) : (
-                                                                                <p className="text-sm text-muted-foreground ml-4">No se especificaron subtareas para esta OT.</p>
-                                                                            )}
-                                                                        </div>
-                                                                    </DialogContent>
-                                                                </Dialog>
-                                                            ) : (
-                                                                taskLabel
-                                                            )}
-                                                             {task.completionStatus && task.completionStatus !== 'Finalizada' && (
-                                                                <TooltipProvider>
-                                                                    <Tooltip>
-                                                                        <TooltipTrigger>
-                                                                            <Badge variant="outline" className={cn(
-                                                                                task.completionStatus === 'Transferida' && 'border-orange-500 text-orange-600',
-                                                                                task.completionStatus === 'Recibida' && 'border-blue-500 text-blue-600'
-                                                                            )}>
-                                                                                <LinkIcon className="h-3 w-3 mr-1" />
-                                                                                {task.completionStatus}
-                                                                            </Badge>
-                                                                        </TooltipTrigger>
-                                                                        <TooltipContent>
-                                                                            <p>{transferTooltip}</p>
-                                                                        </TooltipContent>
-                                                                    </Tooltip>
-                                                                </TooltipProvider>
-                                                            )}
-                                                          </div>
-                                                        </TableCell>
-                                                        <TableCell>{userName}</TableCell>
-                                                        <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
-                                                        <TableCell className="flex items-center gap-1">
-                                                            {formatHoursAndMinutes(task.suggestedTime)}
-                                                            {isOutdated && (
-                                                                <TooltipProvider>
-                                                                    <Tooltip>
-                                                                        <TooltipTrigger>
-                                                                            <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-                                                                        </TooltipTrigger>
-                                                                        <TooltipContent>
-                                                                            <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
-                                                                        </TooltipContent>
-                                                                    </Tooltip>
-                                                                </TooltipProvider>
-                                                            )}
-                                                        </TableCell>
-                                                        <TableCell><Badge variant="default" className={getPerformanceColor(performance)}>{performance}</Badge></TableCell>
-                                                    </TableRow>
+                                                   <React.Fragment key={index}>
+                                                        <TableRow>
+                                                            <TableCell>
+                                                              <div className="flex items-center gap-2">
+                                                                {task.isMecanizado ? (
+                                                                    <Dialog>
+                                                                        <DialogTrigger asChild>
+                                                                            <span className="cursor-pointer font-medium text-primary hover:underline">{task.taskLabel}</span>
+                                                                        </DialogTrigger>
+                                                                        <DialogContent>
+                                                                            <DialogHeader>
+                                                                                <DialogTitle>Detalle de Mecanizado: {ot.id}</DialogTitle>
+                                                                                <DialogDescription>Cliente: {ot.cliente}</DialogDescription>
+                                                                            </DialogHeader>
+                                                                            <div className="p-2">
+                                                                                <p className="font-semibold mb-2 flex items-center gap-2"><Wrench className="h-4 w-4" /> Subtareas Realizadas:</p>
+                                                                                {(subTasks?.length || otrosText) ? (
+                                                                                    <ul className="list-disc list-inside space-y-1 text-sm ml-4">
+                                                                                        {subTasks?.map(label => <li key={label}>{label}</li>)}
+                                                                                        {otrosText && <li>Otros: {otrosText}</li>}
+                                                                                    </ul>
+                                                                                ) : (
+                                                                                    <p className="text-sm text-muted-foreground ml-4">No se especificaron subtareas para esta OT.</p>
+                                                                                )}
+                                                                            </div>
+                                                                        </DialogContent>
+                                                                    </Dialog>
+                                                                ) : (
+                                                                    task.taskLabel
+                                                                )}
+                                                                {(task.isCollaboration || task.isTransfer) && (
+                                                                    <Badge variant="outline" className='border-blue-500 text-blue-600'>
+                                                                        <LinkIcon className="h-3 w-3 mr-1" />
+                                                                        {task.isCollaboration ? 'Colaboración' : 'Transferencia'}
+                                                                    </Badge>
+                                                                )}
+                                                              </div>
+                                                            </TableCell>
+                                                            <TableCell>{task.participants.map(p => p.userName).join(', ')}</TableCell>
+                                                            <TableCell>{formatHoursAndMinutes(task.totalActualTime)}</TableCell>
+                                                            <TableCell className="flex items-center gap-1">
+                                                                {formatHoursAndMinutes(task.suggestedTime)}
+                                                                {isOutdated && (
+                                                                    <TooltipProvider>
+                                                                        <Tooltip>
+                                                                            <TooltipTrigger>
+                                                                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                            </TooltipTrigger>
+                                                                            <TooltipContent>
+                                                                                <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
+                                                                            </TooltipContent>
+                                                                        </Tooltip>
+                                                                    </TooltipProvider>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
+                                                        </TableRow>
+                                                        {(task.isCollaboration || task.isTransfer) && task.participants.length > 1 && (
+                                                            <TableRow className="bg-muted/30 hover:bg-muted/30">
+                                                                <TableCell colSpan={5} className="py-1 px-4">
+                                                                    <div className="pl-6 space-y-1">
+                                                                        {task.participants.map(p => (
+                                                                            <div key={p.userId} className="flex items-center justify-between text-xs text-muted-foreground">
+                                                                                <span className="flex items-center gap-2"><UserIcon className="h-3 w-3" /> {p.userName}</span>
+                                                                                <span>{formatHoursAndMinutes(p.actualTime)}</span>
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        )}
+                                                    </React.Fragment>
                                                 )
                                             }) : <TableRow><TableCell colSpan={5} className="text-center">No hay tareas completadas para esta OT.</TableCell></TableRow>}
                                         </TableBody>
@@ -732,3 +725,5 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
+
+    

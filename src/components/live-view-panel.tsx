@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -27,13 +27,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
-interface SuspendedTask extends CurrentTaskInfo {
-    suspensionReason: string;
-    elapsedTime: number; 
-    taskName: string;
-    uniqueId: string;
-}
-
 const getStatusColor = (status: string) => {
     switch (status) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
@@ -54,6 +47,15 @@ type AggregatedTask = CurrentTaskInfo & {
     sector: string,
     isVarnishSession: boolean;
 };
+
+type CollaborationGroup = {
+    isGroup: true;
+    leader: AggregatedTask;
+    collaborators: AggregatedTask[];
+    groupId: string; // Unique ID for the group, e.g., leader's task ID
+};
+
+type DisplayItem = AggregatedTask | CollaborationGroup;
 
 
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
@@ -94,6 +96,60 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
         </Card>
     )
 }
+
+const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avatars: Record<string, string> }) => {
+    const { leader, collaborators } = group;
+    const allParticipants = [leader, ...collaborators];
+
+    return (
+        <Card>
+            <Collapsible>
+                <CollapsibleTrigger asChild>
+                    <CardHeader className="cursor-pointer hover:bg-muted/50 rounded-t-lg">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <Users className="h-6 w-6 text-primary" />
+                                <div>
+                                    <CardTitle className="text-base">{leader.taskName}</CardTitle>
+                                    <CardDescription>{leader.otId} - {leader.clientName}</CardDescription>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="border-blue-500 text-blue-600">{allParticipants.length} Operarios</Badge>
+                                <ChevronsUpDown className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                        </div>
+                    </CardHeader>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <CardContent className="pt-4 space-y-3">
+                        {allParticipants.map(participant => {
+                             const dbUser = userDatabase.users.find(u => u.id === participant.userId);
+                             const fallback = participant.userName.substring(0, 2).toUpperCase();
+                             const avatarSrc = avatars[participant.userId] || dbUser?.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`;
+                             return (
+                                <div key={participant.uniqueId} className="flex items-center gap-3 p-2 rounded-md bg-muted/50">
+                                     <Avatar className="h-8 w-8">
+                                        <AvatarImage src={avatarSrc} data-ai-hint="user avatar" />
+                                        <AvatarFallback>{fallback}</AvatarFallback>
+                                    </Avatar>
+                                    <div className="flex-1">
+                                        <p className="font-medium text-sm">{participant.userName} {participant.uniqueId === leader.uniqueId && <span className="text-xs text-muted-foreground">(Líder)</span>}</p>
+                                        <Badge variant="default" size="sm" className={cn("text-xs", getStatusColor(participant.status))}>{participant.status}</Badge>
+                                    </div>
+                                    <div className="font-mono text-sm">
+                                        <LiveTaskTimer task={{ status: participant.status, accumulatedTime: participant.accumulatedTime, lastStartTime: participant.lastStartTime }}/>
+                                    </div>
+                                </div>
+                             )
+                        })}
+                    </CardContent>
+                </CollapsibleContent>
+            </Collapsible>
+        </Card>
+    )
+};
+
 
 const VarnishSessionDialogContent = ({ task, allOts }: { task: AggregatedTask, allOts: OT[] }) => {
     const batchOts = useMemo(() => {
@@ -236,7 +292,6 @@ export function LiveViewPanel() {
             
             return {
                 ...taskInfo,
-                // Overwrite the details with the latest from the OT collection for consistency
                 details: {
                     ...taskInfo.details,
                     ...(otDetails || {}),
@@ -250,18 +305,65 @@ export function LiveViewPanel() {
         });
     }, [liveTasks, allOts]);
 
-
-    const filteredLiveTasks = aggregatedLiveTasks.filter(task => {
-        if (!liveSearchQuery) return true;
+    const groupedAndFilteredTasks: DisplayItem[] = useMemo(() => {
         const query = liveSearchQuery.toLowerCase();
-        return (
-            task.otId.toLowerCase().includes(query) ||
-            task.userName.toLowerCase().includes(query) ||
-            task.clientName?.toLowerCase().includes(query)
-        );
-    });
+        
+        // First, filter all tasks based on the search query
+        const filteredTasks = aggregatedLiveTasks.filter(task => {
+            if (!liveSearchQuery) return true;
+            return (
+                task.otId.toLowerCase().includes(query) ||
+                task.userName.toLowerCase().includes(query) ||
+                task.clientName?.toLowerCase().includes(query)
+            );
+        });
 
-    const renderTask = (task: AggregatedTask) => {
+        const leaders = new Map<string, CollaborationGroup>();
+        const collaborators = new Set<string>();
+
+        // Identify leaders and their collaborators
+        filteredTasks.forEach(task => {
+            if (task.collaborationInfo && !task.collaborationInfo.isCollaborator) {
+                leaders.set(task.uniqueId, {
+                    isGroup: true,
+                    leader: task,
+                    collaborators: [],
+                    groupId: task.uniqueId
+                });
+            }
+        });
+
+        // Assign collaborators to their leaders
+        filteredTasks.forEach(task => {
+            const leaderId = task.collaborationInfo?.leaderTaskId;
+            if (leaderId && leaders.has(leaderId)) {
+                leaders.get(leaderId)!.collaborators.push(task);
+                collaborators.add(task.uniqueId);
+            }
+        });
+
+        // Combine groups and individual tasks
+        const displayItems: DisplayItem[] = [];
+        leaders.forEach(group => displayItems.push(group));
+        
+        filteredTasks.forEach(task => {
+            // Add task if it's not a leader and not a collaborator that's already in a group
+            if (!leaders.has(task.uniqueId) && !collaborators.has(task.uniqueId)) {
+                displayItems.push(task);
+            }
+        });
+        
+        return displayItems;
+
+    }, [aggregatedLiveTasks, liveSearchQuery]);
+
+
+    const renderDisplayItem = (item: DisplayItem) => {
+        if ('isGroup' in item) {
+            return <CollaborationCard group={item} avatars={avatars} />;
+        }
+        
+        const task = item;
         const isMecanizado = task.details.task === 'mecanizado_torneria';
 
         if (task.isVarnishSession) {
@@ -304,115 +406,30 @@ export function LiveViewPanel() {
             );
         }
         
-        switch (filter) {
-            case 'sector': {
-                const tasksBySector: Record<string, typeof filteredLiveTasks> = filteredLiveTasks.reduce((acc, task) => {
-                    (acc[task.sector] = acc[task.sector] || []).push(task);
-                    return acc;
-                }, {});
-                return (
-                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {Object.entries(tasksBySector).map(([sector, tasks]) => (
-                            <Dialog key={sector}>
-                                <DialogTrigger asChild>
-                                    <div className="cursor-pointer">
-                                        <h3 className="text-lg font-semibold mb-3 hover:text-primary">{sector}</h3>
-                                        <div className="space-y-4 pointer-events-none grid grid-cols-1">
-                                            {tasks.slice(0, 3).map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
-                                            {tasks.length > 3 && <Card className="p-4 text-center text-sm text-muted-foreground">Y {tasks.length - 3} más...</Card>}
-                                        </div>
-                                    </div>
-                                </DialogTrigger>
-                                <DialogContent>
-                                    <DialogHeader>
-                                        <DialogTitle>Tareas Activas en {sector}</DialogTitle>
-                                    </DialogHeader>
-                                    <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                                        {tasks.map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
-                                    </div>
-                                </DialogContent>
-                            </Dialog>
-                        ))}
-                    </div>
-                );
-            }
-            case 'ot': {
-                const tasksByOt: Record<string, typeof filteredLiveTasks> = filteredLiveTasks.reduce((acc, task) => {
-                    (acc[task.otId] = acc[task.otId] || []).push(task);
-                    return acc;
-                }, {});
-                return (
-                     <div className="space-y-6">
-                        {Object.entries(tasksByOt).map(([otNumber, tasks]) => {
-                            const clientName = tasks[0]?.clientName || '';
-                            return (
-                                <Dialog key={otNumber}>
-                                    <DialogTrigger asChild>
-                                        <div className="cursor-pointer">
-                                            <h3 className="text-lg font-semibold mb-3 font-mono hover:text-primary">{otNumber} <span className="text-sm font-sans font-normal text-muted-foreground">({clientName})</span></h3>
-                                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pointer-events-none">
-                                                {tasks.map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
-                                            </div>
-                                        </div>
-                                    </DialogTrigger>
-                                    <DialogContent>
-                                         <DialogHeader>
-                                            <DialogTitle>Tareas Activas en {otNumber}</DialogTitle>
-                                            <DialogDescription>{clientName}</DialogDescription>
-                                        </DialogHeader>
-                                        <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                                            {tasks.map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
-                                        </div>
-                                    </DialogContent>
-                                </Dialog>
-                            )
-                        })}
-                    </div>
-                );
-            }
-            case 'usuario': {
-                 const tasksByUser: Record<string, typeof filteredLiveTasks> = filteredLiveTasks.reduce((acc, task) => {
-                    (acc[task.userName] = acc[task.userName] || []).push(task);
-                    return acc;
-                }, {});
-                 return (
-                     <div className="space-y-6">
-                        {Object.entries(tasksByUser).map(([userName, tasks]) => (
-                            <div key={userName}>
-                                <h3 className="text-lg font-semibold mb-3">{userName}</h3>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                                    {tasks.map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                );
-            }
-            case 'general':
-            default:
-                if (filteredLiveTasks.length === 0 && liveSearchQuery === '') {
-                    return (
-                        <div className="text-center text-muted-foreground py-10">
-                            <p>No hay tareas activas o en pausa.</p>
-                        </div>
-                    );
-                }
-                 if (filteredLiveTasks.length === 0 && liveSearchQuery !== '') {
-                    return (
-                        <div className="text-center text-muted-foreground py-10">
-                            <p>No se encontraron tareas con el criterio de búsqueda.</p>
-                        </div>
-                    );
-                }
-                
-                return (
-                    <div className="space-y-6">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                            {filteredLiveTasks.map(task => <div key={task.uniqueId}>{renderTask(task)}</div>)}
-                        </div>
-                    </div>
-                );
+        // This is a simplified view for filters other than general for now
+        if (filter !== 'general') {
+            return (
+                <div className="text-center text-muted-foreground py-10">
+                    <p>Las vistas agrupadas estarán disponibles en futuras actualizaciones.</p>
+                </div>
+            );
         }
+        
+        if (groupedAndFilteredTasks.length === 0) {
+            return (
+                <div className="text-center text-muted-foreground py-10">
+                    <p>{liveSearchQuery ? 'No se encontraron tareas con el criterio de búsqueda.' : 'No hay tareas activas o en pausa.'}</p>
+                </div>
+            );
+        }
+        
+        return (
+            <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {groupedAndFilteredTasks.map(item => <div key={'groupId' in item ? item.groupId : item.uniqueId}>{renderDisplayItem(item)}</div>)}
+                </div>
+            </div>
+        );
     };
 
     return (
@@ -440,9 +457,9 @@ export function LiveViewPanel() {
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="general"><Building className="inline h-4 w-4 mr-2"/>Vista General</SelectItem>
-                                <SelectItem value="sector"><Briefcase className="inline h-4 w-4 mr-2"/>Por Sector</SelectItem>
-                                <SelectItem value="ot"><Briefcase className="inline h-4 w-4 mr-2"/>Por OT</SelectItem>
-                                <SelectItem value="usuario"><User className="inline h-4 w-4 mr-2"/>Por Usuario</SelectItem>
+                                <SelectItem value="sector" disabled><Briefcase className="inline h-4 w-4 mr-2"/>Por Sector</SelectItem>
+                                <SelectItem value="ot" disabled><Briefcase className="inline h-4 w-4 mr-2"/>Por OT</SelectItem>
+                                <SelectItem value="usuario" disabled><User className="inline h-4 w-4 mr-2"/>Por Usuario</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
