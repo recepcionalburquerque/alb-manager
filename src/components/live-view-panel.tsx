@@ -23,7 +23,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { FuelCanIcon } from './icons/fuel-can-icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Separator } from './ui/separator';
+import { Separator } from '@/components/ui/separator';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -115,10 +115,10 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                 <div className="flex flex-col h-full">
                     <CollapsibleTrigger asChild>
                         <div className="cursor-pointer flex flex-col flex-grow">
-                            <CardHeader className="flex flex-row items-center justify-between pb-2">
+                             <CardHeader className="flex flex-row items-start justify-between pb-2">
                                 <div className="flex items-center gap-3">
                                     <div className="flex -space-x-4">
-                                        {allParticipants.map(p => (
+                                        {allParticipants.slice(0, 2).map(p => (
                                             <Avatar key={p.userId} className="h-9 w-9 border-2 border-card">
                                                 <AvatarImage src={getAvatar(p)} data-ai-hint="user avatar" />
                                                 <AvatarFallback>{p.userName.substring(0, 2)}</AvatarFallback>
@@ -130,9 +130,12 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                         <p className="text-sm text-muted-foreground">{leader.otId} - {leader.clientName}</p>
                                     </div>
                                 </div>
-                                <Users className="h-5 w-5 text-muted-foreground" />
+                                <div className="flex items-center gap-1 text-muted-foreground">
+                                    <Users className="h-5 w-5 text-blue-600" />
+                                    <ChevronsUpDown className="h-4 w-4" />
+                                </div>
                             </CardHeader>
-                            <CardContent className="space-y-2 flex flex-col flex-grow">
+                           <CardContent className="space-y-2 flex flex-col flex-grow">
                                 <div className="flex justify-between items-start pt-2 flex-grow min-h-10">
                                     <p className="font-medium flex items-center">{leader.taskName}</p>
                                     <PriorityIcon priority={leader.details.prioridad} />
@@ -140,8 +143,8 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                 <div className="flex items-center justify-between text-sm">
                                     <Badge variant="default" className={cn(getStatusColor(leader.status))}>{leader.status}</Badge>
                                     <div className="text-right">
-                                        <p className="font-mono font-semibold text-base"><LiveTaskTimer task={{ status: 'En Proceso', accumulatedTime: group.totalTime, lastStartTime: Date.now() }} /></p>
-                                        <p className="text-xs text-muted-foreground">Sugerido: {formatHoursAndMinutes(leader.suggestedTime)}</p>
+                                        <p className="font-mono text-sm"><LiveTaskTimer task={{ status: 'En Proceso', accumulatedTime: group.totalTime, lastStartTime: Date.now() }} /></p>
+                                        <p className="text-xs text-muted-foreground font-mono">Sugerido: {formatHoursAndMinutes(leader.suggestedTime)}</p>
                                     </div>
                                 </div>
                             </CardContent>
