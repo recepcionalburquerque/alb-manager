@@ -46,6 +46,8 @@ export interface CollaborationRequest {
     collaboratorUserId: string;
     otId: string;
     taskName: string;
+    cliente: string;
+    equipo: string;
     requestTime: number;
 }
 
@@ -640,6 +642,8 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         collaboratorUserId: collaboratorUserId,
         otId: leaderTask.otId,
         taskName: leaderTask.taskName,
+        cliente: leaderTask.details.cliente || 'N/A',
+        equipo: `${leaderTask.details.type} ${leaderTask.details.power} ${leaderTask.details.rpm} RPM`,
         requestTime: Date.now(),
     };
     batch.set(collaborationRef, request);
@@ -702,9 +706,9 @@ export async function rejectCollaboration(request: CollaborationRequest, coordin
     await waitForAuth();
     const batch = writeBatch(db);
 
-    // 1. Update leader's task status back to null/none
+    // 1. Update leader's task status to 'rejected' to notify them
     const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
-    batch.update(leaderTaskRef, { 'collaborationInfo.status': deleteField() });
+    batch.update(leaderTaskRef, { 'collaborationInfo.status': 'rejected' });
 
     // 2. Delete request and create history record
     const requestRef = doc(CollaborationsCollection, request.uniqueId);

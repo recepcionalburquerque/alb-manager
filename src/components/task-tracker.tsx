@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { formatHoursAndMinutes } from "@/lib/utils";
 import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
-import { logDailyActivity, requestCollaborator, getLiveTasks, endCollaboration } from "@/lib/firestore";
+import { logDailyActivity, requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { userDatabase } from "@/lib/mock-data";
 import { useToast } from "@/hooks/use-toast";
@@ -64,6 +64,19 @@ export function TaskTracker({
   const isCollaborationEnabled = taskName === 'Bobinado';
   const collaborationStatus = taskInfo.collaborationInfo?.status;
   const isCollaborator = taskInfo.collaborationInfo?.isCollaborator;
+
+  useEffect(() => {
+        if (collaborationStatus === 'rejected') {
+            toast({
+                title: "Solicitud Rechazada",
+                description: "El coordinador ha rechazado la solicitud de colaboración.",
+                variant: "destructive"
+            });
+            // Clean up the status in Firestore
+            updateTask(taskInfo.uniqueId, { 'collaborationInfo.status': deleteField() });
+        }
+    }, [collaborationStatus, toast, taskInfo.uniqueId]);
+
 
   useEffect(() => {
     if (isCollabDialogOpen) {

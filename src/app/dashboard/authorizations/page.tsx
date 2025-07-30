@@ -126,7 +126,12 @@ export default function AuthorizationsPage() {
         try {
             await approveCollaboration(request, coordinator.id);
             toast({
-                title: "Colaboración Aprobada",
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Colaboración Aprobada</span>
+                    </div>
+                ),
                 description: `${getUserName(request.collaboratorUserId)} ahora puede unirse a la tarea de ${getUserName(request.leaderUserId)}.`,
             });
         } catch (error) {
@@ -181,8 +186,10 @@ export default function AuthorizationsPage() {
                                         <TableCell>{getUserName(req.leaderUserId)}</TableCell>
                                         <TableCell>{getUserName(req.collaboratorUserId)}</TableCell>
                                         <TableCell>
-                                            <div className="font-medium">{req.otId}</div>
-                                            <div className="text-sm text-muted-foreground">{req.taskName}</div>
+                                            <div className="font-medium font-mono">{req.otId}</div>
+                                            <div className="text-xs text-muted-foreground">{req.cliente}</div>
+                                            <div className="text-sm">{req.taskName}</div>
+                                            <div className="text-xs text-muted-foreground">{req.equipo}</div>
                                         </TableCell>
                                         <TableCell className="text-right space-x-2">
                                             <Button variant="outline" size="sm" onClick={() => handleRejectCollaboration(req)} className="text-red-600 border-red-600 hover:bg-red-50 hover:text-red-700">
