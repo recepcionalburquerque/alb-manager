@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -20,9 +20,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus } from '@/lib/firestore';
 import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useTabSession } from '@/hooks/use-tab-session';
+import { Textarea } from '@/components/ui/textarea';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -43,6 +45,12 @@ export interface OT {
   observaciones?: string;
   fallaAparente?: string;
   prioridad?: Priority;
+  history?: {
+    adminId: string;
+    newStatus: string;
+    justification: string;
+    timestamp: number;
+  }[];
 }
 
 const OTS_PER_PAGE = 10;
@@ -64,9 +72,13 @@ export default function OTsPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [forceStatusDialogOpen, setForceStatusDialogOpen] = useState(false);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
+  const [forceStatusData, setForceStatusData] = useState<{ newStatus: OT['status']; justification: string }>({ newStatus: 'Ingresado', justification: '' });
+
   const { toast } = useToast();
+  const { user } = useTabSession();
 
   useEffect(() => {
     setIsLoading(true);
@@ -216,6 +228,39 @@ export default function OTsPage() {
         toast({
           title: "Error al Eliminar",
           description: "No se pudo eliminar la OT y sus tareas. Por favor, intente de nuevo.",
+          variant: "destructive",
+        });
+      }
+    });
+  };
+
+  const handleForceStatusClick = (ot: OT) => {
+    setSelectedOt(ot);
+    setForceStatusData({ newStatus: ot.status, justification: '' });
+    setForceStatusDialogOpen(true);
+  };
+  
+  const handleConfirmForceStatus = () => {
+    if (!selectedOt || !forceStatusData.justification.trim() || !user) return;
+    startTransition(async () => {
+      try {
+        await forceOtStatus(selectedOt.id, forceStatusData.newStatus, forceStatusData.justification, user.id);
+        setForceStatusDialogOpen(false);
+        setSelectedOt(null);
+        toast({
+          title: (
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <span className="font-semibold">Estado Forzado</span>
+                </div>
+            ),
+          description: `El estado de la OT ${selectedOt.id} ha sido cambiado a ${forceStatusData.newStatus}.`,
+        });
+      } catch (error) {
+        console.error("Error forcing OT status:", error);
+        toast({
+          title: "Error al Forzar Estado",
+          description: "No se pudo completar la operación.",
           variant: "destructive",
         });
       }
@@ -457,6 +502,12 @@ export default function OTsPage() {
                                 <FileEdit className="mr-2 h-4 w-4" />
                                 Editar
                               </DropdownMenuItem>
+                              {user?.role === 'Administrador' && (
+                                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
+                                    <History className="mr-2 h-4 w-4" />
+                                    Forzar Estado
+                                </DropdownMenuItem>
+                              )}
                                <AlertDialogTrigger asChild>
                                   <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={(e) => e.preventDefault()}>
                                     <Trash2 className="mr-2 h-4 w-4" />
@@ -539,6 +590,57 @@ export default function OTsPage() {
           <OtForm onSubmit={handleUpdateOt} initialData={editingOt}/>
         </DialogContent>
       </Dialog>
+
+       <AlertDialog open={forceStatusDialogOpen} onOpenChange={setForceStatusDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Forzar Estado de la OT: {selectedOt?.id}</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-bold text-destructive">Advertencia:</span> Esta es una herramienta administrativa para casos excepcionales.
+              {forceStatusData.newStatus === 'Ingresado' && " Revertir a 'Ingresado' eliminará permanentemente todas las tareas y tiempos registrados para esta OT."}
+              {forceStatusData.newStatus === 'Finalizado' && " Forzar a 'Finalizado' cancelará todas las tareas pendientes o en curso."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-status">Nuevo Estado</Label>
+              <Select 
+                value={forceStatusData.newStatus}
+                onValueChange={(value: OT['status']) => setForceStatusData(prev => ({ ...prev, newStatus: value }))}
+              >
+                <SelectTrigger id="new-status">
+                  <SelectValue placeholder="Seleccione un estado" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Ingresado">Ingresado</SelectItem>
+                  <SelectItem value="En Proceso">En Proceso</SelectItem>
+                  <SelectItem value="Finalizado">Finalizado</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="justification">Justificación (Obligatorio)</Label>
+              <Textarea 
+                id="justification"
+                value={forceStatusData.justification}
+                onChange={(e) => setForceStatusData(prev => ({ ...prev, justification: e.target.value }))}
+                placeholder="Ej: Cancelado por el cliente."
+              />
+            </div>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction 
+                onClick={handleConfirmForceStatus}
+                disabled={!forceStatusData.justification.trim() || isProcessing}
+            >
+              {isProcessing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Confirmar y Forzar Estado
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {(isProcessing) && (
         <div className="fixed inset-0 bg-black/20 z-50 flex items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-white" />

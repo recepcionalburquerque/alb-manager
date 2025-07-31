@@ -15,6 +15,7 @@ import {
   addDoc,
   deleteField,
   or,
+  arrayUnion,
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
@@ -340,6 +341,52 @@ export async function deleteOtWithTasks(otId: string): Promise<void> {
     throw new Error('Failed to delete OT and associated tasks.');
   }
 }
+
+export async function forceOtStatus(
+  otId: string,
+  newStatus: OT['status'],
+  justification: string,
+  adminId: string
+): Promise<void> {
+  await waitForAuth();
+  const batch = writeBatch(db);
+  const otRef = doc(OTsCollection, otId);
+
+  const auditLog = {
+    adminId,
+    newStatus,
+    justification,
+    timestamp: Date.now(),
+  };
+
+  // Handle tasks based on the new status
+  const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+  const tasksSnapshot = await getDocs(tasksQuery);
+
+  if (newStatus === 'Ingresado') {
+    // Drastic action: delete all associated tasks
+    tasksSnapshot.forEach(doc => {
+      batch.delete(doc.ref);
+    });
+  } else if (newStatus === 'Finalizado') {
+    // Cancel any pending or in-progress tasks
+    tasksSnapshot.forEach(doc => {
+      const task = doc.data();
+      if (task.status === 'Pendiente' || task.status === 'En Proceso') {
+        batch.update(doc.ref, { status: 'Cancelada' });
+      }
+    });
+  }
+
+  // Update the OT status and add the audit log
+  batch.update(otRef, { 
+    status: newStatus,
+    history: arrayUnion(auditLog) 
+  });
+
+  await batch.commit();
+}
+
 
 
 // --- Task Management ---
