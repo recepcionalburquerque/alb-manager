@@ -6,7 +6,29 @@ import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
   title: 'ALB Manager',
-  description: 'Gestión de Órdenes de Trabajo para Taller Electromecánico',
+  description: 'Gestión de Órdenes de Trabajo para Taller Electromecánico.',
+  openGraph: {
+    title: 'ALB Manager',
+    description: 'Sistema de Gestión de Órdenes de Trabajo para Taller Electromecánico.',
+    url: 'https://alb-manager.web.app', // Reemplazar con la URL real de producción si es diferente
+    siteName: 'ALB Manager',
+    images: [
+      {
+        url: 'https://alb-manager.web.app/og-image.png', // URL de una imagen representativa
+        width: 1200,
+        height: 630,
+        alt: 'Logo de ALB Manager',
+      },
+    ],
+    locale: 'es_AR',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'ALB Manager',
+    description: 'Sistema de Gestión de Órdenes de Trabajo para Taller Electromecánico.',
+    images: ['https://alb-manager.web.app/og-image.png'],
+  },
 };
 
 const fontBody = Inter({ 
