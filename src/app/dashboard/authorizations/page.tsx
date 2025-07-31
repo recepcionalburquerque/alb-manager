@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Check, X, History, User, CheckCircle, Users } from 'lucide-react';
@@ -19,6 +19,7 @@ import {
 import { onSnapshot, collection, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../tasks/current/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export interface AuthorizationRequest extends CurrentTaskInfo {
     taskName: string;
@@ -36,7 +37,7 @@ export interface AuthorizationRecord extends AuthorizationRequest {
 }
 
 type UnifiedHistoryRecord = (AuthorizationRecord & { type: 'suspension' }) | (CollaborationRecord & { type: 'collaboration' });
-
+const RECORDS_PER_PAGE = 10;
 
 export default function AuthorizationsPage() {
     const [suspensionRequests, setSuspensionRequests] = useState<AuthorizationRequest[]>([]);
@@ -45,6 +46,11 @@ export default function AuthorizationsPage() {
     const [collabHistory, setCollabHistory] = useState<CollaborationRecord[]>([]);
     const { user: coordinator } = useTabSession();
     const { toast } = useToast();
+
+    // State for filtering and pagination
+    const [filterType, setFilterType] = useState<'all' | 'suspension' | 'collaboration'>('all');
+    const [filterStatus, setFilterStatus] = useState<'all' | 'Aprobada' | 'Rechazada'>('all');
+    const [currentPage, setCurrentPage] = useState(1);
     
     useEffect(() => {
         // Listener for pending suspension authorizations
@@ -79,13 +85,28 @@ export default function AuthorizationsPage() {
         };
     }, []);
 
-    const unifiedHistory = useMemo(() => {
+    const filteredHistory = useMemo(() => {
         const combined: UnifiedHistoryRecord[] = [
             ...authHistory.map(h => ({ ...h, type: 'suspension' as const })),
             ...collabHistory.map(h => ({ ...h, type: 'collaboration' as const })),
         ];
-        return combined.sort((a, b) => b.processedAt - a.processedAt);
-    }, [authHistory, collabHistory]);
+        
+        const sorted = combined.sort((a, b) => b.processedAt - a.processedAt);
+
+        return sorted.filter(rec => {
+            const typeMatch = filterType === 'all' || rec.type === filterType;
+            const statusMatch = filterStatus === 'all' || rec.status === filterStatus;
+            return typeMatch && statusMatch;
+        });
+
+    }, [authHistory, collabHistory, filterType, filterStatus]);
+
+    const paginatedHistory = useMemo(() => {
+        const startIndex = (currentPage - 1) * RECORDS_PER_PAGE;
+        return filteredHistory.slice(startIndex, startIndex + RECORDS_PER_PAGE);
+    }, [filteredHistory, currentPage]);
+
+    const totalPages = Math.ceil(filteredHistory.length / RECORDS_PER_PAGE);
 
     const getUserName = (userId: string) => {
         return userDatabase.users.find(u => u.id === userId)?.name || 'Desconocido';
@@ -272,10 +293,36 @@ export default function AuthorizationsPage() {
             
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><History /> Historial de Autorizaciones</CardTitle>
-                    <CardDescription>
-                        Registro de todas las solicitudes procesadas, ordenado por fecha.
-                    </CardDescription>
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                        <div>
+                            <CardTitle className="flex items-center gap-2"><History /> Historial de Autorizaciones</CardTitle>
+                            <CardDescription>
+                                Registro de todas las solicitudes procesadas.
+                            </CardDescription>
+                        </div>
+                         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                            <Select value={filterType} onValueChange={(v) => { setFilterType(v as any); setCurrentPage(1); }}>
+                                <SelectTrigger className="w-full sm:w-[180px]">
+                                    <SelectValue placeholder="Filtrar por tipo" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todos los Tipos</SelectItem>
+                                    <SelectItem value="suspension">Suspensión</SelectItem>
+                                    <SelectItem value="collaboration">Colaboración</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <Select value={filterStatus} onValueChange={(v) => { setFilterStatus(v as any); setCurrentPage(1); }}>
+                                <SelectTrigger className="w-full sm:w-[180px]">
+                                    <SelectValue placeholder="Filtrar por estado" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todos los Estados</SelectItem>
+                                    <SelectItem value="Aprobada">Aprobada</SelectItem>
+                                    <SelectItem value="Rechazada">Rechazada</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
                 </CardHeader>
                 <CardContent>
                      <Table>
@@ -289,14 +336,14 @@ export default function AuthorizationsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {unifiedHistory.length === 0 ? (
+                            {paginatedHistory.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={5} className="h-24 text-center">
-                                        No hay registros en el historial.
+                                        No hay registros que coincidan con los filtros seleccionados.
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                unifiedHistory.map((rec) => (
+                                paginatedHistory.map((rec) => (
                                     <TableRow key={rec.id}>
                                         <TableCell>{new Date(rec.processedAt).toLocaleString('es-AR')}</TableCell>
                                         {rec.type === 'collaboration' ? (
@@ -325,6 +372,29 @@ export default function AuthorizationsPage() {
                         </TableBody>
                     </Table>
                 </CardContent>
+                {totalPages > 1 && (
+                    <CardFooter className="flex items-center justify-end space-x-2 py-4 border-t">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                            disabled={currentPage === 1}
+                        >
+                            Anterior
+                        </Button>
+                        <span className="text-sm text-muted-foreground">
+                            Página {currentPage} de {totalPages}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                            disabled={currentPage === totalPages}
+                        >
+                            Siguiente
+                        </Button>
+                    </CardFooter>
+                )}
             </Card>
         </div>
     );
