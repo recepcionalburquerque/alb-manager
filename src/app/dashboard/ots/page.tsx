@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,9 @@ import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { userDatabase } from '@/lib/mock-data';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -73,6 +76,7 @@ export default function OTsPage() {
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [forceStatusDialogOpen, setForceStatusDialogOpen] = useState(false);
+  const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
   const [forceStatusData, setForceStatusData] = useState<{ newStatus: OT['status']; justification: string }>({ newStatus: 'Ingresado', justification: '' });
@@ -272,6 +276,11 @@ export default function OTsPage() {
     setQrDialogOpen(true);
   };
   
+  const handleHistoryClick = (ot: OT) => {
+    setSelectedOt(ot);
+    setHistoryDialogOpen(true);
+  };
+
   const getDisplayRpm = (ot: OT) => {
     if (ot.rpm === 'Otras' && ot.customRpm) {
       return `${ot.customRpm} RPM`;
@@ -354,6 +363,8 @@ export default function OTsPage() {
         description: `${dataToExport.length} OTs han sido exportadas.` 
     });
   };
+
+  const getUserName = (userId: string) => userDatabase.users.find(u => u.id === userId)?.name || 'Desconocido';
 
 
   return (
@@ -503,10 +514,18 @@ export default function OTsPage() {
                                 Editar
                               </DropdownMenuItem>
                               {user?.role === 'Administrador' && (
-                                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
-                                    <History className="mr-2 h-4 w-4" />
-                                    Forzar Estado
-                                </DropdownMenuItem>
+                                <>
+                                  <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
+                                      <History className="mr-2 h-4 w-4" />
+                                      Forzar Estado
+                                  </DropdownMenuItem>
+                                  {ot.history && ot.history.length > 0 && (
+                                     <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleHistoryClick(ot); }}>
+                                        <History className="mr-2 h-4 w-4 text-blue-500" />
+                                        Ver Historial
+                                    </DropdownMenuItem>
+                                  )}
+                                </>
                               )}
                                <AlertDialogTrigger asChild>
                                   <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={(e) => e.preventDefault()}>
@@ -591,7 +610,7 @@ export default function OTsPage() {
         </DialogContent>
       </Dialog>
 
-       <AlertDialog open={forceStatusDialogOpen} onOpenChange={setForceStatusDialogOpen}>
+      <AlertDialog open={forceStatusDialogOpen} onOpenChange={setForceStatusDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Forzar Estado de la OT: {selectedOt?.id}</AlertDialogTitle>
@@ -640,6 +659,38 @@ export default function OTsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+       <Dialog open={historyDialogOpen} onOpenChange={setHistoryDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Historial de Cambios: {selectedOt?.id}</DialogTitle>
+            <DialogDescription>
+              Registro de todos los cambios de estado forzados por administradores.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto">
+            {selectedOt?.history && selectedOt.history.length > 0 ? (
+                <div className="space-y-4 p-2">
+                {[...selectedOt.history].reverse().map((entry, index) => (
+                    <div key={index} className="flex gap-4">
+                    <div className="flex flex-col items-center">
+                        <User className="h-5 w-5 text-primary" />
+                        <div className="w-px flex-grow bg-border my-1"></div>
+                    </div>
+                    <div className="flex-1 pb-4">
+                        <p className="font-semibold">{getUserName(entry.adminId)} cambió el estado a <Badge>{entry.newStatus}</Badge></p>
+                        <p className="text-sm text-muted-foreground">{format(new Date(entry.timestamp), "dd 'de' LLLL 'de' yyyy 'a las' HH:mm 'hs.'", { locale: es })}</p>
+                        <p className="mt-2 p-2 bg-muted/50 rounded-md text-sm">"{entry.justification}"</p>
+                    </div>
+                    </div>
+                ))}
+                </div>
+            ) : (
+                <p className="text-center text-muted-foreground py-8">No hay historial de cambios para esta OT.</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {(isProcessing) && (
         <div className="fixed inset-0 bg-black/20 z-50 flex items-center justify-center">
