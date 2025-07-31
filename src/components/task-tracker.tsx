@@ -51,6 +51,7 @@ export function TaskTracker({
     currentTime,
 }: TaskTrackerProps) {
   const [suspensionReason, setSuspensionReason] = useState('');
+  const [pauseReason, setPauseReason] = useState('');
   const [notes, setNotes] = useState(taskInfo.notes || '');
   const { user, tabId } = useTabSession();
   const [isSyncPaused, setIsSyncPaused] = useState(false);
@@ -154,7 +155,8 @@ export function TaskTracker({
 
 
   const handlePause = () => {
-      onAction('pause');
+      onAction('pause', { reason: pauseReason });
+      setPauseReason(''); // Reset reason after pausing
   };
   
   const handleStartLunch = () => {
@@ -352,7 +354,27 @@ export function TaskTracker({
                 )}
                 {taskInfo.status === 'En Proceso' && (
                   <>
-                     <Button onClick={handlePause} variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
+                    <AlertDialog onOpenChange={(open) => !open && setPauseReason('')}>
+                        <AlertDialogTrigger asChild>
+                           <Button variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Motivo de la Pausa (Opcional)</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Si lo desea, puede indicar brevemente por qué está pausando la tarea.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <div className="py-2">
+                                <Label htmlFor="pause-reason">Motivo</Label>
+                                <Textarea id="pause-reason" value={pauseReason} onChange={(e) => setPauseReason(e.target.value)} placeholder="Ej: Buscando herramienta, ayuda a compañero, etc." className="mt-2" />
+                            </div>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction onClick={handlePause}>Confirmar Pausa</AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
                      <Button onClick={handleStartLunch} variant="secondary" disabled={hasTakenLunch}><Utensils className="mr-2"/>Almuerzo</Button>
                   </>
                 )}

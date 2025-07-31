@@ -69,8 +69,9 @@ export function UserMenu() {
 
     }, [user]);
     
-    const handleLogoutClick = () => {
-        if (checkForActiveTask()) {
+    const handleLogoutClick = async () => {
+        const hasActiveTask = await checkForActiveTask();
+        if (hasActiveTask) {
             setIsLogoutAlertOpen(true);
         } else {
             logout();

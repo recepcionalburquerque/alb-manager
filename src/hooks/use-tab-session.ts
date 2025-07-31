@@ -13,10 +13,10 @@ import {
   browserSessionPersistence 
 } from 'firebase/auth';
 import { app } from '@/lib/firebase';
+import { getCurrentTaskForUser } from '@/lib/firestore';
 
 export const SESSIONS_KEY = 'ot_manager_sessions';
 const TAB_ID_KEY = 'ot_manager_tab_id';
-const CURRENT_TASKS_KEY = 'current_tasks_map';
 
 interface User {
   id: string;
@@ -121,13 +121,11 @@ export function useTabSession() {
     return null;
   };
 
-  const checkForActiveTask = useCallback((): boolean => {
+  const checkForActiveTask = useCallback(async (): Promise<boolean> => {
     if (!user) return false;
     try {
-        const allTasksStr = localStorage.getItem(CURRENT_TASKS_KEY);
-        if (!allTasksStr) return false;
-        const allTasksMap = JSON.parse(allTasksStr);
-        return !!allTasksMap[user.id];
+        const activeTask = await getCurrentTaskForUser(user.id);
+        return !!activeTask;
     } catch {
         return false;
     }
