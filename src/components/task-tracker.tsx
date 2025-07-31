@@ -20,6 +20,7 @@ import { userDatabase } from "@/lib/mock-data";
 import { useToast } from "@/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ScrollArea } from "./ui/scroll-area";
+import { Input } from "./ui/input";
 
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
@@ -40,6 +41,14 @@ interface TaskTrackerProps {
 const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
+const pauseReasons = [
+    { id: 'pausa_personal', label: 'Pausa Personal (Baño, agua, etc.)' },
+    { id: 'falta_herramienta', label: 'Falta de Herramienta' },
+    { id: 'ayuda_companero', label: 'Ayuda a Compañero' },
+    { id: 'espera_coordinador', label: 'Espera de Coordinador' },
+    { id: 'otro', label: 'Otro (especificar)' },
+];
+
 export function TaskTracker({ 
     taskInfo,
     taskName, 
@@ -51,7 +60,8 @@ export function TaskTracker({
     currentTime,
 }: TaskTrackerProps) {
   const [suspensionReason, setSuspensionReason] = useState('');
-  const [pauseReason, setPauseReason] = useState('');
+  const [selectedPauseReason, setSelectedPauseReason] = useState('');
+  const [otherPauseReason, setOtherPauseReason] = useState('');
   const [notes, setNotes] = useState(taskInfo.notes || '');
   const { user, tabId } = useTabSession();
   const [isSyncPaused, setIsSyncPaused] = useState(false);
@@ -155,8 +165,10 @@ export function TaskTracker({
 
 
   const handlePause = () => {
-      onAction('pause', { reason: pauseReason });
-      setPauseReason(''); // Reset reason after pausing
+      const reason = selectedPauseReason === 'otro' ? otherPauseReason : pauseReasons.find(r => r.id === selectedPauseReason)?.label;
+      onAction('pause', { reason });
+      setSelectedPauseReason('');
+      setOtherPauseReason('');
   };
   
   const handleStartLunch = () => {
@@ -354,24 +366,40 @@ export function TaskTracker({
                 )}
                 {taskInfo.status === 'En Proceso' && (
                   <>
-                    <AlertDialog onOpenChange={(open) => !open && setPauseReason('')}>
+                    <AlertDialog onOpenChange={(open) => { if (!open) { setSelectedPauseReason(''); setOtherPauseReason(''); }}}>
                         <AlertDialogTrigger asChild>
                            <Button variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
-                                <AlertDialogTitle>Motivo de la Pausa (Opcional)</AlertDialogTitle>
+                                <AlertDialogTitle>Motivo de la Pausa</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                    Si lo desea, puede indicar brevemente por qué está pausando la tarea.
+                                    Seleccione el motivo principal por el que está pausando la tarea.
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <div className="py-2">
-                                <Label htmlFor="pause-reason">Motivo</Label>
-                                <Textarea id="pause-reason" value={pauseReason} onChange={(e) => setPauseReason(e.target.value)} placeholder="Ej: Buscando herramienta, ayuda a compañero, etc." className="mt-2" />
+                                <RadioGroup onValueChange={setSelectedPauseReason} value={selectedPauseReason} className="grid gap-2">
+                                    {pauseReasons.map(reason => (
+                                        <div key={reason.id} className="flex items-center space-x-2">
+                                            <RadioGroupItem value={reason.id} id={reason.id} />
+                                            <Label htmlFor={reason.id}>{reason.label}</Label>
+                                        </div>
+                                    ))}
+                                </RadioGroup>
+                                {selectedPauseReason === 'otro' && (
+                                    <Input 
+                                        className="mt-4" 
+                                        placeholder="Por favor, especifique el motivo..."
+                                        value={otherPauseReason}
+                                        onChange={(e) => setOtherPauseReason(e.target.value)}
+                                    />
+                                )}
                             </div>
                             <AlertDialogFooter>
                                 <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                <AlertDialogAction onClick={handlePause}>Confirmar Pausa</AlertDialogAction>
+                                <AlertDialogAction onClick={handlePause} disabled={!selectedPauseReason || (selectedPauseReason === 'otro' && !otherPauseReason.trim())}>
+                                    Confirmar Pausa
+                                </AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
