@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { 
-    approveSuspension, rejectSuspension, getAuthorizationHistory, 
+    approveSuspension, rejectSuspension,
     approveCollaboration, rejectCollaboration,
     type CollaborationRequest, type CollaborationRecord
 } from '@/lib/firestore';
@@ -34,6 +34,9 @@ export interface AuthorizationRecord extends AuthorizationRequest {
     processedBy: string; // User ID of the coordinator
     processedAt: number; // Timestamp
 }
+
+type UnifiedHistoryRecord = (AuthorizationRecord & { type: 'suspension' }) | (CollaborationRecord & { type: 'collaboration' });
+
 
 export default function AuthorizationsPage() {
     const [suspensionRequests, setSuspensionRequests] = useState<AuthorizationRequest[]>([]);
@@ -59,13 +62,13 @@ export default function AuthorizationsPage() {
         // Listener for suspension history
         const authHistoryCollection = collection(db, 'authorization_history');
         const unsubAuthHistory = onSnapshot(query(authHistoryCollection), (snapshot) => {
-             setAuthHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a,b) => b.processedAt - a.processedAt));
+             setAuthHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)));
         });
 
          // Listener for collaboration history
         const collabHistoryCollection = collection(db, 'collaboration_history');
         const unsubCollabHistory = onSnapshot(query(collabHistoryCollection), (snapshot) => {
-             setCollabHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CollaborationRecord)).sort((a,b) => b.processedAt - a.processedAt));
+             setCollabHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as CollaborationRecord)));
         });
 
         return () => {
@@ -75,6 +78,14 @@ export default function AuthorizationsPage() {
             unsubCollabHistory();
         };
     }, []);
+
+    const unifiedHistory = useMemo(() => {
+        const combined: UnifiedHistoryRecord[] = [
+            ...authHistory.map(h => ({ ...h, type: 'suspension' as const })),
+            ...collabHistory.map(h => ({ ...h, type: 'collaboration' as const })),
+        ];
+        return combined.sort((a, b) => b.processedAt - a.processedAt);
+    }, [authHistory, collabHistory]);
 
     const getUserName = (userId: string) => {
         return userDatabase.users.find(u => u.id === userId)?.name || 'Desconocido';
@@ -263,55 +274,53 @@ export default function AuthorizationsPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><History /> Historial de Autorizaciones</CardTitle>
                     <CardDescription>
-                        Registro de todas las solicitudes procesadas.
+                        Registro de todas las solicitudes procesadas, ordenado por fecha.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                      <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead>Fecha y Hora</TableHead>
                                 <TableHead>Tipo</TableHead>
                                 <TableHead>Detalle</TableHead>
                                 <TableHead>Estado</TableHead>
                                 <TableHead>Gestionado por</TableHead>
-                                <TableHead>Fecha y Hora</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {authHistory.length === 0 && collabHistory.length === 0 ? (
+                            {unifiedHistory.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={5} className="h-24 text-center">
                                         No hay registros en el historial.
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                <>
-                                {collabHistory.map((rec) => (
+                                unifiedHistory.map((rec) => (
                                     <TableRow key={rec.id}>
-                                        <TableCell><Badge variant="outline" className="border-blue-500 text-blue-600 flex items-center gap-1 w-fit"><Users className="h-3 w-3" /> Colaboración</Badge></TableCell>
-                                        <TableCell>
-                                            Líder: {getUserName(rec.leaderUserId)}<br/>
-                                            Colab: {getUserName(rec.collaboratorUserId)}<br/>
-                                            <span className="text-xs text-muted-foreground">{rec.otId} - {rec.taskName}</span>
-                                        </TableCell>
+                                        <TableCell>{new Date(rec.processedAt).toLocaleString('es-AR')}</TableCell>
+                                        {rec.type === 'collaboration' ? (
+                                            <>
+                                                <TableCell><Badge variant="outline" className="border-blue-500 text-blue-600 flex items-center gap-1 w-fit"><Users className="h-3 w-3" /> Colaboración</Badge></TableCell>
+                                                <TableCell>
+                                                    Líder: {getUserName(rec.leaderUserId)}<br/>
+                                                    Colab: {getUserName(rec.collaboratorUserId)}<br/>
+                                                    <span className="text-xs text-muted-foreground">{rec.otId} - {rec.taskName}</span>
+                                                </TableCell>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <TableCell><Badge variant="outline">Suspensión</Badge></TableCell>
+                                                <TableCell>
+                                                    Operario: {getUserName(rec.userId)}<br/>
+                                                    <span className="text-xs text-muted-foreground">{rec.otId} - {rec.taskName}</span>
+                                                </TableCell>
+                                            </>
+                                        )}
                                         <TableCell><Badge variant={rec.status === 'Aprobada' ? 'default' : 'destructive'} className={rec.status === 'Aprobada' ? 'bg-green-600 hover:bg-green-600' : ''}>{rec.status}</Badge></TableCell>
                                         <TableCell>{getUserName(rec.processedBy)}</TableCell>
-                                        <TableCell>{new Date(rec.processedAt).toLocaleString('es-AR')}</TableCell>
                                     </TableRow>
-                                ))}
-                                {authHistory.map((rec) => (
-                                    <TableRow key={rec.id}>
-                                        <TableCell><Badge variant="outline">Suspensión</Badge></TableCell>
-                                        <TableCell>
-                                            Operario: {getUserName(rec.userId)}<br/>
-                                            <span className="text-xs text-muted-foreground">{rec.otId} - {rec.taskName}</span>
-                                        </TableCell>
-                                        <TableCell><Badge variant={rec.status === 'Aprobada' ? 'default' : 'destructive'} className={rec.status === 'Aprobada' ? 'bg-green-600 hover:bg-green-600' : ''}>{rec.status}</Badge></TableCell>
-                                        <TableCell>{getUserName(rec.processedBy)}</TableCell>
-                                        <TableCell>{new Date(rec.processedAt).toLocaleString('es-AR')}</TableCell>
-                                    </TableRow>
-                                ))}
-                                </>
+                                ))
                             )}
                         </TableBody>
                     </Table>
