@@ -678,7 +678,7 @@ export default function OTsPage() {
                         <div className="w-px flex-grow bg-border my-1"></div>
                     </div>
                     <div className="flex-1 pb-4">
-                        <p className="font-semibold">{getUserName(entry.adminId)} cambió el estado a <Badge>{entry.newStatus}</Badge></p>
+                        <div className="font-semibold">{getUserName(entry.adminId)} cambió el estado a <Badge>{entry.newStatus}</Badge></div>
                         <p className="text-sm text-muted-foreground">{format(new Date(entry.timestamp), "dd 'de' LLLL 'de' yyyy 'a las' HH:mm 'hs.'", { locale: es })}</p>
                         <p className="mt-2 p-2 bg-muted/50 rounded-md text-sm">"{entry.justification}"</p>
                     </div>
