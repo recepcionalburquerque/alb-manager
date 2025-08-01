@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -27,6 +27,7 @@ const navItems = {
   comprador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
+    { href: '/dashboard/requirements-mockup', label: 'Simulación: Requerimientos', icon: PackageSearch },
   ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
@@ -38,6 +39,7 @@ const navItems = {
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
     { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
     { href: '/dashboard/admin/requirements-mockup', label: 'Simulación: Requerimientos', icon: PackageSearch },
+    { href: '/dashboard/admin/forms-mockup', label: 'Simulación: Formularios Req.', icon: PenSquare },
   ],
 };
 
