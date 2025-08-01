@@ -295,7 +295,15 @@ export default function UserProfilePage() {
 
     const performanceMetrics = useMemo(() => {
         const operativeTimeSeconds = filteredTasks.reduce((acc, task) => acc + task.actualTime, 0);
-        const pausesSeconds = filteredActivity.filter(p => p.type === 'pause').reduce((acc, p) => acc + p.duration, 0);
+        
+        const pauses = filteredActivity.filter(p => p.type === 'pause');
+        const pausesSeconds = pauses.reduce((acc, p) => acc + p.duration, 0);
+        const pausesByReason = pauses.reduce((acc, p) => {
+            const reason = p.reason || 'Otro';
+            acc[reason] = (acc[reason] || 0) + p.duration;
+            return acc;
+        }, {} as Record<string, number>);
+
         const lunchSeconds = filteredActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + p.duration, 0);
 
         const workDays = new Set(filteredTasks.map(t => new Date(t.completionTimestamp).toDateString()));
@@ -318,6 +326,7 @@ export default function UserProfilePage() {
             operativeTimeHours: normalOperativeTime / 3600,
             extraTimeHours: extraTimeSeconds / 3600,
             pausedTimeHours: pausesSeconds / 3600,
+            pausesByReason,
             lunchTimeHours: lunchSeconds / 3600,
             deadTimeHours: deadTimeSeconds / 3600,
             totalTasks: filteredTasks.length,
@@ -358,7 +367,20 @@ export default function UserProfilePage() {
               )
         }] : []),
         { icon: Utensils, label: "T. de Almuerzo", value: formatHoursAndMinutes(performanceMetrics.lunchTimeHours), iconColor: "text-orange-600" },
-        { icon: Coffee, label: "T. en Pausa", value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours), iconColor: "text-yellow-600" },
+        { icon: Coffee, label: "T. en Pausa", value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours), iconColor: "text-yellow-600",
+          popoverContent: (
+                <div>
+                  <p className="font-semibold">Desglose Tiempo en Pausa:</p>
+                  {Object.keys(performanceMetrics.pausesByReason).length > 0 ? (
+                    <ul className="list-disc list-inside text-sm mt-1">
+                        {Object.entries(performanceMetrics.pausesByReason).map(([reason, time]) => (
+                            <li key={reason}>{reason}: {formatHoursAndMinutes(time / 3600)}</li>
+                        ))}
+                    </ul>
+                  ) : <p className="text-sm text-muted-foreground mt-1">No hay pausas registradas.</p>}
+                </div>
+            )
+        },
         { icon: Skull, label: "T. Muerto", value: formatHoursAndMinutes(performanceMetrics.deadTimeHours), iconColor: "text-red-600",
             popoverContent: (
                 <div>

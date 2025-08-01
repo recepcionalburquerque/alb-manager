@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2 } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -44,6 +44,7 @@ const navItems = {
     { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
     { href: '/dashboard/requirements-mockup', label: 'Sim: Tabla Req.', icon: TestTube2 },
     { href: '/dashboard/admin/requirements-forms-mockup-2', label: 'Sim: Formularios Req. (V2)', icon: TestTube2 },
+    { href: '/dashboard/admin/calendar-mockup', label: 'Sim: Calendario de Entregas', icon: Calendar },
   ],
 };
 
