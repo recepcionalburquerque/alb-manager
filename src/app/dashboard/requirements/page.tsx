@@ -1,20 +1,46 @@
-// src/app/dashboard/admin/requirements-mockup/page.tsx
-// ESTE ARCHIVO ES UNA SIMULACIÓN VISUAL TEMPORAL Y NO ES FUNCIONAL
-
+// src/app/dashboard/requirements/page.tsx
 'use client';
 
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info } from "lucide-react";
+import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info, Loader2 } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { useTabSession } from '@/hooks/use-tab-session';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
+import type { Priority } from '../ots/page';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
-const getStatusBadge = (status: string) => {
+export interface Requirement {
+    id: string;
+    type: 'Adquisición' | 'Cotización';
+    status: 'Solicitado' | 'En Cotización' | 'Cotizado' | 'Pedido' | 'Recibido';
+    description: string;
+    requesterId: string;
+    requesterName: string;
+    createdAt: number;
+    
+    otId?: string;
+    otCliente?: string;
+    otDeliveryDate?: number;
+    priority?: Priority;
+
+    purchaseProvider?: string;
+    purchaseCost?: number;
+    purchaseNotes?: string;
+    receivedAt?: number;
+}
+
+
+const getStatusBadge = (status: Requirement['status']) => {
     switch (status) {
         case 'Solicitado': return "bg-gray-500 text-white";
         case 'En Cotización': return "bg-blue-500 text-white";
@@ -25,85 +51,53 @@ const getStatusBadge = (status: string) => {
     }
 }
 
-const mockData = [
-    {
-        priority: 'Urgente',
-        type: 'Adquisición',
-        status: 'Solicitado',
-        requirement: 'Rodamientos SKF 6203 (x4)',
-        associatedTo: { ot: 'OT-24003', client: 'Arcor' },
-        dates: { requested: '24/07/2024', otDelivery: '31/07/2024', received: null },
-        requester: 'Gabriel Miana',
-        purchaseInfo: null,
-    },
-    {
-        priority: 'Alto',
-        type: 'Adquisición',
-        status: 'En Cotización',
-        requirement: 'Bomba de aceite para reductor Siemens',
-        associatedTo: { ot: 'OT-24002', client: 'Loma Negra' },
-        dates: { requested: '23/07/2024', otDelivery: '05/08/2024', received: null },
-        requester: 'Admin Principal',
-        purchaseInfo: { provider: 'Proveedor A', cost: null, notes: 'Consultando disponibilidad...' },
-    },
-    {
-        priority: 'Normal',
-        type: 'Cotización',
-        status: 'Cotizado',
-        requirement: 'Caja de contactores 24V (x10)',
-        associatedTo: { ot: null, client: 'Taller / Stock' },
-        dates: { requested: '22/07/2024', otDelivery: null, received: null },
-        requester: 'Gabriel Miana',
-        purchaseInfo: { provider: 'Proveedor B', cost: 150000, notes: 'Precio por caja. Esperando aprobación.' },
-    },
-    {
-        priority: 'Normal',
-        type: 'Adquisición',
-        status: 'Pedido',
-        requirement: 'Barniz dieléctrico (Lata 20L)',
-        associatedTo: { ot: null, client: 'Taller / Stock' },
-        dates: { requested: '20/07/2024', otDelivery: null, received: null },
-        requester: 'Admin Principal',
-        purchaseInfo: { provider: 'Proveedor C', cost: 250000, notes: 'Llega en 3 días hábiles.' },
-    },
-     {
-        priority: 'Alto',
-        type: 'Adquisición',
-        status: 'Recibido',
-        requirement: 'Juego de sellos para bomba KSB',
-        associatedTo: { ot: 'OT-24006', client: 'YPF' },
-        dates: { requested: '15/07/2024', otDelivery: '25/07/2024', received: '22/07/2024' },
-        requester: 'Gabriel Miana',
-        purchaseInfo: { provider: 'Proveedor A', cost: 85000, notes: 'Entregado en depósito.' },
-    },
-];
 
+export default function RequirementsPage() {
+    const { user } = useTabSession();
+    const [requirements, setRequirements] = useState<Requirement[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
-export default function RequirementsMockupPage() {
+    const canCreate = user?.role === 'Administrador' || user?.role === 'Coordinador';
+    const canEdit = user?.role === 'Comprador';
+
+    useEffect(() => {
+        setIsLoading(true);
+        const q = query(collection(db, 'requirements'), orderBy('createdAt', 'desc'));
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const reqs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Requirement));
+            setRequirements(reqs);
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching requirements: ", error);
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, []);
+
   return (
     <div className="p-4 md:p-8 space-y-8">
        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h1 className="text-3xl font-headline font-bold flex items-center gap-2">
-                    <PackageSearch /> Simulación: Tabla de Requerimientos
+                    <PackageSearch /> Requerimientos de Taller
                 </h1>
                 <p className="text-muted-foreground mt-1 max-w-2xl">
-                    Esta es una simulación visual de la nueva tabla de requerimientos. Nada aquí es funcional.
-                    El objetivo es validar el diseño, el flujo de información y los controles antes de la implementación.
+                    Listado centralizado de cotizaciones y adquisiciones de materiales y servicios.
                 </p>
             </div>
+            {canCreate && (
              <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Añadir Requerimiento
             </Button>
+            )}
         </div>
       
         <Card>
             <CardHeader>
-                <CardTitle>Lista de Requerimientos de Materiales</CardTitle>
-                <CardDescription>
-                    Listado centralizado de cotizaciones y adquisiciones para el taller.
-                </CardDescription>
+                <CardTitle>Lista de Requerimientos</CardTitle>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -121,15 +115,19 @@ export default function RequirementsMockupPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {mockData.map((req, index) => (
-                            <TableRow key={index}>
-                                <TableCell><PriorityIcon priority={req.priority as any} className="mx-auto" /></TableCell>
+                         {isLoading ? (
+                            <TableRow><TableCell colSpan={9} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando requerimientos...</TableCell></TableRow>
+                        ) : requirements.length > 0 ? (
+                            requirements.map((req) => (
+                            <TableRow key={req.id}>
+                                <TableCell><PriorityIcon priority={req.priority} className="mx-auto" /></TableCell>
                                 <TableCell>
                                     <Badge variant={req.type === 'Adquisición' ? 'default' : 'secondary'}>
                                         {req.type}
                                     </Badge>
                                 </TableCell>
                                 <TableCell>
+                                    {canEdit ? (
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                              <Button variant="outline" size="sm" className="w-full justify-between">
@@ -145,26 +143,29 @@ export default function RequirementsMockupPage() {
                                             <DropdownMenuItem>Recibido</DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
+                                    ) : (
+                                         <Badge className={cn(getStatusBadge(req.status))}>{req.status}</Badge>
+                                    )}
                                 </TableCell>
-                                <TableCell className="font-medium">{req.requirement}</TableCell>
+                                <TableCell className="font-medium">{req.description}</TableCell>
                                 <TableCell>
-                                    {req.associatedTo.ot ? (
+                                    {req.otId ? (
                                         <Link href="#" className="hover:underline text-primary">
-                                            <div>{req.associatedTo.ot}</div>
-                                            <div className="text-xs text-muted-foreground">{req.associatedTo.client}</div>
+                                            <div>{req.otId}</div>
+                                            <div className="text-xs text-muted-foreground">{req.otCliente}</div>
                                         </Link>
                                     ) : (
-                                        <span className="text-muted-foreground">{req.associatedTo.client}</span>
+                                        <span className="text-muted-foreground">Taller / Stock</span>
                                     )}
                                 </TableCell>
                                 <TableCell>
-                                    <div><span className="font-semibold text-xs">Solicitado:</span> {req.dates.requested}</div>
-                                    {req.dates.otDelivery && <div><span className="font-semibold text-xs text-red-600">Entrega OT:</span> {req.dates.otDelivery}</div>}
-                                    {req.dates.received && <div><span className="font-semibold text-xs text-green-600">Recibido:</span> {req.dates.received}</div>}
+                                    <div><span className="font-semibold text-xs">Solicitado:</span> {format(new Date(req.createdAt), 'dd/MM/yyyy')}</div>
+                                    {req.otDeliveryDate && <div><span className="font-semibold text-xs text-red-600">Entrega OT:</span> {format(new Date(req.otDeliveryDate), 'dd/MM/yyyy')}</div>}
+                                    {req.receivedAt && <div><span className="font-semibold text-xs text-green-600">Recibido:</span> {format(new Date(req.receivedAt), 'dd/MM/yyyy')}</div>}
                                 </TableCell>
-                                <TableCell>{req.requester}</TableCell>
+                                <TableCell>{req.requesterName}</TableCell>
                                 <TableCell>
-                                    {req.purchaseInfo ? (
+                                    {req.purchaseProvider ? (
                                         <TooltipProvider>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
@@ -173,9 +174,9 @@ export default function RequirementsMockupPage() {
                                                     </Button>
                                                 </TooltipTrigger>
                                                 <TooltipContent className="max-w-xs">
-                                                    <p><span className="font-semibold">Proveedor:</span> {req.purchaseInfo.provider}</p>
-                                                    <p><span className="font-semibold">Costo:</span> {req.purchaseInfo.cost ? `$${req.purchaseInfo.cost.toLocaleString('es-AR')}` : 'N/A'}</p>
-                                                    <p className="mt-2"><span className="font-semibold">Notas:</span> {req.purchaseInfo.notes}</p>
+                                                    <p><span className="font-semibold">Proveedor:</span> {req.purchaseProvider}</p>
+                                                    <p><span className="font-semibold">Costo:</span> {req.purchaseCost ? `$${req.purchaseCost.toLocaleString('es-AR')}` : 'N/A'}</p>
+                                                    <p className="mt-2"><span className="font-semibold">Notas:</span> {req.purchaseNotes}</p>
                                                 </TooltipContent>
                                             </Tooltip>
                                         </TooltipProvider>
@@ -186,16 +187,23 @@ export default function RequirementsMockupPage() {
                                 <TableCell className="text-right">
                                      <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon"><MoreHorizontal /></Button>
+                                            <Button variant="ghost" size="icon" disabled={!canEdit && !canCreate}><MoreHorizontal /></Button>
                                         </DropdownMenuTrigger>
                                          <DropdownMenuContent>
-                                            <DropdownMenuItem>Editar</DropdownMenuItem>
-                                            <DropdownMenuItem className="text-red-500">Eliminar</DropdownMenuItem>
+                                            <DropdownMenuItem disabled={!canEdit}>Editar</DropdownMenuItem>
+                                            <DropdownMenuItem className="text-red-500" disabled={!canCreate}>Eliminar</DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </TableCell>
                             </TableRow>
-                        ))}
+                        ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={9} className="h-24 text-center">
+                                    No hay requerimientos cargados. ¡Añada el primero para comenzar!
+                                </TableCell>
+                            </TableRow>
+                        )}
                     </TableBody>
                 </Table>
             </CardContent>

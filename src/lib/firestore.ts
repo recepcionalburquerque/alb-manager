@@ -24,6 +24,8 @@ import type { CurrentTaskInfo, CompletedTask, OTDetails } from '@/app/dashboard/
 import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
 import type { Client, ClientWithId, Specification } from '@/components/client-form';
 import { availableTasks } from './constants';
+import type { Requirement } from '@/app/dashboard/requirements/page';
+
 
 export interface IdealTime {
     id: string; // Composite key: e.g., "10 HP-bobinado"
@@ -95,6 +97,7 @@ const ClientsCollection = collection(db, 'clients');
 const IdealTimesCollection = collection(db, 'idealTimes');
 const CollaborationsCollection = collection(db, 'collaborations'); // New
 const CollaborationHistoryCollection = collection(db, 'collaboration_history'); // New
+const RequirementsCollection = collection(db, 'requirements');
 
 
 // --- Ideal Times Management ---
