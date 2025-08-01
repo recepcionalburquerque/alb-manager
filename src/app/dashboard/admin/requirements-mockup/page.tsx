@@ -85,7 +85,7 @@ export default function RequirementsMockupPage() {
        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <h1 className="text-3xl font-headline font-bold flex items-center gap-2">
-                    <PackageSearch /> Simulación: Requerimientos
+                    <PackageSearch /> Simulación: Tabla de Requerimientos
                 </h1>
                 <p className="text-muted-foreground mt-1 max-w-2xl">
                     Esta es una simulación visual de la nueva tabla de requerimientos. Nada aquí es funcional.
