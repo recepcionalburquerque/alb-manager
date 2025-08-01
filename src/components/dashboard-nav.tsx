@@ -37,6 +37,7 @@ const navItems = {
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
     { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
+    { href: '/dashboard/admin/requirements-mockup', label: 'Simulación: Requerimientos', icon: PackageSearch },
   ],
 };
 
