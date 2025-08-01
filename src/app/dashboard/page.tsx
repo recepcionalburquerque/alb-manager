@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect } from 'react';
@@ -22,6 +21,9 @@ export default function DashboardRedirect() {
                 break;
             case 'Coordinador':
                 router.replace('/dashboard/overview');
+                break;
+            case 'Comprador':
+                router.replace('/dashboard/ots');
                 break;
             case 'Operario':
                 router.replace('/dashboard/tasks');

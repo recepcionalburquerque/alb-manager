@@ -34,6 +34,9 @@ export default function LoginPage() {
         case 'Coordinador':
           router.push('/dashboard/ots');
           break;
+        case 'Comprador':
+          router.push('/dashboard/ots');
+          break;
         case 'Operario':
           router.push('/dashboard/tasks');
           break;

@@ -1,10 +1,9 @@
-
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -25,6 +24,10 @@ const navItems = {
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
   ],
+  comprador: [
+    { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
+    { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
+  ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
     { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
@@ -38,7 +41,7 @@ const navItems = {
 };
 
 
-type UserRole = 'Administrador' | 'Operario' | 'Coordinador';
+type UserRole = 'Administrador' | 'Operario' | 'Coordinador' | 'Comprador';
 type NavRole = keyof typeof navItems;
 
 
@@ -46,6 +49,7 @@ const mapUserRoleToNavRole = (userRole: UserRole): NavRole => {
     switch(userRole) {
         case 'Administrador': return 'admin';
         case 'Coordinador': return 'coordinador';
+        case 'Comprador': return 'comprador';
         case 'Operario': return 'operario';
         default: return 'operario';
     }

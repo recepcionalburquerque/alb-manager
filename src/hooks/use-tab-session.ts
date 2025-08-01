@@ -22,7 +22,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: 'Administrador' | 'Operario' | 'Coordinador';
+  role: 'Administrador' | 'Operario' | 'Coordinador' | 'Comprador';
   password?: string;
 }
 

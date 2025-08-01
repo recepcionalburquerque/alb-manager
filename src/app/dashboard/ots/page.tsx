@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
@@ -366,6 +365,8 @@ export default function OTsPage() {
 
   const getUserName = (userId: string) => userDatabase.users.find(u => u.id === userId)?.name || 'Desconocido';
 
+  const canShowActions = user?.role === 'Administrador' || user?.role === 'Coordinador';
+
 
   return (
     <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -494,60 +495,62 @@ export default function OTsPage() {
                     <TableCell><Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge></TableCell>
                     <TableCell><Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge></TableCell>
                     <TableCell className="text-right">
-                      <AlertDialog>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isProcessing}>
-                                <MoreHorizontal className="h-4 w-4" />
-                                <span className="sr-only">Toggle menu</span>
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                               <DropdownMenuSeparator />
-                              <DropdownMenuItem onClick={() => handleGenerateQr(ot)}>
-                                <QrCode className="mr-2 h-4 w-4" />
-                                Generar QR
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleEditClick(ot)}>
-                                <FileEdit className="mr-2 h-4 w-4" />
-                                Editar
-                              </DropdownMenuItem>
-                              {user?.role === 'Administrador' && (
-                                <>
-                                  <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
-                                      <History className="mr-2 h-4 w-4" />
-                                      Forzar Estado
-                                  </DropdownMenuItem>
-                                  {ot.history && ot.history.length > 0 && (
-                                     <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleHistoryClick(ot); }}>
-                                        <History className="mr-2 h-4 w-4 text-blue-500" />
-                                        Ver Historial
+                      {canShowActions && (
+                        <AlertDialog>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isProcessing}>
+                                  <MoreHorizontal className="h-4 w-4" />
+                                  <span className="sr-only">Toggle menu</span>
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+                                 <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => handleGenerateQr(ot)}>
+                                  <QrCode className="mr-2 h-4 w-4" />
+                                  Generar QR
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleEditClick(ot)}>
+                                  <FileEdit className="mr-2 h-4 w-4" />
+                                  Editar
+                                </DropdownMenuItem>
+                                {user?.role === 'Administrador' && (
+                                  <>
+                                    <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
+                                        <History className="mr-2 h-4 w-4" />
+                                        Forzar Estado
                                     </DropdownMenuItem>
-                                  )}
-                                </>
-                              )}
-                               <AlertDialogTrigger asChild>
-                                  <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={(e) => e.preventDefault()}>
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    Eliminar
-                                  </DropdownMenuItem>
-                               </AlertDialogTrigger>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                          <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>¿Está seguro de eliminar la OT {ot.id}?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        Esta acción no se puede deshacer. Se eliminará permanentemente la orden de trabajo y todas sus tareas asociadas.
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDeleteOt(ot.id)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
-                                </AlertDialogFooter>
-                          </AlertDialogContent>
-                      </AlertDialog>
+                                    {ot.history && ot.history.length > 0 && (
+                                       <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleHistoryClick(ot); }}>
+                                          <History className="mr-2 h-4 w-4 text-blue-500" />
+                                          Ver Historial
+                                      </DropdownMenuItem>
+                                    )}
+                                  </>
+                                )}
+                                 <AlertDialogTrigger asChild>
+                                    <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={(e) => e.preventDefault()}>
+                                      <Trash2 className="mr-2 h-4 w-4" />
+                                      Eliminar
+                                    </DropdownMenuItem>
+                                 </AlertDialogTrigger>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                            <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                      <AlertDialogTitle>¿Está seguro de eliminar la OT {ot.id}?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                          Esta acción no se puede deshacer. Se eliminará permanentemente la orden de trabajo y todas sus tareas asociadas.
+                                      </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                      <AlertDialogAction onClick={() => handleDeleteOt(ot.id)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                                  </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))

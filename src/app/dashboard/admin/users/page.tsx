@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -24,7 +23,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: 'Administrador' | 'Coordinador' | 'Operario';
+  role: 'Administrador' | 'Coordinador' | 'Operario' | 'Comprador';
   ratePerHour?: number;
   avatarUrl?: string;
 }
@@ -160,6 +159,7 @@ export default function UsersPage() {
         switch (role) {
             case 'Administrador': return 'default';
             case 'Coordinador': return 'secondary';
+            case 'Comprador': return 'secondary';
             case 'Operario': return 'outline';
             default: return 'outline';
         }
@@ -169,7 +169,8 @@ export default function UsersPage() {
         const roleOrder = {
             'Administrador': 1,
             'Coordinador': 2,
-            'Operario': 3
+            'Comprador': 3,
+            'Operario': 4
         };
 
         return users
@@ -224,6 +225,7 @@ export default function UsersPage() {
                                     <SelectContent>
                                         <SelectItem value="Operario">Operario</SelectItem>
                                         <SelectItem value="Coordinador">Coordinador</SelectItem>
+                                        <SelectItem value="Comprador">Comprador</SelectItem>
                                         <SelectItem value="Administrador">Administrador</SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -374,6 +376,7 @@ export default function UsersPage() {
                                 <SelectContent>
                                     <SelectItem value="Operario">Operario</SelectItem>
                                     <SelectItem value="Coordinador">Coordinador</SelectItem>
+                                    <SelectItem value="Comprador">Comprador</SelectItem>
                                     <SelectItem value="Administrador">Administrador</SelectItem>
                                 </SelectContent>
                             </Select>
