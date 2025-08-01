@@ -843,22 +843,25 @@ export async function addRequirement(data: Omit<Requirement, 'id' | 'status' | '
     
     const newReqRef = doc(collection(db, 'requirements'));
 
-    const newRequirement: Requirement = {
-        id: newReqRef.id,
-        ...data,
+    const newRequirement: Omit<Requirement, 'id'> = {
+        type: data.type,
+        description: data.description,
         status: 'Solicitado',
         requesterId: user.id,
         requesterName: user.name,
         createdAt: Date.now(),
-        otId: ot?.id,
-        otCliente: ot?.cliente,
-        otDeliveryDate: ot?.deliveryDate,
+        otId: ot?.id || null,
+        otCliente: ot?.cliente || null,
+        otDeliveryDate: ot?.deliveryDate || null,
         priority: ot?.prioridad || data.priority,
     };
 
-    await setDoc(newReqRef, newRequirement);
+    await setDoc(newReqRef, { ...newRequirement, id: newReqRef.id });
 }
 
 
 
 export { deleteField, collection, addDoc, doc, setDoc };
+
+
+    
