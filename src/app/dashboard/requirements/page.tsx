@@ -1,13 +1,13 @@
 // src/app/dashboard/requirements/page.tsx
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect, useMemo } from 'react';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info, Loader2, CheckCircle } from "lucide-react";
+import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info, Loader2, CheckCircle, Search, Trash2, Edit } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
@@ -15,12 +15,16 @@ import { cn } from "@/lib/utils";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, setDoc } from 'firebase/firestore';
-import type { Priority } from '../ots/page';
+import type { Priority, OT } from '../ots/page';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RequirementForm } from '@/components/requirement-form';
 import { useToast } from '@/hooks/use-toast';
+import { deleteRequirement } from '@/lib/firestore';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export interface Requirement {
     id: string;
@@ -31,9 +35,9 @@ export interface Requirement {
     requesterName: string;
     createdAt: number;
     
-    otId?: string;
-    otCliente?: string;
-    otDeliveryDate?: number;
+    otId?: string | null;
+    otCliente?: string | null;
+    otDeliveryDate?: number | null;
     priority: Priority;
 
     purchaseProvider?: string;
@@ -42,6 +46,7 @@ export interface Requirement {
     receivedAt?: number;
 }
 
+const REQUIREMENTS_PER_PAGE = 10;
 
 const getStatusBadge = (status: Requirement['status']) => {
     switch (status) {
@@ -59,33 +64,102 @@ export default function RequirementsPage() {
     const { user } = useTabSession();
     const { toast } = useToast();
     const [requirements, setRequirements] = useState<Requirement[]>([]);
+    const [allOts, setAllOts] = useState<OT[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingRequirement, setEditingRequirement] = useState<Requirement | null>(null);
 
+    // Filters and Pagination
+    const [searchQuery, setSearchQuery] = useState('');
+    const [filterType, setFilterType] = useState<'all' | Requirement['type']>('all');
+    const [filterStatus, setFilterStatus] = useState<'all' | Requirement['status']>('all');
+    const [filterPriority, setFilterPriority] = useState<'all' | Priority>('all');
+    const [currentPage, setCurrentPage] = useState(1);
+
     const canCreate = user?.role === 'Administrador' || user?.role === 'Coordinador';
-    const canEdit = user?.role === 'Comprador';
+    const canEdit = user?.role === 'Comprador' || user?.role === 'Administrador';
+    const canDelete = user?.role === 'Administrador' || user?.role === 'Coordinador';
 
     useEffect(() => {
         setIsLoading(true);
-        const q = query(collection(db, 'requirements'), orderBy('createdAt', 'desc'));
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const reqs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Requirement));
-            setRequirements(reqs);
-            setIsLoading(false);
-        }, (error) => {
-            console.error("Error fetching requirements: ", error);
-            setIsLoading(false);
+        const reqQuery = query(collection(db, 'requirements'), orderBy('createdAt', 'desc'));
+        const reqUnsubscribe = onSnapshot(reqQuery, (snapshot) => {
+            setRequirements(snapshot.docs.map(doc => doc.data() as Requirement));
+            if(isLoading) setIsLoading(false);
         });
 
-        return () => unsubscribe();
+        const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
+            setAllOts(snapshot.docs.map(doc => doc.data() as OT));
+        });
+
+        return () => {
+            reqUnsubscribe();
+            otsUnsubscribe();
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const handleDelete = async (reqId: string, reqDesc: string) => {
+        try {
+            await deleteRequirement(reqId);
+            toast({
+                 title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Requerimiento Eliminado</span>
+                    </div>
+                ),
+                description: `El requerimiento "${reqDesc}" ha sido eliminado.`,
+            });
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo eliminar el requerimiento.", variant: "destructive" });
+        }
+    };
+    
+    const filteredRequirements = useMemo(() => {
+        const otsMap = new Map(allOts.map(ot => [ot.id, ot]));
+        
+        return requirements
+            .map(req => {
+                if (req.otId) {
+                    const ot = otsMap.get(req.otId);
+                    return {
+                        ...req,
+                        otDeliveryDate: ot?.deliveryDate || req.otDeliveryDate,
+                        priority: ot?.prioridad || req.priority,
+                    };
+                }
+                return req;
+            })
+            .filter(req => {
+                const searchMatch = searchQuery === '' ||
+                    req.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    req.otId?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    req.otCliente?.toLowerCase().includes(searchQuery.toLowerCase());
+                
+                const typeMatch = filterType === 'all' || req.type === filterType;
+                const statusMatch = filterStatus === 'all' || req.status === filterStatus;
+                const priorityMatch = filterPriority === 'all' || req.priority === filterPriority;
+
+                return searchMatch && typeMatch && statusMatch && priorityMatch;
+            });
+    }, [requirements, allOts, searchQuery, filterType, filterStatus, filterPriority]);
+
+    const paginatedRequirements = useMemo(() => {
+        const startIndex = (currentPage - 1) * REQUIREMENTS_PER_PAGE;
+        return filteredRequirements.slice(startIndex, startIndex + REQUIREMENTS_PER_PAGE);
+    }, [filteredRequirements, currentPage]);
+
+    const totalPages = Math.ceil(filteredRequirements.length / REQUIREMENTS_PER_PAGE);
 
     const handleStatusChange = async (reqId: string, newStatus: Requirement['status']) => {
         try {
             const reqRef = doc(db, 'requirements', reqId);
-            await setDoc(reqRef, { status: newStatus }, { merge: true });
+            const updates: Partial<Requirement> = { status: newStatus };
+            if (newStatus === 'Recibido') {
+                updates.receivedAt = Date.now();
+            }
+            await setDoc(reqRef, updates, { merge: true });
             toast({
                  title: (
                     <div className="flex items-center gap-2">
@@ -133,6 +207,46 @@ export default function RequirementsPage() {
         <Card>
             <CardHeader>
                 <CardTitle>Lista de Requerimientos</CardTitle>
+                <div className="flex flex-col sm:flex-row gap-2 pt-4">
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            type="search"
+                            placeholder="Buscar por OT, cliente o descripción..."
+                            className="pl-8 sm:w-[300px]"
+                            value={searchQuery}
+                            onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                        />
+                    </div>
+                    <Select value={filterStatus} onValueChange={(v) => { setFilterStatus(v as any); setCurrentPage(1); }}>
+                        <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todos los Estados</SelectItem>
+                            <SelectItem value="Solicitado">Solicitado</SelectItem>
+                            <SelectItem value="En Cotización">En Cotización</SelectItem>
+                            <SelectItem value="Cotizado">Cotizado</SelectItem>
+                            <SelectItem value="Pedido">Pedido</SelectItem>
+                            <SelectItem value="Recibido">Recibido</SelectItem>
+                        </SelectContent>
+                    </Select>
+                     <Select value={filterPriority} onValueChange={(v) => { setFilterPriority(v as any); setCurrentPage(1); }}>
+                        <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todas las Prioridades</SelectItem>
+                            <SelectItem value="Normal">Normal</SelectItem>
+                            <SelectItem value="Alto">Alto</SelectItem>
+                            <SelectItem value="Urgente">Urgente</SelectItem>
+                        </SelectContent>
+                    </Select>
+                     <Select value={filterType} onValueChange={(v) => { setFilterType(v as any); setCurrentPage(1); }}>
+                        <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todos los Tipos</SelectItem>
+                            <SelectItem value="Adquisición">Adquisición</SelectItem>
+                            <SelectItem value="Cotización">Cotización</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -152,8 +266,8 @@ export default function RequirementsPage() {
                     <TableBody>
                          {isLoading ? (
                             <TableRow><TableCell colSpan={9} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando requerimientos...</TableCell></TableRow>
-                        ) : requirements.length > 0 ? (
-                            requirements.map((req) => (
+                        ) : paginatedRequirements.length > 0 ? (
+                            paginatedRequirements.map((req) => (
                             <TableRow key={req.id}>
                                 <TableCell><PriorityIcon priority={req.priority} className="mx-auto" /></TableCell>
                                 <TableCell>
@@ -211,7 +325,7 @@ export default function RequirementsPage() {
                                                 <TooltipContent className="max-w-xs">
                                                     <p><span className="font-semibold">Proveedor:</span> {req.purchaseProvider}</p>
                                                     <p><span className="font-semibold">Costo:</span> {req.purchaseCost ? `$${req.purchaseCost.toLocaleString('es-AR')}` : 'N/A'}</p>
-                                                    <p className="mt-2"><span className="font-semibold">Notas:</span> {req.purchaseNotes}</p>
+                                                    {req.purchaseNotes && <p className="mt-2"><span className="font-semibold">Notas:</span> {req.purchaseNotes}</p>}
                                                 </TooltipContent>
                                             </Tooltip>
                                         </TooltipProvider>
@@ -220,28 +334,73 @@ export default function RequirementsPage() {
                                     )}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                     <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" disabled={!canEdit && !canCreate}><MoreHorizontal /></Button>
-                                        </DropdownMenuTrigger>
-                                         <DropdownMenuContent>
-                                            <DropdownMenuItem disabled={!canEdit} onClick={() => openEditDialog(req)}>Editar</DropdownMenuItem>
-                                            <DropdownMenuItem className="text-red-500" disabled={!canCreate}>Eliminar</DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
+                                     <AlertDialog>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" size="icon"><MoreHorizontal /></Button>
+                                            </DropdownMenuTrigger>
+                                             <DropdownMenuContent>
+                                                {canEdit && <DropdownMenuItem onClick={() => openEditDialog(req)}><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>}
+                                                {canDelete && (
+                                                    <AlertDialogTrigger asChild>
+                                                        <DropdownMenuItem className="text-red-500" onSelect={e => e.preventDefault()}>
+                                                            <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                                                        </DropdownMenuItem>
+                                                    </AlertDialogTrigger>
+                                                )}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>¿Está seguro de eliminar este requerimiento?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    Esta acción no se puede deshacer. Se eliminará permanentemente el requerimiento: "{req.description}".
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => handleDelete(req.id, req.description)} className="bg-destructive hover:bg-destructive/90">
+                                                    Sí, eliminar
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                 </TableCell>
                             </TableRow>
                         ))
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={9} className="h-24 text-center">
-                                    No hay requerimientos cargados. ¡Añada el primero para comenzar!
+                                    No hay requerimientos que coincidan con los filtros. ¡Añada el primero para comenzar!
                                 </TableCell>
                             </TableRow>
                         )}
                     </TableBody>
                 </Table>
             </CardContent>
+            {totalPages > 1 && (
+                <CardFooter className="flex items-center justify-end space-x-2 py-4 border-t">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                        disabled={currentPage === 1}
+                    >
+                        Anterior
+                    </Button>
+                    <span className="text-sm text-muted-foreground">
+                        Página {currentPage} de {totalPages}
+                    </span>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                        disabled={currentPage === totalPages}
+                    >
+                        Siguiente
+                    </Button>
+                </CardFooter>
+            )}
         </Card>
         
         <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>

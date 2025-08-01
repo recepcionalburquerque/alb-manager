@@ -20,7 +20,7 @@ const navItems = {
   coordinador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
-    { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch },
+    { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
     { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
@@ -28,9 +28,9 @@ const navItems = {
   comprador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
-    { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch },
+    { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
     { href: '/dashboard/requirements-mockup', label: 'Sim: Tabla Req.', icon: TestTube2 },
-    { href: '/dashboard/admin/requirements-forms-mockup-2', label: 'Sim: Formularios Req.', icon: TestTube2 },
+    { href: '/dashboard/admin/requirements-forms-mockup-2', label: 'Sim: Formularios Req. (V2)', icon: TestTube2 },
   ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
@@ -38,12 +38,12 @@ const navItems = {
     { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
     { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
-    { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch },
+    { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
     { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
     { href: '/dashboard/requirements-mockup', label: 'Sim: Tabla Req.', icon: TestTube2 },
-    { href: '/dashboard/admin/requirements-forms-mockup-2', label: 'Sim: Formularios Req.', icon: TestTube2 },
+    { href: '/dashboard/admin/requirements-forms-mockup-2', label: 'Sim: Formularios Req. (V2)', icon: TestTube2 },
   ],
 };
 
@@ -67,7 +67,7 @@ export function DashboardNav() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { user } = useTabSession();
-  const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount } = useNotificationCounts();
+  const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount } = useNotificationCounts();
   
   const activeRole = user ? mapUserRoleToNavRole(user.role) : null;
   
@@ -84,6 +84,9 @@ export function DashboardNav() {
       if (activeRole === 'coordinador' || activeRole === 'admin') {
         if(id === 'authorizations') return pendingAuthsCount + pendingCollabsCount;
         if(id === 'suspended') return suspendedTasksCount;
+      }
+      if (activeRole === 'comprador' || activeRole === 'admin' || activeRole === 'coordinador') {
+        if (id === 'requirements') return pendingRequirementsCount;
       }
       return 0;
   }

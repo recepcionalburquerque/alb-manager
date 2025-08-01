@@ -10,23 +10,22 @@ export function useNotificationCounts() {
     const [pendingAuthsCount, setPendingAuthsCount] = useState(0);
     const [suspendedTasksCount, setSuspendedTasksCount] = useState(0);
     const [pendingCollabsCount, setPendingCollabsCount] = useState(0);
+    const [pendingRequirementsCount, setPendingRequirementsCount] = useState(0);
 
     const userRole = user?.role;
 
     useEffect(() => {
-        // Si no hay usuario, nos aseguramos de que no haya listeners activos y reseteamos los contadores.
         if (!user || !userRole) {
             setAssignedTasksCount(0);
             setPendingAuthsCount(0);
             setSuspendedTasksCount(0);
             setPendingCollabsCount(0);
-            return; // Salimos temprano para no registrar listeners.
+            setPendingRequirementsCount(0);
+            return;
         }
 
-        // Creamos un arreglo para guardar todas las funciones de desuscripción.
         const unsubscribers: Unsubscribe[] = [];
 
-        // Listener for Assigned Tasks (Operator)
         if (userRole === 'Operario') {
             const q = query(
                 collection(db, 'tasks'),
@@ -42,9 +41,7 @@ export function useNotificationCounts() {
             unsubscribers.push(unsubscribe);
         }
 
-        // Listeners for Suspended Tasks and Authorizations (Admin/Coordinator)
         if (userRole === 'Administrador' || userRole === 'Coordinador') {
-            // Suspended Tasks
             const suspendedQuery = query(collection(db, 'tasks'), where('status', '==', 'Suspendida'));
             const unsubSuspended = onSnapshot(suspendedQuery, (snapshot) => {
                 setSuspendedTasksCount(snapshot.size);
@@ -54,7 +51,6 @@ export function useNotificationCounts() {
             });
             unsubscribers.push(unsubSuspended);
 
-            // Pending Suspension Authorizations
             const authsQuery = query(collection(db, 'authorizations'));
             const unsubAuths = onSnapshot(authsQuery, (snapshot) => {
                 setPendingAuthsCount(snapshot.size);
@@ -64,7 +60,6 @@ export function useNotificationCounts() {
             });
             unsubscribers.push(unsubAuths);
 
-            // Pending Collaboration Authorizations
             const collabsQuery = query(collection(db, 'collaborations'));
             const unsubCollabs = onSnapshot(collabsQuery, (snapshot) => {
                 setPendingCollabsCount(snapshot.size);
@@ -74,12 +69,27 @@ export function useNotificationCounts() {
             });
             unsubscribers.push(unsubCollabs);
         }
+        
+        // Listener for new Requirements (ONLY for Buyer)
+        if (userRole === 'Comprador') {
+            const reqsQuery = query(collection(db, 'requirements'), where('status', '==', 'Solicitado'));
+            const unsubReqs = onSnapshot(reqsQuery, (snapshot) => {
+                setPendingRequirementsCount(snapshot.size);
+            }, (error) => {
+                console.error("Error in requirements listener:", error);
+                setPendingRequirementsCount(0);
+            });
+            unsubscribers.push(unsubReqs);
+        } else {
+            // Ensure count is 0 for other roles
+            setPendingRequirementsCount(0);
+        }
 
-        // Función de limpieza: se ejecuta cuando el usuario cambia o el componente se desmonta.
+
         return () => {
             unsubscribers.forEach(unsub => unsub());
         };
-    }, [user, userRole]); // Se re-ejecuta si el usuario o su rol cambian.
+    }, [user, userRole]);
 
-    return { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount };
+    return { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount };
 }

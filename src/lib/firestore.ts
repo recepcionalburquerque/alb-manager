@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -837,8 +836,9 @@ interface User {
   id: string;
   name: string;
 }
+type RequirementFormData = Omit<Requirement, 'id' | 'status' | 'requesterId' | 'requesterName' | 'createdAt'>;
 
-export async function addRequirement(data: Omit<Requirement, 'id' | 'status' | 'requesterId' | 'requesterName' | 'createdAt'>, user: User, ot: OT | null): Promise<void> {
+export async function addRequirement(data: RequirementFormData, user: User, ot: OT | null): Promise<void> {
     await waitForAuth();
     
     const newReqRef = doc(collection(db, 'requirements'));
@@ -850,7 +850,7 @@ export async function addRequirement(data: Omit<Requirement, 'id' | 'status' | '
         requesterId: user.id,
         requesterName: user.name,
         createdAt: Date.now(),
-        otId: ot?.id || null,
+        otId: data.otId || null,
         otCliente: ot?.cliente || null,
         otDeliveryDate: ot?.deliveryDate || null,
         priority: ot?.prioridad || data.priority,
@@ -859,9 +859,21 @@ export async function addRequirement(data: Omit<Requirement, 'id' | 'status' | '
     await setDoc(newReqRef, { ...newRequirement, id: newReqRef.id });
 }
 
+export async function updateRequirement(id: string, data: Partial<RequirementFormData>): Promise<void> {
+    await waitForAuth();
+    const reqRef = doc(db, 'requirements', id);
+    const updates = { ...data };
+    if (updates.status === 'Recibido') {
+        (updates as Partial<Requirement>).receivedAt = Date.now();
+    }
+    await updateDoc(reqRef, updates);
+}
+
+export async function deleteRequirement(requirementId: string): Promise<void> {
+    await waitForAuth();
+    const reqRef = doc(db, 'requirements', requirementId);
+    await deleteDoc(reqRef);
+}
 
 
 export { deleteField, collection, addDoc, doc, setDoc };
-
-
-    
