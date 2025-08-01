@@ -6,56 +6,58 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Users } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Separator } from "@/components/ui/separator";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ChevronsUpDown } from "lucide-react";
 
 const MockCollaborationCard = ({ defaultOpen = false }) => {
+    const [isOpen, setIsOpen] = useState(defaultOpen);
+
     return (
         <Card className="w-full max-w-sm">
-            <Collapsible defaultOpen={defaultOpen}>
-                <CollapsibleTrigger asChild>
-                    <div className="p-4 space-y-3 cursor-pointer hover:bg-muted/50 rounded-t-lg w-full">
-                        {/* Top section */}
-                        <div className="flex justify-between items-start">
-                            <div className="flex items-center gap-3">
-                                <div className="flex -space-x-4">
-                                    <Avatar className="h-9 w-9 border-2 border-card">
-                                        <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=AP" data-ai-hint="user avatar" />
-                                        <AvatarFallback>AP</AvatarFallback>
-                                    </Avatar>
-                                    <Avatar className="h-9 w-9 border-2 border-card">
-                                        <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=GP" data-ai-hint="user avatar" />
-                                        <AvatarFallback>GP</AvatarFallback>
-                                    </Avatar>
-                                </div>
-                                <div>
-                                    <p className="font-semibold text-sm">PAEZ ALBERTO +1</p>
-                                    <p className="text-xs text-muted-foreground">OT-24001 - Acindar</p>
-                                </div>
-                            </div>
-                            <Users className="h-5 w-5 text-blue-600" />
+            <div onClick={() => setIsOpen(!isOpen)} className="p-4 space-y-3 cursor-pointer hover:bg-muted/50 rounded-t-lg w-full">
+                {/* Top section */}
+                <div className="flex justify-between items-start">
+                    <div className="flex items-center gap-3">
+                        <div className="flex -space-x-4">
+                            <Avatar className="h-9 w-9 border-2 border-card">
+                                <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=AP" data-ai-hint="user avatar" />
+                                <AvatarFallback>AP</AvatarFallback>
+                            </Avatar>
+                            <Avatar className="h-9 w-9 border-2 border-card">
+                                <AvatarImage src="https://placehold.co/150x150/3498DB/FFFFFF.png?text=GP" data-ai-hint="user avatar" />
+                                <AvatarFallback>GP</AvatarFallback>
+                            </Avatar>
                         </div>
-
-                        {/* Middle section */}
-                        <div className="flex justify-between items-center pt-2">
-                            <h3 className="text-lg font-semibold">Cortado y Aislado</h3>
-                            <PriorityIcon priority="Urgente" />
-                        </div>
-
-                        {/* Bottom section */}
-                        <div className="flex justify-between items-end pt-2">
-                             <Badge variant="default" className="bg-blue-500 hover:bg-blue-500">En Proceso</Badge>
-                             <div className="text-right">
-                                <p className="font-mono font-semibold text-lg">02:45:33</p>
-                                <p className="text-xs text-muted-foreground">Sugerido: 3h 0min</p>
-                             </div>
+                        <div>
+                            <p className="font-semibold text-sm">PAEZ ALBERTO +1</p>
+                            <p className="text-xs text-muted-foreground">OT-24001 - Acindar</p>
                         </div>
                     </div>
-                </CollapsibleTrigger>
-                
-                <CollapsibleContent>
+                    <Users className="h-5 w-5 text-blue-600" />
+                </div>
+
+                {/* Middle section */}
+                <div className="flex justify-between items-center pt-2">
+                    <h3 className="text-lg font-semibold">Cortado y Aislado</h3>
+                    <PriorityIcon priority="Urgente" />
+                </div>
+
+                {/* Bottom section */}
+                <div className="flex justify-between items-end pt-2">
+                     <Badge variant="default" className="bg-blue-500 hover:bg-blue-500">En Proceso</Badge>
+                     <div className="text-right">
+                        <p className="font-mono font-semibold text-lg">02:45:33</p>
+                        <p className="text-xs text-muted-foreground">Sugerido: 3h 0min</p>
+                     </div>
+                </div>
+            </div>
+            
+            {isOpen && (
+                <div>
                     <Separator />
                     <div className="p-4 pt-3 space-y-3 bg-muted/50 rounded-b-lg">
                         {/* Líder */}
@@ -83,8 +85,8 @@ const MockCollaborationCard = ({ defaultOpen = false }) => {
                             <div className="font-mono text-sm text-red-500">01:15:18</div>
                         </div>
                     </div>
-                </CollapsibleContent>
-            </Collapsible>
+                </div>
+            )}
         </Card>
     );
 };
