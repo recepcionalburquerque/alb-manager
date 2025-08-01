@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -29,6 +29,8 @@ const navItems = {
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
     { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch },
+    { href: '/dashboard/requirements-mockup', label: 'Sim: Tabla Req.', icon: TestTube2 },
+    { href: '/dashboard/admin/requirements-forms-mockup-2', label: 'Sim: Formularios Req.', icon: TestTube2 },
   ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
@@ -40,6 +42,8 @@ const navItems = {
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
     { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
+    { href: '/dashboard/requirements-mockup', label: 'Sim: Tabla Req.', icon: TestTube2 },
+    { href: '/dashboard/admin/requirements-forms-mockup-2', label: 'Sim: Formularios Req.', icon: TestTube2 },
   ],
 };
 
