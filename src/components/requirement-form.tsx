@@ -45,7 +45,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     const { toast } = useToast();
     const { register, handleSubmit, control, watch, setValue, formState: { errors } } = useForm<RequirementFormData>({
         resolver: zodResolver(requirementFormSchema),
-        defaultValues: initialData || { type: 'Adquisición', description: '', priority: 'Normal' },
+        defaultValues: initialData || { type: 'Adquisición', description: '', priority: 'Normal', otId: null },
     });
 
     const [allOts, setAllOts] = useState<OT[]>([]);
@@ -54,7 +54,8 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     const [searchMessage, setSearchMessage] = useState<string | null>(null);
 
     const isOtAssociated = !!watch('otId');
-    const isBuyerEditing = user?.role === 'Comprador' || (user?.role === 'Administrador' && !!initialData);
+    const isBuyerEditing = (user?.role === 'Comprador' || user?.role === 'Administrador') && !!initialData;
+
 
     useEffect(() => {
         getOts().then(ots => setAllOts(ots.filter(ot => ot.status !== 'Finalizado')));
@@ -207,7 +208,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                     </div>
                     <div className="space-y-1.5">
                         <Label>Descripción del Material/Servicio</Label>
-                        <Textarea {...register('description')} placeholder="Ej: Rodamientos SKF 6203 (x4 unidades)" />
+                        <Textarea {...register('description')} placeholder="Ej: Rodamientos SKF 6203 (x4). Sea lo más específico posible (medida, material, etc.)" />
                         {errors.description && <p className="text-sm text-destructive">{errors.description.message}</p>}
                     </div>
                 </>
