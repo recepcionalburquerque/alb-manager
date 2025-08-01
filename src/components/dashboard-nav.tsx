@@ -28,7 +28,6 @@ const navItems = {
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
     { href: '/dashboard/admin/requirements-mockup', label: 'Sim: Tabla Requerimientos', icon: PackageSearch },
-    { href: '/dashboard/admin/forms-mockup', label: 'Sim: Formularios V1', icon: PenSquare },
     { href: '/dashboard/admin/forms-mockup-2', label: 'Sim: Formularios V2', icon: PenSquare },
   ],
   admin: [
