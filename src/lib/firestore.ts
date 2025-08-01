@@ -832,4 +832,33 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
 }
 
 
+// --- Requirement Management ---
+interface User {
+  id: string;
+  name: string;
+}
+
+export async function addRequirement(data: Omit<Requirement, 'id' | 'status' | 'requesterId' | 'requesterName' | 'createdAt'>, user: User, ot: OT | null): Promise<void> {
+    await waitForAuth();
+    
+    const newReqRef = doc(collection(db, 'requirements'));
+
+    const newRequirement: Requirement = {
+        id: newReqRef.id,
+        ...data,
+        status: 'Solicitado',
+        requesterId: user.id,
+        requesterName: user.name,
+        createdAt: Date.now(),
+        otId: ot?.id,
+        otCliente: ot?.cliente,
+        otDeliveryDate: ot?.deliveryDate,
+        priority: ot?.prioridad || data.priority,
+    };
+
+    await setDoc(newReqRef, newRequirement);
+}
+
+
+
 export { deleteField, collection, addDoc, doc, setDoc };

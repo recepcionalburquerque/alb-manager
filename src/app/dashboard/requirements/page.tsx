@@ -7,17 +7,20 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info, Loader2 } from "lucide-react";
+import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info, Loader2, CheckCircle } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, doc, setDoc } from 'firebase/firestore';
 import type { Priority } from '../ots/page';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { RequirementForm } from '@/components/requirement-form';
+import { useToast } from '@/hooks/use-toast';
 
 export interface Requirement {
     id: string;
@@ -31,7 +34,7 @@ export interface Requirement {
     otId?: string;
     otCliente?: string;
     otDeliveryDate?: number;
-    priority?: Priority;
+    priority: Priority;
 
     purchaseProvider?: string;
     purchaseCost?: number;
@@ -54,8 +57,11 @@ const getStatusBadge = (status: Requirement['status']) => {
 
 export default function RequirementsPage() {
     const { user } = useTabSession();
+    const { toast } = useToast();
     const [requirements, setRequirements] = useState<Requirement[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editingRequirement, setEditingRequirement] = useState<Requirement | null>(null);
 
     const canCreate = user?.role === 'Administrador' || user?.role === 'Coordinador';
     const canEdit = user?.role === 'Comprador';
@@ -76,6 +82,35 @@ export default function RequirementsPage() {
         return () => unsubscribe();
     }, []);
 
+    const handleStatusChange = async (reqId: string, newStatus: Requirement['status']) => {
+        try {
+            const reqRef = doc(db, 'requirements', reqId);
+            await setDoc(reqRef, { status: newStatus }, { merge: true });
+            toast({
+                 title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Estado Actualizado</span>
+                    </div>
+                ),
+                description: `El estado del requerimiento ha sido cambiado a "${newStatus}".`
+            });
+        } catch (error) {
+            console.error("Error updating status:", error);
+            toast({ title: "Error", description: "No se pudo actualizar el estado.", variant: "destructive"});
+        }
+    };
+    
+    const openEditDialog = (req: Requirement) => {
+        setEditingRequirement(req);
+        setIsFormOpen(true);
+    };
+    
+    const openNewDialog = () => {
+        setEditingRequirement(null);
+        setIsFormOpen(true);
+    };
+
   return (
     <div className="p-4 md:p-8 space-y-8">
        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -88,7 +123,7 @@ export default function RequirementsPage() {
                 </p>
             </div>
             {canCreate && (
-             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
+             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={openNewDialog}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Añadir Requerimiento
             </Button>
@@ -136,11 +171,11 @@ export default function RequirementsPage() {
                                              </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent>
-                                            <DropdownMenuItem>Solicitado</DropdownMenuItem>
-                                            <DropdownMenuItem>En Cotización</DropdownMenuItem>
-                                            <DropdownMenuItem>Cotizado</DropdownMenuItem>
-                                            <DropdownMenuItem>Pedido</DropdownMenuItem>
-                                            <DropdownMenuItem>Recibido</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Solicitado')}>Solicitado</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'En Cotización')}>En Cotización</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Cotizado')}>Cotizado</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Pedido')}>Pedido</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Recibido')}>Recibido</DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                     ) : (
@@ -150,7 +185,7 @@ export default function RequirementsPage() {
                                 <TableCell className="font-medium">{req.description}</TableCell>
                                 <TableCell>
                                     {req.otId ? (
-                                        <Link href="#" className="hover:underline text-primary">
+                                        <Link href={`/dashboard/ots`} className="hover:underline text-primary">
                                             <div>{req.otId}</div>
                                             <div className="text-xs text-muted-foreground">{req.otCliente}</div>
                                         </Link>
@@ -190,7 +225,7 @@ export default function RequirementsPage() {
                                             <Button variant="ghost" size="icon" disabled={!canEdit && !canCreate}><MoreHorizontal /></Button>
                                         </DropdownMenuTrigger>
                                          <DropdownMenuContent>
-                                            <DropdownMenuItem disabled={!canEdit}>Editar</DropdownMenuItem>
+                                            <DropdownMenuItem disabled={!canEdit} onClick={() => openEditDialog(req)}>Editar</DropdownMenuItem>
                                             <DropdownMenuItem className="text-red-500" disabled={!canCreate}>Eliminar</DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
@@ -208,6 +243,25 @@ export default function RequirementsPage() {
                 </Table>
             </CardContent>
         </Card>
+        
+        <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+            <DialogContent className="sm:max-w-2xl">
+                 <DialogHeader>
+                    <DialogTitle>{editingRequirement ? 'Editar Requerimiento' : 'Crear Nuevo Requerimiento'}</DialogTitle>
+                    <DialogDescription>
+                        {editingRequirement 
+                            ? `Gestionando el requerimiento: ${editingRequirement.description}`
+                            : 'Complete los detalles para solicitar un nuevo material o cotización.'
+                        }
+                    </DialogDescription>
+                </DialogHeader>
+                <RequirementForm 
+                    onFormSubmit={() => setIsFormOpen(false)} 
+                    initialData={editingRequirement} 
+                />
+            </DialogContent>
+        </Dialog>
+
     </div>
   );
 }
