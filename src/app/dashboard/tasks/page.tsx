@@ -35,6 +35,7 @@ export interface OTDetails extends OT {
   clientSpecifications?: Specification[];
 }
 
+const HEARTBEAT_THRESHOLD = 30000; // 30 seconds
 
 type Mode = 'selection' | 'manual' | 'qr';
 
@@ -101,7 +102,7 @@ export default function TasksPage() {
       idealTimesUnsubscribe();
       tasksUnsubscribe();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks-exhaustive-deps
   }, [currentUser]);
   
   const userCompletedTasks = useMemo(() => {
@@ -183,12 +184,15 @@ export default function TasksPage() {
 
         const activeTaskCheck = await getCurrentTaskForUser(currentUser.id);
         if (activeTaskCheck) {
-            toast({
-              title: "Tarea en curso",
-              description: "Finalice o suspenda su tarea actual antes de iniciar una nueva.",
-              variant: "destructive",
-            });
-            return;
+            const isStale = !activeTaskCheck.lastHeartbeat || (Date.now() - activeTaskCheck.lastHeartbeat > HEARTBEAT_THRESHOLD);
+            if (!isStale) {
+                toast({
+                  title: "Tarea en curso",
+                  description: "Finalice o suspenda su tarea actual antes de iniciar una nueva.",
+                  variant: "destructive",
+                });
+                return;
+            }
         }
 
         const now = new Date();
@@ -253,12 +257,15 @@ export default function TasksPage() {
   
       const activeTask = await getCurrentTaskForUser(currentUser.id);
       if (activeTask) {
-        toast({
-          title: "Tarea en curso",
-          description: "Finalice o suspenda su tarea actual antes de iniciar una sesión de barnizado.",
-          variant: "destructive",
-        });
-        return;
+        const isStale = !activeTask.lastHeartbeat || (Date.now() - activeTask.lastHeartbeat > HEARTBEAT_THRESHOLD);
+        if(!isStale) {
+            toast({
+              title: "Tarea en curso",
+              description: "Finalice o suspenda su tarea actual antes de iniciar una sesión de barnizado.",
+              variant: "destructive",
+            });
+            return;
+        }
       }
   
       const now = new Date();
