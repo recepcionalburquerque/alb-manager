@@ -34,6 +34,8 @@ const getPriorityColor = (priority?: Priority) => {
     }
 };
 
+const HEARTBEAT_THRESHOLD = 30000; // 30 seconds
+
 
 export default function SuspendedTasksPage() {
     const [suspendedTasks, setSuspendedTasks] = useState<SuspendedTask[]>([]);
@@ -64,12 +66,16 @@ export default function SuspendedTasksPage() {
             const activeTask = await getCurrentTaskForUser(user.id);
 
             if (activeTask) {
-                toast({
-                    title: "Acción no permitida",
-                    description: "No puede reanudar una tarea suspendida mientras otra tarea está en curso. Por favor, finalice o suspenda la tarea actual primero.",
-                    variant: "destructive",
-                });
-                return;
+                 const isStale = !activeTask.lastHeartbeat || (Date.now() - activeTask.lastHeartbeat > HEARTBEAT_THRESHOLD);
+
+                if (!isStale) {
+                    toast({
+                        title: "Acción no permitida",
+                        description: "No puede reanudar una tarea suspendida mientras otra tarea está en curso. Por favor, finalice o suspenda la tarea actual primero.",
+                        variant: "destructive",
+                    });
+                    return;
+                }
             }
 
             const now = Date.now();

@@ -59,6 +59,12 @@ export interface CurrentTaskInfo {
   originalSuggestedTime?: number | null; 
   notes?: string;
   varnishBatchOtIds?: string[];
+  collaborationInfo?: {
+      isCollaborator?: boolean;
+      leaderTaskId?: string;
+      status?: 'pending' | 'active' | 'rejected';
+      collaborators?: { userId: string; taskId: string }[];
+  };
 
   // Sync fields
   lastHeartbeat?: number;
@@ -81,6 +87,8 @@ const getPriorityColor = (priority?: Priority) => {
         default: return "bg-gray-400";
     }
 };
+
+const HEARTBEAT_INTERVAL = 15000; // 15 seconds
 
 
 export default function CurrentTaskPage() {
@@ -178,6 +186,19 @@ export default function CurrentTaskPage() {
         return () => unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentUser?.id, router]);
+    
+    // Heartbeat effect
+    useEffect(() => {
+        let heartbeatInterval: NodeJS.Timeout | null = null;
+        if (currentTaskInfo?.status === 'En Proceso' && tabId && currentTaskInfo.activeTabId === tabId) {
+            heartbeatInterval = setInterval(() => {
+                updateTask(currentTaskInfo.uniqueId, { lastHeartbeat: Date.now() });
+            }, HEARTBEAT_INTERVAL);
+        }
+        return () => {
+            if (heartbeatInterval) clearInterval(heartbeatInterval);
+        };
+    }, [currentTaskInfo, tabId]);
 
     const handleResume = useCallback(async (fromLunch = false) => {
         if (!currentUser || !currentTaskInfo) return;
