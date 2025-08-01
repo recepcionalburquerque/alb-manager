@@ -10,9 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getEstimatedDuration } from '@/lib/actions';
-import { useEffect, useState, useActionState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useActionState, useCallback } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import { Terminal, Bot, Clock } from 'lucide-react';
+import { Terminal, Bot, Clock, Calendar as CalendarIcon, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
@@ -20,6 +20,11 @@ import { Checkbox } from './ui/checkbox';
 import { getClients, getIdealTimes } from '@/lib/firestore';
 import type { ClientWithId, Specification } from './client-form';
 import { debounce } from 'lodash';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Calendar } from './ui/calendar';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { cn } from '@/lib/utils';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
@@ -36,6 +41,7 @@ const otFormSchema = z.object({
     customRpm: z.string().optional(),
     tension: z.string().min(1, 'La tensión es requerida.'),
     prioridad: z.enum(['Normal', 'Alto', 'Urgente']).default('Normal'),
+    deliveryDate: z.date().optional().nullable(),
     fallaAparente: z.string().optional(),
     observaciones: z.string().optional(),
     tasks: z.array(z.string()).optional(),
@@ -88,7 +94,7 @@ function EstimateButton({ formAction }: { formAction: (payload: FormData) => voi
     );
 }
 
-const defaultFormValues: OtFormData = {
+const defaultFormValues: Partial<OtFormData> = {
     id: '',
     type: '',
     power: '',
@@ -96,6 +102,7 @@ const defaultFormValues: OtFormData = {
     customRpm: '',
     tension: '',
     prioridad: 'Normal',
+    deliveryDate: null,
     tasks: [],
     mecanizadoSubTasks: [],
     mecanizadoOtros: '',
@@ -114,7 +121,9 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     
     const { register, handleSubmit, control, watch, formState: { errors }, reset, setValue } = useForm<OtFormData>({
         resolver: zodResolver(otFormSchema),
-        defaultValues: initialData || defaultFormValues
+        defaultValues: initialData 
+            ? { ...initialData, deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : null }
+            : defaultFormValues
     });
     
     const [allClients, setAllClients] = useState<ClientWithId[]>([]);
@@ -122,6 +131,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
     const [binaryShortcut, setBinaryShortcut] = useState('');
     const [hpOptions, setHpOptions] = useState<string[]>([]);
+    const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
     useEffect(() => {
         const fetchInitialData = async () => {
@@ -190,7 +200,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
 
     useEffect(() => {
         if(initialData) {
-            reset(initialData as OtFormData);
+            reset({ ...initialData, deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : null });
             setClientSearch(initialData.cliente || '');
         } else {
             reset(defaultFormValues);
@@ -257,9 +267,15 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 console.error("Failed to update brand catalog:", e);
             }
         }
+        
+        // Convert Date object to timestamp for Firestore
+        const dataToSubmit = {
+            ...data,
+            deliveryDate: data.deliveryDate ? data.deliveryDate.getTime() : null,
+        };
 
-        const dataToSubmit = initialData ? { ...initialData, ...data } : data;
-        onSubmit(dataToSubmit);
+        const finalData = initialData ? { ...initialData, ...dataToSubmit } : dataToSubmit;
+        onSubmit(finalData);
         if (!initialData) {
             reset(defaultFormValues);
             setClientSearch('');
@@ -395,6 +411,52 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         )}
                     />
                     {errors.prioridad && <p className="text-sm text-destructive">{errors.prioridad.message}</p>}
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="delivery-date">Fecha de Entrega (Opcional)</Label>
+                    <Controller
+                        name="deliveryDate"
+                        control={control}
+                        render={({ field }) => (
+                            <div className="relative">
+                                <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                            variant={"outline"}
+                                            className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}
+                                        >
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {field.value ? format(field.value, "dd 'de' LLLL 'de' yyyy", { locale: es }) : <span>Seleccione una fecha</span>}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar
+                                            mode="single"
+                                            selected={field.value || undefined}
+                                            onSelect={(date) => {
+                                                field.onChange(date);
+                                                setIsCalendarOpen(false);
+                                            }}
+                                            disabled={(date) => date < new Date(new Date().setDate(new Date().getDate() - 1))}
+                                            initialFocus
+                                            locale={es}
+                                        />
+                                    </PopoverContent>
+                                </Popover>
+                                {field.value && (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+                                        onClick={() => field.onChange(null)}
+                                    >
+                                        <X className="h-4 w-4 text-muted-foreground" />
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+                    />
+                    {errors.deliveryDate && <p className="text-sm text-destructive">{errors.deliveryDate.message}</p>}
                 </div>
             </div>
             

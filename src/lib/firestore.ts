@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -219,11 +220,9 @@ async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], i
             uniqueId: newPendingTaskRef.id,
             otId: ot.id,
             details: {
-                id: ot.id, type: ot.type, power: ot.power, rpm: ot.rpm, tension: ot.tension,
-                status: ot.status, tasks: ot.tasks, mecanizadoSubTasks: ot.mecanizadoSubTasks,
-                mecanizadoOtros: ot.mecanizadoOtros, customRpm: ot.customRpm, cliente: ot.cliente,
-                marca: ot.marca, observaciones: ot.observaciones, fallaAparente: ot.fallaAparente,
-                prioridad: ot.prioridad, task: taskId, clientSpecifications: clientSpecifications || [],
+                ...ot, // Spread all properties of OT
+                task: taskId, 
+                clientSpecifications: clientSpecifications || [],
             } as OTDetails,
             taskName: taskDef.label,
             suggestedTime,
@@ -296,7 +295,7 @@ export async function updateOtAndTasks(originalOt: OT, updatedOtData: OT, idealT
         }
 
         // Update the OT document
-        batch.update(otRef, finalOtData);
+        batch.update(otRef, finalOtData as any); // Use 'as any' to bypass strict type checking for the partial update
 
         // Create pending tasks only for the newly added tasks
         if (addedTasks.length > 0) {

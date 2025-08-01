@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +48,7 @@ export interface OT {
   observaciones?: string;
   fallaAparente?: string;
   prioridad?: Priority;
+  deliveryDate?: number; // Timestamp
   history?: {
     adminId: string;
     newStatus: string;
@@ -343,6 +345,7 @@ export default function OTsPage() {
         'Tension': ot.tension,
         'Prioridad': ot.prioridad || 'Normal',
         'Estado': ot.status,
+        'Fecha Entrega': ot.deliveryDate ? format(new Date(ot.deliveryDate), 'dd/MM/yyyy') : '',
         'Falla Aparente': ot.fallaAparente || '',
         'Observaciones': ot.observaciones || '',
     }));
@@ -476,13 +479,14 @@ export default function OTsPage() {
                 <TableHead className="hidden md:table-cell">Cliente</TableHead>
                 <TableHead>Especificaciones</TableHead>
                 <TableHead>Prioridad</TableHead>
+                <TableHead>Fecha Entrega</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
               ) : paginatedOts.length > 0 ? (
                 paginatedOts.map((ot) => (
                   <TableRow key={ot.id}>
@@ -493,6 +497,16 @@ export default function OTsPage() {
                     <TableCell className="hidden md:table-cell">{ot.cliente}</TableCell>
                     <TableCell>{ot.type} / {ot.power} / {getDisplayRpm(ot)}</TableCell>
                     <TableCell><Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge></TableCell>
+                    <TableCell>
+                      {ot.deliveryDate ? (
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          <span>{format(new Date(ot.deliveryDate), 'dd/MM/yyyy')}</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">N/A</span>
+                      )}
+                    </TableCell>
                     <TableCell><Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge></TableCell>
                     <TableCell className="text-right">
                       {canShowActions && (
@@ -556,7 +570,7 @@ export default function OTsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
+                  <TableCell colSpan={7} className="h-24 text-center">
                     No se encontraron órdenes de trabajo. ¡Cree la primera para comenzar!
                   </TableCell>
                 </TableRow>
