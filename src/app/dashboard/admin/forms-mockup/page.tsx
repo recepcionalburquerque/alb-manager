@@ -18,7 +18,7 @@ export default function FormsMockupPage() {
     <div className="p-4 md:p-8 space-y-8">
         <div>
             <h1 className="text-3xl font-headline font-bold flex items-center gap-2">
-                <PenSquare /> Simulación: Formularios de Requerimientos
+                <PenSquare /> Simulación V1: Formularios de Requerimientos
             </h1>
             <p className="text-muted-foreground mt-1 max-w-3xl">
                 Esta es una simulación visual de cómo se verán los formularios para crear y editar requerimientos. Nada aquí es funcional. El objetivo es validar el flujo de trabajo.

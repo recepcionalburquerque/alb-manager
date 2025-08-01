@@ -27,7 +27,7 @@ const navItems = {
   comprador: [
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
-    { href: '/dashboard/requirements-mockup', label: 'Simulación: Requerimientos', icon: PackageSearch },
+    { href: '/dashboard/admin/requirements-mockup', label: 'Simulación: Requerimientos', icon: PackageSearch },
   ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
@@ -39,7 +39,7 @@ const navItems = {
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
     { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
     { href: '/dashboard/admin/requirements-mockup', label: 'Simulación: Requerimientos', icon: PackageSearch },
-    { href: '/dashboard/admin/forms-mockup', label: 'Simulación: Formularios Req.', icon: PenSquare },
+    { href: '/dashboard/admin/forms-mockup-2', label: 'Simulación: Formularios V2', icon: PenSquare },
   ],
 };
 
