@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { AlertCircle, Timer, Loader2, CheckCircle, ClipboardList } from 'lucide-react';
+import { AlertCircle, Timer, Loader2, CheckCircle, ClipboardList, AlertTriangle } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -89,6 +89,7 @@ const getPriorityColor = (priority?: Priority) => {
 };
 
 const HEARTBEAT_INTERVAL = 15000; // 15 seconds
+const HEARTBEAT_THRESHOLD = 30000; // 30 seconds
 
 
 export default function CurrentTaskPage() {
@@ -102,6 +103,7 @@ export default function CurrentTaskPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [currentTime, setCurrentTime] = useState(0);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
+    const [isSyncPaused, setIsSyncPaused] = useState(false);
 
     const calculateElapsedTime = useCallback(() => {
         if (!currentTaskInfo) return 0;
@@ -138,7 +140,7 @@ export default function CurrentTaskPage() {
 
 
     useEffect(() => {
-        if (!currentUser?.id) {
+        if (!currentUser?.id || !tabId) {
             setIsLoading(false);
             return;
         }
@@ -165,6 +167,20 @@ export default function CurrentTaskPage() {
 
             const taskFromDb = querySnapshot.docs[0].data() as CurrentTaskInfo;
             
+            // Heartbeat takeover logic
+            const isDifferentTab = taskFromDb.activeTabId && taskFromDb.activeTabId !== tabId;
+            const isStale = !taskFromDb.lastHeartbeat || (Date.now() - taskFromDb.lastHeartbeat > HEARTBEAT_THRESHOLD);
+
+            if (isDifferentTab && isStale) {
+                // This tab takes over the task
+                updateTask(taskFromDb.uniqueId, { activeTabId: tabId, lastHeartbeat: Date.now() });
+                setIsSyncPaused(false);
+            } else if (isDifferentTab && !isStale) {
+                setIsSyncPaused(true);
+            } else {
+                setIsSyncPaused(false);
+            }
+            
             if (taskFromDb.details.task === VARNISH_SESSION_TASK_ID) {
                 router.replace('/dashboard/tasks/current/varnish-session');
                 return;
@@ -185,7 +201,7 @@ export default function CurrentTaskPage() {
 
         return () => unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentUser?.id, router]);
+    }, [currentUser?.id, tabId, router]);
     
     // Heartbeat effect
     useEffect(() => {
@@ -395,6 +411,22 @@ export default function CurrentTaskPage() {
         );
     }
 
+    if (isSyncPaused) {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <Card className="border-yellow-500 bg-yellow-50 max-w-lg">
+                    <CardHeader className="text-center">
+                        <AlertTriangle className="mx-auto h-12 w-12 text-yellow-600" />
+                        <CardTitle className="text-yellow-800">Tarea abierta en otra pestaña</CardTitle>
+                        <CardContent className="text-yellow-700 pt-4">
+                            Esta tarea se está gestionando en otra pestaña o ventana para evitar conflictos. Cierre la otra pestaña para continuar aquí.
+                        </CardContent>
+                    </CardHeader>
+                </Card>
+            </div>
+        );
+    }
+    
     if (!currentTaskInfo) {
         return (
             <div className="flex flex-col items-center justify-center h-full text-center">
