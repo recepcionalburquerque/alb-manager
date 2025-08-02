@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarGroup, SidebarGroupLabel, SidebarGroupContent } from './ui/sidebar';
+import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useNotificationCounts } from '@/hooks/use-notification-counts';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 
 
 const navItems = {
@@ -111,33 +112,40 @@ export function DashboardNav() {
       <SidebarSeparator />
       
       <SidebarMenu className="flex-1 p-2">
-        {items.map((item, index) => {
+        {items.map((item) => {
           if (!item || !item.icon) return null;
           const Icon = item.icon; 
 
           if (item.isGroup && item.subItems) {
             return (
-              <SidebarGroup key={index}>
-                <SidebarGroupLabel className="flex items-center gap-2">
-                  <Icon className="h-5 w-5 mr-1" />
-                  {item.label}
-                </SidebarGroupLabel>
-                <SidebarGroupContent>
-                  {item.subItems.map(subItem => (
-                     <SidebarMenuItem key={subItem.href}>
-                        <Link href={subItem.href} onClick={handleLinkClick}>
-                           <SidebarMenuButton
-                              isActive={pathname === subItem.href}
-                              className="w-full justify-start"
-                            >
-                              <subItem.icon className="h-5 w-5 mr-3" />
-                              <span>{subItem.label}</span>
-                           </SidebarMenuButton>
-                        </Link>
-                     </SidebarMenuItem>
-                  ))}
-                </SidebarGroupContent>
-              </SidebarGroup>
+              <Collapsible key={item.label} className="w-full">
+                <CollapsibleTrigger className="w-full">
+                   <SidebarMenuButton className="w-full justify-between group">
+                      <div className="flex items-center gap-2">
+                         <Icon className="h-5 w-5 mr-1" />
+                         <span>{item.label}</span>
+                      </div>
+                      <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
+                   </SidebarMenuButton>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <div className="pl-6 pt-1 space-y-1">
+                    {item.subItems.map(subItem => (
+                       <SidebarMenuItem key={subItem.href}>
+                          <Link href={subItem.href} onClick={handleLinkClick}>
+                             <SidebarMenuButton
+                                isActive={pathname === subItem.href}
+                                className="w-full justify-start"
+                              >
+                                <subItem.icon className="h-5 w-5 mr-3" />
+                                <span>{subItem.label}</span>
+                             </SidebarMenuButton>
+                          </Link>
+                       </SidebarMenuItem>
+                    ))}
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
             )
           }
 
