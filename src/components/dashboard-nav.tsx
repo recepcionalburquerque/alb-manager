@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
+import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarGroup, SidebarGroupLabel, SidebarGroupContent } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useNotificationCounts } from '@/hooks/use-notification-counts';
 
@@ -29,22 +29,25 @@ const navItems = {
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
     { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
-    { href: '/dashboard/requirements-mockup', label: 'Sim: Tabla Req.', icon: TestTube2 },
-    { href: '/dashboard/admin/requirements-forms-mockup-2', label: 'Sim: Formularios Req. (V2)', icon: TestTube2 },
   ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
-    { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
-    { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
-    { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
-    { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
-    { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
-    { href: '/dashboard/requirements-mockup', label: 'Sim: Tabla Req.', icon: TestTube2 },
-    { href: '/dashboard/admin/requirements-forms-mockup-2', label: 'Sim: Formularios Req. (V2)', icon: TestTube2 },
-    { href: '/dashboard/admin/calendar-mockup', label: 'Sim: Calendario de Entregas', icon: Calendar },
+    { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
+    { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
+    { 
+      label: 'Configuración', 
+      icon: Settings,
+      isGroup: true,
+      subItems: [
+        { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
+        { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
+        { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
+      ]
+    },
+    { href: '/dashboard/admin/calendar-mockup', label: 'Sim: Calendario', icon: Calendar },
   ],
 };
 
@@ -108,10 +111,38 @@ export function DashboardNav() {
       <SidebarSeparator />
       
       <SidebarMenu className="flex-1 p-2">
-        {items.map((item) => {
+        {items.map((item, index) => {
           if (!item || !item.icon) return null;
-          const badgeCount = getBadgeCount(item.id);
           const Icon = item.icon; 
+
+          if (item.isGroup && item.subItems) {
+            return (
+              <SidebarGroup key={index}>
+                <SidebarGroupLabel className="flex items-center gap-2">
+                  <Icon className="h-5 w-5 mr-1" />
+                  {item.label}
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                  {item.subItems.map(subItem => (
+                     <SidebarMenuItem key={subItem.href}>
+                        <Link href={subItem.href} onClick={handleLinkClick}>
+                           <SidebarMenuButton
+                              isActive={pathname === subItem.href}
+                              className="w-full justify-start"
+                            >
+                              <subItem.icon className="h-5 w-5 mr-3" />
+                              <span>{subItem.label}</span>
+                           </SidebarMenuButton>
+                        </Link>
+                     </SidebarMenuItem>
+                  ))}
+                </SidebarGroupContent>
+              </SidebarGroup>
+            )
+          }
+
+          const badgeCount = getBadgeCount(item.id);
+
           return (
             <SidebarMenuItem key={item.href}>
               <Link href={item.href} onClick={handleLinkClick}>
