@@ -119,7 +119,7 @@ export function DashboardNav() {
           if (item.isGroup && item.subItems) {
             return (
               <Collapsible key={item.label} className="w-full">
-                <CollapsibleTrigger className="w-full">
+                <CollapsibleTrigger asChild className="w-full">
                    <SidebarMenuButton className="w-full justify-between group">
                       <div className="flex items-center gap-2">
                          <Icon className="h-5 w-5 mr-1" />
