@@ -29,6 +29,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
+import { ServiceForm } from '@/components/service-form';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -79,6 +80,7 @@ export default function OTsPage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [forceStatusDialogOpen, setForceStatusDialogOpen] = useState(false);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
+  const [serviceDialogOpen, setServiceDialogOpen] = useState(false);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
   const [forceStatusData, setForceStatusData] = useState<{ newStatus: OT['status']; justification: string }>({ newStatus: 'Ingresado', justification: '' });
@@ -139,6 +141,48 @@ export default function OTsPage() {
         console.error("Error adding OT to Firestore:", error);
         toast({ title: "Error", description: "No se pudo guardar la nueva OT.", variant: "destructive" });
       }
+    });
+  };
+
+  const handleAddService = (serviceData: any) => {
+    startTransition(async () => {
+      const newId = `SE-${(ots.length + 1).toString().padStart(5, '0')}`;
+        if (ots.some(ot => ot.id.toLowerCase() === newId.toLowerCase())) {
+            toast({
+                title: "Error al crear Servicio",
+                description: "El número de OT para el servicio ya existe. Intente nuevamente.",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        const newServiceOt: OT = {
+            ...serviceData,
+            id: newId,
+            type: 'Servicio Externo',
+            status: 'Finalizado', // Services are considered finalized on creation
+            power: 'N/A',
+            rpm: 'N/A',
+            tension: 'N/A',
+            tasks: [],
+        };
+        
+        try {
+            await addOtToDb(newServiceOt, []); // No ideal times for services
+            setServiceDialogOpen(false);
+            toast({
+                title: (
+                    <div className="flex items-center gap-2">
+                        <CheckCircle className="h-5 w-5 text-green-600" />
+                        <span className="font-semibold">Servicio Externo Creado</span>
+                    </div>
+                ),
+                description: `El servicio ${newServiceOt.id} para ${newServiceOt.cliente} ha sido registrado.`,
+            });
+        } catch (error) {
+             console.error("Error adding Service OT to Firestore:", error);
+             toast({ title: "Error", description: "No se pudo guardar el nuevo servicio.", variant: "destructive" });
+        }
     });
   };
   
@@ -480,7 +524,7 @@ export default function OTsPage() {
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                        <DropdownMenuItem disabled>
+                        <DropdownMenuItem onSelect={() => setServiceDialogOpen(true)}>
                             <Truck className="mr-2 h-4 w-4" />
                             <span>Crear Servicio Externo</span>
                         </DropdownMenuItem>
@@ -681,6 +725,19 @@ export default function OTsPage() {
           <OtForm onSubmit={handleUpdateOt} initialData={editingOt}/>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={serviceDialogOpen} onOpenChange={setServiceDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Registrar Servicio Externo</DialogTitle>
+                <DialogDescription>
+                    Complete los datos del servicio realizado. Se generará una OT de servicio.
+                </DialogDescription>
+            </DialogHeader>
+            <ServiceForm onSubmit={handleAddService} />
+        </DialogContent>
+      </Dialog>
+
 
       <AlertDialog open={forceStatusDialogOpen} onOpenChange={setForceStatusDialogOpen}>
         <AlertDialogContent>
