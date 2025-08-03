@@ -25,7 +25,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { availableTasks } from '@/lib/constants';
 import { Input } from '@/components/ui/input';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, getDocs, Timestamp } from 'firebase/firestore';
 import type { DailyActivity } from '@/lib/firestore';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -115,11 +115,15 @@ export default function ReportsPage() {
     const firstDayOfMonth = startOfMonth(today);
     
     const [allOts, setAllOts] = useState<OT[]>([]);
-    const [allCompletedTasks, setAllCompletedTasks] = useState<CompletedTask[]>([]);
-    const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
-    const [isLoading, setIsLoading] = useState(true);
     const [isPending, startTransition] = useTransition();
+
+    // State for data fetched based on date ranges
+    const [kpiTasks, setKpiTasks] = useState<CompletedTask[]>([]);
+    const [operatorTasks, setOperatorTasks] = useState<CompletedTask[]>([]);
+    const [operatorActivity, setOperatorActivity] = useState<DailyActivity[]>([]);
+    const [costTasks, setCostTasks] = useState<CompletedTask[]>([]);
+    const [otHighlightsTasks, setOtHighlightsTasks] = useState<CompletedTask[]>([]);
 
     const [kpiDateRange, setKpiDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
     const [operatorDateRange, setOperatorDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
@@ -131,23 +135,10 @@ export default function ReportsPage() {
     const [otHighlightsDateRange, setOtHighlightsDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
 
     useEffect(() => {
-        setIsLoading(true);
-
         const otsQuery = query(collection(db, 'ots'));
         const otsUnsubscribe = onSnapshot(otsQuery, (snapshot) => {
             const firestoreOts = snapshot.docs.map(doc => doc.data() as OT);
             setAllOts(firestoreOts);
-            if (isLoading) setIsLoading(false);
-        }, () => setIsLoading(false));
-
-        const tasksQuery = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
-        const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
-            const firestoreTasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
-            setAllCompletedTasks(firestoreTasks);
-        });
-        
-        const activityUnsubscribe = onSnapshot(collection(db, 'daily_activity'), (snapshot) => {
-            setAllDailyActivity(snapshot.docs.map(doc => doc.data() as DailyActivity));
         });
 
         try {
@@ -157,30 +148,77 @@ export default function ReportsPage() {
 
         return () => {
             otsUnsubscribe();
-            tasksUnsubscribe();
-            activityUnsubscribe();
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const filterByDate = <T extends { completionTimestamp?: number, timestamp?: number }>(items: T[], dateRange: DateRange | undefined): T[] => {
-        if (!dateRange?.from) return items;
+    const createDateRangeQuery = (
+        collectionName: string,
+        dateRange: DateRange | undefined,
+        setData: React.Dispatch<React.SetStateAction<any[]>>
+    ) => {
+        if (!dateRange?.from) return () => {};
+
         const from = startOfDay(dateRange.from);
         const to = endOfDay(dateRange.to || dateRange.from);
         
-        return items.filter(item => {
-            const itemTimestamp = item.completionTimestamp || item.timestamp;
-            if (!itemTimestamp) return false;
-            const itemDate = new Date(itemTimestamp);
-            return isWithinInterval(itemDate, { start: from, end: to });
+        const q = query(collection(db, collectionName), 
+            where('timestamp', '>=', from),
+            where('timestamp', '<=', to)
+        );
+
+        return onSnapshot(q, (snapshot) => {
+            setData(snapshot.docs.map(doc => doc.data()));
+        }, (error) => {
+            console.error(`Error fetching ${collectionName}:`, error);
         });
     };
 
-    const kpiTasks = useMemo(() => filterByDate(allCompletedTasks, kpiDateRange), [allCompletedTasks, kpiDateRange]);
-    const operatorTasks = useMemo(() => filterByDate(allCompletedTasks, operatorDateRange), [allCompletedTasks, operatorDateRange]);
-    const operatorActivity = useMemo(() => filterByDate(allDailyActivity, operatorDateRange), [allDailyActivity, operatorDateRange]);
-    const costTasks = useMemo(() => filterByDate(allCompletedTasks, costDateRange), [allCompletedTasks, costDateRange]);
-    const otHighlightsTasks = useMemo(() => filterByDate(allCompletedTasks, otHighlightsDateRange), [allCompletedTasks, otHighlightsDateRange]);
+    const createTasksDateRangeQuery = (
+        dateRange: DateRange | undefined,
+        setData: React.Dispatch<React.SetStateAction<any[]>>
+    ) => {
+        if (!dateRange?.from) return () => {};
+
+        const from = startOfDay(dateRange.from);
+        const to = endOfDay(dateRange.to || dateRange.from);
+        
+        const q = query(collection(db, 'tasks'), 
+            where('status', '==', 'Finalizada'),
+            where('completionTimestamp', '>=', from.getTime()),
+            where('completionTimestamp', '<=', to.getTime())
+        );
+
+        return onSnapshot(q, (snapshot) => {
+            setData(snapshot.docs.map(doc => doc.data()));
+        }, (error) => {
+            console.error(`Error fetching tasks:`, error);
+        });
+    };
+    
+    useEffect(() => {
+        const unsub = createTasksDateRangeQuery(kpiDateRange, setKpiTasks);
+        return () => unsub();
+    }, [kpiDateRange]);
+
+    useEffect(() => {
+        const unsubTasks = createTasksDateRangeQuery(operatorDateRange, setOperatorTasks);
+        const unsubActivity = createDateRangeQuery('daily_activity', operatorDateRange, setOperatorActivity);
+        return () => {
+            unsubTasks();
+            unsubActivity();
+        };
+    }, [operatorDateRange]);
+
+    useEffect(() => {
+        const unsub = createTasksDateRangeQuery(costDateRange, setCostTasks);
+        return () => unsub();
+    }, [costDateRange]);
+
+    useEffect(() => {
+        const unsub = createTasksDateRangeQuery(otHighlightsDateRange, setOtHighlightsTasks);
+        return () => unsub();
+    }, [otHighlightsDateRange]);
+
 
     const operatorPerformance = useMemo(() => {
         const performanceByOperator = operators.map(user => {
@@ -429,15 +467,6 @@ export default function ReportsPage() {
         return data;
 
     }, [costTasks, allOts, costStatusFilter, costSearchQuery]);
-
-
-    if (isLoading) {
-        return (
-            <div className="flex h-full w-full items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
-        );
-    }
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -743,3 +772,5 @@ export default function ReportsPage() {
         </div>
     )
 }
+
+    
