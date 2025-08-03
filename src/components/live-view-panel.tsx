@@ -314,10 +314,8 @@ export function LiveViewPanel() {
             const otDetails = otsMap.get(taskInfo.otId);
             const isVarnishSession = taskInfo.details.task === VARNISH_SESSION_TASK_ID;
             
-            let taskLabel = 'Tarea no definida';
-            if (isVarnishSession) {
-                taskLabel = 'Sesión de Barnizado';
-            } else {
+            let taskLabel = taskInfo.taskName || 'Tarea no definida';
+            if (!isVarnishSession && taskLabel === 'Tarea no definida') {
                 taskLabel = availableTasks.find(t => t.id === taskInfo.details.task)?.label || 'Tarea no definida';
             }
             

@@ -41,6 +41,7 @@ export interface CurrentTaskInfo {
   suggestedTime: number | null; // in hours
   userId: string;
   status: TaskStatus;
+  taskName?: string; // Added for internal tasks
   
   // New timestamp-based fields
   startTime: number; // The very first time the task was started
@@ -334,7 +335,7 @@ export default function CurrentTaskPage() {
             actualTime: finalTime,
             date: new Date().toLocaleDateString('es-AR'),
             userId: currentUser.id,
-            taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
+            taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
             completionStatus: currentTaskInfo.completionStatus || 'Finalizada',
             completionTimestamp: Date.now(),
             notes,
@@ -365,7 +366,7 @@ export default function CurrentTaskPage() {
         return details.rpm ? `${details.rpm} RPM` : '';
     }
 
-    const selectedTaskLabel = availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
+    const selectedTaskLabel = currentTaskInfo?.taskName || availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
 
     const fromUserName = currentTaskInfo?.transferInfo?.fromUserId 
         ? userDatabase.users.find(u => u.id === currentTaskInfo.transferInfo.fromUserId)?.name || 'N/A'
