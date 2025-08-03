@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw } from "lucide-react";
+import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -17,7 +17,7 @@ import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
 import { format, toZonedTime } from 'date-fns-tz';
-import { syncSuggestedTimesInTasks, deleteAllIdealTimes } from '@/lib/firestore';
+import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration } from '@/lib/firestore';
 
 
 interface User {
@@ -31,6 +31,7 @@ const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
 const CONFIRMATION_TEXT_SYNC_TIMES = 'SINCRONIZAR TIEMPOS';
 const CONFIRMATION_TEXT_RESET_TIMES = 'REINICIAR TIEMPOS';
+const CONFIRMATION_TEXT_MIGRATE_AVG = 'MIGRAR PROMEDIOS';
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -41,12 +42,14 @@ export default function DebugToolsPage() {
     const [isClearTaskAlertOpen, setIsClearTaskAlertOpen] = useState(false);
     const [isSyncTimesAlertOpen, setIsSyncTimesAlertOpen] = useState(false);
     const [isResetTimesAlertOpen, setIsResetTimesAlertOpen] = useState(false);
+    const [isMigrateAvgAlertOpen, setIsMigrateAvgAlertOpen] = useState(false);
     const [confirmationInput, setConfirmationInput] = useState('');
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSyncing, setIsSyncing] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
+    const [isMigrating, setIsMigrating] = useState(false);
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
 
     useEffect(() => {
@@ -168,6 +171,29 @@ export default function DebugToolsPage() {
         }
     };
 
+     const handleMigrateAverages = async () => {
+        setIsMigrating(true);
+        setConfirmationInput('');
+        try {
+            const result = await runHistoricalAverageMigration();
+            toast({
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Migración Completa</span>
+                    </div>
+                ),
+                description: `Se procesaron ${result.processed} tareas y se migraron los promedios de ${result.migrated} tareas válidas (OTs "25-").`,
+            });
+        } catch (error) {
+            console.error("Error migrating averages:", error);
+            toast({ title: "Error de Migración", description: "No se pudieron calcular los promedios históricos.", variant: "destructive" });
+        } finally {
+            setIsMigrating(false);
+            setIsMigrateAvgAlertOpen(false);
+        }
+    };
+
     const serverTime = currentTime;
     const localTime = serverTime ? toZonedTime(serverTime, TIME_ZONE) : null;
     
@@ -217,12 +243,24 @@ export default function DebugToolsPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Sincronización de Datos</CardTitle>
+                    <CardTitle>Sincronización y Migración de Datos</CardTitle>
                     <CardDescription>
-                        Herramientas para actualizar datos en lote a través de todo el sistema.
+                        Herramientas para actualizar o procesar datos en lote a través de todo el sistema.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                     <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between p-4 bg-green-500/10 border border-green-500/20 rounded-lg">
+                        <div>
+                             <h4 className="font-bold flex items-center gap-2"><History className="text-green-600"/> Migrar Promedios Históricos</h4>
+                             <p className="text-sm text-muted-foreground mt-1">
+                                **(Paso 1 de la Transición)**. Esta acción se ejecuta UNA SOLA VEZ para calcular los promedios de todas las tareas históricas válidas (OTs que empiezan con "25-") y guardarlos en la nueva tabla de promedios. Es el primer paso para habilitar la nueva página de Tiempos Ideales.
+                             </p>
+                        </div>
+                        <Button variant="outline" onClick={() => { setConfirmationInput(''); setIsMigrateAvgAlertOpen(true); }}>
+                            <History className="mr-2 h-4 w-4" />
+                            Migrar Promedios
+                        </Button>
+                    </div>
                     <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
                         <div>
                              <h4 className="font-bold flex items-center gap-2"><RefreshCw className="text-blue-500"/> Sincronizar Tiempos Sugeridos en Tareas</h4>
@@ -407,6 +445,41 @@ export default function DebugToolsPage() {
                         >
                             {isResetting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Sí, borrar todo
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+             <AlertDialog open={isMigrateAvgAlertOpen} onOpenChange={setIsMigrateAvgAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                            <AlertTriangle className="text-green-600"/> ¿Confirmar Migración de Promedios?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción leerá todas las tareas completadas de la historia y calculará los promedios de tiempo real, guardándolos en una nueva tabla optimizada. Solo se incluirán OTs que comiencen con "25-".
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="py-2">
+                        <Label htmlFor="confirmation-input-migrate-avg" className="font-semibold">
+                            Para confirmar, escriba <strong className="text-green-700">{CONFIRMATION_TEXT_MIGRATE_AVG}</strong> a continuación:
+                        </Label>
+                        <Input 
+                            id="confirmation-input-migrate-avg"
+                            value={confirmationInput}
+                            onChange={(e) => setConfirmationInput(e.target.value)}
+                            className="mt-2"
+                        />
+                    </div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={handleMigrateAverages} 
+                            disabled={confirmationInput !== CONFIRMATION_TEXT_MIGRATE_AVG || isMigrating}
+                            className="bg-green-600 hover:bg-green-700 text-white"
+                        >
+                            {isMigrating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Sí, migrar datos
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

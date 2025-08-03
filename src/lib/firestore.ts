@@ -16,6 +16,7 @@ import {
   deleteField,
   or,
   arrayUnion,
+  runTransaction,
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
@@ -61,6 +62,13 @@ export interface CollaborationRecord extends CollaborationRequest {
     processedAt: number;
 }
 
+export interface TaskAverage {
+    id: string; // Composite key: e.g., "10 HP-bobinado"
+    totalTime: number; // in seconds
+    taskCount: number;
+    averageTime: number; // in seconds
+}
+
 
 // --- Auth Helper ---
 const waitForAuth = () => new Promise<void>((resolve, reject) => {
@@ -73,7 +81,7 @@ const waitForAuth = () => new Promise<void>((resolve, reject) => {
         if (user) {
             resolve();
         } else {
-            // This case should ideally not be hit if pages are protected,
+            // This case should ideally not be protected if pages are protected,
             // but it's good practice to handle it.
             // We resolve instead of reject to avoid uncaught promise rejections
             // on pages that might attempt reads before redirecting.
@@ -97,6 +105,7 @@ const IdealTimesCollection = collection(db, 'idealTimes');
 const CollaborationsCollection = collection(db, 'collaborations'); // New
 const CollaborationHistoryCollection = collection(db, 'collaboration_history'); // New
 const RequirementsCollection = collection(db, 'requirements');
+const TaskAveragesCollection = collection(db, 'taskAverages');
 
 
 // --- Ideal Times Management ---
@@ -446,6 +455,47 @@ export async function updateTask(taskId: string, updates: Record<string, any>): 
 
 export async function completeTask(completedTask: CompletedTask): Promise<void> {
     await waitForAuth();
+    
+    // --- Start of Phase 1 Logic ---
+    // Update the average calculation only for real OTs
+    if (completedTask.otId.startsWith('25-')) {
+        const otPower = completedTask.details.power;
+        const taskType = completedTask.details.task;
+        
+        if (otPower && taskType) {
+            const averageId = `${otPower}-${taskType}`;
+            const averageRef = doc(TaskAveragesCollection, averageId);
+            
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const avgDoc = await transaction.get(averageRef);
+                    if (!avgDoc.exists()) {
+                        transaction.set(averageRef, {
+                            id: averageId,
+                            totalTime: completedTask.actualTime,
+                            taskCount: 1,
+                            averageTime: completedTask.actualTime,
+                        });
+                    } else {
+                        const oldTotalTime = avgDoc.data().totalTime || 0;
+                        const oldTaskCount = avgDoc.data().taskCount || 0;
+                        const newTotalTime = oldTotalTime + completedTask.actualTime;
+                        const newTaskCount = oldTaskCount + 1;
+                        const newAverageTime = newTotalTime / newTaskCount;
+                        transaction.update(averageRef, {
+                            totalTime: newTotalTime,
+                            taskCount: newTaskCount,
+                            averageTime: newAverageTime,
+                        });
+                    }
+                });
+            } catch (e) {
+                console.error("Transaction failed: ", e);
+            }
+        }
+    }
+    // --- End of Phase 1 Logic ---
+
     if (completedTask.collaborationInfo) {
         await finishCollaborativeTask(completedTask, completedTask.notes || '');
     } else {
@@ -874,6 +924,57 @@ export async function deleteRequirement(requirementId: string): Promise<void> {
     const reqRef = doc(db, 'requirements', requirementId);
     await deleteDoc(reqRef);
 }
+
+// --- Data Migration for Averages ---
+export async function runHistoricalAverageMigration(): Promise<{ processed: number; migrated: number }> {
+    await waitForAuth();
+    
+    const tasksQuery = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
+    const tasksSnapshot = await getDocs(tasksQuery);
+
+    if (tasksSnapshot.empty) return { processed: 0, migrated: 0 };
+
+    const averagesToUpdate: Record<string, { totalTime: number; taskCount: number }> = {};
+    let migratedCount = 0;
+
+    tasksSnapshot.docs.forEach(doc => {
+        const task = doc.data() as CompletedTask;
+
+        // Apply the "25-" filter
+        if (task.otId && task.otId.startsWith('25-')) {
+            const otPower = task.details.power;
+            const taskType = task.details.task;
+            
+            if (otPower && taskType) {
+                const averageId = `${otPower}-${taskType}`;
+                if (!averagesToUpdate[averageId]) {
+                    averagesToUpdate[averageId] = { totalTime: 0, taskCount: 0 };
+                }
+                averagesToUpdate[averageId].totalTime += task.actualTime;
+                averagesToUpdate[averageId].taskCount += 1;
+                migratedCount++;
+            }
+        }
+    });
+
+    const batch = writeBatch(db);
+    for (const id in averagesToUpdate) {
+        const data = averagesToUpdate[id];
+        const averageRef = doc(TaskAveragesCollection, id);
+        const averageData: TaskAverage = {
+            id,
+            totalTime: data.totalTime,
+            taskCount: data.taskCount,
+            averageTime: data.totalTime / data.taskCount,
+        };
+        batch.set(averageRef, averageData, { merge: true });
+    }
+
+    await batch.commit();
+
+    return { processed: tasksSnapshot.size, migrated: migratedCount };
+}
+
 
 
 export { deleteField, collection, addDoc, doc, setDoc };
