@@ -16,7 +16,6 @@ import { onSnapshot, query, collection, where, and } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { CheckCircle, Play, Users } from 'lucide-react';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks } from '@/lib/constants';
 
 interface AssignedTask extends CurrentTaskInfo {}
 
@@ -144,7 +143,6 @@ export default function AssignedTasksPage() {
                         <TableBody>
                             {assignedTasks.length > 0 ? (
                                 assignedTasks.map((task) => {
-                                    const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'N/A';
                                     const previousTime = task.elapsedTime || 0;
                                     const isCollaboration = task.completionStatus === 'Colaborador';
                                     
@@ -154,7 +152,7 @@ export default function AssignedTasksPage() {
                                                 <div className="font-medium">{task.otId}</div>
                                                 <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                             </TableCell>
-                                            <TableCell>{taskLabel}</TableCell>
+                                            <TableCell>{task.taskName || 'N/A'}</TableCell>
                                             <TableCell>
                                                 <div className="flex flex-col">
                                                     <span className="text-destructive font-semibold">
