@@ -6,13 +6,11 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MoreVertical, Smartphone, Tablet, PlusCircle, ChevronDown, Tool, Truck } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { PriorityIcon } from "@/components/priority-icon";
-import { Separator } from "@/components/ui/separator";
-
 
 // --- Componente del Mock-up: Split Button ---
 const SplitButtonMockup = () => {
