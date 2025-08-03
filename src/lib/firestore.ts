@@ -415,7 +415,7 @@ export async function addExternalService(data: { id: string, cliente: string, se
         power: 'N/A',
         rpm: 'N/A',
         tension: 'N/A',
-        tasks: [],
+        tasks: [], // An external service OT itself has no predefined tasks
     };
     batch.set(otRef, shellOt);
 
@@ -540,6 +540,29 @@ export async function completeTask(completedTask: CompletedTask): Promise<void> 
     } else {
         const taskRef = doc(db, 'tasks', completedTask.uniqueId);
         await setDoc(taskRef, completedTask, { merge: true });
+    }
+    
+    // --- NEW LOGIC FOR OT COMPLETION ---
+    const otRef = doc(db, 'ots', completedTask.otId);
+    const otSnap = await getDoc(otRef);
+    if (otSnap.exists()) {
+        const ot = otSnap.data() as OT;
+        if (ot.status === 'En Proceso') {
+            // Check if any other tasks for this OT are still active or pending
+            const activeTasksQuery = query(
+                collection(db, 'tasks'),
+                where('otId', '==', ot.id),
+                where('status', 'in', ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'])
+            );
+            const activeTasksSnap = await getDocs(activeTasksQuery);
+            
+            // If the completed task was the LAST active/pending one, finalize the OT.
+            // We check for size > 0 because the current task is still in the process of being finalized in this transaction.
+            // If another task still exists, the count will be > 0. If it was the last one, it will be 0 after this one is done.
+            if (activeTasksSnap.empty) {
+                await updateDoc(otRef, { status: 'Finalizado' });
+            }
+        }
     }
 }
 
