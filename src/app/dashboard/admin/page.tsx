@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Users, Wrench, Link as LinkIcon, Search, Loader2, Info, User as UserIcon } from 'lucide-react';
+import { Clock, Users, Wrench, Link as LinkIcon, Search, Loader2, Info, User as UserIcon, MoreVertical } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
@@ -22,6 +22,7 @@ import { AiAgentChat } from '@/components/ai-agent-chat';
 import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { IdealTime } from '@/lib/firestore';
+import { PriorityIcon } from '@/components/priority-icon';
 
 const users = userDatabase.users;
 
@@ -287,8 +288,26 @@ export default function AdminDashboardPage() {
                      <Accordion type="single" collapsible className="w-full">
                         {filteredWorkOrders.map(ot => ot && (
                             <AccordionItem value={ot.id} key={ot.id}>
-                                <AccordionTrigger>
-                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full pr-4 text-left">
+                                <AccordionTrigger className="hover:no-underline p-2 rounded-lg hover:bg-muted/50 data-[state=open]:bg-muted/50">
+                                    {/* Mobile Card View */}
+                                    <div className="flex flex-col text-left w-full sm:hidden">
+                                        <div className="flex justify-between items-start">
+                                            <div>
+                                                <p className="font-mono font-semibold">{ot.id}</p>
+                                                <p className="text-sm text-muted-foreground">{ot.cliente}</p>
+                                            </div>
+                                            <PriorityIcon priority={ot.prioridad} />
+                                        </div>
+                                        <p className="text-xs text-muted-foreground capitalize mt-2">{ot.type} {ot.marca} - {ot.power} - {getDisplayRpm(ot)}</p>
+                                        <div className="flex items-center justify-between text-sm mt-2">
+                                            <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                            <div className="flex items-center gap-2">
+                                                <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(ot.totalRealTime)} / {formatHoursAndMinutes(ot.totalExpectedTime)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {/* Desktop Table-like View */}
+                                    <div className="hidden sm:flex sm:flex-row sm:items-center sm:justify-between w-full pr-4 text-left">
                                         <div className="flex-1 space-y-1">
                                             <div className="flex items-center gap-4">
                                                 <div className="flex items-baseline gap-2">
@@ -308,17 +327,17 @@ export default function AdminDashboardPage() {
                                         </div>
                                     </div>
                                 </AccordionTrigger>
-                                <AccordionContent className="p-4 bg-muted/50 rounded-md">
-                                    <div className='mb-4 space-y-2 text-sm'>
+                                <AccordionContent className="p-2 sm:p-4 bg-muted/50 rounded-md">
+                                    <div className='mb-4 space-y-2 text-sm px-2'>
                                         <div className='flex items-center'><Users className="inline h-4 w-4 mr-2" /> <strong>Intervinieron:</strong> <span className="ml-1">{ot.interventions.join(', ')}</span></div>
                                     </div>
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>Tarea</TableHead>
-                                                <TableHead>Usuario(s)</TableHead>
+                                                <TableHead className="hidden md:table-cell">Usuario(s)</TableHead>
                                                 <TableHead>T. Real</TableHead>
-                                                <TableHead>T. Esperado</TableHead>
+                                                <TableHead className="hidden md:table-cell">T. Esperado</TableHead>
                                                 <TableHead>Rendimiento</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -340,7 +359,7 @@ export default function AdminDashboardPage() {
                                                    <React.Fragment key={index}>
                                                         <TableRow>
                                                             <TableCell>
-                                                              <div className="flex items-center gap-2">
+                                                              <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
                                                                 {task.isMecanizado ? (
                                                                     <Dialog>
                                                                         <DialogTrigger asChild>
@@ -368,14 +387,17 @@ export default function AdminDashboardPage() {
                                                                     task.taskLabel
                                                                 )}
                                                                 {(task.isCollaboration || task.isTransfer) && (
-                                                                    <Badge variant="outline" className='border-blue-500 text-blue-600'>
+                                                                    <Badge variant="outline" className='border-blue-500 text-blue-600 mt-1 sm:mt-0'>
                                                                         <LinkIcon className="h-3 w-3 mr-1" />
                                                                         {task.isCollaboration ? 'Colaboración' : 'Transferencia'}
                                                                     </Badge>
                                                                 )}
+                                                                <div className="block md:hidden text-xs text-muted-foreground mt-1">
+                                                                    ({task.participants.map(p => p.userName).join(', ')})
+                                                                </div>
                                                               </div>
                                                             </TableCell>
-                                                            <TableCell>
+                                                            <TableCell className="hidden md:table-cell">
                                                                 <TooltipProvider>
                                                                     <Tooltip>
                                                                         <TooltipTrigger>
@@ -396,7 +418,7 @@ export default function AdminDashboardPage() {
                                                                 </TooltipProvider>
                                                             </TableCell>
                                                             <TableCell>{formatHoursAndMinutes(task.totalActualTime)}</TableCell>
-                                                            <TableCell className="flex items-center gap-1">
+                                                            <TableCell className="hidden md:table-cell items-center gap-1">
                                                                 {formatHoursAndMinutes(task.suggestedTime)}
                                                                 {isOutdated && (
                                                                     <TooltipProvider>
@@ -419,9 +441,10 @@ export default function AdminDashboardPage() {
                                         </TableBody>
                                         <TableFooter>
                                             <TableRow className="font-semibold bg-muted/80 hover:bg-muted/80">
-                                                <TableCell colSpan={2} className="text-right">TOTALES:</TableCell>
+                                                <TableCell colSpan={2} className="text-right hidden md:table-cell">TOTALES:</TableCell>
+                                                <TableCell className="text-right md:hidden">TOTAL:</TableCell>
                                                 <TableCell>{formatHoursAndMinutes(ot.totalRealTime)}</TableCell>
-                                                <TableCell>{formatHoursAndMinutes(ot.totalExpectedTime)}</TableCell>
+                                                <TableCell className="hidden md:table-cell">{formatHoursAndMinutes(ot.totalExpectedTime)}</TableCell>
                                                 <TableCell><Badge variant="default" className={getPerformanceColor(ot.performance)}>{ot.performance}</Badge></TableCell>
                                             </TableRow>
                                         </TableFooter>
