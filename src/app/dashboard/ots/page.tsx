@@ -481,11 +481,11 @@ export default function OTsPage() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem disabled>
-                            <Truck className="mr-2 h-4 w-4" />
+                            <span className="mr-2 h-4 w-4" />
                             <span>Crear Servicio Externo</span>
                         </DropdownMenuItem>
                          <DropdownMenuItem disabled>
-                            <Tool className="mr-2 h-4 w-4" />
+                            <span className="mr-2 h-4 w-4" />
                             <span>Asignar Tarea Interna</span>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -772,5 +772,3 @@ export default function OTsPage() {
     </div>
   );
 }
-
-    
