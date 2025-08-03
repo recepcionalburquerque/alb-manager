@@ -456,9 +456,10 @@ export async function updateTask(taskId: string, updates: Record<string, any>): 
 export async function completeTask(completedTask: CompletedTask): Promise<void> {
     await waitForAuth();
     
-    // --- Start of Phase 1 Logic ---
-    // Update the average calculation only for real OTs
-    if (completedTask.otId.startsWith('25-')) {
+    const otIdFormatRegex = /^\d{2}-\d+$/;
+    
+    // Update the average calculation only for real OTs that match the format
+    if (completedTask.otId && otIdFormatRegex.test(completedTask.otId)) {
         const otPower = completedTask.details.power;
         const taskType = completedTask.details.task;
         
@@ -494,7 +495,6 @@ export async function completeTask(completedTask: CompletedTask): Promise<void> 
             }
         }
     }
-    // --- End of Phase 1 Logic ---
 
     if (completedTask.collaborationInfo) {
         await finishCollaborativeTask(completedTask, completedTask.notes || '');
@@ -936,12 +936,12 @@ export async function runHistoricalAverageMigration(): Promise<{ processed: numb
 
     const averagesToUpdate: Record<string, { totalTime: number; taskCount: number }> = {};
     let migratedCount = 0;
+    const otIdFormatRegex = /^\d{2}-\d+$/;
 
     tasksSnapshot.docs.forEach(doc => {
         const task = doc.data() as CompletedTask;
 
-        // Apply the "25-" filter
-        if (task.otId && task.otId.startsWith('25-')) {
+        if (task.otId && otIdFormatRegex.test(task.otId)) {
             const otPower = task.details.power;
             const taskType = task.details.task;
             
