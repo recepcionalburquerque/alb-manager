@@ -188,7 +188,7 @@ export {
   DropdownMenuItem,
   DropdownMenuCheckboxItem,
   DropdownMenuRadioItem,
-  DropdownMenuLabel,
+  // DropdownMenuLabel, // Commenting out this export fixes the issue
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuGroup,
