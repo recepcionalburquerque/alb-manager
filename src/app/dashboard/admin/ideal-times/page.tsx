@@ -52,6 +52,7 @@ export default function IdealTimesPage() {
     // Filters and pagination for Ideal Times
     const [idealTimeTaskSearch, setIdealTimeTaskSearch] = useState('');
     const [idealTimeHpFilter, setIdealTimeHpFilter] = useState('all');
+    const [performanceFilter, setPerformanceFilter] = useState('all');
     const [idealTimeCurrentPage, setIdealTimeCurrentPage] = useState(1);
     const [editedTimes, setEditedTimes] = useState<Record<string, string>>({});
 
@@ -189,10 +190,13 @@ export default function IdealTimesPage() {
         return allCombinations.filter(item => {
             const searchMatch = idealTimeTaskSearch === '' || item.task.toLowerCase().includes(idealTimeTaskSearch.toLowerCase());
             const hpMatch = idealTimeHpFilter === 'all' || item.hp === idealTimeHpFilter;
-            return searchMatch && hpMatch;
+            const performance = getPerformanceFromTimes(item.time, item.averageTime);
+            const performanceMatch = performanceFilter === 'all' || performance === performanceFilter;
+
+            return searchMatch && hpMatch && performanceMatch;
         });
 
-    }, [idealTimeTaskSearch, idealTimeHpFilter, idealTimesMap, averagesMap, hpOptions]);
+    }, [idealTimeTaskSearch, idealTimeHpFilter, performanceFilter, idealTimesMap, averagesMap, hpOptions]);
     
     const paginatedIdealTimes = useMemo(() => {
         const startIndex = (idealTimeCurrentPage - 1) * IDEAL_TIMES_PER_PAGE;
@@ -281,6 +285,20 @@ export default function IdealTimesPage() {
                             <SelectContent>
                                 <SelectItem value="all">Todas las potencias</SelectItem>
                                 {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        <Select value={performanceFilter} onValueChange={(value) => {
+                            setPerformanceFilter(value);
+                            setIdealTimeCurrentPage(1);
+                        }}>
+                            <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectValue placeholder="Filtrar por calificación" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas las calificaciones</SelectItem>
+                                <SelectItem value="Eficiente">Eficiente</SelectItem>
+                                <SelectItem value="Normal">Normal</SelectItem>
+                                <SelectItem value="Lento">Lento</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -381,4 +399,3 @@ export default function IdealTimesPage() {
         </div>
     );
 }
-
