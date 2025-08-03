@@ -14,7 +14,7 @@ export default function DashboardLayout({
         <DashboardNav />
       </Sidebar>
       <SidebarInset>
-        <div className="flex h-screen w-full flex-col">
+        <div className="flex w-full flex-col min-h-screen">
           <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-6 sm:static sm:h-auto sm:border-0 sm:bg-transparent">
              <div className="md:hidden">
                 {/* Mobile sidebar trigger can go here if needed in the future */}
