@@ -1,36 +1,29 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Edit, Users, FileUp, Wrench, Link as LinkIcon, Search, Loader2, Info, FileDown, User as UserIcon } from 'lucide-react';
+import { Clock, Users, Wrench, Link as LinkIcon, Search, Loader2, Info, User as UserIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
-import { IdealTimeImporter } from '@/components/ideal-time-importer';
 import type { OT, Priority } from '../ots/page';
 import { userDatabase } from '@/lib/mock-data';
 import type { CompletedTask, CurrentTaskInfo } from '../tasks/current/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AiAgentChat } from '@/components/ai-agent-chat';
-import { onSnapshot, collection, query, where, doc, setDoc } from 'firebase/firestore';
+import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { IdealTime } from '@/lib/firestore';
-import { upsertIdealTime } from '@/lib/firestore';
-import * as XLSX from 'xlsx';
-import { useToast } from '@/hooks/use-toast';
-
 
 const users = userDatabase.users;
-const IDEAL_TIMES_PER_PAGE = 15;
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -93,76 +86,12 @@ export default function AdminDashboardPage() {
     const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [importDialogOpen, setImportDialogOpen] = useState(false);
-    const { toast } = useToast();
 
     // Filters for OTs
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [priorityFilter, setPriorityFilter] = useState('all');
     
-    // Filters and pagination for Ideal Times
-    const [idealTimeTaskSearch, setIdealTimeTaskSearch] = useState('');
-    const [idealTimeHpFilter, setIdealTimeHpFilter] = useState('all');
-    const [idealTimeCurrentPage, setIdealTimeCurrentPage] = useState(1);
-    const [editedTimes, setEditedTimes] = useState<Record<string, string>>({});
-
-    const handleIdealTimeChange = (id: string, value: string) => {
-        setEditedTimes(prev => {
-            const newEdited = { ...prev };
-            if (value.trim() === '') {
-                delete newEdited[id];
-            } else {
-                newEdited[id] = value;
-            }
-            return newEdited;
-        });
-    };
-
-    const handleSaveIdealTime = async (id: string) => {
-        const newTimeStr = editedTimes[id];
-        if (typeof newTimeStr === 'undefined') return;
-
-        const newTime = parseFloat(newTimeStr.replace(',', '.'));
-        if (isNaN(newTime) || newTime < 0) {
-            // handle error - maybe a toast
-            return;
-        }
-
-        const [power, ...taskParts] = id.split('-');
-        const taskId = taskParts.join('-'); 
-        
-        const taskLabel = availableTasks.find(t => t.id === taskId)?.label || taskId;
-        
-        const idealTimeDoc: IdealTime = { id, power, task: taskLabel, time: newTime };
-        
-        try {
-            await upsertIdealTime(idealTimeDoc);
-            setEditedTimes(prev => {
-                const newEdited = { ...prev };
-                delete newEdited[id];
-                return newEdited;
-            });
-            // Firestore listener will update the main idealTimes state
-        } catch (error) {
-            console.error("Error saving ideal time:", error);
-        }
-    };
-
-    const handleSaveAllIdealTimes = async () => {
-        const promises = Object.entries(editedTimes).map(([id, timeStr]) => {
-            const newTime = parseFloat(timeStr.replace(',', '.'));
-            if (isNaN(newTime) || newTime < 0) return Promise.resolve();
-            const [power, ...taskParts] = id.split('-');
-            const taskId = taskParts.join('-');
-            const taskLabel = availableTasks.find(t => t.id === taskId)?.label || taskId;
-            const idealTimeDoc: IdealTime = { id, power, task: taskLabel, time: newTime };
-            return upsertIdealTime(idealTimeDoc);
-        });
-        await Promise.all(promises);
-        setEditedTimes({});
-    };
-
     useEffect(() => {
         setIsLoading(true);
 
@@ -288,84 +217,6 @@ export default function AdminDashboardPage() {
         return map;
     }, [idealTimes]);
     
-    const hpOptions = useMemo(() => {
-        const allHps = [...new Set(idealTimes.map(it => it.power))];
-        // Custom sort for HP values
-        allHps.sort((a, b) => {
-            const numA = parseFloat(a.replace(' HP', ''));
-            const numB = parseFloat(b.replace(' HP', ''));
-            if (isNaN(numA)) return 1; // 'N/A' or others go to the end
-            if (isNaN(numB)) return -1;
-            return numA - numB;
-        });
-        return allHps;
-    }, [idealTimes]);
-
-
-    const filteredIdealTimes = useMemo(() => {
-        const idealTimesData = hpOptions.flatMap(hp => 
-            availableTasks.map(task => {
-                const id = `${hp}-${task.id}`;
-                const time = idealTimesMap.get(id)?.time ?? null;
-                return { id, hp, task: task.label, taskId: task.id, time };
-            })
-        );
-        
-        const withAverages = idealTimesData.map(idealTime => {
-            const matchingTasks = allCompletedTasks.filter(
-                completed => completed.details.power === idealTime.hp && completed.details.task === idealTime.taskId
-            );
-            
-            if (matchingTasks.length === 0) {
-                return { ...idealTime, averageTime: null };
-            }
-
-            const totalRealSeconds = matchingTasks.reduce((acc, task) => acc + task.actualTime, 0);
-            const averageTimeInHours = (totalRealSeconds / matchingTasks.length) / 3600;
-
-            return { ...idealTime, averageTime: averageTimeInHours };
-        });
-
-        return withAverages.filter(item => {
-            const searchMatch = idealTimeTaskSearch === '' || item.task.toLowerCase().includes(idealTimeTaskSearch.toLowerCase());
-            const hpMatch = idealTimeHpFilter === 'all' || item.hp === idealTimeHpFilter;
-            return searchMatch && hpMatch;
-        });
-
-    }, [allCompletedTasks, idealTimeTaskSearch, idealTimeHpFilter, idealTimesMap, hpOptions]);
-    
-    const paginatedIdealTimes = useMemo(() => {
-        const startIndex = (idealTimeCurrentPage - 1) * IDEAL_TIMES_PER_PAGE;
-        return filteredIdealTimes.slice(startIndex, startIndex + IDEAL_TIMES_PER_PAGE);
-    }, [filteredIdealTimes, idealTimeCurrentPage]);
-    
-    const totalIdealTimePages = Math.ceil(filteredIdealTimes.length / IDEAL_TIMES_PER_PAGE);
-
-    const isAnyTimeEdited = Object.keys(editedTimes).length > 0;
-
-    const handleExportIdealTimes = () => {
-        if (filteredIdealTimes.length === 0) {
-            toast({
-                title: "No hay datos para exportar",
-                description: "Ajuste los filtros si es necesario.",
-                variant: "default",
-            });
-            return;
-        }
-
-        const dataToExport = filteredIdealTimes.map(item => ({
-            'Potencia': item.hp,
-            'Tarea': item.task,
-            'Tiempo (horas)': item.time !== null ? String(item.time).replace('.', ',') : '',
-            'Promedio Real (horas)': item.averageTime !== null ? item.averageTime : '',
-        }));
-
-        const ws = XLSX.utils.json_to_sheet(dataToExport);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Tiempos Ideales");
-        XLSX.writeFile(wb, "tiempos_ideales_export.xlsx");
-    };
-
     const getDisplayRpm = (ot: OT) => {
         if (ot.rpm === 'Otras' && ot.customRpm) {
           return `${ot.customRpm} RPM`;
@@ -583,156 +434,9 @@ export default function AdminDashboardPage() {
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                    <div>
-                        <CardTitle>Gestión de Tiempos Ideales</CardTitle>
-                        <CardDescription>Modificar los tiempos de trabajo sugeridos y comparar con promedios reales.</CardDescription>
-                    </div>
-                     <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-                        <Button variant="outline" onClick={handleExportIdealTimes}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
-                        <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-                            <DialogTrigger asChild>
-                                <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                                <DialogHeader>
-                                    <DialogTitle>Importar Tiempos Ideales desde Excel</DialogTitle>
-                                    <DialogDescription>
-                                        Suba un archivo .xlsx para cargar o actualizar los tiempos ideales en lote.
-                                    </DialogDescription>
-                                </DialogHeader>
-                                <IdealTimeImporter onImport={() => {
-                                    setImportDialogOpen(false);
-                                }}/>
-                            </DialogContent>
-                        </Dialog>
-                         {isAnyTimeEdited && <Button onClick={handleSaveAllIdealTimes}>Guardar Todo</Button>}
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex flex-col sm:flex-row gap-2 mb-4">
-                        <div className="relative">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="search"
-                                placeholder="Buscar por tarea..."
-                                className="pl-8 sm:w-[250px]"
-                                value={idealTimeTaskSearch}
-                                onChange={(e) => {
-                                    setIdealTimeTaskSearch(e.target.value);
-                                    setIdealTimeCurrentPage(1);
-                                }}
-                            />
-                        </div>
-                        <Select value={idealTimeHpFilter} onValueChange={(value) => {
-                            setIdealTimeHpFilter(value);
-                            setIdealTimeCurrentPage(1);
-                        }}>
-                            <SelectTrigger className="w-full sm:w-[180px]">
-                                <SelectValue placeholder="Filtrar por potencia" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">Todas las potencias</SelectItem>
-                                {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    <div className="rounded-md border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Potencia (HP)</TableHead>
-                                    <TableHead>Tarea</TableHead>
-                                    <TableHead>T. Esperado Actual</TableHead>
-                                    <TableHead>Nuevo Tiempo (hs)</TableHead>
-                                    <TableHead>Promedio Real</TableHead>
-                                    <TableHead className="text-right">Acción</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                               {paginatedIdealTimes.length > 0 ? paginatedIdealTimes.map((item) => {
-                                   const avgPerformance = getPerformanceFromTimes(item.time, item.averageTime);
-                                   const isEdited = typeof editedTimes[item.id] !== 'undefined';
-                                   return (
-                                    <TableRow key={item.id}>
-                                       <TableCell>{item.hp}</TableCell>
-                                       <TableCell>{item.task}</TableCell>
-                                       <TableCell>
-                                           <div className="h-10 flex items-center px-3 rounded-md border border-input bg-muted/50 text-sm">
-                                               {formatHoursAndMinutes(item.time)}
-                                           </div>
-                                       </TableCell>
-                                       <TableCell>
-                                            <Input 
-                                                className={cn("max-w-[120px]", isEdited && "border-primary ring-1 ring-primary")} 
-                                                value={editedTimes[item.id] || ''}
-                                                onChange={(e) => handleIdealTimeChange(item.id, e.target.value)}
-                                                placeholder="Ej: 2,5"
-                                            />
-                                        </TableCell>
-                                       <TableCell>
-                                            {item.averageTime !== null ? (
-                                                 <div className="flex items-center gap-2">
-                                                    <span>{formatHoursAndMinutes(item.averageTime)}</span>
-                                                    <Badge variant="default" className={getPerformanceColor(avgPerformance)}>{avgPerformance}</Badge>
-                                                 </div>
-                                            ) : (
-                                                <span className="text-muted-foreground">N/A</span>
-                                            )}
-                                       </TableCell>
-                                       <TableCell className="text-right">
-                                           <Button 
-                                            variant={isEdited ? "default" : "ghost"} 
-                                            size="sm"
-                                            onClick={() => handleSaveIdealTime(item.id)}
-                                            disabled={!isEdited}
-                                            >
-                                            <Edit className="h-4 w-4 mr-2" />Guardar
-                                           </Button>
-                                       </TableCell>
-                                   </TableRow>
-                               );
-                            }) : (
-                                <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center">
-                                        No se encontraron resultados para los filtros seleccionados.
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                            </TableBody>
-                        </Table>
-                    </div>
-                     <div className="flex items-center justify-end space-x-2 p-4">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setIdealTimeCurrentPage(prev => Math.max(prev - 1, 1))}
-                            disabled={idealTimeCurrentPage === 1}
-                        >
-                            Anterior
-                        </Button>
-                        <span className="text-sm text-muted-foreground">
-                            Página {idealTimeCurrentPage} de {totalIdealTimePages > 0 ? totalIdealTimePages : 1}
-                        </span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setIdealTimeCurrentPage(prev => Math.min(prev + 1, totalIdealTimePages))}
-                            disabled={idealTimeCurrentPage === totalIdealTimePages || totalIdealTimePages === 0}
-                        >
-                            Siguiente
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
             <AiAgentChat />
         </div>
     );
 }
-
-    
-
-    
 
     
