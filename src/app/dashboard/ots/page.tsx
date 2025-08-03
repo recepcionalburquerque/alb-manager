@@ -28,6 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
+import { PriorityIcon } from '@/components/priority-icon';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -370,6 +371,62 @@ export default function OTsPage() {
 
   const canShowActions = user?.role === 'Administrador' || user?.role === 'Coordinador';
 
+  const OtActionsMenu = ({ ot }: { ot: OT }) => (
+     <AlertDialog>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+            <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isProcessing}>
+                <MoreHorizontal className="h-4 w-4" />
+                <span className="sr-only">Toggle menu</span>
+            </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Acciones</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => handleGenerateQr(ot)}>
+                <QrCode className="mr-2 h-4 w-4" />
+                Generar QR
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleEditClick(ot)}>
+                <FileEdit className="mr-2 h-4 w-4" />
+                Editar
+            </DropdownMenuItem>
+            {user?.role === 'Administrador' && (
+                <>
+                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
+                    <History className="mr-2 h-4 w-4" />
+                    Forzar Estado
+                </DropdownMenuItem>
+                {ot.history && ot.history.length > 0 && (
+                    <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleHistoryClick(ot); }}>
+                    <History className="mr-2 h-4 w-4 text-blue-500" />
+                    Ver Historial
+                </DropdownMenuItem>
+                )}
+                </>
+            )}
+            <AlertDialogTrigger asChild>
+                <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={(e) => e.preventDefault()}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Eliminar
+                </DropdownMenuItem>
+            </AlertDialogTrigger>
+            </DropdownMenuContent>
+        </DropdownMenu>
+        <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>¿Está seguro de eliminar la OT {ot.id}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Esta acción no se puede deshacer. Se eliminará permanentemente la orden de trabajo y todas sus tareas asociadas.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => handleDeleteOt(ot.id)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+  );
 
   return (
     <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -471,112 +528,93 @@ export default function OTsPage() {
                 </Popover>
             </div>
         </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>OT Nº</TableHead>
-                <TableHead className="hidden md:table-cell">Cliente</TableHead>
-                <TableHead>Especificaciones</TableHead>
-                <TableHead>Prioridad</TableHead>
-                <TableHead>Fecha Entrega</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={7} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
-              ) : paginatedOts.length > 0 ? (
-                paginatedOts.map((ot) => (
-                  <TableRow key={ot.id}>
-                    <TableCell>
-                      <div className="font-mono font-semibold">{ot.id}</div>
-                      <div className="text-xs text-muted-foreground md:hidden">{ot.cliente}</div>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">{ot.cliente}</TableCell>
-                    <TableCell>{ot.type} / {ot.power} / {getDisplayRpm(ot)}</TableCell>
-                    <TableCell><Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge></TableCell>
-                    <TableCell>
-                      {ot.deliveryDate ? (
-                        <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-muted-foreground" />
-                          <span>{format(new Date(ot.deliveryDate), 'dd/MM/yyyy')}</span>
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground">N/A</span>
-                      )}
-                    </TableCell>
-                    <TableCell><Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge></TableCell>
-                    <TableCell className="text-right">
-                      {canShowActions && (
-                        <AlertDialog>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isProcessing}>
-                                  <MoreHorizontal className="h-4 w-4" />
-                                  <span className="sr-only">Toggle menu</span>
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={() => handleGenerateQr(ot)}>
-                                  <QrCode className="mr-2 h-4 w-4" />
-                                  Generar QR
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleEditClick(ot)}>
-                                  <FileEdit className="mr-2 h-4 w-4" />
-                                  Editar
-                                </DropdownMenuItem>
-                                {user?.role === 'Administrador' && (
-                                  <>
-                                    <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
-                                        <History className="mr-2 h-4 w-4" />
-                                        Forzar Estado
-                                    </DropdownMenuItem>
-                                    {ot.history && ot.history.length > 0 && (
-                                       <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleHistoryClick(ot); }}>
-                                          <History className="mr-2 h-4 w-4 text-blue-500" />
-                                          Ver Historial
-                                      </DropdownMenuItem>
-                                    )}
-                                  </>
-                                )}
-                                 <AlertDialogTrigger asChild>
-                                    <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={(e) => e.preventDefault()}>
-                                      <Trash2 className="mr-2 h-4 w-4" />
-                                      Eliminar
-                                    </DropdownMenuItem>
-                                 </AlertDialogTrigger>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                            <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                      <AlertDialogTitle>¿Está seguro de eliminar la OT {ot.id}?</AlertDialogTitle>
-                                      <AlertDialogDescription>
-                                          Esta acción no se puede deshacer. Se eliminará permanentemente la orden de trabajo y todas sus tareas asociadas.
-                                      </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                      <AlertDialogAction onClick={() => handleDeleteOt(ot.id)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
-                                  </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
+        <CardContent className="p-0 md:p-0">
+          {/* Desktop Table */}
+          <div className="hidden md:block">
+            <Table>
+                <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={7} className="h-24 text-center">
-                    No se encontraron órdenes de trabajo. ¡Cree la primera para comenzar!
-                  </TableCell>
+                    <TableHead>OT Nº</TableHead>
+                    <TableHead>Cliente</TableHead>
+                    <TableHead>Especificaciones</TableHead>
+                    <TableHead>Prioridad</TableHead>
+                    <TableHead>Fecha Entrega</TableHead>
+                    <TableHead>Estado</TableHead>
+                    <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                </TableHeader>
+                <TableBody>
+                {isLoading ? (
+                    <TableRow><TableCell colSpan={7} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
+                ) : paginatedOts.length > 0 ? (
+                    paginatedOts.map((ot) => (
+                    <TableRow key={ot.id}>
+                        <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
+                        <TableCell>{ot.cliente}</TableCell>
+                        <TableCell>{ot.type} / {ot.power} / {getDisplayRpm(ot)}</TableCell>
+                        <TableCell><Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge></TableCell>
+                        <TableCell>
+                        {ot.deliveryDate ? (
+                            <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-muted-foreground" />
+                            <span>{format(new Date(ot.deliveryDate), 'dd/MM/yyyy')}</span>
+                            </div>
+                        ) : (
+                            <span className="text-muted-foreground">N/A</span>
+                        )}
+                        </TableCell>
+                        <TableCell><Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge></TableCell>
+                        <TableCell className="text-right">
+                        {canShowActions && <OtActionsMenu ot={ot} />}
+                        </TableCell>
+                    </TableRow>
+                    ))
+                ) : (
+                    <TableRow>
+                    <TableCell colSpan={7} className="h-24 text-center">
+                        No se encontraron órdenes de trabajo. ¡Cree la primera para comenzar!
+                    </TableCell>
+                    </TableRow>
+                )}
+                </TableBody>
+            </Table>
+          </div>
+
+          {/* Mobile Card List */}
+          <div className="block md:hidden space-y-4 p-4">
+             {isLoading ? (
+                 <div className="flex justify-center items-center h-24"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></div>
+             ) : paginatedOts.length > 0 ? (
+                paginatedOts.map((ot) => (
+                    <Card key={ot.id}>
+                        <CardHeader className="p-4">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <CardTitle className="text-base font-mono">{ot.id}</CardTitle>
+                                    <CardDescription>{ot.cliente}</CardDescription>
+                                </div>
+                                <PriorityIcon priority={ot.prioridad} />
+                            </div>
+                        </CardHeader>
+                        <CardContent className="p-4 pt-0 space-y-3">
+                            <p className="text-sm text-muted-foreground">{ot.type} / {ot.power} / {getDisplayRpm(ot)}</p>
+                             {ot.deliveryDate && (
+                                <div className="flex items-center gap-2 text-sm">
+                                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                                    <span>{format(new Date(ot.deliveryDate), 'dd/MM/yyyy')}</span>
+                                </div>
+                            )}
+                             <div className="flex justify-between items-center mt-2">
+                                <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                {canShowActions && <OtActionsMenu ot={ot} />}
+                             </div>
+                        </CardContent>
+                    </Card>
+                ))
+             ) : (
+                <div className="text-center py-10 text-muted-foreground">No se encontraron órdenes de trabajo.</div>
+             )}
+          </div>
         </CardContent>
          <div className="flex items-center justify-end space-x-2 p-4 border-t">
             <Button
@@ -717,3 +755,5 @@ export default function OTsPage() {
     </div>
   );
 }
+
+    
