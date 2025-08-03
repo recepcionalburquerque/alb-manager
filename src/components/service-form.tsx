@@ -14,27 +14,38 @@ import type { ClientWithId } from './client-form';
 import { debounce } from 'lodash';
 import { type Priority } from '@/app/dashboard/ots/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { userDatabase } from '@/lib/mock-data';
+import { Badge } from './ui/badge';
+import { ScrollArea } from './ui/scroll-area';
+import { Checkbox } from './ui/checkbox';
 
 interface ServiceFormProps {
     onSubmit: (data: any) => void;
+    busyOperators: string[];
 }
 
 const serviceFormSchema = z.object({
+    id: z.string().min(1, 'El número de OT es requerido.'),
     cliente: z.string().min(1, 'El cliente es requerido.'),
-    observaciones: z.string().min(1, 'La descripción del servicio es requerida.'),
+    serviceDescription: z.string().min(1, 'La descripción del servicio es requerida.'),
     prioridad: z.enum(['Normal', 'Alto', 'Urgente']).default('Normal'),
+    operatorIds: z.array(z.string()).min(1, 'Debe seleccionar al menos un operario.'),
 });
 
 type ServiceFormData = z.infer<typeof serviceFormSchema>;
 
-const defaultValues: ServiceFormData = {
+const defaultValues: Omit<ServiceFormData, 'operatorIds'> & { operatorIds: string[] } = {
+    id: '',
     cliente: '',
-    observaciones: '',
+    serviceDescription: '',
     prioridad: 'Normal',
+    operatorIds: [],
 };
 
-export function ServiceForm({ onSubmit }: ServiceFormProps) {
-    const { register, handleSubmit, control, setValue, formState: { errors } } = useForm<ServiceFormData>({
+const operators = userDatabase.users.filter(u => u.role === 'Operario');
+
+export function ServiceForm({ onSubmit, busyOperators }: ServiceFormProps) {
+    const { register, handleSubmit, control, setValue, watch, formState: { errors } } = useForm<ServiceFormData>({
         resolver: zodResolver(serviceFormSchema),
         defaultValues,
     });
@@ -72,8 +83,19 @@ export function ServiceForm({ onSubmit }: ServiceFormProps) {
     
     const showSuggestions = clientSuggestions.length > 0 && clientSuggestions.some(c => c.name.toLowerCase() !== clientSearch.toLowerCase());
 
+    const selectedOperators = watch('operatorIds') || [];
+
     return (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pt-4">
+             <div className="grid gap-2">
+                <Label htmlFor="ot-id-service">Número de OT</Label>
+                <Input 
+                    id="ot-id-service" 
+                    {...register('id')}
+                    placeholder="Ej: 25-0123" 
+                />
+                {errors.id && <p className="text-sm text-destructive">{errors.id.message}</p>}
+            </div>
             <div className="grid gap-2 relative">
                 <Label htmlFor="cliente-service">Cliente</Label>
                 <Input 
@@ -104,10 +126,51 @@ export function ServiceForm({ onSubmit }: ServiceFormProps) {
                 <Label htmlFor="observaciones-service">Descripción del Servicio</Label>
                 <Textarea 
                     id="observaciones-service" 
-                    {...register('observaciones')} 
+                    {...register('serviceDescription')} 
                     placeholder="Ej: Medición de vibraciones en motor de cinta transportadora." 
                 />
-                {errors.observaciones && <p className="text-sm text-destructive">{errors.observaciones.message}</p>}
+                {errors.serviceDescription && <p className="text-sm text-destructive">{errors.serviceDescription.message}</p>}
+            </div>
+
+            <div className="grid gap-2">
+                <Label>Asignar a Operario(s)</Label>
+                 <Controller
+                    name="operatorIds"
+                    control={control}
+                    render={({ field }) => (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" className="w-full justify-start text-left font-normal">
+                                    {selectedOperators.length > 0 ? `${selectedOperators.length} operario(s) seleccionado(s)` : "Seleccione operarios..."}
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]">
+                                <ScrollArea className="h-48">
+                                {operators.map(op => (
+                                    <DropdownMenuItem key={op.id} onSelect={e => e.preventDefault()}>
+                                        <div className="flex items-center space-x-2 w-full">
+                                            <Checkbox
+                                                id={`op-${op.id}`}
+                                                checked={field.value?.includes(op.id)}
+                                                onCheckedChange={checked => {
+                                                    return checked
+                                                        ? field.onChange([...(field.value || []), op.id])
+                                                        : field.onChange(field.value?.filter(value => value !== op.id))
+                                                }}
+                                            />
+                                            <Label htmlFor={`op-${op.id}`} className="flex-1 cursor-pointer flex justify-between items-center">
+                                                <span>{op.name}</span>
+                                                {busyOperators.includes(op.id) && <Badge variant="destructive">Ocupado</Badge>}
+                                            </Label>
+                                        </div>
+                                    </DropdownMenuItem>
+                                ))}
+                                </ScrollArea>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
+                />
+                 {errors.operatorIds && <p className="text-sm text-destructive">{errors.operatorIds.message}</p>}
             </div>
 
             <div className="grid gap-2">
@@ -130,7 +193,7 @@ export function ServiceForm({ onSubmit }: ServiceFormProps) {
             </div>
             
             <Button type="submit" className="w-full">
-                Registrar Servicio
+                Asignar Servicio
             </Button>
         </form>
     );

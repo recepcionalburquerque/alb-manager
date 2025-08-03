@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService } from '@/lib/firestore';
 import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -35,6 +35,7 @@ import { availableTasks as allAvailableTasks } from '@/lib/constants';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
+export type WorkType = 'standard' | 'external_service';
 
 export interface OT {
   id: string;
@@ -43,6 +44,8 @@ export interface OT {
   rpm: string;
   tension: string;
   status: 'Ingresado' | 'En Proceso' | 'Finalizado';
+  workType?: WorkType;
+  serviceDescription?: string;
   tasks?: string[];
   mecanizadoSubTasks?: string[];
   mecanizadoOtros?: string;
@@ -115,7 +118,7 @@ export default function OTsPage() {
     const liveTasksUnsubscribe = onSnapshot(collection(db, 'tasks'), (snapshot) => {
         const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
         setLiveTasks(tasks);
-        setBusyOperators(tasks.filter(t => t.status === 'En Proceso').map(t => t.userId));
+        setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
     });
 
     return () => {
@@ -160,8 +163,7 @@ export default function OTsPage() {
 
   const handleAddService = (serviceData: any) => {
     startTransition(async () => {
-      const newId = `SE-${(ots.length + 1).toString().padStart(5, '0')}`;
-        if (ots.some(ot => ot.id.toLowerCase() === newId.toLowerCase())) {
+        if (ots.some(ot => ot.id.toLowerCase() === serviceData.id.toLowerCase())) {
             toast({
                 title: "Error al crear Servicio",
                 description: "El número de OT para el servicio ya existe. Intente nuevamente.",
@@ -170,28 +172,17 @@ export default function OTsPage() {
             return;
         }
 
-        const newServiceOt: OT = {
-            ...serviceData,
-            id: newId,
-            type: 'Servicio Externo',
-            status: 'Finalizado',
-            power: 'N/A',
-            rpm: 'N/A',
-            tension: 'N/A',
-            tasks: [],
-        };
-        
         try {
-            await addOtToDb(newServiceOt, []);
+            await addExternalService(serviceData);
             setServiceDialogOpen(false);
             toast({
                 title: (
                     <div className="flex items-center gap-2">
                         <CheckCircle className="h-5 w-5 text-green-600" />
-                        <span className="font-semibold">Servicio Externo Creado</span>
+                        <span className="font-semibold">Servicio Externo Asignado</span>
                     </div>
                 ),
-                description: `El servicio ${newServiceOt.id} para ${newServiceOt.cliente} ha sido registrado.`,
+                description: `El servicio para la OT ${serviceData.id} ha sido registrado y asignado.`,
             });
         } catch (error) {
              console.error("Error adding Service OT to Firestore:", error);
@@ -387,6 +378,11 @@ export default function OTsPage() {
     const query = searchQuery.toLowerCase();
     
     return [...ots].reverse().filter(ot => {
+        // ETAPA 1 DE SEGURIDAD: Ocultar OTs de servicio externo temporalmente
+        if (ot.workType === 'external_service') {
+            return false;
+        }
+
         const searchMatch = query === '' || 
             ot.id.toLowerCase().includes(query) ||
             ot.cliente?.toLowerCase().includes(query);
@@ -475,7 +471,7 @@ export default function OTsPage() {
                 <QrCode className="mr-2 h-4 w-4" />
                 Generar QR
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleEditClick(ot)} disabled={ot.type === 'Servicio Externo'}>
+            <DropdownMenuItem onClick={() => handleEditClick(ot)}>
                 <FileEdit className="mr-2 h-4 w-4" />
                 Editar
             </DropdownMenuItem>
@@ -775,12 +771,12 @@ export default function OTsPage() {
       <Dialog open={serviceDialogOpen} onOpenChange={setServiceDialogOpen}>
         <DialogContent className="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Registrar Servicio Externo</DialogTitle>
+                <DialogTitle>Asignar Servicio Externo</DialogTitle>
                 <DialogDescription>
-                    Complete los datos del servicio realizado. Se generará una OT de servicio.
+                    Cree una OT y asigne la tarea de servicio externo a uno o más operarios.
                 </DialogDescription>
             </DialogHeader>
-            <ServiceForm onSubmit={handleAddService} />
+            <ServiceForm onSubmit={handleAddService} busyOperators={busyOperators} />
         </DialogContent>
       </Dialog>
 

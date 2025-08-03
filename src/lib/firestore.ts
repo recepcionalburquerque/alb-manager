@@ -19,7 +19,7 @@ import {
   runTransaction,
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
-import type { OT, Priority } from '@/app/dashboard/ots/page';
+import type { OT, Priority, WorkType } from '@/app/dashboard/ots/page';
 import type { CurrentTaskInfo, CompletedTask, OTDetails } from '@/app/dashboard/tasks/current/page';
 import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
 import type { Client, ClientWithId, Specification } from '@/components/client-form';
@@ -397,6 +397,45 @@ export async function forceOtStatus(
   await batch.commit();
 }
 
+export async function addExternalService(data: { id: string, cliente: string, serviceDescription: string, prioridad: Priority, operatorIds: string[] }): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+
+    // 1. Create the "shell" OT
+    const otRef = doc(db, 'ots', data.id);
+    const shellOt: OT = {
+        id: data.id,
+        cliente: data.cliente,
+        prioridad: data.prioridad,
+        serviceDescription: data.serviceDescription,
+        status: 'En Proceso',
+        workType: 'external_service',
+        // --- Fields to be filled later ---
+        type: 'Servicio Externo',
+        power: 'N/A',
+        rpm: 'N/A',
+        tension: 'N/A',
+        tasks: [],
+    };
+    batch.set(otRef, shellOt);
+
+    // 2. Create an individual "Servicio Externo" task for each operator
+    for (const operatorId of data.operatorIds) {
+        const taskRef = doc(collection(db, 'tasks'));
+        const taskData = {
+            uniqueId: taskRef.id,
+            otId: data.id,
+            details: { ...shellOt, task: 'servicio_externo' } as OTDetails,
+            taskName: 'Servicio Externo',
+            suggestedTime: null,
+            status: 'Pendiente' as const,
+            userId: operatorId,
+        };
+        batch.set(taskRef, taskData);
+    }
+
+    await batch.commit();
+}
 
 
 // --- Task Management ---
