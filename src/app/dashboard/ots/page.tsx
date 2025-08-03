@@ -378,11 +378,6 @@ export default function OTsPage() {
     const query = searchQuery.toLowerCase();
     
     return [...ots].reverse().filter(ot => {
-        // ETAPA 1 DE SEGURIDAD: Ocultar OTs de servicio externo temporalmente
-        if (ot.workType === 'external_service') {
-            return false;
-        }
-
         const searchMatch = query === '' || 
             ot.id.toLowerCase().includes(query) ||
             ot.cliente?.toLowerCase().includes(query);
@@ -654,7 +649,12 @@ export default function OTsPage() {
                     <TableRow key={ot.id}>
                         <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
                         <TableCell>{ot.cliente}</TableCell>
-                        <TableCell>{ot.type} / {ot.power} / {getDisplayRpm(ot)}</TableCell>
+                        <TableCell>
+                            {ot.workType === 'external_service' 
+                                ? <span className="text-muted-foreground italic truncate">{ot.serviceDescription}</span>
+                                : `${ot.type} / ${ot.power} / ${getDisplayRpm(ot)}`
+                            }
+                        </TableCell>
                         <TableCell><Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge></TableCell>
                         <TableCell>
                         {ot.deliveryDate ? (
@@ -700,7 +700,12 @@ export default function OTsPage() {
                             </div>
                         </CardHeader>
                         <CardContent className="p-4 pt-0 space-y-3">
-                            <p className="text-sm text-muted-foreground">{ot.type} / {ot.power} / {getDisplayRpm(ot)}</p>
+                            <p className="text-sm text-muted-foreground">
+                               {ot.workType === 'external_service' 
+                                    ? <span className="italic truncate">{ot.serviceDescription}</span>
+                                    : `${ot.type} / ${ot.power} / ${getDisplayRpm(ot)}`
+                                }
+                            </p>
                              {ot.deliveryDate && (
                                 <div className="flex items-center gap-2 text-sm">
                                     <Calendar className="h-4 w-4 text-muted-foreground" />
@@ -919,3 +924,5 @@ export default function OTsPage() {
     </div>
   );
 }
+
+    
