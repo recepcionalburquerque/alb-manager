@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, Tool, ChevronDown } from "lucide-react";
+import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -475,17 +475,17 @@ export default function OTsPage() {
                 </Dialog>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20">
+                        <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20 bg-primary hover:bg-primary/90 text-primary-foreground">
                             <ChevronDown className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem disabled>
-                            <span className="mr-2 h-4 w-4" />
+                            <Truck className="mr-2 h-4 w-4" />
                             <span>Crear Servicio Externo</span>
                         </DropdownMenuItem>
                          <DropdownMenuItem disabled>
-                            <span className="mr-2 h-4 w-4" />
+                            <PenSquare className="mr-2 h-4 w-4" />
                             <span>Asignar Tarea Interna</span>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
