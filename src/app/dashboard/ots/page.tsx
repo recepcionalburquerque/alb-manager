@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc } from '@/lib/firestore';
 import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -30,6 +30,8 @@ import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
 import { ServiceForm } from '@/components/service-form';
+import type { CurrentTaskInfo } from '../tasks/current/page';
+import { availableTasks as allAvailableTasks } from '@/lib/constants';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -60,10 +62,18 @@ export interface OT {
 }
 
 const OTS_PER_PAGE = 10;
+const operators = userDatabase.users.filter(u => u.role === 'Operario');
+const internalTasks = [
+    { id: 'mantenimiento_instalaciones', label: 'Mantenimiento de Instalaciones' },
+    { id: 'fabricacion_herramientas', label: 'Fabricación de Herramientas' },
+    { id: 'limpieza_organizacion_sector', label: 'Limpieza y Organización de Sector' },
+    { id: 'capacitacion', label: 'Capacitación' },
+];
 
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
+  const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,6 +91,9 @@ export default function OTsPage() {
   const [forceStatusDialogOpen, setForceStatusDialogOpen] = useState(false);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [serviceDialogOpen, setServiceDialogOpen] = useState(false);
+  const [internalTaskDialogOpen, setInternalTaskDialogOpen] = useState(false);
+  const [internalTaskData, setInternalTaskData] = useState({ task: '', userId: ''});
+  const [busyOperators, setBusyOperators] = useState<string[]>([]);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
   const [forceStatusData, setForceStatusData] = useState<{ newStatus: OT['status']; justification: string }>({ newStatus: 'Ingresado', justification: '' });
@@ -93,22 +106,24 @@ export default function OTsPage() {
     
     getIdealTimes().then(setIdealTimes);
 
-    const unsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
+    const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
       const firestoreOts = snapshot.docs.map(doc => doc.data() as OT);
       setOts(firestoreOts);
-      setIsLoading(false);
-    }, (error) => {
-      console.error("Failed to listen to OT updates:", error);
-      toast({
-        title: "Error de Conexión",
-        description: "No se pudieron cargar las órdenes de trabajo en tiempo real.",
-        variant: "destructive",
-      });
-      setIsLoading(false);
+      if(isLoading) setIsLoading(false);
     });
 
-    return () => unsubscribe();
-  }, [toast]);
+    const liveTasksUnsubscribe = onSnapshot(collection(db, 'tasks'), (snapshot) => {
+        const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+        setLiveTasks(tasks);
+        setBusyOperators(tasks.filter(t => t.status === 'En Proceso').map(t => t.userId));
+    });
+
+    return () => {
+        otsUnsubscribe();
+        liveTasksUnsubscribe();
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleAddOt = (newOtData: Omit<OT, 'status'>) => {
     startTransition(async () => {
@@ -126,7 +141,6 @@ export default function OTsPage() {
       
       try {
         await addOtToDb(newOt, idealTimes);
-        // No need to setOts locally, onSnapshot will handle it.
         setCreateDialogOpen(false);
         toast({ 
             title: (
@@ -160,7 +174,7 @@ export default function OTsPage() {
             ...serviceData,
             id: newId,
             type: 'Servicio Externo',
-            status: 'Finalizado', // Services are considered finalized on creation
+            status: 'Finalizado',
             power: 'N/A',
             rpm: 'N/A',
             tension: 'N/A',
@@ -168,7 +182,7 @@ export default function OTsPage() {
         };
         
         try {
-            await addOtToDb(newServiceOt, []); // No ideal times for services
+            await addOtToDb(newServiceOt, []);
             setServiceDialogOpen(false);
             toast({
                 title: (
@@ -204,8 +218,6 @@ export default function OTsPage() {
       
       try {
         await updateOtAndTasks(originalOt, finalOtData, idealTimes);
-
-        // onSnapshot will update the local state.
         setEditingOt(null);
         setEditDialogOpen(false);
         toast({
@@ -242,7 +254,6 @@ export default function OTsPage() {
             for (const ot of newOts) {
                 await addOtToDb(ot, idealTimes);
             }
-            // onSnapshot will update the UI.
             setImportDialogOpen(false);
             toast({
                 title: (
@@ -263,7 +274,6 @@ export default function OTsPage() {
     startTransition(async () => {
       try {
         await deleteOtWithTasks(otId);
-        // onSnapshot will handle the state update.
         toast({
           title: (
             <div className="flex items-center gap-2">
@@ -325,6 +335,42 @@ export default function OTsPage() {
   const handleHistoryClick = (ot: OT) => {
     setSelectedOt(ot);
     setHistoryDialogOpen(true);
+  };
+
+  const handleAssignInternalTask = async () => {
+    startTransition(async () => {
+      if (!internalTaskData.task || !internalTaskData.userId) {
+        toast({ title: "Error", description: "Debe seleccionar una tarea y un operario.", variant: "destructive" });
+        return;
+      }
+      
+      const taskDef = internalTasks.find(t => t.id === internalTaskData.task);
+      if (!taskDef) return;
+
+      const newPendingTaskRef = doc(firestoreCollection(db, 'tasks'));
+      const taskData = {
+          uniqueId: newPendingTaskRef.id,
+          otId: "TAREA-INTERNA",
+          details: { cliente: "ALB Taller", task: taskDef.id },
+          taskName: taskDef.label,
+          suggestedTime: null,
+          status: 'Pendiente' as const,
+          userId: internalTaskData.userId,
+      };
+
+      try {
+        await setDoc(newPendingTaskRef, taskData);
+        setInternalTaskDialogOpen(false);
+        setInternalTaskData({ task: '', userId: '' });
+        toast({
+            title: "Tarea Interna Asignada",
+            description: `Se ha asignado la tarea "${taskDef.label}" a ${operators.find(o => o.id === internalTaskData.userId)?.name}.`
+        });
+      } catch (error) {
+        console.error("Error creating internal task:", error);
+        toast({ title: "Error", description: "No se pudo asignar la tarea interna.", variant: "destructive" });
+      }
+    });
   };
 
   const getDisplayRpm = (ot: OT) => {
@@ -528,7 +574,7 @@ export default function OTsPage() {
                             <Truck className="mr-2 h-4 w-4" />
                             <span>Crear Servicio Externo</span>
                         </DropdownMenuItem>
-                         <DropdownMenuItem disabled>
+                         <DropdownMenuItem onSelect={() => setInternalTaskDialogOpen(true)}>
                             <PenSquare className="mr-2 h-4 w-4" />
                             <span>Asignar Tarea Interna</span>
                         </DropdownMenuItem>
@@ -735,6 +781,54 @@ export default function OTsPage() {
                 </DialogDescription>
             </DialogHeader>
             <ServiceForm onSubmit={handleAddService} />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={internalTaskDialogOpen} onOpenChange={setInternalTaskDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Asignar Tarea Interna</DialogTitle>
+                <DialogDescription>
+                    Asigne una tarea productiva a un operario que se encuentre libre.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="internal-task-select">Tarea a Realizar</Label>
+                    <Select value={internalTaskData.task} onValueChange={(value) => setInternalTaskData(prev => ({...prev, task: value}))}>
+                        <SelectTrigger id="internal-task-select">
+                            <SelectValue placeholder="Seleccione una tarea interna" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {internalTasks.map(task => (
+                                <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="operator-select">Asignar a Operario</Label>
+                    <Select value={internalTaskData.userId} onValueChange={(value) => setInternalTaskData(prev => ({...prev, userId: value}))}>
+                        <SelectTrigger id="operator-select">
+                            <SelectValue placeholder="Seleccione un operario" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {operators.map(op => (
+                                <SelectItem key={op.id} value={op.id}>
+                                    <div className="flex items-center justify-between w-full">
+                                        <span>{op.name}</span>
+                                        {busyOperators.includes(op.id) && <Badge variant="destructive">Ocupado</Badge>}
+                                    </div>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <Button onClick={handleAssignInternalTask} disabled={isProcessing || !internalTaskData.task || !internalTaskData.userId}>
+                    {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Confirmar Asignación
+                </Button>
+            </div>
         </DialogContent>
       </Dialog>
 
