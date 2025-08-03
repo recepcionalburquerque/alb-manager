@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Loader2, AlertTriangle, Info } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Loader2, AlertTriangle, Info, Clock, Calendar } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
@@ -102,7 +102,7 @@ export default function TasksPage() {
       idealTimesUnsubscribe();
       tasksUnsubscribe();
     };
-  // eslint-disable-next-line react-hooks-exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
   
   const userCompletedTasks = useMemo(() => {
@@ -645,70 +645,106 @@ export default function TasksPage() {
                         Un resumen de las últimas tareas que has completado.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="overflow-x-auto">
-                     <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>OT / Cliente</TableHead>
-                                <TableHead>Tarea</TableHead>
-                                <TableHead>T. Sugerido</TableHead>
-                                <TableHead>T. Real</TableHead>
-                                <TableHead>Rendimiento</TableHead>
-                                <TableHead>Fecha</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {isLoading ? (
-                                <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando tareas...</TableCell></TableRow>
-                            ) : userCompletedTasks.length > 0 ? (
-                                userCompletedTasks.slice(0, 5).map((task, index) => {
-                                    const performance = getPerformance(task.suggestedTime, task.actualTime);
-                                    const idealTimeId = `${task.details.power}-${task.details.task}`;
-                                    const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
-                                    const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
-                                    return (
-                                        <TableRow key={index}>
-                                            <TableCell>
-                                                <div className="font-medium">{task.details.id}</div>
-                                                <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
-                                            </TableCell>
-                                            <TableCell>{availableTasks.find(t => t.id === task.details.task)?.label}</TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-1">
-                                                    {formatHoursAndMinutes(task.suggestedTime)}
-                                                    {isOutdated && (
-                                                        <TooltipProvider>
-                                                            <Tooltip>
-                                                                <TooltipTrigger asChild>
-                                                                    <button>
-                                                                        <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-                                                                    </button>
-                                                                </TooltipTrigger>
-                                                                <TooltipContent>
-                                                                    <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
-                                                                </TooltipContent>
-                                                            </Tooltip>
-                                                        </TooltipProvider>
-                                                    )}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>{formatChronometerTime(task.actualTime)}</TableCell>
-                                            <TableCell>
-                                                <Badge variant="default" className={cn(performance.color, "text-white")}>{performance.label}</Badge>
-                                            </TableCell>
-                                            <TableCell>{task.date}</TableCell>
-                                        </TableRow>
-                                    );
-                                })
-                            ) : (
+                <CardContent className="p-0 md:p-0">
+                    {/* Desktop Table */}
+                    <div className="hidden md:block">
+                        <Table>
+                            <TableHeader>
                                 <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center">
-                                        Aún no has completado ninguna tarea.
-                                    </TableCell>
+                                    <TableHead>OT / Cliente</TableHead>
+                                    <TableHead>Tarea</TableHead>
+                                    <TableHead>T. Sugerido</TableHead>
+                                    <TableHead>T. Real</TableHead>
+                                    <TableHead>Rendimiento</TableHead>
+                                    <TableHead>Fecha</TableHead>
                                 </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {isLoading ? (
+                                    <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando tareas...</TableCell></TableRow>
+                                ) : userCompletedTasks.length > 0 ? (
+                                    userCompletedTasks.slice(0, 5).map((task, index) => {
+                                        const performance = getPerformance(task.suggestedTime, task.actualTime);
+                                        const idealTimeId = `${task.details.power}-${task.details.task}`;
+                                        const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
+                                        const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
+                                        return (
+                                            <TableRow key={index}>
+                                                <TableCell>
+                                                    <div className="font-medium">{task.details.id}</div>
+                                                    <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
+                                                </TableCell>
+                                                <TableCell>{availableTasks.find(t => t.id === task.details.task)?.label}</TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-1">
+                                                        {formatHoursAndMinutes(task.suggestedTime)}
+                                                        {isOutdated && (
+                                                            <TooltipProvider>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <button>
+                                                                            <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                        </button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>
+                                                                        <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                            </TooltipProvider>
+                                                        )}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>{formatChronometerTime(task.actualTime)}</TableCell>
+                                                <TableCell>
+                                                    <Badge variant="default" className={cn(performance.color, "text-white")}>{performance.label}</Badge>
+                                                </TableCell>
+                                                <TableCell>{task.date}</TableCell>
+                                            </TableRow>
+                                        );
+                                    })
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="h-24 text-center">
+                                            Aún no has completado ninguna tarea.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+
+                    {/* Mobile Card List */}
+                    <div className="block md:hidden space-y-3 p-4">
+                        {isLoading ? (
+                            <div className="flex justify-center items-center h-24"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></div>
+                        ) : userCompletedTasks.length > 0 ? (
+                            userCompletedTasks.slice(0, 5).map((task, index) => {
+                                const performance = getPerformance(task.suggestedTime, task.actualTime);
+                                return (
+                                <Card key={index}>
+                                    <CardHeader className="p-3">
+                                        <div className="flex justify-between items-start">
+                                            <div>
+                                                <CardTitle className="text-base font-mono">{task.details.id}</CardTitle>
+                                                <CardDescription>{task.details.cliente}</CardDescription>
+                                            </div>
+                                            <Badge variant="default" className={cn(performance.color, "text-white")}>{performance.label}</Badge>
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent className="p-3 pt-0 space-y-2">
+                                        <p className="font-medium">{availableTasks.find(t => t.id === task.details.task)?.label}</p>
+                                        <div className="flex items-center justify-between text-sm text-muted-foreground">
+                                            <div className="flex items-center gap-1"><Clock className="h-4 w-4" /> {formatChronometerTime(task.actualTime)} / {formatHoursAndMinutes(task.suggestedTime)}</div>
+                                            <div className="flex items-center gap-1"><Calendar className="h-4 w-4" /> {task.date}</div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                                )
+                            })
+                        ) : (
+                             <div className="text-center py-10 text-muted-foreground">No has completado tareas.</div>
+                        )}
+                    </div>
                 </CardContent>
             </Card>
           </div>
@@ -718,7 +754,7 @@ export default function TasksPage() {
 
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 p-4 md:p-6">
       <div>
         <h1 className="text-3xl font-headline font-bold">Registro de Tareas</h1>
         <p className="text-muted-foreground">
