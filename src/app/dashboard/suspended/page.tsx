@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { User, Shuffle, BrainCircuit, CheckCircle } from "lucide-react";
@@ -97,7 +97,7 @@ export default function CoordinatorSuspendedTasksPage() {
     };
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div>
                 <h1 className="text-3xl font-headline font-bold">Tareas Suspendidas</h1>
                 <p className="text-muted-foreground">
@@ -111,53 +111,85 @@ export default function CoordinatorSuspendedTasksPage() {
                         Desde aquí puede reasignar tareas para optimizar el flujo de trabajo.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="overflow-x-auto">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>OT / Cliente</TableHead>
-                                <TableHead>Tarea</TableHead>
-                                <TableHead>Prioridad</TableHead>
-                                <TableHead>Operario</TableHead>
-                                <TableHead>Motivo de la Suspensión</TableHead>
-                                <TableHead className="text-right">Acción</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {suspendedTasks.length > 0 ? (
-                                suspendedTasks.map((task) => (
-                                    <TableRow key={task.uniqueId}>
-                                        <TableCell>
-                                          <div className="font-medium">{task.otId}</div>
-                                          <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
-                                        </TableCell>
-                                        <TableCell>{task.taskName}</TableCell>
-                                        <TableCell>
-                                            <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex items-center gap-2">
-                                                <User className="h-4 w-4 text-muted-foreground" />
-                                                {getUserName(task.userId)}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-muted-foreground capitalize">{task.suspensionReason}</TableCell>
-                                        <TableCell className="text-right">
-                                            <Button variant="outline" onClick={() => handleOpenReassignDialog(task)}>
-                                                <Shuffle className="mr-2 h-4 w-4"/> Reasignar
-                                            </Button>
+                <CardContent>
+                    {/* Desktop Table */}
+                    <div className="hidden md:block">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>OT / Cliente</TableHead>
+                                    <TableHead>Tarea</TableHead>
+                                    <TableHead>Prioridad</TableHead>
+                                    <TableHead>Operario</TableHead>
+                                    <TableHead>Motivo de la Suspensión</TableHead>
+                                    <TableHead className="text-right">Acción</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {suspendedTasks.length > 0 ? (
+                                    suspendedTasks.map((task) => (
+                                        <TableRow key={task.uniqueId}>
+                                            <TableCell>
+                                            <div className="font-medium">{task.otId}</div>
+                                            <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
+                                            </TableCell>
+                                            <TableCell>{task.taskName}</TableCell>
+                                            <TableCell>
+                                                <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                    <User className="h-4 w-4 text-muted-foreground" />
+                                                    {getUserName(task.userId)}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground capitalize">{task.suspensionReason}</TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="outline" onClick={() => handleOpenReassignDialog(task)}>
+                                                    <Shuffle className="mr-2 h-4 w-4"/> Reasignar
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="h-24 text-center">
+                                            No hay tareas en suspensión.
                                         </TableCell>
                                     </TableRow>
-                                ))
-                            ) : (
-                                <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center">
-                                        No hay tareas en suspensión.
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                     {/* Mobile Card List */}
+                    <div className="md:hidden space-y-4">
+                        {suspendedTasks.length > 0 ? (
+                            suspendedTasks.map((task) => (
+                                <Card key={task.uniqueId}>
+                                    <CardHeader className="pb-4">
+                                        <div className="flex justify-between items-start">
+                                            <div>
+                                                <CardTitle className="text-base">{task.taskName}</CardTitle>
+                                                <CardDescription>OT: {task.otId} - {task.details.cliente}</CardDescription>
+                                            </div>
+                                            <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent className="text-sm space-y-2">
+                                        <p><span className="font-semibold">Operario:</span> {getUserName(task.userId)}</p>
+                                        <p><span className="font-semibold">Motivo:</span> <span className="capitalize">{task.suspensionReason}</span></p>
+                                    </CardContent>
+                                    <CardFooter>
+                                        <Button variant="outline" className="w-full" onClick={() => handleOpenReassignDialog(task)}>
+                                            <Shuffle className="mr-2 h-4 w-4"/> Reasignar
+                                        </Button>
+                                    </CardFooter>
+                                </Card>
+                            ))
+                        ) : (
+                            <p className="text-center text-muted-foreground py-10">No hay tareas en suspensión.</p>
+                        )}
+                    </div>
                 </CardContent>
             </Card>
 

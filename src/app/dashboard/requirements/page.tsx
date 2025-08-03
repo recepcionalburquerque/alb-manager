@@ -249,134 +249,206 @@ export default function RequirementsPage() {
                 </div>
             </CardHeader>
             <CardContent>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="w-[80px]">Prioridad</TableHead>
-                            <TableHead className="w-[120px]">Tipo</TableHead>
-                            <TableHead className="w-[150px]">Estado</TableHead>
-                            <TableHead>Requerimiento</TableHead>
-                            <TableHead>Asociado a</TableHead>
-                            <TableHead>Fechas Clave</TableHead>
-                            <TableHead>Solicitante</TableHead>
-                            <TableHead>Info Compra</TableHead>
-                            <TableHead className="text-right w-[50px]"><span className="sr-only">Acciones</span></TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                         {isLoading ? (
-                            <TableRow><TableCell colSpan={9} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando requerimientos...</TableCell></TableRow>
-                        ) : paginatedRequirements.length > 0 ? (
-                            paginatedRequirements.map((req) => (
-                            <TableRow key={req.id}>
-                                <TableCell><PriorityIcon priority={req.priority} className="mx-auto" /></TableCell>
-                                <TableCell>
-                                    <Badge variant={req.type === 'Adquisición' ? 'default' : 'secondary'}>
-                                        {req.type}
-                                    </Badge>
-                                </TableCell>
-                                <TableCell>
-                                    {canEdit ? (
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                             <Button variant="outline" size="sm" className="w-full justify-between">
-                                                <Badge className={cn("pointer-events-none", getStatusBadge(req.status))}>{req.status}</Badge>
-                                                <ChevronsUpDown className="h-4 w-4 opacity-50 ml-1" />
-                                             </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent>
-                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Solicitado')}>Solicitado</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'En Cotización')}>En Cotización</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Cotizado')}>Cotizado</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Pedido')}>Pedido</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Recibido')}>Recibido</DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                    ) : (
-                                         <Badge className={cn(getStatusBadge(req.status))}>{req.status}</Badge>
-                                    )}
-                                </TableCell>
-                                <TableCell className="font-medium">{req.description}</TableCell>
-                                <TableCell>
-                                    {req.otId ? (
-                                        <Link href={`/dashboard/ots`} className="hover:underline text-primary">
-                                            <div>{req.otId}</div>
-                                            <div className="text-xs text-muted-foreground">{req.otCliente}</div>
-                                        </Link>
-                                    ) : (
-                                        <span className="text-muted-foreground">Taller / Stock</span>
-                                    )}
-                                </TableCell>
-                                <TableCell>
-                                    <div><span className="font-semibold text-xs">Solicitado:</span> {format(new Date(req.createdAt), 'dd/MM/yyyy')}</div>
-                                    {req.otDeliveryDate && <div><span className="font-semibold text-xs text-red-600">Entrega OT:</span> {format(new Date(req.otDeliveryDate), 'dd/MM/yyyy')}</div>}
-                                    {req.receivedAt && <div><span className="font-semibold text-xs text-green-600">Recibido:</span> {format(new Date(req.receivedAt), 'dd/MM/yyyy')}</div>}
-                                </TableCell>
-                                <TableCell>{req.requesterName}</TableCell>
-                                <TableCell>
-                                    {req.purchaseProvider ? (
-                                        <TooltipProvider>
-                                            <Tooltip>
-                                                <TooltipTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                        <Info />
-                                                    </Button>
-                                                </TooltipTrigger>
-                                                <TooltipContent className="max-w-xs">
-                                                    <p><span className="font-semibold">Proveedor:</span> {req.purchaseProvider}</p>
-                                                    <p><span className="font-semibold">Costo:</span> {req.purchaseCost ? `$${req.purchaseCost.toLocaleString('es-AR')}` : 'N/A'}</p>
-                                                    {req.purchaseNotes && <p className="mt-2"><span className="font-semibold">Notas:</span> {req.purchaseNotes}</p>}
-                                                </TooltipContent>
-                                            </Tooltip>
-                                        </TooltipProvider>
-                                    ) : (
-                                        <span className="text-muted-foreground text-xs">Sin datos</span>
-                                    )}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                     <AlertDialog>
+                {/* Desktop Table */}
+                <div className="hidden md:block">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[80px]">Prioridad</TableHead>
+                                <TableHead className="w-[120px]">Tipo</TableHead>
+                                <TableHead className="w-[150px]">Estado</TableHead>
+                                <TableHead>Requerimiento</TableHead>
+                                <TableHead>Asociado a</TableHead>
+                                <TableHead>Fechas Clave</TableHead>
+                                <TableHead>Solicitante</TableHead>
+                                <TableHead>Info Compra</TableHead>
+                                <TableHead className="text-right w-[50px]"><span className="sr-only">Acciones</span></TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {isLoading ? (
+                                <TableRow><TableCell colSpan={9} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando requerimientos...</TableCell></TableRow>
+                            ) : paginatedRequirements.length > 0 ? (
+                                paginatedRequirements.map((req) => (
+                                <TableRow key={req.id}>
+                                    <TableCell><PriorityIcon priority={req.priority} className="mx-auto" /></TableCell>
+                                    <TableCell>
+                                        <Badge variant={req.type === 'Adquisición' ? 'default' : 'secondary'}>
+                                            {req.type}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell>
+                                        {canEdit ? (
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon"><MoreHorizontal /></Button>
+                                                <Button variant="outline" size="sm" className="w-full justify-between">
+                                                    <Badge className={cn("pointer-events-none", getStatusBadge(req.status))}>{req.status}</Badge>
+                                                    <ChevronsUpDown className="h-4 w-4 opacity-50 ml-1" />
+                                                </Button>
                                             </DropdownMenuTrigger>
-                                             <DropdownMenuContent>
-                                                {canEdit && <DropdownMenuItem onClick={() => openEditDialog(req)}><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>}
-                                                {canDelete && (
-                                                    <AlertDialogTrigger asChild>
-                                                        <DropdownMenuItem className="text-red-500" onSelect={e => e.preventDefault()}>
-                                                            <Trash2 className="mr-2 h-4 w-4" /> Eliminar
-                                                        </DropdownMenuItem>
-                                                    </AlertDialogTrigger>
-                                                )}
+                                            <DropdownMenuContent>
+                                                <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Solicitado')}>Solicitado</DropdownMenuItem>
+                                                <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'En Cotización')}>En Cotización</DropdownMenuItem>
+                                                <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Cotizado')}>Cotizado</DropdownMenuItem>
+                                                <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Pedido')}>Pedido</DropdownMenuItem>
+                                                <DropdownMenuItem onSelect={() => handleStatusChange(req.id, 'Recibido')}>Recibido</DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>¿Está seguro de eliminar este requerimiento?</AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    Esta acción no se puede deshacer. Se eliminará permanentemente el requerimiento: "{req.description}".
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                                <AlertDialogAction onClick={() => handleDelete(req.id, req.description)} className="bg-destructive hover:bg-destructive/90">
-                                                    Sí, eliminar
-                                                </AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
-                                </TableCell>
-                            </TableRow>
+                                        ) : (
+                                            <Badge className={cn(getStatusBadge(req.status))}>{req.status}</Badge>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="font-medium">{req.description}</TableCell>
+                                    <TableCell>
+                                        {req.otId ? (
+                                            <Link href={`/dashboard/ots`} className="hover:underline text-primary">
+                                                <div>{req.otId}</div>
+                                                <div className="text-xs text-muted-foreground">{req.otCliente}</div>
+                                            </Link>
+                                        ) : (
+                                            <span className="text-muted-foreground">Taller / Stock</span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell>
+                                        <div><span className="font-semibold text-xs">Solicitado:</span> {format(new Date(req.createdAt), 'dd/MM/yyyy')}</div>
+                                        {req.otDeliveryDate && <div><span className="font-semibold text-xs text-red-600">Entrega OT:</span> {format(new Date(req.otDeliveryDate), 'dd/MM/yyyy')}</div>}
+                                        {req.receivedAt && <div><span className="font-semibold text-xs text-green-600">Recibido:</span> {format(new Date(req.receivedAt), 'dd/MM/yyyy')}</div>}
+                                    </TableCell>
+                                    <TableCell>{req.requesterName}</TableCell>
+                                    <TableCell>
+                                        {req.purchaseProvider ? (
+                                            <TooltipProvider>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                                                            <Info />
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent className="max-w-xs">
+                                                        <p><span className="font-semibold">Proveedor:</span> {req.purchaseProvider}</p>
+                                                        <p><span className="font-semibold">Costo:</span> {req.purchaseCost ? `$${req.purchaseCost.toLocaleString('es-AR')}` : 'N/A'}</p>
+                                                        {req.purchaseNotes && <p className="mt-2"><span className="font-semibold">Notas:</span> {req.purchaseNotes}</p>}
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                        ) : (
+                                            <span className="text-muted-foreground text-xs">Sin datos</span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <AlertDialog>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon"><MoreHorizontal /></Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
+                                                    {canEdit && <DropdownMenuItem onClick={() => openEditDialog(req)}><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>}
+                                                    {canDelete && (
+                                                        <AlertDialogTrigger asChild>
+                                                            <DropdownMenuItem className="text-red-500" onSelect={e => e.preventDefault()}>
+                                                                <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                                                            </DropdownMenuItem>
+                                                        </AlertDialogTrigger>
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>¿Está seguro de eliminar este requerimiento?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        Esta acción no se puede deshacer. Se eliminará permanentemente el requerimiento: "{req.description}".
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDelete(req.id, req.description)} className="bg-destructive hover:bg-destructive/90">
+                                                        Sí, eliminar
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={9} className="h-24 text-center">
+                                        No hay requerimientos que coincidan con los filtros. ¡Añada el primero para comenzar!
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </div>
+                 {/* Mobile Card List */}
+                 <div className="md:hidden space-y-4">
+                    {isLoading ? (
+                        <div className="flex justify-center items-center h-24"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></div>
+                    ) : paginatedRequirements.length > 0 ? (
+                        paginatedRequirements.map((req) => (
+                           <Card key={req.id}>
+                               <CardHeader className="p-4 pb-2">
+                                   <div className="flex justify-between items-start">
+                                       <div>
+                                            <CardTitle className="text-base leading-tight">{req.description}</CardTitle>
+                                            <CardDescription className="mt-1">
+                                                {req.otId ? `${req.otId} (${req.otCliente})` : 'Taller / Stock'}
+                                            </CardDescription>
+                                       </div>
+                                       <PriorityIcon priority={req.priority} />
+                                   </div>
+                               </CardHeader>
+                               <CardContent className="p-4 pt-2">
+                                    <div className="flex flex-col space-y-2 text-sm">
+                                        <div className="flex justify-between items-center">
+                                            <Badge variant={req.type === 'Adquisición' ? 'default' : 'secondary'}>{req.type}</Badge>
+                                            <Badge className={cn(getStatusBadge(req.status))}>{req.status}</Badge>
+                                        </div>
+                                         <div>
+                                            <p><span className="font-semibold text-xs">Solicitado:</span> {format(new Date(req.createdAt), 'dd/MM/yyyy')} por {req.requesterName}</p>
+                                            {req.otDeliveryDate && <p><span className="font-semibold text-xs text-red-600">Entrega OT:</span> {format(new Date(req.otDeliveryDate), 'dd/MM/yyyy')}</p>}
+                                         </div>
+                                    </div>
+                                    <div className="flex justify-end mt-2">
+                                        <AlertDialog>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon"><MoreHorizontal /></Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
+                                                    {canEdit && <DropdownMenuItem onClick={() => openEditDialog(req)}><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>}
+                                                    {canDelete && (
+                                                        <AlertDialogTrigger asChild>
+                                                            <DropdownMenuItem className="text-red-500" onSelect={e => e.preventDefault()}>
+                                                                <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                                                            </DropdownMenuItem>
+                                                        </AlertDialogTrigger>
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>¿Está seguro de eliminar este requerimiento?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        Esta acción no se puede deshacer. Se eliminará permanentemente el requerimiento: "{req.description}".
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDelete(req.id, req.description)} className="bg-destructive hover:bg-destructive/90">
+                                                        Sí, eliminar
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
+                               </CardContent>
+                           </Card>
                         ))
-                        ) : (
-                            <TableRow>
-                                <TableCell colSpan={9} className="h-24 text-center">
-                                    No hay requerimientos que coincidan con los filtros. ¡Añada el primero para comenzar!
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
+                    ) : (
+                        <p className="text-center text-muted-foreground py-10">No hay requerimientos que coincidan con los filtros.</p>
+                    )}
+                </div>
             </CardContent>
             {totalPages > 1 && (
                 <CardFooter className="flex items-center justify-end space-x-2 py-4 border-t">
