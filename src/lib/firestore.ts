@@ -494,79 +494,78 @@ export async function updateTask(taskId: string, updates: Record<string, any>): 
 
 export async function completeTask(completedTask: CompletedTask): Promise<void> {
     await waitForAuth();
-
     try {
         await runTransaction(db, async (transaction) => {
             const taskRef = doc(TasksCollection, completedTask.uniqueId);
             const otRef = doc(OTsCollection, completedTask.otId);
 
-            // Step 1: Finalize the current task
-            transaction.set(taskRef, completedTask, { merge: true });
+            // --- ALL READS MUST HAPPEN BEFORE ANY WRITES ---
 
-            // Step 2: Handle average calculation for standard OTs
+            // READ 1: Get the OT document.
+            const otSnap = await transaction.get(otRef);
+            if (!otSnap.exists() || otSnap.data().status !== 'En Proceso') {
+                // If OT is not in a valid state to be finalized, we can still finalize the task.
+            }
+
+            // READ 2: Check for any other active/pending tasks for this OT.
+            const activeTasksQuery = query(
+                TasksCollection,
+                where('otId', '==', completedTask.otId),
+                where('uniqueId', '!=', completedTask.uniqueId), // Exclude the current task
+                where('status', 'in', ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'])
+            );
+            const activeTasksSnap = await getDocs(activeTasksQuery);
+            const hasRemainingTasks = !activeTasksSnap.empty;
+
+            // READ 3 (Conditional): Get average data if applicable
             const otIdFormatRegex = /^\d{2}-\d+$/;
+            let averageRef: any = null;
+            let avgDoc: any = null;
             if (completedTask.otId && otIdFormatRegex.test(completedTask.otId)) {
                 const otPower = completedTask.details.power;
                 const taskType = completedTask.details.task;
                 if (otPower && taskType) {
                     const averageId = `${otPower}-${taskType}`;
-                    const averageRef = doc(TaskAveragesCollection, averageId);
-                    const avgDoc = await transaction.get(averageRef);
-                    if (!avgDoc.exists()) {
-                        transaction.set(averageRef, {
-                            id: averageId,
-                            totalTime: completedTask.actualTime,
-                            taskCount: 1,
-                            averageTime: completedTask.actualTime,
-                        });
-                    } else {
-                        const oldTotalTime = avgDoc.data().totalTime || 0;
-                        const oldTaskCount = avgDoc.data().taskCount || 0;
-                        const newTotalTime = oldTotalTime + completedTask.actualTime;
-                        const newTaskCount = oldTaskCount + 1;
-                        const newAverageTime = newTotalTime / newTaskCount;
-                        transaction.update(averageRef, {
-                            totalTime: newTotalTime,
-                            taskCount: newTaskCount,
-                            averageTime: newAverageTime,
-                        });
-                    }
+                    averageRef = doc(TaskAveragesCollection, averageId);
+                    avgDoc = await transaction.get(averageRef);
                 }
             }
-             if (completedTask.collaborationInfo) {
-                // This function needs to be adapted to use the transaction object if it modifies DB state
-                // For now, assuming it's safe to call outside or it's just a read.
-                // To be safe, any writes inside finishCollaborativeTask should be moved here or it should accept the transaction object.
-                // Let's assume for now it's only about completing the leader task which is handled below.
+
+            // --- ALL WRITES HAPPEN AFTER READS ---
+
+            // WRITE 1: Finalize the current task.
+            transaction.set(taskRef, completedTask, { merge: true });
+
+            // WRITE 2 (Conditional): Handle average calculation
+            if (averageRef) {
+                if (!avgDoc.exists()) {
+                    transaction.set(averageRef, {
+                        id: averageRef.id,
+                        totalTime: completedTask.actualTime,
+                        taskCount: 1,
+                        averageTime: completedTask.actualTime,
+                    });
+                } else {
+                    const oldTotalTime = avgDoc.data().totalTime || 0;
+                    const oldTaskCount = avgDoc.data().taskCount || 0;
+                    const newTotalTime = oldTotalTime + completedTask.actualTime;
+                    const newTaskCount = oldTaskCount + 1;
+                    const newAverageTime = newTotalTime / newTaskCount;
+                    transaction.update(averageRef, {
+                        totalTime: newTotalTime,
+                        taskCount: newTaskCount,
+                        averageTime: newAverageTime,
+                    });
+                }
             }
-
-
-            // Step 3: Check if the OT should be finalized.
-            const otSnap = await transaction.get(otRef);
-            if (!otSnap.exists() || otSnap.data().status !== 'En Proceso') {
-                return; // OT doesn't exist or is not in a state to be finalized.
-            }
-
-            // Perform a fresh query for any other active tasks for this OT
-            const activeTasksQuery = query(
-                TasksCollection,
-                where('otId', '==', completedTask.otId),
-                where('status', 'in', ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'])
-            );
             
-            const activeTasksSnap = await getDocs(activeTasksQuery);
-            
-            // Check if any active tasks remain *other than the one we are currently completing*.
-            const remainingActiveTasks = activeTasksSnap.docs.filter(doc => doc.id !== completedTask.uniqueId);
-
-            if (remainingActiveTasks.length === 0) {
-                // If no other tasks are active, finalize the OT.
+            // WRITE 3 (Conditional): Finalize the OT if it was the last task.
+            if (!hasRemainingTasks && otSnap.exists() && otSnap.data().status === 'En Proceso') {
                 transaction.update(otRef, { status: 'Finalizado' });
             }
         });
-
     } catch (error) {
-        console.error("Transaction failed: ", error);
+        console.error("Transaction failed in completeTask: ", error);
         throw new Error("Could not complete the task and update the OT status.");
     }
 }
