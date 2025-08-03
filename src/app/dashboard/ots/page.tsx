@@ -429,7 +429,7 @@ export default function OTsPage() {
                 <QrCode className="mr-2 h-4 w-4" />
                 Generar QR
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleEditClick(ot)}>
+            <DropdownMenuItem onClick={() => handleEditClick(ot)} disabled={ot.type === 'Servicio Externo'}>
                 <FileEdit className="mr-2 h-4 w-4" />
                 Editar
             </DropdownMenuItem>
