@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, workSchedule } from '@/lib/constants';
@@ -18,16 +18,18 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
 import type { CompletedTask } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay } from 'date-fns';
+import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay } from 'fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { DailyActivity, IdealTime } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Switch } from '@/components/ui/switch';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
+const NOTIFICATION_SETTINGS_KEY = 'user_notification_settings';
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -61,6 +63,7 @@ export default function UserProfilePage() {
     const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]);
     const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
+    const [notificationsEnabled, setNotificationsEnabled] = useState(true);
 
     const [avatar, setAvatar] = useState<string | null>(null);
     const [newPassword, setNewPassword] = useState('');
@@ -99,12 +102,36 @@ export default function UserProfilePage() {
             setIsLoading(false); 
         });
 
+        // Load notification settings
+        try {
+            const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
+            setNotificationsEnabled(settings[userId] ?? true);
+        } catch (e) {
+            console.error("Failed to load notification settings:", e);
+        }
+
         return () => {
             tasksUnsubscribe();
             activityUnsubscribe();
             idealTimesUnsubscribe();
         };
     }, [userId]);
+
+    const handleNotificationToggle = (enabled: boolean) => {
+        setNotificationsEnabled(enabled);
+        try {
+            const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
+            settings[userId] = enabled;
+            localStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(settings));
+            toast({
+                title: `Notificaciones ${enabled ? 'Activadas' : 'Desactivadas'}`,
+                description: `Los avisos en tiempo real han sido ${enabled ? 'habilitados' : 'deshabilitados'} para este usuario.`,
+            });
+        } catch (e) {
+            console.error("Failed to save notification settings:", e);
+            toast({ title: "Error", description: "No se pudo guardar la configuración de notificaciones.", variant: "destructive" });
+        }
+    };
 
     const idealTimesMap = useMemo(() => {
         const map = new Map<string, IdealTime>();
@@ -345,6 +372,7 @@ export default function UserProfilePage() {
     const canEditName = loggedInUser?.role === 'Administrador';
     const canEditAvatar = loggedInUser?.role === 'Administrador';
     const isAdminViewing = loggedInUser?.role === 'Administrador';
+    const canToggleNotifications = user.role === 'Administrador' || user.role === 'Coordinador';
     
     const metricCards = [
         { icon: CheckCircle, label: "Tareas Completadas", value: performanceMetrics.totalTasks, iconColor: "text-primary" },
@@ -628,6 +656,29 @@ export default function UserProfilePage() {
                             </div>
                         </CardContent>
                     </Card>
+                    {canToggleNotifications && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2"><Bell/> Notificaciones</CardTitle>
+                                <CardDescription>Controlar las alertas en tiempo real para este usuario.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="flex items-center justify-between rounded-lg border p-3">
+                                    <div className="space-y-0.5">
+                                        <Label htmlFor="notifications-switch">Notificaciones Activas</Label>
+                                        <p className="text-xs text-muted-foreground">
+                                            Recibir alertas de OTs urgentes y solicitudes.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        id="notifications-switch"
+                                        checked={notificationsEnabled}
+                                        onCheckedChange={handleNotificationToggle}
+                                    />
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
                     <Card>
                         <CardHeader>
                              <CardTitle className="flex items-center gap-2"><KeyRound/> Seguridad</CardTitle>

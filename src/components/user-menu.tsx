@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -21,6 +20,7 @@ import { userDatabase } from "@/lib/mock-data";
 import { Skeleton } from "./ui/skeleton";
 import { useNotificationCounts } from "@/hooks/use-notification-counts";
 import { Badge } from "./ui/badge";
+import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -31,6 +31,9 @@ export function UserMenu() {
     const [avatar, setAvatar] = useState<string | null>(null);
     const [isLogoutAlertOpen, setIsLogoutAlertOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+
+    // Initialize notification listeners
+    useRealtimeNotifications();
 
     const totalNotifications = pendingAuthsCount + suspendedTasksCount + pendingCollabsCount;
 
