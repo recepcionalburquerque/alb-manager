@@ -159,7 +159,7 @@ export default function UserProfilePage() {
         if (filter === 'all') return null;
         const today = startOfToday();
         return {
-            today: { start: today, end: endOfDay(new Date()) },
+            today: { start: startOfDay(new Date()), end: endOfDay(new Date()) },
             last7: { start: subDays(today, 6), end: endOfDay(new Date()) },
             last30: { start: subDays(today, 29), end: endOfDay(new Date()) },
         }[filter];
@@ -352,13 +352,37 @@ export default function UserProfilePage() {
         
         const lunchSeconds = filteredActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
 
-        const workDays = new Set([...filteredTasks.map(t => new Date(t.completionTimestamp).toDateString()), ...filteredSuspendedTasks.map(t => new Date(t.suspensionTimestamp!).toDateString())]);
-        const totalWorkSeconds = workDays.size * WORKDAY_HOURS * 3600;
-
+        const workDaysInPeriod = new Set();
+        const range = getDateRange(timeFilter);
+        if (range) {
+            const start = startOfDay(range.start);
+            const end = endOfDay(range.end);
+            for (let day = start; day <= end; day.setDate(day.getDate() + 1)) {
+                if (day.getDay() !== 0 && day.getDay() !== 6) { // Exclude Sunday (0) and Saturday (6)
+                    workDaysInPeriod.add(format(day, 'yyyy-MM-dd'));
+                }
+            }
+        } else {
+             const allTimestamps = [
+                ...filteredTasks.map(t => t.completionTimestamp),
+                ...filteredSuspendedTasks.map(t => t.suspensionTimestamp!),
+                ...filteredActivity.map(a => a.timestamp)
+            ];
+            if(allTimestamps.length > 0) {
+                const minDate = new Date(Math.min(...allTimestamps));
+                const maxDate = new Date(Math.max(...allTimestamps));
+                 for (let day = startOfDay(minDate); day <= endOfDay(maxDate); day.setDate(day.getDate() + 1)) {
+                    if (day.getDay() !== 0 && day.getDay() !== 6) {
+                        workDaysInPeriod.add(format(day, 'yyyy-MM-dd'));
+                    }
+                }
+            }
+        }
+        
+        const totalWorkSeconds = workDaysInPeriod.size * WORKDAY_HOURS * 3600;
         const totalAccountedTime = totalProductiveSeconds + pausesSeconds + lunchSeconds;
         const deadTimeSeconds = Math.max(0, totalWorkSeconds - totalAccountedTime);
-
-        const extraTimeSeconds = Math.max(0, totalProductiveSeconds - (workDays.size * WORKDAY_HOURS * 3600));
+        const extraTimeSeconds = Math.max(0, totalAccountedTime - totalWorkSeconds);
         const normalOperativeTime = totalProductiveSeconds - extraTimeSeconds;
         
         const allTasksForPerf = [...filteredTasks, ...filteredSuspendedTasks];
@@ -372,14 +396,14 @@ export default function UserProfilePage() {
         return {
             operativeTimeHours: normalOperativeTime / 3600,
             extraTimeHours: extraTimeSeconds / 3600,
-            pausedTimeHours: pausesSeconds / 3600,
+            pausedTimeHours: (pausesSeconds + lunchSeconds) / 3600,
             pausesByReason,
             lunchTimeHours: lunchSeconds / 3600,
             deadTimeHours: deadTimeSeconds / 3600,
             totalTasks: filteredTasks.length,
             avgPerformance,
         }
-    }, [filteredTasks, filteredSuspendedTasks, filteredActivity]);
+    }, [filteredTasks, filteredSuspendedTasks, filteredActivity, timeFilter]);
 
     if (!user) {
         return (
@@ -414,13 +438,13 @@ export default function UserProfilePage() {
                 </div>
               )
         }] : []),
-        { icon: Utensils, label: "T. de Almuerzo", value: formatHoursAndMinutes(performanceMetrics.lunchTimeHours), iconColor: "text-orange-600" },
         { icon: Coffee, label: "T. en Pausa", value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours), iconColor: "text-yellow-600",
           popoverContent: (
                 <div>
                   <p className="font-semibold">Desglose Tiempo en Pausa:</p>
-                  {Object.keys(performanceMetrics.pausesByReason).length > 0 ? (
+                  {Object.keys(performanceMetrics.pausesByReason).length > 0 || performanceMetrics.lunchTimeHours > 0 ? (
                     <ul className="list-disc list-inside text-sm mt-1">
+                        {performanceMetrics.lunchTimeHours > 0 && <li>Almuerzo: {formatHoursAndMinutes(performanceMetrics.lunchTimeHours)}</li>}
                         {Object.entries(performanceMetrics.pausesByReason).map(([reason, time]) => (
                             <li key={reason}>{reason}: {formatHoursAndMinutes(time / 3600)}</li>
                         ))}
