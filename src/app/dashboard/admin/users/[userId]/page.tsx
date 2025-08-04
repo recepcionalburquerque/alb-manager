@@ -63,7 +63,7 @@ export default function UserProfilePage() {
     const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]);
     const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
-    const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+    const [notificationsEnabled, setNotificationsEnabled] = useState(false);
 
     const [avatar, setAvatar] = useState<string | null>(null);
     const [newPassword, setNewPassword] = useState('');
@@ -105,7 +105,7 @@ export default function UserProfilePage() {
         // Load notification settings
         try {
             const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
-            setNotificationsEnabled(settings[userId] ?? true);
+            setNotificationsEnabled(settings[userId] ?? false);
         } catch (e) {
             console.error("Failed to load notification settings:", e);
         }
@@ -117,7 +117,19 @@ export default function UserProfilePage() {
         };
     }, [userId]);
 
-    const handleNotificationToggle = (enabled: boolean) => {
+    const handleNotificationToggle = async (enabled: boolean) => {
+        if (enabled && 'Notification' in window && Notification.permission !== 'granted') {
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                toast({
+                    title: "Permiso Denegado",
+                    description: "No se podrán mostrar notificaciones. Puede cambiar esto en la configuración de su navegador.",
+                    variant: "destructive",
+                });
+                return; // Don't enable the switch if permission is denied
+            }
+        }
+    
         setNotificationsEnabled(enabled);
         try {
             const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
@@ -127,6 +139,8 @@ export default function UserProfilePage() {
                 title: `Notificaciones ${enabled ? 'Activadas' : 'Desactivadas'}`,
                 description: `Los avisos en tiempo real han sido ${enabled ? 'habilitados' : 'deshabilitados'} para este usuario.`,
             });
+            // Force a reload to apply the new notification listeners in the hook
+            window.location.reload();
         } catch (e) {
             console.error("Failed to save notification settings:", e);
             toast({ title: "Error", description: "No se pudo guardar la configuración de notificaciones.", variant: "destructive" });
@@ -667,7 +681,7 @@ export default function UserProfilePage() {
                                     <div className="space-y-0.5">
                                         <Label htmlFor="notifications-switch">Notificaciones Activas</Label>
                                         <p className="text-xs text-muted-foreground">
-                                            Recibir alertas de OTs urgentes y solicitudes.
+                                            Recibir alertas de escritorio.
                                         </p>
                                     </div>
                                     <Switch

@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, where, Unsubscribe, DocumentChange } from 'firebase/firestore';
+import { collection, onSnapshot, query, Unsubscribe, DocumentChange } from 'firebase/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
 
 const NOTIFICATION_SETTINGS_KEY = 'user_notification_settings';
@@ -59,13 +59,22 @@ export function useRealtimeNotifications() {
     const { startBlinking } = useTitleBlinker('ALB Manager');
     const initialLoadDone = useRef({ ots: false, auths: false, collabs: false });
 
+    const showNotification = useCallback((title: string, body: string) => {
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, { body });
+        } else {
+            // Fallback to title blinking if notifications are not granted or available
+            startBlinking(title);
+        }
+    }, [startBlinking]);
+
     useEffect(() => {
         if (!user || (user.role !== 'Administrador' && user.role !== 'Coordinador')) {
             return;
         }
 
         const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
-        const notificationsEnabled = settings[user.id] ?? true;
+        const notificationsEnabled = settings[user.id] ?? false; // Default to false now
 
         if (!notificationsEnabled) {
             return;
@@ -82,7 +91,7 @@ export function useRealtimeNotifications() {
             }
             snapshot.docChanges().forEach((change: DocumentChange) => {
                 if (change.type === 'added') {
-                    startBlinking('¡Nueva Solicitud!');
+                    showNotification('¡Nueva Solicitud!', 'Un operario requiere aprobación para suspender una tarea.');
                 }
             });
         });
@@ -97,7 +106,7 @@ export function useRealtimeNotifications() {
             }
             snapshot.docChanges().forEach((change: DocumentChange) => {
                 if (change.type === 'added') {
-                    startBlinking('¡Colaboración!');
+                    showNotification('¡Colaboración!', 'Se ha solicitado añadir un operario a una tarea.');
                 }
             });
         });
@@ -112,16 +121,8 @@ export function useRealtimeNotifications() {
             }
             snapshot.docChanges().forEach((change) => {
                 const data = change.doc.data() as OT;
-                if (change.type === 'added' && data.prioridad === 'Urgente') {
-                    startBlinking('¡OT Urgente!');
-                }
-                if (change.type === 'modified') {
-                    // Firestore doesn't provide old data in web SDK, so we can't reliably check
-                    // if the priority *changed* to Urgente. This logic will notify on any modification
-                    // to an already-urgent OT, which is an acceptable trade-off.
-                    if (data.prioridad === 'Urgente') {
-                         startBlinking('¡OT Urgente!');
-                    }
+                if ((change.type === 'added' || change.type === 'modified') && data.prioridad === 'Urgente') {
+                    showNotification(`¡OT Urgente! (${data.id})`, `La OT para ${data.cliente} ha sido marcada como urgente.`);
                 }
             });
         });
@@ -130,5 +131,5 @@ export function useRealtimeNotifications() {
         return () => {
             unsubscribers.forEach(unsub => unsub());
         };
-    }, [user, startBlinking]);
+    }, [user, showNotification, startBlinking]);
 }
