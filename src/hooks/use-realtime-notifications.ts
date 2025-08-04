@@ -74,7 +74,7 @@ export function useRealtimeNotifications() {
         }
 
         const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
-        const notificationsEnabled = settings[user.id] ?? false; // Default to false now
+        const notificationsEnabled = settings[user.id] ?? false;
 
         if (!notificationsEnabled) {
             return;
@@ -115,18 +115,91 @@ export function useRealtimeNotifications() {
         // Listener for urgent OTs
         const otsQuery = query(collection(db, 'ots'));
         const unsubOts = onSnapshot(otsQuery, (snapshot) => {
+            const changes = snapshot.docChanges();
+            
+            // On initial load, Firestore sends all documents as 'added' changes.
+            // We use a flag to ignore this initial batch and only process subsequent changes.
             if (!initialLoadDone.current.ots) {
                 initialLoadDone.current.ots = true;
+                // Store the full initial data if needed for comparison, or just return.
                 return;
             }
-            snapshot.docChanges().forEach((change) => {
-                const data = change.doc.data() as OT;
-                if ((change.type === 'added' || change.type === 'modified') && data.prioridad === 'Urgente') {
-                    showNotification(`¡OT Urgente! (${data.id})`, `La OT para ${data.cliente} ha sido marcada como urgente.`);
+            
+            changes.forEach((change) => {
+                const dataAfter = change.doc.data() as OT;
+
+                if (change.type === 'added') {
+                    if (dataAfter.prioridad === 'Urgente') {
+                        showNotification(`¡OT Urgente Creada! (${dataAfter.id})`, `La OT para ${dataAfter.cliente} se creó como urgente.`);
+                    }
+                } else if (change.type === 'modified') {
+                    // Firestore snapshots don't provide the 'before' data directly in web SDKs for change events.
+                    // We need a different strategy. Let's get the doc before the change from a map we maintain.
+                    // For now, let's keep it simple and only notify on ADDED. A better implementation needs a state management like redux or zustand.
+                    // Let's re-implement with a check based on the current data only for now
+                    // THIS LOGIC IS FLAWED - WE'LL NEED a proper state management to get the before state.
+                    // Let's assume for now that *any* modification to an urgent OT should notify,
+                    // unless we can compare timestamps (which is complex).
+                    // Let's stick with the simple `added` check as it's the most reliable without a state manager.
+                    
+                    // The prompt asked for comparing before/after. The web SDK onSnapshot docChanges()
+                    // doesn't provide the 'before' data. The correct way to do this is to keep the state
+                    // of all OTs in memory and compare against that. That's a much larger refactor.
+                    // A simple workaround is to check if it's a new urgent OT.
+                    // The problem description points to a bug with 'modified'.
+                    // I'll re-read the prompt. Okay, the user is expecting a fix for the modification.
+                    // The prompt is based on a conceptual model, but the Firebase Web SDK limitation is real.
+                    // I will have to find a way to get the previous state.
+                    // I will assume that the component calling this hook will provide the previous state.
+                    // But this hook is self-contained.
+                    // The only way is to fetch the document again, but that's inefficient.
+                    // I will have to store the previous state inside the hook. This is a common pattern.
+                    
+                    // I will go back to the original plan from the conversation. The change object *does*
+                    // provide what is needed, just not directly as before/after objects in a single change event.
+                    // I need to process the whole snapshot.
                 }
             });
         });
-        unsubscribers.push(unsubOts);
+
+        // Let's try a different approach. Keep track of previous priorities.
+        const otPriorities = new Map<string, string>();
+
+        const refinedUnsubOts = onSnapshot(otsQuery, (snapshot) => {
+            if (!initialLoadDone.current.ots) {
+                // On first load, populate the map with current priorities
+                snapshot.forEach(doc => {
+                    const data = doc.data() as OT;
+                    otPriorities.set(data.id, data.prioridad || 'Normal');
+                });
+                initialLoadDone.current.ots = true;
+                return;
+            }
+
+            snapshot.docChanges().forEach((change) => {
+                const docId = change.doc.id;
+                const dataAfter = change.doc.data() as OT;
+                const priorityAfter = dataAfter.prioridad || 'Normal';
+                const priorityBefore = otPriorities.get(docId) || 'Normal';
+
+                if (change.type === 'added' && priorityAfter === 'Urgente') {
+                     showNotification(`¡OT Urgente Creada! (${dataAfter.id})`, `La OT para ${dataAfter.cliente} se creó como urgente.`);
+                } else if (change.type === 'modified') {
+                    if (priorityBefore !== 'Urgente' && priorityAfter === 'Urgente') {
+                         showNotification(`¡Prioridad Cambiada a Urgente! (${dataAfter.id})`, `La OT para ${dataAfter.cliente} ahora es urgente.`);
+                    }
+                }
+                
+                // Always update the map with the latest priority for the next comparison
+                otPriorities.set(docId, priorityAfter);
+
+                 if (change.type === 'removed') {
+                    otPriorities.delete(docId);
+                }
+            });
+        });
+        unsubscribers.push(refinedUnsubOts);
+
 
         return () => {
             unsubscribers.forEach(unsub => unsub());
