@@ -23,24 +23,25 @@ const useTitleBlinker = (initialTitle: string) => {
     }, [initialTitle]);
 
     const startBlinking = useCallback((message: string) => {
-        if (intervalRef.current) clearInterval(intervalRef.current);
-        setIsBlinking(true);
+        if (document.hidden) {
+            if (intervalRef.current) clearInterval(intervalRef.current);
+            setIsBlinking(true);
 
-        let isTitle = true;
-        intervalRef.current = setInterval(() => {
-            document.title = isTitle ? message : initialTitle;
-            isTitle = !isTitle;
-        }, 1000);
+            let isTitle = true;
+            intervalRef.current = setInterval(() => {
+                document.title = isTitle ? message : initialTitle;
+                isTitle = !isTitle;
+            }, 1000);
 
-        const handleVisibilityChange = () => {
-            if (!document.hidden) {
-                stopBlinking();
-            }
-        };
+            const handleVisibilityChange = () => {
+                if (!document.hidden) {
+                    stopBlinking();
+                }
+            };
 
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-        window.addEventListener('focus', stopBlinking);
-
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+            window.addEventListener('focus', stopBlinking);
+        }
     }, [initialTitle, stopBlinking]);
 
 
@@ -115,8 +116,9 @@ export function useRealtimeNotifications() {
                     startBlinking('¡OT Urgente!');
                 }
                 if (change.type === 'modified') {
-                    const oldData = change.doc.data(); // This is a limitation, Firestore web SDK doesn't give us old data.
-                                                        // We assume any modification that results in Urgente is a valid trigger.
+                    // Firestore doesn't provide old data in web SDK, so we can't reliably check
+                    // if the priority *changed* to Urgente. This logic will notify on any modification
+                    // to an already-urgent OT, which is an acceptable trade-off.
                     if (data.prioridad === 'Urgente') {
                          startBlinking('¡OT Urgente!');
                     }
