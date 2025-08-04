@@ -337,17 +337,18 @@ export default function UserProfilePage() {
     };
 
     const performanceMetrics = useMemo(() => {
-        // 1. Calculate total productive time from actual work
+        // 1. Calculate total productive time from tasks
         const totalProductiveSeconds =
             filteredTasks.reduce((acc, task) => acc + (task.actualTime || 0), 0) +
             filteredSuspendedTasks.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
-    
-        // 2. Calculate pauses and lunch EXCLUSIVELY from daily_activity logs
-        const validActivities = filteredActivity.filter(p => typeof p.duration === 'number' && p.duration > 0 && p.duration < 2 * WORKDAY_HOURS * 3600);
+
+        // 2. Calculate pauses and lunch EXCLUSIVELY from valid daily_activity logs
+        const validActivities = filteredActivity.filter(p => typeof p.duration === 'number' && p.duration > 0);
         
         const pauses = validActivities.filter(p => p.type === 'pause');
         const pausesSeconds = pauses.reduce((acc, p) => acc + (p.duration || 0), 0);
         const pausesByReason = pauses.reduce((acc, p) => {
+            // @ts-ignore - reason might not exist on all activities
             const reason = p.reason || 'Otro';
             acc[reason] = (acc[reason] || 0) + (p.duration || 0);
             return acc;
@@ -355,20 +356,15 @@ export default function UserProfilePage() {
     
         const lunchSeconds = validActivities.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
     
-        // 3. Determine the number of work days in the selected period
+        // 3. Determine the number of unique work days in the selected period
         const workDaysInPeriod = new Set();
-        const allRelevantTimestamps = [
-            ...filteredTasks.map(t => t.completionTimestamp),
-            ...filteredSuspendedTasks.map(t => t.suspensionTimestamp!),
-            ...filteredActivity.map(a => a.timestamp)
-        ].filter(Boolean);
-    
-        if (allRelevantTimestamps.length > 0) {
-            allRelevantTimestamps.forEach(ts => {
-                const day = format(new Date(ts), 'yyyy-MM-dd');
-                workDaysInPeriod.add(day);
-            });
-        }
+        [...filteredTasks, ...filteredSuspendedTasks, ...filteredActivity].forEach(item => {
+            // @ts-ignore
+            const timestamp = item.completionTimestamp || item.suspensionTimestamp || item.timestamp;
+            if (timestamp) {
+                workDaysInPeriod.add(format(new Date(timestamp), 'yyyy-MM-dd'));
+            }
+        });
         
         const totalWorkSecondsTheoric = workDaysInPeriod.size * WORKDAY_HOURS * 3600;
         
@@ -759,5 +755,4 @@ export default function UserProfilePage() {
 
         </div>
     );
-
-    
+}
