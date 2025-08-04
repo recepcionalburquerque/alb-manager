@@ -199,6 +199,19 @@ export function TaskTracker({
 
   const handleSuspend = async () => {
     if (suspensionReason && user) {
+        // CRITICAL FIX: If suspending from a paused state, first log the pause duration.
+        if (taskInfo.status === 'Pausada' && taskInfo.lastStartTime) {
+            const pauseDuration = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
+            logDailyActivity({
+                userId: user.id,
+                date: new Date().toISOString().split('T')[0],
+                duration: pauseDuration,
+                timestamp: Date.now(),
+                type: 'pause',
+                reason: 'Suspendida durante pausa'
+            });
+        }
+        
         if(suspensionReason === 'reasignacion de tarea') {
             onAction('request_suspend', { reason: suspensionReason });
         } else {

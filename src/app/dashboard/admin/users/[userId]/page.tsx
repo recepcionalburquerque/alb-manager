@@ -337,11 +337,13 @@ export default function UserProfilePage() {
     };
 
     const performanceMetrics = useMemo(() => {
-        const completedTimeSeconds = filteredTasks.reduce((acc, task) => acc + task.actualTime, 0);
-        const suspendedTimeSeconds = filteredSuspendedTasks.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
-        const totalProductiveSeconds = completedTimeSeconds + suspendedTimeSeconds;
+        const totalProductiveSeconds = 
+            filteredTasks.reduce((acc, task) => acc + task.actualTime, 0) +
+            filteredSuspendedTasks.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
 
-        const pauses = filteredActivity.filter(p => p.type === 'pause');
+        // Calculate pauses and lunch from daily_activity, ensuring they have a duration
+        const validActivities = filteredActivity.filter(p => typeof p.duration === 'number' && p.duration > 0);
+        const pauses = validActivities.filter(p => p.type === 'pause');
         const pausesSeconds = pauses.reduce((acc, p) => acc + (p.duration || 0), 0);
         const pausesByReason = pauses.reduce((acc, p) => {
             const reason = p.reason || 'Otro';
@@ -349,15 +351,16 @@ export default function UserProfilePage() {
             return acc;
         }, {} as Record<string, number>);
         
-        const lunchSeconds = filteredActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
+        const lunchSeconds = validActivities.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
 
+        // Calculate work days
         const workDaysInPeriod = new Set();
         const range = getDateRange(timeFilter);
         if (range) {
             const start = startOfDay(range.start);
             const end = endOfDay(range.end);
-            for (let day = start; day <= end; day.setDate(day.getDate() + 1)) {
-                if (day.getDay() !== 0 && day.getDay() !== 6) { // Exclude Sunday (0) and Saturday (6)
+            for (let day = new Date(start); day <= end; day.setDate(day.getDate() + 1)) {
+                if (day.getDay() !== 0 && day.getDay() !== 6) {
                     workDaysInPeriod.add(format(day, 'yyyy-MM-dd'));
                 }
             }
@@ -366,10 +369,10 @@ export default function UserProfilePage() {
                 ...filteredTasks.map(t => t.completionTimestamp),
                 ...filteredSuspendedTasks.map(t => t.suspensionTimestamp!),
                 ...filteredActivity.map(a => a.timestamp)
-            ];
+            ].filter(Boolean); // Filter out any null/undefined timestamps
             if(allTimestamps.length > 0) {
-                const minDate = new Date(Math.min(...allTimestamps.filter(Boolean)));
-                const maxDate = new Date(Math.max(...allTimestamps.filter(Boolean)));
+                const minDate = new Date(Math.min(...allTimestamps));
+                const maxDate = new Date(Math.max(...allTimestamps));
                  for (let day = startOfDay(minDate); day <= endOfDay(maxDate); day.setDate(day.getDate() + 1)) {
                     if (day.getDay() !== 0 && day.getDay() !== 6) {
                         workDaysInPeriod.add(format(day, 'yyyy-MM-dd'));
