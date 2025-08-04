@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -871,7 +872,6 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
         completionTimestamp: Date.now(),
     };
 
-    // Use a transaction to ensure atomicity
     await runTransaction(db, async (transaction) => {
         const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo!.leaderTaskId!);
         const leaderTaskSnap = await transaction.get(leaderTaskRef);
@@ -889,14 +889,13 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
             };
 
             if (allCollaboratorsFinished) {
-                // Reset status to allow new requests
-                updates.status = undefined;
+                // Reset status to allow new requests by deleting the status field.
+                updates.status = deleteField() as any;
             }
 
             transaction.update(leaderTaskRef, { collaborationInfo: updates });
         }
         
-        // Mark the collaborator's task as finished
         transaction.set(doc(TasksCollection, collaboratorTask.uniqueId), completedCollaboratorTask);
     });
 }
