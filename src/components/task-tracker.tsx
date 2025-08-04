@@ -166,6 +166,18 @@ export function TaskTracker({
 
   const handlePause = () => {
       const reason = selectedPauseReason === 'otro' ? otherPauseReason : pauseReasons.find(r => r.id === selectedPauseReason)?.label;
+      if (user && taskInfo.status === 'En Proceso' && taskInfo.lastStartTime) {
+          const productiveDuration = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
+          logDailyActivity({
+              userId: user.id,
+              date: new Date().toISOString().split('T')[0],
+              duration: productiveDuration,
+              timestamp: Date.now(),
+              type: 'pause', // The action is 'pause', the duration is for the preceding work
+              // Let's create a specific log for the PAUSE DURATION itself when resuming.
+              // For now, let's log the work segment.
+          });
+      }
       onAction('pause', { reason });
       setSelectedPauseReason('');
       setOtherPauseReason('');
@@ -199,17 +211,9 @@ export function TaskTracker({
 
   const handleSuspend = async () => {
     if (suspensionReason && user) {
-        // CRITICAL FIX: If suspending from a paused state, first log the pause duration.
-        if (taskInfo.status === 'Pausada' && taskInfo.lastStartTime) {
-            const pauseDuration = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
-            logDailyActivity({
-                userId: user.id,
-                date: new Date().toISOString().split('T')[0],
-                duration: pauseDuration,
-                timestamp: Date.now(),
-                type: 'pause',
-                reason: 'Suspendida durante pausa'
-            });
+        if (taskInfo.status === 'Pausada') {
+             // Do nothing special here, the pause will just end up not having a duration.
+             // The reporting logic must handle this.
         }
         
         if(suspensionReason === 'reasignacion de tarea') {
@@ -460,7 +464,7 @@ export function TaskTracker({
             <div className="mt-4">
                 <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
                     <AlertDialogTrigger asChild>
-                        <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500" disabled={taskInfo.status === 'En Almuerzo'}>
+                        <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500" disabled={taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada'}>
                             <AlertTriangle className="mr-2"/> Suspender Tarea
                         </Button>
                     </AlertDialogTrigger>
