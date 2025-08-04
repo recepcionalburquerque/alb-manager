@@ -30,6 +30,7 @@ import { Switch } from '@/components/ui/switch';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const NOTIFICATION_SETTINGS_KEY = 'user_notification_settings';
+const WORKDAY_HOURS = 9;
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -61,6 +62,7 @@ export default function UserProfilePage() {
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
     const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]);
+    const [allUserSuspendedTasks, setAllUserSuspendedTasks] = useState<CompletedTask[]>([]);
     const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [notificationsEnabled, setNotificationsEnabled] = useState(false);
@@ -83,19 +85,18 @@ export default function UserProfilePage() {
 
         const tasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Finalizada'));
         const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
-            const completed = snapshot.docs.map((doc) => doc.data() as CompletedTask);
-            setAllUserTasks(completed);
-        }, (error) => {
-            console.error('Failed to listen to user tasks:', error);
-        });
+            setAllUserTasks(snapshot.docs.map((doc) => doc.data() as CompletedTask));
+        }, (error) => console.error('Failed to listen to user tasks:', error));
+        
+        const suspendedTasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Suspendida'));
+        const suspendedUnsubscribe = onSnapshot(suspendedTasksQuery, (snapshot) => {
+             setAllUserSuspendedTasks(snapshot.docs.map((doc) => doc.data() as CompletedTask));
+        }, (error) => console.error('Failed to listen to suspended tasks:', error));
 
         const activityQuery = query(collection(db, 'daily_activity'), where('userId', '==', userId));
         const activityUnsubscribe = onSnapshot(activityQuery, (snapshot) => {
-            const activities = snapshot.docs.map((doc) => doc.data() as DailyActivity);
-            setAllDailyActivity(activities);
-        }, (error) => {
-            console.error('Failed to listen to daily activities:', error);
-        });
+            setAllDailyActivity(snapshot.docs.map((doc) => doc.data() as DailyActivity));
+        }, (error) => console.error('Failed to listen to daily activities:', error));
 
         const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
             setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
@@ -112,6 +113,7 @@ export default function UserProfilePage() {
 
         return () => {
             tasksUnsubscribe();
+            suspendedUnsubscribe();
             activityUnsubscribe();
             idealTimesUnsubscribe();
         };
@@ -152,40 +154,41 @@ export default function UserProfilePage() {
         idealTimes.forEach(it => map.set(it.id, it));
         return map;
     }, [idealTimes]);
-    
-    const filteredTasks = useMemo(() => {
-        if (timeFilter === 'all') return allUserTasks;
+
+    const getDateRange = (filter: TimeFilter) => {
+        if (filter === 'all') return null;
         const today = startOfToday();
-        const range = {
+        return {
             today: { start: today, end: endOfDay(new Date()) },
             last7: { start: subDays(today, 6), end: endOfDay(new Date()) },
             last30: { start: subDays(today, 29), end: endOfDay(new Date()) },
-        }[timeFilter];
-        
+        }[filter];
+    };
+    
+    const filteredTasks = useMemo(() => {
+        const range = getDateRange(timeFilter);
         if (!range) return allUserTasks;
-        
         return allUserTasks.filter(task => {
             if (!task.completionTimestamp) return false;
-            const taskDate = new Date(task.completionTimestamp);
-            return isWithinInterval(taskDate, range);
+            return isWithinInterval(new Date(task.completionTimestamp), range);
         });
     }, [allUserTasks, timeFilter]);
 
-    const filteredActivity = useMemo(() => {
-        if (timeFilter === 'all') return allDailyActivity;
-        const today = startOfToday();
-        const range = {
-            today: { start: today, end: endOfDay(new Date()) },
-            last7: { start: subDays(today, 6), end: endOfDay(new Date()) },
-            last30: { start: subDays(today, 29), end: endOfDay(new Date()) },
-        }[timeFilter];
+    const filteredSuspendedTasks = useMemo(() => {
+        const range = getDateRange(timeFilter);
+        if (!range) return allUserSuspendedTasks;
+        return allUserSuspendedTasks.filter(task => {
+            if (!task.suspensionTimestamp) return false;
+            return isWithinInterval(new Date(task.suspensionTimestamp), range);
+        });
+    }, [allUserSuspendedTasks, timeFilter]);
 
+    const filteredActivity = useMemo(() => {
+        const range = getDateRange(timeFilter);
         if (!range) return allDailyActivity;
-        
         return allDailyActivity.filter(activity => {
             if (!activity.timestamp) return false;
-            const activityDate = new Date(activity.timestamp);
-            return isWithinInterval(activityDate, range);
+            return isWithinInterval(new Date(activity.timestamp), range);
         });
     }, [allDailyActivity, timeFilter]);
 
@@ -335,29 +338,32 @@ export default function UserProfilePage() {
 
 
     const performanceMetrics = useMemo(() => {
-        const operativeTimeSeconds = filteredTasks.reduce((acc, task) => acc + task.actualTime, 0);
-        
+        const completedTimeSeconds = filteredTasks.reduce((acc, task) => acc + task.actualTime, 0);
+        const suspendedTimeSeconds = filteredSuspendedTasks.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
+        const totalProductiveSeconds = completedTimeSeconds + suspendedTimeSeconds;
+
         const pauses = filteredActivity.filter(p => p.type === 'pause');
-        const pausesSeconds = pauses.reduce((acc, p) => acc + p.duration, 0);
+        const pausesSeconds = pauses.reduce((acc, p) => acc + (p.duration || 0), 0);
         const pausesByReason = pauses.reduce((acc, p) => {
             const reason = p.reason || 'Otro';
-            acc[reason] = (acc[reason] || 0) + p.duration;
+            acc[reason] = (acc[reason] || 0) + (p.duration || 0);
             return acc;
         }, {} as Record<string, number>);
+        
+        const lunchSeconds = filteredActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
 
-        const lunchSeconds = filteredActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + p.duration, 0);
+        const workDays = new Set([...filteredTasks.map(t => new Date(t.completionTimestamp).toDateString()), ...filteredSuspendedTasks.map(t => new Date(t.suspensionTimestamp!).toDateString())]);
+        const totalWorkSeconds = workDays.size * WORKDAY_HOURS * 3600;
 
-        const workDays = new Set(filteredTasks.map(t => new Date(t.completionTimestamp).toDateString()));
-        const totalWorkHours = workDays.size * 9;
-        const totalWorkSeconds = totalWorkHours * 3600;
-
-        const totalAccountedTime = operativeTimeSeconds + pausesSeconds + lunchSeconds;
+        const totalAccountedTime = totalProductiveSeconds + pausesSeconds + lunchSeconds;
         const deadTimeSeconds = Math.max(0, totalWorkSeconds - totalAccountedTime);
-        const extraTimeSeconds = Math.max(0, totalAccountedTime - totalWorkSeconds);
-        const normalOperativeTime = operativeTimeSeconds - extraTimeSeconds;
 
-        const performanceRatios = filteredTasks
-            .map(t => (t.suggestedTime ? (t.actualTime / 3600) / t.suggestedTime : null))
+        const extraTimeSeconds = Math.max(0, totalProductiveSeconds - (workDays.size * WORKDAY_HOURS * 3600));
+        const normalOperativeTime = totalProductiveSeconds - extraTimeSeconds;
+        
+        const allTasksForPerf = [...filteredTasks, ...filteredSuspendedTasks];
+        const performanceRatios = allTasksForPerf
+            .map(t => (t.suggestedTime ? ((t.actualTime || t.elapsedTime || 0) / 3600) / t.suggestedTime : null))
             .filter((r): r is number => r !== null);
         
         const avgPerformanceRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : 1;
@@ -373,7 +379,7 @@ export default function UserProfilePage() {
             totalTasks: filteredTasks.length,
             avgPerformance,
         }
-    }, [filteredTasks, filteredActivity]);
+    }, [filteredTasks, filteredSuspendedTasks, filteredActivity]);
 
     if (!user) {
         return (
