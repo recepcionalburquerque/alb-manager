@@ -1023,32 +1023,29 @@ export async function findAndRemoveAnomalousPauses(userId: string, date: Date): 
     const q = query(
         DailyActivityCollection,
         where("userId", "==", userId),
-        where("type", "==", "pause"),
-        where("timestamp", ">=", startOfTargetDay.getTime()),
-        where("timestamp", "<=", endOfTargetDay.getTime())
+        where("type", "==", "pause")
     );
 
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
-        return 0; // No pauses found for that day
+        return 0; // No pauses found for that user
     }
 
     const batch = writeBatch(db);
     let removedCount = 0;
     
-    // An anomalous pause is one that was created by the bug:
-    // It has a very long duration (e.g., > 1 hour) and was likely created
-    // when a task was suspended from a paused state.
-    // The most reliable way to identify it without knowing the exact duration is to look for pauses WITHOUT a duration,
-    // as our previous fixes suggest. But the user says it has a duration now.
-    // The key is that the duration is EXACTLY the same as a work period. Let's look for pauses longer than a typical break (e.g. 30 mins).
     const ANOMALY_THRESHOLD_SECONDS = 30 * 60; 
 
     snapshot.docs.forEach(doc => {
         const activity = doc.data() as DailyActivity;
-        if (activity.duration && activity.duration > ANOMALY_THRESHOLD_SECONDS) {
-            batch.delete(doc.ref);
-            removedCount++;
+        const activityDate = new Date(activity.timestamp);
+        
+        // Client-side filtering for the date range
+        if (activityDate >= startOfTargetDay && activityDate <= endOfTargetDay) {
+            if (activity.duration && activity.duration > ANOMALY_THRESHOLD_SECONDS) {
+                batch.delete(doc.ref);
+                removedCount++;
+            }
         }
     });
 
