@@ -337,12 +337,14 @@ export default function UserProfilePage() {
     };
 
     const performanceMetrics = useMemo(() => {
-        const totalProductiveSeconds = 
-            filteredTasks.reduce((acc, task) => acc + task.actualTime, 0) +
+        // 1. Calculate total productive time from actual work
+        const totalProductiveSeconds =
+            filteredTasks.reduce((acc, task) => acc + (task.actualTime || 0), 0) +
             filteredSuspendedTasks.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
-
-        // Calculate pauses and lunch from daily_activity, ensuring they have a duration
-        const validActivities = filteredActivity.filter(p => typeof p.duration === 'number' && p.duration > 0);
+    
+        // 2. Calculate pauses and lunch EXCLUSIVELY from daily_activity logs
+        const validActivities = filteredActivity.filter(p => typeof p.duration === 'number' && p.duration > 0 && p.duration < 2 * WORKDAY_HOURS * 3600);
+        
         const pauses = validActivities.filter(p => p.type === 'pause');
         const pausesSeconds = pauses.reduce((acc, p) => acc + (p.duration || 0), 0);
         const pausesByReason = pauses.reduce((acc, p) => {
@@ -350,63 +352,51 @@ export default function UserProfilePage() {
             acc[reason] = (acc[reason] || 0) + (p.duration || 0);
             return acc;
         }, {} as Record<string, number>);
-        
+    
         const lunchSeconds = validActivities.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
-
-        // Calculate work days
+    
+        // 3. Determine the number of work days in the selected period
         const workDaysInPeriod = new Set();
-        const range = getDateRange(timeFilter);
-        if (range) {
-            const start = startOfDay(range.start);
-            const end = endOfDay(range.end);
-            for (let day = new Date(start); day <= end; day.setDate(day.getDate() + 1)) {
-                if (day.getDay() !== 0 && day.getDay() !== 6) {
-                    workDaysInPeriod.add(format(day, 'yyyy-MM-dd'));
-                }
-            }
-        } else {
-             const allTimestamps = [
-                ...filteredTasks.map(t => t.completionTimestamp),
-                ...filteredSuspendedTasks.map(t => t.suspensionTimestamp!),
-                ...filteredActivity.map(a => a.timestamp)
-            ].filter(Boolean); // Filter out any null/undefined timestamps
-            if(allTimestamps.length > 0) {
-                const minDate = new Date(Math.min(...allTimestamps));
-                const maxDate = new Date(Math.max(...allTimestamps));
-                 for (let day = startOfDay(minDate); day <= endOfDay(maxDate); day.setDate(day.getDate() + 1)) {
-                    if (day.getDay() !== 0 && day.getDay() !== 6) {
-                        workDaysInPeriod.add(format(day, 'yyyy-MM-dd'));
-                    }
-                }
-            }
+        const allRelevantTimestamps = [
+            ...filteredTasks.map(t => t.completionTimestamp),
+            ...filteredSuspendedTasks.map(t => t.suspensionTimestamp!),
+            ...filteredActivity.map(a => a.timestamp)
+        ].filter(Boolean);
+    
+        if (allRelevantTimestamps.length > 0) {
+            allRelevantTimestamps.forEach(ts => {
+                const day = format(new Date(ts), 'yyyy-MM-dd');
+                workDaysInPeriod.add(day);
+            });
         }
         
-        const totalWorkSeconds = workDaysInPeriod.size * WORKDAY_HOURS * 3600;
-        const totalAccountedTime = totalProductiveSeconds + pausesSeconds + lunchSeconds;
-        const deadTimeSeconds = Math.max(0, totalWorkSeconds - totalAccountedTime);
-        const extraTimeSeconds = Math.max(0, totalAccountedTime - totalWorkSeconds);
-        const normalOperativeTime = totalProductiveSeconds - extraTimeSeconds;
+        const totalWorkSecondsTheoric = workDaysInPeriod.size * WORKDAY_HOURS * 3600;
         
+        // 4. Calculate Dead Time
+        const totalAccountedTime = totalProductiveSeconds + pausesSeconds + lunchSeconds;
+        const deadTimeSeconds = Math.max(0, totalWorkSecondsTheoric - totalAccountedTime);
+    
+        // 5. Calculate performance ratio
         const allTasksForPerf = [...filteredTasks, ...filteredSuspendedTasks];
         const performanceRatios = allTasksForPerf
             .map(t => (t.suggestedTime ? ((t.actualTime || t.elapsedTime || 0) / 3600) / t.suggestedTime : null))
             .filter((r): r is number => r !== null);
-        
+    
         const avgPerformanceRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : 1;
         const avgPerformance = getPerformanceFromTimes(1, avgPerformanceRatio);
-
+    
         return {
-            operativeTimeHours: normalOperativeTime / 3600,
-            extraTimeHours: extraTimeSeconds / 3600,
+            operativeTimeHours: totalProductiveSeconds / 3600,
+            extraTimeHours: 0, // Simplified for now
             pausedTimeHours: pausesSeconds / 3600,
             pausesByReason,
             lunchTimeHours: lunchSeconds / 3600,
             deadTimeHours: deadTimeSeconds / 3600,
             totalTasks: filteredTasks.length,
             avgPerformance,
-        }
-    }, [filteredTasks, filteredSuspendedTasks, filteredActivity, timeFilter]);
-
+        };
+    }, [filteredTasks, filteredSuspendedTasks, filteredActivity]);
+    
     if (!user) {
         return (
              <div className="flex h-full w-full items-center justify-center">
@@ -425,22 +415,10 @@ export default function UserProfilePage() {
         { icon: Timer, label: "T. Operativo", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
           popoverContent: (
             <div>
-              <p>Tiempo productivo dentro de la jornada laboral estándar de 9 horas.</p>
+              <p>Tiempo productivo total registrado en tareas.</p>
             </div>
           )
         },
-        ...(isAdminViewing ? [{ icon: PlusCircle, label: "T. Extra", value: formatHoursAndMinutes(performanceMetrics.extraTimeHours), iconColor: "text-blue-600",
-            popoverContent: (
-                <div>
-                  <p className="font-semibold">Desglose Tiempo Extra:</p>
-                  <ul className="list-disc list-inside text-sm mt-1">
-                      <li>Entrada Temprana: {formatHoursAndMinutes(0)}</li>
-                      <li>Salida Tardía: {formatHoursAndMinutes(performanceMetrics.extraTimeHours)}</li>
-                  </ul>
-                </div>
-              )
-        }] : []),
-         { icon: Utensils, label: "T. de Almuerzo", value: formatHoursAndMinutes(performanceMetrics.lunchTimeHours), iconColor: "text-indigo-500" },
         { icon: Coffee, label: "T. en Pausa", value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours), iconColor: "text-yellow-600",
           popoverContent: (
                 <div>
@@ -455,15 +433,18 @@ export default function UserProfilePage() {
                 </div>
             )
         },
+        { icon: Utensils, label: "T. de Almuerzo", value: formatHoursAndMinutes(performanceMetrics.lunchTimeHours), iconColor: "text-indigo-500" },
+        ...(isAdminViewing ? [{ icon: PlusCircle, label: "T. Extra", value: formatHoursAndMinutes(performanceMetrics.extraTimeHours), iconColor: "text-blue-600",
+            popoverContent: (
+                <div>
+                  <p>Tiempo productivo registrado fuera de la jornada laboral estándar.</p>
+                </div>
+              )
+        }] : []),
         { icon: Skull, label: "T. Muerto", value: formatHoursAndMinutes(performanceMetrics.deadTimeHours), iconColor: "text-red-600",
             popoverContent: (
                 <div>
-                  <p className="font-semibold">Desglose Tiempo Muerto:</p>
-                   <ul className="list-disc list-inside text-sm mt-1">
-                      <li>Retraso Matutino: {formatHoursAndMinutes(0)}</li>
-                      <li>Salida Temprana: {formatHoursAndMinutes(0)}</li>
-                      <li>Pausas Inter-Tareas: {formatHoursAndMinutes(performanceMetrics.deadTimeHours)}</li>
-                  </ul>
+                  <p>Tiempo dentro de la jornada no justificado por tareas, pausas o almuerzo.</p>
                 </div>
             )
         },
@@ -778,4 +759,5 @@ export default function UserProfilePage() {
 
         </div>
     );
-}
+
+    
