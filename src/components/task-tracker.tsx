@@ -1,7 +1,7 @@
 // src/components/task-tracker.tsx
 'use client';
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2, Users, Send } from "lucide-react";
@@ -71,10 +71,36 @@ export function TaskTracker({
   const [selectedCollaborator, setSelectedCollaborator] = useState('');
   const [busyOperators, setBusyOperators] = useState<string[]>([]);
   const { toast } = useToast();
+  
+  const [currentPauseTime, setCurrentPauseTime] = useState(0);
+  const pauseIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const isCollaborationEnabled = taskName === 'Bobinado';
   const collaborationStatus = taskInfo.collaborationInfo?.status;
   const isCollaborator = taskInfo.collaborationInfo?.isCollaborator;
+
+  const calculateCurrentPause = useCallback(() => {
+    if (taskInfo.status !== 'Pausada' || !taskInfo.lastPauseStartTime) {
+        return 0;
+    }
+    const now = Date.now();
+    const activePauseDuration = Math.floor((now - taskInfo.lastPauseStartTime) / 1000);
+    return activePauseDuration;
+  }, [taskInfo.status, taskInfo.lastPauseStartTime]);
+
+  useEffect(() => {
+    if (taskInfo.status === 'Pausada') {
+        setCurrentPauseTime(calculateCurrentPause());
+        pauseIntervalRef.current = setInterval(() => setCurrentPauseTime(calculateCurrentPause()), 1000);
+    } else {
+        if (pauseIntervalRef.current) clearInterval(pauseIntervalRef.current);
+        setCurrentPauseTime(0);
+    }
+    return () => {
+        if (pauseIntervalRef.current) clearInterval(pauseIntervalRef.current);
+    };
+  }, [taskInfo.status, calculateCurrentPause]);
+
 
   useEffect(() => {
         if (collaborationStatus === 'rejected') {
@@ -165,22 +191,7 @@ export function TaskTracker({
 
 
   const handlePause = () => {
-      const reason = selectedPauseReason === 'otro' ? otherPauseReason : pauseReasons.find(r => r.id === selectedPauseReason)?.label;
-      if (user && taskInfo.status === 'En Proceso' && taskInfo.lastStartTime) {
-          const productiveDuration = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
-          logDailyActivity({
-              userId: user.id,
-              date: new Date().toISOString().split('T')[0],
-              duration: productiveDuration,
-              timestamp: Date.now(),
-              type: 'pause', // The action is 'pause', the duration is for the preceding work
-              // Let's create a specific log for the PAUSE DURATION itself when resuming.
-              // For now, let's log the work segment.
-          });
-      }
-      onAction('pause', { reason });
-      setSelectedPauseReason('');
-      setOtherPauseReason('');
+      onAction('pause');
   };
   
   const handleStartLunch = () => {
@@ -369,13 +380,19 @@ export function TaskTracker({
         </CardHeader>
       <CardContent className="space-y-4">
         <div className="border bg-background rounded-lg p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">
-                  {taskInfo.status === 'Pausada' ? 'Tiempo Acumulado:' : taskInfo.status === 'En Almuerzo' ? 'Tiempo de Almuerzo:' : 'Tiempo Real de Ejecución:'}
-                </span>
-                <span className={`text-2xl font-mono font-semibold w-[100px] ${taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada' ? 'text-red-500' : 'text-primary'}`}>
-                    {taskInfo.status === 'En Almuerzo' ? formatTime(lunchCountdown ?? 0) : formatTime(currentTime)}
-                </span>
+            <div className="flex items-center gap-4">
+                <div className="text-center">
+                    <span className="text-sm font-medium">Tiempo de Ejecución</span>
+                    <div className="text-2xl font-mono font-semibold w-[100px] text-primary">
+                        {formatTime(currentTime)}
+                    </div>
+                </div>
+                 <div className="text-center">
+                    <span className="text-sm font-medium">Tiempo en Pausa</span>
+                    <div className="text-2xl font-mono font-semibold w-[100px] text-red-500">
+                        {formatTime((taskInfo.accumulatedPauseTime || 0) + currentPauseTime)}
+                    </div>
+                </div>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
                 {taskInfo.status === 'Pendiente' && (
@@ -383,15 +400,20 @@ export function TaskTracker({
                 )}
                 {taskInfo.status === 'En Proceso' && (
                   <>
-                    <AlertDialog onOpenChange={(open) => { if (!open) { setSelectedPauseReason(''); setOtherPauseReason(''); }}}>
+                    <Button variant="outline" onClick={handlePause}><Pause className="mr-2"/>Pausar Tarea</Button>
+                     <Button onClick={handleStartLunch} variant="secondary" disabled={hasTakenLunch}><Utensils className="mr-2"/>Almuerzo</Button>
+                  </>
+                )}
+                 {(taskInfo.status === 'Pausada' || taskInfo.status === 'En Almuerzo') && (
+                    <AlertDialog>
                         <AlertDialogTrigger asChild>
-                           <Button variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
+                           <Button><Play className="mr-2"/> Reanudar Tarea</Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
-                                <AlertDialogTitle>Motivo de la Pausa</AlertDialogTitle>
+                                <AlertDialogTitle>Motivo de la Pausa (si aplica)</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                    Seleccione el motivo principal por el que está pausando la tarea.
+                                    Si la tarea fue pausada, por favor seleccione el motivo para un mejor registro.
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <div className="py-2">
@@ -413,18 +435,17 @@ export function TaskTracker({
                                 )}
                             </div>
                             <AlertDialogFooter>
-                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                <AlertDialogAction onClick={handlePause} disabled={!selectedPauseReason || (selectedPauseReason === 'otro' && !otherPauseReason.trim())}>
-                                    Confirmar Pausa
+                                <AlertDialogAction onClick={() => {
+                                    const reason = selectedPauseReason === 'otro' ? otherPauseReason : pauseReasons.find(r => r.id === selectedPauseReason)?.label;
+                                    onAction('resume', { reason });
+                                    setSelectedPauseReason('');
+                                    setOtherPauseReason('');
+                                }}>
+                                    Confirmar y Reanudar
                                 </AlertDialogAction>
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
-                     <Button onClick={handleStartLunch} variant="secondary" disabled={hasTakenLunch}><Utensils className="mr-2"/>Almuerzo</Button>
-                  </>
-                )}
-                 {(taskInfo.status === 'Pausada' || taskInfo.status === 'En Almuerzo') && (
-                    <Button onClick={() => handleResume(taskInfo.status === 'En Almuerzo')}><Play className="mr-2"/> Reanudar Tarea</Button>
                 )}
                  {(taskInfo.status === 'En Proceso' || taskInfo.status === 'Pausada') && (
                      <AlertDialog>
