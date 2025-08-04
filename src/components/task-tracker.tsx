@@ -11,7 +11,7 @@ import { Label } from "./ui/label";
 import { Badge } from "./ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
-import { formatHoursAndMinutes } from "@/lib/utils";
+import { formatHoursAndMinutes, cn } from "@/lib/utils";
 import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { logDailyActivity, requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
@@ -379,24 +379,21 @@ export function TaskTracker({
             </div>
         </CardHeader>
       <CardContent className="space-y-4">
-        <div className="border bg-background rounded-lg p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-                <div className="text-center">
-                    <span className="text-sm font-medium">Tiempo de Ejecución</span>
-                    <div className="text-2xl font-mono font-semibold w-[100px] text-primary">
-                        {formatTime(currentTime)}
-                    </div>
-                </div>
-                 <div className="text-center">
-                    <span className="text-sm font-medium">Tiempo en Pausa</span>
-                    <div className="text-2xl font-mono font-semibold w-[100px] text-red-500">
-                        {formatTime((taskInfo.accumulatedPauseTime || 0) + currentPauseTime)}
-                    </div>
-                </div>
+        <div className="border bg-background rounded-lg p-4 flex flex-col items-center justify-center gap-4">
+            <div className="text-center">
+                 <span className={cn(
+                    "text-5xl font-mono font-semibold transition-colors",
+                    taskInfo.status === 'Pausada' ? 'text-destructive' : 'text-primary'
+                 )}>
+                    {taskInfo.status === 'Pausada' ? formatTime(currentPauseTime) : formatTime(currentTime)}
+                 </span>
+                 <p className="text-sm font-medium text-muted-foreground">
+                    {taskInfo.status === 'Pausada' ? 'Tiempo en Pausa' : 'Tiempo de Ejecución'}
+                </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
                 {taskInfo.status === 'Pendiente' && (
-                    <Button onClick={() => handleResume()} size="lg"><Play className="mr-2"/> Iniciar Tarea</Button>
+                    <Button onClick={() => onAction('resume')} size="lg"><Play className="mr-2"/> Iniciar Tarea</Button>
                 )}
                 {taskInfo.status === 'En Proceso' && (
                   <>
@@ -485,7 +482,7 @@ export function TaskTracker({
             <div className="mt-4">
                 <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
                     <AlertDialogTrigger asChild>
-                        <Button variant="outline" className="w-full bg-yellow-400 hover:bg-yellow-500 text-black border-yellow-500" disabled={taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada'}>
+                        <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada'}>
                             <AlertTriangle className="mr-2"/> Suspender Tarea
                         </Button>
                     </AlertDialogTrigger>
