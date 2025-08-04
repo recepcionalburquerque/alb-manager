@@ -159,10 +159,11 @@ export default function AdminDashboardPage() {
                 // For a group, suggested time should only be counted once. Use the leader's or the first task's.
                 const suggestedTime = group[0]?.originalSuggestedTime ?? group[0]?.suggestedTime ?? null;
                 const taskType = group[0].details.task;
+                const taskNameFromDoc = group[0].taskName;
                 
                 return {
                     taskType: taskType,
-                    taskLabel: availableTasks.find(t => t.id === taskType)?.label || 'N/A',
+                    taskLabel: availableTasks.find(t => t.id === taskType)?.label || taskNameFromDoc || 'N/A',
                     totalActualTime,
                     suggestedTime,
                     performance: getPerformanceFromTimes(suggestedTime, totalActualTime),
