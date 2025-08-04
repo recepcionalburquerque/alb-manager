@@ -503,19 +503,15 @@ export async function completeTask(completedTask: CompletedTask): Promise<void> 
 
             // READ 1: Get the OT document.
             const otSnap = await transaction.get(otRef);
-            if (!otSnap.exists() || otSnap.data().status !== 'En Proceso') {
-                // If OT is not in a valid state to be finalized, we can still finalize the task.
-            }
 
-            // READ 2: Check for any other active/pending tasks for this OT.
-            const activeTasksQuery = query(
-                TasksCollection,
-                where('otId', '==', completedTask.otId),
-                where('uniqueId', '!=', completedTask.uniqueId), // Exclude the current task
-                where('status', 'in', ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'])
-            );
-            const activeTasksSnap = await getDocs(activeTasksQuery);
-            const hasRemainingTasks = !activeTasksSnap.empty;
+            // READ 2: Get all tasks for the OT to check for remaining active ones.
+            const allTasksForOtQuery = query(TasksCollection, where('otId', '==', completedTask.otId));
+            const allTasksForOtSnap = await getDocs(allTasksForOtQuery);
+            
+            const activeStatuses = ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'];
+            const remainingTasks = allTasksForOtSnap.docs
+                .map(doc => doc.data() as CurrentTaskInfo)
+                .filter(task => task.uniqueId !== completedTask.uniqueId && activeStatuses.includes(task.status));
 
             // READ 3 (Conditional): Get average data if applicable
             const otIdFormatRegex = /^\d{2}-\d+$/;
@@ -560,7 +556,7 @@ export async function completeTask(completedTask: CompletedTask): Promise<void> 
             }
             
             // WRITE 3 (Conditional): Finalize the OT if it was the last task.
-            if (!hasRemainingTasks && otSnap.exists() && otSnap.data().status === 'En Proceso') {
+            if (remainingTasks.length === 0 && otSnap.exists() && otSnap.data().status === 'En Proceso') {
                 transaction.update(otRef, { status: 'Finalizado' });
             }
         });
