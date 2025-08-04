@@ -11,7 +11,18 @@ const useTitleBlinker = (initialTitle: string) => {
     const [isBlinking, setIsBlinking] = useState(false);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
-    const startBlinking = (message: string) => {
+    const stopBlinking = useCallback(() => {
+        if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
+        }
+        document.title = initialTitle;
+        setIsBlinking(false);
+        window.removeEventListener('focus', stopBlinking);
+        document.removeEventListener('visibilitychange', stopBlinking);
+    }, [initialTitle]);
+
+    const startBlinking = useCallback((message: string) => {
         if (intervalRef.current) clearInterval(intervalRef.current);
         setIsBlinking(true);
 
@@ -21,7 +32,6 @@ const useTitleBlinker = (initialTitle: string) => {
             isTitle = !isTitle;
         }, 1000);
 
-        // Stop blinking when the user returns to the tab
         const handleVisibilityChange = () => {
             if (!document.hidden) {
                 stopBlinking();
@@ -29,25 +39,10 @@ const useTitleBlinker = (initialTitle: string) => {
         };
 
         document.addEventListener('visibilitychange', handleVisibilityChange);
-
-        // Also stop on window focus as a fallback
         window.addEventListener('focus', stopBlinking);
-        
-        // Cleanup function for when blinking is stopped manually
-        return () => {
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
-            window.removeEventListener('focus', stopBlinking);
-        };
-    };
 
-    const stopBlinking = () => {
-        if (intervalRef.current) {
-            clearInterval(intervalRef.current);
-            intervalRef.current = null;
-        }
-        document.title = initialTitle;
-        setIsBlinking(false);
-    };
+    }, [initialTitle, stopBlinking]);
+
 
     useEffect(() => {
         return () => {
@@ -61,16 +56,15 @@ const useTitleBlinker = (initialTitle: string) => {
 export function useRealtimeNotifications() {
     const { user } = useTabSession();
     const { startBlinking } = useTitleBlinker('ALB Manager');
-    const initialLoadDone = useRef({ ots: false, auths: false });
+    const initialLoadDone = useRef({ ots: false, auths: false, collabs: false });
 
     useEffect(() => {
         if (!user || (user.role !== 'Administrador' && user.role !== 'Coordinador')) {
             return;
         }
 
-        // Check if user has notifications enabled
         const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
-        const notificationsEnabled = settings[user.id] ?? true; // Enabled by default
+        const notificationsEnabled = settings[user.id] ?? true;
 
         if (!notificationsEnabled) {
             return;
@@ -92,6 +86,21 @@ export function useRealtimeNotifications() {
             });
         });
         unsubscribers.push(unsubAuths);
+        
+        // Listener for new collaboration requests
+        const collabsQuery = query(collection(db, 'collaborations'));
+        const unsubCollabs = onSnapshot(collabsQuery, (snapshot) => {
+             if (!initialLoadDone.current.collabs) {
+                initialLoadDone.current.collabs = true;
+                return;
+            }
+            snapshot.docChanges().forEach((change: DocumentChange) => {
+                if (change.type === 'added') {
+                    startBlinking('¡Colaboración!');
+                }
+            });
+        });
+        unsubscribers.push(unsubCollabs);
 
         // Listener for urgent OTs
         const otsQuery = query(collection(db, 'ots'));
@@ -100,16 +109,17 @@ export function useRealtimeNotifications() {
                 initialLoadDone.current.ots = true;
                 return;
             }
-            snapshot.docChanges().forEach((change: DocumentChange<OT>) => {
-                const data = change.doc.data();
-                if (change.type === 'added' && data?.prioridad === 'Urgente') {
+            snapshot.docChanges().forEach((change) => {
+                const data = change.doc.data() as OT;
+                if (change.type === 'added' && data.prioridad === 'Urgente') {
                     startBlinking('¡OT Urgente!');
                 }
-                if (change.type === 'modified') {
-                    const oldData = null; // Firestore's onSnapshot for web doesn't provide old data directly
-                    if (data?.prioridad === 'Urgente' && oldData?.prioridad !== 'Urgente') {
-                       startBlinking('¡OT Urgente!');
-                    }
+                // Firestore Web SDK doesn't provide "before" data directly.
+                // A robust check for modification would require state management.
+                // For now, we notify on any modification that results in "Urgente".
+                // This is a reasonable trade-off to ensure no urgent update is missed.
+                if (change.type === 'modified' && data.prioridad === 'Urgente') {
+                   startBlinking('¡OT Urgente!');
                 }
             });
         });
