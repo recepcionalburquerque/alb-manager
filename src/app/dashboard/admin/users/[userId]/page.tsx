@@ -337,12 +337,13 @@ export default function UserProfilePage() {
     };
 
     const performanceMetrics = useMemo(() => {
-        // 1. Calculate total productive time from tasks
+        // 1. Calculate total productive time from tasks (Finished + Suspended)
         const totalProductiveSeconds =
             filteredTasks.reduce((acc, task) => acc + (task.actualTime || 0), 0) +
             filteredSuspendedTasks.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
 
         // 2. Calculate pauses and lunch EXCLUSIVELY from valid daily_activity logs
+        // This is the key fix: only count activities that have a defined duration.
         const validActivities = filteredActivity.filter(p => typeof p.duration === 'number' && p.duration > 0);
         
         const pauses = validActivities.filter(p => p.type === 'pause');
@@ -368,7 +369,7 @@ export default function UserProfilePage() {
         
         const totalWorkSecondsTheoric = workDaysInPeriod.size * WORKDAY_HOURS * 3600;
         
-        // 4. Calculate Dead Time
+        // 4. Calculate Dead Time based on reliable data
         const totalAccountedTime = totalProductiveSeconds + pausesSeconds + lunchSeconds;
         const deadTimeSeconds = Math.max(0, totalWorkSecondsTheoric - totalAccountedTime);
     
