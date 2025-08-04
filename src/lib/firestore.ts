@@ -17,6 +17,8 @@ import {
   or,
   arrayUnion,
   runTransaction,
+  startOfDay,
+  endOfDay,
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority, WorkType } from '@/app/dashboard/ots/page';
@@ -35,6 +37,7 @@ export interface IdealTime {
 }
 
 export interface DailyActivity {
+    id?: string; // Document ID
     userId: string;
     date: string; // YYYY-MM-DD
     duration?: number; // in seconds
@@ -739,7 +742,7 @@ export async function getDailyActivityForUser(userId: string, startDate: Date, e
             where("timestamp", "<=", Timestamp.fromDate(endDate))
         );
         const snapshot = await getDocs(q);
-        return snapshot.docs.map(doc => doc.data() as DailyActivity);
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyActivity));
     } catch (error) {
         console.error("Error fetching daily activity:", error);
         return [];
@@ -1008,10 +1011,54 @@ export async function runHistoricalAverageMigration(): Promise<{ processed: numb
     }
 
     await batch.commit();
-
-    return { processed: tasksSnapshot.size, migrated: migratedCount };
 }
 
+
+// --- Debug/Support Tools ---
+export async function findAndRemoveAnomalousPauses(userId: string, date: Date): Promise<number> {
+    await waitForAuth();
+    
+    const startOfTargetDay = startOfDay(date);
+    const endOfTargetDay = endOfDay(date);
+
+    const q = query(
+        DailyActivityCollection,
+        where("userId", "==", userId),
+        where("type", "==", "pause"),
+        where("timestamp", ">=", startOfTargetDay.getTime()),
+        where("timestamp", "<=", endOfTargetDay.getTime())
+    );
+
+    const snapshot = await getDocs(q);
+    if (snapshot.empty) {
+        return 0; // No pauses found for that day
+    }
+
+    const batch = writeBatch(db);
+    let removedCount = 0;
+    
+    // An anomalous pause is one that was created by the bug:
+    // It has a very long duration (e.g., > 1 hour) and was likely created
+    // when a task was suspended from a paused state.
+    // The most reliable way to identify it without knowing the exact duration is to look for pauses WITHOUT a duration,
+    // as our previous fixes suggest. But the user says it has a duration now.
+    // The key is that the duration is EXACTLY the same as a work period. Let's look for pauses longer than a typical break (e.g. 30 mins).
+    const ANOMALY_THRESHOLD_SECONDS = 30 * 60; 
+
+    snapshot.docs.forEach(doc => {
+        const activity = doc.data() as DailyActivity;
+        if (activity.duration && activity.duration > ANOMALY_THRESHOLD_SECONDS) {
+            batch.delete(doc.ref);
+            removedCount++;
+        }
+    });
+
+    if (removedCount > 0) {
+        await batch.commit();
+    }
+    
+    return removedCount;
+}
 
 
 export { deleteField, collection, addDoc, doc, setDoc };

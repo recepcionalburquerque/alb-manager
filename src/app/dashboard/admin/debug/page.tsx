@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History } from "lucide-react";
+import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History, Calendar as CalendarIcon, Eraser } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -17,8 +17,11 @@ import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
 import { format, toZonedTime } from 'date-fns-tz';
-import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration } from '@/lib/firestore';
-
+import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration, findAndRemoveAnomalousPauses } from '@/lib/firestore';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { es } from 'date-fns/locale';
 
 interface User {
   id: string;
@@ -32,6 +35,7 @@ const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
 const CONFIRMATION_TEXT_SYNC_TIMES = 'SINCRONIZAR TIEMPOS';
 const CONFIRMATION_TEXT_RESET_TIMES = 'REINICIAR TIEMPOS';
 const CONFIRMATION_TEXT_MIGRATE_AVG = 'MIGRAR PROMEDIOS';
+const CONFIRMATION_TEXT_CORRECT_PAUSE = 'CORREGIR PAUSA';
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -43,6 +47,8 @@ export default function DebugToolsPage() {
     const [isSyncTimesAlertOpen, setIsSyncTimesAlertOpen] = useState(false);
     const [isResetTimesAlertOpen, setIsResetTimesAlertOpen] = useState(false);
     const [isMigrateAvgAlertOpen, setIsMigrateAvgAlertOpen] = useState(false);
+    const [isCorrectPauseAlertOpen, setIsCorrectPauseAlertOpen] = useState(false);
+
     const [confirmationInput, setConfirmationInput] = useState('');
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
@@ -50,7 +56,13 @@ export default function DebugToolsPage() {
     const [isSyncing, setIsSyncing] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
     const [isMigrating, setIsMigrating] = useState(false);
+    const [isCorrecting, setIsCorrecting] = useState(false);
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
+    
+    // State for the new correction tool
+    const [correctionUserId, setCorrectionUserId] = useState<string>('user05'); // Default to Sanchez
+    const [correctionDate, setCorrectionDate] = useState<Date | undefined>(new Date());
+
 
     useEffect(() => {
         // Set the initial time on the client-side to avoid hydration mismatch
@@ -194,6 +206,40 @@ export default function DebugToolsPage() {
         }
     };
 
+    const handleCorrectPause = async () => {
+        if (!correctionUserId || !correctionDate) {
+            toast({ title: "Datos incompletos", description: "Por favor, seleccione un operario y una fecha.", variant: "destructive" });
+            return;
+        }
+        setIsCorrecting(true);
+        setConfirmationInput('');
+        try {
+            const removedCount = await findAndRemoveAnomalousPauses(correctionUserId, correctionDate);
+            if (removedCount > 0) {
+                 toast({
+                    title: (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle className="h-5 w-5 text-green-600" />
+                          <span className="font-semibold">Corrección Aplicada</span>
+                        </div>
+                    ),
+                    description: `Se encontraron y eliminaron ${removedCount} registro(s) de pausa anómalos para el día seleccionado.`,
+                });
+            } else {
+                 toast({
+                    title: "Sin Cambios",
+                    description: `No se encontraron pausas anómalas (mayores a 30 min) para ${operators.find(o => o.id === correctionUserId)?.name} en la fecha seleccionada.`,
+                });
+            }
+        } catch (error) {
+            console.error("Error correcting pause data:", error);
+            toast({ title: "Error de Corrección", description: "No se pudo realizar la operación.", variant: "destructive" });
+        } finally {
+            setIsCorrecting(false);
+            setIsCorrectPauseAlertOpen(false);
+        }
+    };
+
     const serverTime = currentTime;
     const localTime = serverTime ? toZonedTime(serverTime, TIME_ZONE) : null;
     
@@ -237,6 +283,46 @@ export default function DebugToolsPage() {
                         <Hourglass className="mx-auto h-8 w-8 text-orange-500 mb-2" />
                         <p className="font-semibold">Diferencia Horaria</p>
                         <p className="text-2xl font-mono">{timeDiffDisplay !== '...' ? `${timeDiffDisplay} horas` : '...'}</p>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Corrección Manual de Actividad</CardTitle>
+                    <CardDescription>
+                        Esta herramienta permite eliminar registros de pausas anómalas (mayores a 30 minutos) de un día específico para un operario. Use esto para corregir los KPIs si un error ha causado un tiempo de pausa incorrecto.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col sm:flex-row items-center gap-4">
+                    <div className="grid gap-2 w-full sm:w-auto">
+                        <Label>Operario</Label>
+                        <Select value={correctionUserId} onValueChange={setCorrectionUserId}>
+                            <SelectTrigger className="w-full sm:w-[250px]"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                {operators.map(op => <SelectItem key={op.id} value={op.id}>{op.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                     <div className="grid gap-2 w-full sm:w-auto">
+                        <Label>Fecha del Error</Label>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" className={cn("w-full sm:w-[240px] justify-start text-left font-normal", !correctionDate && "text-muted-foreground")}>
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {correctionDate ? format(correctionDate, "PPP", { locale: es }) : <span>Seleccione fecha</span>}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                                <Calendar mode="single" selected={correctionDate} onSelect={setCorrectionDate} initialFocus />
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+                    <div className="self-end">
+                        <Button variant="secondary" onClick={() => { setConfirmationInput(''); setIsCorrectPauseAlertOpen(true); }} disabled={!correctionUserId || !correctionDate}>
+                            <Eraser className="mr-2 h-4 w-4" />
+                            Buscar y Eliminar Pausas
+                        </Button>
                     </div>
                 </CardContent>
             </Card>
@@ -480,6 +566,40 @@ export default function DebugToolsPage() {
                         >
                             {isMigrating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Sí, migrar datos
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            
+            <AlertDialog open={isCorrectPauseAlertOpen} onOpenChange={setIsCorrectPauseAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                           <AlertTriangle className="text-orange-500"/> ¿Confirmar Corrección de Pausas?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción buscará y eliminará permanentemente cualquier registro de pausa **mayor a 30 minutos** para <strong>{operators.find(o => o.id === correctionUserId)?.name}</strong> en la fecha <strong>{correctionDate ? format(correctionDate, "PPP", { locale: es }) : ''}</strong>. Use esto para corregir errores de datos.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                     <div className="py-2">
+                        <Label htmlFor="confirmation-input-correct-pause" className="font-semibold">
+                            Para confirmar, escriba <strong className="text-orange-600">{CONFIRMATION_TEXT_CORRECT_PAUSE}</strong> a continuación:
+                        </Label>
+                        <Input 
+                            id="confirmation-input-correct-pause"
+                            value={confirmationInput}
+                            onChange={(e) => setConfirmationInput(e.target.value)}
+                            className="mt-2"
+                        />
+                    </div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction 
+                            onClick={handleCorrectPause} 
+                            disabled={confirmationInput !== CONFIRMATION_TEXT_CORRECT_PAUSE || isCorrecting}
+                        >
+                            {isCorrecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Sí, corregir
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
