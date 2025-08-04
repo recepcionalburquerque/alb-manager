@@ -822,7 +822,7 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
 
     // 2. Update leader's task
     const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
-    const newCollaborator = { userId: request.collaboratorUserId, taskId: collaboratorTaskRef.id };
+    const newCollaborator = { userId: request.collaboratorUserId, taskId: collaboratorTaskRef.id, status: 'Pendiente' };
     const existingCollaborators = leaderTask.collaborationInfo?.collaborators || [];
     batch.update(leaderTaskRef, {
         'collaborationInfo.status': 'active',
@@ -859,6 +859,8 @@ export async function rejectCollaboration(request: CollaborationRequest, coordin
 
 export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
     await waitForAuth();
+    if (!collaboratorTask.collaborationInfo?.leaderTaskId) return;
+
     const finalTime = (collaboratorTask.accumulatedTime || 0) + (collaboratorTask.lastStartTime ? Math.floor((Date.now() - collaboratorTask.lastStartTime) / 1000) : 0);
 
     const completedCollaboratorTask: CompletedTask = {
@@ -869,7 +871,34 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
         completionTimestamp: Date.now(),
     };
 
-    await setDoc(doc(TasksCollection, collaboratorTask.uniqueId), completedCollaboratorTask);
+    // Use a transaction to ensure atomicity
+    await runTransaction(db, async (transaction) => {
+        const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo!.leaderTaskId!);
+        const leaderTaskSnap = await transaction.get(leaderTaskRef);
+
+        if (leaderTaskSnap.exists()) {
+            const leaderTaskData = leaderTaskSnap.data() as CurrentTaskInfo;
+            const updatedCollaborators = (leaderTaskData.collaborationInfo?.collaborators || []).map(c => 
+                c.taskId === collaboratorTask.uniqueId ? { ...c, status: 'Finalizada' } : c
+            );
+            
+            const allCollaboratorsFinished = updatedCollaborators.every(c => c.status === 'Finalizada');
+
+            const updates: Partial<CurrentTaskInfo['collaborationInfo']> = {
+                collaborators: updatedCollaborators,
+            };
+
+            if (allCollaboratorsFinished) {
+                // Reset status to allow new requests
+                updates.status = undefined;
+            }
+
+            transaction.update(leaderTaskRef, { collaborationInfo: updates });
+        }
+        
+        // Mark the collaborator's task as finished
+        transaction.set(doc(TasksCollection, collaboratorTask.uniqueId), completedCollaboratorTask);
+    });
 }
 
 export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes: string): Promise<void> {

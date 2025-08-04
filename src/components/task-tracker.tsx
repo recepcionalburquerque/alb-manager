@@ -78,6 +78,8 @@ export function TaskTracker({
   const isCollaborationEnabled = taskName === 'Bobinado';
   const collaborationStatus = taskInfo.collaborationInfo?.status;
   const isCollaborator = taskInfo.collaborationInfo?.isCollaborator;
+  const hasActiveCollaborator = taskInfo.collaborationInfo?.collaborators?.some(c => c.status !== 'Finalizada');
+
 
   const calculateCurrentPause = useCallback(() => {
     if (taskInfo.status !== 'Pausada' || !taskInfo.lastPauseStartTime) {
@@ -326,9 +328,9 @@ export function TaskTracker({
                         {isCollaborationEnabled && !isCollaborator && (
                              <Dialog open={isCollabDialogOpen} onOpenChange={setIsCollabDialogOpen}>
                                 <DialogTrigger asChild>
-                                    <Button variant="outline" size="sm" disabled={!!collaborationStatus}>
+                                    <Button variant="outline" size="sm" disabled={collaborationStatus === 'pending' || collaborationStatus === 'active' || hasActiveCollaborator}>
                                         <Users className="mr-2 h-4 w-4" /> 
-                                        {collaborationStatus === 'pending' ? 'Solicitud Pendiente...' : collaborationStatus === 'active' ? 'Colaborando' : 'Añadir Colaborador'}
+                                        {collaborationStatus === 'pending' ? 'Solicitud Pendiente...' : (collaborationStatus === 'active' || hasActiveCollaborator) ? 'Colaborando' : 'Añadir Colaborador'}
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent>
