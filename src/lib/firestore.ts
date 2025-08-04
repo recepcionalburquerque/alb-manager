@@ -401,32 +401,36 @@ export async function addExternalService(data: { id: string, cliente: string, se
     await waitForAuth();
     const batch = writeBatch(db);
 
-    // 1. Create the "shell" OT
+    const taskIds = data.operatorIds.map((_, index) => `servicio_externo_${index + 1}`);
+
+    // 1. Create the main OT document
     const otRef = doc(db, 'ots', data.id);
-    const shellOt: OT = {
+    const serviceOt: OT = {
         id: data.id,
         cliente: data.cliente,
         prioridad: data.prioridad,
         serviceDescription: data.serviceDescription,
         status: 'En Proceso',
         workType: 'external_service',
-        // --- Fields to be filled later ---
         type: 'Servicio Externo',
         power: 'N/A',
         rpm: 'N/A',
         tension: 'N/A',
-        tasks: [], // An external service OT itself has no predefined tasks
+        tasks: taskIds,
     };
-    batch.set(otRef, shellOt);
+    batch.set(otRef, serviceOt);
 
-    // 2. Create an individual "Servicio Externo" task for each operator
-    for (const operatorId of data.operatorIds) {
+    // 2. Create an individual "Pendiente" task for each operator
+    for (let i = 0; i < data.operatorIds.length; i++) {
+        const operatorId = data.operatorIds[i];
+        const taskId = taskIds[i];
         const taskRef = doc(collection(db, 'tasks'));
+
         const taskData = {
             uniqueId: taskRef.id,
             otId: data.id,
-            details: { ...shellOt, task: 'servicio_externo' } as OTDetails,
-            taskName: 'Servicio Externo',
+            details: { ...serviceOt, task: taskId } as OTDetails,
+            taskName: data.serviceDescription, // Use the description as the task name
             suggestedTime: null,
             status: 'Pendiente' as const,
             userId: operatorId,
@@ -503,61 +507,31 @@ export async function completeTask(completedTask: CompletedTask): Promise<void> 
 
             // READ 1: Get the OT document.
             const otSnap = await transaction.get(otRef);
+            if (!otSnap.exists()) {
+                console.warn(`OT ${completedTask.otId} not found during task completion. Skipping OT status update.`);
+                // We will still allow the task to be completed.
+            }
 
             // READ 2: Get all tasks for the OT to check for remaining active ones.
             const allTasksForOtQuery = query(TasksCollection, where('otId', '==', completedTask.otId));
-            const allTasksForOtSnap = await getDocs(allTasksForOtQuery);
+            const allTasksForOtSnap = await getDocs(allTasksForOtQuery); // Use getDocs, not transaction.get for queries
             
-            const activeStatuses = ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'];
-            const remainingTasks = allTasksForOtSnap.docs
-                .map(doc => doc.data() as CurrentTaskInfo)
-                .filter(task => task.uniqueId !== completedTask.uniqueId && activeStatuses.includes(task.status));
-
-            // READ 3 (Conditional): Get average data if applicable
-            const otIdFormatRegex = /^\d{2}-\d+$/;
-            let averageRef: any = null;
-            let avgDoc: any = null;
-            if (completedTask.otId && otIdFormatRegex.test(completedTask.otId)) {
-                const otPower = completedTask.details.power;
-                const taskType = completedTask.details.task;
-                if (otPower && taskType) {
-                    const averageId = `${otPower}-${taskType}`;
-                    averageRef = doc(TaskAveragesCollection, averageId);
-                    avgDoc = await transaction.get(averageRef);
-                }
-            }
-
             // --- ALL WRITES HAPPEN AFTER READS ---
-
+            
             // WRITE 1: Finalize the current task.
             transaction.set(taskRef, completedTask, { merge: true });
 
-            // WRITE 2 (Conditional): Handle average calculation
-            if (averageRef) {
-                if (!avgDoc.exists()) {
-                    transaction.set(averageRef, {
-                        id: averageRef.id,
-                        totalTime: completedTask.actualTime,
-                        taskCount: 1,
-                        averageTime: completedTask.actualTime,
-                    });
-                } else {
-                    const oldTotalTime = avgDoc.data().totalTime || 0;
-                    const oldTaskCount = avgDoc.data().taskCount || 0;
-                    const newTotalTime = oldTotalTime + completedTask.actualTime;
-                    const newTaskCount = oldTaskCount + 1;
-                    const newAverageTime = newTotalTime / newTaskCount;
-                    transaction.update(averageRef, {
-                        totalTime: newTotalTime,
-                        taskCount: newTaskCount,
-                        averageTime: newAverageTime,
-                    });
+            // WRITE 2 (Conditional): Finalize the OT if it was the last task.
+            if (otSnap.exists()) {
+                const activeStatuses = ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'];
+                const allTasks = allTasksForOtSnap.docs.map(d => d.data());
+                const remainingActiveTasks = allTasks.filter(task => 
+                    task.uniqueId !== completedTask.uniqueId && activeStatuses.includes(task.status)
+                );
+                
+                if (remainingActiveTasks.length === 0) {
+                    transaction.update(otRef, { status: 'Finalizado' });
                 }
-            }
-            
-            // WRITE 3 (Conditional): Finalize the OT if it was the last task.
-            if (remainingTasks.length === 0 && otSnap.exists() && otSnap.data().status === 'En Proceso') {
-                transaction.update(otRef, { status: 'Finalizado' });
             }
         });
     } catch (error) {

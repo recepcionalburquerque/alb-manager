@@ -924,5 +924,3 @@ export default function OTsPage() {
     </div>
   );
 }
-
-    
