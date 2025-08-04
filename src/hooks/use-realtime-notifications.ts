@@ -1,5 +1,5 @@
 // src/hooks/use-realtime-notifications.ts
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, Unsubscribe, DocumentChange } from 'firebase/firestore';
@@ -105,7 +105,7 @@ export function useRealtimeNotifications() {
         // Listener for urgent OTs
         const otsQuery = query(collection(db, 'ots'));
         const unsubOts = onSnapshot(otsQuery, (snapshot) => {
-             if (!initialLoadDone.current.ots) {
+            if (!initialLoadDone.current.ots) {
                 initialLoadDone.current.ots = true;
                 return;
             }
@@ -114,12 +114,12 @@ export function useRealtimeNotifications() {
                 if (change.type === 'added' && data.prioridad === 'Urgente') {
                     startBlinking('¡OT Urgente!');
                 }
-                // Firestore Web SDK doesn't provide "before" data directly.
-                // A robust check for modification would require state management.
-                // For now, we notify on any modification that results in "Urgente".
-                // This is a reasonable trade-off to ensure no urgent update is missed.
-                if (change.type === 'modified' && data.prioridad === 'Urgente') {
-                   startBlinking('¡OT Urgente!');
+                if (change.type === 'modified') {
+                    const oldData = change.doc.data(); // This is a limitation, Firestore web SDK doesn't give us old data.
+                                                        // We assume any modification that results in Urgente is a valid trigger.
+                    if (data.prioridad === 'Urgente') {
+                         startBlinking('¡OT Urgente!');
+                    }
                 }
             });
         });
