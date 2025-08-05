@@ -884,16 +884,15 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
             
             const allCollaboratorsFinished = updatedCollaborators.every(c => c.status === 'Finalizada');
 
-            const updates: Partial<CurrentTaskInfo['collaborationInfo']> = {
-                collaborators: updatedCollaborators,
+            const updates: { [key: string]: any } = {
+                'collaborationInfo.collaborators': updatedCollaborators,
             };
 
             if (allCollaboratorsFinished) {
-                // Reset status to allow new requests by deleting the status field.
-                updates.status = deleteField() as any;
+                updates['collaborationInfo.status'] = deleteField();
             }
 
-            transaction.update(leaderTaskRef, { collaborationInfo: updates });
+            transaction.update(leaderTaskRef, updates);
         }
         
         transaction.set(doc(TasksCollection, collaboratorTask.uniqueId), completedCollaboratorTask);
