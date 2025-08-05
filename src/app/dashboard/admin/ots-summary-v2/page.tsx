@@ -18,7 +18,7 @@ import { userDatabase } from '@/lib/mock-data';
 import type { CompletedTask, CurrentTaskInfo } from '../../tasks/current/page';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { onSnapshot, collection, query, where, getDocs } from 'firebase/firestore';
+import { onSnapshot, collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { IdealTime } from '@/lib/firestore';
 import { PriorityIcon } from '@/components/priority-icon';
