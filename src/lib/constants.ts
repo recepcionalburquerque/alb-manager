@@ -13,10 +13,10 @@ export const tensionOptions = ['220V', '380V', 'Otras'];
 
 export const availableTasks = [
     { id: 'desarmado_presupuesto', label: 'Desarmado y presupuesto', allowsCollaboration: false },
-    { id: 'cortado_aislado', label: 'Cortado y Aislado', allowsCollaboration: false },
+    { id: 'cortado_aislado', label: 'Cortado y Aislado', allowsCollaboration: true },
     { id: 'bobinado', label: 'Bobinado', allowsCollaboration: true },
     { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera', allowsCollaboration: false },
-    { id: VARNISH_TASK_ID, label: 'Barnizado', allowsCollaboration: false },
+    { id: VARNISH_TASK_ID, label: 'Barnizado', allowsCollaboration: true },
     { id: 'limpieza_partes', label: 'Limpieza de partes', allowsCollaboration: false },
     { id: 'lavado_estator', label: 'Lavado de estator', allowsCollaboration: false },
     { id: 'mecanizado_torneria', label: 'Mecanizado y tornería', allowsCollaboration: false },
