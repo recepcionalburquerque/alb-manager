@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -43,6 +42,7 @@ export interface DailyActivity {
     duration?: number; // in seconds
     timestamp: number;
     type: 'pause' | 'lunch' | 'start_workday' | 'end_workday';
+    reason?: string;
 }
 
 // --- NEW COLLABORATION TYPES ---
@@ -779,7 +779,7 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         leaderUserId: leaderTask.userId,
         collaboratorUserId: collaboratorUserId,
         otId: leaderTask.otId,
-        taskName: leaderTask.taskName,
+        taskName: leaderTask.taskName || 'N/A',
         cliente: leaderTask.details.cliente || 'N/A',
         equipo: `${leaderTask.details.type} ${leaderTask.details.power} ${leaderTask.details.rpm} RPM`,
         requestTime: Date.now(),
@@ -906,9 +906,11 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
     const collaboratorTasks: CurrentTaskInfo[] = [];
     if (leaderTask.collaborationInfo?.collaborators?.length) {
         for (const c of leaderTask.collaborationInfo.collaborators) {
-            const taskSnap = await getDoc(doc(TasksCollection, c.taskId));
-            if (taskSnap.exists()) {
-                collaboratorTasks.push(taskSnap.data() as CurrentTaskInfo);
+            if (c.status !== 'Finalizada') {
+                const taskSnap = await getDoc(doc(TasksCollection, c.taskId));
+                if (taskSnap.exists()) {
+                    collaboratorTasks.push(taskSnap.data() as CurrentTaskInfo);
+                }
             }
         }
     }

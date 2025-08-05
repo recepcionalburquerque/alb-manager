@@ -17,7 +17,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import { getCurrentTaskForUser, updateTask, completeTask, updateOtAndTasks, getOts, createAuthorizationRequest, logDailyActivity } from '@/lib/firestore';
+import { getCurrentTaskForUser, updateTask, completeTask, updateOtAndTasks, getOts, createAuthorizationRequest, logDailyActivity, finishCollaborativeTask } from '@/lib/firestore';
 import { onSnapshot, doc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Specification } from '@/components/client-form';
@@ -66,7 +66,7 @@ export interface CurrentTaskInfo {
       isCollaborator?: boolean;
       leaderTaskId?: string;
       status?: 'pending' | 'active' | 'rejected';
-      collaborators?: { userId: string; taskId: string }[];
+      collaborators?: { userId: string; taskId: string; status?: string }[];
   };
 
   // Sync fields
@@ -222,8 +222,8 @@ export default function CurrentTaskPage() {
     const handleResume = useCallback(async (fromLunch = false) => {
         if (!currentUser || !currentTaskInfo) return;
 
-        if (fromLunch && taskInfo.status === 'En Almuerzo' && taskInfo.lastStartTime) {
-            const lunchDuration = Math.min(3600, Math.floor((Date.now() - taskInfo.lastStartTime) / 1000));
+        if (fromLunch && currentTaskInfo.status === 'En Almuerzo' && currentTaskInfo.lastStartTime) {
+            const lunchDuration = Math.min(3600, Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000));
              logDailyActivity({
                 userId: currentUser.id,
                 date: new Date().toISOString().split('T')[0],
@@ -330,35 +330,41 @@ export default function CurrentTaskPage() {
 
 
     const handleFinishTask = async (finalTime: number, notes: string) => {
-        if (currentTaskInfo && currentUser) {
-          const newCompletedTask: CompletedTask = {
-            ...currentTaskInfo,
-            status: 'Finalizada',
-            actualTime: finalTime,
-            date: new Date().toLocaleDateString('es-AR'),
-            userId: currentUser.id,
-            taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
-            completionStatus: currentTaskInfo.completionStatus || 'Finalizada',
-            completionTimestamp: Date.now(),
-            notes,
-          };
-          
-          await completeTask(newCompletedTask);
-                
-          // Check if all tasks for the OT are completed
-          const allOts = await getOts();
-          const ot = allOts.find(o => o.id === newCompletedTask.otId);
-          
-          if (ot && ot.tasks) {
+        if (!currentTaskInfo || !currentUser) return;
+        
+        // Check if this is a leader of a collaboration
+        const isLeader = !currentTaskInfo.collaborationInfo?.isCollaborator && currentTaskInfo.collaborationInfo?.collaborators;
+        if (isLeader) {
+            await finishCollaborativeTask(currentTaskInfo, notes);
+        } else {
+            const newCompletedTask: CompletedTask = {
+                ...currentTaskInfo,
+                status: 'Finalizada',
+                actualTime: finalTime,
+                date: new Date().toLocaleDateString('es-AR'),
+                userId: currentUser.id,
+                taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
+                completionStatus: currentTaskInfo.completionStatus || 'Finalizada',
+                completionTimestamp: Date.now(),
+                notes,
+            };
+            
+            await completeTask(newCompletedTask);
+        }
+        
+        // Check if all tasks for the OT are completed
+        const allOts = await getOts();
+        const ot = allOts.find(o => o.id === currentTaskInfo.otId);
+        
+        if (ot && ot.tasks) {
             const q = query(collection(db, 'tasks'), where("otId", "==", ot.id), where("status", "==", "Finalizada"));
             const completedTasksSnapshot = await getDocs(q);
             if (completedTasksSnapshot.docs.length >= ot.tasks.length) {
-              await updateOtAndTasks(ot, { ...ot, status: 'Finalizado' }, []); // We pass empty ideal times as it won't be used for this kind of update
+                await updateOtAndTasks(ot, { ...ot, status: 'Finalizado' }, []); // We pass empty ideal times as it won't be used for this kind of update
             }
-          }
-          
-          setCurrentTaskInfo(null);
         }
+        
+        setCurrentTaskInfo(null);
     };
 
     const getDisplayRpm = (details: Partial<OTDetails>) => {
