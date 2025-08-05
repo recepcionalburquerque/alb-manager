@@ -117,7 +117,7 @@ export default function OTsPage() {
       .filter(status => statusFilter[status]);
     
     // If no statuses are selected, don't fetch anything.
-    if (activeStatusFilters.length === 0) {
+    if (activeStatusFilters.length === 0 && !searchQuery) {
       setOts([]);
       setIsLoading(false);
       setIsLastPage(true);
@@ -128,8 +128,7 @@ export default function OTsPage() {
 
     // Apply filters
     if (searchQuery) {
-        // Search overrides pagination for simplicity. We find the specific OT.
-        q = query(collection(db, 'ots'), where('id', '==', searchQuery.toUpperCase()));
+        q = query(collection(db, 'ots'), where('id', '>=', searchQuery.toUpperCase()), where('id', '<=', searchQuery.toUpperCase() + '\uf8ff'), orderBy('id'));
     } else {
         if (priorityFilter !== 'all') {
             q = query(q, where('prioridad', '==', priorityFilter));
@@ -139,12 +138,10 @@ export default function OTsPage() {
         }
     }
     
-    // Apply pagination logic
+    // Apply pagination logic only if not searching
     const lastDoc = pageDocs[currentPage -1];
     if (!searchQuery && lastDoc) {
       q = query(q, startAfter(lastDoc));
-    } else if (searchQuery) {
-      // no pagination for search
     }
 
     q = query(q, limit(OTS_PER_PAGE + 1)); // Fetch one extra to check if there's a next page
@@ -161,7 +158,7 @@ export default function OTsPage() {
 
         setOts(newOts);
         
-        if (snapshot.docs.length > 0) {
+        if (snapshot.docs.length > 0 && newOts.length > 0) {
             const lastVisible = snapshot.docs[newOts.length - 1];
             setPageDocs(prev => {
                 const newPages = [...prev];
@@ -176,7 +173,7 @@ export default function OTsPage() {
     });
 
     return () => unsubscribe();
-  }, [currentPage, priorityFilter, statusFilter, searchQuery, pageDocs]);
+  }, [currentPage, priorityFilter, statusFilter, searchQuery]);
 
   useEffect(() => {
     getIdealTimes().then(setIdealTimes);
@@ -188,11 +185,11 @@ export default function OTsPage() {
     return () => liveTasksUnsubscribe();
   }, []);
 
-  const resetPagination = () => {
+  const resetPagination = useCallback(() => {
     setCurrentPage(1);
     setPageDocs([null]);
     setIsLastPage(false);
-  };
+  }, []);
 
   const handleNextPage = () => {
     if (!isLastPage) {
@@ -207,7 +204,9 @@ export default function OTsPage() {
   };
   
   // Reset pagination when filters change
-  useEffect(() => resetPagination(), [priorityFilter, statusFilter, searchQuery]);
+  useEffect(() => {
+    resetPagination();
+  }, [priorityFilter, statusFilter, searchQuery, resetPagination]);
 
 
   const handleAddOt = (newOtData: Omit<OT, 'status'>) => {
@@ -993,3 +992,5 @@ export default function OTsPage() {
     </div>
   );
 }
+
+    
