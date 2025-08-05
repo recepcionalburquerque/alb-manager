@@ -124,48 +124,31 @@ export default function OTsPage() {
       return;
     }
 
-    let q = query(collection(db, 'ots'), orderBy('id', 'desc'));
+    let q = query(collection(db, 'ots'));
 
     // Apply filters
     if (searchQuery) {
-        q = query(collection(db, 'ots'), where('id', '>=', searchQuery.toUpperCase()), where('id', '<=', searchQuery.toUpperCase() + '\uf8ff'), orderBy('id'));
+        q = query(q, where('id', '>=', searchQuery.toUpperCase()), where('id', '<=', searchQuery.toUpperCase() + '\uf8ff'));
     } else {
         if (priorityFilter !== 'all') {
             q = query(q, where('prioridad', '==', priorityFilter));
         }
-        if (activeStatusFilters.length > 0) {
+        if (activeStatusFilters.length > 0 && activeStatusFilters.length < 3) { // Avoid 'in' query for all statuses
             q = query(q, where('status', 'in', activeStatusFilters));
         }
     }
     
-    // Apply pagination logic only if not searching
-    const lastDoc = pageDocs[currentPage -1];
-    if (!searchQuery && lastDoc) {
-      q = query(q, startAfter(lastDoc));
-    }
-
-    q = query(q, limit(OTS_PER_PAGE + 1)); // Fetch one extra to check if there's a next page
-
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const newOts = snapshot.docs.map(doc => doc.data() as OT);
         
-        const hasMore = newOts.length > OTS_PER_PAGE;
-        setIsLastPage(!hasMore);
-        
-        if (hasMore) {
-            newOts.pop(); // Remove the extra document
-        }
+        // Sort client-side since compound queries require indexes
+        newOts.sort((a, b) => b.id.localeCompare(a.id));
 
-        setOts(newOts);
+        const startIndex = (currentPage - 1) * OTS_PER_PAGE;
+        const endIndex = startIndex + OTS_PER_PAGE;
         
-        if (snapshot.docs.length > 0 && newOts.length > 0) {
-            const lastVisible = snapshot.docs[newOts.length - 1];
-            setPageDocs(prev => {
-                const newPages = [...prev];
-                newPages[currentPage] = lastVisible;
-                return newPages;
-            });
-        }
+        setOts(newOts.slice(startIndex, endIndex));
+        setIsLastPage(endIndex >= newOts.length);
         setIsLoading(false);
     }, (error) => {
         console.error("Error fetching OTs:", error);
@@ -173,6 +156,7 @@ export default function OTsPage() {
     });
 
     return () => unsubscribe();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, priorityFilter, statusFilter, searchQuery]);
 
   useEffect(() => {
@@ -205,8 +189,8 @@ export default function OTsPage() {
   
   // Reset pagination when filters change
   useEffect(() => {
-    resetPagination();
-  }, [priorityFilter, statusFilter, searchQuery, resetPagination]);
+    setCurrentPage(1);
+  }, [priorityFilter, statusFilter, searchQuery]);
 
 
   const handleAddOt = (newOtData: Omit<OT, 'status'>) => {
@@ -993,4 +977,3 @@ export default function OTsPage() {
   );
 }
 
-    
