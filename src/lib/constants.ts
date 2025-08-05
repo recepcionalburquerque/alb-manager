@@ -12,18 +12,18 @@ export const rpmOptions = ['600', '750', '1000', '1500', '3000', 'Otras', 'N/A']
 export const tensionOptions = ['220V', '380V', 'Otras'];
 
 export const availableTasks = [
-    { id: 'desarmado_presupuesto', label: 'Desarmado y presupuesto' },
-    { id: 'cortado_aislado', label: 'Cortado y Aislado' },
-    { id: 'bobinado', label: 'Bobinado' },
-    { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera' },
-    { id: VARNISH_TASK_ID, label: 'Barnizado' },
-    { id: 'limpieza_partes', label: 'Limpieza de partes' },
-    { id: 'lavado_estator', label: 'Lavado de estator' },
-    { id: 'mecanizado_torneria', label: 'Mecanizado y tornería' },
-    { id: 'armado_ensayos', label: 'Armado / ensayos' },
-    { id: 'pintura', label: 'Pintura' },
-    { id: 'inspeccion_ensayos_informes', label: 'Inspección, Ensayos y armado de informes técnicos' },
-    { id: 'balanceos_dinamicos', label: 'Balanceos dinámicos' },
+    { id: 'desarmado_presupuesto', label: 'Desarmado y presupuesto', allowsCollaboration: false },
+    { id: 'cortado_aislado', label: 'Cortado y Aislado', allowsCollaboration: false },
+    { id: 'bobinado', label: 'Bobinado', allowsCollaboration: true },
+    { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera', allowsCollaboration: false },
+    { id: VARNISH_TASK_ID, label: 'Barnizado', allowsCollaboration: false },
+    { id: 'limpieza_partes', label: 'Limpieza de partes', allowsCollaboration: false },
+    { id: 'lavado_estator', label: 'Lavado de estator', allowsCollaboration: false },
+    { id: 'mecanizado_torneria', label: 'Mecanizado y tornería', allowsCollaboration: false },
+    { id: 'armado_ensayos', label: 'Armado / ensayos', allowsCollaboration: true },
+    { id: 'pintura', label: 'Pintura', allowsCollaboration: false },
+    { id: 'inspeccion_ensayos_informes', label: 'Inspección, Ensayos y armado de informes técnicos', allowsCollaboration: false },
+    { id: 'balanceos_dinamicos', label: 'Balanceos dinámicos', allowsCollaboration: false },
 ];
 
 export const mecanizadoSubTasks = [

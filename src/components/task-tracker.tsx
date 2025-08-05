@@ -21,11 +21,13 @@ import { useToast } from "@/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ScrollArea } from "./ui/scroll-area";
 import { Input } from "./ui/input";
+import { availableTasks } from "@/lib/constants";
 
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
 
 const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data';
+const MAX_COLLABORATORS = 2;
 
 interface TaskTrackerProps {
   taskInfo: CurrentTaskInfo;
@@ -74,11 +76,14 @@ export function TaskTracker({
   
   const [currentPauseTime, setCurrentPauseTime] = useState(0);
   const pauseIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const taskDefinition = availableTasks.find(t => t.id === taskInfo.details.task);
+  const isCollaborationEnabled = taskDefinition?.allowsCollaboration || false;
 
-  const isCollaborationEnabled = taskName === 'Bobinado';
   const collaborationStatus = taskInfo.collaborationInfo?.status;
   const isCollaborator = taskInfo.collaborationInfo?.isCollaborator;
-  const hasActiveCollaborator = taskInfo.collaborationInfo?.collaborators?.some(c => c.status !== 'Finalizada');
+  const activeCollaboratorsCount = taskInfo.collaborationInfo?.collaborators?.filter(c => c.status !== 'Finalizada').length || 0;
+  const canRequestMoreCollaborators = activeCollaboratorsCount < MAX_COLLABORATORS;
 
 
   const calculateCurrentPause = useCallback(() => {
@@ -328,9 +333,9 @@ export function TaskTracker({
                         {isCollaborationEnabled && !isCollaborator && (
                              <Dialog open={isCollabDialogOpen} onOpenChange={setIsCollabDialogOpen}>
                                 <DialogTrigger asChild>
-                                    <Button variant="outline" size="sm" disabled={collaborationStatus === 'pending' || collaborationStatus === 'active' || hasActiveCollaborator}>
+                                    <Button variant="outline" size="sm" disabled={collaborationStatus === 'pending' || !canRequestMoreCollaborators}>
                                         <Users className="mr-2 h-4 w-4" /> 
-                                        {collaborationStatus === 'pending' ? 'Solicitud Pendiente...' : (collaborationStatus === 'active' || hasActiveCollaborator) ? 'Colaborando' : 'Añadir Colaborador'}
+                                        {collaborationStatus === 'pending' ? 'Solicitud Pendiente...' : (activeCollaboratorsCount > 0) ? `Colaborando (${activeCollaboratorsCount})` : 'Añadir Colaborador'}
                                     </Button>
                                 </DialogTrigger>
                                 <DialogContent>
@@ -349,7 +354,7 @@ export function TaskTracker({
                                             <SelectContent>
                                                 <ScrollArea className="h-[200px]">
                                                 {operators.map(op => (
-                                                    <SelectItem key={op.id} value={op.id} disabled={op.id === user?.id}>
+                                                    <SelectItem key={op.id} value={op.id} disabled={op.id === user?.id || taskInfo.collaborationInfo?.collaborators?.some(c => c.userId === op.id)}>
                                                         <div className="flex items-center justify-between w-full">
                                                             <span>{op.name}</span>
                                                             {busyOperators.includes(op.id) && <Badge variant="destructive">Ocupado</Badge>}
@@ -387,10 +392,10 @@ export function TaskTracker({
                     "text-5xl font-mono font-semibold transition-colors",
                     taskInfo.status === 'Pausada' ? 'text-destructive' : 'text-primary'
                  )}>
-                    {taskInfo.status === 'Pausada' ? formatTime(currentPauseTime) : formatTime(currentTime)}
+                    {formatTime(currentTime)}
                  </span>
                  <p className="text-sm font-medium text-muted-foreground">
-                    {taskInfo.status === 'Pausada' ? 'Tiempo en Pausa' : 'Tiempo de Ejecución'}
+                    Tiempo de Ejecución
                 </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
