@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Server } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -55,7 +55,6 @@ const navItems = {
       icon: TestTube2,
       isGroup: true,
       subItems: [
-        { href: '/dashboard/admin/ots-summary-v2', label: 'Resumen OT v2', icon: Server },
         { href: '/dashboard/admin/responsive-mockup', label: 'Responsive', icon: Tablet },
         { href: '/dashboard/admin/calendar-mockup', label: 'Calendario', icon: Calendar },
       ]
@@ -187,3 +186,5 @@ export function DashboardNav() {
     </>
   );
 }
+
+    
