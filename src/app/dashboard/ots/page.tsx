@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
 import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService } from '@/lib/firestore';
-import { onSnapshot, collection } from 'firebase/firestore';
+import { onSnapshot, collection, query, where, orderBy, limit, startAfter, getDocs, limitToLast, endBefore, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
@@ -84,9 +84,14 @@ export default function OTsPage() {
   const [statusFilter, setStatusFilter] = useState<Record<OT['status'], boolean>>({
     Ingresado: true,
     'En Proceso': true,
-    Finalizado: true,
+    Finalizado: false, // Default to not showing finalized OTs
   });
   const [currentPage, setCurrentPage] = useState(1);
+  
+  // Pagination state
+  const [pageDocs, setPageDocs] = useState<(QueryDocumentSnapshot<DocumentData> | null)[]>([null]);
+  const [isLastPage, setIsLastPage] = useState(false);
+
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [qrDialogOpen, setQrDialogOpen] = useState(false);
@@ -103,35 +108,114 @@ export default function OTsPage() {
 
   const { toast } = useToast();
   const { user } = useTabSession();
-
+  
+  // Main data fetching effect with pagination
   useEffect(() => {
     setIsLoading(true);
-    
-    getIdealTimes().then(setIdealTimes);
 
-    const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
-      const firestoreOts = snapshot.docs.map(doc => doc.data() as OT);
-      setOts(firestoreOts);
-      if(isLoading) setIsLoading(false);
+    const activeStatusFilters = (Object.keys(statusFilter) as Array<OT['status']>)
+      .filter(status => statusFilter[status]);
+    
+    // If no statuses are selected, don't fetch anything.
+    if (activeStatusFilters.length === 0) {
+      setOts([]);
+      setIsLoading(false);
+      setIsLastPage(true);
+      return;
+    }
+
+    let q = query(collection(db, 'ots'), orderBy('id', 'desc'));
+
+    // Apply filters
+    if (searchQuery) {
+        // Search overrides pagination for simplicity. We find the specific OT.
+        q = query(collection(db, 'ots'), where('id', '==', searchQuery.toUpperCase()));
+    } else {
+        if (priorityFilter !== 'all') {
+            q = query(q, where('prioridad', '==', priorityFilter));
+        }
+        if (activeStatusFilters.length > 0) {
+            q = query(q, where('status', 'in', activeStatusFilters));
+        }
+    }
+    
+    // Apply pagination logic
+    const lastDoc = pageDocs[currentPage -1];
+    if (!searchQuery && lastDoc) {
+      q = query(q, startAfter(lastDoc));
+    } else if (searchQuery) {
+      // no pagination for search
+    }
+
+    q = query(q, limit(OTS_PER_PAGE + 1)); // Fetch one extra to check if there's a next page
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const newOts = snapshot.docs.map(doc => doc.data() as OT);
+        
+        const hasMore = newOts.length > OTS_PER_PAGE;
+        setIsLastPage(!hasMore);
+        
+        if (hasMore) {
+            newOts.pop(); // Remove the extra document
+        }
+
+        setOts(newOts);
+        
+        if (snapshot.docs.length > 0) {
+            const lastVisible = snapshot.docs[newOts.length - 1];
+            setPageDocs(prev => {
+                const newPages = [...prev];
+                newPages[currentPage] = lastVisible;
+                return newPages;
+            });
+        }
+        setIsLoading(false);
+    }, (error) => {
+        console.error("Error fetching OTs:", error);
+        setIsLoading(false);
     });
 
+    return () => unsubscribe();
+  }, [currentPage, priorityFilter, statusFilter, searchQuery, pageDocs]);
+
+  useEffect(() => {
+    getIdealTimes().then(setIdealTimes);
     const liveTasksUnsubscribe = onSnapshot(collection(db, 'tasks'), (snapshot) => {
         const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
         setLiveTasks(tasks);
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
     });
-
-    return () => {
-        otsUnsubscribe();
-        liveTasksUnsubscribe();
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => liveTasksUnsubscribe();
   }, []);
+
+  const resetPagination = () => {
+    setCurrentPage(1);
+    setPageDocs([null]);
+    setIsLastPage(false);
+  };
+
+  const handleNextPage = () => {
+    if (!isLastPage) {
+        setCurrentPage(prev => prev + 1);
+    }
+  };
+
+  const handlePrevPage = () => {
+      if (currentPage > 1) {
+          setCurrentPage(prev => prev - 1);
+      }
+  };
+  
+  // Reset pagination when filters change
+  useEffect(() => resetPagination(), [priorityFilter, statusFilter, searchQuery]);
+
 
   const handleAddOt = (newOtData: Omit<OT, 'status'>) => {
     startTransition(async () => {
       const newId = newOtData.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
-      if (ots.some(ot => ot.id.toLowerCase() === newId.toLowerCase())) {
+      const otsQuery = query(collection(db, 'ots'), where('id', '==', newId.toUpperCase()));
+      const existingOts = await getDocs(otsQuery);
+      if (!existingOts.empty) {
         toast({
             title: "Error al crear OT",
             description: "El número de OT ya existe. Por favor, ingrese un número único.",
@@ -154,6 +238,7 @@ export default function OTsPage() {
             ),
             description: `La OT ${newOt.id} ha sido creada exitosamente.` 
         });
+        resetPagination();
       } catch (error) {
         console.error("Error adding OT to Firestore:", error);
         toast({ title: "Error", description: "No se pudo guardar la nueva OT.", variant: "destructive" });
@@ -163,7 +248,9 @@ export default function OTsPage() {
 
   const handleAddService = (serviceData: any) => {
     startTransition(async () => {
-        if (ots.some(ot => ot.id.toLowerCase() === serviceData.id.toLowerCase())) {
+        const otsQuery = query(collection(db, 'ots'), where('id', '==', serviceData.id.toUpperCase()));
+        const existingOts = await getDocs(otsQuery);
+        if (!existingOts.empty) {
             toast({
                 title: "Error al crear Servicio",
                 description: "El número de OT para el servicio ya existe. Intente nuevamente.",
@@ -184,6 +271,7 @@ export default function OTsPage() {
                 ),
                 description: `El servicio para la OT ${serviceData.id} ha sido registrado y asignado.`,
             });
+             resetPagination();
         } catch (error) {
              console.error("Error adding Service OT to Firestore:", error);
              toast({ title: "Error", description: "No se pudo guardar el nuevo servicio.", variant: "destructive" });
@@ -198,13 +286,17 @@ export default function OTsPage() {
       const originalOt = editingOt;
       let finalOtData = { ...updatedOtData };
 
-      if (ots.some(ot => ot.id.toLowerCase() === finalOtData.id.toLowerCase() && ot.id !== originalOt.id)) {
-          toast({
-              title: "Error al actualizar",
-              description: "El nuevo número de OT ya está en uso por otra orden de trabajo.",
-              variant: "destructive",
-          });
-          return;
+      if (finalOtData.id !== originalOt.id) {
+         const otsQuery = query(collection(db, 'ots'), where('id', '==', finalOtData.id.toUpperCase()));
+         const existingOts = await getDocs(otsQuery);
+         if (!existingOts.empty) {
+              toast({
+                  title: "Error al actualizar",
+                  description: "El nuevo número de OT ya está en uso por otra orden de trabajo.",
+                  variant: "destructive",
+              });
+              return;
+         }
       }
       
       try {
@@ -255,6 +347,7 @@ export default function OTsPage() {
                 ),
                 description: `${newOts.length} nuevas órdenes de trabajo han sido añadidas.`,
             });
+            resetPagination();
         } catch(e) {
             toast({ title: "Error de Importación", description: "Algunas OTs no pudieron ser importadas.", variant: "destructive" });
         }
@@ -373,30 +466,6 @@ export default function OTsPage() {
     }
     return `${ot.rpm} RPM`;
   }
-  
-  const filteredOts = useMemo(() => {
-    const query = searchQuery.toLowerCase();
-    
-    return [...ots].reverse().filter(ot => {
-        const searchMatch = query === '' || 
-            ot.id.toLowerCase().includes(query) ||
-            ot.cliente?.toLowerCase().includes(query);
-
-        const priorityMatch = priorityFilter === 'all' || ot.prioridad === priorityFilter;
-
-        const statusMatch = statusFilter[ot.status];
-
-        return searchMatch && priorityMatch && statusMatch;
-    });
-  }, [searchQuery, priorityFilter, statusFilter, ots]);
-  
-  const paginatedOts = useMemo(() => {
-    const startIndex = (currentPage - 1) * OTS_PER_PAGE;
-    return filteredOts.slice(startIndex, startIndex + OTS_PER_PAGE);
-  }, [filteredOts, currentPage]);
-  
-  const totalPages = Math.ceil(filteredOts.length / OTS_PER_PAGE);
-
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -417,7 +486,7 @@ export default function OTsPage() {
   };
 
   const handleExport = () => {
-    const dataToExport = filteredOts.map(ot => ({
+    const dataToExport = ots.map(ot => ({
         'OT Nº': ot.id,
         'Cliente': ot.cliente || 'N/A',
         'Marca': ot.marca || 'N/A',
@@ -582,7 +651,7 @@ export default function OTsPage() {
                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
                         type="search"
-                        placeholder="Buscar por OT o Cliente..."
+                        placeholder="Buscar por OT..."
                         className="pl-8 sm:w-[300px]"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
@@ -644,8 +713,8 @@ export default function OTsPage() {
                 <TableBody>
                 {isLoading ? (
                     <TableRow><TableCell colSpan={7} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
-                ) : paginatedOts.length > 0 ? (
-                    paginatedOts.map((ot) => (
+                ) : ots.length > 0 ? (
+                    ots.map((ot) => (
                     <TableRow key={ot.id}>
                         <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
                         <TableCell>{ot.cliente}</TableCell>
@@ -675,7 +744,7 @@ export default function OTsPage() {
                 ) : (
                     <TableRow>
                     <TableCell colSpan={7} className="h-24 text-center">
-                        No se encontraron órdenes de trabajo. ¡Cree la primera para comenzar!
+                        No se encontraron órdenes de trabajo para los filtros seleccionados.
                     </TableCell>
                     </TableRow>
                 )}
@@ -687,8 +756,8 @@ export default function OTsPage() {
           <div className="block md:hidden space-y-4 p-4">
              {isLoading ? (
                  <div className="flex justify-center items-center h-24"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></div>
-             ) : paginatedOts.length > 0 ? (
-                paginatedOts.map((ot) => (
+             ) : ots.length > 0 ? (
+                ots.map((ot) => (
                     <Card key={ot.id}>
                         <CardHeader className="p-4">
                             <div className="flex justify-between items-start">
@@ -728,19 +797,19 @@ export default function OTsPage() {
             <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
+                onClick={handlePrevPage}
+                disabled={currentPage === 1 || isLoading}
             >
                 Anterior
             </Button>
             <span className="text-sm text-muted-foreground">
-                Página {currentPage} de {totalPages > 0 ? totalPages : 1}
+                Página {currentPage}
             </span>
             <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages || totalPages === 0}
+                onClick={handleNextPage}
+                disabled={isLastPage || isLoading}
             >
                 Siguiente
             </Button>
