@@ -60,13 +60,16 @@ export default function DebugToolsPage() {
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
     
     // State for the new correction tool
-    const [correctionUserId, setCorrectionUserId] = useState<string>('user05'); // Default to Sanchez
-    const [correctionDate, setCorrectionDate] = useState<Date | undefined>(new Date());
+    const [correctionUserId, setCorrectionUserId] = useState<string>(''); 
+    const [correctionDate, setCorrectionDate] = useState<Date | undefined>(undefined);
 
 
     useEffect(() => {
         // Set the initial time on the client-side to avoid hydration mismatch
         setCurrentTime(new Date());
+        // Set initial date for correction tool on client to avoid hydration mismatch
+        setCorrectionDate(new Date());
+        
         const timer = setInterval(() => setCurrentTime(new Date()), 1000);
         return () => clearInterval(timer);
     }, []);
@@ -298,7 +301,7 @@ export default function DebugToolsPage() {
                     <div className="grid gap-2 w-full sm:w-auto">
                         <Label>Operario</Label>
                         <Select value={correctionUserId} onValueChange={setCorrectionUserId}>
-                            <SelectTrigger className="w-full sm:w-[250px]"><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="w-full sm:w-[250px]"><SelectValue placeholder="Seleccione un operario" /></SelectTrigger>
                             <SelectContent>
                                 {operators.map(op => <SelectItem key={op.id} value={op.id}>{op.name}</SelectItem>)}
                             </SelectContent>
@@ -607,3 +610,5 @@ export default function DebugToolsPage() {
         </div>
     );
 }
+
+    
