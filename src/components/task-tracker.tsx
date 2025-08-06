@@ -40,7 +40,7 @@ interface TaskTrackerProps {
   currentTime: number; // Controlled time from parent
 }
 
-const LUNCH_DURATION_SECONDS = 5; // 1 hour in seconds
+const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
 const pauseReasons = [
@@ -225,6 +225,18 @@ export function TaskTracker({
           await endCollaboration(taskInfo);
           toast({ title: "Colaboración Finalizada", description: "Has dejado la tarea y estás disponible." });
       } else {
+          // **BUG FIX:** Check if task is paused and log pause time before finishing.
+          if (taskInfo.status === 'Pausada' && taskInfo.lastPauseStartTime && user) {
+              const pauseDuration = Math.floor((Date.now() - taskInfo.lastPauseStartTime) / 1000);
+              await logDailyActivity({
+                  userId: user.id,
+                  date: new Date().toISOString().split('T')[0],
+                  duration: pauseDuration,
+                  timestamp: Date.now(),
+                  type: 'pause',
+                  reason: 'Finalizada durante pausa',
+              });
+          }
           onAction('finish', { notes });
       }
   }
