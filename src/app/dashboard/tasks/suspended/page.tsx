@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Play } from "lucide-react";
@@ -123,49 +123,83 @@ export default function SuspendedTasksPage() {
                 <CardHeader>
                     <CardTitle>Listado de Tareas en Suspensión</CardTitle>
                 </CardHeader>
-                <CardContent className="overflow-x-auto">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>OT / Cliente</TableHead>
-                                <TableHead>Tarea</TableHead>
-                                <TableHead>Prioridad</TableHead>
-                                <TableHead>Motivo de la Suspensión</TableHead>
-                                <TableHead className="text-right">Acción</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {suspendedTasks.length > 0 ? (
-                                suspendedTasks.map((task) => {
-                                    const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'Tarea desconocida';
-                                    return (
-                                        <TableRow key={task.uniqueId}>
-                                            <TableCell>
-                                              <div className="font-medium">{task.details.id}</div>
-                                              <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
-                                            </TableCell>
-                                            <TableCell>{taskLabel}</TableCell>
-                                            <TableCell>
-                                                <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
-                                            </TableCell>
-                                            <TableCell className="text-muted-foreground capitalize">{task.suspensionReason}</TableCell>
-                                            <TableCell className="text-right">
-                                                <Button variant="outline" onClick={() => handleResumeTask(task)}>
-                                                    <Play className="mr-2 h-4 w-4"/> Reanudar
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    )
-                                })
-                            ) : (
+                <CardContent>
+                    {/* Desktop Table */}
+                    <div className="hidden md:block">
+                        <Table>
+                            <TableHeader>
                                 <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">
-                                        No tienes tareas en suspensión.
-                                    </TableCell>
+                                    <TableHead>OT / Cliente</TableHead>
+                                    <TableHead>Tarea</TableHead>
+                                    <TableHead>Prioridad</TableHead>
+                                    <TableHead>Motivo de la Suspensión</TableHead>
+                                    <TableHead className="text-right">Acción</TableHead>
                                 </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {suspendedTasks.length > 0 ? (
+                                    suspendedTasks.map((task) => {
+                                        const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'Tarea desconocida';
+                                        return (
+                                            <TableRow key={task.uniqueId}>
+                                                <TableCell>
+                                                <div className="font-medium">{task.details.id}</div>
+                                                <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
+                                                </TableCell>
+                                                <TableCell>{taskLabel}</TableCell>
+                                                <TableCell>
+                                                    <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                                </TableCell>
+                                                <TableCell className="text-muted-foreground capitalize">{task.suspensionReason}</TableCell>
+                                                <TableCell className="text-right">
+                                                    <Button variant="outline" onClick={() => handleResumeTask(task)}>
+                                                        <Play className="mr-2 h-4 w-4"/> Reanudar
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        )
+                                    })
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="h-24 text-center">
+                                            No tienes tareas en suspensión.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                     {/* Mobile Card List */}
+                    <div className="block md:hidden space-y-4">
+                        {suspendedTasks.length > 0 ? (
+                            suspendedTasks.map((task) => {
+                                const taskLabel = availableTasks.find(t => t.id === task.details.task)?.label || 'Tarea desconocida';
+                                return (
+                                <Card key={task.uniqueId}>
+                                    <CardHeader className="p-4">
+                                        <div className="flex justify-between items-start">
+                                            <div>
+                                                <CardTitle className="text-base">{taskLabel}</CardTitle>
+                                                <CardDescription>{task.details.id} - {task.details.cliente}</CardDescription>
+                                            </div>
+                                            <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent className="p-4 pt-0 text-sm">
+                                        <p><span className="font-semibold">Motivo:</span> <span className="capitalize">{task.suspensionReason}</span></p>
+                                    </CardContent>
+                                    <CardFooter className="p-4 pt-0">
+                                         <Button variant="outline" className="w-full" onClick={() => handleResumeTask(task)}>
+                                            <Play className="mr-2 h-4 w-4"/> Reanudar
+                                        </Button>
+                                    </CardFooter>
+                                </Card>
+                                )
+                            })
+                        ) : (
+                            <p className="text-center py-10 text-muted-foreground">No tienes tareas en suspensión.</p>
+                        )}
+                    </div>
                 </CardContent>
             </Card>
         </div>

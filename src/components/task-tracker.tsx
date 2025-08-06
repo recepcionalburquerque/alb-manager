@@ -40,7 +40,7 @@ interface TaskTrackerProps {
   currentTime: number; // Controlled time from parent
 }
 
-const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
+const LUNCH_DURATION_SECONDS = 5; // 1 hour in seconds
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
 const pauseReasons = [
@@ -190,6 +190,8 @@ export function TaskTracker({
                 return 0;
             });
         }, 1000);
+    } else {
+        setLunchCountdown(null);
     }
     return () => {
         if(lunchInterval) clearInterval(lunchInterval);
@@ -390,12 +392,12 @@ export function TaskTracker({
             <div className="text-center">
                  <span className={cn(
                     "text-5xl font-mono font-semibold transition-colors",
-                    taskInfo.status === 'Pausada' ? 'text-destructive' : 'text-primary'
+                    taskInfo.status === 'Pausada' || taskInfo.status === 'En Almuerzo' ? 'text-destructive' : 'text-primary'
                  )}>
-                    {formatTime(currentTime)}
+                    {taskInfo.status === 'En Almuerzo' ? formatTime(lunchCountdown || 0) : formatTime(currentTime)}
                  </span>
                  <p className="text-sm font-medium text-muted-foreground">
-                    Tiempo de Ejecución
+                    {taskInfo.status === 'En Almuerzo' ? 'Tiempo de Almuerzo Restante' : 'Tiempo de Ejecución'}
                 </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">

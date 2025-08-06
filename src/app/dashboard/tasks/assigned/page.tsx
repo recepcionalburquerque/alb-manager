@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,68 +128,113 @@ export default function AssignedTasksPage() {
                         Selecciona una tarea para comenzar a registrar tu tiempo.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="overflow-x-auto">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>OT / Cliente</TableHead>
-                                <TableHead>Tarea</TableHead>
-                                <TableHead>Tiempos (Real / Sugerido)</TableHead>
-                                <TableHead>Prioridad</TableHead>
-                                <TableHead>Estado</TableHead>
-                                <TableHead className="text-right">Acción</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {assignedTasks.length > 0 ? (
-                                assignedTasks.map((task) => {
-                                    const previousTime = task.elapsedTime || 0;
-                                    const isCollaboration = task.completionStatus === 'Colaborador';
-                                    
-                                    return (
-                                        <TableRow key={task.uniqueId}>
-                                            <TableCell>
-                                                <div className="font-medium">{task.otId}</div>
-                                                <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
-                                            </TableCell>
-                                            <TableCell>{task.taskName || 'N/A'}</TableCell>
-                                            <TableCell>
-                                                <div className="flex flex-col">
-                                                    <span className="text-destructive font-semibold">
-                                                        {formatHoursAndMinutes(previousTime / 3600)}
-                                                    </span>
-                                                    <span className="text-xs text-muted-foreground">
-                                                        {formatHoursAndMinutes(task.originalSuggestedTime || task.suggestedTime)}
-                                                    </span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
-                                            </TableCell>
-                                            <TableCell>
-                                                {isCollaboration ? (
-                                                    <Badge variant='outline' className='border-blue-500 text-blue-600 flex items-center gap-1'><Users className="h-3 w-3" /> Invitación</Badge>
-                                                ) : (
-                                                     <Badge variant='default' className='bg-blue-600'>Recibida</Badge>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <Button variant="outline" onClick={() => handleResumeTask(task)}>
-                                                    <Play className="mr-2 h-4 w-4"/> {isCollaboration ? 'Unirse' : 'Reanudar Tarea'}
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    )
-                                })
-                            ) : (
+                <CardContent>
+                    {/* Desktop Table */}
+                    <div className="hidden md:block">
+                        <Table>
+                            <TableHeader>
                                 <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center">
-                                        No tienes tareas asignadas pendientes.
-                                    </TableCell>
+                                    <TableHead>OT / Cliente</TableHead>
+                                    <TableHead>Tarea</TableHead>
+                                    <TableHead>Tiempos (Real / Sugerido)</TableHead>
+                                    <TableHead>Prioridad</TableHead>
+                                    <TableHead>Estado</TableHead>
+                                    <TableHead className="text-right">Acción</TableHead>
                                 </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {assignedTasks.length > 0 ? (
+                                    assignedTasks.map((task) => {
+                                        const previousTime = task.elapsedTime || 0;
+                                        const isCollaboration = task.completionStatus === 'Colaborador';
+                                        
+                                        return (
+                                            <TableRow key={task.uniqueId}>
+                                                <TableCell>
+                                                    <div className="font-medium">{task.otId}</div>
+                                                    <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
+                                                </TableCell>
+                                                <TableCell>{task.taskName || 'N/A'}</TableCell>
+                                                <TableCell>
+                                                    <div className="flex flex-col">
+                                                        <span className="text-destructive font-semibold">
+                                                            {formatHoursAndMinutes(previousTime / 3600)}
+                                                        </span>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {formatHoursAndMinutes(task.originalSuggestedTime || task.suggestedTime)}
+                                                        </span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                                </TableCell>
+                                                <TableCell>
+                                                    {isCollaboration ? (
+                                                        <Badge variant='outline' className='border-blue-500 text-blue-600 flex items-center gap-1'><Users className="h-3 w-3" /> Invitación</Badge>
+                                                    ) : (
+                                                        <Badge variant='default' className='bg-blue-600'>Recibida</Badge>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    <Button variant="outline" onClick={() => handleResumeTask(task)}>
+                                                        <Play className="mr-2 h-4 w-4"/> {isCollaboration ? 'Unirse' : 'Reanudar Tarea'}
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        )
+                                    })
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="h-24 text-center">
+                                            No tienes tareas asignadas pendientes.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                     {/* Mobile Card List */}
+                    <div className="block md:hidden space-y-4">
+                        {assignedTasks.length > 0 ? (
+                            assignedTasks.map((task) => {
+                                 const previousTime = task.elapsedTime || 0;
+                                 const isCollaboration = task.completionStatus === 'Colaborador';
+                                return (
+                                <Card key={task.uniqueId}>
+                                    <CardHeader className="p-4">
+                                        <div className="flex justify-between items-start">
+                                            <div>
+                                                <CardTitle className="text-base">{task.taskName || 'N/A'}</CardTitle>
+                                                <CardDescription>{task.otId} - {task.details.cliente}</CardDescription>
+                                            </div>
+                                            <Badge className={getPriorityColor(task.details.prioridad)}>{task.details.prioridad || 'Normal'}</Badge>
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent className="p-4 pt-0 space-y-3 text-sm">
+                                         <div className="flex justify-between items-center">
+                                            <div>
+                                                <span className="font-semibold text-destructive">{formatHoursAndMinutes(previousTime / 3600)}</span>
+                                                <span className="text-xs text-muted-foreground"> / {formatHoursAndMinutes(task.originalSuggestedTime || task.suggestedTime)}</span>
+                                            </div>
+                                            {isCollaboration ? (
+                                                <Badge variant='outline' className='border-blue-500 text-blue-600 flex items-center gap-1'><Users className="h-3 w-3" /> Invitación</Badge>
+                                            ) : (
+                                                <Badge variant='default' className='bg-blue-600'>Recibida</Badge>
+                                            )}
+                                         </div>
+                                    </CardContent>
+                                    <CardFooter className="p-4 pt-0">
+                                         <Button variant="outline" className="w-full" onClick={() => handleResumeTask(task)}>
+                                            <Play className="mr-2 h-4 w-4"/> {isCollaboration ? 'Unirse' : 'Reanudar Tarea'}
+                                        </Button>
+                                    </CardFooter>
+                                </Card>
+                                )
+                            })
+                        ) : (
+                            <p className="text-center py-10 text-muted-foreground">No tienes tareas asignadas pendientes.</p>
+                        )}
+                    </div>
                 </CardContent>
             </Card>
         </div>
