@@ -71,6 +71,7 @@ const internalTasks = [
     { id: 'fabricacion_herramientas', label: 'Fabricación de Herramientas' },
     { id: 'limpieza_organizacion_sector', label: 'Limpieza y Organización de Sector' },
     { id: 'capacitacion', label: 'Capacitación' },
+    { id: 'tareas_generales', label: 'Tareas generales (Cambio de brida/tapa, ensayo rápido, etc.)' },
 ];
 
 export default function OTsPage() {
@@ -976,4 +977,3 @@ export default function OTsPage() {
     </div>
   );
 }
-
