@@ -422,16 +422,16 @@ export function TaskTracker({
                      <Button onClick={handleStartLunch} variant="secondary" disabled={hasTakenLunch}><Utensils className="mr-2"/>Almuerzo</Button>
                   </>
                 )}
-                 {(taskInfo.status === 'Pausada' || taskInfo.status === 'En Almuerzo') && (
+                 {taskInfo.status === 'Pausada' && (
                     <AlertDialog>
                         <AlertDialogTrigger asChild>
                            <Button><Play className="mr-2"/> Reanudar Tarea</Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
-                                <AlertDialogTitle>Motivo de la Pausa (si aplica)</AlertDialogTitle>
+                                <AlertDialogTitle>Motivo de la Pausa</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                    Si la tarea fue pausada, por favor seleccione el motivo para un mejor registro.
+                                    Por favor seleccione el motivo para un mejor registro.
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <div className="py-2">
@@ -464,6 +464,9 @@ export function TaskTracker({
                             </AlertDialogFooter>
                         </AlertDialogContent>
                     </AlertDialog>
+                )}
+                 {taskInfo.status === 'En Almuerzo' && (
+                    <Button onClick={() => handleResume(true)}><Play className="mr-2"/> Volver del Almuerzo</Button>
                 )}
                  {(taskInfo.status === 'En Proceso' || taskInfo.status === 'Pausada') && (
                      <AlertDialog>
