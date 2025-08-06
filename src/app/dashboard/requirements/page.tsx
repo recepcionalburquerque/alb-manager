@@ -7,14 +7,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info, Loader2, CheckCircle, Search, Trash2, Edit } from "lucide-react";
+import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info, Loader2, CheckCircle, Search, Trash2, Edit, Truck } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, orderBy, doc, setDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, doc, setDoc, addDoc, collection as firestoreCollection } from 'firebase/firestore';
 import type { Priority, OT } from '../ots/page';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -25,6 +25,10 @@ import { deleteRequirement } from '@/lib/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { userDatabase } from '@/lib/mock-data';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import type { CurrentTaskInfo } from '../tasks/current/page';
 
 export interface Requirement {
     id: string;
@@ -47,6 +51,10 @@ export interface Requirement {
 }
 
 const REQUIREMENTS_PER_PAGE = 10;
+const operators = userDatabase.users.filter(u => u.role === 'Operario');
+const internalTasks = [
+    { id: 'retiro_materiales_equipos', label: 'Retiro de materiales/equipos' },
+];
 
 const getStatusBadge = (status: Requirement['status']) => {
     switch (status) {
@@ -65,9 +73,16 @@ export default function RequirementsPage() {
     const { toast } = useToast();
     const [requirements, setRequirements] = useState<Requirement[]>([]);
     const [allOts, setAllOts] = useState<OT[]>([]);
+    const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingRequirement, setEditingRequirement] = useState<Requirement | null>(null);
+
+    // New state for internal task assignment
+    const [internalTaskDialogOpen, setInternalTaskDialogOpen] = useState(false);
+    const [internalTaskData, setInternalTaskData] = useState({ task: 'retiro_materiales_equipos', userId: '', destination: '' });
+    const [busyOperators, setBusyOperators] = useState<string[]>([]);
+    const [isProcessing, startTransition] = useTransition();
 
     // Filters and Pagination
     const [searchQuery, setSearchQuery] = useState('');
@@ -79,6 +94,7 @@ export default function RequirementsPage() {
     const canCreate = user?.role === 'Administrador' || user?.role === 'Coordinador';
     const canEdit = user?.role === 'Comprador' || user?.role === 'Administrador';
     const canDelete = user?.role === 'Administrador' || user?.role === 'Coordinador';
+    const canAssignPickup = user?.role === 'Comprador' || user?.role === 'Administrador';
 
     useEffect(() => {
         setIsLoading(true);
@@ -92,9 +108,16 @@ export default function RequirementsPage() {
             setAllOts(snapshot.docs.map(doc => doc.data() as OT));
         });
 
+        const liveTasksUnsubscribe = onSnapshot(collection(db, 'tasks'), (snapshot) => {
+            const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+            setLiveTasks(tasks);
+            setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
+        });
+
         return () => {
             reqUnsubscribe();
             otsUnsubscribe();
+            liveTasksUnsubscribe();
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -185,6 +208,50 @@ export default function RequirementsPage() {
         setIsFormOpen(true);
     };
 
+    const handleAssignInternalTask = async () => {
+      startTransition(async () => {
+        if (!internalTaskData.userId) {
+          toast({ title: "Error", description: "Debe seleccionar un operario.", variant: "destructive" });
+          return;
+        }
+        if (!internalTaskData.destination.trim()) {
+          toast({ title: "Error", description: "Debe especificar el destino para el retiro.", variant: "destructive" });
+          return;
+        }
+        
+        const taskDef = internalTasks.find(t => t.id === internalTaskData.task);
+        if (!taskDef) return;
+  
+        const newPendingTaskRef = doc(firestoreCollection(db, 'tasks'));
+        const taskData: Partial<CurrentTaskInfo> = {
+            uniqueId: newPendingTaskRef.id,
+            otId: "TAREA-INTERNA",
+            details: { 
+              cliente: "ALB Taller", 
+              task: taskDef.id,
+              destination: internalTaskData.destination || '' 
+            } as any,
+            taskName: `${taskDef.label}: ${internalTaskData.destination}`,
+            suggestedTime: null,
+            status: 'Pendiente' as const,
+            userId: internalTaskData.userId,
+        };
+  
+        try {
+          await setDoc(newPendingTaskRef, taskData);
+          setInternalTaskDialogOpen(false);
+          setInternalTaskData({ task: 'retiro_materiales_equipos', userId: '', destination: '' });
+          toast({
+              title: "Tarea de Retiro Asignada",
+              description: `Se ha asignado la tarea a ${operators.find(o => o.id === internalTaskData.userId)?.name}.`
+          });
+        } catch (error) {
+          console.error("Error creating internal task:", error);
+          toast({ title: "Error", description: "No se pudo asignar la tarea interna.", variant: "destructive" });
+        }
+      });
+    };
+
   return (
     <div className="p-4 md:p-8 space-y-8">
        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -196,12 +263,19 @@ export default function RequirementsPage() {
                     Listado centralizado de cotizaciones y adquisiciones de materiales y servicios.
                 </p>
             </div>
-            {canCreate && (
-             <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={openNewDialog}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Añadir Requerimiento
-            </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {canAssignPickup && (
+                  <Button variant="outline" onClick={() => setInternalTaskDialogOpen(true)}>
+                      <Truck className="mr-2 h-4 w-4" /> Asignar Retiro
+                  </Button>
+              )}
+              {canCreate && (
+              <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={openNewDialog}>
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Añadir Requerimiento
+              </Button>
+              )}
+            </div>
         </div>
       
         <Card>
@@ -491,6 +565,50 @@ export default function RequirementsPage() {
                     initialData={editingRequirement} 
                 />
             </DialogContent>
+        </Dialog>
+
+        <Dialog open={internalTaskDialogOpen} onOpenChange={setInternalTaskDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                  <DialogTitle>Asignar Tarea de Retiro</DialogTitle>
+                  <DialogDescription>
+                      Asigne la tarea de retiro a un operario que se encuentre libre.
+                  </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                  <div className="grid gap-2">
+                      <Label htmlFor="internal-task-destination">Destino / Motivo</Label>
+                      <Textarea 
+                          id="internal-task-destination"
+                          placeholder="Ej: Retirar rodamientos en proveedor SKF."
+                          value={internalTaskData.destination}
+                          onChange={(e) => setInternalTaskData(prev => ({...prev, destination: e.target.value}))}
+                      />
+                  </div>
+                  <div className="grid gap-2">
+                      <Label htmlFor="operator-select">Asignar a Operario</Label>
+                      <Select value={internalTaskData.userId} onValueChange={(value) => setInternalTaskData(prev => ({...prev, userId: value}))}>
+                          <SelectTrigger id="operator-select">
+                              <SelectValue placeholder="Seleccione un operario" />
+                          </SelectTrigger>
+                          <SelectContent>
+                              {operators.map(op => (
+                                  <SelectItem key={op.id} value={op.id}>
+                                      <div className="flex items-center justify-between w-full">
+                                          <span>{op.name}</span>
+                                          {busyOperators.includes(op.id) && <Badge variant="destructive">Ocupado</Badge>}
+                                      </div>
+                                  </SelectItem>
+                              ))}
+                          </SelectContent>
+                      </Select>
+                  </div>
+                  <Button onClick={handleAssignInternalTask} disabled={isProcessing || !internalTaskData.destination || !internalTaskData.userId}>
+                      {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Confirmar Asignación
+                  </Button>
+              </div>
+          </DialogContent>
         </Dialog>
 
     </div>

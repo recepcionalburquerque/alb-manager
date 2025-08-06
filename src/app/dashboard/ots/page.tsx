@@ -72,6 +72,7 @@ const internalTasks = [
     { id: 'limpieza_organizacion_sector', label: 'Limpieza y Organización de Sector' },
     { id: 'capacitacion', label: 'Capacitación' },
     { id: 'tareas_generales', label: 'Tareas generales (Cambio de brida/tapa, ensayo rápido, etc.)' },
+    { id: 'retiro_materiales_equipos', label: 'Retiro de materiales/equipos' },
 ];
 
 export default function OTsPage() {
@@ -101,7 +102,7 @@ export default function OTsPage() {
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [serviceDialogOpen, setServiceDialogOpen] = useState(false);
   const [internalTaskDialogOpen, setInternalTaskDialogOpen] = useState(false);
-  const [internalTaskData, setInternalTaskData] = useState({ task: '', userId: ''});
+  const [internalTaskData, setInternalTaskData] = useState({ task: '', userId: '', destination: '' });
   const [busyOperators, setBusyOperators] = useState<string[]>([]);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
@@ -411,15 +412,23 @@ export default function OTsPage() {
         toast({ title: "Error", description: "Debe seleccionar una tarea y un operario.", variant: "destructive" });
         return;
       }
+      if (internalTaskData.task === 'retiro_materiales_equipos' && !internalTaskData.destination.trim()) {
+        toast({ title: "Error", description: "Debe especificar el destino para el retiro de materiales.", variant: "destructive" });
+        return;
+      }
       
       const taskDef = internalTasks.find(t => t.id === internalTaskData.task);
       if (!taskDef) return;
 
       const newPendingTaskRef = doc(firestoreCollection(db, 'tasks'));
-      const taskData = {
+      const taskData: Partial<CurrentTaskInfo> = {
           uniqueId: newPendingTaskRef.id,
           otId: "TAREA-INTERNA",
-          details: { cliente: "ALB Taller", task: taskDef.id },
+          details: { 
+            cliente: "ALB Taller", 
+            task: taskDef.id,
+            destination: internalTaskData.destination || '' 
+          } as any, // Cast to any to allow extra property
           taskName: taskDef.label,
           suggestedTime: null,
           status: 'Pendiente' as const,
@@ -429,7 +438,7 @@ export default function OTsPage() {
       try {
         await setDoc(newPendingTaskRef, taskData);
         setInternalTaskDialogOpen(false);
-        setInternalTaskData({ task: '', userId: '' });
+        setInternalTaskData({ task: '', userId: '', destination: '' });
         toast({
             title: "Tarea Interna Asignada",
             description: `Se ha asignado la tarea "${taskDef.label}" a ${operators.find(o => o.id === internalTaskData.userId)?.name}.`
@@ -504,6 +513,7 @@ export default function OTsPage() {
   const getUserName = (userId: string) => userDatabase.users.find(u => u.id === userId)?.name || 'Desconocido';
 
   const canShowActions = user?.role === 'Administrador' || user?.role === 'Coordinador';
+  const canCreateAndImport = user?.role === 'Administrador' || user?.role === 'Coordinador';
 
   const OtActionsMenu = ({ ot }: { ot: OT }) => (
      <AlertDialog>
@@ -567,64 +577,67 @@ export default function OTsPage() {
             <h1 className="text-3xl font-headline font-bold">Gestión de Órdenes de Trabajo</h1>
             <p className="text-muted-foreground">Cree, importe y administre las OTs de la planta desde la nube.</p>
         </div>
-        <div className="flex items-center gap-2">
-           <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-              <DialogTrigger asChild>
-                 <Button variant="outline">
-                    <FileUp className="mr-2 h-4 w-4" />
-                    Importar
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[625px]">
-                <DialogHeader>
-                  <DialogTitle className="font-headline">Importar Órdenes de Trabajo</DialogTitle>
-                  <DialogDescription>
-                    Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
-                  </DialogDescription>
-                </DialogHeader>
-                <OtImporter onImport={handleAddImportedOts} />
-              </DialogContent>
-            </Dialog>
-            <Button variant="outline" onClick={handleExport}>
-                <FileDown className="mr-2 h-4 w-4" />
-                Exportar
-            </Button>
-            <div className="flex rounded-md shadow-sm">
-                <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-r-none">
-                      <PlusCircle className="mr-2 h-4 w-4" />
-                      Crear Nueva OT
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                      <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
-                      <DialogDescription>
-                        Complete los detalles de la nueva orden de trabajo.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <OtForm onSubmit={handleAddOt} />
-                  </DialogContent>
-                </Dialog>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20 bg-primary hover:bg-primary/90 text-primary-foreground">
-                            <ChevronDown className="h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setServiceDialogOpen(true)}>
-                            <Truck className="mr-2 h-4 w-4" />
-                            <span>Crear Servicio Externo</span>
-                        </DropdownMenuItem>
-                         <DropdownMenuItem onSelect={() => setInternalTaskDialogOpen(true)}>
-                            <PenSquare className="mr-2 h-4 w-4" />
-                            <span>Asignar Tarea Interna</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </div>
+        {canCreateAndImport && (
+          <div className="flex items-center gap-2">
+            <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline">
+                      <FileUp className="mr-2 h-4 w-4" />
+                      Importar
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[625px]">
+                  <DialogHeader>
+                    <DialogTitle className="font-headline">Importar Órdenes de Trabajo</DialogTitle>
+                    <DialogDescription>
+                      Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <OtImporter onImport={handleAddImportedOts} />
+                </DialogContent>
+              </Dialog>
+              <Button variant="outline" onClick={handleExport}>
+                  <FileDown className="mr-2 h-4 w-4" />
+                  Exportar
+              </Button>
+              <div className="flex rounded-md shadow-sm">
+                  <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-r-none">
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Crear Nueva OT
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
+                        <DialogDescription>
+                          Complete los detalles de la nueva orden de trabajo.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <OtForm onSubmit={handleAddOt} />
+                    </DialogContent>
+                  </Dialog>
+                  <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                          <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20 bg-primary hover:bg-primary/90 text-primary-foreground">
+                              <ChevronDown className="h-4 w-4" />
+                          </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setServiceDialogOpen(true)}>
+                              <Truck className="mr-2 h-4 w-4" />
+                              <span>Crear Servicio Externo</span>
+                          </DropdownMenuItem>
+                           <DropdownMenuItem onSelect={() => setInternalTaskDialogOpen(true)}>
+                              <PenSquare className="mr-2 h-4 w-4" />
+                              <span>Asignar Tarea Interna</span>
+                          </DropdownMenuItem>
+                      </DropdownMenuContent>
+                  </DropdownMenu>
+              </div>
+          </div>
+        )}
         </div>
       </div>
 
@@ -860,6 +873,17 @@ export default function OTsPage() {
                         </SelectContent>
                     </Select>
                 </div>
+                {internalTaskData.task === 'retiro_materiales_equipos' && (
+                    <div className="grid gap-2">
+                        <Label htmlFor="internal-task-destination">Destino</Label>
+                        <Textarea 
+                            id="internal-task-destination"
+                            placeholder="Ej: Retirar rodamientos en proveedor SKF."
+                            value={internalTaskData.destination}
+                            onChange={(e) => setInternalTaskData(prev => ({...prev, destination: e.target.value}))}
+                        />
+                    </div>
+                )}
                 <div className="grid gap-2">
                     <Label htmlFor="operator-select">Asignar a Operario</Label>
                     <Select value={internalTaskData.userId} onValueChange={(value) => setInternalTaskData(prev => ({...prev, userId: value}))}>
