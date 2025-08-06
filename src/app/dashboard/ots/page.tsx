@@ -427,13 +427,17 @@ export default function OTsPage() {
           details: { 
             cliente: "ALB Taller", 
             task: taskDef.id,
-            destination: internalTaskData.destination || '' 
-          } as any, // Cast to any to allow extra property
+          } as any,
           taskName: taskDef.label,
           suggestedTime: null,
           status: 'Pendiente' as const,
           userId: internalTaskData.userId,
       };
+
+      if (internalTaskData.task === 'retiro_materiales_equipos') {
+        taskData.details.destination = internalTaskData.destination;
+        taskData.taskName = `${taskDef.label}: ${internalTaskData.destination}`;
+      }
 
       try {
         await setDoc(newPendingTaskRef, taskData);
@@ -577,67 +581,68 @@ export default function OTsPage() {
             <h1 className="text-3xl font-headline font-bold">Gestión de Órdenes de Trabajo</h1>
             <p className="text-muted-foreground">Cree, importe y administre las OTs de la planta desde la nube.</p>
         </div>
-        {canCreateAndImport && (
-          <div className="flex items-center gap-2">
-            <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline">
-                      <FileUp className="mr-2 h-4 w-4" />
-                      Importar
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[625px]">
-                  <DialogHeader>
-                    <DialogTitle className="font-headline">Importar Órdenes de Trabajo</DialogTitle>
-                    <DialogDescription>
-                      Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <OtImporter onImport={handleAddImportedOts} />
-                </DialogContent>
-              </Dialog>
-              <Button variant="outline" onClick={handleExport}>
-                  <FileDown className="mr-2 h-4 w-4" />
-                  Exportar
-              </Button>
-              <div className="flex rounded-md shadow-sm">
-                  <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-r-none">
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Crear Nueva OT
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
-                      <DialogHeader>
-                        <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
-                        <DialogDescription>
-                          Complete los detalles de la nueva orden de trabajo.
-                        </DialogDescription>
-                      </DialogHeader>
-                      <OtForm onSubmit={handleAddOt} />
-                    </DialogContent>
-                  </Dialog>
-                  <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                          <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20 bg-primary hover:bg-primary/90 text-primary-foreground">
-                              <ChevronDown className="h-4 w-4" />
-                          </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setServiceDialogOpen(true)}>
-                              <Truck className="mr-2 h-4 w-4" />
-                              <span>Crear Servicio Externo</span>
-                          </DropdownMenuItem>
-                           <DropdownMenuItem onSelect={() => setInternalTaskDialogOpen(true)}>
-                              <PenSquare className="mr-2 h-4 w-4" />
-                              <span>Asignar Tarea Interna</span>
-                          </DropdownMenuItem>
-                      </DropdownMenuContent>
-                  </DropdownMenu>
-              </div>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+            {canCreateAndImport && (
+                <>
+                    <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+                        <DialogTrigger asChild>
+                        <Button variant="outline">
+                            <FileUp className="mr-2 h-4 w-4" />
+                            Importar
+                        </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-[625px]">
+                        <DialogHeader>
+                            <DialogTitle className="font-headline">Importar Órdenes de Trabajo</DialogTitle>
+                            <DialogDescription>
+                            Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <OtImporter onImport={handleAddImportedOts} />
+                        </DialogContent>
+                    </Dialog>
+                    <Button variant="outline" onClick={handleExport}>
+                        <FileDown className="mr-2 h-4 w-4" />
+                        Exportar
+                    </Button>
+                    <div className="flex rounded-md shadow-sm">
+                        <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+                            <DialogTrigger asChild>
+                            <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-r-none">
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                Crear Nueva OT
+                            </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+                            <DialogHeader>
+                                <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
+                                <DialogDescription>
+                                Complete los detalles de la nueva orden de trabajo.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <OtForm onSubmit={handleAddOt} />
+                            </DialogContent>
+                        </Dialog>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20 bg-primary hover:bg-primary/90 text-primary-foreground">
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => setServiceDialogOpen(true)}>
+                                    <Truck className="mr-2 h-4 w-4" />
+                                    <span>Crear Servicio Externo</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setInternalTaskDialogOpen(true)}>
+                                    <PenSquare className="mr-2 h-4 w-4" />
+                                    <span>Asignar Tarea Interna</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                </>
+            )}
         </div>
       </div>
 
