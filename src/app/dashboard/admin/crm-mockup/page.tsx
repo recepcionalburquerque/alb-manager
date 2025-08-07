@@ -564,7 +564,7 @@ export default function CrmMockupPage() {
                     <header className="flex justify-between items-start mb-8">
                         <div className="flex items-start gap-4">
                            <div className="text-center">
-                                <Logo className="h-[9.375rem] w-[9.375rem] text-accent" />
+                                <Logo className="h-[12rem] w-[12rem] text-accent" />
                                 <p className={cn("font-headline font-bold text-lg text-primary -mt-4", fontHeadline.variable)}>ALB</p>
                             </div>
                             <div className="text-[10px] text-gray-600 space-y-0.5 pt-2">
@@ -575,9 +575,9 @@ export default function CrmMockupPage() {
                                 <p>INICIO DE ACTIVIDAD: 03/2008</p>
                             </div>
                         </div>
-                        <div className="text-center p-2 rounded-lg bg-blue-100 w-48">
-                            <h2 className="text-lg font-bold text-black">COTIZACIÓN</h2>
-                            <p className="text-sm text-black">N°: 001-00012345</p>
+                        <div className="text-center p-2 rounded-lg bg-primary w-48">
+                            <h2 className="text-lg font-bold text-accent">COTIZACIÓN</h2>
+                            <p className="text-sm text-accent">N°: 001-00012345</p>
                         </div>
                     </header>
 
@@ -641,11 +641,7 @@ export default function CrmMockupPage() {
                     {/* Final Footer */}
                     <footer className="mt-12 pt-4 border-t border-gray-300 flex flex-col items-center">
                          <div className="w-24 mx-auto">
-                           <svg width="128" height="90" version="1.1" xmlns="http://www.w3.org/2000/svg" desc="Created with imagetracer.js version 1.2.6" className="h-full w-full" fill="#0063a7">
-                                <path d="M 0 0 L 0.5 0 L 127.5 0 Q 128.3 -0.3 128 0.5 L 128 9.5 L 128 10 L 127.5 10 L 10.5 10 L 10 10 L 10 10.5 L 10 58.5 L 10 59 L 10.5 59 L 18.5 59 Q 19.3 59.3 19 58.5 L 19 20.5 L 19 20 L 19.5 20 L 29.5 20 L 30 20 L 30 20.5 L 30 58.5 Q 29.8 59.3 30.5 59 L 38.5 59 L 39 59 L 39 58.5 L 39 20.5 Q 38.8 19.8 39.5 20 L 49.5 20 L 50 20 L 50 20.5 L 50 69.5 L 50 70 L 49.5 70 L 0.5 70 L 0 70 L 0 69.5 L 0 0.5 L 0 0 Z " fill="rgb(0,99,167)"></path>
-                                <path d="M 59 20 L 59.5 20 L 88.5 20 L 89 20 L 89 20.5 L 89 49.5 L 89 50 L 88.5 50 L 69.5 50 L 69 50 L 69 50.5 L 69 58.5 L 69 59 L 69.5 59 L 88.5 59 L 89 59 L 89 59.5 L 89 69.5 L 89 70 L 88.5 70 L 59.5 70 L 59 70 L 59 69.5 L 59 20.5 L 59 20 Z M 69 30 L 69 31 L 69 39 L 69 39 L 70 39 L 78 39 L 78 39 L 78 39 L 78 31 L 78 30 L 78 30 L 70 30 L 69 30 Z " fill="rgb(0,99,167)"></path>
-                                <path d="M 98 20 L 98.5 20 L 127.5 20 L 128 20 L 128 20.5 L 128 89.5 L 128 90 L 127.5 90 L 0.5 90 Q -0.3 90.3 0 89.5 L 0 79.5 L 0 79 L 0.5 79 L 117.5 79 Q 118.3 79.3 118 78.5 L 118 70.5 L 118 70 L 117.5 70 L 98.5 70 L 98 70 L 98 69.5 L 98 20.5 L 98 20 Z M 109 30 L 109 31 L 109 59 Q 109 59 110 59 L 118 59 L 118 59 L 118 59 L 118 31 Q 118 30 118 30 L 110 30 L 109 30 Z " fill="rgb(0,99,167)"></path>
-                            </svg>
+                           <svg width="128" height="90" viewBox="0 0 128 90" version="1.1" xmlns="http://www.w3.org/2000/svg" className="h-full w-full" fill="#0063a7"><path d="M 0 0 L 0.5 0 L 127.5 0 Q 128.3 -0.3 128 0.5 L 128 9.5 L 128 10 L 127.5 10 L 10.5 10 L 10 10 L 10 10.5 L 10 58.5 L 10 59 L 10.5 59 L 18.5 59 Q 19.3 59.3 19 58.5 L 19 20.5 L 19 20 L 19.5 20 L 29.5 20 L 30 20 L 30 20.5 L 30 58.5 Q 29.8 59.3 30.5 59 L 38.5 59 L 39 59 L 39 58.5 L 39 20.5 Q 38.8 19.8 39.5 20 L 49.5 20 L 50 20 L 50 20.5 L 50 69.5 L 50 70 L 49.5 70 L 0.5 70 L 0 70 L 0 69.5 L 0 0.5 L 0 0 Z " /><path d="M 59 20 L 59.5 20 L 88.5 20 L 89 20 L 89 20.5 L 89 49.5 L 89 50 L 88.5 50 L 69.5 50 L 69 50 L 69 50.5 L 69 58.5 L 69 59 L 69.5 59 L 88.5 59 L 89 59 L 89 59.5 L 89 69.5 L 89 70 L 88.5 70 L 59.5 70 L 59 70 L 59 69.5 L 59 20.5 L 59 20 Z M 69 30 L 69 31 L 69 39 L 69 39 L 70 39 L 78 39 L 78 39 L 78 39 L 78 31 L 78 30 L 78 30 L 70 30 L 69 30 Z " /><path d="M 98 20 L 98.5 20 L 127.5 20 L 128 20 L 128 20.5 L 128 89.5 L 128 90 L 127.5 90 L 0.5 90 Q -0.3 90.3 0 89.5 L 0 79.5 L 0 79 L 0.5 79 L 117.5 79 Q 118.3 79.3 118 78.5 L 118 70.5 L 118 70 L 117.5 70 L 98.5 70 L 98 70 L 98 69.5 L 98 20.5 L 98 20 Z M 109 30 L 109 31 L 109 59 Q 109 59 110 59 L 118 59 L 118 59 L 118 59 L 118 31 Q 118 30 118 30 L 110 30 L 109 30 Z " /></svg>
                             <p className="font-headline font-bold text-center text-xs tracking-[0.15em] text-blue-800 mt-1">DISTRIBUIDOR</p>
                         </div>
                     </footer>
@@ -654,3 +650,4 @@ export default function CrmMockupPage() {
         </div>
     );
 }
+
