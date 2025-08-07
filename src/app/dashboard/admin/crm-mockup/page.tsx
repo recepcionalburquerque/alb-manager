@@ -53,6 +53,13 @@ const generateSalesQuotePDF = () => {
     const logoSvg = `<svg width="147" height="110" viewBox="0 0 147 110" fill="#E67E22" xmlns="http://www.w3.org/2000/svg"><g><path d="M 74 19 L 75 20.5 L 117 110 Q 77.3 79.9 31 61.5 L 26.5 60 L 54.5 60 L 55 58.5 L 73 21 Z M 72 46 L 67 61 L 82 61 L 73 41 L 74 41 Z M 85 69 L 76 71 L 87 76 L 88 76,5 L 76 71 L 85 68 Z" /><path d="M 47.5 75 C 40 74, 57 76, 58 78.5 L 43.5 104 C 40 108, 35 110, 31 110 L 47.5 75 Z" /></g></svg>`;
     doc.addSvgAsImage(logoSvg, margin, 10, 30, 22);
     
+    // Add "ALB" text
+    doc.setFont('montserrat', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(52, 73, 94); // Dark Blue
+    doc.text("ALB", margin + 15, 36, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100);
     doc.text("ALBURQUERQUE S.R.L.", margin + 35, 15);
@@ -83,35 +90,29 @@ const generateSalesQuotePDF = () => {
     
     // --- Client and Info Box ---
     doc.setDrawColor(200); // Lighter gray for border
-    doc.roundedRect(margin, 40, pageWidth - (margin * 2), 30, 3, 3, 'S'); // 'S' for stroke
-    doc.setFontSize(9);
+    doc.roundedRect(margin, 45, pageWidth - (margin * 2), 15, 3, 3, 'S'); // 'S' for stroke
+    doc.setFontSize(11);
     doc.setTextColor(0);
     
-    const clientX = margin + 3;
-    const clientY = 46;
+    const clientX = margin + 5;
+    const clientY = 53;
     doc.setFont('helvetica', 'bold');
     doc.text("CLIENTE:", clientX, clientY);
-    doc.text("FECHA:", clientX, clientY + 5);
 
     doc.setFont('helvetica', 'normal');
-    doc.text("Loma Negra", clientX + 20, clientY);
-    doc.text(format(new Date(), 'dd/MM/yyyy'), clientX + 20, clientY + 5);
+    doc.text("Loma Negra", clientX + 25, clientY);
 
-    const techDetailsX = pageWidth / 2 + 10;
-    const techDetailsY = 46;
+    const dateX = pageWidth - margin - 55;
+    const dateY = 53;
     doc.setFont('helvetica', 'bold');
-    doc.text("EQUIPO:", techDetailsX, techDetailsY);
-    doc.text("MARCA:", techDetailsX, techDetailsY + 5);
-    doc.text("HP:", techDetailsX, techDetailsY + 10);
-    doc.text("RPM:", techDetailsX, techDetailsY + 15);
-    doc.text("TENSIÓN:", techDetailsX, techDetailsY + 20);
-    doc.text("OT:", techDetailsX, techDetailsY + 25);
+    doc.text("FECHA DE COTIZACIÓN:", dateX, dateY);
     doc.setFont('helvetica', 'normal');
-    // Values are left blank as requested for sales quotes
+    doc.text(format(new Date(), 'dd/MM/yyyy'), dateX + 48, dateY);
+    
 
     // --- Items Table ---
     autoTable(doc, {
-        startY: 78,
+        startY: 68,
         head: [['CANT', 'DETALLE DE OFERTA', 'PLAZO', 'P. UNITARIO', 'SUBTOTAL']],
         body: [
             ['10', 'Rodamientos SKF 6205 para motor WEG.', 'Inmediato', '$ 15,000.00', '$ 150,000.00'],
@@ -134,22 +135,31 @@ const generateSalesQuotePDF = () => {
 
     // --- Conditions and Totals ---
     const conditionsY = finalY + 5;
-    const conditionsBoxHeight = 25;
-    doc.setDrawColor(200);
-    doc.roundedRect(margin, conditionsY, pageWidth / 2, conditionsBoxHeight, 3, 3, 'S');
-
-    doc.setFontSize(8);
+    
+    // Header for conditions
+    doc.setFillColor(52, 73, 94);
+    doc.roundedRect(margin, conditionsY, pageWidth / 2 + 20, 8, 3, 3, 'F');
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
-    doc.text("PRECIO Y CONDICIONES:", margin + 3, conditionsY + 5);
+    doc.setTextColor(230, 126, 34);
+    doc.text("PRECIO Y CONDICIONES:", margin + 3, conditionsY + 5.5);
+
+    // Box for conditions
+    const conditionsBoxHeight = 20;
+    doc.setDrawColor(200);
+    doc.roundedRect(margin, conditionsY + 8, pageWidth / 2 + 20, conditionsBoxHeight, 3, 3, 'S');
+
     doc.setFontSize(7);
-    doc.text("GARANTÍA:", margin + 3, conditionsY + 10);
-    doc.text("COND. DE PAGO:", margin + 3, conditionsY + 15);
-    doc.text("VALIDEZ DE LA OFERTA:", margin + 3, conditionsY + 20);
+    doc.setTextColor(0);
+    doc.setFont('helvetica', 'bold');
+    doc.text("GARANTÍA:", margin + 3, conditionsY + 14);
+    doc.text("COND. DE PAGO:", margin + 3, conditionsY + 19);
+    doc.text("VALIDEZ DE LA OFERTA:", margin + 3, conditionsY + 24);
     
     doc.setFont('helvetica', 'normal');
-    doc.text("12 meses", margin + 35, conditionsY + 10);
-    doc.text("A convenir", margin + 35, conditionsY + 15);
-    doc.text("3 días, luego consultar", margin + 35, conditionsY + 20);
+    doc.text("12 meses", margin + 35, conditionsY + 14);
+    doc.text("A convenir", margin + 35, conditionsY + 19);
+    doc.text("3 días, luego consultar", margin + 35, conditionsY + 24);
 
     const totalsX = pageWidth - margin;
     doc.setFont('helvetica', 'bold');
@@ -166,13 +176,14 @@ const generateSalesQuotePDF = () => {
     const footerY = pageHeight - 28;
     doc.setDrawColor(180);
     doc.line(margin, footerY, pageWidth - margin, footerY); // Horizontal line
-    doc.setFontSize(7);
-    doc.setTextColor(100);
-    doc.text("El retiro del equipo implica la aceptación de la presente cotización.", pageWidth / 2, footerY + 5, { align: 'center' });
-    doc.text("Transcurridos los 90 días de la fecha de terminación, el taller no se responsabiliza por la existencia del equipo.", pageWidth / 2, footerY + 9, { align: 'center' });
     
-    const wegLogoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 50" fill="#006442"><path d="M22.18,17.28l-6.8,15.44H8.58l6.8-15.44H2.45V14h22.93v3.28H22.18z M3.08,42.5h7.2l3.4-7.79l3.4,7.79h7.2l-7-15.82l-3.6,8.12l-3.6-8.12L3.08,42.5z M37,17.28l-6.8,15.44H23.4l6.8-15.44H17.28V14H40.2v3.28H37z M52.5,14h20.6v3.3H55.8v9.4h15.9v3.3H55.8v9.2h17.3v3.3H52.5V14z M81.1,14h23.7v3.3h-9.9v25.2h-3.9V17.3h-9.9V14z M116.3,14h3.9v28.5h-3.9V14z M131.2,14h20.5c6.3,0,9.9,3.7,9.9,8.9c0,5.3-3.6,8.9-9.9,8.9h-16.7v10.7h-3.9V14zm16.7,14.6c4.1,0,6.2-2.6,6.2-5.6s-2.1-5.6-6.2-5.6h-12.8v11.2h12.8z M171.2,14h22.9l-4.1,9.4l4.1,9.4h-4.4l-2.9-6.7h-9.4l-2.9,6.7h-4.4l4.1-9.4l-4.1-9.4h4.4l2.9,6.7h9.4L171.2,14z M204.9,23.3c0-5.3,3.8-9.3,10-9.3s10,4,10,9.3c0,5.3-3.8,9.3-10,9.3S204.9,28.6,204.9,23.3zm20,0c0-3.4-2.3-6-6.1-6s-6.1,2.6-6.1,6s2.3,6,6.1,6S224.9,26.7,224.9,23.3z"></path></svg>`;
-    doc.addSvgAsImage(wegLogoSvg, pageWidth / 2 - 25, footerY + 12, 50, 10);
+    const wegLogoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 110" fill="#006442"><path d="M54.55 38.07 41.14 72.2h-13.4L41.14 38.07H28.5v-6.95h45.24v6.95H54.55zM30 85.93h14.22l6.72-15.4L57.66 85.93h14.22L61.2 55.09l-7.12 16.08-7.12-16.08L30 85.93zm48.74-47.86L65.33 72.2H51.92L65.33 38.07H51.2v-6.95h45.77v6.95h-13.4zM108 28h40.7v6.52H114.5v18.57h31.4v6.52H114.5v18.17h34.2v6.52H108V28zm47.9 0h46.8v6.52h-19.5v50h-7.7V34.52h-19.6V28zm43.3 0h7.7v56.4h-7.7V28zM218.4 28h40.4c12.5 0 19.6 7.32 19.6 17.6 0 10.48-7.1 17.6-19.6 17.6h-32.9v21.2h-7.6V28zm32.9 28.86c8.1 0 12.3-5.14 12.3-11.08S259.4 34.7 251.3 34.7h-25.2v22.16h25.2zM297.8 28h45.2l-8.1 18.6 8.1 18.6h-8.7L328 58.67h-18.6l-5.7 13.26h-8.7l8.1-18.6-8.1-18.6h8.7l5.7 13.25h18.6L297.8 28zm63.7 18.4c0-10.47 7.5-18.4 19.8-18.4s19.8 7.93 19.8 18.4c0 10.47-7.5 18.4-19.8 18.4s-19.8-7.93-19.8-18.4zm39.5 0c0-6.72-4.6-11.87-12.1-11.87s-12.1 5.15-12.1 11.87S377 58.66 385 58.66s12-5.15 12-11.86z"></path></svg>`;
+    doc.addSvgAsImage(wegLogoSvg, pageWidth / 2 - 50, footerY + 5, 100, 18);
+    
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(100);
+    doc.text("DISTRIBUIDOR", pageWidth / 2, footerY + 25, { align: 'center', charSpace: 3.8 });
 
     doc.save("cotizacion-venta-simulacion.pdf");
 };
@@ -292,12 +303,12 @@ export default function CrmMockupPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="w-[80px]">Prioridad</TableHead>
+                                    <TableHead className="w-[60px]">Prioridad</TableHead>
                                     <TableHead className="w-[120px]">Tipo</TableHead>
                                     <TableHead className="w-[150px]">Estado</TableHead>
                                     <TableHead>Cliente / Pedido</TableHead>
                                     <TableHead className="w-[180px]">Fechas Clave</TableHead>
-                                    <TableHead className="w-[80px]">Registrado Por</TableHead>
+                                    <TableHead className="w-[60px]">Registrado Por</TableHead>
                                     <TableHead className="text-right w-[150px]">Acciones</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -543,8 +554,11 @@ export default function CrmMockupPage() {
                     {/* Header */}
                     <header className="flex justify-between items-start mb-8">
                         <div className="flex items-start gap-4">
-                            <Logo className="h-20 w-20 text-accent" />
-                            <div className="text-[10px] text-gray-600 space-y-0.5">
+                           <div className="text-center">
+                                <Logo className="h-20 w-20 text-accent" />
+                                <p className="font-headline font-bold text-lg text-primary -mt-4">ALB</p>
+                            </div>
+                            <div className="text-[10px] text-gray-600 space-y-0.5 pt-2">
                                 <p className="font-bold text-base text-gray-800">ALBURQUERQUE S.R.L.</p>
                                 <p>Lamadrid 3570 - San Miguel de Tucumán (Tucumán)</p>
                                 <p>Tel.: 4230042 / 4518028 / 3815735930</p>
@@ -559,18 +573,14 @@ export default function CrmMockupPage() {
                     </header>
 
                     {/* Client Info Box */}
-                    <div className="p-3 rounded-lg border border-gray-300 mb-8 grid grid-cols-2 gap-4 text-[11px]">
+                    <div className="p-4 rounded-lg border border-gray-300 mb-8 grid grid-cols-2 items-center text-sm">
                         <div>
-                            <div className="flex"><p className="font-bold w-20">CLIENTE:</p><p>Loma Negra</p></div>
-                            <div className="flex mt-1"><p className="font-bold w-20">FECHA:</p><p>{format(new Date(), 'dd/MM/yyyy')}</p></div>
+                            <p className="font-bold text-lg">CLIENTE:</p>
+                            <p className="text-lg">Loma Negra</p>
                         </div>
-                        <div className="space-y-0.5">
-                             <div className="flex"><p className="font-bold w-20">EQUIPO:</p><p>---</p></div>
-                             <div className="flex"><p className="font-bold w-20">MARCA:</p><p>---</p></div>
-                             <div className="flex"><p className="font-bold w-20">HP:</p><p>---</p></div>
-                             <div className="flex"><p className="font-bold w-20">RPM:</p><p>---</p></div>
-                             <div className="flex"><p className="font-bold w-20">TENSIÓN:</p><p>---</p></div>
-                             <div className="flex"><p className="font-bold w-20">OT:</p><p>---</p></div>
+                        <div className="text-right">
+                             <p className="font-bold">Fecha de cotización:</p>
+                             <p>{format(new Date(), 'dd/MM/yyyy')}</p>
                         </div>
                     </div>
 
@@ -605,9 +615,9 @@ export default function CrmMockupPage() {
 
                     {/* Footer Section */}
                     <div className="mt-8 flex justify-between items-start text-[10px]">
-                        <div className="border p-2 rounded-md">
-                             <p className="font-bold pb-1 mb-1 border-b">PRECIO Y CONDICIONES:</p>
-                             <div className="space-y-1">
+                        <div className="border rounded-md w-[55%]">
+                             <p className="font-bold p-2 text-accent bg-primary rounded-t-md">PRECIO Y CONDICIONES:</p>
+                             <div className="space-y-1 p-2">
                                 <div className="flex"><p className="font-bold w-32">GARANTÍA:</p><p>12 meses</p></div>
                                 <div className="flex"><p className="font-bold w-32">COND. DE PAGO:</p><p>A convenir</p></div>
                                 <div className="flex"><p className="font-bold w-32">VALIDEZ DE LA OFERTA:</p><p>3 días, luego consultar</p></div>
@@ -620,10 +630,13 @@ export default function CrmMockupPage() {
                     </div>
 
                     {/* Final Footer */}
-                    <footer className="mt-16 pt-4 border-t border-gray-300 text-center text-gray-500 text-[9px]">
-                        <p>El retiro del equipo implica la aceptación de la presente cotización.</p>
-                        <p>Transcurridos los 90 días de la fecha de terminación, el taller no se responsabiliza por la existencia del equipo.</p>
-                        <WegLogo className="h-10 mx-auto mt-4 text-[#006442]" />
+                    <footer className="mt-12 pt-4 border-t border-gray-300 text-center">
+                         <div className="w-48 mx-auto">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 110" fill="#006442" preserveAspectRatio="xMidYMid meet" className="h-full w-full">
+                                <path d="M54.55 38.07 41.14 72.2h-13.4L41.14 38.07H28.5v-6.95h45.24v6.95H54.55zM30 85.93h14.22l6.72-15.4L57.66 85.93h14.22L61.2 55.09l-7.12 16.08-7.12-16.08L30 85.93zm48.74-47.86L65.33 72.2H51.92L65.33 38.07H51.2v-6.95h45.77v6.95h-13.4zM108 28h40.7v6.52H114.5v18.57h31.4v6.52H114.5v18.17h34.2v6.52H108V28zm47.9 0h46.8v6.52h-19.5v50h-7.7V34.52h-19.6V28zm43.3 0h7.7v56.4h-7.7V28zM218.4 28h40.4c12.5 0 19.6 7.32 19.6 17.6 0 10.48-7.1 17.6-19.6 17.6h-32.9v21.2h-7.6V28zm32.9 28.86c8.1 0 12.3-5.14 12.3-11.08S259.4 34.7 251.3 34.7h-25.2v22.16h25.2zM297.8 28h45.2l-8.1 18.6 8.1 18.6h-8.7L328 58.67h-18.6l-5.7 13.26h-8.7l8.1-18.6-8.1-18.6h8.7l5.7 13.25h18.6L297.8 28zm63.7 18.4c0-10.47 7.5-18.4 19.8-18.4s19.8 7.93 19.8 18.4c0 10.47-7.5 18.4-19.8 18.4s-19.8-7.93-19.8-18.4zm39.5 0c0-6.72-4.6-11.87-12.1-11.87s-12.1 5.15-12.1 11.87S377 58.66 385 58.66s12-5.15 12-11.86z"></path>
+                            </svg>
+                            <p className="font-headline font-bold text-center text-xs tracking-[0.2em] text-gray-600">DISTRIBUIDOR</p>
+                        </div>
                     </footer>
                 </Card>
             </div>
