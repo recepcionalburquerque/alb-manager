@@ -78,41 +78,41 @@ const generateSalesQuotePDF = () => {
     // Box for "COTIZACIÓN"
     const quoteBoxX = pageWidth - margin - 60;
     const quoteBoxY = 10;
-    doc.setFillColor(220, 235, 252); // Light Blue
+    doc.setFillColor(52, 73, 94); // Dark Blue
     doc.roundedRect(quoteBoxX, quoteBoxY, 60, 20, 3, 3, 'F');
     
     doc.setFontSize(14);
     doc.setFont('Helvetica', 'bold');
-    doc.setTextColor(0, 0, 0); // Black
+    doc.setTextColor(230, 126, 34); // Orange
     doc.text("COTIZACIÓN", quoteBoxX + 30, quoteBoxY + 8, { align: 'center' });
     
     doc.setFontSize(10);
     doc.setFont('Helvetica', 'normal');
-    doc.setTextColor(0, 0, 0); // Black
+    doc.setTextColor(230, 126, 34); // Orange
     doc.text(`N°: 001-00012345`, quoteBoxX + 30, quoteBoxY + 15, { align: 'center' });
 
     
     // --- Client and Info Box ---
     doc.setDrawColor(200); // Lighter gray for border
     doc.roundedRect(margin, 45, pageWidth - (margin * 2), 20, 3, 3, 'S'); // 'S' for stroke
-    doc.setFontSize(11);
-    doc.setTextColor(0);
     
     const clientX = margin + 5;
     const clientY = 53;
     doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(14);
+    doc.setFontSize(11);
     doc.text("CLIENTE:", clientX, clientY);
 
     doc.setFont('Helvetica', 'normal');
-    doc.setFontSize(14);
-    doc.text("Loma Negra", clientX + 30, clientY);
+    doc.setFontSize(11);
+    doc.text("Loma Negra", clientX + 25, clientY);
 
     const dateX = pageWidth - margin - 65;
     const dateY = 53;
     doc.setFont('Helvetica', 'bold');
+    doc.setFontSize(11);
     doc.text("Fecha de cotización:", dateX, dateY);
     doc.setFont('Helvetica', 'normal');
+    doc.setFontSize(11);
     doc.text(format(new Date(), 'dd/MM/yyyy'), dateX + 48, dateY);
     
 
@@ -125,8 +125,8 @@ const generateSalesQuotePDF = () => {
             ['1', 'Sello mecánico John Crane para bomba KSB.', '5 días', '$ 85,000.00', '$ 85,000.00'],
         ],
         theme: 'grid',
-        headStyles: { fillColor: [52, 73, 94], textColor: [230, 126, 34], fontSize: 8, fontStyle: 'bold' },
-        bodyStyles: { fontSize: 8 },
+        headStyles: { fillColor: [52, 73, 94], textColor: [230, 126, 34], fontSize: 10, fontStyle: 'bold' },
+        bodyStyles: { fontSize: 9 },
         columnStyles: {
             0: { cellWidth: 15, halign: 'center' },
             1: { cellWidth: 'auto' },
@@ -144,7 +144,6 @@ const generateSalesQuotePDF = () => {
     
     // Box for conditions
     const conditionsBoxWidth = pageWidth / 2 + 10;
-    doc.setDrawColor(200);
     const conditionsHeaderHeight = 8;
     const conditionsBodyHeight = 20;
 
@@ -157,8 +156,9 @@ const generateSalesQuotePDF = () => {
     doc.text("PRECIO Y CONDICIONES:", margin + 3, conditionsY + 5.5);
 
     // Body for conditions
+    doc.setDrawColor(200);
     doc.roundedRect(margin, conditionsY + conditionsHeaderHeight, conditionsBoxWidth, conditionsBodyHeight, 3, 3, 'S');
-    doc.setFontSize(7);
+    doc.setFontSize(8);
     doc.setTextColor(0);
     doc.setFont('Helvetica', 'bold');
     doc.text("GARANTÍA:", margin + 3, conditionsY + 14);
@@ -172,7 +172,7 @@ const generateSalesQuotePDF = () => {
 
     const totalsX = pageWidth - margin;
     doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(8);
+    doc.setFontSize(9);
     doc.text("SUBTOTAL:", totalsX - 50, conditionsY + 15);
     doc.text("TOTAL:", totalsX - 50, conditionsY + 20);
     
@@ -182,7 +182,7 @@ const generateSalesQuotePDF = () => {
 
     // --- Footer ---
     const pageHeight = doc.internal.pageSize.getHeight();
-    const footerY = pageHeight - 35; // Increased space for footer
+    const footerY = pageHeight - 35; 
     doc.setDrawColor(180);
     doc.line(margin, footerY, pageWidth - margin, footerY); // Horizontal line
     
@@ -191,7 +191,7 @@ const generateSalesQuotePDF = () => {
     
     doc.setFont('Helvetica', 'bold');
     doc.setFontSize(8);
-    doc.setTextColor(100);
+    doc.setTextColor(0, 99, 167); // WEG Blue
     doc.text("DISTRIBUIDOR", pageWidth / 2, footerY + 20, { align: 'center', charSpace: 1.5 });
 
     doc.save("cotizacion-venta-simulacion.pdf");
@@ -564,7 +564,7 @@ export default function CrmMockupPage() {
                     <header className="flex justify-between items-start mb-8">
                         <div className="flex items-start gap-4">
                            <div className="text-center">
-                                <Logo className="h-24 w-24 text-accent" />
+                                <Logo className="h-20 w-20 text-accent" />
                                 <p className={cn("font-headline font-bold text-lg text-primary -mt-4", fontHeadline.variable)}>ALB</p>
                             </div>
                             <div className="text-[10px] text-gray-600 space-y-0.5 pt-2">
@@ -575,17 +575,17 @@ export default function CrmMockupPage() {
                                 <p>INICIO DE ACTIVIDAD: 03/2008</p>
                             </div>
                         </div>
-                        <div className="text-center p-2 rounded-lg bg-blue-100 w-48">
-                            <h2 className="text-lg font-bold text-black">COTIZACIÓN</h2>
-                            <p className="text-sm text-black">N°: 001-00012345</p>
+                        <div className="text-center p-2 rounded-lg bg-primary w-48">
+                            <h2 className="text-lg font-bold text-accent">COTIZACIÓN</h2>
+                            <p className="text-sm text-accent">N°: 001-00012345</p>
                         </div>
                     </header>
 
                     {/* Client Info Box */}
                     <div className="p-4 rounded-lg border border-gray-300 mb-8 grid grid-cols-2 items-center text-sm">
                         <div>
-                             <p className="font-bold">CLIENTE:</p>
-                             <p>Loma Negra</p>
+                             <p className="font-bold text-base">CLIENTE:</p>
+                             <p className="text-base">Loma Negra</p>
                         </div>
                         <div className="text-right">
                              <p className="font-bold">Fecha de cotización:</p>
@@ -606,18 +606,18 @@ export default function CrmMockupPage() {
                         </TableHeader>
                         <TableBody>
                             <TableRow>
-                                <TableCell className="text-center text-[12px]">10</TableCell>
-                                <TableCell className="text-[12px]">Rodamientos SKF 6205 para motor WEG.</TableCell>
-                                <TableCell className="text-center text-[12px]">Inmediato</TableCell>
-                                <TableCell className="text-right text-[12px]">$ 15,000.00</TableCell>
-                                <TableCell className="text-right text-[12px]">$ 150,000.00</TableCell>
+                                <TableCell className="text-center">10</TableCell>
+                                <TableCell>Rodamientos SKF 6205 para motor WEG.</TableCell>
+                                <TableCell className="text-center">Inmediato</TableCell>
+                                <TableCell className="text-right">$ 15,000.00</TableCell>
+                                <TableCell className="text-right">$ 150,000.00</TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell className="text-center text-[12px]">1</TableCell>
-                                <TableCell className="text-[12px]">Sello mecánico John Crane para bomba KSB.</TableCell>
-                                <TableCell className="text-center text-[12px]">5 días</TableCell>
-                                <TableCell className="text-right text-[12px]">$ 85,000.00</TableCell>
-                                <TableCell className="text-right text-[12px]">$ 85,000.00</TableCell>
+                                <TableCell className="text-center">1</TableCell>
+                                <TableCell>Sello mecánico John Crane para bomba KSB.</TableCell>
+                                <TableCell className="text-center">5 días</TableCell>
+                                <TableCell className="text-right">$ 85,000.00</TableCell>
+                                <TableCell className="text-right">$ 85,000.00</TableCell>
                             </TableRow>
                         </TableBody>
                     </Table>
@@ -626,13 +626,13 @@ export default function CrmMockupPage() {
                     <div className="mt-8 flex justify-between items-start">
                         <div className="border rounded-md w-auto">
                              <p className="font-bold p-2 text-accent bg-primary rounded-t-md text-sm">PRECIO Y CONDICIONES:</p>
-                             <div className="space-y-1 p-2 text-[11px]">
+                             <div className="space-y-1 p-2 text-[10px]">
                                 <div className="flex"><p className="font-bold w-32">GARANTÍA:</p><p>12 meses</p></div>
                                 <div className="flex"><p className="font-bold w-32">COND. DE PAGO:</p><p>A convenir</p></div>
                                 <div className="flex"><p className="font-bold w-32">VALIDEZ DE LA OFERTA:</p><p>3 días, luego consultar</p></div>
                             </div>
                         </div>
-                        <div className="text-right space-y-1 w-52 text-[12px]">
+                        <div className="text-right space-y-1 w-52 text-sm">
                             <div className="flex justify-between"><p className="font-bold">SUBTOTAL:</p><p>$ 235,000.00</p></div>
                             <div className="flex justify-between"><p className="font-bold">TOTAL:</p><p>$ 235,000.00 + IVA</p></div>
                         </div>
@@ -659,3 +659,5 @@ export default function CrmMockupPage() {
     );
 }
 
+
+    
