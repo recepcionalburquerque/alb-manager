@@ -48,7 +48,7 @@ const generateSalesQuotePDF = () => {
     const margin = 15;
 
     // --- Header ---
-    const logoSvg = `<svg width="147" height="105" viewBox="0 0 147 110" fill="#E67E22" xmlns="http://www.w3.org/2000/svg"><g><path d="M 74 19 L 75 20.5 L 117 110 Q 77.3 79.9 31 61.5 L 26.5 60 L 54.5 60 L 55 58.5 L 73 21 Z M 72 46 L 67 61 L 82 61 L 73 41 L 74 41 Z M 85 69 L 76 71 L 87 76 L 88 76,5 L 76 71 L 85 68 Z" /><path d="M 47.5 75 C 40 74, 57 76, 58 78.5 L 43.5 104 C 40 108, 35 110, 31 110 L 47.5 75 Z" /></g></svg>`;
+    const logoSvg = `<svg width="147" height="110" viewBox="0 0 147 110" fill="#E67E22" xmlns="http://www.w3.org/2000/svg"><g><path d="M 74 19 L 75 20.5 L 117 110 Q 77.3 79.9 31 61.5 L 26.5 60 L 54.5 60 L 55 58.5 L 73 21 Z M 72 46 L 67 61 L 82 61 L 73 41 L 74 41 Z M 85 69 L 76 71 L 87 76 L 88 76,5 L 76 71 L 85 68 Z" /><path d="M 47.5 75 C 40 74, 57 76, 58 78.5 L 43.5 104 C 40 108, 35 110, 31 110 L 47.5 75 Z" /></g></svg>`;
     doc.addSvgAsImage(logoSvg, margin, 10, 30, 22);
     
     doc.setFontSize(8);
@@ -58,14 +58,22 @@ const generateSalesQuotePDF = () => {
     doc.text("Tel.: 0358 - 4951044 / 4951480", margin + 35, 23);
     doc.text("e-mail: fernando@alburquerquesrl.com.ar", margin + 35, 27);
 
+    // Box for "COTIZACIÓN"
+    const quoteBoxX = pageWidth - margin - 60;
+    const quoteBoxY = 10;
+    doc.setFillColor(244, 246, 246); // Light Gray --background HSL: 210 20% 96%
+    doc.roundedRect(quoteBoxX, quoteBoxY, 60, 20, 3, 3, 'F');
+    
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
-    doc.text("COTIZACIÓN", pageWidth - margin, 15, { align: 'right' });
+    doc.setTextColor(0);
+    doc.text("COTIZACIÓN", quoteBoxX + 30, quoteBoxY + 8, { align: 'center' });
+    
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`N°: 001-00012345`, pageWidth - margin, 21, { align: 'right' });
-    doc.text(`FECHA: ${format(new Date(), 'dd/MM/yyyy')}`, pageWidth - margin, 27, { align: 'right' });
+    doc.text(`N°: 001-00012345`, quoteBoxX + 30, quoteBoxY + 15, { align: 'center' });
 
+    
     // --- Client and Info Box ---
     doc.setDrawColor(200); // Lighter gray for border
     doc.roundedRect(margin, 38, pageWidth - (margin * 2), 25, 3, 3, 'S'); // 'S' for stroke
@@ -76,8 +84,11 @@ const generateSalesQuotePDF = () => {
     const clientY = 44;
     doc.setFont('helvetica', 'bold');
     doc.text("CLIENTE:", clientX, clientY);
+    doc.text("FECHA:", clientX, clientY + 5);
+
     doc.setFont('helvetica', 'normal');
-    doc.text("Loma Negra", clientX + 18, clientY);
+    doc.text("Loma Negra", clientX + 20, clientY);
+    doc.text(format(new Date(), 'dd/MM/yyyy'), clientX + 20, clientY + 5);
 
     const techDetailsX = pageWidth / 2 + 10;
     const techDetailsY = 44;
