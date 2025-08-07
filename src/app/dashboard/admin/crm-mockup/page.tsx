@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, FileText, Search, PackagePlus, HardHat, PlusCircle, Trash2, DollarSign } from 'lucide-react';
+import { MoreHorizontal, FileText, Search, PackagePlus, HardHat, PlusCircle, Trash2, DollarSign, Info, FileDown, Calendar as CalendarIcon, User } from 'lucide-react';
 import { PriorityIcon } from '@/components/priority-icon';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -19,6 +19,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
 type OrderStatus = 'Nuevo' | 'En Presupuesto' | 'Presupuestado' | 'Aprobado' | 'Rechazado' | 'Cancelado';
@@ -47,6 +50,24 @@ const mockOrders = [
 ];
 
 const ORDERS_PER_PAGE = 5;
+
+const UserAvatar = ({ name }: { name: string }) => {
+    const initials = name.split(' ').map(n => n[0]).join('');
+    return (
+         <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger>
+                     <Avatar className="h-8 w-8">
+                        <AvatarFallback>{initials}</AvatarFallback>
+                    </Avatar>
+                </TooltipTrigger>
+                <TooltipContent>
+                    <p>{name}</p>
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    )
+};
 
 export default function CrmMockupPage() {
     const [filterStatus, setFilterStatus] = useState('all');
@@ -137,9 +158,9 @@ export default function CrmMockupPage() {
                                     <TableHead className="w-[120px]">Tipo</TableHead>
                                     <TableHead className="w-[150px]">Estado</TableHead>
                                     <TableHead>Cliente / Pedido</TableHead>
-                                    <TableHead className="w-[120px]">Fecha Límite</TableHead>
-                                    <TableHead className="w-[180px]">Registrado Por</TableHead>
-                                    <TableHead className="text-right w-[100px]">Acciones</TableHead>
+                                    <TableHead className="w-[180px]">Fechas Clave</TableHead>
+                                    <TableHead className="w-[80px]">Registrado Por</TableHead>
+                                    <TableHead className="text-right w-[150px]">Acciones</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -155,16 +176,19 @@ export default function CrmMockupPage() {
                                                 <p className="font-semibold">{order.client}</p>
                                                 <p className="text-sm text-muted-foreground truncate max-w-sm">{order.description}</p>
                                             </TableCell>
-                                            <TableCell>
-                                                {order.quoteDeadline ? format(order.quoteDeadline, 'dd/MM/yyyy') : <span className="text-muted-foreground">N/A</span>}
+                                            <TableCell className="text-xs">
+                                                 <div><span className="font-semibold">Pedido:</span> {format(order.createdAt, 'dd/MM/yyyy')}</div>
+                                                {order.quoteDeadline ? <div><span className="font-semibold text-red-600">Límite:</span> {format(order.quoteDeadline, 'dd/MM/yyyy')}</div> : ''}
                                             </TableCell>
-                                            <TableCell>{order.requester}</TableCell>
+                                            <TableCell><UserAvatar name={order.requester} /></TableCell>
                                             <TableCell className="text-right">
                                                  {order.status === 'Aprobado' ? (
                                                     <Button size="sm" className="bg-green-600 hover:bg-green-700">
                                                         {order.type === 'Venta' ? <PackagePlus className="mr-2 h-4 w-4"/> : <HardHat className="mr-2 h-4 w-4"/>}
                                                         {order.type === 'Venta' ? 'Crear Req.' : 'Crear OT'}
                                                     </Button>
+                                                 ) : order.status === 'Presupuestado' ? (
+                                                    <Button variant="outline" size="sm"><FileDown className="mr-2 h-4 w-4"/>Generar PDF</Button>
                                                  ) : (
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger asChild>
@@ -215,6 +239,8 @@ export default function CrmMockupPage() {
                                                     {order.type === 'Venta' ? <PackagePlus className="mr-2 h-4 w-4"/> : <HardHat className="mr-2 h-4 w-4"/>}
                                                      {order.type === 'Venta' ? 'Crear Requerimiento' : 'Crear OT'}
                                                 </Button>
+                                             ) : order.status === 'Presupuestado' ? (
+                                                 <Button variant="outline" size="sm" className="w-full"><FileDown className="mr-2 h-4 w-4"/>Generar PDF</Button>
                                              ) : (
                                                 <Button variant="outline" size="sm">Ver Acciones</Button>
                                              )}
@@ -264,11 +290,21 @@ export default function CrmMockupPage() {
                             <div className="space-y-1.5">
                                 <Label>Cliente</Label>
                                 <Input defaultValue="Acindar" />
+                                <div className="flex items-center space-x-2 pt-1">
+                                    <Checkbox id="new-client" />
+                                    <Label htmlFor="new-client" className="text-xs font-normal text-muted-foreground">
+                                        Guardar como nuevo cliente
+                                    </Label>
+                                </div>
                             </div>
                             <div className="space-y-1.5">
                                 <Label>Tipo de Pedido</Label>
                                 <Select defaultValue="Venta"><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Venta">Venta</SelectItem><SelectItem value="Servicio">Servicio</SelectItem></SelectContent></Select>
                             </div>
+                        </div>
+                         <div className="space-y-1.5">
+                            <Label>Fecha Límite para Cotizar (Opcional)</Label>
+                            <Input type="date" />
                         </div>
                         <div className="space-y-2">
                              <Label>Ítems del Pedido</Label>
@@ -314,15 +350,28 @@ export default function CrmMockupPage() {
                              <div className="p-3 border rounded-md bg-muted/50 space-y-3">
                                 {/* Item 1 */}
                                 <div className="space-y-2">
-                                    <Textarea defaultValue="Rodamientos SKF 6205 para motor WEG." rows={2} />
+                                    <div className="flex items-center justify-between">
+                                        <Textarea defaultValue="Rodamientos SKF 6205 para motor WEG." rows={2} />
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button variant="ghost" size="icon" className="shrink-0 ml-2"><Info className="h-4 w-4 text-muted-foreground"/></Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>Añadido por R. Alburquerque el 07/08/24</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    </div>
                                     <div className="grid grid-cols-3 gap-2">
                                         <Input type="number" defaultValue="10" placeholder="Cant." />
                                         <div className="relative">
                                              <DollarSign className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                              <Input type="number" placeholder="Precio Unit." className="pl-8" />
                                         </div>
-                                        <Input type="number" placeholder="Plazo (días)" />
+                                         <Input type="number" defaultValue="0" placeholder="Plazo (días)" />
                                     </div>
+                                    <p className="text-xs text-green-600 font-semibold text-right">Plazo de entrega: INMEDIATO</p>
                                 </div>
                                 <Separator />
                                  {/* Item 2 */}
@@ -334,7 +383,7 @@ export default function CrmMockupPage() {
                                              <DollarSign className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                              <Input type="number" placeholder="Precio Unit." className="pl-8" />
                                         </div>
-                                        <Input type="number" placeholder="Plazo (días)" />
+                                        <Input type="number" defaultValue="5" placeholder="Plazo (días)" />
                                     </div>
                                 </div>
                              </div>
