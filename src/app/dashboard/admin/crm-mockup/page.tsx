@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, FileText, Search, SlidersHorizontal, CheckCircle, PackagePlus, HardHat } from 'lucide-react';
+import { MoreHorizontal, FileText, Search, PackagePlus, HardHat, PlusCircle, Trash2, DollarSign } from 'lucide-react';
 import { PriorityIcon } from '@/components/priority-icon';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -16,6 +16,10 @@ import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+
 
 type OrderStatus = 'Nuevo' | 'En Presupuesto' | 'Presupuestado' | 'Aprobado' | 'Rechazado' | 'Cancelado';
 type OrderType = 'Venta' | 'Servicio';
@@ -70,7 +74,7 @@ export default function CrmMockupPage() {
 
     return (
         <div className="p-4 md:p-8 space-y-8">
-            <div className="text-center max-w-4xl mx-auto mb-4">
+            <div className="text-center max-w-4xl mx-auto">
                 <h1 className="text-3xl font-headline font-bold flex items-center justify-center gap-3"><FileText /> Simulación: Gestión de Pedidos (CRM)</h1>
                 <p className="text-muted-foreground mt-2">
                     Esta es una simulación visual para el nuevo módulo de gestión de pedidos y presupuestos. Permite visualizar el flujo desde la solicitud del cliente hasta la conversión en una OT o un Requerimiento. Nada aquí es funcional.
@@ -133,9 +137,9 @@ export default function CrmMockupPage() {
                                     <TableHead className="w-[120px]">Tipo</TableHead>
                                     <TableHead className="w-[150px]">Estado</TableHead>
                                     <TableHead>Cliente / Pedido</TableHead>
-                                    <TableHead>Fecha Límite</TableHead>
-                                    <TableHead>Registrado Por</TableHead>
-                                    <TableHead className="text-right w-[150px]">Acciones</TableHead>
+                                    <TableHead className="w-[120px]">Fecha Límite</TableHead>
+                                    <TableHead className="w-[180px]">Registrado Por</TableHead>
+                                    <TableHead className="text-right w-[100px]">Acciones</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -159,7 +163,7 @@ export default function CrmMockupPage() {
                                                  {order.status === 'Aprobado' ? (
                                                     <Button size="sm" className="bg-green-600 hover:bg-green-700">
                                                         {order.type === 'Venta' ? <PackagePlus className="mr-2 h-4 w-4"/> : <HardHat className="mr-2 h-4 w-4"/>}
-                                                        {order.type === 'Venta' ? 'Crear Requerimiento' : 'Crear OT'}
+                                                        {order.type === 'Venta' ? 'Crear Req.' : 'Crear OT'}
                                                     </Button>
                                                  ) : (
                                                     <DropdownMenu>
@@ -247,6 +251,98 @@ export default function CrmMockupPage() {
                     </CardFooter>
                 )}
             </Card>
+
+            <div className="grid md:grid-cols-2 gap-8 pt-8">
+                {/* --- Mock-up: Formulario de Nuevo Pedido --- */}
+                <Card className="border-dashed">
+                    <CardHeader>
+                        <CardTitle>Simulación: Nuevo Pedido</CardTitle>
+                        <CardDescription>Así se vería el formulario para crear una nueva solicitud de cliente.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <Label>Cliente</Label>
+                                <Input defaultValue="Acindar" />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label>Tipo de Pedido</Label>
+                                <Select defaultValue="Venta"><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Venta">Venta</SelectItem><SelectItem value="Servicio">Servicio</SelectItem></SelectContent></Select>
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                             <Label>Ítems del Pedido</Label>
+                             <div className="p-3 border rounded-md bg-muted/50 space-y-3">
+                                {/* Item 1 */}
+                                <div className="flex items-start gap-2">
+                                    <Input defaultValue="10" className="w-16" />
+                                    <Textarea defaultValue="Rodamientos SKF 6205 para motor WEG." className="flex-1" rows={2}/>
+                                    <Button variant="ghost" size="icon" className="shrink-0"><Trash2 className="h-4 w-4 text-destructive"/></Button>
+                                </div>
+                                 {/* Item 2 */}
+                                <div className="flex items-start gap-2">
+                                    <Input defaultValue="1" className="w-16" />
+                                    <Textarea defaultValue="Sello mecánico John Crane para bomba KSB." className="flex-1" rows={2}/>
+                                    <Button variant="ghost" size="icon" className="shrink-0"><Trash2 className="h-4 w-4 text-destructive"/></Button>
+                                </div>
+                             </div>
+                             <Button variant="outline" size="sm"><PlusCircle className="mr-2 h-4 w-4" />Añadir Ítem</Button>
+                        </div>
+                        <Button className="w-full">Registrar Pedido</Button>
+                    </CardContent>
+                </Card>
+
+                 {/* --- Mock-up: Formulario de Edición/Presupuesto --- */}
+                <Card className="border-dashed">
+                    <CardHeader>
+                        <CardTitle>Simulación: Editar y Presupuestar Pedido</CardTitle>
+                        <CardDescription>Una vez creado, así se vería para añadir precios y plazos.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                             <div className="space-y-1.5">
+                                <Label>Cliente</Label>
+                                <Input defaultValue="Acindar" disabled />
+                            </div>
+                             <div className="space-y-1.5">
+                                <Label>Estado</Label>
+                                <Select defaultValue="En Presupuesto"><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="En Presupuesto">En Presupuesto</SelectItem><SelectItem value="Presupuestado">Presupuestado</SelectItem></SelectContent></Select>
+                            </div>
+                        </div>
+                         <div className="space-y-2">
+                             <Label>Ítems a Cotizar</Label>
+                             <div className="p-3 border rounded-md bg-muted/50 space-y-3">
+                                {/* Item 1 */}
+                                <div className="space-y-2">
+                                    <Textarea defaultValue="Rodamientos SKF 6205 para motor WEG." rows={2} />
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <Input type="number" defaultValue="10" placeholder="Cant." />
+                                        <div className="relative">
+                                             <DollarSign className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                             <Input type="number" placeholder="Precio Unit." className="pl-8" />
+                                        </div>
+                                        <Input type="number" placeholder="Plazo (días)" />
+                                    </div>
+                                </div>
+                                <Separator />
+                                 {/* Item 2 */}
+                                <div className="space-y-2">
+                                    <Textarea defaultValue="Sello mecánico John Crane para bomba KSB." rows={2} />
+                                     <div className="grid grid-cols-3 gap-2">
+                                        <Input type="number" defaultValue="1" placeholder="Cant." />
+                                        <div className="relative">
+                                             <DollarSign className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                             <Input type="number" placeholder="Precio Unit." className="pl-8" />
+                                        </div>
+                                        <Input type="number" placeholder="Plazo (días)" />
+                                    </div>
+                                </div>
+                             </div>
+                        </div>
+                        <Button className="w-full">Guardar Cambios y Notificar</Button>
+                    </CardContent>
+                </Card>
+            </div>
         </div>
     );
 }
