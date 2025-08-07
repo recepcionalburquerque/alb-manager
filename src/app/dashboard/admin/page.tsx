@@ -173,11 +173,13 @@ function PaginatedOtSummary() {
     const workOrders = useMemo(() => {
         return ots.map(ot => {
             const tasksForThisOt = tasksForOts[ot.id] || [];
-            const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
             
             const allIntervenedUserIds = new Set<string>();
             tasksForThisOt.forEach(task => task.userId && allIntervenedUserIds.add(task.userId));
             const interventions = Array.from(allIntervenedUserIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
+
+            const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
+            completedTasks.sort((a, b) => (a.completionTimestamp || 0) - (b.completionTimestamp || 0));
 
             const tasksGroupedByType = completedTasks.reduce((acc, task) => {
                 const taskType = task.details.task;
@@ -189,20 +191,34 @@ function PaginatedOtSummary() {
             }, {} as Record<string, CompletedTask[]>);
 
             const aggregatedTasks: AggregatedTaskInfo[] = Object.entries(tasksGroupedByType).map(([taskType, taskSegments]) => {
-                const totalActualTime = taskSegments.reduce((sum, t) => sum + (t.actualTime || 0), 0) / 3600;
+                let lastCumulativeTime = 0;
+                const userContributions: Record<string, number> = {};
+
+                taskSegments.forEach(segment => {
+                    const segmentCumulativeTime = segment.actualTime || 0;
+                    const individualContribution = segmentCumulativeTime - lastCumulativeTime;
+                    
+                    if (individualContribution > 0) {
+                         if (!userContributions[segment.userId]) {
+                            userContributions[segment.userId] = 0;
+                        }
+                        userContributions[segment.userId] += individualContribution;
+                    }
+
+                    lastCumulativeTime = segmentCumulativeTime;
+                });
+                
+                const totalActualTime = lastCumulativeTime / 3600;
+
                 const firstSegment = taskSegments[0];
                 const suggestedTime = firstSegment?.originalSuggestedTime ?? firstSegment?.suggestedTime ?? null;
                 const taskNameFromDoc = firstSegment.taskName;
-                
-                const participantsMap = new Map<string, { userName: string; totalTime: number }>();
-                taskSegments.forEach(segment => {
-                    const userName = users.find(u => u.id === segment.userId)?.name || 'N/A';
-                    const currentTotal = participantsMap.get(segment.userId)?.totalTime || 0;
-                    participantsMap.set(segment.userId, {
-                        userName,
-                        totalTime: currentTotal + ((segment.actualTime || 0) / 3600),
-                    });
-                });
+
+                const participants = Object.entries(userContributions).map(([userId, totalTime]) => ({
+                    userId,
+                    userName: users.find(u => u.id === userId)?.name || 'N/A',
+                    totalTime: totalTime / 3600,
+                }));
 
                 return {
                     taskType,
@@ -210,7 +226,7 @@ function PaginatedOtSummary() {
                     totalActualTime,
                     suggestedTime,
                     performance: getPerformanceFromTimes(suggestedTime, totalActualTime),
-                    participants: Array.from(participantsMap.entries()).map(([userId, data]) => ({ userId, ...data })),
+                    participants,
                     isMecanizado: taskType === 'mecanizado_torneria',
                     isCollaboration: taskSegments.some(t => !!t.collaborationInfo),
                     isTransfer: taskSegments.some(t => !!t.transferId),
