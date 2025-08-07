@@ -71,7 +71,7 @@ interface AggregatedTaskInfo {
     totalActualTime: number;
     suggestedTime: number | null;
     performance: string;
-    participants: { userId: string; userName: string; actualTime: number; }[];
+    participants: { userId: string; userName: string; totalTime: number; }[];
     isMecanizado: boolean;
     isCollaboration: boolean;
     isTransfer: boolean;
@@ -175,37 +175,45 @@ function PaginatedOtSummary() {
             const tasksForThisOt = tasksForOts[ot.id] || [];
             const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
             
-            const userIds = new Set<string>();
-            tasksForThisOt.forEach(task => task.userId && userIds.add(task.userId));
-            const interventions = Array.from(userIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
-            
-            const tasksGrouped = completedTasks.reduce((acc, task) => {
-                const groupKey = task.collaborationInfo?.leaderTaskId || task.transferId || task.uniqueId;
-                if (!acc[groupKey]) acc[groupKey] = [];
-                acc[groupKey].push(task);
+            const allIntervenedUserIds = new Set<string>();
+            tasksForThisOt.forEach(task => task.userId && allIntervenedUserIds.add(task.userId));
+            const interventions = Array.from(allIntervenedUserIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
+
+            const tasksGroupedByType = completedTasks.reduce((acc, task) => {
+                const taskType = task.details.task;
+                if (!acc[taskType]) {
+                    acc[taskType] = [];
+                }
+                acc[taskType].push(task);
                 return acc;
             }, {} as Record<string, CompletedTask[]>);
-            
-            const aggregatedTasks: AggregatedTaskInfo[] = Object.values(tasksGrouped).map(group => {
-                const totalActualTime = group.reduce((sum, t) => sum + (t.actualTime || 0), 0) / 3600;
-                const suggestedTime = group[0]?.originalSuggestedTime ?? group[0]?.suggestedTime ?? null;
-                const taskType = group[0].details.task;
-                const taskNameFromDoc = group[0].taskName;
+
+            const aggregatedTasks: AggregatedTaskInfo[] = Object.entries(tasksGroupedByType).map(([taskType, taskSegments]) => {
+                const totalActualTime = taskSegments.reduce((sum, t) => sum + (t.actualTime || 0), 0) / 3600;
+                const firstSegment = taskSegments[0];
+                const suggestedTime = firstSegment?.originalSuggestedTime ?? firstSegment?.suggestedTime ?? null;
+                const taskNameFromDoc = firstSegment.taskName;
                 
+                const participantsMap = new Map<string, { userName: string; totalTime: number }>();
+                taskSegments.forEach(segment => {
+                    const userName = users.find(u => u.id === segment.userId)?.name || 'N/A';
+                    const currentTotal = participantsMap.get(segment.userId)?.totalTime || 0;
+                    participantsMap.set(segment.userId, {
+                        userName,
+                        totalTime: currentTotal + ((segment.actualTime || 0) / 3600),
+                    });
+                });
+
                 return {
                     taskType,
                     taskLabel: availableTasks.find(t => t.id === taskType)?.label || taskNameFromDoc || 'N/A',
                     totalActualTime,
                     suggestedTime,
                     performance: getPerformanceFromTimes(suggestedTime, totalActualTime),
-                    participants: group.map(t => ({
-                        userId: t.userId,
-                        userName: users.find(u => u.id === t.userId)?.name || 'N/A',
-                        actualTime: (t.actualTime || 0) / 3600,
-                    })).sort((a,b) => b.actualTime - a.actualTime),
+                    participants: Array.from(participantsMap.entries()).map(([userId, data]) => ({ userId, ...data })),
                     isMecanizado: taskType === 'mecanizado_torneria',
-                    isCollaboration: !!group[0].collaborationInfo || (group.length > 1 && !!group[0].collaborationInfo),
-                    isTransfer: !!group[0].transferId,
+                    isCollaboration: taskSegments.some(t => !!t.collaborationInfo),
+                    isTransfer: taskSegments.some(t => !!t.transferId),
                 };
             });
 
@@ -345,7 +353,7 @@ function PaginatedOtSummary() {
                                                                 </Dialog>
                                                             ) : ( task.taskLabel )}
                                                             {(task.isCollaboration || task.isTransfer) && (
-                                                                <Badge variant="outline" className='border-blue-500 text-blue-600 mt-1 sm:mt-0'><LinkIcon className="h-3 w-3 mr-1" />{task.isCollaboration ? 'Colaboración' : 'Transferencia'}</Badge>
+                                                                <Badge variant="outline" className='border-blue-500 text-blue-600 mt-1 sm:mt-0'><LinkIcon className="h-3 w-3 mr-1" />{task.isTransfer ? 'Transferencia' : 'Colaboración'}</Badge>
                                                             )}
                                                             <div className="block md:hidden text-xs text-muted-foreground mt-1">({task.participants.map(p => p.userName).join(', ')})</div>
                                                           </div>
@@ -355,7 +363,7 @@ function PaginatedOtSummary() {
                                                                 <Tooltip>
                                                                     <TooltipTrigger><span className="cursor-help hover:underline">{task.participants.map(p => p.userName).join(', ')}</span></TooltipTrigger>
                                                                     <TooltipContent>
-                                                                        <div className="space-y-1"><p className="font-bold">Desglose de Tiempos:</p>{task.participants.map(p => (<div key={p.userId} className="flex justify-between gap-4"><span>{p.userName}:</span><span className="font-mono">{formatHoursAndMinutes(p.actualTime)}</span></div>))}</div>
+                                                                        <div className="space-y-1"><p className="font-bold">Aporte Total por Operario:</p>{task.participants.map(p => (<div key={p.userId} className="flex justify-between gap-4"><span>{p.userName}:</span><span className="font-mono">{formatHoursAndMinutes(p.totalTime)}</span></div>))}</div>
                                                                     </TooltipContent>
                                                                 </Tooltip>
                                                             </TooltipProvider>
@@ -432,4 +440,3 @@ export default function AdminDashboardPage() {
     );
 }
 
-    
