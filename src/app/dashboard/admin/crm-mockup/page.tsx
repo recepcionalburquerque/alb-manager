@@ -56,36 +56,39 @@ const generateSalesQuotePDF = () => {
     doc.setFontSize(8);
     doc.setTextColor(100);
     doc.text("ALBURQUERQUE S.R.L.", margin + 35, 15);
-    doc.text("Av. Circunvalación esq. Chaco - Gral. Deheza (Cba.)", margin + 35, 19);
-    doc.text("Tel.: 0358 - 4951044 / 4951480", margin + 35, 23);
-    doc.text("e-mail: fernando@alburquerquesrl.com.ar", margin + 35, 27);
+    doc.text("Lamadrid 3570 - San Miguel de Tucumán (Tucumán)", margin + 35, 19);
+    doc.text("Tel.: 4230042 / 4518028 / 3815735930", margin + 35, 23);
+    doc.text("e-mail: administracion@alburquerquesrl.com.ar", margin + 35, 27);
+    doc.text("INICIO DE ACTIVIDAD: 03/2008", margin + 35, 31);
+
 
     // Box for "COTIZACIÓN"
     const quoteBoxX = pageWidth - margin - 60;
     const quoteBoxY = 10;
-    // HSL: 210 22% 29% (Dark Blue) -> RGB: 52, 73, 94
-    // Using a light blue from the palette for background: hsl(210, 14%, 93%) -> rgb(232, 235, 237)
-    doc.setFillColor(232, 235, 237);
+    // HSL(210, 22%, 29%) -> RGB(52, 73, 94) -> Dark Blue from theme
+    doc.setFillColor(52, 73, 94);
     doc.roundedRect(quoteBoxX, quoteBoxY, 60, 20, 3, 3, 'F');
     
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(0);
+    // HSL(24, 80%, 51%) -> RGB(230, 126, 34) -> Orange from theme
+    doc.setTextColor(230, 126, 34);
     doc.text("COTIZACIÓN", quoteBoxX + 30, quoteBoxY + 8, { align: 'center' });
     
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
+    doc.setTextColor(255, 255, 255);
     doc.text(`N°: 001-00012345`, quoteBoxX + 30, quoteBoxY + 15, { align: 'center' });
 
     
     // --- Client and Info Box ---
     doc.setDrawColor(200); // Lighter gray for border
-    doc.roundedRect(margin, 38, pageWidth - (margin * 2), 30, 3, 3, 'S'); // 'S' for stroke
+    doc.roundedRect(margin, 40, pageWidth - (margin * 2), 30, 3, 3, 'S'); // 'S' for stroke
     doc.setFontSize(9);
     doc.setTextColor(0);
     
     const clientX = margin + 3;
-    const clientY = 44;
+    const clientY = 46;
     doc.setFont('helvetica', 'bold');
     doc.text("CLIENTE:", clientX, clientY);
     doc.text("FECHA:", clientX, clientY + 5);
@@ -95,7 +98,7 @@ const generateSalesQuotePDF = () => {
     doc.text(format(new Date(), 'dd/MM/yyyy'), clientX + 20, clientY + 5);
 
     const techDetailsX = pageWidth / 2 + 10;
-    const techDetailsY = 44;
+    const techDetailsY = 46;
     doc.setFont('helvetica', 'bold');
     doc.text("EQUIPO:", techDetailsX, techDetailsY);
     doc.text("MARCA:", techDetailsX, techDetailsY + 5);
@@ -108,14 +111,14 @@ const generateSalesQuotePDF = () => {
 
     // --- Items Table ---
     autoTable(doc, {
-        startY: 75,
+        startY: 78,
         head: [['CANT', 'DETALLE DE OFERTA', 'PLAZO', 'P. UNITARIO', 'SUBTOTAL']],
         body: [
             ['10', 'Rodamientos SKF 6205 para motor WEG.', 'Inmediato', '$ 15,000.00', '$ 150,000.00'],
             ['1', 'Sello mecánico John Crane para bomba KSB.', '5 días', '$ 85,000.00', '$ 85,000.00'],
         ],
         theme: 'grid',
-        headStyles: { fillColor: [220, 220, 220], textColor: 0, fontSize: 8, fontStyle: 'bold' },
+        headStyles: { fillColor: [52, 73, 94], textColor: [230, 126, 34], fontSize: 8, fontStyle: 'bold' },
         bodyStyles: { fontSize: 8 },
         columnStyles: {
             0: { cellWidth: 15, halign: 'center' },
@@ -130,27 +133,33 @@ const generateSalesQuotePDF = () => {
     const finalY = (doc as any).lastAutoTable.finalY;
 
     // --- Conditions and Totals ---
+    const conditionsY = finalY + 5;
+    const conditionsBoxHeight = 25;
+    doc.setDrawColor(200);
+    doc.roundedRect(margin, conditionsY, pageWidth / 2, conditionsBoxHeight, 3, 3, 'S');
+
     doc.setFontSize(8);
-    const conditionsY = finalY + 8;
     doc.setFont('helvetica', 'bold');
-    doc.text("PRECIO Y CONDICIONES:", margin, conditionsY);
-    doc.text("GARANTÍA:", margin, conditionsY + 5);
-    doc.text("COND. DE PAGO:", margin, conditionsY + 10);
-    doc.text("VALIDEZ DE LA OFERTA:", margin, conditionsY + 15);
+    doc.text("PRECIO Y CONDICIONES:", margin + 3, conditionsY + 5);
+    doc.setFontSize(7);
+    doc.text("GARANTÍA:", margin + 3, conditionsY + 10);
+    doc.text("COND. DE PAGO:", margin + 3, conditionsY + 15);
+    doc.text("VALIDEZ DE LA OFERTA:", margin + 3, conditionsY + 20);
     
     doc.setFont('helvetica', 'normal');
-    doc.text("12 meses", margin + 40, conditionsY + 5);
-    doc.text("A convenir", margin + 40, conditionsY + 10);
-    doc.text("3 días, luego consultar", margin + 40, conditionsY + 15);
+    doc.text("12 meses", margin + 35, conditionsY + 10);
+    doc.text("A convenir", margin + 35, conditionsY + 15);
+    doc.text("3 días, luego consultar", margin + 35, conditionsY + 20);
 
     const totalsX = pageWidth - margin;
     doc.setFont('helvetica', 'bold');
-    doc.text("SUBTOTAL:", totalsX - 50, conditionsY + 10);
-    doc.text("TOTAL:", totalsX - 50, conditionsY + 15);
+    doc.setFontSize(8);
+    doc.text("SUBTOTAL:", totalsX - 50, conditionsY + 15);
+    doc.text("TOTAL:", totalsX - 50, conditionsY + 20);
     
     doc.setFont('helvetica', 'normal');
-    doc.text("$ 235,000.00", totalsX, conditionsY + 10, { align: 'right' });
-    doc.text("$ 235,000.00 + IVA", totalsX, conditionsY + 15, { align: 'right' });
+    doc.text("$ 235,000.00", totalsX, conditionsY + 15, { align: 'right' });
+    doc.text("$ 235,000.00 + IVA", totalsX, conditionsY + 20, { align: 'right' });
 
     // --- Footer ---
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -537,14 +546,15 @@ export default function CrmMockupPage() {
                             <Logo className="h-20 w-20 text-accent" />
                             <div className="text-[10px] text-gray-600 space-y-0.5">
                                 <p className="font-bold text-base text-gray-800">ALBURQUERQUE S.R.L.</p>
-                                <p>Av. Circunvalación esq. Chaco - Gral. Deheza (Cba.)</p>
-                                <p>Tel.: 0358 - 4951044 / 4951480</p>
-                                <p>e-mail: fernando@alburquerquesrl.com.ar</p>
+                                <p>Lamadrid 3570 - San Miguel de Tucumán (Tucumán)</p>
+                                <p>Tel.: 4230042 / 4518028 / 3815735930</p>
+                                <p>e-mail: administracion@alburquerquesrl.com.ar</p>
+                                <p>INICIO DE ACTIVIDAD: 03/2008</p>
                             </div>
                         </div>
-                        <div className="text-center p-2 rounded-lg bg-muted w-48">
-                            <h2 className="text-lg font-bold">COTIZACIÓN</h2>
-                            <p className="text-sm">N°: 001-00012345</p>
+                        <div className="text-center p-2 rounded-lg bg-primary w-48">
+                            <h2 className="text-lg font-bold text-accent">COTIZACIÓN</h2>
+                            <p className="text-sm text-primary-foreground">N°: 001-00012345</p>
                         </div>
                     </header>
 
@@ -566,13 +576,13 @@ export default function CrmMockupPage() {
 
                     {/* Items Table */}
                     <Table className="text-[11px]">
-                        <TableHeader className="bg-gray-200">
+                        <TableHeader className="bg-primary">
                             <TableRow>
-                                <TableHead className="w-16 text-center">CANT</TableHead>
-                                <TableHead>DETALLE DE OFERTA</TableHead>
-                                <TableHead className="w-24 text-center">PLAZO</TableHead>
-                                <TableHead className="w-28 text-right">P. UNITARIO</TableHead>
-                                <TableHead className="w-28 text-right">SUBTOTAL</TableHead>
+                                <TableHead className="w-16 text-center text-accent">CANT</TableHead>
+                                <TableHead className="text-accent">DETALLE DE OFERTA</TableHead>
+                                <TableHead className="w-24 text-center text-accent">PLAZO</TableHead>
+                                <TableHead className="w-28 text-right text-accent">P. UNITARIO</TableHead>
+                                <TableHead className="w-28 text-right text-accent">SUBTOTAL</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -595,11 +605,13 @@ export default function CrmMockupPage() {
 
                     {/* Footer Section */}
                     <div className="mt-8 flex justify-between items-start text-[10px]">
-                        <div className="space-y-1">
-                            <p className="font-bold">PRECIO Y CONDICIONES:</p>
-                            <div className="flex"><p className="font-bold w-32">GARANTÍA:</p><p>12 meses</p></div>
-                            <div className="flex"><p className="font-bold w-32">COND. DE PAGO:</p><p>A convenir</p></div>
-                            <div className="flex"><p className="font-bold w-32">VALIDEZ DE LA OFERTA:</p><p>3 días, luego consultar</p></div>
+                        <div className="border p-2 rounded-md">
+                             <p className="font-bold pb-1 mb-1 border-b">PRECIO Y CONDICIONES:</p>
+                             <div className="space-y-1">
+                                <div className="flex"><p className="font-bold w-32">GARANTÍA:</p><p>12 meses</p></div>
+                                <div className="flex"><p className="font-bold w-32">COND. DE PAGO:</p><p>A convenir</p></div>
+                                <div className="flex"><p className="font-bold w-32">VALIDEZ DE LA OFERTA:</p><p>3 días, luego consultar</p></div>
+                            </div>
                         </div>
                         <div className="text-right space-y-1 w-48">
                             <div className="flex justify-between"><p className="font-bold">SUBTOTAL:</p><p>$ 235,000.00</p></div>
