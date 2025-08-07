@@ -24,9 +24,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Logo } from '@/components/logo'; // Assuming you have a Logo component
-import { WegLogo } from '@/components/weg-logo'; // Assuming you have a WegLogo component
-
 
 type OrderStatus = 'Nuevo' | 'En Presupuesto' | 'Presupuestado' | 'Aprobado' | 'Rechazado' | 'Cancelado';
 type OrderType = 'Venta' | 'Servicio';
@@ -48,12 +45,9 @@ const getStatusBadge = (status: OrderStatus) => {
 const generateSalesQuotePDF = () => {
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
     const margin = 15;
 
     // --- Header ---
-    // Logo and Company Info
-    // This is a simplified way to add SVG. A real implementation might need a more robust method.
     const logoSvg = `<svg width="147" height="105" viewBox="0 0 147 110" fill="#E67E22" xmlns="http://www.w3.org/2000/svg"><g><path d="M 74 19 L 75 20.5 L 117 110 Q 77.3 79.9 31 61.5 L 26.5 60 L 54.5 60 L 55 58.5 L 73 21 Z M 72 46 L 67 61 L 82 61 L 73 41 L 74 41 Z M 85 69 L 76 71 L 87 76 L 88 76,5 L 76 71 L 85 68 Z" /><path d="M 47.5 75 C 40 74, 57 76, 58 78.5 L 43.5 104 C 40 108, 35 110, 31 110 L 47.5 75 Z" /></g></svg>`;
     doc.addSvgAsImage(logoSvg, margin, 10, 30, 22);
     
@@ -64,7 +58,6 @@ const generateSalesQuotePDF = () => {
     doc.text("Tel.: 0358 - 4951044 / 4951480", margin + 35, 23);
     doc.text("e-mail: fernando@alburquerquesrl.com.ar", margin + 35, 27);
 
-    // Document Type (Cotización)
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
     doc.text("COTIZACIÓN", pageWidth - margin, 15, { align: 'right' });
@@ -73,31 +66,34 @@ const generateSalesQuotePDF = () => {
     doc.text(`N°: 001-00012345`, pageWidth - margin, 21, { align: 'right' });
     doc.text(`FECHA: ${format(new Date(), 'dd/MM/yyyy')}`, pageWidth - margin, 27, { align: 'right' });
 
-    // --- Client and OT Info ---
-    doc.setDrawColor(180);
-    doc.roundedRect(margin, 35, pageWidth - (margin * 2), 40, 3, 3);
+    // --- Client and Info Box ---
+    doc.setDrawColor(200); // Lighter gray for border
+    doc.roundedRect(margin, 38, pageWidth - (margin * 2), 25, 3, 3, 'S'); // 'S' for stroke
     doc.setFontSize(9);
     doc.setTextColor(0);
     
-    const clientDataX = margin + 3;
-    const clientDataY = 40;
+    const clientX = margin + 3;
+    const clientY = 44;
     doc.setFont('helvetica', 'bold');
-    doc.text("CLIENTE:", clientDataX, clientDataY);
+    doc.text("CLIENTE:", clientX, clientY);
     doc.setFont('helvetica', 'normal');
-    doc.text("Acindar", clientDataX + 18, clientDataY);
+    doc.text("Loma Negra", clientX + 18, clientY);
 
-    const technicalDataX = pageWidth / 2 + 10;
+    const techDetailsX = pageWidth / 2 + 10;
+    const techDetailsY = 44;
     doc.setFont('helvetica', 'bold');
-    doc.text("EQUIPO:", technicalDataX, 48);
-    doc.text("MARCA:", technicalDataX, 53);
-    doc.text("HP:", technicalDataX, 58);
-    doc.text("RPM:", technicalDataX, 63);
-    doc.text("TENSIÓN:", technicalDataX, 68);
-    doc.text("OT:", technicalDataX, 73);
-    
-    // --- Body ---
+    doc.text("EQUIPO:", techDetailsX, techDetailsY);
+    doc.text("MARCA:", techDetailsX, techDetailsY + 5);
+    doc.text("HP:", techDetailsX, techDetailsY + 10);
+    doc.text("RPM:", techDetailsX, techDetailsY + 15);
+    doc.text("TENSIÓN:", techDetailsX, techDetailsY + 20);
+    doc.text("OT:", techDetailsX, techDetailsY + 25);
+    doc.setFont('helvetica', 'normal');
+    // Values are left blank as requested for sales quotes
+
+    // --- Items Table ---
     autoTable(doc, {
-        startY: 80,
+        startY: 70,
         head: [['CANT', 'DETALLE DE OFERTA', 'PLAZO', 'P. UNITARIO', 'SUBTOTAL']],
         body: [
             ['10', 'Rodamientos SKF 6205 para motor WEG.', 'Inmediato', '$ 15,000.00', '$ 150,000.00'],
@@ -112,54 +108,47 @@ const generateSalesQuotePDF = () => {
             2: { cellWidth: 20, halign: 'center' },
             3: { cellWidth: 25, halign: 'right' },
             4: { cellWidth: 25, halign: 'right' },
-        }
+        },
+        margin: { left: margin, right: margin }
     });
 
-    const finalY = (doc as any).lastAutoTable.finalY + 5;
+    const finalY = (doc as any).lastAutoTable.finalY;
 
     // --- Conditions and Totals ---
     doc.setFontSize(8);
+    const conditionsY = finalY + 8;
     doc.setFont('helvetica', 'bold');
-    doc.text("PRECIO Y CONDICIONES:", margin, finalY);
+    doc.text("PRECIO Y CONDICIONES:", margin, conditionsY);
+    doc.text("GARANTÍA:", margin, conditionsY + 5);
+    doc.text("COND. DE PAGO:", margin, conditionsY + 10);
+    doc.text("VALIDEZ DE LA OFERTA:", margin, conditionsY + 15);
     
     doc.setFont('helvetica', 'normal');
-    const conditions = [
-        ["GARANTÍA:", "12 meses"],
-        ["COND. DE PAGO:", "A convenir"],
-        ["VALIDEZ DE LA OFERTA:", "3 días, luego consultar"],
-    ];
-    autoTable(doc, {
-        startY: finalY + 2,
-        body: conditions,
-        theme: 'plain',
-        bodyStyles: { fontSize: 8, cellPadding: { top: 0.5, right: 1, bottom: 0.5, left: 0 } },
-        columnStyles: { 0: { fontStyle: 'bold' } }
-    });
+    doc.text("12 meses", margin + 40, conditionsY + 5);
+    doc.text("A convenir", margin + 40, conditionsY + 10);
+    doc.text("3 días, luego consultar", margin + 40, conditionsY + 15);
 
-    const totalsX = pageWidth - margin - 50;
-    const totalsY = (doc as any).lastAutoTable.finalY - 5;
-    doc.setFontSize(10);
+    const totalsX = pageWidth - margin;
     doc.setFont('helvetica', 'bold');
-    doc.text("SUBTOTAL:", totalsX, totalsY);
-    doc.text("TOTAL:", totalsX, totalsY + 10);
-
+    doc.text("SUBTOTAL:", totalsX - 50, conditionsY + 10);
+    doc.text("TOTAL:", totalsX - 50, conditionsY + 15);
+    
     doc.setFont('helvetica', 'normal');
-    doc.text("$ 235,000.00", pageWidth - margin, totalsY, { align: 'right' });
-    doc.text("$ 235,000.00 + IVA", pageWidth - margin, totalsY + 10, { align: 'right' });
+    doc.text("$ 235,000.00", totalsX, conditionsY + 10, { align: 'right' });
+    doc.text("$ 235,000.00 + IVA", totalsX, conditionsY + 15, { align: 'right' });
 
     // --- Footer ---
-    const footerY = pageHeight - 35;
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const footerY = pageHeight - 28;
     doc.setDrawColor(180);
-    doc.line(margin, footerY, pageWidth - margin, footerY);
+    doc.line(margin, footerY, pageWidth - margin, footerY); // Horizontal line
     doc.setFontSize(7);
     doc.setTextColor(100);
     doc.text("El retiro del equipo implica la aceptación de la presente cotización.", pageWidth / 2, footerY + 5, { align: 'center' });
     doc.text("Transcurridos los 90 días de la fecha de terminación, el taller no se responsabiliza por la existencia del equipo.", pageWidth / 2, footerY + 9, { align: 'center' });
     
-    // WegLogo
     const wegLogoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 50" fill="#006442"><path d="M22.18,17.28l-6.8,15.44H8.58l6.8-15.44H2.45V14h22.93v3.28H22.18z M3.08,42.5h7.2l3.4-7.79l3.4,7.79h7.2l-7-15.82l-3.6,8.12l-3.6-8.12L3.08,42.5z M37,17.28l-6.8,15.44H23.4l6.8-15.44H17.28V14H40.2v3.28H37z M52.5,14h20.6v3.3H55.8v9.4h15.9v3.3H55.8v9.2h17.3v3.3H52.5V14z M81.1,14h23.7v3.3h-9.9v25.2h-3.9V17.3h-9.9V14z M116.3,14h3.9v28.5h-3.9V14z M131.2,14h20.5c6.3,0,9.9,3.7,9.9,8.9c0,5.3-3.6,8.9-9.9,8.9h-16.7v10.7h-3.9V14zm16.7,14.6c4.1,0,6.2-2.6,6.2-5.6s-2.1-5.6-6.2-5.6h-12.8v11.2h12.8z M171.2,14h22.9l-4.1,9.4l4.1,9.4h-4.4l-2.9-6.7h-9.4l-2.9,6.7h-4.4l4.1-9.4l-4.1-9.4h4.4l2.9,6.7h9.4L171.2,14z M204.9,23.3c0-5.3,3.8-9.3,10-9.3s10,4,10,9.3c0,5.3-3.8,9.3-10,9.3S204.9,28.6,204.9,23.3zm20,0c0-3.4-2.3-6-6.1-6s-6.1,2.6-6.1,6s2.3,6,6.1,6S224.9,26.7,224.9,23.3z"></path></svg>`;
     doc.addSvgAsImage(wegLogoSvg, pageWidth / 2 - 25, footerY + 12, 50, 10);
-
 
     doc.save("cotizacion-venta-simulacion.pdf");
 };
@@ -279,12 +268,12 @@ export default function CrmMockupPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead className="w-[100px]">Prioridad</TableHead>
+                                    <TableHead className="w-[80px]">Prioridad</TableHead>
                                     <TableHead className="w-[120px]">Tipo</TableHead>
                                     <TableHead className="w-[150px]">Estado</TableHead>
                                     <TableHead>Cliente / Pedido</TableHead>
-                                    <TableHead className="w-[200px]">Fechas Clave</TableHead>
-                                    <TableHead className="w-[100px]">Registrado Por</TableHead>
+                                    <TableHead className="w-[180px]">Fechas Clave</TableHead>
+                                    <TableHead className="w-[80px]">Registrado Por</TableHead>
                                     <TableHead className="text-right w-[150px]">Acciones</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -292,7 +281,7 @@ export default function CrmMockupPage() {
                                 {paginatedOrders.length > 0 ? (
                                     paginatedOrders.map(order => (
                                         <TableRow key={order.id}>
-                                            <TableCell><PriorityIcon priority={order.priority} className="mx-auto h-8 w-8" /></TableCell>
+                                            <TableCell><PriorityIcon priority={order.priority} className="mx-auto" /></TableCell>
                                             <TableCell>
                                                 <Badge variant={order.type === 'Servicio' ? 'default' : 'secondary'}>{order.type}</Badge>
                                             </TableCell>
