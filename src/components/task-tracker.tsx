@@ -502,51 +502,49 @@ export function TaskTracker({
             </div>
         </div>
         
-        {!isCollaborator && (
-            <div className="mt-4">
-                <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
-                    <AlertDialogTrigger asChild>
-                        <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada'}>
-                            <AlertTriangle className="mr-2"/> Suspender Tarea
-                        </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Suspender Tarea</AlertDialogTitle>
-                            <AlertDialogDescription>
-                            Seleccione el motivo de la suspensión. Si es por reasignación, se requerirá autorización del coordinador.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <RadioGroup onValueChange={setSuspensionReason} className="my-4">
-                            <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="reasignacion de tarea" id="r1" />
-                                <Label htmlFor="r1">Reasignación de tarea (requiere autorización)</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="final de jornada" id="r2" />
-                                <Label htmlFor="r2">Final de jornada</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="autorizado por administracion" id="r3" />
-                                <Label htmlFor="r3">Autorizado por administración</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="falta de material/repuesto" id="r4" />
-                                <Label htmlFor="r4">Falta de material/repuesto</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="servicio/retiro de equipos y/o materiales" id="r5" />
-                                <Label htmlFor="r5">Servicio/Retiro de equipos y/o materiales</Label>
-                            </div>
-                        </RadioGroup>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                            <AlertDialogAction onClick={handleSuspend} disabled={!suspensionReason}>Confirmar Suspensión</AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            </div>
-        )}
+        <div className="mt-4">
+            <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
+                <AlertDialogTrigger asChild>
+                    <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada'}>
+                        <AlertTriangle className="mr-2"/> Suspender Tarea
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Suspender Tarea</AlertDialogTitle>
+                        <AlertDialogDescription>
+                        Seleccione el motivo de la suspensión. Si es por reasignación, se requerirá autorización del coordinador.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <RadioGroup onValueChange={setSuspensionReason} className="my-4">
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="reasignacion de tarea" id="r1" />
+                            <Label htmlFor="r1">Reasignación de tarea (requiere autorización)</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="final de jornada" id="r2" />
+                            <Label htmlFor="r2">Final de jornada</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="autorizado por administracion" id="r3" />
+                            <Label htmlFor="r3">Autorizado por administración</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="falta de material/repuesto" id="r4" />
+                            <Label htmlFor="r4">Falta de material/repuesto</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="servicio/retiro de equipos y/o materiales" id="r5" />
+                            <Label htmlFor="r5">Servicio/Retiro de equipos y/o materiales</Label>
+                        </div>
+                    </RadioGroup>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleSuspend} disabled={!suspensionReason}>Confirmar Suspensión</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
       </CardContent>
     </Card>
   );
