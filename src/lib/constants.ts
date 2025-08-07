@@ -24,6 +24,7 @@ export const availableTasks = [
     { id: 'pintura', label: 'Pintura', allowsCollaboration: false },
     { id: 'inspeccion_ensayos_informes', label: 'Inspección, Ensayos y armado de informes técnicos', allowsCollaboration: false },
     { id: 'balanceos_dinamicos', label: 'Balanceos dinámicos', allowsCollaboration: false },
+    { id: 'montaje_desmontaje_partes', label: 'Montaje/Desmontaje de partes', allowsCollaboration: true },
 ];
 
 export const mecanizadoSubTasks = [
