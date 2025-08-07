@@ -54,7 +54,7 @@ type CollaborationGroup = {
     leader: AggregatedTask;
     collaborators: AggregatedTask[];
     groupId: string; // Unique ID for the group, e.g., leader's task ID
-    totalTime: number;
+    isAnyParticipantActive: boolean;
 };
 
 type DisplayItem = AggregatedTask | CollaborationGroup;
@@ -100,8 +100,12 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
 }
 
 const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avatars: Record<string, string> }) => {
-    const { leader, collaborators } = group;
+    const { leader, collaborators, isAnyParticipantActive } = group;
     const allParticipants = [leader, ...collaborators];
+    
+    // The total accumulated time should be the sum of all individual accumulated times.
+    // The LiveTaskTimer will handle the "live" part based on the isAnyParticipantActive flag.
+    const totalAccumulatedTime = allParticipants.reduce((sum, p) => sum + p.accumulatedTime, 0);
 
     const getAvatar = (user: AggregatedTask) => {
         const dbUser = userDatabase.users.find(u => u.id === user.userId);
@@ -143,7 +147,13 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                 <div className="flex items-center justify-between text-sm">
                                     <Badge variant="default" className={cn(getStatusColor(leader.status))}>{leader.status}</Badge>
                                     <div className="text-right">
-                                        <p className="font-mono text-sm"><LiveTaskTimer task={{ status: 'En Proceso', accumulatedTime: group.totalTime, lastStartTime: Date.now() }} /></p>
+                                        <p className="font-mono text-sm">
+                                            <LiveTaskTimer task={{ 
+                                                status: isAnyParticipantActive ? 'En Proceso' : 'Pausada', 
+                                                accumulatedTime: totalAccumulatedTime,
+                                                lastStartTime: isAnyParticipantActive ? Date.now() : null 
+                                            }}/>
+                                        </p>
                                         <p className="text-xs text-muted-foreground font-mono">Sugerido: {formatHoursAndMinutes(leader.suggestedTime)}</p>
                                     </div>
                                 </div>
@@ -370,18 +380,15 @@ export function LiveViewPanel() {
 
             const collaborators = collaboratorsByLeader.get(task.uniqueId) || [];
             if (collaborators.length > 0) {
-                const now = Date.now();
-                const calculateTime = (t: AggregatedTask) => t.status === 'En Proceso' && t.lastStartTime ? (t.accumulatedTime + (now - t.lastStartTime)/1000) : t.accumulatedTime;
-                
-                const leaderTime = calculateTime(task);
-                const collabTime = collaborators.reduce((sum, c) => sum + calculateTime(c), 0);
+                const allParticipants = [task, ...collaborators];
+                const isAnyParticipantActive = allParticipants.some(p => p.status === 'En Proceso');
                 
                 displayItems.push({
                     isGroup: true,
                     leader: task,
                     collaborators: collaborators,
                     groupId: task.uniqueId,
-                    totalTime: leaderTime + collabTime,
+                    isAnyParticipantActive,
                 });
             } else {
                 displayItems.push(task);
