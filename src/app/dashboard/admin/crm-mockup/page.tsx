@@ -23,7 +23,6 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Logo } from '@/components/logo';
-import { WegLogo } from '@/components/weg-logo';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -54,12 +53,12 @@ const generateSalesQuotePDF = () => {
     doc.addSvgAsImage(logoSvg, margin, 10, 30, 22);
     
     // Add "ALB" text
-    doc.setFont('montserrat', 'bold');
+    doc.setFont('Montserrat', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(52, 73, 94); // Dark Blue
     doc.text("ALB", margin + 15, 36, { align: 'center' });
 
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('Helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(100);
     doc.text("ALBURQUERQUE S.R.L.", margin + 35, 15);
@@ -72,19 +71,18 @@ const generateSalesQuotePDF = () => {
     // Box for "COTIZACIÓN"
     const quoteBoxX = pageWidth - margin - 60;
     const quoteBoxY = 10;
-    // HSL(210, 22%, 29%) -> RGB(52, 73, 94) -> Dark Blue from theme
-    doc.setFillColor(52, 73, 94);
+    // HSL(210, 20%, 96%) -> RGB(242, 245, 247) -> Light Blueish Gray (approximating --background)
+    doc.setFillColor(242, 245, 247);
     doc.roundedRect(quoteBoxX, quoteBoxY, 60, 20, 3, 3, 'F');
     
     doc.setFontSize(14);
-    doc.setFont('helvetica', 'bold');
-    // HSL(24, 80%, 51%) -> RGB(230, 126, 34) -> Orange from theme
-    doc.setTextColor(230, 126, 34);
+    doc.setFont('Helvetica', 'bold');
+    doc.setTextColor(0, 0, 0); // Black text
     doc.text("COTIZACIÓN", quoteBoxX + 30, quoteBoxY + 8, { align: 'center' });
     
     doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(255, 255, 255);
+    doc.setFont('Helvetica', 'normal');
+    doc.setTextColor(80); // Darker gray
     doc.text(`N°: 001-00012345`, quoteBoxX + 30, quoteBoxY + 15, { align: 'center' });
 
     
@@ -96,17 +94,17 @@ const generateSalesQuotePDF = () => {
     
     const clientX = margin + 5;
     const clientY = 53;
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('Helvetica', 'bold');
     doc.text("CLIENTE:", clientX, clientY);
 
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('Helvetica', 'normal');
     doc.text("Loma Negra", clientX + 25, clientY);
 
     const dateX = pageWidth - margin - 55;
     const dateY = 53;
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('Helvetica', 'bold');
     doc.text("FECHA DE COTIZACIÓN:", dateX, dateY);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('Helvetica', 'normal');
     doc.text(format(new Date(), 'dd/MM/yyyy'), dateX + 48, dateY);
     
 
@@ -140,7 +138,7 @@ const generateSalesQuotePDF = () => {
     doc.setFillColor(52, 73, 94);
     doc.roundedRect(margin, conditionsY, pageWidth / 2 + 20, 8, 3, 3, 'F');
     doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('Helvetica', 'bold');
     doc.setTextColor(230, 126, 34);
     doc.text("PRECIO Y CONDICIONES:", margin + 3, conditionsY + 5.5);
 
@@ -151,23 +149,23 @@ const generateSalesQuotePDF = () => {
 
     doc.setFontSize(7);
     doc.setTextColor(0);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('Helvetica', 'bold');
     doc.text("GARANTÍA:", margin + 3, conditionsY + 14);
     doc.text("COND. DE PAGO:", margin + 3, conditionsY + 19);
     doc.text("VALIDEZ DE LA OFERTA:", margin + 3, conditionsY + 24);
     
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('Helvetica', 'normal');
     doc.text("12 meses", margin + 35, conditionsY + 14);
     doc.text("A convenir", margin + 35, conditionsY + 19);
     doc.text("3 días, luego consultar", margin + 35, conditionsY + 24);
 
     const totalsX = pageWidth - margin;
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('Helvetica', 'bold');
     doc.setFontSize(8);
     doc.text("SUBTOTAL:", totalsX - 50, conditionsY + 15);
     doc.text("TOTAL:", totalsX - 50, conditionsY + 20);
     
-    doc.setFont('helvetica', 'normal');
+    doc.setFont('Helvetica', 'normal');
     doc.text("$ 235,000.00", totalsX, conditionsY + 15, { align: 'right' });
     doc.text("$ 235,000.00 + IVA", totalsX, conditionsY + 20, { align: 'right' });
 
@@ -177,10 +175,10 @@ const generateSalesQuotePDF = () => {
     doc.setDrawColor(180);
     doc.line(margin, footerY, pageWidth - margin, footerY); // Horizontal line
     
-    const wegLogoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 110" fill="#006442"><path d="M54.55 38.07 41.14 72.2h-13.4L41.14 38.07H28.5v-6.95h45.24v6.95H54.55zM30 85.93h14.22l6.72-15.4L57.66 85.93h14.22L61.2 55.09l-7.12 16.08-7.12-16.08L30 85.93zm48.74-47.86L65.33 72.2H51.92L65.33 38.07H51.2v-6.95h45.77v6.95h-13.4zM108 28h40.7v6.52H114.5v18.57h31.4v6.52H114.5v18.17h34.2v6.52H108V28zm47.9 0h46.8v6.52h-19.5v50h-7.7V34.52h-19.6V28zm43.3 0h7.7v56.4h-7.7V28zM218.4 28h40.4c12.5 0 19.6 7.32 19.6 17.6 0 10.48-7.1 17.6-19.6 17.6h-32.9v21.2h-7.6V28zm32.9 28.86c8.1 0 12.3-5.14 12.3-11.08S259.4 34.7 251.3 34.7h-25.2v22.16h25.2zM297.8 28h45.2l-8.1 18.6 8.1 18.6h-8.7L328 58.67h-18.6l-5.7 13.26h-8.7l8.1-18.6-8.1-18.6h8.7l5.7 13.25h18.6L297.8 28zm63.7 18.4c0-10.47 7.5-18.4 19.8-18.4s19.8 7.93 19.8 18.4c0 10.47-7.5 18.4-19.8 18.4s-19.8-7.93-19.8-18.4zm39.5 0c0-6.72-4.6-11.87-12.1-11.87s-12.1 5.15-12.1 11.87S377 58.66 385 58.66s12-5.15 12-11.86z"></path></svg>`;
+    const wegLogoSvg = `<svg width="128" height="90" version="1.1" xmlns="http://www.w3.org/2000/svg" desc="Created with imagetracer.js version 1.2.6" ><path fill="rgb(0,10,18)" stroke="rgb(0,10,18)" stroke-width="1" opacity="0.027450980392156862" d="M 10 10 L 10.5 10 L 127.5 10 Q 128.3 9.8 128 10.5 L 128 19.5 L 128 20 L 127.5 20 L 98.5 20 L 98 20 L 98 20.5 L 98 69.5 L 98 70 L 98.5 70 L 117.5 70 L 118 70 L 118 70.5 L 118 78.5 L 118 79 L 117.5 79 L 0.5 79 Q -0.3 79.3 0 78.5 L 0 70.5 L 0 70 L 0.5 70 L 49.5 70 L 50 70 L 50 69.5 L 50 20.5 L 50 20 L 49.5 20 L 39.5 20 L 39 20 L 39 20.5 L 39 58.5 Q 39.3 59.3 38.5 59 L 30.5 59 L 30 59 L 30 58.5 L 30 20.5 Q 30.3 19.8 29.5 20 L 19.5 20 L 19 20 L 19 20.5 L 19 58.5 Q 19.3 59.3 18.5 59 L 10.5 59 L 10 59 L 10 58.5 L 10 10.5 L 10 10 Z M 59 20 L 59 21 L 59 70 L 59 70 L 60 70 L 89 70 L 89 70 L 89 70 L 89 60 L 89 59 L 89 59 L 70 59 L 69 59 L 69 59 L 69 51 L 69 50 L 70 50 L 89 50 L 89 50 L 89 50 L 89 21 L 89 20 L 89 20 L 60 20 L 59 20 Z " /><path fill="rgb(0,10,18)" stroke="rgb(0,10,18)" stroke-width="1" opacity="0.027450980392156862" d="M 69 30 L 69.5 30 L 77.5 30 L 78 30 L 78 30.5 L 78 38.5 L 78 39 L 77.5 39 L 69.5 39 L 69 39 L 69 38.5 L 69 30.5 L 69 30 Z " /><path fill="rgb(0,10,18)" stroke="rgb(0,10,18)" stroke-width="1" opacity="0.027450980392156862" d="M 109 30 L 109.5 30 L 117.5 30 Q 118.3 29.8 118 30.5 L 118 58.5 L 118 59 L 117.5 59 L 109.5 59 Q 108.8 59.3 109 58.5 L 109 30.5 L 109 30 Z " /><path fill="rgb(0,99,167)" stroke="rgb(0,99,167)" stroke-width="1" opacity="0.984313725490196" d="M 0 0 L 0.5 0 L 127.5 0 Q 128.3 -0.3 128 0.5 L 128 9.5 L 128 10 L 127.5 10 L 10.5 10 L 10 10 L 10 10.5 L 10 58.5 L 10 59 L 10.5 59 L 18.5 59 Q 19.3 59.3 19 58.5 L 19 20.5 L 19 20 L 19.5 20 L 29.5 20 L 30 20 L 30 20.5 L 30 58.5 Q 29.8 59.3 30.5 59 L 38.5 59 L 39 59 L 39 58.5 L 39 20.5 Q 38.8 19.8 39.5 20 L 49.5 20 L 50 20 L 50 20.5 L 50 69.5 L 50 70 L 49.5 70 L 0.5 70 L 0 70 L 0 69.5 L 0 0.5 L 0 0 Z " /><path fill="rgb(0,99,167)" stroke="rgb(0,99,167)" stroke-width="1" opacity="0.984313725490196" d="M 59 20 L 59.5 20 L 88.5 20 L 89 20 L 89 20.5 L 89 49.5 L 89 50 L 88.5 50 L 69.5 50 L 69 50 L 69 50.5 L 69 58.5 L 69 59 L 69.5 59 L 88.5 59 L 89 59 L 89 59.5 L 89 69.5 L 89 70 L 88.5 70 L 59.5 70 L 59 70 L 59 69.5 L 59 20.5 L 59 20 Z M 69 30 L 69 31 L 69 39 L 69 39 L 70 39 L 78 39 L 78 39 L 78 39 L 78 31 L 78 30 L 78 30 L 70 30 L 69 30 Z " /><path fill="rgb(0,99,167)" stroke="rgb(0,99,167)" stroke-width="1" opacity="0.984313725490196" d="M 98 20 L 98.5 20 L 127.5 20 L 128 20 L 128 20.5 L 128 89.5 L 128 90 L 127.5 90 L 0.5 90 Q -0.3 90.3 0 89.5 L 0 79.5 L 0 79 L 0.5 79 L 117.5 79 Q 118.3 79.3 118 78.5 L 118 70.5 L 118 70 L 117.5 70 L 98.5 70 L 98 70 L 98 69.5 L 98 20.5 L 98 20 Z M 109 30 L 109 31 L 109 59 Q 109 59 110 59 L 118 59 L 118 59 L 118 59 L 118 31 Q 118 30 118 30 L 110 30 L 109 30 Z " /></svg>`;
     doc.addSvgAsImage(wegLogoSvg, pageWidth / 2 - 50, footerY + 5, 100, 18);
     
-    doc.setFont('helvetica', 'bold');
+    doc.setFont('Helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(100);
     doc.text("DISTRIBUIDOR", pageWidth / 2, footerY + 25, { align: 'center', charSpace: 3.8 });
@@ -632,8 +630,10 @@ export default function CrmMockupPage() {
                     {/* Final Footer */}
                     <footer className="mt-12 pt-4 border-t border-gray-300 text-center">
                          <div className="w-48 mx-auto">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 110" fill="#006442" preserveAspectRatio="xMidYMid meet" className="h-full w-full">
-                                <path d="M54.55 38.07 41.14 72.2h-13.4L41.14 38.07H28.5v-6.95h45.24v6.95H54.55zM30 85.93h14.22l6.72-15.4L57.66 85.93h14.22L61.2 55.09l-7.12 16.08-7.12-16.08L30 85.93zm48.74-47.86L65.33 72.2H51.92L65.33 38.07H51.2v-6.95h45.77v6.95h-13.4zM108 28h40.7v6.52H114.5v18.57h31.4v6.52H114.5v18.17h34.2v6.52H108V28zm47.9 0h46.8v6.52h-19.5v50h-7.7V34.52h-19.6V28zm43.3 0h7.7v56.4h-7.7V28zM218.4 28h40.4c12.5 0 19.6 7.32 19.6 17.6 0 10.48-7.1 17.6-19.6 17.6h-32.9v21.2h-7.6V28zm32.9 28.86c8.1 0 12.3-5.14 12.3-11.08S259.4 34.7 251.3 34.7h-25.2v22.16h25.2zM297.8 28h45.2l-8.1 18.6 8.1 18.6h-8.7L328 58.67h-18.6l-5.7 13.26h-8.7l8.1-18.6-8.1-18.6h8.7l5.7 13.25h18.6L297.8 28zm63.7 18.4c0-10.47 7.5-18.4 19.8-18.4s19.8 7.93 19.8 18.4c0 10.47-7.5 18.4-19.8 18.4s-19.8-7.93-19.8-18.4zm39.5 0c0-6.72-4.6-11.87-12.1-11.87s-12.1 5.15-12.1 11.87S377 58.66 385 58.66s12-5.15 12-11.86z"></path>
+                           <svg width="128" height="90" version="1.1" xmlns="http://www.w3.org/2000/svg" desc="Created with imagetracer.js version 1.2.6" className="h-full w-full" fill="#006442">
+                                <path d="M 0 0 L 0.5 0 L 127.5 0 Q 128.3 -0.3 128 0.5 L 128 9.5 L 128 10 L 127.5 10 L 10.5 10 L 10 10 L 10 10.5 L 10 58.5 L 10 59 L 10.5 59 L 18.5 59 Q 19.3 59.3 19 58.5 L 19 20.5 L 19 20 L 19.5 20 L 29.5 20 L 30 20 L 30 20.5 L 30 58.5 Q 29.8 59.3 30.5 59 L 38.5 59 L 39 59 L 39 58.5 L 39 20.5 Q 38.8 19.8 39.5 20 L 49.5 20 L 50 20 L 50 20.5 L 50 69.5 L 50 70 L 49.5 70 L 0.5 70 L 0 70 L 0 69.5 L 0 0.5 L 0 0 Z " fill="rgb(0,99,167)"></path>
+                                <path d="M 59 20 L 59.5 20 L 88.5 20 L 89 20 L 89 20.5 L 89 49.5 L 89 50 L 88.5 50 L 69.5 50 L 69 50 L 69 50.5 L 69 58.5 L 69 59 L 69.5 59 L 88.5 59 L 89 59 L 89 59.5 L 89 69.5 L 89 70 L 88.5 70 L 59.5 70 L 59 70 L 59 69.5 L 59 20.5 L 59 20 Z M 69 30 L 69 31 L 69 39 L 69 39 L 70 39 L 78 39 L 78 39 L 78 39 L 78 31 L 78 30 L 78 30 L 70 30 L 69 30 Z " fill="rgb(0,99,167)"></path>
+                                <path d="M 98 20 L 98.5 20 L 127.5 20 L 128 20 L 128 20.5 L 128 89.5 L 128 90 L 127.5 90 L 0.5 90 Q -0.3 90.3 0 89.5 L 0 79.5 L 0 79 L 0.5 79 L 117.5 79 Q 118.3 79.3 118 78.5 L 118 70.5 L 118 70 L 117.5 70 L 98.5 70 L 98 70 L 98 69.5 L 98 20.5 L 98 20 Z M 109 30 L 109 31 L 109 59 Q 109 59 110 59 L 118 59 L 118 59 L 118 59 L 118 31 Q 118 30 118 30 L 110 30 L 109 30 Z " fill="rgb(0,99,167)"></path>
                             </svg>
                             <p className="font-headline font-bold text-center text-xs tracking-[0.2em] text-gray-600">DISTRIBUIDOR</p>
                         </div>
