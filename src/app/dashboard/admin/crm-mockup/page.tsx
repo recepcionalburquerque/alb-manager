@@ -25,10 +25,17 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Logo } from '@/components/logo';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { Montserrat } from 'next/font/google';
 
 type OrderStatus = 'Nuevo' | 'En Presupuesto' | 'Presupuestado' | 'Aprobado' | 'Rechazado' | 'Cancelado';
 type OrderType = 'Venta' | 'Servicio';
 type Priority = 'Normal' | 'Alto' | 'Urgente';
+
+const fontHeadline = Montserrat({
+  subsets: ['latin'],
+  variable: '--font-headline',
+  weight: ['400', '700'],
+});
 
 const getStatusBadge = (status: OrderStatus) => {
     switch (status) {
@@ -71,45 +78,47 @@ const generateSalesQuotePDF = () => {
     // Box for "COTIZACIÓN"
     const quoteBoxX = pageWidth - margin - 60;
     const quoteBoxY = 10;
-    doc.setFillColor(210, 22, 29); // Dark Blue from theme --primary
+    doc.setFillColor(244, 246, 246); // Light Gray --background
     doc.roundedRect(quoteBoxX, quoteBoxY, 60, 20, 3, 3, 'F');
     
     doc.setFontSize(14);
     doc.setFont('Helvetica', 'bold');
-    doc.setTextColor(24, 80, 51); // Orange from theme --accent
+    doc.setTextColor(52, 73, 94); // Dark Blue --primary
     doc.text("COTIZACIÓN", quoteBoxX + 30, quoteBoxY + 8, { align: 'center' });
     
     doc.setFontSize(10);
     doc.setFont('Helvetica', 'normal');
-    doc.setTextColor(255, 255, 255); // White text
+    doc.setTextColor(52, 73, 94); // Dark Blue --primary
     doc.text(`N°: 001-00012345`, quoteBoxX + 30, quoteBoxY + 15, { align: 'center' });
 
     
     // --- Client and Info Box ---
     doc.setDrawColor(200); // Lighter gray for border
-    doc.roundedRect(margin, 45, pageWidth - (margin * 2), 15, 3, 3, 'S'); // 'S' for stroke
+    doc.roundedRect(margin, 45, pageWidth - (margin * 2), 20, 3, 3, 'S'); // 'S' for stroke
     doc.setFontSize(11);
     doc.setTextColor(0);
     
     const clientX = margin + 5;
     const clientY = 53;
     doc.setFont('Helvetica', 'bold');
+    doc.setFontSize(14);
     doc.text("CLIENTE:", clientX, clientY);
 
     doc.setFont('Helvetica', 'normal');
-    doc.text("Loma Negra", clientX + 25, clientY);
+    doc.setFontSize(14);
+    doc.text("Loma Negra", clientX + 30, clientY);
 
-    const dateX = pageWidth - margin - 55;
+    const dateX = pageWidth - margin - 65;
     const dateY = 53;
     doc.setFont('Helvetica', 'bold');
-    doc.text("FECHA DE COTIZACIÓN:", dateX, dateY);
+    doc.text("Fecha de cotización:", dateX, dateY);
     doc.setFont('Helvetica', 'normal');
     doc.text(format(new Date(), 'dd/MM/yyyy'), dateX + 48, dateY);
     
 
     // --- Items Table ---
     autoTable(doc, {
-        startY: 68,
+        startY: 72,
         head: [['CANT', 'DETALLE DE OFERTA', 'PLAZO', 'P. UNITARIO', 'SUBTOTAL']],
         body: [
             ['10', 'Rodamientos SKF 6205 para motor WEG.', 'Inmediato', '$ 15,000.00', '$ 150,000.00'],
@@ -132,21 +141,23 @@ const generateSalesQuotePDF = () => {
 
     // --- Conditions and Totals ---
     const conditionsY = finalY + 5;
-    const conditionsBoxWidth = pageWidth / 2 + 10;
     
+    // Box for conditions
+    const conditionsBoxWidth = pageWidth / 2 + 10;
+    doc.setDrawColor(200);
+    const conditionsHeaderHeight = 8;
+    const conditionsBodyHeight = 20;
+
     // Header for conditions
     doc.setFillColor(52, 73, 94); // Dark Blue
-    doc.roundedRect(margin, conditionsY, conditionsBoxWidth, 8, 3, 3, 'F');
+    doc.roundedRect(margin, conditionsY, conditionsBoxWidth, conditionsHeaderHeight, 3, 3, 'F');
     doc.setFontSize(9);
     doc.setFont('Helvetica', 'bold');
     doc.setTextColor(230, 126, 34); // Orange
     doc.text("PRECIO Y CONDICIONES:", margin + 3, conditionsY + 5.5);
 
-    // Box for conditions
-    const conditionsBoxHeight = 20;
-    doc.setDrawColor(200);
-    doc.roundedRect(margin, conditionsY + 8, conditionsBoxWidth, conditionsBoxHeight, 3, 3, 'S');
-
+    // Body for conditions
+    doc.roundedRect(margin, conditionsY + conditionsHeaderHeight, conditionsBoxWidth, conditionsBodyHeight, 3, 3, 'S');
     doc.setFontSize(7);
     doc.setTextColor(0);
     doc.setFont('Helvetica', 'bold');
@@ -176,7 +187,7 @@ const generateSalesQuotePDF = () => {
     doc.line(margin, footerY, pageWidth - margin, footerY); // Horizontal line
     
     const wegLogoSvg = `<svg width="128" height="90" version="1.1" xmlns="http://www.w3.org/2000/svg" desc="Created with imagetracer.js version 1.2.6" ><path fill="rgb(0,10,18)" stroke="rgb(0,10,18)" stroke-width="1" opacity="0.027450980392156862" d="M 10 10 L 10.5 10 L 127.5 10 Q 128.3 9.8 128 10.5 L 128 19.5 L 128 20 L 127.5 20 L 98.5 20 L 98 20 L 98 20.5 L 98 69.5 L 98 70 L 98.5 70 L 117.5 70 L 118 70 L 118 70.5 L 118 78.5 L 118 79 L 117.5 79 L 0.5 79 Q -0.3 79.3 0 78.5 L 0 70.5 L 0 70 L 0.5 70 L 49.5 70 L 50 70 L 50 69.5 L 50 20.5 L 50 20 L 49.5 20 L 39.5 20 L 39 20 L 39 20.5 L 39 58.5 Q 39.3 59.3 38.5 59 L 30.5 59 L 30 59 L 30 58.5 L 30 20.5 Q 30.3 19.8 29.5 20 L 19.5 20 L 19 20 L 19 20.5 L 19 58.5 Q 19.3 59.3 18.5 59 L 10.5 59 L 10 59 L 10 58.5 L 10 10.5 L 10 10 Z M 59 20 L 59 21 L 59 70 L 59 70 L 60 70 L 89 70 L 89 70 L 89 70 L 89 60 L 89 59 L 89 59 L 70 59 L 69 59 L 69 59 L 69 51 L 69 50 L 70 50 L 89 50 L 89 50 L 89 50 L 89 21 L 89 20 L 89 20 L 60 20 L 59 20 Z " /><path fill="rgb(0,10,18)" stroke="rgb(0,10,18)" stroke-width="1" opacity="0.027450980392156862" d="M 69 30 L 69.5 30 L 77.5 30 L 78 30 L 78 30.5 L 78 38.5 L 78 39 L 77.5 39 L 69.5 39 L 69 39 L 69 38.5 L 69 30.5 L 69 30 Z " /><path fill="rgb(0,10,18)" stroke="rgb(0,10,18)" stroke-width="1" opacity="0.027450980392156862" d="M 109 30 L 109.5 30 L 117.5 30 Q 118.3 29.8 118 30.5 L 118 58.5 L 118 59 L 117.5 59 L 109.5 59 Q 108.8 59.3 109 58.5 L 109 30.5 L 109 30 Z " /><path fill="rgb(0,99,167)" stroke="rgb(0,99,167)" stroke-width="1" opacity="0.984313725490196" d="M 0 0 L 0.5 0 L 127.5 0 Q 128.3 -0.3 128 0.5 L 128 9.5 L 128 10 L 127.5 10 L 10.5 10 L 10 10 L 10 10.5 L 10 58.5 L 10 59 L 10.5 59 L 18.5 59 Q 19.3 59.3 19 58.5 L 19 20.5 L 19 20 L 19.5 20 L 29.5 20 L 30 20 L 30 20.5 L 30 58.5 Q 29.8 59.3 30.5 59 L 38.5 59 L 39 59 L 39 58.5 L 39 20.5 Q 38.8 19.8 39.5 20 L 49.5 20 L 50 20 L 50 20.5 L 50 69.5 L 50 70 L 49.5 70 L 0.5 70 L 0 70 L 0 69.5 L 0 0.5 L 0 0 Z " /><path fill="rgb(0,99,167)" stroke="rgb(0,99,167)" stroke-width="1" opacity="0.984313725490196" d="M 59 20 L 59.5 20 L 88.5 20 L 89 20 L 89 20.5 L 89 49.5 L 89 50 L 88.5 50 L 69.5 50 L 69 50 L 69 50.5 L 69 58.5 L 69 59 L 69.5 59 L 88.5 59 L 89 59 L 89 59.5 L 89 69.5 L 89 70 L 88.5 70 L 59.5 70 L 59 70 L 59 69.5 L 59 20.5 L 59 20 Z M 69 30 L 69 31 L 69 39 L 69 39 L 70 39 L 78 39 L 78 39 L 78 39 L 78 31 L 78 30 L 78 30 L 70 30 L 69 30 Z " /><path fill="rgb(0,99,167)" stroke="rgb(0,99,167)" stroke-width="1" opacity="0.984313725490196" d="M 98 20 L 98.5 20 L 127.5 20 L 128 20 L 128 20.5 L 128 89.5 L 128 90 L 127.5 90 L 0.5 90 Q -0.3 90.3 0 89.5 L 0 79.5 L 0 79 L 0.5 79 L 117.5 79 Q 118.3 79.3 118 78.5 L 118 70.5 L 118 70 L 117.5 70 L 98.5 70 L 98 70 L 98 69.5 L 98 20.5 L 98 20 Z M 109 30 L 109 31 L 109 59 Q 109 59 110 59 L 118 59 L 118 59 L 118 59 L 118 31 Q 118 30 118 30 L 110 30 L 109 30 Z " /></svg>`;
-    doc.addSvgAsImage(wegLogoSvg, pageWidth / 2 - 25, footerY + 5, 50, 9);
+    doc.addSvgAsImage(wegLogoSvg, pageWidth / 2 - 32, footerY + 5, 64, 9);
     
     doc.setFont('Helvetica', 'bold');
     doc.setFontSize(8);
@@ -554,7 +565,7 @@ export default function CrmMockupPage() {
                         <div className="flex items-start gap-4">
                            <div className="text-center">
                                 <Logo className="h-20 w-20 text-accent" />
-                                <p className="font-headline font-bold text-lg text-primary -mt-4">ALB</p>
+                                <p className={cn("font-headline font-bold text-lg text-primary -mt-4", fontHeadline.variable)}>ALB</p>
                             </div>
                             <div className="text-[10px] text-gray-600 space-y-0.5 pt-2">
                                 <p className="font-bold text-base text-gray-800">ALBURQUERQUE S.R.L.</p>
@@ -564,17 +575,17 @@ export default function CrmMockupPage() {
                                 <p>INICIO DE ACTIVIDAD: 03/2008</p>
                             </div>
                         </div>
-                        <div className="text-center p-2 rounded-lg bg-primary w-48">
-                            <h2 className="text-lg font-bold text-accent">COTIZACIÓN</h2>
-                            <p className="text-sm text-primary-foreground">N°: 001-00012345</p>
+                        <div className="text-center p-2 rounded-lg bg-background w-48">
+                            <h2 className="text-lg font-bold text-primary">COTIZACIÓN</h2>
+                            <p className="text-sm text-primary">N°: 001-00012345</p>
                         </div>
                     </header>
 
                     {/* Client Info Box */}
                     <div className="p-4 rounded-lg border border-gray-300 mb-8 grid grid-cols-2 items-center text-sm">
                         <div>
-                            <p className="font-bold text-xl">CLIENTE:</p>
-                            <p className="text-xl">Loma Negra</p>
+                             <p className="font-bold text-xl">CLIENTE:</p>
+                             <p className="text-xl">Loma Negra</p>
                         </div>
                         <div className="text-right">
                              <p className="font-bold">Fecha de cotización:</p>
@@ -613,7 +624,7 @@ export default function CrmMockupPage() {
 
                     {/* Footer Section */}
                     <div className="mt-8 flex justify-between items-start text-[10px]">
-                        <div className="border rounded-md w-[60%]">
+                        <div className="border rounded-md w-auto">
                              <p className="font-bold p-2 text-accent bg-primary rounded-t-md">PRECIO Y CONDICIONES:</p>
                              <div className="space-y-1 p-2">
                                 <div className="flex"><p className="font-bold w-32">GARANTÍA:</p><p>12 meses</p></div>
@@ -643,3 +654,4 @@ export default function CrmMockupPage() {
         </div>
     );
 }
+
