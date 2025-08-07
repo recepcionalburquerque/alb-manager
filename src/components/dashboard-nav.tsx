@@ -57,6 +57,7 @@ const navItems = {
       subItems: [
         { href: '/dashboard/admin/responsive-mockup', label: 'Responsive', icon: Tablet },
         { href: '/dashboard/admin/calendar-mockup', label: 'Calendario', icon: Calendar },
+        { href: '/dashboard/admin/crm-mockup', label: 'CRM de Pedidos', icon: FileText },
       ]
     },
   ],
