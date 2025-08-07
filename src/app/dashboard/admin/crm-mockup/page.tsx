@@ -22,6 +22,8 @@ import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Logo } from '@/components/logo';
+import { WegLogo } from '@/components/weg-logo';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -61,7 +63,9 @@ const generateSalesQuotePDF = () => {
     // Box for "COTIZACIÓN"
     const quoteBoxX = pageWidth - margin - 60;
     const quoteBoxY = 10;
-    doc.setFillColor(244, 246, 246); // Light Gray --background HSL: 210 20% 96%
+    // HSL: 210 22% 29% (Dark Blue) -> RGB: 52, 73, 94
+    // Using a light blue from the palette for background: hsl(210, 14%, 93%) -> rgb(232, 235, 237)
+    doc.setFillColor(232, 235, 237);
     doc.roundedRect(quoteBoxX, quoteBoxY, 60, 20, 3, 3, 'F');
     
     doc.setFontSize(14);
@@ -76,7 +80,7 @@ const generateSalesQuotePDF = () => {
     
     // --- Client and Info Box ---
     doc.setDrawColor(200); // Lighter gray for border
-    doc.roundedRect(margin, 38, pageWidth - (margin * 2), 25, 3, 3, 'S'); // 'S' for stroke
+    doc.roundedRect(margin, 38, pageWidth - (margin * 2), 30, 3, 3, 'S'); // 'S' for stroke
     doc.setFontSize(9);
     doc.setTextColor(0);
     
@@ -104,7 +108,7 @@ const generateSalesQuotePDF = () => {
 
     // --- Items Table ---
     autoTable(doc, {
-        startY: 70,
+        startY: 75,
         head: [['CANT', 'DETALLE DE OFERTA', 'PLAZO', 'P. UNITARIO', 'SUBTOTAL']],
         body: [
             ['10', 'Rodamientos SKF 6205 para motor WEG.', 'Inmediato', '$ 15,000.00', '$ 150,000.00'],
@@ -515,6 +519,100 @@ export default function CrmMockupPage() {
                         </div>
                         <Button className="w-full">Guardar Cambios y Notificar</Button>
                     </CardContent>
+                </Card>
+            </div>
+            
+            <Separator className="my-12" />
+
+            {/* --- PDF Preview Mock-up --- */}
+            <div className="space-y-4">
+                <div className="text-center">
+                    <h2 className="text-2xl font-headline font-bold">Simulación: Previsualización de PDF</h2>
+                    <p className="text-muted-foreground">Así se vería el PDF generado para la cotización de venta.</p>
+                </div>
+                <Card className="max-w-4xl mx-auto p-8 shadow-2xl font-sans text-xs text-gray-800 bg-white">
+                    {/* Header */}
+                    <header className="flex justify-between items-start mb-8">
+                        <div className="flex items-start gap-4">
+                            <Logo className="h-20 w-20 text-accent" />
+                            <div className="text-[10px] text-gray-600 space-y-0.5">
+                                <p className="font-bold text-base text-gray-800">ALBURQUERQUE S.R.L.</p>
+                                <p>Av. Circunvalación esq. Chaco - Gral. Deheza (Cba.)</p>
+                                <p>Tel.: 0358 - 4951044 / 4951480</p>
+                                <p>e-mail: fernando@alburquerquesrl.com.ar</p>
+                            </div>
+                        </div>
+                        <div className="text-center p-2 rounded-lg bg-muted w-48">
+                            <h2 className="text-lg font-bold">COTIZACIÓN</h2>
+                            <p className="text-sm">N°: 001-00012345</p>
+                        </div>
+                    </header>
+
+                    {/* Client Info Box */}
+                    <div className="p-3 rounded-lg border border-gray-300 mb-8 grid grid-cols-2 gap-4 text-[11px]">
+                        <div>
+                            <div className="flex"><p className="font-bold w-20">CLIENTE:</p><p>Loma Negra</p></div>
+                            <div className="flex mt-1"><p className="font-bold w-20">FECHA:</p><p>{format(new Date(), 'dd/MM/yyyy')}</p></div>
+                        </div>
+                        <div className="space-y-0.5">
+                             <div className="flex"><p className="font-bold w-20">EQUIPO:</p><p>---</p></div>
+                             <div className="flex"><p className="font-bold w-20">MARCA:</p><p>---</p></div>
+                             <div className="flex"><p className="font-bold w-20">HP:</p><p>---</p></div>
+                             <div className="flex"><p className="font-bold w-20">RPM:</p><p>---</p></div>
+                             <div className="flex"><p className="font-bold w-20">TENSIÓN:</p><p>---</p></div>
+                             <div className="flex"><p className="font-bold w-20">OT:</p><p>---</p></div>
+                        </div>
+                    </div>
+
+                    {/* Items Table */}
+                    <Table className="text-[11px]">
+                        <TableHeader className="bg-gray-200">
+                            <TableRow>
+                                <TableHead className="w-16 text-center">CANT</TableHead>
+                                <TableHead>DETALLE DE OFERTA</TableHead>
+                                <TableHead className="w-24 text-center">PLAZO</TableHead>
+                                <TableHead className="w-28 text-right">P. UNITARIO</TableHead>
+                                <TableHead className="w-28 text-right">SUBTOTAL</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow>
+                                <TableCell className="text-center">10</TableCell>
+                                <TableCell>Rodamientos SKF 6205 para motor WEG.</TableCell>
+                                <TableCell className="text-center">Inmediato</TableCell>
+                                <TableCell className="text-right">$ 15,000.00</TableCell>
+                                <TableCell className="text-right">$ 150,000.00</TableCell>
+                            </TableRow>
+                            <TableRow>
+                                <TableCell className="text-center">1</TableCell>
+                                <TableCell>Sello mecánico John Crane para bomba KSB.</TableCell>
+                                <TableCell className="text-center">5 días</TableCell>
+                                <TableCell className="text-right">$ 85,000.00</TableCell>
+                                <TableCell className="text-right">$ 85,000.00</TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
+
+                    {/* Footer Section */}
+                    <div className="mt-8 flex justify-between items-start text-[10px]">
+                        <div className="space-y-1">
+                            <p className="font-bold">PRECIO Y CONDICIONES:</p>
+                            <div className="flex"><p className="font-bold w-32">GARANTÍA:</p><p>12 meses</p></div>
+                            <div className="flex"><p className="font-bold w-32">COND. DE PAGO:</p><p>A convenir</p></div>
+                            <div className="flex"><p className="font-bold w-32">VALIDEZ DE LA OFERTA:</p><p>3 días, luego consultar</p></div>
+                        </div>
+                        <div className="text-right space-y-1 w-48">
+                            <div className="flex justify-between"><p className="font-bold">SUBTOTAL:</p><p>$ 235,000.00</p></div>
+                            <div className="flex justify-between"><p className="font-bold">TOTAL:</p><p>$ 235,000.00 + IVA</p></div>
+                        </div>
+                    </div>
+
+                    {/* Final Footer */}
+                    <footer className="mt-16 pt-4 border-t border-gray-300 text-center text-gray-500 text-[9px]">
+                        <p>El retiro del equipo implica la aceptación de la presente cotización.</p>
+                        <p>Transcurridos los 90 días de la fecha de terminación, el taller no se responsabiliza por la existencia del equipo.</p>
+                        <WegLogo className="h-10 mx-auto mt-4 text-[#006442]" />
+                    </footer>
                 </Card>
             </div>
         </div>
