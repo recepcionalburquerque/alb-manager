@@ -68,8 +68,8 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
 interface AggregatedTaskInfo {
     taskType: string;
     taskLabel: string;
-    totalActualTime: number;
-    suggestedTime: number | null;
+    totalActualTime: number; // in hours
+    suggestedTime: number | null; // in hours
     performance: string;
     participants: { userId: string; userName: string; totalTime: number; }[];
     isMecanizado: boolean;
@@ -171,82 +171,81 @@ function PaginatedOtSummary() {
 
 
     const workOrders = useMemo(() => {
-    return ots.map(ot => {
-        const tasksForThisOt = tasksForOts[ot.id] || [];
-        const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
-
-        // PH-1: PREPARE AND ENRICH RAW SEGMENTS
-        const enrichedSegments = completedTasks
-            .sort((a, b) => (a.completionTimestamp || 0) - (b.completionTimestamp || 0))
-            .map(segment => ({
-                ...segment,
-                segmentActualTime: 0, // Will be calculated next
-            }));
-
-        // PH-2: CALCULATE INDIVIDUAL SEGMENT TIME
-        const lastCumulativeTime: Record<string, number> = {};
-        for (const segment of enrichedSegments) {
-            const taskType = segment.details.task;
-            const segmentCumulativeTime = segment.actualTime || 0;
-            const prevCumulativeTime = lastCumulativeTime[taskType] || 0;
-            
-            segment.segmentActualTime = segmentCumulativeTime - prevCumulativeTime;
-            lastCumulativeTime[taskType] = segmentCumulativeTime;
-        }
-
-        // PH-3: AGGREGATE SEGMENTS INTO CONSOLIDATED TASKS
-        const aggregatedTasksMap = new Map<string, AggregatedTaskInfo>();
-        for (const segment of enrichedSegments) {
-            const taskType = segment.details.task;
-            
-            if (!aggregatedTasksMap.has(taskType)) {
-                aggregatedTasksMap.set(taskType, {
-                    taskType: taskType,
-                    taskLabel: segment.taskName || availableTasks.find(t => t.id === taskType)?.label || 'N/A',
-                    totalActualTime: 0,
-                    suggestedTime: segment.originalSuggestedTime ?? segment.suggestedTime ?? null,
-                    performance: 'N/A', // Will be calculated later
-                    participants: [],
-                    isMecanizado: taskType === 'mecanizado_torneria',
-                    isCollaboration: false, // Will be updated
-                    isTransfer: false, // Will be updated
+        return ots.map(ot => {
+            const tasksForThisOt = tasksForOts[ot.id] || [];
+            const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
+    
+            // Step 1: Group all raw task segments by their type (e.g., "bobinado", "cortado_aislado")
+            const tasksGroupedByType: Record<string, CompletedTask[]> = {};
+            for (const task of completedTasks) {
+                const taskType = task.details.task;
+                if (!tasksGroupedByType[taskType]) {
+                    tasksGroupedByType[taskType] = [];
+                }
+                tasksGroupedByType[taskType].push(task);
+            }
+    
+            // Step 2: Process each group to calculate correct individual times and aggregate data
+            const aggregatedTasks: AggregatedTaskInfo[] = Object.values(tasksGroupedByType).map(taskSegments => {
+                // Step 2a: Sort segments chronologically to process them in order
+                const sortedSegments = [...taskSegments].sort((a, b) => a.completionTimestamp - b.completionTimestamp);
+                
+                let lastCumulativeTime = 0;
+                const participantContributions: Record<string, number> = {};
+                let isCollaboration = false;
+                let isTransfer = false;
+    
+                // Step 2b: Iterate through sorted segments to calculate individual contributions
+                sortedSegments.forEach(segment => {
+                    const segmentCumulativeTime = segment.actualTime || 0;
+                    // The actual time for this specific segment is the difference from the last one
+                    const segmentActualTime = segmentCumulativeTime - lastCumulativeTime;
+                    lastCumulativeTime = segmentCumulativeTime; // Update for the next iteration
+    
+                    if (!participantContributions[segment.userId]) {
+                        participantContributions[segment.userId] = 0;
+                    }
+                    participantContributions[segment.userId] += segmentActualTime;
+    
+                    if (segment.collaborationInfo) isCollaboration = true;
+                    if (segment.transferId) isTransfer = true;
                 });
-            }
+    
+                // Step 2c: Consolidate the results for this task type
+                const firstSegment = sortedSegments[0];
+                const totalActualTimeSeconds = Object.values(participantContributions).reduce((sum, time) => sum + time, 0);
+                
+                const participants = Object.entries(participantContributions).map(([userId, totalTime]) => ({
+                    userId,
+                    userName: users.find(u => u.id === userId)?.name || 'N/A',
+                    totalTime: totalTime / 3600, // convert to hours for display
+                }));
 
-            const aggregatedTask = aggregatedTasksMap.get(taskType)!;
-            aggregatedTask.totalActualTime += segment.segmentActualTime;
-
-            let participant = aggregatedTask.participants.find(p => p.userId === segment.userId);
-            if (!participant) {
-                participant = {
-                    userId: segment.userId,
-                    userName: users.find(u => u.id === segment.userId)?.name || 'N/A',
-                    totalTime: 0,
+                const suggestedTime = firstSegment.originalSuggestedTime ?? firstSegment.suggestedTime ?? null;
+    
+                return {
+                    taskType: firstSegment.details.task,
+                    taskLabel: firstSegment.taskName || 'N/A',
+                    totalActualTime: totalActualTimeSeconds / 3600, // convert to hours
+                    suggestedTime: suggestedTime,
+                    performance: getPerformanceFromTimes(suggestedTime, totalActualTimeSeconds / 3600),
+                    participants,
+                    isMecanizado: firstSegment.details.task === 'mecanizado_torneria',
+                    isCollaboration,
+                    isTransfer,
                 };
-                aggregatedTask.participants.push(participant);
-            }
-            participant.totalTime += segment.segmentActualTime;
-
-            if (segment.collaborationInfo) aggregatedTask.isCollaboration = true;
-            if (segment.transferId) aggregatedTask.isTransfer = true;
-        }
-
-        const aggregatedTasks: AggregatedTaskInfo[] = Array.from(aggregatedTasksMap.values()).map(task => ({
-            ...task,
-            totalActualTime: task.totalActualTime / 3600, // Convert to hours
-            participants: task.participants.map(p => ({ ...p, totalTime: p.totalTime / 3600 })), // Convert to hours
-            performance: getPerformanceFromTimes(task.suggestedTime, task.totalActualTime / 3600),
-        }));
-
-        const totalExpectedTime = aggregatedTasks.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
-        const totalRealTime = aggregatedTasks.reduce((acc, task) => acc + task.totalActualTime, 0);
-        const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
-        const allIntervenedUserIds = new Set(enrichedSegments.map(s => s.userId));
-        const interventions = Array.from(allIntervenedUserIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
-
-        return { ...ot, tasks: aggregatedTasks, totalExpectedTime, totalRealTime, performance, interventions };
-    });
-}, [ots, tasksForOts]);
+            });
+    
+            const totalExpectedTime = aggregatedTasks.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
+            const totalRealTime = aggregatedTasks.reduce((acc, task) => acc + task.totalActualTime, 0);
+            const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
+            
+            const allIntervenedUserIds = new Set(completedTasks.map(s => s.userId));
+            const interventions = Array.from(allIntervenedUserIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
+    
+            return { ...ot, tasks: aggregatedTasks, totalExpectedTime, totalRealTime, performance, interventions };
+        });
+    }, [ots, tasksForOts]);
 
     const idealTimesMap = useMemo(() => {
         const map = new Map<string, IdealTime>();
@@ -386,7 +385,7 @@ function PaginatedOtSummary() {
                                                                 <Tooltip>
                                                                     <TooltipTrigger><span className="cursor-help hover:underline">{task.participants.map(p => p.userName).join(', ')}</span></TooltipTrigger>
                                                                     <TooltipContent>
-                                                                        <div className="space-y-1"><p className="font-bold">Aporte Total por Operario:</p>{task.participants.map(p => (<div key={p.userId} className="flex justify-between gap-4"><span>{p.userName}:</span><span className="font-mono">{formatHoursAndMinutes(p.totalTime)}</span></div>))}</div>
+                                                                        <div className="space-y-1 p-1"><p className="font-bold">Aporte Total por Operario:</p>{task.participants.map(p => (<div key={p.userId} className="flex justify-between gap-4"><span>{p.userName}:</span><span className="font-mono">{formatHoursAndMinutes(p.totalTime)}</span></div>))}</div>
                                                                     </TooltipContent>
                                                                 </Tooltip>
                                                             </TooltipProvider>
@@ -462,5 +461,3 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
-
-    
