@@ -109,15 +109,6 @@ export default function ClientsPage() {
         try {
             let addedCount = 0;
             for (const client of importedClients) {
-                // Basic check for existing client by CUIT if available
-                if (client.cuit) {
-                    const q = query(collection(db, 'clients'), where('cuit', '==', client.cuit));
-                    const existing = await getDocs(q);
-                    if (!existing.empty) {
-                        console.warn(`Skipping existing client with CUIT: ${client.cuit}`);
-                        continue; // Skip if client already exists
-                    }
-                }
                 await addDoc(collection(db, 'clients'), client);
                 addedCount++;
             }
