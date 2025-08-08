@@ -9,27 +9,28 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks } from '@/lib/constants';
-import { Checkbox } from './ui/checkbox';
-import { Trash2, PlusCircle, CheckCircle } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Trash2, PlusCircle, CheckCircle, Building, User, Phone, Mail } from 'lucide-react';
 import { doc, setDoc, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Separator } from './ui/separator';
+import { Card, CardHeader, CardTitle, CardContent } from './ui/card';
 
-const specificationSchema = z.object({
-    tasks: z.array(z.string()).min(1, "Debe seleccionar al menos una tarea."),
-    description: z.string().min(1, "La descripción es requerida."),
-    autoSelectTask: z.boolean().default(false),
+const contactSchema = z.object({
+    name: z.string().min(1, "El nombre es requerido."),
+    phone: z.string().optional(),
+    email: z.string().email("Debe ser un email válido.").optional().or(z.literal('')),
 });
 
 const clientFormSchema = z.object({
-    name: z.string().min(1, 'El nombre del cliente es requerido.'),
-    specifications: z.array(specificationSchema).optional(),
+    tradeName: z.string().min(1, 'El nombre de fantasía es requerido.'),
+    businessName: z.string().optional(),
+    cuit: z.string().optional(),
+    paymentTerms: z.string().optional(),
+    contacts: z.array(contactSchema).optional(),
 });
 
-export type Specification = z.infer<typeof specificationSchema>;
-export type Client = z.infer<typeof clientFormSchema>;
+export type Contact = z.infer<typeof contactSchema>;
+export type Client = Omit<z.infer<typeof clientFormSchema>, 'name'> & { name: string; businessName?: string; tradeName?: string; cuit?: string; paymentTerms?: string; contacts?: Contact[]; specifications?: any[] };
 export interface ClientWithId extends Client {
     id: string;
 }
@@ -41,27 +42,34 @@ interface ClientFormProps {
 
 const defaultValues: Client = {
     name: '',
-    specifications: [],
+    tradeName: '',
+    businessName: '',
+    cuit: '',
+    paymentTerms: '',
+    contacts: [],
 };
 
 export function ClientForm({ initialData, onFormSubmit }: ClientFormProps) {
     const { toast } = useToast();
-    const { register, handleSubmit, control, formState: { errors }, reset } = useForm<Client>({
+    const { register, handleSubmit, control, formState: { errors } } = useForm<Client>({
         resolver: zodResolver(clientFormSchema),
         defaultValues: initialData || defaultValues,
     });
     
     const { fields, append, remove } = useFieldArray({
         control,
-        name: "specifications",
+        name: "contacts",
     });
 
-    const handleFormSubmit = async (data: Client) => {
+    const handleFormSubmit = async (data: any) => {
+        // Ensure name is synced with tradeName if it was the old primary identifier
+        const finalData = { ...data, name: data.tradeName };
+        
         try {
             if (initialData) {
                 // Update existing client
                 const clientRef = doc(db, 'clients', initialData.id);
-                await setDoc(clientRef, data, { merge: true });
+                await setDoc(clientRef, finalData, { merge: true });
                 toast({ 
                     title: (
                         <div className="flex items-center gap-2">
@@ -69,10 +77,10 @@ export function ClientForm({ initialData, onFormSubmit }: ClientFormProps) {
                           <span className="font-semibold">Cliente Actualizado</span>
                         </div>
                     ), 
-                    description: `Los datos de ${data.name} han sido actualizados.` });
+                    description: `Los datos de ${finalData.tradeName} han sido actualizados.` });
             } else {
                 // Add new client
-                await addDoc(collection(db, 'clients'), data);
+                await addDoc(collection(db, 'clients'), finalData);
                 toast({ 
                      title: (
                         <div className="flex items-center gap-2">
@@ -80,10 +88,9 @@ export function ClientForm({ initialData, onFormSubmit }: ClientFormProps) {
                           <span className="font-semibold">Cliente Creado</span>
                         </div>
                     ), 
-                    description: `El cliente ${data.name} ha sido añadido al catálogo.` });
+                    description: `El cliente ${finalData.tradeName} ha sido añadido al catálogo.` });
             }
             onFormSubmit();
-            reset(defaultValues);
         } catch (error) {
             console.error("Error saving client:", error);
             toast({ title: "Error", description: "No se pudo guardar el cliente.", variant: "destructive" });
@@ -92,71 +99,77 @@ export function ClientForm({ initialData, onFormSubmit }: ClientFormProps) {
 
     return (
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6 pt-4">
-            <div className="grid gap-2">
-                <Label htmlFor="client-name">Nombre del Cliente</Label>
-                <Input id="client-name" {...register('name')} placeholder="Ej: Acindar" />
-                {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
+            <div className="grid md:grid-cols-2 gap-6">
+                <Card>
+                    <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Building />Datos Fiscales</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="tradeName">Nombre de Fantasía</Label>
+                            <Input id="tradeName" {...register('tradeName')} placeholder="Ej: Acindar" />
+                            {errors.tradeName && <p className="text-sm text-destructive">{errors.tradeName.message}</p>}
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="businessName">Razón Social</Label>
+                            <Input id="businessName" {...register('businessName')} placeholder="Ej: ACINDAR INDUSTRIA ARGENTINA..." />
+                        </div>
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="cuit">CUIT</Label>
+                            <Input id="cuit" {...register('cuit')} placeholder="Ej: 30-50008932-9" />
+                        </div>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader><CardTitle className="text-lg">Condiciones de Pago</CardTitle></CardHeader>
+                    <CardContent>
+                        <Textarea {...register('paymentTerms')} placeholder="Describa las condiciones de pago..." rows={6} />
+                    </CardContent>
+                </Card>
             </div>
             
-            <div className="space-y-4">
-                <Label>Condiciones Específicas</Label>
-                {fields.map((field, index) => (
-                    <div key={field.id} className="grid gap-4 rounded-lg border p-4 relative">
-                        <Button type="button" variant="ghost" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => remove(index)}>
-                            <Trash2 className="h-4 w-4 text-destructive"/>
+            <Card>
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <CardTitle className="text-lg">Contactos</CardTitle>
+                        <Button type="button" variant="outline" size="sm" onClick={() => append({ name: '', phone: '', email: '' })}>
+                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Contacto
                         </Button>
-                        <div className="grid gap-2">
-                            <Label htmlFor={`spec-${index}-tasks`}>Mostrar durante la(s) tarea(s)</Label>
-                            <Controller
-                                control={control}
-                                name={`specifications.${index}.tasks`}
-                                render={({ field: { onChange, value } }) => (
-                                    <Select onValueChange={(val) => onChange(val ? [val] : [])} value={value?.[0] || ''}>
-                                        <SelectTrigger id={`spec-${index}-tasks`}>
-                                            <SelectValue placeholder="Seleccione una tarea..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {availableTasks.map(task => (
-                                                <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                )}
-                            />
-                             {errors.specifications?.[index]?.tasks && <p className="text-sm text-destructive">{errors.specifications?.[index]?.tasks?.message}</p>}
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor={`spec-${index}-description`}>Descripción de la Condición</Label>
-                            <Textarea id={`spec-${index}-description`} {...register(`specifications.${index}.description`)} placeholder="Ej: Usar siempre rodamientos SKF." />
-                             {errors.specifications?.[index]?.description && <p className="text-sm text-destructive">{errors.specifications?.[index]?.description?.message}</p>}
-                        </div>
-                         <div className="flex items-center space-x-2">
-                            <Controller
-                                control={control}
-                                name={`specifications.${index}.autoSelectTask`}
-                                render={({ field: { onChange, value, ref } }) => (
-                                    <Checkbox
-                                        id={`spec-${index}-autoSelect`}
-                                        checked={value}
-                                        onCheckedChange={onChange}
-                                        ref={ref}
-                                    />
-                                )}
-                            />
-                            <Label htmlFor={`spec-${index}-autoSelect`} className="text-sm font-normal">
-                                Marcar esta tarea automáticamente al crear una OT para este cliente.
-                            </Label>
-                        </div>
                     </div>
-                ))}
-                <Button type="button" variant="outline" onClick={() => append({ tasks: [], description: '', autoSelectTask: false })}>
-                    <PlusCircle className="mr-2 h-4 w-4" /> Añadir Condición
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-4">
+                        {fields.length > 0 ? fields.map((contact, index) => (
+                             <div key={contact.id} className="grid sm:grid-cols-3 gap-4 items-start p-3 rounded-md border bg-muted/50 relative">
+                                 <Button type="button" variant="ghost" size="icon" className="absolute top-1 right-1 h-7 w-7" onClick={() => remove(index)}>
+                                    <Trash2 className="h-4 w-4 text-destructive"/>
+                                </Button>
+                                <div className="grid gap-1.5">
+                                    <Label><User className="inline h-4 w-4 mr-1"/> Nombre y Apellido</Label>
+                                    <Input {...register(`contacts.${index}.name`)} placeholder="Juan Perez" />
+                                    {errors.contacts?.[index]?.name && <p className="text-sm text-destructive">{errors.contacts[index]?.name?.message}</p>}
+                                </div>
+                                 <div className="grid gap-1.5">
+                                    <Label><Phone className="inline h-4 w-4 mr-1"/> Teléfono</Label>
+                                    <Input {...register(`contacts.${index}.phone`)} placeholder="381-4567890" />
+                                </div>
+                                 <div className="grid gap-1.5">
+                                    <Label><Mail className="inline h-4 w-4 mr-1"/> Email</Label>
+                                    <Input type="email" {...register(`contacts.${index}.email`)} placeholder="juan.perez@email.com" />
+                                    {errors.contacts?.[index]?.email && <p className="text-sm text-destructive">{errors.contacts[index]?.email?.message}</p>}
+                                </div>
+                            </div>
+                        )) : (
+                            <p className="text-center text-sm text-muted-foreground py-4">No hay contactos agendados.</p>
+                        )}
+                    </div>
+                </CardContent>
+            </Card>
+
+            <Separator />
+            <div className="flex justify-end">
+                <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                    {initialData ? 'Guardar Cambios' : 'Crear Cliente'}
                 </Button>
             </div>
-            <Separator />
-            <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
-                {initialData ? 'Guardar Cambios' : 'Crear Cliente'}
-            </Button>
         </form>
     );
 }

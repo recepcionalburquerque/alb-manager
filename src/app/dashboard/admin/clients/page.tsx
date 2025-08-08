@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, ClipboardList, Trash2, Edit, Loader2, CheckCircle } from "lucide-react";
+import { PlusCircle, MoreHorizontal, ClipboardList, Trash2, Edit, Loader2, CheckCircle, FileUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
@@ -14,19 +14,21 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ClientForm, ClientWithId } from '@/components/client-form';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
+import { ClientConditionsForm } from '@/components/client-conditions-form';
 
 export default function ClientsPage() {
     const [clients, setClients] = useState<ClientWithId[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const [editingClient, setEditingClient] = useState<ClientWithId | null>(null);
+    const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
+    const [isConditionsDialogOpen, setIsConditionsDialogOpen] = useState(false);
+    const [selectedClient, setSelectedClient] = useState<ClientWithId | null>(null);
     const { toast } = useToast();
 
     useEffect(() => {
         setIsLoading(true);
         const unsubscribe = onSnapshot(collection(db, 'clients'), (snapshot) => {
             const firestoreClients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClientWithId))
-                .sort((a, b) => a.name.localeCompare(b.name));
+                .sort((a, b) => (a.tradeName || a.name).localeCompare(b.tradeName || b.name));
             setClients(firestoreClients);
             setIsLoading(false);
         }, (error) => {
@@ -42,14 +44,19 @@ export default function ClientsPage() {
         return () => unsubscribe();
     }, [toast]);
 
-    const handleEdit = (client: ClientWithId) => {
-        setEditingClient(client);
-        setIsDialogOpen(true);
+    const handleEditClient = (client: ClientWithId) => {
+        setSelectedClient(client);
+        setIsFormDialogOpen(true);
+    };
+
+     const handleEditConditions = (client: ClientWithId) => {
+        setSelectedClient(client);
+        setIsConditionsDialogOpen(true);
     };
     
     const handleAddNew = () => {
-        setEditingClient(null);
-        setIsDialogOpen(true);
+        setSelectedClient(null);
+        setIsFormDialogOpen(true);
     }
     
     const handleDelete = async (clientId: string, clientName: string) => {
@@ -77,10 +84,13 @@ export default function ClientsPage() {
                     <h1 className="text-3xl font-headline font-bold">Catálogo de Clientes</h1>
                     <p className="text-muted-foreground">Gestione los clientes y sus condiciones de trabajo específicas.</p>
                 </div>
-                <Button onClick={handleAddNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Añadir Nuevo Cliente
-                </Button>
+                <div className="flex gap-2">
+                    <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar (Próximamente)</Button>
+                    <Button onClick={handleAddNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Añadir Nuevo Cliente
+                    </Button>
+                </div>
             </div>
 
             <Card>
@@ -88,18 +98,26 @@ export default function ClientsPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Nombre del Cliente</TableHead>
-                                <TableHead>Condiciones Definidas</TableHead>
+                                <TableHead>Nombre de Fantasía</TableHead>
+                                <TableHead className="hidden md:table-cell">Razón Social</TableHead>
+                                <TableHead className="hidden lg:table-cell">CUIT</TableHead>
+                                <TableHead>Condiciones</TableHead>
                                 <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {isLoading ? (
-                                <TableRow><TableCell colSpan={3} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando clientes...</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={5} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando clientes...</TableCell></TableRow>
                             ) : clients.length > 0 ? (
                                 clients.map((client) => (
                                     <TableRow key={client.id}>
-                                        <TableCell className="font-medium">{client.name}</TableCell>
+                                        <TableCell className="font-medium">
+                                            <button onClick={() => handleEditClient(client)} className="hover:underline text-primary text-left">
+                                                {client.tradeName || client.name}
+                                            </button>
+                                        </TableCell>
+                                        <TableCell className="hidden md:table-cell text-muted-foreground">{client.businessName}</TableCell>
+                                        <TableCell className="hidden lg:table-cell text-muted-foreground">{client.cuit}</TableCell>
                                         <TableCell>
                                             {client.specifications && client.specifications.length > 0 ? (
                                                 <Badge variant="outline" className="border-blue-500 text-blue-600 flex items-center gap-2 w-fit">
@@ -121,28 +139,33 @@ export default function ClientsPage() {
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-                                                        <DropdownMenuItem onClick={() => handleEdit(client)}>
+                                                        <DropdownMenuItem onClick={() => handleEditClient(client)}>
                                                             <Edit className="mr-2 h-4 w-4" />
-                                                            Editar
+                                                            Editar Datos del Cliente
                                                         </DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={() => handleEditConditions(client)}>
+                                                            <ClipboardList className="mr-2 h-4 w-4" />
+                                                            Editar Condiciones de Tarea
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuSeparator />
                                                         <AlertDialogTrigger asChild>
                                                             <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={(e) => e.preventDefault()}>
                                                                 <Trash2 className="mr-2 h-4 w-4" />
-                                                                Eliminar
+                                                                Eliminar Cliente
                                                             </DropdownMenuItem>
                                                         </AlertDialogTrigger>
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                                  <AlertDialogContent>
                                                     <AlertDialogHeader>
-                                                        <AlertDialogTitle>¿Está seguro de eliminar a {client.name}?</AlertDialogTitle>
+                                                        <AlertDialogTitle>¿Está seguro de eliminar a {client.tradeName || client.name}?</AlertDialogTitle>
                                                         <AlertDialogDescription>
                                                             Esta acción no se puede deshacer. Se eliminará permanentemente el cliente y todas sus condiciones asociadas.
                                                         </AlertDialogDescription>
                                                     </AlertDialogHeader>
                                                     <AlertDialogFooter>
                                                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                                        <AlertDialogAction onClick={() => handleDelete(client.id, client.name)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                                                        <AlertDialogAction onClick={() => handleDelete(client.id, client.tradeName || client.name)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
                                                     </AlertDialogFooter>
                                                 </AlertDialogContent>
                                             </AlertDialog>
@@ -151,7 +174,7 @@ export default function ClientsPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={3} className="h-24 text-center">
+                                    <TableCell colSpan={5} className="h-24 text-center">
                                         No hay clientes en el catálogo. ¡Añada el primero para comenzar!
                                     </TableCell>
                                 </TableRow>
@@ -161,15 +184,27 @@ export default function ClientsPage() {
                 </CardContent>
             </Card>
             
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+            <Dialog open={isFormDialogOpen} onOpenChange={setIsFormDialogOpen}>
+                <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
-                        <DialogTitle>{editingClient ? 'Editar Cliente' : 'Añadir Nuevo Cliente'}</DialogTitle>
+                        <DialogTitle>{selectedClient ? 'Editar Cliente' : 'Añadir Nuevo Cliente'}</DialogTitle>
                         <DialogDescription>
-                            {editingClient ? `Modifique los datos de ${editingClient.name}.` : 'Complete los datos del nuevo cliente y sus condiciones de trabajo.'}
+                            {selectedClient ? `Modifique los datos de ${selectedClient.tradeName || selectedClient.name}.` : 'Complete los datos fiscales, de pago y contactos del nuevo cliente.'}
                         </DialogDescription>
                     </DialogHeader>
-                    <ClientForm initialData={editingClient} onFormSubmit={() => setIsDialogOpen(false)} />
+                    <ClientForm initialData={selectedClient} onFormSubmit={() => setIsFormDialogOpen(false)} />
+                </DialogContent>
+            </Dialog>
+
+             <Dialog open={isConditionsDialogOpen} onOpenChange={setIsConditionsDialogOpen}>
+                <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle>Editar Condiciones de Tarea</DialogTitle>
+                        <DialogDescription>
+                            Gestionando las condiciones específicas para {selectedClient?.tradeName || selectedClient?.name}.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ClientConditionsForm initialData={selectedClient} onFormSubmit={() => setIsConditionsDialogOpen(false)} />
                 </DialogContent>
             </Dialog>
         </div>
