@@ -100,12 +100,18 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
 }
 
 const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avatars: Record<string, string> }) => {
-    const { leader, collaborators, isAnyParticipantActive } = group;
+    const { leader, collaborators } = group;
     const allParticipants = [leader, ...collaborators];
     
-    // The total accumulated time should be the sum of all individual accumulated times.
-    // The LiveTaskTimer will handle the "live" part based on the isAnyParticipantActive flag.
-    const totalAccumulatedTime = allParticipants.reduce((sum, p) => sum + p.accumulatedTime, 0);
+    // Correctly calculate the total time by summing up each participant's contribution.
+    const totalAccumulatedTime = allParticipants.reduce((sum, p) => {
+        // For each participant, calculate their elapsed time up to now.
+        const theirTime = (p.accumulatedTime || 0) + (p.status === 'En Proceso' && p.lastStartTime ? (Date.now() - p.lastStartTime) / 1000 : 0);
+        return sum + theirTime;
+    }, 0);
+
+    // Any participant in "En Proceso" makes the whole group active for the timer.
+    const isAnyParticipantActive = allParticipants.some(p => p.status === 'En Proceso');
 
     const getAvatar = (user: AggregatedTask) => {
         const dbUser = userDatabase.users.find(u => u.id === user.userId);
