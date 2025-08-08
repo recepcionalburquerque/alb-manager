@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info, Loader2, CheckCircle, Search, Trash2, Edit, Truck } from "lucide-react";
+import { MoreHorizontal, PlusCircle, PackageSearch, ChevronsUpDown, Info, Loader2, CheckCircle, Search, Trash2, Edit, Truck, DollarSign } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import Link from "next/link";
@@ -29,6 +29,7 @@ import { userDatabase } from '@/lib/mock-data';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { CurrentTaskInfo } from '../tasks/current/page';
+import { Separator } from '@/components/ui/separator';
 
 export interface Requirement {
     id: string;
@@ -473,7 +474,7 @@ export default function RequirementsPage() {
                                    </div>
                                </CardHeader>
                                <CardContent className="p-4 pt-2">
-                                    <div className="flex flex-col space-y-2 text-sm">
+                                    <div className="flex flex-col space-y-3 text-sm">
                                         <div className="flex justify-between items-center">
                                             <Badge variant={req.type === 'Adquisición' ? 'default' : 'secondary'}>{req.type}</Badge>
                                             <Badge className={cn(getStatusBadge(req.status))}>{req.status}</Badge>
@@ -482,6 +483,17 @@ export default function RequirementsPage() {
                                             <p><span className="font-semibold text-xs">Solicitado:</span> {format(new Date(req.createdAt), 'dd/MM/yyyy')} por {req.requesterName}</p>
                                             {req.otDeliveryDate && <p><span className="font-semibold text-xs text-red-600">Entrega OT:</span> {format(new Date(req.otDeliveryDate), 'dd/MM/yyyy')}</p>}
                                          </div>
+                                        {req.purchaseProvider && (
+                                            <>
+                                                <Separator />
+                                                <div className="space-y-1 text-xs p-2 bg-muted/50 rounded-md">
+                                                    <p className="font-semibold">Info. de Compra:</p>
+                                                    <p><span className="text-muted-foreground">Proveedor:</span> {req.purchaseProvider}</p>
+                                                    <p><span className="text-muted-foreground">Costo:</span> {req.purchaseCost ? `$${req.purchaseCost.toLocaleString('es-AR')}` : 'N/A'}</p>
+                                                    {req.purchaseNotes && <p><span className="text-muted-foreground">Notas:</span> {req.purchaseNotes}</p>}
+                                                </div>
+                                            </>
+                                        )}
                                     </div>
                                     <div className="flex justify-end mt-2">
                                         <AlertDialog>
