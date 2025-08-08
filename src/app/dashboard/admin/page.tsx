@@ -190,16 +190,16 @@ function PaginatedOtSummary() {
             }, {} as Record<string, CompletedTask[]>);
 
             const aggregatedTasks: AggregatedTaskInfo[] = Object.entries(tasksGroupedByType).map(([taskType, taskSegments]) => {
-                // Sort segments chronologically to calculate individual contributions correctly
+                // FASE 1: PREPARACIÓN - Ordenar cronológicamente
                 taskSegments.sort((a, b) => (a.completionTimestamp || 0) - (b.completionTimestamp || 0));
 
-                let lastCumulativeTime = 0;
+                let lastCumulativeTimeForTaskType = 0;
                 const userContributions: Record<string, number> = {};
 
+                // FASE 2: CÁLCULO - Calcular aporte individual
                 taskSegments.forEach(segment => {
                     const segmentCumulativeTime = segment.actualTime || 0;
-                    // This is the crucial fix: calculate the delta, not just sum the cumulative value
-                    const individualContribution = segmentCumulativeTime - lastCumulativeTime;
+                    const individualContribution = segmentCumulativeTime - lastCumulativeTimeForTaskType;
                     
                     if (individualContribution > 0) {
                          if (!userContributions[segment.userId]) {
@@ -207,22 +207,20 @@ function PaginatedOtSummary() {
                         }
                         userContributions[segment.userId] += individualContribution;
                     }
-
-                    // Update the last cumulative time for the next segment's calculation
-                    lastCumulativeTime = segmentCumulativeTime;
+                    lastCumulativeTimeForTaskType = segmentCumulativeTime;
                 });
                 
-                // The total time is the last recorded cumulative time
-                const totalActualTimeInSeconds = lastCumulativeTime;
+                const totalActualTimeInSeconds = lastCumulativeTimeForTaskType;
 
                 const firstSegment = taskSegments[0];
                 const suggestedTime = firstSegment?.originalSuggestedTime ?? firstSegment?.suggestedTime ?? null;
                 const taskNameFromDoc = firstSegment.taskName;
 
+                // FASE 3: CONSOLIDACIÓN Y PRESENTACIÓN
                 const participants = Object.entries(userContributions).map(([userId, totalTime]) => ({
                     userId,
                     userName: users.find(u => u.id === userId)?.name || 'N/A',
-                    totalTime: totalTime / 3600, // convert seconds to hours for display
+                    totalTime: totalTime / 3600, // convert seconds to hours
                 }));
 
                 const totalActualTimeInHours = totalActualTimeInSeconds / 3600;
@@ -462,4 +460,3 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
-
