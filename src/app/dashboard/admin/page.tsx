@@ -171,85 +171,86 @@ function PaginatedOtSummary() {
 
 
     const workOrders = useMemo(() => {
-    return ots.map(ot => {
-        const tasksForThisOt = tasksForOts[ot.id] || [];
-        const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
-
-        // Group all raw task segments by their type (e.g., "bobinado")
-        const tasksGroupedByType: Record<string, CompletedTask[]> = {};
-        for (const task of completedTasks) {
-            const taskType = task.details.task;
-            if (!tasksGroupedByType[taskType]) {
-                tasksGroupedByType[taskType] = [];
+        return ots.map(ot => {
+            const tasksForThisOt = tasksForOts[ot.id] || [];
+            const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
+    
+            const tasksGroupedByType: Record<string, CompletedTask[]> = {};
+            for (const task of completedTasks) {
+                const taskType = task.details.task;
+                if (!tasksGroupedByType[taskType]) {
+                    tasksGroupedByType[taskType] = [];
+                }
+                tasksGroupedByType[taskType].push(task);
             }
-            tasksGroupedByType[taskType].push(task);
-        }
-
-        const aggregatedTasks: AggregatedTaskInfo[] = Object.values(tasksGroupedByType).map(taskSegments => {
-            const firstSegment = taskSegments[0];
-            const isCollaboration = taskSegments.some(s => s.collaborationInfo);
-            let totalActualTimeSeconds = 0;
-            const participantContributions: Record<string, number> = {};
-
-            if (isCollaboration) {
-                // Logic for Collaboration (Parallel Work): Sum of individual efforts
-                taskSegments.forEach(segment => {
-                    const segmentTime = segment.actualTime || 0;
-                    totalActualTimeSeconds += segmentTime;
-                    if (!participantContributions[segment.userId]) {
-                        participantContributions[segment.userId] = 0;
+    
+            const aggregatedTasks: AggregatedTaskInfo[] = Object.entries(tasksGroupedByType).map(([taskType, taskSegments]) => {
+                const firstSegment = taskSegments[0];
+                const isCollaboration = taskSegments.some(s => s.collaborationInfo);
+                let totalActualTimeSeconds = 0;
+                const participantContributions: Record<string, number> = {};
+    
+                if (isCollaboration) {
+                    // Logic for Collaboration (Parallel Work): Sum of individual efforts.
+                    taskSegments.forEach(segment => {
+                        const segmentTime = segment.actualTime || 0;
+                        totalActualTimeSeconds += segmentTime;
+                        if (!participantContributions[segment.userId]) {
+                            participantContributions[segment.userId] = 0;
+                        }
+                        participantContributions[segment.userId] += segmentTime;
+                    });
+                } else {
+                    // Logic for Serial Work (Simple tasks or Transfers).
+                    // The total time is the accumulated time of the last segment.
+                    const sortedSegments = [...taskSegments].sort((a, b) => a.completionTimestamp - b.completionTimestamp);
+                    
+                    if (sortedSegments.length > 0) {
+                        totalActualTimeSeconds = sortedSegments[sortedSegments.length - 1].actualTime;
+                        
+                        let lastAccumulatedTime = 0;
+                        sortedSegments.forEach(segment => {
+                            const segmentIndividualTime = (segment.actualTime || 0) - lastAccumulatedTime;
+                            if (!participantContributions[segment.userId]) {
+                                participantContributions[segment.userId] = 0;
+                            }
+                            participantContributions[segment.userId] += segmentIndividualTime;
+                            lastAccumulatedTime = segment.actualTime || 0;
+                        });
                     }
-                    participantContributions[segment.userId] += segmentTime;
-                });
-            } else {
-                // Logic for Serial Work (Simple tasks or Transfers)
-                const sortedSegments = [...taskSegments].sort((a, b) => a.completionTimestamp - b.completionTimestamp);
-                let lastCumulativeTime = 0;
-
-                sortedSegments.forEach(segment => {
-                    const segmentCumulativeTime = segment.actualTime || 0;
-                    const segmentActualTime = segmentCumulativeTime - lastCumulativeTime;
-                    lastCumulativeTime = segmentCumulativeTime;
-
-                    if (!participantContributions[segment.userId]) {
-                        participantContributions[segment.userId] = 0;
-                    }
-                    participantContributions[segment.userId] += segmentActualTime;
-                });
-                totalActualTimeSeconds = lastCumulativeTime;
-            }
-
-            const participants = Object.entries(participantContributions).map(([userId, totalTime]) => ({
-                userId,
-                userName: users.find(u => u.id === userId)?.name || 'N/A',
-                totalTime: totalTime / 3600, // convert to hours for display
-            }));
-
-            const suggestedTime = firstSegment.originalSuggestedTime ?? firstSegment.suggestedTime ?? null;
-
-            return {
-                taskType: firstSegment.details.task,
-                taskLabel: firstSegment.taskName || 'N/A',
-                totalActualTime: totalActualTimeSeconds / 3600,
-                suggestedTime: suggestedTime,
-                performance: getPerformanceFromTimes(suggestedTime, totalActualTimeSeconds / 3600),
-                participants,
-                isMecanizado: firstSegment.details.task === 'mecanizado_torneria',
-                isCollaboration,
-                isTransfer: taskSegments.some(s => s.transferId),
-            };
+                }
+    
+                const participants = Object.entries(participantContributions).map(([userId, totalTime]) => ({
+                    userId,
+                    userName: users.find(u => u.id === userId)?.name || 'N/A',
+                    totalTime: totalTime / 3600, // convert to hours for display
+                }));
+    
+                const suggestedTime = firstSegment.originalSuggestedTime ?? firstSegment.suggestedTime ?? null;
+    
+                return {
+                    taskType: firstSegment.details.task,
+                    taskLabel: firstSegment.taskName || 'N/A',
+                    totalActualTime: totalActualTimeSeconds / 3600,
+                    suggestedTime: suggestedTime,
+                    performance: getPerformanceFromTimes(suggestedTime, totalActualTimeSeconds / 3600),
+                    participants,
+                    isMecanizado: firstSegment.details.task === 'mecanizado_torneria',
+                    isCollaboration,
+                    isTransfer: taskSegments.some(s => s.transferId),
+                };
+            });
+    
+            const totalExpectedTime = aggregatedTasks.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
+            const totalRealTime = aggregatedTasks.reduce((acc, task) => acc + task.totalActualTime, 0);
+            const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
+            
+            const allIntervenedUserIds = new Set(completedTasks.map(s => s.userId));
+            const interventions = Array.from(allIntervenedUserIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
+    
+            return { ...ot, tasks: aggregatedTasks, totalExpectedTime, totalRealTime, performance, interventions };
         });
-
-        const totalExpectedTime = aggregatedTasks.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
-        const totalRealTime = aggregatedTasks.reduce((acc, task) => acc + task.totalActualTime, 0);
-        const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
-        
-        const allIntervenedUserIds = new Set(completedTasks.map(s => s.userId));
-        const interventions = Array.from(allIntervenedUserIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
-
-        return { ...ot, tasks: aggregatedTasks, totalExpectedTime, totalRealTime, performance, interventions };
-    });
-}, [ots, tasksForOts]);
+    }, [ots, tasksForOts]);
 
 
     const idealTimesMap = useMemo(() => {
@@ -466,3 +467,5 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
+
+    
