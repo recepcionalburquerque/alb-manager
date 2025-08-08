@@ -179,8 +179,7 @@ function PaginatedOtSummary() {
             const interventions = Array.from(allIntervenedUserIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
 
             const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
-            completedTasks.sort((a, b) => (a.completionTimestamp || 0) - (b.completionTimestamp || 0));
-
+            
             const tasksGroupedByType = completedTasks.reduce((acc, task) => {
                 const taskType = task.details.task;
                 if (!acc[taskType]) {
@@ -191,11 +190,15 @@ function PaginatedOtSummary() {
             }, {} as Record<string, CompletedTask[]>);
 
             const aggregatedTasks: AggregatedTaskInfo[] = Object.entries(tasksGroupedByType).map(([taskType, taskSegments]) => {
+                // Sort segments chronologically to calculate individual contributions correctly
+                taskSegments.sort((a, b) => (a.completionTimestamp || 0) - (b.completionTimestamp || 0));
+
                 let lastCumulativeTime = 0;
                 const userContributions: Record<string, number> = {};
 
                 taskSegments.forEach(segment => {
                     const segmentCumulativeTime = segment.actualTime || 0;
+                    // This is the crucial fix: calculate the delta, not just sum the cumulative value
                     const individualContribution = segmentCumulativeTime - lastCumulativeTime;
                     
                     if (individualContribution > 0) {
@@ -205,10 +208,12 @@ function PaginatedOtSummary() {
                         userContributions[segment.userId] += individualContribution;
                     }
 
+                    // Update the last cumulative time for the next segment's calculation
                     lastCumulativeTime = segmentCumulativeTime;
                 });
                 
-                const totalActualTime = lastCumulativeTime / 3600;
+                // The total time is the last recorded cumulative time
+                const totalActualTimeInSeconds = lastCumulativeTime;
 
                 const firstSegment = taskSegments[0];
                 const suggestedTime = firstSegment?.originalSuggestedTime ?? firstSegment?.suggestedTime ?? null;
@@ -217,15 +222,17 @@ function PaginatedOtSummary() {
                 const participants = Object.entries(userContributions).map(([userId, totalTime]) => ({
                     userId,
                     userName: users.find(u => u.id === userId)?.name || 'N/A',
-                    totalTime: totalTime / 3600,
+                    totalTime: totalTime / 3600, // convert seconds to hours for display
                 }));
+
+                const totalActualTimeInHours = totalActualTimeInSeconds / 3600;
 
                 return {
                     taskType,
                     taskLabel: availableTasks.find(t => t.id === taskType)?.label || taskNameFromDoc || 'N/A',
-                    totalActualTime,
+                    totalActualTime: totalActualTimeInHours,
                     suggestedTime,
-                    performance: getPerformanceFromTimes(suggestedTime, totalActualTime),
+                    performance: getPerformanceFromTimes(suggestedTime, totalActualTimeInHours),
                     participants,
                     isMecanizado: taskType === 'mecanizado_torneria',
                     isCollaboration: taskSegments.some(t => !!t.collaborationInfo),
