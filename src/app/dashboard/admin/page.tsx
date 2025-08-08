@@ -171,81 +171,86 @@ function PaginatedOtSummary() {
 
 
     const workOrders = useMemo(() => {
-        return ots.map(ot => {
-            const tasksForThisOt = tasksForOts[ot.id] || [];
-            const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
-    
-            // Step 1: Group all raw task segments by their type (e.g., "bobinado", "cortado_aislado")
-            const tasksGroupedByType: Record<string, CompletedTask[]> = {};
-            for (const task of completedTasks) {
-                const taskType = task.details.task;
-                if (!tasksGroupedByType[taskType]) {
-                    tasksGroupedByType[taskType] = [];
-                }
-                tasksGroupedByType[taskType].push(task);
+    return ots.map(ot => {
+        const tasksForThisOt = tasksForOts[ot.id] || [];
+        const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
+
+        // Group all raw task segments by their type (e.g., "bobinado")
+        const tasksGroupedByType: Record<string, CompletedTask[]> = {};
+        for (const task of completedTasks) {
+            const taskType = task.details.task;
+            if (!tasksGroupedByType[taskType]) {
+                tasksGroupedByType[taskType] = [];
             }
-    
-            // Step 2: Process each group to calculate correct individual times and aggregate data
-            const aggregatedTasks: AggregatedTaskInfo[] = Object.values(tasksGroupedByType).map(taskSegments => {
-                // Step 2a: Sort segments chronologically to process them in order
+            tasksGroupedByType[taskType].push(task);
+        }
+
+        const aggregatedTasks: AggregatedTaskInfo[] = Object.values(tasksGroupedByType).map(taskSegments => {
+            const firstSegment = taskSegments[0];
+            const isCollaboration = taskSegments.some(s => s.collaborationInfo);
+            let totalActualTimeSeconds = 0;
+            const participantContributions: Record<string, number> = {};
+
+            if (isCollaboration) {
+                // Logic for Collaboration (Parallel Work): Sum of individual efforts
+                taskSegments.forEach(segment => {
+                    const segmentTime = segment.actualTime || 0;
+                    totalActualTimeSeconds += segmentTime;
+                    if (!participantContributions[segment.userId]) {
+                        participantContributions[segment.userId] = 0;
+                    }
+                    participantContributions[segment.userId] += segmentTime;
+                });
+            } else {
+                // Logic for Serial Work (Simple tasks or Transfers)
                 const sortedSegments = [...taskSegments].sort((a, b) => a.completionTimestamp - b.completionTimestamp);
-                
                 let lastCumulativeTime = 0;
-                const participantContributions: Record<string, number> = {};
-                let isCollaboration = false;
-                let isTransfer = false;
-    
-                // Step 2b: Iterate through sorted segments to calculate individual contributions
+
                 sortedSegments.forEach(segment => {
                     const segmentCumulativeTime = segment.actualTime || 0;
-                    // The actual time for this specific segment is the difference from the last one
                     const segmentActualTime = segmentCumulativeTime - lastCumulativeTime;
-                    lastCumulativeTime = segmentCumulativeTime; // Update for the next iteration
-    
+                    lastCumulativeTime = segmentCumulativeTime;
+
                     if (!participantContributions[segment.userId]) {
                         participantContributions[segment.userId] = 0;
                     }
                     participantContributions[segment.userId] += segmentActualTime;
-    
-                    if (segment.collaborationInfo) isCollaboration = true;
-                    if (segment.transferId) isTransfer = true;
                 });
-    
-                // Step 2c: Consolidate the results for this task type
-                const firstSegment = sortedSegments[0];
-                const totalActualTimeSeconds = Object.values(participantContributions).reduce((sum, time) => sum + time, 0);
-                
-                const participants = Object.entries(participantContributions).map(([userId, totalTime]) => ({
-                    userId,
-                    userName: users.find(u => u.id === userId)?.name || 'N/A',
-                    totalTime: totalTime / 3600, // convert to hours for display
-                }));
+                totalActualTimeSeconds = lastCumulativeTime;
+            }
 
-                const suggestedTime = firstSegment.originalSuggestedTime ?? firstSegment.suggestedTime ?? null;
-    
-                return {
-                    taskType: firstSegment.details.task,
-                    taskLabel: firstSegment.taskName || 'N/A',
-                    totalActualTime: totalActualTimeSeconds / 3600, // convert to hours
-                    suggestedTime: suggestedTime,
-                    performance: getPerformanceFromTimes(suggestedTime, totalActualTimeSeconds / 3600),
-                    participants,
-                    isMecanizado: firstSegment.details.task === 'mecanizado_torneria',
-                    isCollaboration,
-                    isTransfer,
-                };
-            });
-    
-            const totalExpectedTime = aggregatedTasks.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
-            const totalRealTime = aggregatedTasks.reduce((acc, task) => acc + task.totalActualTime, 0);
-            const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
-            
-            const allIntervenedUserIds = new Set(completedTasks.map(s => s.userId));
-            const interventions = Array.from(allIntervenedUserIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
-    
-            return { ...ot, tasks: aggregatedTasks, totalExpectedTime, totalRealTime, performance, interventions };
+            const participants = Object.entries(participantContributions).map(([userId, totalTime]) => ({
+                userId,
+                userName: users.find(u => u.id === userId)?.name || 'N/A',
+                totalTime: totalTime / 3600, // convert to hours for display
+            }));
+
+            const suggestedTime = firstSegment.originalSuggestedTime ?? firstSegment.suggestedTime ?? null;
+
+            return {
+                taskType: firstSegment.details.task,
+                taskLabel: firstSegment.taskName || 'N/A',
+                totalActualTime: totalActualTimeSeconds / 3600,
+                suggestedTime: suggestedTime,
+                performance: getPerformanceFromTimes(suggestedTime, totalActualTimeSeconds / 3600),
+                participants,
+                isMecanizado: firstSegment.details.task === 'mecanizado_torneria',
+                isCollaboration,
+                isTransfer: taskSegments.some(s => s.transferId),
+            };
         });
-    }, [ots, tasksForOts]);
+
+        const totalExpectedTime = aggregatedTasks.reduce((acc, task) => acc + (task.suggestedTime || 0), 0);
+        const totalRealTime = aggregatedTasks.reduce((acc, task) => acc + task.totalActualTime, 0);
+        const performance = getPerformanceFromTimes(totalExpectedTime, totalRealTime > 0 ? totalRealTime : null);
+        
+        const allIntervenedUserIds = new Set(completedTasks.map(s => s.userId));
+        const interventions = Array.from(allIntervenedUserIds).map(uid => users.find(u => u.id === uid)?.name).filter(Boolean) as string[];
+
+        return { ...ot, tasks: aggregatedTasks, totalExpectedTime, totalRealTime, performance, interventions };
+    });
+}, [ots, tasksForOts]);
+
 
     const idealTimesMap = useMemo(() => {
         const map = new Map<string, IdealTime>();
@@ -375,7 +380,7 @@ function PaginatedOtSummary() {
                                                                 </Dialog>
                                                             ) : ( task.taskLabel )}
                                                             {(task.isCollaboration || task.isTransfer) && (
-                                                                <Badge variant="outline" className='border-blue-500 text-blue-600 mt-1 sm:mt-0'><LinkIcon className="h-3 w-3 mr-1" />{task.isTransfer ? 'Transferencia' : 'Colaboración'}</Badge>
+                                                                <Badge variant="outline" className='border-blue-500 text-blue-600 mt-1 sm:mt-0'><LinkIcon className="h-3 w-3 mr-1" />{task.isCollaboration ? 'Colaboración' : 'Transferencia'}</Badge>
                                                             )}
                                                             <div className="block md:hidden text-xs text-muted-foreground mt-1">({task.participants.map(p => p.userName).join(', ')})</div>
                                                           </div>
