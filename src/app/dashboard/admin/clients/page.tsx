@@ -13,9 +13,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ClientForm, ClientWithId } from '@/components/client-form';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
+import { collection, onSnapshot, deleteDoc, doc, getDocs, where, query, addDoc } from 'firebase/firestore';
 import { ClientConditionsForm } from '@/components/client-conditions-form';
 import { Input } from '@/components/ui/input';
+import { ClientImporter } from '@/components/client-importer';
 
 const CLIENTS_PER_PAGE = 5;
 
@@ -24,6 +25,7 @@ export default function ClientsPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
     const [isConditionsDialogOpen, setIsConditionsDialogOpen] = useState(false);
+    const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
     const [selectedClient, setSelectedClient] = useState<ClientWithId | null>(null);
     const { toast } = useToast();
 
@@ -103,6 +105,37 @@ export default function ClientsPage() {
         }
     };
 
+    const handleAddImportedClients = async (importedClients: Omit<Client, 'id'>[]) => {
+        try {
+            let addedCount = 0;
+            for (const client of importedClients) {
+                // Basic check for existing client by CUIT if available
+                if (client.cuit) {
+                    const q = query(collection(db, 'clients'), where('cuit', '==', client.cuit));
+                    const existing = await getDocs(q);
+                    if (!existing.empty) {
+                        console.warn(`Skipping existing client with CUIT: ${client.cuit}`);
+                        continue; // Skip if client already exists
+                    }
+                }
+                await addDoc(collection(db, 'clients'), client);
+                addedCount++;
+            }
+            setIsImportDialogOpen(false);
+             toast({
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">Importación Exitosa</span>
+                    </div>
+                ),
+                description: `${addedCount} nuevos clientes han sido añadidos.`,
+            });
+        } catch (e) {
+            toast({ title: "Error de Importación", description: "Algunos clientes no pudieron ser importados.", variant: "destructive" });
+        }
+    }
+
     return (
         <div className="space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -111,7 +144,20 @@ export default function ClientsPage() {
                     <p className="text-muted-foreground">Gestione los clientes y sus condiciones de trabajo específicas.</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar (Próximamente)</Button>
+                     <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
+                        <DialogTrigger asChild>
+                            <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                             <DialogHeader>
+                                <DialogTitle>Importar Clientes desde Excel</DialogTitle>
+                                <DialogDescription>
+                                    Suba un archivo .xlsx para cargar clientes en lote.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <ClientImporter onImport={handleAddImportedClients} />
+                        </DialogContent>
+                    </Dialog>
                     <Button onClick={handleAddNew} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                         <PlusCircle className="mr-2 h-4 w-4" />
                         Añadir Nuevo Cliente
