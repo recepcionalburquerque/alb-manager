@@ -1,11 +1,11 @@
 // src/app/dashboard/admin/clients/page.tsx
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, ClipboardList, Trash2, Edit, Loader2, CheckCircle, FileUp } from "lucide-react";
+import { PlusCircle, MoreHorizontal, ClipboardList, Trash2, Edit, Loader2, CheckCircle, FileUp, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
@@ -15,6 +15,9 @@ import { ClientForm, ClientWithId } from '@/components/client-form';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, deleteDoc, doc } from 'firebase/firestore';
 import { ClientConditionsForm } from '@/components/client-conditions-form';
+import { Input } from '@/components/ui/input';
+
+const CLIENTS_PER_PAGE = 5;
 
 export default function ClientsPage() {
     const [clients, setClients] = useState<ClientWithId[]>([]);
@@ -23,6 +26,10 @@ export default function ClientsPage() {
     const [isConditionsDialogOpen, setIsConditionsDialogOpen] = useState(false);
     const [selectedClient, setSelectedClient] = useState<ClientWithId | null>(null);
     const { toast } = useToast();
+
+    // State for search and pagination
+    const [searchQuery, setSearchQuery] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
 
     useEffect(() => {
         setIsLoading(true);
@@ -43,6 +50,25 @@ export default function ClientsPage() {
 
         return () => unsubscribe();
     }, [toast]);
+
+    const filteredClients = useMemo(() => {
+        if (!searchQuery) {
+            return clients;
+        }
+        const lowercasedQuery = searchQuery.toLowerCase();
+        return clients.filter(client =>
+            (client.tradeName || client.name).toLowerCase().includes(lowercasedQuery) ||
+            client.businessName?.toLowerCase().includes(lowercasedQuery) ||
+            client.cuit?.toLowerCase().includes(lowercasedQuery)
+        );
+    }, [clients, searchQuery]);
+
+    const paginatedClients = useMemo(() => {
+        const startIndex = (currentPage - 1) * CLIENTS_PER_PAGE;
+        return filteredClients.slice(startIndex, startIndex + CLIENTS_PER_PAGE);
+    }, [filteredClients, currentPage]);
+
+    const totalPages = Math.ceil(filteredClients.length / CLIENTS_PER_PAGE);
 
     const handleEditClient = (client: ClientWithId) => {
         setSelectedClient(client);
@@ -94,6 +120,21 @@ export default function ClientsPage() {
             </div>
 
             <Card>
+                 <CardHeader>
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            type="search"
+                            placeholder="Buscar por nombre, razón social o CUIT..."
+                            className="pl-8 sm:w-[300px]"
+                            value={searchQuery}
+                            onChange={(e) => {
+                                setSearchQuery(e.target.value);
+                                setCurrentPage(1); // Reset to first page on search
+                            }}
+                        />
+                    </div>
+                </CardHeader>
                 <CardContent className="p-0">
                     <Table>
                         <TableHeader>
@@ -108,8 +149,8 @@ export default function ClientsPage() {
                         <TableBody>
                             {isLoading ? (
                                 <TableRow><TableCell colSpan={5} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando clientes...</TableCell></TableRow>
-                            ) : clients.length > 0 ? (
-                                clients.map((client) => (
+                            ) : paginatedClients.length > 0 ? (
+                                paginatedClients.map((client) => (
                                     <TableRow key={client.id}>
                                         <TableCell className="font-medium">
                                             <button onClick={() => handleEditClient(client)} className="hover:underline text-primary text-left">
@@ -175,13 +216,36 @@ export default function ClientsPage() {
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={5} className="h-24 text-center">
-                                        No hay clientes en el catálogo. ¡Añada el primero para comenzar!
+                                        No hay clientes que coincidan con la búsqueda.
                                     </TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
                     </Table>
                 </CardContent>
+                 {totalPages > 1 && (
+                    <CardFooter className="flex items-center justify-end space-x-2 py-4 border-t">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                            disabled={currentPage === 1}
+                        >
+                            Anterior
+                        </Button>
+                        <span className="text-sm text-muted-foreground">
+                            Página {currentPage} de {totalPages}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                            disabled={currentPage === totalPages}
+                        >
+                            Siguiente
+                        </Button>
+                    </CardFooter>
+                )}
             </Card>
             
             <Dialog open={isFormDialogOpen} onOpenChange={setIsFormDialogOpen}>
