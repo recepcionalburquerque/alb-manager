@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -30,6 +30,7 @@ import type { DailyActivity } from '@/lib/firestore';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const WORKDAY_HOURS = 9;
+const COST_OTS_PER_PAGE = 10;
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
@@ -122,8 +123,14 @@ export default function ReportsPage() {
     const [kpiTasks, setKpiTasks] = useState<CompletedTask[]>([]);
     const [operatorTasks, setOperatorTasks] = useState<CompletedTask[]>([]);
     const [operatorActivity, setOperatorActivity] = useState<DailyActivity[]>([]);
-    const [costTasks, setCostTasks] = useState<CompletedTask[]>([]);
     const [otHighlightsTasks, setOtHighlightsTasks] = useState<CompletedTask[]>([]);
+    
+    // **NEW** State for Cost Analysis
+    const [costOts, setCostOts] = useState<OT[]>([]);
+    const [costTasksForOts, setCostTasksForOts] = useState<Record<string, CompletedTask[]>>({});
+    const [isCostLoading, setIsCostLoading] = useState(true);
+    const [costCurrentPage, setCostCurrentPage] = useState(1);
+    const [totalCostOts, setTotalCostOts] = useState(0);
 
     const [kpiDateRange, setKpiDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
     const [operatorDateRange, setOperatorDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
@@ -210,14 +217,87 @@ export default function ReportsPage() {
     }, [operatorDateRange]);
 
     useEffect(() => {
-        const unsub = createTasksDateRangeQuery(costDateRange, setCostTasks);
-        return () => unsub();
-    }, [costDateRange]);
-
-    useEffect(() => {
         const unsub = createTasksDateRangeQuery(otHighlightsDateRange, setOtHighlightsTasks);
         return () => unsub();
     }, [otHighlightsDateRange]);
+
+    // **NEW** Efficient data fetching for Cost Analysis
+    useEffect(() => {
+        setIsCostLoading(true);
+        if (!costDateRange?.from) {
+            setIsCostLoading(false);
+            return;
+        }
+
+        const from = startOfDay(costDateRange.from);
+        const to = endOfDay(costDateRange.to || costDateRange.from);
+        
+        // Step 1: Query OTs that had tasks completed in the date range
+        const tasksInDateRangeQuery = query(collection(db, 'tasks'),
+            where('status', '==', 'Finalizada'),
+            where('completionTimestamp', '>=', from.getTime()),
+            where('completionTimestamp', '<=', to.getTime())
+        );
+
+        const unsubscribeTasks = onSnapshot(tasksInDateRangeQuery, async (tasksSnapshot) => {
+            const otIdsWithActivity = [...new Set(tasksSnapshot.docs.map(doc => doc.data().otId))];
+            
+            if (otIdsWithActivity.length === 0) {
+                setCostOts([]);
+                setCostTasksForOts({});
+                setTotalCostOts(0);
+                setIsCostLoading(false);
+                return;
+            }
+
+            // Step 2: Now fetch only those OTs and apply other filters
+            let filteredOts = allOts.filter(ot => otIdsWithActivity.includes(ot.id));
+
+            if (costStatusFilter !== 'all') {
+                filteredOts = filteredOts.filter(ot => ot.status === costStatusFilter);
+            }
+            if (costSearchQuery) {
+                const query = costSearchQuery.toLowerCase();
+                filteredOts = filteredOts.filter(ot =>
+                    ot.id.toLowerCase().includes(query) ||
+                    ot.cliente?.toLowerCase().includes(query)
+                );
+            }
+
+            setTotalCostOts(filteredOts.length);
+            
+            // Step 3: Paginate OTs
+            const startIndex = (costCurrentPage - 1) * COST_OTS_PER_PAGE;
+            const paginatedOts = filteredOts.slice(startIndex, startIndex + COST_OTS_PER_PAGE);
+            setCostOts(paginatedOts);
+
+            // Step 4: Fetch tasks ONLY for the paginated OTs
+            if (paginatedOts.length > 0) {
+                const paginatedOtIds = paginatedOts.map(ot => ot.id);
+                const tasksForPaginatedOtsQuery = query(collection(db, 'tasks'), where('otId', 'in', paginatedOtIds));
+                
+                const tasksForOtsSnapshot = await getDocs(tasksForPaginatedOtsQuery);
+                const tasksByOt: Record<string, CompletedTask[]> = {};
+                tasksForOtsSnapshot.docs.forEach(doc => {
+                    const task = doc.data() as CompletedTask;
+                    if (!tasksByOt[task.otId]) tasksByOt[task.otId] = [];
+                    tasksByOt[task.otId].push(task);
+                });
+                setCostTasksForOts(tasksByOt);
+            } else {
+                setCostTasksForOts({});
+            }
+            
+            setIsCostLoading(false);
+        });
+
+        return () => unsubscribeTasks();
+
+    }, [costDateRange, costStatusFilter, costSearchQuery, costCurrentPage, allOts]);
+    
+    useEffect(() => {
+        setCostCurrentPage(1);
+    }, [costDateRange, costStatusFilter, costSearchQuery]);
 
 
     const operatorPerformance = useMemo(() => {
@@ -407,12 +487,9 @@ export default function ReportsPage() {
 
     
     const costAnalysisData = useMemo(() => {
-        const otsInPeriodIds = [...new Set(costTasks.map(task => task.otId))];
-        
-        let data = allOts.filter(ot => otsInPeriodIds.includes(ot.id)).map(otDetails => {
-            
-            const tasksForThisOt = costTasks.filter(task => task.otId === otDetails.id);
-            if (tasksForThisOt.length === 0) return null;
+        return costOts.map(otDetails => {
+            const tasksForThisOt = costTasksForOts[otDetails.id] || [];
+            if (tasksForThisOt.length === 0) return { ...otDetails, breakdown: [], totalActualTime: 0, totalActualCost: 0, totalIdealTime: 0, totalIdealCost: 0 };
             
             const breakdownByTask = tasksForThisOt.map(task => {
                  const user = userDatabase.users.find(u => u.id === task.userId);
@@ -441,32 +518,15 @@ export default function ReportsPage() {
             }, { totalActualTime: 0, totalActualCost: 0, totalIdealTime: 0, totalIdealCost: 0 });
 
             return {
-                otId: otDetails.id,
-                cliente: otDetails.cliente || 'N/A',
-                type: otDetails.type,
-                power: otDetails.power,
-                rpm: otDetails.rpm,
-                status: otDetails.status,
+                ...otDetails,
                 ...totals,
                 breakdown: breakdownByTask,
             };
-        }).filter((item): item is NonNullable<typeof item> => item !== null);
+        });
 
-        if (costStatusFilter !== 'all') {
-            data = data.filter(ot => ot.status === costStatusFilter);
-        }
-
-        if (costSearchQuery) {
-            const query = costSearchQuery.toLowerCase();
-            data = data.filter(ot => 
-                ot.otId.toLowerCase().includes(query) ||
-                ot.cliente.toLowerCase().includes(query)
-            );
-        }
-
-        return data;
-
-    }, [costTasks, allOts, costStatusFilter, costSearchQuery]);
+    }, [costOts, costTasksForOts]);
+    
+    const totalCostPages = Math.ceil(totalCostOts / COST_OTS_PER_PAGE);
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -681,10 +741,10 @@ export default function ReportsPage() {
                                     placeholder="Buscar OT o cliente..."
                                     className="pl-8 sm:w-[200px]"
                                     value={costSearchQuery}
-                                    onChange={(e) => startTransition(() => setCostSearchQuery(e.target.value))}
+                                    onChange={(e) => setCostSearchQuery(e.target.value)}
                                 />
                             </div>
-                           <Select value={costStatusFilter} onValueChange={(value) => startTransition(() => setCostStatusFilter(value))}>
+                           <Select value={costStatusFilter} onValueChange={(value) => setCostStatusFilter(value)}>
                                 <SelectTrigger className="w-full sm:w-[180px]">
                                     <SelectValue placeholder="Filtrar por estado" />
                                 </SelectTrigger>
@@ -695,22 +755,22 @@ export default function ReportsPage() {
                                     <SelectItem value="Finalizado">Finalizado</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <DateRangePicker dateRange={costDateRange} onDateRangeChange={(range) => startTransition(() => setCostDateRange(range))} />
+                            <DateRangePicker dateRange={costDateRange} onDateRangeChange={(range) => setCostDateRange(range)} />
                         </div>
                     </div>
                 </CardHeader>
                 <CardContent>
-                     {isPending ? (
+                     {(isCostLoading || isPending) ? (
                          <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
                      ) : (
                          <Accordion type="single" collapsible className="w-full">
                             {costAnalysisData.length > 0 ? costAnalysisData.map(ot => (
-                                <AccordionItem value={ot.otId} key={ot.otId}>
+                                <AccordionItem value={ot.id} key={ot.id}>
                                     <AccordionTrigger>
                                         <div className="grid grid-cols-2 md:grid-cols-5 items-center w-full pr-4 text-sm text-left">
                                             <div className="font-mono font-semibold col-span-2 md:col-span-1 space-y-1">
                                                 <div className='flex items-center gap-2 flex-wrap'>
-                                                    {ot.otId} 
+                                                    {ot.id} 
                                                     <Badge variant="outline" className={cn("ml-2", getStatusColor(ot.status))}>{ot.status}</Badge>
                                                 </div>
                                                 <div className="text-muted-foreground font-sans font-normal truncate">
@@ -767,10 +827,31 @@ export default function ReportsPage() {
                          </Accordion>
                      )}
                 </CardContent>
+                 {totalCostPages > 1 && (
+                    <CardFooter className="flex items-center justify-end space-x-2 py-4 border-t">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCostCurrentPage(prev => Math.max(prev - 1, 1))}
+                            disabled={costCurrentPage === 1}
+                        >
+                            Anterior
+                        </Button>
+                        <span className="text-sm text-muted-foreground">
+                            Página {costCurrentPage} de {totalCostPages}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCostCurrentPage(prev => Math.min(prev + 1, totalCostPages))}
+                            disabled={costCurrentPage === totalCostPages}
+                        >
+                            Siguiente
+                        </Button>
+                    </CardFooter>
+                )}
             </Card>
 
         </div>
     )
 }
-
-    
