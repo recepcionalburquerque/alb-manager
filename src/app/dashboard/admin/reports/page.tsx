@@ -112,9 +112,6 @@ const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRang
 
 
 export default function ReportsPage() {
-    const today = startOfToday();
-    const firstDayOfMonth = startOfMonth(today);
-    
     const [allOts, setAllOts] = useState<OT[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [isPending, startTransition] = useTransition();
@@ -132,14 +129,25 @@ export default function ReportsPage() {
     const [costCurrentPage, setCostCurrentPage] = useState(1);
     const [totalCostOts, setTotalCostOts] = useState(0);
 
-    const [kpiDateRange, setKpiDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
-    const [operatorDateRange, setOperatorDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
+    const [kpiDateRange, setKpiDateRange] = useState<DateRange | undefined>(undefined);
+    const [operatorDateRange, setOperatorDateRange] = useState<DateRange | undefined>(undefined);
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
     const [sortConfig, setSortConfig] = useState<{ key: SortableColumn, direction: SortDirection }>({ key: 'avgPerformance', direction: 'asc' });
-    const [costDateRange, setCostDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
+    const [costDateRange, setCostDateRange] = useState<DateRange | undefined>(undefined);
     const [costStatusFilter, setCostStatusFilter] = useState<string>('all');
     const [costSearchQuery, setCostSearchQuery] = useState('');
-    const [otHighlightsDateRange, setOtHighlightsDateRange] = useState<DateRange | undefined>({ from: firstDayOfMonth, to: today });
+    const [otHighlightsDateRange, setOtHighlightsDateRange] = useState<DateRange | undefined>(undefined);
+
+    // Hydration fix: Set initial date range on client-side
+    useEffect(() => {
+        const today = startOfToday();
+        const firstDayOfMonth = startOfMonth(today);
+        const defaultRange = { from: firstDayOfMonth, to: today };
+        setKpiDateRange(defaultRange);
+        setOperatorDateRange(defaultRange);
+        setCostDateRange(defaultRange);
+        setOtHighlightsDateRange(defaultRange);
+    }, []);
 
     useEffect(() => {
         const otsQuery = query(collection(db, 'ots'));
@@ -189,14 +197,12 @@ export default function ReportsPage() {
         const from = startOfDay(dateRange.from);
         const to = endOfDay(dateRange.to || dateRange.from);
         
-        // **FIXED QUERY**: Only query by timestamp to avoid needing a composite index.
         const q = query(collection(db, 'tasks'), 
             where('completionTimestamp', '>=', from.getTime()),
             where('completionTimestamp', '<=', to.getTime())
         );
 
         return onSnapshot(q, (snapshot) => {
-            // Filter for 'Finalizada' status on the client-side.
             const finalizedTasks = snapshot.docs
                 .map(doc => doc.data() as CompletedTask)
                 .filter(task => task.status === 'Finalizada');
@@ -239,13 +245,11 @@ export default function ReportsPage() {
             const from = startOfDay(costDateRange.from);
             const to = endOfDay(costDateRange.to || costDateRange.from);
     
-            // **FIXED QUERY**: Step 1: Find all tasks completed in the date range (WITHOUT status filter in DB query).
             const tasksInDateRangeQuery = query(collection(db, 'tasks'),
                 where('completionTimestamp', '>=', from.getTime()),
                 where('completionTimestamp', '<=', to.getTime())
             );
             const tasksSnapshot = await getDocs(tasksInDateRangeQuery);
-            // Client-side filter for 'Finalizada' status
             const tasksInPeriod = tasksSnapshot.docs
                 .map(doc => doc.data() as CompletedTask)
                 .filter(task => task.status === 'Finalizada');
@@ -260,7 +264,6 @@ export default function ReportsPage() {
                 return;
             }
             
-            // Step 2: Query the 'ots' collection for those specific OTs, in chunks of 30.
             let otsInPeriod: OT[] = [];
             const chunkSize = 30;
             for (let i = 0; i < otIdsWithActivity.length; i += chunkSize) {
@@ -270,7 +273,6 @@ export default function ReportsPage() {
                 otsInPeriod.push(...otsSnapshot.docs.map(doc => doc.data() as OT));
             }
     
-            // Step 3: Apply client-side filters (status, search).
             if (costStatusFilter !== 'all') {
                 otsInPeriod = otsInPeriod.filter(ot => ot.status === costStatusFilter);
             }
@@ -284,12 +286,10 @@ export default function ReportsPage() {
     
             setTotalCostOts(otsInPeriod.length);
     
-            // Step 4: Paginate the filtered OTs.
             const startIndex = (costCurrentPage - 1) * COST_OTS_PER_PAGE;
             const paginatedOts = otsInPeriod.slice(startIndex, startIndex + COST_OTS_PER_PAGE);
             setCostOts(paginatedOts);
     
-            // Step 5: Fetch tasks ONLY for the paginated OTs.
             if (paginatedOts.length > 0) {
                 const paginatedOtIds = paginatedOts.map(ot => ot.id);
                 const tasksForPaginatedOtsQuery = query(collection(db, 'tasks'), where('otId', 'in', paginatedOtIds));
@@ -298,7 +298,7 @@ export default function ReportsPage() {
                 const tasksByOt: Record<string, CompletedTask[]> = {};
                 tasksForOtsSnapshot.docs.forEach(doc => {
                     const task = doc.data() as CompletedTask;
-                    if (task.status === 'Finalizada') { // ensure we only use finalized tasks for costs
+                    if (task.status === 'Finalizada') {
                         if (!tasksByOt[task.otId]) tasksByOt[task.otId] = [];
                         tasksByOt[task.otId].push(task);
                     }
