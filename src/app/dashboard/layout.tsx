@@ -1,3 +1,6 @@
+
+'use client';
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { SidebarProvider, Sidebar, SidebarInset } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
