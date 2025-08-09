@@ -232,20 +232,21 @@ export default function ReportsPage() {
                 setIsCostLoading(false);
                 return;
             }
-
+    
             const from = startOfDay(costDateRange.from);
             const to = endOfDay(costDateRange.to || costDateRange.from);
-
-            // Step 1: Find all tasks completed in the date range.
+    
+            // Step 1: Find all tasks completed in the date range (WITHOUT status filter).
             const tasksInDateRangeQuery = query(collection(db, 'tasks'),
                 where('completionTimestamp', '>=', from.getTime()),
                 where('completionTimestamp', '<=', to.getTime())
             );
             const tasksSnapshot = await getDocs(tasksInDateRangeQuery);
+            // Client-side filter for 'Finalizada' status
             const tasksInPeriod = tasksSnapshot.docs
                 .map(doc => doc.data() as CompletedTask)
                 .filter(task => task.status === 'Finalizada');
-
+    
             const otIdsWithActivity = [...new Set(tasksInPeriod.map(task => task.otId))];
             
             if (otIdsWithActivity.length === 0) {
@@ -256,11 +257,16 @@ export default function ReportsPage() {
                 return;
             }
             
-            // Step 2: Query the 'ots' collection for those specific OTs.
-            const otQuery = query(collection(db, 'ots'), where('id', 'in', otIdsWithActivity));
-            const otsSnapshot = await getDocs(otQuery);
-            let otsInPeriod = otsSnapshot.docs.map(doc => doc.data() as OT);
-
+            // Step 2: Query the 'ots' collection for those specific OTs, in chunks of 30.
+            let otsInPeriod: OT[] = [];
+            const chunkSize = 30;
+            for (let i = 0; i < otIdsWithActivity.length; i += chunkSize) {
+                const chunk = otIdsWithActivity.slice(i, i + chunkSize);
+                const otQuery = query(collection(db, 'ots'), where('id', 'in', chunk));
+                const otsSnapshot = await getDocs(otQuery);
+                otsInPeriod.push(...otsSnapshot.docs.map(doc => doc.data() as OT));
+            }
+    
             // Step 3: Apply client-side filters (status, search).
             if (costStatusFilter !== 'all') {
                 otsInPeriod = otsInPeriod.filter(ot => ot.status === costStatusFilter);
@@ -272,14 +278,14 @@ export default function ReportsPage() {
                     ot.cliente?.toLowerCase().includes(query)
                 );
             }
-
+    
             setTotalCostOts(otsInPeriod.length);
-
+    
             // Step 4: Paginate the filtered OTs.
             const startIndex = (costCurrentPage - 1) * COST_OTS_PER_PAGE;
             const paginatedOts = otsInPeriod.slice(startIndex, startIndex + COST_OTS_PER_PAGE);
             setCostOts(paginatedOts);
-
+    
             // Step 5: Fetch tasks ONLY for the paginated OTs.
             if (paginatedOts.length > 0) {
                 const paginatedOtIds = paginatedOts.map(ot => ot.id);
@@ -299,7 +305,7 @@ export default function ReportsPage() {
             
             setIsCostLoading(false);
         };
-
+    
         fetchCostData();
     }, [costDateRange, costStatusFilter, costSearchQuery, costCurrentPage]);
     
