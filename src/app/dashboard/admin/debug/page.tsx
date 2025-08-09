@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History, Calendar as CalendarIcon, Eraser } from "lucide-react";
+import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History, Calendar as CalendarIcon, Eraser, Settings, Save } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -17,7 +17,7 @@ import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo } from '../../tasks/current/page';
 import { format, toZonedTime } from 'date-fns-tz';
-import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration, findAndRemoveAnomalousPauses } from '@/lib/firestore';
+import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration, findAndRemoveAnomalousPauses, getAppSettings, saveAppSettings, AppSettings } from '@/lib/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -62,6 +62,10 @@ export default function DebugToolsPage() {
     // State for the new correction tool
     const [correctionUserId, setCorrectionUserId] = useState<string>(''); 
     const [correctionDate, setCorrectionDate] = useState<Date | undefined>(undefined);
+    
+    // State for app settings
+    const [appSettings, setAppSettings] = useState<AppSettings | null>(null);
+    const [isSavingSettings, setIsSavingSettings] = useState(false);
 
 
     useEffect(() => {
@@ -71,6 +75,11 @@ export default function DebugToolsPage() {
         setCorrectionDate(new Date());
         
         const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+        
+        getAppSettings().then(settings => {
+            setAppSettings(settings);
+        });
+
         return () => clearInterval(timer);
     }, []);
 
@@ -243,6 +252,36 @@ export default function DebugToolsPage() {
         }
     };
 
+    const handleSaveSettings = async () => {
+        if (!appSettings) return;
+        const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+        if (!timeRegex.test(appSettings.horaDeSuspensionAutomatica)) {
+            toast({
+                title: "Formato de Hora Inválido",
+                description: "Por favor, ingrese la hora en formato HH:MM (ej: 18:05).",
+                variant: "destructive",
+            });
+            return;
+        }
+
+        setIsSavingSettings(true);
+        try {
+            await saveAppSettings(appSettings);
+            toast({
+                title: "Configuración Guardada",
+                description: "La hora de suspensión automática ha sido actualizada para toda la planta.",
+            });
+        } catch (error) {
+            toast({
+                title: "Error al Guardar",
+                description: "No se pudo guardar la configuración.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsSavingSettings(false);
+        }
+    };
+
     const serverTime = currentTime;
     const localTime = serverTime ? toZonedTime(serverTime, TIME_ZONE) : null;
     
@@ -264,32 +303,66 @@ export default function DebugToolsPage() {
                 </p>
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Verificador de Zona Horaria</CardTitle>
-                    <CardDescription>
-                        Confirma que la hora del servidor (UTC) se está convirtiendo correctamente a la hora local de Argentina para los cálculos de jornada.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
-                    <div className="p-4 bg-muted/50 rounded-lg">
-                        <Globe className="mx-auto h-8 w-8 text-blue-500 mb-2" />
-                        <p className="font-semibold">Hora del Servidor (UTC)</p>
-                        <p className="text-2xl font-mono">{serverTime ? format(serverTime, 'HH:mm:ss') : '...'}</p>
-                    </div>
-                    <div className="p-4 bg-muted/50 rounded-lg">
-                        <Clock className="mx-auto h-8 w-8 text-green-600 mb-2" />
-                        <p className="font-semibold">Hora Local (Argentina)</p>
-                        <p className="text-2xl font-mono">{localTime ? format(localTime, 'HH:mm:ss', { timeZone: TIME_ZONE }) : '...'}</p>
-                    </div>
-                    <div className="p-4 bg-muted/50 rounded-lg">
-                        <Hourglass className="mx-auto h-8 w-8 text-orange-500 mb-2" />
-                        <p className="font-semibold">Diferencia Horaria</p>
-                        <p className="text-2xl font-mono">{timeDiffDisplay !== '...' ? `${timeDiffDisplay} horas` : '...'}</p>
-                    </div>
-                </CardContent>
-            </Card>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Settings /> Configuración Global</CardTitle>
+                        <CardDescription>
+                            Ajustes que aplican a toda la planta. Los cambios se propagan en tiempo real.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {appSettings === null ? (
+                            <div className="flex justify-center items-center h-24"><Loader2 className="h-6 w-6 animate-spin" /></div>
+                        ) : (
+                            <div className="flex flex-col sm:flex-row items-center gap-4">
+                                <div className="grid gap-2 w-full sm:flex-1">
+                                    <Label htmlFor="suspension-time">Hora de Suspensión Automática</Label>
+                                    <Input
+                                        id="suspension-time"
+                                        placeholder="HH:MM"
+                                        value={appSettings.horaDeSuspensionAutomatica}
+                                        onChange={(e) => setAppSettings(prev => prev ? { ...prev, horaDeSuspensionAutomatica: e.target.value } : null)}
+                                    />
+                                </div>
+                                <div className="w-full sm:w-auto self-end">
+                                    <Button onClick={handleSaveSettings} disabled={isSavingSettings} className="w-full">
+                                        {isSavingSettings ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                                        Guardar
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
 
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Verificador de Zona Horaria</CardTitle>
+                        <CardDescription>
+                            Confirma la conversión de hora del servidor (UTC) a hora local (Argentina).
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-sm">
+                        <div className="p-2 bg-muted/50 rounded-lg">
+                            <Globe className="mx-auto h-6 w-6 text-blue-500 mb-1" />
+                            <p className="font-semibold">Servidor (UTC)</p>
+                            <p className="text-lg font-mono">{serverTime ? format(serverTime, 'HH:mm:ss') : '...'}</p>
+                        </div>
+                        <div className="p-2 bg-muted/50 rounded-lg">
+                            <Clock className="mx-auto h-6 w-6 text-green-600 mb-1" />
+                            <p className="font-semibold">Local (Arg)</p>
+                            <p className="text-lg font-mono">{localTime ? format(localTime, 'HH:mm:ss', { timeZone: TIME_ZONE }) : '...'}</p>
+                        </div>
+                        <div className="p-2 bg-muted/50 rounded-lg">
+                            <Hourglass className="mx-auto h-6 w-6 text-orange-500 mb-1" />
+                            <p className="font-semibold">Diferencia</p>
+                            <p className="text-lg font-mono">{timeDiffDisplay !== '...' ? `${timeDiffDisplay} hs` : '...'}</p>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+            
             <Card>
                 <CardHeader>
                     <CardTitle>Corrección Manual de Actividad</CardTitle>
@@ -610,5 +683,3 @@ export default function DebugToolsPage() {
         </div>
     );
 }
-
-    

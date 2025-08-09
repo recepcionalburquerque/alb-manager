@@ -17,6 +17,7 @@ import {
   or,
   arrayUnion,
   runTransaction,
+  onSnapshot, // Import onSnapshot
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority, WorkType } from '@/app/dashboard/ots/page';
@@ -72,6 +73,10 @@ export interface TaskAverage {
     averageTime: number; // in seconds
 }
 
+export interface AppSettings {
+    horaDeSuspensionAutomatica: string; // e.g., "18:05"
+}
+
 
 // --- Auth Helper ---
 const waitForAuth = () => new Promise<void>((resolve, reject) => {
@@ -109,6 +114,51 @@ const CollaborationsCollection = collection(db, 'collaborations'); // New
 const CollaborationHistoryCollection = collection(db, 'collaboration_history'); // New
 const RequirementsCollection = collection(db, 'requirements');
 const TaskAveragesCollection = collection(db, 'taskAverages');
+const SettingsCollection = collection(db, 'settings'); // New
+
+// --- App Settings Management ---
+export async function getAppSettings(): Promise<AppSettings | null> {
+    await waitForAuth();
+    try {
+        const settingsDocRef = doc(SettingsCollection, 'global');
+        const docSnap = await getDoc(settingsDocRef);
+        if (docSnap.exists()) {
+            return docSnap.data() as AppSettings;
+        }
+        // Return default settings if document doesn't exist
+        return { horaDeSuspensionAutomatica: '18:05' };
+    } catch (error) {
+        console.error("Error fetching app settings: ", error);
+        return { horaDeSuspensionAutomatica: '18:05' }; // Fallback on error
+    }
+}
+
+export async function saveAppSettings(settings: AppSettings): Promise<void> {
+    await waitForAuth();
+    try {
+        const settingsDocRef = doc(SettingsCollection, 'global');
+        await setDoc(settingsDocRef, settings, { merge: true });
+    } catch (error) {
+        console.error("Error saving app settings: ", error);
+        throw new Error("Could not save app settings to Firestore.");
+    }
+}
+
+export function onAppSettingsChange(callback: (settings: AppSettings) => void): () => void {
+    const settingsDocRef = doc(SettingsCollection, 'global');
+    return onSnapshot(settingsDocRef, (doc) => {
+        if (doc.exists()) {
+            callback(doc.data() as AppSettings);
+        } else {
+            // Provide default settings if the document doesn't exist yet
+            callback({ horaDeSuspensionAutomatica: '18:05' });
+        }
+    }, (error) => {
+        console.error("Error listening to app settings changes: ", error);
+        // Fallback on error
+        callback({ horaDeSuspensionAutomatica: '18:05' });
+    });
+}
 
 
 // --- Ideal Times Management ---
