@@ -221,27 +221,30 @@ export default function ReportsPage() {
         return () => unsub();
     }, [otHighlightsDateRange]);
 
-    // **NEW** Efficient data fetching for Cost Analysis
+    // **FIXED** Efficient data fetching for Cost Analysis
     useEffect(() => {
-        setIsCostLoading(true);
-        if (!costDateRange?.from) {
-            setIsCostLoading(false);
-            return;
-        }
+        const fetchCostData = async () => {
+            setIsCostLoading(true);
+            if (!costDateRange?.from) {
+                setCostOts([]);
+                setCostTasksForOts({});
+                setTotalCostOts(0);
+                setIsCostLoading(false);
+                return;
+            }
 
-        const from = startOfDay(costDateRange.from);
-        const to = endOfDay(costDateRange.to || costDateRange.from);
-        
-        // Step 1: Query OTs that had tasks completed in the date range
-        const tasksInDateRangeQuery = query(collection(db, 'tasks'),
-            where('status', '==', 'Finalizada'),
-            where('completionTimestamp', '>=', from.getTime()),
-            where('completionTimestamp', '<=', to.getTime())
-        );
+            const from = startOfDay(costDateRange.from);
+            const to = endOfDay(costDateRange.to || costDateRange.from);
 
-        const unsubscribeTasks = onSnapshot(tasksInDateRangeQuery, async (tasksSnapshot) => {
+            // Step 1: Find all unique OT IDs that had tasks completed in the date range.
+            const tasksInDateRangeQuery = query(collection(db, 'tasks'),
+                where('status', '==', 'Finalizada'),
+                where('completionTimestamp', '>=', from.getTime()),
+                where('completionTimestamp', '<=', to.getTime())
+            );
+            const tasksSnapshot = await getDocs(tasksInDateRangeQuery);
             const otIdsWithActivity = [...new Set(tasksSnapshot.docs.map(doc => doc.data().otId))];
-            
+
             if (otIdsWithActivity.length === 0) {
                 setCostOts([]);
                 setCostTasksForOts({});
@@ -250,28 +253,31 @@ export default function ReportsPage() {
                 return;
             }
 
-            // Step 2: Now fetch only those OTs and apply other filters
-            let filteredOts = allOts.filter(ot => otIdsWithActivity.includes(ot.id));
+            // Step 2: Query the 'ots' collection for those specific OTs.
+            const otQuery = query(collection(db, 'ots'), where('id', 'in', otIdsWithActivity));
+            const otsSnapshot = await getDocs(otQuery);
+            let otsInPeriod = otsSnapshot.docs.map(doc => doc.data() as OT);
 
+            // Step 3: Apply client-side filters (status, search).
             if (costStatusFilter !== 'all') {
-                filteredOts = filteredOts.filter(ot => ot.status === costStatusFilter);
+                otsInPeriod = otsInPeriod.filter(ot => ot.status === costStatusFilter);
             }
             if (costSearchQuery) {
                 const query = costSearchQuery.toLowerCase();
-                filteredOts = filteredOts.filter(ot =>
+                otsInPeriod = otsInPeriod.filter(ot =>
                     ot.id.toLowerCase().includes(query) ||
                     ot.cliente?.toLowerCase().includes(query)
                 );
             }
 
-            setTotalCostOts(filteredOts.length);
-            
-            // Step 3: Paginate OTs
+            setTotalCostOts(otsInPeriod.length);
+
+            // Step 4: Paginate the filtered OTs.
             const startIndex = (costCurrentPage - 1) * COST_OTS_PER_PAGE;
-            const paginatedOts = filteredOts.slice(startIndex, startIndex + COST_OTS_PER_PAGE);
+            const paginatedOts = otsInPeriod.slice(startIndex, startIndex + COST_OTS_PER_PAGE);
             setCostOts(paginatedOts);
 
-            // Step 4: Fetch tasks ONLY for the paginated OTs
+            // Step 5: Fetch tasks ONLY for the paginated OTs.
             if (paginatedOts.length > 0) {
                 const paginatedOtIds = paginatedOts.map(ot => ot.id);
                 const tasksForPaginatedOtsQuery = query(collection(db, 'tasks'), where('otId', 'in', paginatedOtIds));
@@ -289,11 +295,10 @@ export default function ReportsPage() {
             }
             
             setIsCostLoading(false);
-        });
+        };
 
-        return () => unsubscribeTasks();
-
-    }, [costDateRange, costStatusFilter, costSearchQuery, costCurrentPage, allOts]);
+        fetchCostData();
+    }, [costDateRange, costStatusFilter, costSearchQuery, costCurrentPage]);
     
     useEffect(() => {
         setCostCurrentPage(1);
