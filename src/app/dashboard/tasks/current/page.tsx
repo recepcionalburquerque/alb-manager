@@ -21,6 +21,9 @@ import { getCurrentTaskForUser, updateTask, completeTask, updateOtAndTasks, getO
 import { onSnapshot, doc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Specification } from '@/components/client-form';
+import { useAppSettings } from '../../layout'; // Importar el hook
+import { toZonedTime, format as formatTz } from 'date-fns-tz';
+
 
 interface LoggedInUser {
     id: string;
@@ -93,6 +96,7 @@ const getPriorityColor = (priority?: Priority) => {
 
 const HEARTBEAT_INTERVAL = 15000; // 15 seconds
 const HEARTBEAT_THRESHOLD = 30000; // 30 seconds
+const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 
 export default function CurrentTaskPage() {
@@ -101,12 +105,15 @@ export default function CurrentTaskPage() {
     const { toast } = useToast();
     const router = useRouter();
     const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
+    const [suspensionCountdown, setSuspensionCountdown] = useState<number | null>(null);
     const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const prevStatusRef = useRef<TaskStatus | undefined>();
     const [isLoading, setIsLoading] = useState(true);
     const [currentTime, setCurrentTime] = useState(0);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
     const [isSyncPaused, setIsSyncPaused] = useState(false);
+    const appSettings = useAppSettings(); // Obtener configuración global
+    const suspensionTriggeredRef = useRef(false); // Ref to prevent multiple triggers
 
     const calculateElapsedTime = useCallback(() => {
         if (!currentTaskInfo) return 0;
@@ -299,6 +306,8 @@ export default function CurrentTaskPage() {
             case 'suspend':
                  if (payload.reason === 'final de jornada') {
                     await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], timestamp: Date.now(), type: 'end_workday' });
+                } else if (payload.reason === 'final de jornada automático') {
+                    // This is the automatic suspension, log it accordingly
                 }
                 newStatus = 'Suspendida';
                 updates = { suspensionReason: payload.reason, elapsedTime: operativeTime, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: Date.now() };
@@ -366,6 +375,67 @@ export default function CurrentTaskPage() {
         
         setCurrentTaskInfo(null);
     };
+
+    // --- Automatic Suspension Logic ---
+    useEffect(() => {
+        if (!appSettings || !currentTaskInfo || suspensionTriggeredRef.current) {
+            return;
+        }
+
+        const suspensionTime = appSettings.horaDeSuspensionAutomatica;
+        if (!/^\d{2}:\d{2}$/.test(suspensionTime)) return; // Validate format
+
+        const [hours, minutes] = suspensionTime.split(':').map(Number);
+        
+        const checkTimeInterval = setInterval(() => {
+            const now = toZonedTime(new Date(), TIME_ZONE);
+            const currentFormattedTime = formatTz(now, 'HH:mm', { timeZone: TIME_ZONE });
+
+            if (currentFormattedTime >= suspensionTime && !suspensionTriggeredRef.current) {
+                suspensionTriggeredRef.current = true;
+                clearInterval(checkTimeInterval);
+                
+                // Rule application based on task state
+                const { status, details, otId } = currentTaskInfo;
+                const isInternalTask = otId === 'TAREA-INTERNA';
+                const isExternalService = details.workType === 'external_service';
+
+                if (status === 'En Proceso' && !isExternalService) {
+                    setSuspensionCountdown(10);
+                } else if (status === 'Pausada') {
+                    handleTaskAction('suspend', { reason: 'final de jornada automático' });
+                }
+            }
+        }, 1000); // Check every second
+
+        return () => clearInterval(checkTimeInterval);
+    }, [appSettings, currentTaskInfo, handleTaskAction]);
+
+    useEffect(() => {
+        if (suspensionCountdown === null) return;
+
+        if (suspensionCountdown > 0) {
+            countdownIntervalRef.current = setTimeout(() => {
+                setSuspensionCountdown(prev => (prev !== null ? prev - 1 : null));
+            }, 1000);
+        } else if (suspensionCountdown === 0) {
+            if (currentTaskInfo) {
+                const isInternalTask = currentTaskInfo.otId === 'TAREA-INTERNA';
+                if (isInternalTask) {
+                    handleTaskAction('finish', { notes: 'Finalizada automáticamente por fin de jornada.' });
+                } else {
+                    handleTaskAction('suspend', { reason: 'final de jornada automático' });
+                }
+            }
+            setSuspensionCountdown(null);
+            suspensionTriggeredRef.current = false; // Reset for next day
+        }
+
+        return () => {
+            if (countdownIntervalRef.current) clearTimeout(countdownIntervalRef.current);
+        };
+    }, [suspensionCountdown, currentTaskInfo, handleTaskAction]);
+
 
     const getDisplayRpm = (details: Partial<OTDetails>) => {
         if (details.rpm === 'Otras' && details.customRpm) {
@@ -501,6 +571,7 @@ export default function CurrentTaskPage() {
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onAction={handleTaskAction}
                 currentTime={currentTime}
+                suspensionCountdown={suspensionCountdown}
             />
         </div>
     );

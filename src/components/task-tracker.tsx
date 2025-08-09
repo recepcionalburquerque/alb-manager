@@ -38,6 +38,7 @@ interface TaskTrackerProps {
   isBatchTask?: boolean;
   batchTaskCount?: number;
   currentTime: number; // Controlled time from parent
+  suspensionCountdown?: number | null;
 }
 
 const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
@@ -60,6 +61,7 @@ export function TaskTracker({
     isBatchTask = false,
     batchTaskCount = 0,
     currentTime,
+    suspensionCountdown
 }: TaskTrackerProps) {
   const [suspensionReason, setSuspensionReason] = useState('');
   const [selectedPauseReason, setSelectedPauseReason] = useState('');
@@ -332,8 +334,40 @@ export function TaskTracker({
     )
   }
 
+  const renderSuspensionCountdown = () => {
+    const isInternal = taskInfo.otId === 'TAREA-INTERNA';
+    const actionText = isInternal ? 'finalizará' : 'suspenderá';
+
+    return (
+        <div className="relative h-full flex items-center justify-center">
+            <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-10" />
+            <Card className="z-20 w-full max-w-md text-center border-yellow-500 bg-yellow-50">
+                <CardHeader>
+                    <AlertTriangle className="mx-auto h-16 w-16 text-yellow-600" />
+                    <CardTitle className="text-yellow-800">Aviso de Fin de Jornada</CardTitle>
+                    <CardDescription className="text-yellow-700">
+                        La jornada laboral ha finalizado. Tu tarea actual se {actionText} automáticamente.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground">La acción se ejecutará en:</p>
+                    <div className="text-6xl font-bold font-mono text-yellow-700 my-4">
+                        {suspensionCountdown}
+                    </div>
+                    <Loader2 className="mx-auto h-8 w-8 animate-spin text-yellow-600" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+};
+
+
   if (taskInfo.status === 'Esperando Autorización') {
     return renderWaitingForAuth();
+  }
+  
+  if (suspensionCountdown !== null) {
+      return renderSuspensionCountdown();
   }
 
 
