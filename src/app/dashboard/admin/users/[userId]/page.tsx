@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, ChevronsUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, workSchedule } from '@/lib/constants';
@@ -26,6 +26,7 @@ import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -51,6 +52,9 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
 
 type TimeFilter = 'all' | 'today' | 'last7' | 'last30';
 
+type SortableTaskColumn = 'date' | 'otId' | 'taskName' | 'actualTime' | 'suggestedTime' | 'performance';
+type SortDirection = 'asc' | 'desc';
+
 
 export default function UserProfilePage() {
     const params = useParams();
@@ -75,6 +79,8 @@ export default function UserProfilePage() {
     const [showAvatarActions, setShowAvatarActions] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isPending, startTransition] = useTransition();
+
+    const [sortConfig, setSortConfig] = useState<{ key: SortableTaskColumn, direction: SortDirection }>({ key: 'date', direction: 'asc' });
 
     useEffect(() => {
         if (!userId) {
@@ -167,12 +173,32 @@ export default function UserProfilePage() {
     
     const filteredTasks = useMemo(() => {
         const range = getDateRange(timeFilter);
-        if (!range) return allUserTasks;
-        return allUserTasks.filter(task => {
-            if (!task.completionTimestamp) return false;
-            return isWithinInterval(new Date(task.completionTimestamp), range);
+        const tasksInPeriod = range
+            ? allUserTasks.filter(task => task.completionTimestamp && isWithinInterval(new Date(task.completionTimestamp), range))
+            : allUserTasks;
+
+        const sortedTasks = [...tasksInPeriod].sort((a, b) => {
+            const aValue = a[sortConfig.key];
+            const bValue = b[sortConfig.key];
+            
+            let comparison = 0;
+            if (sortConfig.key === 'performance') {
+                const perfA = getPerformanceFromTimes(a.suggestedTime, a.actualTime / 3600);
+                const perfB = getPerformanceFromTimes(b.suggestedTime, b.actualTime / 3600);
+                const score = { 'Eficiente': 1, 'Normal': 2, 'Lento': 3, 'N/A': 4 };
+                comparison = score[perfA as keyof typeof score] - score[perfB as keyof typeof score];
+            } else if (sortConfig.key === 'date') {
+                comparison = (a.completionTimestamp || 0) - (b.completionTimestamp || 0);
+            } else {
+                if (aValue < bValue) comparison = -1;
+                if (aValue > bValue) comparison = 1;
+            }
+            return sortConfig.direction === 'asc' ? comparison : -comparison;
         });
-    }, [allUserTasks, timeFilter]);
+
+        return sortedTasks;
+
+    }, [allUserTasks, timeFilter, sortConfig]);
 
     const filteredSuspendedTasks = useMemo(() => {
         const range = getDateRange(timeFilter);
@@ -394,6 +420,29 @@ export default function UserProfilePage() {
         };
     }, [filteredTasks, filteredSuspendedTasks, filteredActivity]);
     
+    const handleSort = (key: SortableTaskColumn) => {
+        startTransition(() => {
+            setSortConfig(prev => ({
+                key,
+                direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
+            }));
+        });
+    };
+
+    const SortableHeader = ({ columnKey, label, className }: { columnKey: SortableTaskColumn, label: string, className?: string }) => {
+        const isSorted = sortConfig.key === columnKey;
+        return (
+            <TableHead className={cn("cursor-pointer hover:bg-muted/50", className)} onClick={() => handleSort(columnKey)}>
+                <div className="flex items-center gap-2">
+                    {label}
+                    {isSorted ? (
+                        sortConfig.direction === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
+                    ) : <ChevronsUpDown className="h-4 w-4 opacity-50" />}
+                </div>
+            </TableHead>
+        );
+    };
+
     if (!user) {
         return (
              <div className="flex h-full w-full items-center justify-center">
@@ -577,12 +626,12 @@ export default function UserProfilePage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead>Fecha</TableHead>
-                                            <TableHead>OT Nº</TableHead>
-                                            <TableHead>Tarea</TableHead>
-                                            <TableHead>T. Real</TableHead>
-                                            <TableHead className="hidden md:table-cell">T. Esperado</TableHead>
-                                            <TableHead>Rendimiento</TableHead>
+                                            <SortableHeader columnKey="date" label="Fecha" />
+                                            <SortableHeader columnKey="otId" label="OT Nº" />
+                                            <SortableHeader columnKey="taskName" label="Tarea" />
+                                            <SortableHeader columnKey="actualTime" label="T. Real" />
+                                            <SortableHeader columnKey="suggestedTime" label="T. Esperado" className="hidden md:table-cell" />
+                                            <SortableHeader columnKey="performance" label="Rendimiento" />
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -757,3 +806,5 @@ export default function UserProfilePage() {
         </div>
     );
 }
+
+    
