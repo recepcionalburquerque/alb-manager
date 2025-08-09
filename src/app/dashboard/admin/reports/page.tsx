@@ -189,14 +189,18 @@ export default function ReportsPage() {
         const from = startOfDay(dateRange.from);
         const to = endOfDay(dateRange.to || dateRange.from);
         
+        // **FIXED QUERY**: Only query by timestamp to avoid needing a composite index.
         const q = query(collection(db, 'tasks'), 
-            where('status', '==', 'Finalizada'),
             where('completionTimestamp', '>=', from.getTime()),
             where('completionTimestamp', '<=', to.getTime())
         );
 
         return onSnapshot(q, (snapshot) => {
-            setData(snapshot.docs.map(doc => doc.data()));
+            // Filter for 'Finalizada' status on the client-side.
+            const finalizedTasks = snapshot.docs
+                .map(doc => doc.data() as CompletedTask)
+                .filter(task => task.status === 'Finalizada');
+            setData(finalizedTasks);
         }, (error) => {
             console.error(`Error fetching tasks:`, error);
         });
@@ -221,7 +225,6 @@ export default function ReportsPage() {
         return () => unsub();
     }, [otHighlightsDateRange]);
 
-    // **FIXED** Efficient data fetching for Cost Analysis
     useEffect(() => {
         const fetchCostData = async () => {
             setIsCostLoading(true);
@@ -236,7 +239,7 @@ export default function ReportsPage() {
             const from = startOfDay(costDateRange.from);
             const to = endOfDay(costDateRange.to || costDateRange.from);
     
-            // Step 1: Find all tasks completed in the date range (WITHOUT status filter).
+            // **FIXED QUERY**: Step 1: Find all tasks completed in the date range (WITHOUT status filter in DB query).
             const tasksInDateRangeQuery = query(collection(db, 'tasks'),
                 where('completionTimestamp', '>=', from.getTime()),
                 where('completionTimestamp', '<=', to.getTime())
@@ -295,8 +298,10 @@ export default function ReportsPage() {
                 const tasksByOt: Record<string, CompletedTask[]> = {};
                 tasksForOtsSnapshot.docs.forEach(doc => {
                     const task = doc.data() as CompletedTask;
-                    if (!tasksByOt[task.otId]) tasksByOt[task.otId] = [];
-                    tasksByOt[task.otId].push(task);
+                    if (task.status === 'Finalizada') { // ensure we only use finalized tasks for costs
+                        if (!tasksByOt[task.otId]) tasksByOt[task.otId] = [];
+                        tasksByOt[task.otId].push(task);
+                    }
                 });
                 setCostTasksForOts(tasksByOt);
             } else {
