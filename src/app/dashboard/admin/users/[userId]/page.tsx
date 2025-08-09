@@ -18,7 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
 import type { CompletedTask } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay } from 'date-fns';
+import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { DailyActivity, IdealTime } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, getDocs } from 'firebase/firestore';
@@ -50,7 +50,7 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
     return 'Lento';
 };
 
-type TimeFilter = 'all' | 'today' | 'last7' | 'last30';
+type TimeFilter = 'today' | 'yesterday' | 'last7' | 'all';
 
 type SortableTaskColumn = 'date' | 'otId' | 'taskName' | 'actualTime' | 'suggestedTime' | 'performance';
 type SortDirection = 'asc' | 'desc';
@@ -74,7 +74,7 @@ export default function UserProfilePage() {
     const [avatar, setAvatar] = useState<string | null>(null);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
-    const [timeFilter, setTimeFilter] = useState<TimeFilter>('all');
+    const [timeFilter, setTimeFilter] = useState<TimeFilter>('today');
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
     const [showAvatarActions, setShowAvatarActions] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
@@ -166,8 +166,8 @@ export default function UserProfilePage() {
         const today = startOfToday();
         return {
             today: { start: startOfDay(new Date()), end: endOfDay(new Date()) },
+            yesterday: { start: startOfYesterday(), end: endOfYesterday() },
             last7: { start: subDays(today, 6), end: endOfDay(new Date()) },
-            last30: { start: subDays(today, 29), end: endOfDay(new Date()) },
         }[filter];
     };
     
@@ -565,10 +565,10 @@ export default function UserProfilePage() {
                                             <SelectValue placeholder="Filtrar período" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="all">Todo el Historial</SelectItem>
                                             <SelectItem value="today">Hoy</SelectItem>
+                                            <SelectItem value="yesterday">Ayer</SelectItem>
                                             <SelectItem value="last7">Últimos 7 días</SelectItem>
-                                            <SelectItem value="last30">Últimos 30 días</SelectItem>
+                                            <SelectItem value="all">Todo el Historial</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 )}
@@ -806,5 +806,3 @@ export default function UserProfilePage() {
         </div>
     );
 }
-
-    
