@@ -236,15 +236,18 @@ export default function ReportsPage() {
             const from = startOfDay(costDateRange.from);
             const to = endOfDay(costDateRange.to || costDateRange.from);
 
-            // Step 1: Find all unique OT IDs that had tasks completed in the date range.
+            // Step 1: Find all tasks completed in the date range.
             const tasksInDateRangeQuery = query(collection(db, 'tasks'),
-                where('status', '==', 'Finalizada'),
                 where('completionTimestamp', '>=', from.getTime()),
                 where('completionTimestamp', '<=', to.getTime())
             );
             const tasksSnapshot = await getDocs(tasksInDateRangeQuery);
-            const otIdsWithActivity = [...new Set(tasksSnapshot.docs.map(doc => doc.data().otId))];
+            const tasksInPeriod = tasksSnapshot.docs
+                .map(doc => doc.data() as CompletedTask)
+                .filter(task => task.status === 'Finalizada');
 
+            const otIdsWithActivity = [...new Set(tasksInPeriod.map(task => task.otId))];
+            
             if (otIdsWithActivity.length === 0) {
                 setCostOts([]);
                 setCostTasksForOts({});
@@ -252,7 +255,7 @@ export default function ReportsPage() {
                 setIsCostLoading(false);
                 return;
             }
-
+            
             // Step 2: Query the 'ots' collection for those specific OTs.
             const otQuery = query(collection(db, 'ots'), where('id', 'in', otIdsWithActivity));
             const otsSnapshot = await getDocs(otQuery);
