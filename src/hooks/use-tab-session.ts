@@ -10,7 +10,7 @@ import {
   signInWithEmailAndPassword, 
   signOut,
   setPersistence,
-  browserSessionPersistence 
+  browserLocalPersistence // Importar persistencia local
 } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { getCurrentTaskForUser } from '@/lib/firestore';
@@ -105,7 +105,8 @@ export function useTabSession() {
   const login = async (email: string, password: string): Promise<User | null> => {
     const auth = getAuth(app);
     try {
-        await setPersistence(auth, browserSessionPersistence);
+        // FASE 4: Establecer la persistencia ANTES de iniciar sesión.
+        await setPersistence(auth, browserLocalPersistence);
         await signInWithEmailAndPassword(auth, email, password);
         // onAuthStateChanged will handle setting the user state
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === email.toLowerCase());
