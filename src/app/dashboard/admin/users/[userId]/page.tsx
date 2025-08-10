@@ -627,7 +627,7 @@ export default function UserProfilePage() {
                                     <TableHeader>
                                         <TableRow>
                                             <SortableHeader columnKey="date" label="Fecha" />
-                                            <SortableHeader columnKey="otId" label="OT Nº" />
+                                            <SortableHeader columnKey="otId" label="OT / Cliente" />
                                             <SortableHeader columnKey="taskName" label="Tarea" />
                                             <SortableHeader columnKey="actualTime" label="T. Real" />
                                             <SortableHeader columnKey="suggestedTime" label="T. Esperado" className="hidden md:table-cell" />
@@ -647,7 +647,11 @@ export default function UserProfilePage() {
                                                 return(
                                                 <TableRow key={`${task.otId}-${index}`}>
                                                     <TableCell>{task.date}</TableCell>
-                                                    <TableCell className="font-mono">{task.otId}</TableCell>
+                                                    <TableCell>
+                                                        <div className="font-mono font-medium">{task.otId}</div>
+                                                        <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
+                                                        <div className="text-xs text-muted-foreground">{task.details.type} {task.details.power}</div>
+                                                    </TableCell>
                                                     <TableCell>{task.taskName}</TableCell>
                                                     <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
                                                     <TableCell className="hidden md:table-cell">
