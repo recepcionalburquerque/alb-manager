@@ -190,18 +190,196 @@ const generateSalesQuotePDF = () => {
     doc.setDrawColor(180);
     doc.line(margin, footerY, pageWidth - margin, footerY); // Horizontal line
     
-    const wegLogoSvg = `<svg width="128" height="90" version="1.1" xmlns="http://www.w3.org/2000/svg" desc="Created with imagetracer.js version 1.2.6" ><path fill="rgb(0,10,18)" stroke="rgb(0,10,18)" stroke-width="1" opacity="0.027450980392156862" d="M 10 10 L 10.5 10 L 127.5 10 Q 128.3 9.8 128 10.5 L 128 19.5 L 128 20 L 127.5 20 L 98.5 20 L 98 20 L 98 20.5 L 98 69.5 L 98 70 L 98.5 70 L 117.5 70 L 118 70 L 118 70.5 L 118 78.5 L 118 79 L 117.5 79 L 0.5 79 Q -0.3 79.3 0 78.5 L 0 70.5 L 0 70 L 0.5 70 L 49.5 70 L 50 70 L 50 69.5 L 50 20.5 L 50 20 L 49.5 20 L 39.5 20 L 39 20 L 39 20.5 L 39 58.5 Q 39.3 59.3 38.5 59 L 30.5 59 L 30 59 L 30 58.5 L 30 20.5 Q 30.3 19.8 29.5 20 L 19.5 20 L 19 20 L 19 20.5 L 19 58.5 Q 19.3 59.3 18.5 59 L 10.5 59 L 10 59 L 10 58.5 L 10 10.5 L 10 10 Z M 59 20 L 59 21 L 59 70 L 59 70 L 60 70 L 89 70 L 89 70 L 89 70 L 89 60 L 89 59 L 89 59 L 70 59 L 69 59 L 69 59 L 69 51 L 69 50 L 70 50 L 89 50 L 89 50 L 89 50 L 89 21 L 89 20 L 89 20 L 60 20 L 59 20 Z " /><path fill="rgb(0,10,18)" stroke="rgb(0,10,18)" stroke-width="1" opacity="0.027450980392156862" d="M 69 30 L 69.5 30 L 77.5 30 L 78 30 L 78 30.5 L 78 38.5 L 78 39 L 77.5 39 L 69.5 39 L 69 39 L 69 38.5 L 69 30.5 L 69 30 Z " /><path fill="rgb(0,10,18)" stroke="rgb(0,10,18)" stroke-width="1" opacity="0.027450980392156862" d="M 109 30 L 109.5 30 L 117.5 30 Q 118.3 29.8 118 30.5 L 118 58.5 L 118 59 L 117.5 59 L 109.5 59 Q 108.8 59.3 109 58.5 L 109 30.5 L 109 30 Z " /><path fill="rgb(0,99,167)" stroke="rgb(0,99,167)" stroke-width="1" opacity="0.984313725490196" d="M 0 0 L 0.5 0 L 127.5 0 Q 128.3 -0.3 128 0.5 L 128 9.5 L 128 10 L 127.5 10 L 10.5 10 L 10 10 L 10 10.5 L 10 58.5 L 10 59 L 10.5 59 L 18.5 59 Q 19.3 59.3 19 58.5 L 19 20.5 L 19 20 L 19.5 20 L 29.5 20 L 30 20 L 30 20.5 L 30 58.5 Q 29.8 59.3 30.5 59 L 38.5 59 L 39 59 L 39 58.5 L 39 20.5 Q 38.8 19.8 39.5 20 L 49.5 20 L 50 20 L 50 20.5 L 50 69.5 L 50 70 L 49.5 70 L 0.5 70 L 0 70 L 0 69.5 L 0 0.5 L 0 0 Z " /><path fill="rgb(0,99,167)" stroke="rgb(0,99,167)" stroke-width="1" opacity="0.984313725490196" d="M 59 20 L 59.5 20 L 88.5 20 L 89 20 L 89 20.5 L 89 49.5 L 89 50 L 88.5 50 L 69.5 50 L 69 50 L 69 50.5 L 69 58.5 L 69 59 L 69.5 59 L 88.5 59 L 89 59 L 89 59.5 L 89 69.5 L 89 70 L 88.5 70 L 59.5 70 L 59 70 L 59 69.5 L 59 20.5 L 59 20 Z M 69 30 L 69 31 L 69 39 L 69 39 L 70 39 L 78 39 L 78 39 L 78 39 L 78 31 L 78 30 L 78 30 L 70 30 L 69 30 Z " /><path fill="rgb(0,99,167)" stroke="rgb(0,99,167)" stroke-width="1" opacity="0.984313725490196" d="M 98 20 L 98.5 20 L 127.5 20 L 128 20 L 128 20.5 L 128 89.5 L 128 90 L 127.5 90 L 0.5 90 Q -0.3 90.3 0 89.5 L 0 79.5 L 0 79 L 0.5 79 L 117.5 79 Q 118.3 79.3 118 78.5 L 118 70.5 L 118 70 L 117.5 70 L 98.5 70 L 98 70 L 98 69.5 L 98 20.5 L 98 20 Z M 109 30 L 109 31 L 109 59 Q 109 59 110 59 L 118 59 L 118 59 L 118 59 L 118 31 Q 118 30 118 30 L 110 30 L 109 30 Z " />
-                                </svg>
+    const footerTextX = pageWidth / 2;
+    doc.setFontSize(9);
+    doc.setTextColor(100);
+    doc.text("Gracias por su confianza.", footerTextX, footerY + 8, { align: 'center' });
+    doc.text("ALBURQUERQUE S.R.L.", footerTextX, footerY + 13, { align: 'center' });
+    doc.save('cotizacion.pdf');
+}
+
+
+export default function CrmMockupPage() {
+    return (
+        <div className="p-4 md:p-8 space-y-8">
+            <div className="text-center max-w-3xl mx-auto">
+                <h1 className={cn("text-3xl font-headline font-bold flex items-center justify-center gap-2", fontHeadline.variable)}><FileText /> Simulación: Módulo de Pedidos (CRM)</h1>
+                <p className="text-muted-foreground mt-2">
+                    Esta es una propuesta visual para la nueva vista de gestión de pedidos. Permitirá crear, presupuestar y convertir pedidos en OTs o Requerimientos. Nada aquí es funcional.
+                </p>
+            </div>
+            
+             <div className="flex flex-col lg:flex-row gap-8 w-full max-w-7xl mx-auto">
+                {/* --- Left Panel: List of Orders --- */}
+                <div className="w-full lg:w-2/5">
+                     <Card>
+                        <CardHeader>
+                            <CardTitle>Bandeja de Pedidos</CardTitle>
+                            <CardDescription>2 de 6 pedidos mostrados</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            {/* Order Card 1 */}
+                            <Card className="hover:bg-muted/50 cursor-pointer border-primary ring-2 ring-primary">
+                                <CardHeader className="flex flex-row items-start justify-between p-4">
+                                    <div>
+                                        <p className="font-semibold">PED-001 - Loma Negra</p>
+                                        <p className="text-sm text-muted-foreground">Venta de repuestos</p>
+                                    </div>
+                                     <Badge className={getStatusBadge('Aprobado')}>Aprobado</Badge>
+                                </CardHeader>
+                            </Card>
+                            {/* Order Card 2 */}
+                             <Card className="hover:bg-muted/50 cursor-pointer">
+                                <CardHeader className="flex flex-row items-start justify-between p-4">
+                                    <div>
+                                        <p className="font-semibold">PED-002 - Acindar</p>
+                                        <p className="text-sm text-muted-foreground">Servicio de reparación</p>
+                                    </div>
+                                    <Badge className={getStatusBadge('En Presupuesto')}>En Presupuesto</Badge>
+                                </CardHeader>
+                            </Card>
+                        </CardContent>
+                    </Card>
+                </div>
+                 {/* --- Right Panel: Order Details --- */}
+                <div className="flex-1">
+                     <Card>
+                        <CardHeader>
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <CardTitle className="font-mono">PED-001</CardTitle>
+                                    <CardDescription>Cliente: Loma Negra</CardDescription>
+                                </div>
+                                <div className="flex gap-2">
+                                     <Button variant="outline" size="sm" onClick={() => generateSalesQuotePDF()}><FileDown className="mr-2 h-4 w-4" />Descargar PDF</Button>
+                                    <Button size="sm"><PackagePlus className="mr-2 h-4 w-4" />Convertir a Requerimiento</Button>
+                                </div>
                             </div>
-                            <p className="font-headline font-bold text-center text-xs tracking-[0.15em] text-[#0063a7] mt-1">DISTRIBUIDOR</p>
+                        </CardHeader>
+                        <CardContent>
+                             <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-[50px]">Cant.</TableHead>
+                                        <TableHead>Descripción</TableHead>
+                                        <TableHead>P. Unitario</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    <TableRow>
+                                        <TableCell>10</TableCell>
+                                        <TableCell>Rodamientos SKF 6205 para motor WEG.</TableCell>
+                                        <TableCell>$ 15,000.00</TableCell>
+                                    </TableRow>
+                                     <TableRow>
+                                        <TableCell>1</TableCell>
+                                        <TableCell>Sello mecánico John Crane para bomba KSB.</TableCell>
+                                        <TableCell>$ 85,000.00</TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+             {/* --- PDF Preview Section --- */}
+            <div className="w-full max-w-4xl mx-auto">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Vista Previa del PDF de Cotización</CardTitle>
+                        <CardDescription>Así es como el cliente verá la cotización generada por el sistema.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                        {/* A4 Aspect Ratio Container: 210mm x 297mm. We'll use a simplified ratio like 1 / 1.41 */}
+                        <div className="aspect-[1/1.41] w-full bg-white text-black shadow-lg rounded-sm p-8 overflow-hidden text-[10px] leading-snug font-sans">
+                            {/* PDF Header */}
+                             <div className="flex justify-between items-start mb-8">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-20 h-14">
+                                        <Logo />
+                                    </div>
+                                    <div className="text-[9px] text-gray-700">
+                                        <p className="font-bold text-base">ALBURQUERQUE S.R.L.</p>
+                                        <p>Lamadrid 3570 - San Miguel de Tucumán (Tucumán)</p>
+                                        <p>Tel.: 4230042 / 4518028 / 3815735930</p>
+                                        <p>e-mail: administracion@alburquerquesrl.com.ar</p>
+                                        <p>INICIO DE ACTIVIDAD: 03/2008</p>
+                                    </div>
+                                </div>
+                                <div className="text-center bg-[#34495E] text-[#E67E22] p-2 rounded-md w-48">
+                                    <p className="text-xl font-bold tracking-wider">COTIZACIÓN</p>
+                                    <p className="text-sm">N°: 001-00012345</p>
+                                </div>
+                            </div>
+
+                             {/* Client Info */}
+                             <div className="border rounded-md p-4 mb-6 grid grid-cols-2 gap-4">
+                                <div>
+                                    <p><span className="font-bold">CLIENTE:</span> Loma Negra</p>
+                                    <p><span className="font-bold">CUIT:</span> 30-50072230-5</p>
+                                </div>
+                                <div className="text-right">
+                                    <p><span className="font-bold">Fecha de cotización:</span> {format(new Date(), 'dd/MM/yyyy')}</p>
+                                </div>
+                            </div>
+                             {/* Items Table */}
+                            <Table className="text-[9px]">
+                                <TableHeader>
+                                    <TableRow className="bg-[#34495E] text-[#E67E22]">
+                                        <TableHead className="text-[#E67E22] w-[10%]">CANT</TableHead>
+                                        <TableHead className="text-[#E67E22]">DETALLE DE OFERTA</TableHead>
+                                        <TableHead className="text-[#E67E22] w-[15%]">PLAZO</TableHead>
+                                        <TableHead className="text-[#E67E22] text-right w-[15%]">P. UNITARIO</TableHead>
+                                        <TableHead className="text-[#E67E22] text-right w-[15%]">SUBTOTAL</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    <TableRow>
+                                        <TableCell className="text-center">10</TableCell>
+                                        <TableCell>Rodamientos SKF 6205 para motor WEG.</TableCell>
+                                        <TableCell className="text-center">Inmediato</TableCell>
+                                        <TableCell className="text-right">$ 15,000.00</TableCell>
+                                        <TableCell className="text-right">$ 150,000.00</TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell className="text-center">1</TableCell>
+                                        <TableCell>Sello mecánico John Crane para bomba KSB.</TableCell>
+                                        <TableCell className="text-center">5 días</TableCell>
+                                        <TableCell className="text-right">$ 85,000.00</TableCell>
+                                        <TableCell className="text-right">$ 85,000.00</TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+
+                             {/* Footer */}
+                            <div className="mt-6 flex justify-between items-start gap-4">
+                                {/* Conditions */}
+                                <div className="w-3/5">
+                                    <div className="bg-[#34495E] text-[#E67E22] p-1.5 rounded-t-md font-bold text-[9px]">
+                                        PRECIO Y CONDICIONES:
+                                    </div>
+                                    <div className="border p-2 rounded-b-md grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[9px]">
+                                        <span className="font-bold">GARANTÍA:</span><span>12 meses</span>
+                                        <span className="font-bold">COND. DE PAGO:</span><span>A convenir</span>
+                                        <span className="font-bold">VALIDEZ DE LA OFERTA:</span><span>3 días, luego consultar</span>
+                                    </div>
+                                </div>
+                                {/* Totals */}
+                                <div className="w-2/5 text-right text-sm">
+                                    <div className="flex justify-between">
+                                        <span className="font-bold">SUBTOTAL:</span>
+                                        <span>$ 235,000.00</span>
+                                    </div>
+                                     <div className="flex justify-between mt-2">
+                                        <span className="font-bold">TOTAL:</span>
+                                        <span className="font-bold">$ 235,000.00 + IVA</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    </footer>
+                    </CardContent>
                 </Card>
             </div>
         </div>
     );
 }
-
-
-    
-    
