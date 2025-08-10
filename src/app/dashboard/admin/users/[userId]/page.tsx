@@ -64,7 +64,7 @@ export default function UserProfilePage() {
     const { user: loggedInUser, loadUser } = useTabSession();
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
-    const [userTasks, setUserTasks] = useState<CompletedTask[]>([]);
+    const [allTasksForPeriod, setAllTasksForPeriod] = useState<CompletedTask[]>([]);
     const [allUserSuspendedTasks, setAllUserSuspendedTasks] = useState<CompletedTask[]>([]);
     const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
@@ -81,28 +81,22 @@ export default function UserProfilePage() {
     
     const [taskSearchQuery, setTaskSearchQuery] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
-    const [pageDocs, setPageDocs] = useState<(QueryDocumentSnapshot<DocumentData> | null)[]>([null]);
-    const [totalTasks, setTotalTasks] = useState(0);
 
     const [isHistoryDetailOpen, setIsHistoryDetailOpen] = useState(false);
     const [selectedTaskForHistory, setSelectedTaskForHistory] = useState<CompletedTask | null>(null);
     const [taskHistoryDetails, setTaskHistoryDetails] = useState<TaskHistoryDetail[]>([]);
     const [isHistoryLoading, setIsHistoryLoading] = useState(false);
 
-    const totalPages = Math.ceil(totalTasks / TASKS_PER_PAGE);
-
     const handleShowHistory = async (task: CompletedTask) => {
         setSelectedTaskForHistory(task);
         setIsHistoryDetailOpen(true);
         setIsHistoryLoading(true);
         try {
-            // This logic now assumes a single continuous session for simplicity,
-            // as requested, to avoid querying daily_activity.
             const session: TaskHistoryDetail = {
                 type: 'session',
                 duration: task.actualTime,
                 endTime: task.completionTimestamp,
-                startTime: task.completionTimestamp - (task.actualTime * 1000), // Approximate start time
+                startTime: task.completionTimestamp - (task.actualTime * 1000),
             };
             setTaskHistoryDetails([session]);
         } catch (error) {
@@ -129,65 +123,31 @@ export default function UserProfilePage() {
             return;
         }
     
+        setIsLoading(true);
         const range = getDateRange(timeFilter);
     
-        let countQuery = query(
-            collection(db, 'tasks'),
-            where('userId', '==', userId),
-            where('status', '==', 'Finalizada')
-        );
-        let baseQuery = query(
+        let q = query(
             collection(db, 'tasks'),
             where('userId', '==', userId),
             where('status', '==', 'Finalizada')
         );
     
         if (range) {
-            const rangeFilter = where('completionTimestamp', '>=', range.start.getTime());
-            const rangeFilterEnd = where('completionTimestamp', '<=', range.end.getTime());
-            countQuery = query(countQuery, rangeFilter, rangeFilterEnd);
-            baseQuery = query(baseQuery, rangeFilter, rangeFilterEnd);
+            q = query(q, 
+                where('completionTimestamp', '>=', range.start.getTime()),
+                where('completionTimestamp', '<=', range.end.getTime())
+            );
         }
-
-        if (taskSearchQuery) {
-            const upperQuery = taskSearchQuery.toUpperCase();
-            const searchQueryFilter = where('otId', '>=', upperQuery);
-            const searchQueryFilterEnd = where('otId', '<=', upperQuery + '\uf8ff');
-            countQuery = query(countQuery, searchQueryFilter, searchQueryFilterEnd);
-            baseQuery = query(baseQuery, searchQueryFilter, searchQueryFilterEnd);
-        }
-    
-        const countUnsubscribe = onSnapshot(countQuery, (snapshot) => {
-            setTotalTasks(snapshot.size);
-        });
         
-        startTransition(() => {
-            setIsLoading(true);
-            let finalQuery = query(baseQuery, orderBy('completionTimestamp', 'desc'));
+        q = query(q, orderBy('completionTimestamp', 'desc'));
 
-            if (currentPage > 1 && pageDocs[currentPage - 1]) {
-                finalQuery = query(finalQuery, startAfter(pageDocs[currentPage - 1]));
-            }
-            
-            finalQuery = query(finalQuery, limit(TASKS_PER_PAGE));
-
-            const tasksUnsubscribe = onSnapshot(finalQuery, (snapshot) => {
-                setUserTasks(snapshot.docs.map(doc => doc.data() as CompletedTask));
-                if (snapshot.docs.length > 0) {
-                    const newPageDocs = [...pageDocs];
-                    newPageDocs[currentPage] = snapshot.docs[snapshot.docs.length - 1];
-                    setPageDocs(newPageDocs);
-                } else if (currentPage > 1) {
-                    // It might be that we are on a page that is now empty
-                }
-                setIsLoading(false);
-            }, (error) => {
-                console.error('Failed to listen to user tasks:', error);
-                toast({ title: "Error de Base de Datos", description: "Se requiere un índice. Por favor, contacte a soporte.", variant: "destructive" });
-                setIsLoading(false);
-            });
-
-            return () => tasksUnsubscribe();
+        const tasksUnsubscribe = onSnapshot(q, (snapshot) => {
+            setAllTasksForPeriod(snapshot.docs.map(doc => doc.data() as CompletedTask));
+            setIsLoading(false);
+        }, (error) => {
+            console.error('Failed to listen to user tasks:', error);
+            toast({ title: "Error de Base de Datos", description: "Se requiere un índice. Por favor, contacte a soporte.", variant: "destructive" });
+            setIsLoading(false);
         });
         
         // Other data fetching remains the same
@@ -206,18 +166,33 @@ export default function UserProfilePage() {
         });
 
         return () => {
+            tasksUnsubscribe();
             suspendedUnsubscribe();
             activityUnsubscribe();
             idealTimesUnsubscribe();
-            countUnsubscribe();
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userId, timeFilter, taskSearchQuery, currentPage]);
+    }, [userId, timeFilter, toast]);
+
+    const filteredTasks = useMemo(() => {
+        if (!taskSearchQuery) {
+            return allTasksForPeriod;
+        }
+        const lowercasedQuery = taskSearchQuery.toLowerCase();
+        return allTasksForPeriod.filter(task =>
+            task.otId.toLowerCase().includes(lowercasedQuery)
+        );
+    }, [allTasksForPeriod, taskSearchQuery]);
+
+    const totalPages = Math.ceil(filteredTasks.length / TASKS_PER_PAGE);
+    const paginatedTasks = useMemo(() => {
+        const startIndex = (currentPage - 1) * TASKS_PER_PAGE;
+        return filteredTasks.slice(startIndex, startIndex + TASKS_PER_PAGE);
+    }, [filteredTasks, currentPage]);
+
 
     useEffect(() => {
         // Reset pagination when filters change
         setCurrentPage(1);
-        setPageDocs([null]);
     }, [timeFilter, taskSearchQuery]);
 
 
@@ -417,11 +392,7 @@ export default function UserProfilePage() {
     };
 
     const performanceMetrics = useMemo(() => {
-        const tasksInPeriod = userTasks.filter(t => {
-            const range = getDateRange(timeFilter);
-            if (!range) return true;
-            return t.completionTimestamp && isWithinInterval(new Date(t.completionTimestamp), range);
-        });
+        const tasksInPeriod = allTasksForPeriod;
         
         const totalProductiveSeconds =
             tasksInPeriod.reduce((acc, task) => acc + (task.actualTime || 0), 0) +
@@ -470,7 +441,7 @@ export default function UserProfilePage() {
             totalTasks: tasksInPeriod.length,
             avgPerformance,
         };
-    }, [userTasks, filteredSuspendedTasks, filteredActivity, timeFilter]);
+    }, [allTasksForPeriod, filteredSuspendedTasks, filteredActivity]);
 
     if (!user) {
         return (
@@ -486,7 +457,7 @@ export default function UserProfilePage() {
     const canToggleNotifications = user.role === 'Administrador' || user.role === 'Coordinador';
     
     const metricCards = [
-        { icon: CheckCircle, label: "Tareas Completadas", value: totalTasks, iconColor: "text-primary" },
+        { icon: CheckCircle, label: "Tareas Completadas", value: filteredTasks.length, iconColor: "text-primary" },
         { icon: Timer, label: "T. Operativo", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
           popoverContent: ( <div><p>Tiempo productivo total registrado en tareas.</p></div> )
         },
@@ -553,7 +524,7 @@ export default function UserProfilePage() {
                                             </button>
                                             {avatar && (
                                                 <button
-                                                    onClick={() => setIsDeleteAlertOpen(true)}
+                                                    onClick={()={() => setIsDeleteAlertOpen(true)}}
                                                     className="p-2 text-white hover:bg-white/20 rounded-full"
                                                     aria-label="Eliminar foto"
                                                 >
@@ -577,7 +548,7 @@ export default function UserProfilePage() {
                                     <CardDescription>{user.role}</CardDescription>
                                 </div>
                                 {user.role === 'Operario' && (
-                                    <Select value={timeFilter} onValueChange={(value) => setTimeFilter(value as TimeFilter)}>
+                                    <Select value={timeFilter} onValueChange={(value) => startTransition(() => setTimeFilter(value as TimeFilter))}>
                                         <SelectTrigger className="w-full md:w-[180px]">
                                             <SelectValue placeholder="Filtrar período" />
                                         </SelectTrigger>
@@ -593,7 +564,7 @@ export default function UserProfilePage() {
                         </CardHeader>
                         {user.role === 'Operario' && (
                             <CardContent className="space-y-4">
-                               { (isPending) ? (
+                               { (isPending || isLoading) ? (
                                     <div className="flex justify-center items-center h-40">
                                         <Loader2 className="h-8 w-8 animate-spin" />
                                     </div>
@@ -644,7 +615,7 @@ export default function UserProfilePage() {
                                             placeholder="Buscar por OT..."
                                             className="pl-8 sm:w-[250px]"
                                             value={taskSearchQuery}
-                                            onChange={(e) => setTaskSearchQuery(e.target.value)}
+                                            onChange={(e) => startTransition(() => setTaskSearchQuery(e.target.value))}
                                         />
                                     </div>
                                 </div>
@@ -665,8 +636,8 @@ export default function UserProfilePage() {
                                     <TableBody>
                                         {isLoading ? (
                                             <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
-                                        ) : userTasks.length > 0 ? (
-                                            userTasks.map((task: CompletedTask) => {
+                                        ) : paginatedTasks.length > 0 ? (
+                                            paginatedTasks.map((task: CompletedTask) => {
                                                 const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
                                                 const idealTimeId = `${task.details.power}-${task.details.task}`;
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
@@ -735,7 +706,7 @@ export default function UserProfilePage() {
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => setCurrentPage(prev => prev + 1)}
+                                            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                                             disabled={currentPage >= totalPages}
                                         >
                                             Siguiente
@@ -864,32 +835,25 @@ export default function UserProfilePage() {
             </AlertDialog>
 
              <Dialog open={isHistoryDetailOpen} onOpenChange={setIsHistoryDetailOpen}>
-                <DialogContent className="max-w-2xl">
+                <DialogContent className="max-w-md">
                     <DialogHeader>
                         <DialogTitle>Desglose de Tiempo: {selectedTaskForHistory?.taskName}</DialogTitle>
                         <DialogDescription>
-                            OT: {selectedTaskForHistory?.otId} - {selectedTaskForHistory?.details.cliente} | Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory?.actualTime || 0) / 3600)}
+                            OT: {selectedTaskForHistory?.otId} | Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory?.actualTime || 0) / 3600)}
                         </DialogDescription>
                     </DialogHeader>
                     <div className="max-h-[60vh] overflow-y-auto pr-4">
                         {isHistoryLoading ? (
                             <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
                         ) : taskHistoryDetails.length > 0 ? (
-                            <div className="space-y-4">
+                            <div className="space-y-2">
                                 {taskHistoryDetails.map((detail, index) => (
-                                    <div key={index} className="flex gap-4">
-                                        <div className="flex flex-col items-center">
-                                            <div className={cn("rounded-full h-8 w-8 flex items-center justify-center bg-primary text-primary-foreground")}>
-                                                <Timer className="h-4 w-4" />
-                                            </div>
-                                            {index < taskHistoryDetails.length - 1 && <div className="w-px flex-grow bg-border my-1"></div>}
+                                    <div key={index} className="flex justify-between text-sm p-2 rounded-md bg-muted/50">
+                                        <div className="font-mono">
+                                            {format(new Date(detail.startTime), "dd/MM HH:mm", { locale: es })} - {format(new Date(detail.endTime), "HH:mm", { locale: es })}
                                         </div>
-                                        <div className="flex-1 pb-2">
-                                            <div className="font-semibold">Sesión de Trabajo #{index + 1}</div>
-                                            <p className="text-sm text-muted-foreground">
-                                                {format(new Date(detail.startTime), "dd/MM/yy HH:mm", { locale: es })} - {format(new Date(detail.endTime), "HH:mm", { locale: es })}
-                                            </p>
-                                            <p className="text-sm font-semibold mt-1">Duración: {formatHoursAndMinutes(detail.duration / 3600)}</p>
+                                        <div className="font-semibold">
+                                            ({formatHoursAndMinutes(detail.duration / 3600)})
                                         </div>
                                     </div>
                                 ))}
@@ -904,3 +868,5 @@ export default function UserProfilePage() {
         </div>
     );
 }
+
+    
