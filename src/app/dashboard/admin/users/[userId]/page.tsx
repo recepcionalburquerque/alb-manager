@@ -2,7 +2,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useState, useEffect, useRef, useMemo, useTransition } from 'react';
+import { useState, useEffect, useMemo, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -10,18 +10,17 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, History, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks } from '@/lib/constants';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
-import { useTabSession, SESSIONS_KEY } from '@/hooks/use-tab-session';
+import { useTabSession } from '@/hooks/use-tab-session';
 import type { CompletedTask } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { DailyActivity, IdealTime, TaskHistoryDetail } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, getDocs, limit, orderBy, startAfter, endBefore, limitToLast, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
+import { onSnapshot, query, collection, where, getDocs, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -29,7 +28,6 @@ import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { es } from 'date-fns/locale';
-
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const NOTIFICATION_SETTINGS_KEY = 'user_notification_settings';
@@ -60,7 +58,6 @@ export default function UserProfilePage() {
     const router = useRouter();
     const userId = params.userId as string;
     const { toast } = useToast();
-    const fileInputRef = useRef<HTMLInputElement>(null);
     const { user: loggedInUser, loadUser } = useTabSession();
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
@@ -69,19 +66,12 @@ export default function UserProfilePage() {
     const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [notificationsEnabled, setNotificationsEnabled] = useState(false);
-
     const [avatar, setAvatar] = useState<string | null>(null);
-    const [newPassword, setNewPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
     const [timeFilter, setTimeFilter] = useState<TimeFilter>('last7');
-    const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
-    const [showAvatarActions, setShowAvatarActions] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isPending, startTransition] = useTransition();
-    
     const [taskSearchQuery, setTaskSearchQuery] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
-
     const [isHistoryDetailOpen, setIsHistoryDetailOpen] = useState(false);
     const [selectedTaskForHistory, setSelectedTaskForHistory] = useState<CompletedTask | null>(null);
     const [taskHistoryDetails, setTaskHistoryDetails] = useState<TaskHistoryDetail[]>([]);
@@ -150,7 +140,6 @@ export default function UserProfilePage() {
             setIsLoading(false);
         });
         
-        // Other data fetching remains the same
         const suspendedTasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Suspendida'));
         const suspendedUnsubscribe = onSnapshot(suspendedTasksQuery, (snapshot) => {
              setAllUserSuspendedTasks(snapshot.docs.map((doc) => doc.data() as CompletedTask));
@@ -189,41 +178,9 @@ export default function UserProfilePage() {
         return filteredTasks.slice(startIndex, startIndex + TASKS_PER_PAGE);
     }, [filteredTasks, currentPage]);
 
-
     useEffect(() => {
-        // Reset pagination when filters change
         setCurrentPage(1);
     }, [timeFilter, taskSearchQuery]);
-
-
-    const handleNotificationToggle = async (enabled: boolean) => {
-        if (enabled && 'Notification' in window && Notification.permission !== 'granted') {
-            const permission = await Notification.requestPermission();
-            if (permission !== 'granted') {
-                toast({
-                    title: "Permiso Denegado",
-                    description: "No se podrán mostrar notificaciones. Puede cambiar esto en la configuración de su navegador.",
-                    variant: "destructive",
-                });
-                return; 
-            }
-        }
-    
-        setNotificationsEnabled(enabled);
-        try {
-            const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
-            settings[userId] = enabled;
-            localStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(settings));
-            toast({
-                title: `Notificaciones ${enabled ? 'Activadas' : 'Desactivadas'}`,
-                description: `Los avisos en tiempo real han sido ${enabled ? 'habilitados' : 'deshabilitados'} para este usuario.`,
-            });
-            window.location.reload();
-        } catch (e) {
-            console.error("Failed to save notification settings:", e);
-            toast({ title: "Error", description: "No se pudo guardar la configuración de notificaciones.", variant: "destructive" });
-        }
-    };
 
     const idealTimesMap = useMemo(() => {
         const map = new Map<string, IdealTime>();
@@ -267,129 +224,6 @@ export default function UserProfilePage() {
 
         loadUser();
     }, [userId, loadUser]);
-
-     const handleUpdateUser = () => {
-        if (!user) return;
-        let updated = false;
-
-        const userIndex = userDatabase.users.findIndex(u => u.id === userId);
-        if (userIndex === -1) {
-            toast({ title: "Error", description: "No se pudo encontrar el usuario para actualizar.", variant: "destructive" });
-            return;
-        }
-
-        const updatedUser = { ...userDatabase.users[userIndex] };
-
-        if (newPassword || confirmPassword) {
-            if (!newPassword || !confirmPassword) {
-                toast({ title: "Error", description: "Por favor, complete ambos campos de contraseña para actualizarla.", variant: "destructive" });
-                return;
-            }
-            if (newPassword !== confirmPassword) {
-                toast({ title: "Error", description: "Las contraseñas no coinciden.", variant: "destructive" });
-                return;
-            }
-            updatedUser.password = newPassword;
-            updated = true;
-        }
-        
-        const currentName = userDatabase.users[userIndex].name;
-        if (user.name !== currentName) {
-            updatedUser.name = user.name;
-            updated = true;
-        }
-        
-        if (updated) {
-            userDatabase.users[userIndex] = updatedUser;
-
-            try {
-                const sessionsRaw = localStorage.getItem(SESSIONS_KEY);
-                if (sessionsRaw) {
-                    const sessions = JSON.parse(sessionsRaw);
-                    Object.keys(sessions).forEach(tabId => {
-                        if (sessions[tabId].id === userId) {
-                            sessions[tabId].name = updatedUser.name;
-                            if (updatedUser.password) {
-                               sessions[tabId].password = updatedUser.password;
-                            }
-                        }
-                    });
-                    localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-                    window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }));
-                }
-            } catch (e) { console.error(e); }
-
-
-            toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Perfil Actualizado</span>
-                    </div>
-                ),
-                description: `Los datos de ${user.name} han sido actualizados con éxito.`
-            });
-            setNewPassword('');
-            setConfirmPassword('');
-        }
-    }
-    
-    const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = () => {
-            const dataUrl = reader.result as string;
-            setAvatar(dataUrl);
-            try {
-                const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
-                const avatars = storedAvatars ? JSON.parse(storedAvatars) : {};
-                avatars[userId] = dataUrl;
-                localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(avatars));
-                window.dispatchEvent(new StorageEvent('storage', { key: AVATAR_STORAGE_KEY }));
-                toast({ 
-                    title: (
-                        <div className="flex items-center gap-2">
-                          <CheckCircle className="h-5 w-5 text-green-600" />
-                          <span className="font-semibold">Avatar actualizado</span>
-                        </div>
-                    ),
-                    description: 'La foto de perfil ha sido cambiada.'
-                });
-            } catch (err) {
-                console.error("Failed to save avatar", err);
-                toast({ title: 'Error', description: 'No se pudo guardar la foto de perfil.', variant: 'destructive' });
-            }
-        };
-        reader.readAsDataURL(file);
-    };
-
-    const handleRemoveAvatar = () => {
-        try {
-            setAvatar(null);
-            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
-            if (storedAvatars) {
-                const avatars = JSON.parse(storedAvatars);
-                delete avatars[userId];
-                localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(avatars));
-                window.dispatchEvent(new StorageEvent('storage', { key: AVATAR_STORAGE_KEY }));
-            }
-             toast({ 
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Avatar eliminado</span>
-                    </div>
-                ),
-                description: 'Se ha restaurado la imagen por defecto.'
-            });
-        } catch (err) {
-            console.error("Failed to remove avatar", err);
-            toast({ title: 'Error', description: 'No se pudo eliminar la foto de perfil.', variant: 'destructive' });
-        }
-        setIsDeleteAlertOpen(false);
-    };
 
     const performanceMetrics = useMemo(() => {
         const tasksInPeriod = allTasksForPeriod;
@@ -451,10 +285,7 @@ export default function UserProfilePage() {
         );
     }
 
-    const canEditName = loggedInUser?.role === 'Administrador';
-    const canEditAvatar = loggedInUser?.role === 'Administrador';
     const isAdminViewing = loggedInUser?.role === 'Administrador';
-    const canToggleNotifications = user.role === 'Administrador' || user.role === 'Coordinador';
     
     const metricCards = [
         { icon: CheckCircle, label: "Tareas Completadas", value: filteredTasks.length, iconColor: "text-primary" },
@@ -499,48 +330,14 @@ export default function UserProfilePage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 space-y-8">
+                <div className="lg:col-span-3 space-y-8">
                      <Card>
                         <CardHeader className="flex flex-col md:flex-row items-start gap-6 space-y-0">
-                            <div 
-                                className="relative group"
-                                onMouseEnter={() => setShowAvatarActions(true)}
-                                onMouseLeave={() => setShowAvatarActions(false)}
-                                onClick={() => setShowAvatarActions(prev => !prev)}
-                            >
+                            <div className="relative group">
                                 <Avatar className="h-20 w-20">
                                     <AvatarImage src={avatar || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${(user.name || 'U').substring(0, 2).toUpperCase()}`} data-ai-hint="user avatar" />
                                     <AvatarFallback>{(user.name || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
                                 </Avatar>
-                                {canEditAvatar && (
-                                    <>
-                                        <div className={`absolute inset-0 bg-black/50 flex items-center justify-center rounded-full transition-opacity ${showAvatarActions ? 'opacity-100' : 'opacity-0 md:group-hover:opacity-100'}`}>
-                                            <button
-                                                onClick={() => fileInputRef.current?.click()}
-                                                className="p-2 text-white hover:bg-white/20 rounded-full"
-                                                aria-label="Cambiar foto"
-                                            >
-                                                <Pencil className="h-5 w-5" />
-                                            </button>
-                                            {avatar && (
-                                                <button
-                                                    onClick={()={() => setIsDeleteAlertOpen(true)}}
-                                                    className="p-2 text-white hover:bg-white/20 rounded-full"
-                                                    aria-label="Eliminar foto"
-                                                >
-                                                    <Trash2 className="h-5 w-5" />
-                                                </button>
-                                            )}
-                                        </div>
-                                        <input
-                                            type="file"
-                                            ref={fileInputRef}
-                                            onChange={handleAvatarChange}
-                                            className="hidden"
-                                            accept="image/png, image/jpeg"
-                                        />
-                                    </>
-                                )}
                             </div>
                             <div className="w-full flex justify-between items-start">
                                 <div>
@@ -730,109 +527,7 @@ export default function UserProfilePage() {
                         </Card>
                     )}
                 </div>
-
-                <div className="lg:col-span-1 space-y-4">
-                     <Card>
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><User /> Datos del Perfil</CardTitle>
-                            <CardDescription>Gestionar los datos del usuario.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                             <div className="grid gap-2">
-                                <Label htmlFor="user-name">Nombre Completo</Label>
-                                <Input 
-                                    id="user-name" 
-                                    type="text"
-                                    value={user.name}
-                                    onChange={(e) => setUser(prev => prev ? {...prev, name: e.target.value} : null)}
-                                    disabled={!canEditName}
-                                />
-                            </div>
-                             <div className="grid gap-2">
-                                <Label htmlFor="user-email">Email</Label>
-                                <Input 
-                                    id="user-email" 
-                                    type="email"
-                                    disabled
-                                    readOnly
-                                    value={user.email}
-                                />
-                            </div>
-                        </CardContent>
-                    </Card>
-                    {canToggleNotifications && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><Bell/> Notificaciones</CardTitle>
-                                <CardDescription>Controlar las alertas en tiempo real para este usuario.</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="flex items-center justify-between rounded-lg border p-3">
-                                    <div className="space-y-0.5">
-                                        <Label htmlFor="notifications-switch">Notificaciones Activas</Label>
-                                        <p className="text-xs text-muted-foreground">
-                                            Recibir alertas de escritorio.
-                                        </p>
-                                    </div>
-                                    <Switch
-                                        id="notifications-switch"
-                                        checked={notificationsEnabled}
-                                        onCheckedChange={handleNotificationToggle}
-                                    />
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
-                    <Card>
-                        <CardHeader>
-                             <CardTitle className="flex items-center gap-2"><KeyRound/> Seguridad</CardTitle>
-                            <CardDescription>Gestionar la contraseña del usuario.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="grid gap-2">
-                                <Label htmlFor="new-password">Nueva Contraseña</Label>
-                                <Input 
-                                    id="new-password" 
-                                    type="password"
-                                    value={newPassword}
-                                    onChange={(e) => setNewPassword(e.target.value)}
-                                    placeholder="Dejar en blanco para no cambiar"
-                                />
-                            </div>
-                             <div className="grid gap-2">
-                                <Label htmlFor="confirm-password">Confirmar Contraseña</Label>
-                                <Input 
-                                    id="confirm-password" 
-                                    type="password"
-                                    value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
-                                    placeholder="••••••••"
-                                />
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <Button className="w-full" onClick={handleUpdateUser}>Actualizar Perfil</Button>
-                </div>
             </div>
-
-            <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle className="flex items-center gap-2">
-                           <AlertTriangle className="text-destructive"/> ¿Eliminar foto de perfil?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Esta acción es irreversible. Se quitará la foto de perfil actual y se restaurará el avatar por defecto con las iniciales del usuario.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleRemoveAvatar} className="bg-destructive hover:bg-destructive/90">
-                            Sí, eliminar foto
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
 
              <Dialog open={isHistoryDetailOpen} onOpenChange={setIsHistoryDetailOpen}>
                 <DialogContent className="max-w-md">
@@ -868,5 +563,3 @@ export default function UserProfilePage() {
         </div>
     );
 }
-
-    
