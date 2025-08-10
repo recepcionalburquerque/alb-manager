@@ -810,46 +810,20 @@ export async function getDailyActivityForUser(userId: string, startDate: Date, e
 
 export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHistoryDetail[]> {
     await waitForAuth();
-
-    const { transferId, uniqueId, startTime, completionTimestamp } = task;
-
-    // 1. Fetch all related task segments (for transfers)
-    const taskSegmentsQuery = query(
-        TasksCollection,
-        where(transferId ? 'transferId' : 'uniqueId', '==', transferId || uniqueId),
-        orderBy('completionTimestamp', 'asc')
-    );
-    const taskSegmentsSnapshot = await getDocs(taskSegmentsQuery);
-    const taskSegments = taskSegmentsSnapshot.docs.map(doc => doc.data() as CompletedTask);
-    if (taskSegments.length === 0) taskSegments.push(task); // Ensure at least the current task is in the array
-
-    // 2. Reconstruct work sessions from the segments
-    const details: TaskHistoryDetail[] = [];
-    let accumulatedTimeBeforeSegment = 0;
-
-    taskSegments.forEach(segment => {
-        if (!segment.lastStartTime) return;
-        
-        const segmentDuration = (segment.actualTime || 0) - accumulatedTimeBeforeSegment;
-        
-        // This is an approximation since we don't store session start/end times
-        // We assume a single session for each segment for simplicity
-        const sessionEndTime = segment.completionTimestamp;
-        const sessionStartTime = sessionEndTime - (segmentDuration * 1000);
-
-        if (segmentDuration > 0) {
-            details.push({
-                type: 'session',
-                startTime: sessionStartTime,
-                endTime: sessionEndTime,
-                duration: segmentDuration,
-            });
+    
+    const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
+    const q = query(historyCollectionRef, orderBy('startTime', 'asc'));
+    
+    try {
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) {
+            return [];
         }
-        
-        accumulatedTimeBeforeSegment = segment.actualTime || 0;
-    });
-
-    return details.sort((a, b) => a.startTime - b.startTime);
+        return snapshot.docs.map(doc => doc.data() as TaskHistoryDetail);
+    } catch (error) {
+        console.error("Error fetching task history:", error);
+        return []; // Return empty array on error
+    }
 }
 
 
@@ -1191,5 +1165,6 @@ export async function findAndRemoveAnomalousPauses(userId: string, date: Date): 
 
 
 export { deleteField, collection, addDoc, doc, setDoc };
+
 
 

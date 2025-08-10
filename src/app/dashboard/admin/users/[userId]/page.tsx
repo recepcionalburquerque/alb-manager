@@ -22,6 +22,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import type { DailyActivity, IdealTime, TaskHistoryDetail } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, getDocs, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { getTaskHistoryDetails } from '@/lib/firestore'; // Importar la nueva función
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Switch } from '@/components/ui/switch';
@@ -81,17 +82,11 @@ export default function UserProfilePage() {
         setIsHistoryDetailOpen(true);
         setIsHistoryLoading(true);
         try {
-            // Simplified logic: show a single session representing the total work time.
-            const session: TaskHistoryDetail = {
-                type: 'session',
-                duration: task.actualTime,
-                endTime: task.completionTimestamp,
-                startTime: task.completionTimestamp - (task.actualTime * 1000),
-            };
-            setTaskHistoryDetails([session]);
+            const details = await getTaskHistoryDetails(task);
+            setTaskHistoryDetails(details);
         } catch (error) {
-            console.error("Error generating task history details:", error);
-            toast({ title: "Error", description: "No se pudo generar el detalle de la tarea.", variant: "destructive" });
+            console.error("Error fetching task history details:", error);
+            toast({ title: "Error", description: "No se pudo cargar el desglose de la tarea.", variant: "destructive" });
         } finally {
             setIsHistoryLoading(false);
         }

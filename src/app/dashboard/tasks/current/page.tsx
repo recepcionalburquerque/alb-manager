@@ -1,3 +1,4 @@
+
 // src/app/dashboard/tasks/current/page.tsx
 'use client';
 
@@ -18,7 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
 import { getCurrentTaskForUser, updateTask, completeTask, updateOtAndTasks, getOts, createAuthorizationRequest, logDailyActivity, finishCollaborativeTask } from '@/lib/firestore';
-import { onSnapshot, doc, collection, query, where, getDocs } from 'firebase/firestore';
+import { onSnapshot, doc, collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Specification } from '@/components/client-form';
 import { useAppSettings } from '../../layout'; // Importar el hook
@@ -276,12 +277,17 @@ export default function CurrentTaskPage() {
         let newStatus: TaskStatus = currentTaskInfo.status;
         let updates: Partial<CurrentTaskInfo> = {};
     
+        const historyRef = collection(db, 'tasks', currentTaskInfo.uniqueId, 'history');
+
         switch (action) {
             case 'pause':
                 newStatus = 'Pausada';
                 updates.accumulatedTime = operativeTime;
                 updates.lastStartTime = null;
                 updates.lastPauseStartTime = Date.now();
+                if (currentTaskInfo.lastStartTime) {
+                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: updates.lastPauseStartTime, duration: Math.floor((updates.lastPauseStartTime - currentTaskInfo.lastStartTime) / 1000) });
+                }
                 break;
             case 'resume':
                 newStatus = 'En Proceso';
@@ -298,6 +304,9 @@ export default function CurrentTaskPage() {
                 updates.accumulatedTime = operativeTime;
                 updates.lastStartTime = Date.now(); // Special start time for lunch itself
                 updates.lastPauseStartTime = null;
+                 if (currentTaskInfo.lastStartTime) {
+                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: updates.lastStartTime, duration: Math.floor((updates.lastStartTime - currentTaskInfo.lastStartTime) / 1000) });
+                }
                 break;
             case 'finish':
                 await handleFinishTask(operativeTime, payload.notes);
@@ -307,12 +316,19 @@ export default function CurrentTaskPage() {
                     await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], timestamp: Date.now(), type: 'end_workday' });
                 }
                 newStatus = 'Suspendida';
-                updates = { suspensionReason: payload.reason, elapsedTime: operativeTime, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: Date.now() };
+                const suspensionTimestamp = Date.now();
+                updates = { suspensionReason: payload.reason, elapsedTime: operativeTime, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: suspensionTimestamp };
+                 if (currentTaskInfo.lastStartTime) {
+                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: suspensionTimestamp, duration: Math.floor((suspensionTimestamp - currentTaskInfo.lastStartTime) / 1000) });
+                }
                 break;
             case 'request_suspend':
                 newStatus = 'Esperando Autorización';
                 const requestTime = Date.now();
                 updates = { accumulatedTime: operativeTime, lastStartTime: null, requestTime };
+                if (currentTaskInfo.lastStartTime) {
+                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: requestTime, duration: Math.floor((requestTime - currentTaskInfo.lastStartTime) / 1000) });
+                }
                 await createAuthorizationRequest({ ...currentTaskInfo, ...updates, status: newStatus, elapsedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason });
                 toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
                 break;
@@ -338,6 +354,11 @@ export default function CurrentTaskPage() {
     const handleFinishTask = async (finalTime: number, notes: string) => {
         if (!currentTaskInfo || !currentUser) return;
         
+        if (currentTaskInfo.lastStartTime) {
+            const historyRef = collection(db, 'tasks', currentTaskInfo.uniqueId, 'history');
+            await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
+        }
+
         // Check if this is a leader of a collaboration
         const isLeader = !currentTaskInfo.collaborationInfo?.isCollaborator && currentTaskInfo.collaborationInfo?.collaborators;
         if (isLeader) {
