@@ -529,9 +529,11 @@ export default function UserProfilePage() {
                 <DialogContent className="max-w-md">
                     <DialogHeader>
                         <DialogTitle>Desglose de Tiempo: {selectedTaskForHistory?.taskName}</DialogTitle>
-                        <DialogDescription>
-                            OT: {selectedTaskForHistory?.otId} | Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory?.actualTime || 0) / 3600)}
-                        </DialogDescription>
+                        {selectedTaskForHistory && (
+                             <DialogDescription>
+                                OT: {selectedTaskForHistory.otId} | Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory.actualTime || 0) / 3600)}
+                            </DialogDescription>
+                        )}
                     </DialogHeader>
                     <div className="max-h-[60vh] overflow-y-auto pr-4">
                         {isHistoryLoading ? (
@@ -550,7 +552,7 @@ export default function UserProfilePage() {
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-center text-muted-foreground py-10">No se encontró un desglose de sesiones para esta tarea.</p>
+                             <p className="text-center text-muted-foreground py-10">No se encontró un desglose de sesiones para esta tarea. (Posiblemente sea una tarea histórica sin registro detallado).</p>
                         )}
                     </div>
                 </DialogContent>
