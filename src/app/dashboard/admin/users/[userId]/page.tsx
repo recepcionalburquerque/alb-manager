@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, ChevronsUpDown, ArrowUp, ArrowDown, History } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, ChevronsUpDown, ArrowUp, ArrowDown, History, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, workSchedule } from '@/lib/constants';
@@ -21,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { DailyActivity, IdealTime, TaskHistoryDetail } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, getDocs, getTaskHistoryDetails } from 'firebase/firestore';
+import { onSnapshot, query, collection, where, getDocs, getTaskHistoryDetails, limit, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -34,6 +34,7 @@ import { es } from 'date-fns/locale';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const NOTIFICATION_SETTINGS_KEY = 'user_notification_settings';
 const WORKDAY_HOURS = 9;
+const TASKS_PER_PAGE = 5;
 
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
@@ -76,13 +77,19 @@ export default function UserProfilePage() {
     const [avatar, setAvatar] = useState<string | null>(null);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
-    const [timeFilter, setTimeFilter] = useState<TimeFilter>('today');
+    const [timeFilter, setTimeFilter] = useState<TimeFilter>('last7');
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
     const [showAvatarActions, setShowAvatarActions] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isPending, startTransition] = useTransition();
 
-    const [sortConfig, setSortConfig] = useState<{ key: SortableTaskColumn, direction: SortDirection }>({ key: 'date', direction: 'asc' });
+    // --- NEW STATE FOR PAGINATION AND SEARCH ---
+    const [taskSearchQuery, setTaskSearchQuery] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalTasks, setTotalTasks] = useState(0);
+    const totalPages = Math.ceil(totalTasks / TASKS_PER_PAGE);
+
+    const [sortConfig, setSortConfig] = useState<{ key: SortableTaskColumn, direction: SortDirection }>({ key: 'date', direction: 'desc' });
     
     const [isHistoryDetailOpen, setIsHistoryDetailOpen] = useState(false);
     const [selectedTaskForHistory, setSelectedTaskForHistory] = useState<CompletedTask | null>(null);
@@ -105,6 +112,16 @@ export default function UserProfilePage() {
         }
     };
 
+    const getDateRange = (filter: TimeFilter) => {
+        if (filter === 'all') return null;
+        const today = startOfToday();
+        return {
+            today: { start: startOfDay(new Date()), end: endOfDay(new Date()) },
+            yesterday: { start: startOfYesterday(), end: endOfYesterday() },
+            last7: { start: subDays(today, 6), end: endOfDay(new Date()) },
+        }[filter];
+    };
+
     useEffect(() => {
         if (!userId) {
             setIsLoading(false);
@@ -112,11 +129,43 @@ export default function UserProfilePage() {
         }
         setIsLoading(true);
 
-        const tasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Finalizada'));
-        const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
-            setAllUserTasks(snapshot.docs.map((doc) => doc.data() as CompletedTask));
-        }, (error) => console.error('Failed to listen to user tasks:', error));
+        const range = getDateRange(timeFilter);
         
+        let baseQuery = query(
+            collection(db, 'tasks'), 
+            where('userId', '==', userId), 
+            where('status', '==', 'Finalizada')
+        );
+
+        if (range) {
+            baseQuery = query(baseQuery, where('completionTimestamp', '>=', range.start.getTime()), where('completionTimestamp', '<=', range.end.getTime()));
+        }
+
+        if (taskSearchQuery) {
+            const upperQuery = taskSearchQuery.toUpperCase();
+            baseQuery = query(baseQuery, where('otId', '>=', upperQuery), where('otId', '<=', upperQuery + '\uf8ff'));
+        }
+
+        const countUnsubscribe = onSnapshot(baseQuery, (snapshot) => {
+            setTotalTasks(snapshot.size);
+        });
+
+        const finalQuery = query(baseQuery, orderBy(sortConfig.key, sortConfig.direction), limit(TASKS_PER_PAGE * currentPage));
+
+        const tasksUnsubscribe = onSnapshot(finalQuery, (snapshot) => {
+            const tasksData = snapshot.docs.map((doc) => doc.data() as CompletedTask);
+            setAllUserTasks(prevTasks => {
+                const newTasksMap = new Map(prevTasks.map(t => [t.uniqueId, t]));
+                tasksData.forEach(t => newTasksMap.set(t.uniqueId, t));
+                return Array.from(newTasksMap.values()).sort((a,b) => b.completionTimestamp - a.completionTimestamp);
+            });
+            setIsLoading(false);
+        }, (error) => {
+            console.error('Failed to listen to user tasks:', error);
+            setIsLoading(false);
+        });
+        
+        // --- Other data fetching ---
         const suspendedTasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Suspendida'));
         const suspendedUnsubscribe = onSnapshot(suspendedTasksQuery, (snapshot) => {
              setAllUserSuspendedTasks(snapshot.docs.map((doc) => doc.data() as CompletedTask));
@@ -129,24 +178,22 @@ export default function UserProfilePage() {
 
         const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
             setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
-            setIsLoading(false); 
         });
 
-        // Load notification settings
         try {
             const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
             setNotificationsEnabled(settings[userId] ?? false);
-        } catch (e) {
-            console.error("Failed to load notification settings:", e);
-        }
+        } catch (e) { console.error("Failed to load notification settings:", e); }
 
         return () => {
             tasksUnsubscribe();
             suspendedUnsubscribe();
             activityUnsubscribe();
             idealTimesUnsubscribe();
+            countUnsubscribe();
         };
-    }, [userId]);
+    }, [userId, timeFilter, taskSearchQuery, currentPage, sortConfig]);
+
 
     const handleNotificationToggle = async (enabled: boolean) => {
         if (enabled && 'Notification' in window && Notification.permission !== 'granted') {
@@ -157,7 +204,7 @@ export default function UserProfilePage() {
                     description: "No se podrán mostrar notificaciones. Puede cambiar esto en la configuración de su navegador.",
                     variant: "destructive",
                 });
-                return; // Don't enable the switch if permission is denied
+                return; 
             }
         }
     
@@ -170,7 +217,6 @@ export default function UserProfilePage() {
                 title: `Notificaciones ${enabled ? 'Activadas' : 'Desactivadas'}`,
                 description: `Los avisos en tiempo real han sido ${enabled ? 'habilitados' : 'deshabilitados'} para este usuario.`,
             });
-            // Force a reload to apply the new notification listeners in the hook
             window.location.reload();
         } catch (e) {
             console.error("Failed to save notification settings:", e);
@@ -184,44 +230,12 @@ export default function UserProfilePage() {
         return map;
     }, [idealTimes]);
 
-    const getDateRange = (filter: TimeFilter) => {
-        if (filter === 'all') return null;
-        const today = startOfToday();
-        return {
-            today: { start: startOfDay(new Date()), end: endOfDay(new Date()) },
-            yesterday: { start: startOfYesterday(), end: endOfYesterday() },
-            last7: { start: subDays(today, 6), end: endOfDay(new Date()) },
-        }[filter];
-    };
-    
-    const filteredTasks = useMemo(() => {
-        const range = getDateRange(timeFilter);
-        const tasksInPeriod = range
-            ? allUserTasks.filter(task => task.completionTimestamp && isWithinInterval(new Date(task.completionTimestamp), range))
-            : allUserTasks;
+    const paginatedTasks = useMemo(() => {
+        const startIndex = (currentPage - 1) * TASKS_PER_PAGE;
+        const endIndex = startIndex + TASKS_PER_PAGE;
+        return allUserTasks.slice(0, endIndex);
+    }, [allUserTasks, currentPage]);
 
-        const sortedTasks = [...tasksInPeriod].sort((a, b) => {
-            const aValue = a[sortConfig.key];
-            const bValue = b[sortConfig.key];
-            
-            let comparison = 0;
-            if (sortConfig.key === 'performance') {
-                const perfA = getPerformanceFromTimes(a.suggestedTime, a.actualTime / 3600);
-                const perfB = getPerformanceFromTimes(b.suggestedTime, b.actualTime / 3600);
-                const score = { 'Eficiente': 1, 'Normal': 2, 'Lento': 3, 'N/A': 4 };
-                comparison = score[perfA as keyof typeof score] - score[perfB as keyof typeof score];
-            } else if (sortConfig.key === 'date') {
-                comparison = (a.completionTimestamp || 0) - (b.completionTimestamp || 0);
-            } else {
-                if (aValue < bValue) comparison = -1;
-                if (aValue > bValue) comparison = 1;
-            }
-            return sortConfig.direction === 'asc' ? comparison : -comparison;
-        });
-
-        return sortedTasks;
-
-    }, [allUserTasks, timeFilter, sortConfig]);
 
     const filteredSuspendedTasks = useMemo(() => {
         const range = getDateRange(timeFilter);
@@ -386,19 +400,21 @@ export default function UserProfilePage() {
     };
 
     const performanceMetrics = useMemo(() => {
-        // 1. Calculate total productive time from tasks (Finished + Suspended)
+        const tasksInPeriod = allUserTasks.filter(t => {
+            const range = getDateRange(timeFilter);
+            if (!range) return true;
+            return t.completionTimestamp && isWithinInterval(new Date(t.completionTimestamp), range);
+        });
+        
         const totalProductiveSeconds =
-            filteredTasks.reduce((acc, task) => acc + (task.actualTime || 0), 0) +
+            tasksInPeriod.reduce((acc, task) => acc + (task.actualTime || 0), 0) +
             filteredSuspendedTasks.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
 
-        // 2. Calculate pauses and lunch EXCLUSIVELY from valid daily_activity logs
-        // This is the key fix: only count activities that have a defined duration.
         const validActivities = filteredActivity.filter(p => typeof p.duration === 'number' && p.duration > 0);
         
         const pauses = validActivities.filter(p => p.type === 'pause');
         const pausesSeconds = pauses.reduce((acc, p) => acc + (p.duration || 0), 0);
         const pausesByReason = pauses.reduce((acc, p) => {
-            // @ts-ignore - reason might not exist on all activities
             const reason = p.reason || 'Otro';
             acc[reason] = (acc[reason] || 0) + (p.duration || 0);
             return acc;
@@ -406,11 +422,9 @@ export default function UserProfilePage() {
     
         const lunchSeconds = validActivities.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
     
-        // 3. Determine the number of unique work days in the selected period
         const workDaysInPeriod = new Set();
-        [...filteredTasks, ...filteredSuspendedTasks, ...filteredActivity].forEach(item => {
-            // @ts-ignore
-            const timestamp = item.completionTimestamp || item.suspensionTimestamp || item.timestamp;
+        [...tasksInPeriod, ...filteredSuspendedTasks, ...filteredActivity].forEach(item => {
+            const timestamp = (item as CompletedTask).completionTimestamp || (item as any).suspensionTimestamp || item.timestamp;
             if (timestamp) {
                 workDaysInPeriod.add(format(new Date(timestamp), 'yyyy-MM-dd'));
             }
@@ -418,12 +432,10 @@ export default function UserProfilePage() {
         
         const totalWorkSecondsTheoric = workDaysInPeriod.size * WORKDAY_HOURS * 3600;
         
-        // 4. Calculate Dead Time based on reliable data
         const totalAccountedTime = totalProductiveSeconds + pausesSeconds + lunchSeconds;
         const deadTimeSeconds = Math.max(0, totalWorkSecondsTheoric - totalAccountedTime);
     
-        // 5. Calculate performance ratio
-        const allTasksForPerf = [...filteredTasks, ...filteredSuspendedTasks];
+        const allTasksForPerf = [...tasksInPeriod, ...filteredSuspendedTasks];
         const performanceRatios = allTasksForPerf
             .map(t => (t.suggestedTime ? ((t.actualTime || t.elapsedTime || 0) / 3600) / t.suggestedTime : null))
             .filter((r): r is number => r !== null);
@@ -433,15 +445,16 @@ export default function UserProfilePage() {
     
         return {
             operativeTimeHours: totalProductiveSeconds / 3600,
-            extraTimeHours: 0, // Simplified for now
+            extraTimeHours: 0,
             pausedTimeHours: pausesSeconds / 3600,
             pausesByReason,
             lunchTimeHours: lunchSeconds / 3600,
             deadTimeHours: deadTimeSeconds / 3600,
-            totalTasks: filteredTasks.length,
+            totalTasks: tasksInPeriod.length,
             avgPerformance,
         };
-    }, [filteredTasks, filteredSuspendedTasks, filteredActivity]);
+    }, [allUserTasks, filteredSuspendedTasks, filteredActivity, timeFilter]);
+    
     
     const handleSort = (key: SortableTaskColumn) => {
         startTransition(() => {
@@ -482,11 +495,7 @@ export default function UserProfilePage() {
     const metricCards = [
         { icon: CheckCircle, label: "Tareas Completadas", value: performanceMetrics.totalTasks, iconColor: "text-primary" },
         { icon: Timer, label: "T. Operativo", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
-          popoverContent: (
-            <div>
-              <p>Tiempo productivo total registrado en tareas.</p>
-            </div>
-          )
+          popoverContent: ( <div><p>Tiempo productivo total registrado en tareas.</p></div> )
         },
         { icon: Coffee, label: "T. en Pausa", value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours), iconColor: "text-yellow-600",
           popoverContent: (
@@ -504,18 +513,10 @@ export default function UserProfilePage() {
         },
         { icon: Utensils, label: "T. de Almuerzo", value: formatHoursAndMinutes(performanceMetrics.lunchTimeHours), iconColor: "text-indigo-500" },
         ...(isAdminViewing ? [{ icon: PlusCircle, label: "T. Extra", value: formatHoursAndMinutes(performanceMetrics.extraTimeHours), iconColor: "text-blue-600",
-            popoverContent: (
-                <div>
-                  <p>Tiempo productivo registrado fuera de la jornada laboral estándar.</p>
-                </div>
-              )
+            popoverContent: ( <div><p>Tiempo productivo registrado fuera de la jornada laboral estándar.</p></div> )
         }] : []),
         { icon: Skull, label: "T. Muerto", value: formatHoursAndMinutes(performanceMetrics.deadTimeHours), iconColor: "text-red-600",
-            popoverContent: (
-                <div>
-                  <p>Tiempo dentro de la jornada no justificado por tareas, pausas o almuerzo.</p>
-                </div>
-            )
+            popoverContent: ( <div><p>Tiempo dentro de la jornada no justificado por tareas, pausas o almuerzo.</p></div> )
         },
     ];
 
@@ -583,7 +584,7 @@ export default function UserProfilePage() {
                                     <CardDescription>{user.role}</CardDescription>
                                 </div>
                                 {user.role === 'Operario' && (
-                                    <Select value={timeFilter} onValueChange={(value) => startTransition(() => setTimeFilter(value as TimeFilter))}>
+                                    <Select value={timeFilter} onValueChange={(value) => startTransition(() => { setTimeFilter(value as TimeFilter); setCurrentPage(1); })}>
                                         <SelectTrigger className="w-full md:w-[180px]">
                                             <SelectValue placeholder="Filtrar período" />
                                         </SelectTrigger>
@@ -599,7 +600,7 @@ export default function UserProfilePage() {
                         </CardHeader>
                         {user.role === 'Operario' && (
                             <CardContent className="space-y-4">
-                               { (isLoading || isPending) ? (
+                               { (isPending) ? (
                                     <div className="flex justify-center items-center h-40">
                                         <Loader2 className="h-8 w-8 animate-spin" />
                                     </div>
@@ -642,7 +643,16 @@ export default function UserProfilePage() {
                         <Card>
                             <CardHeader>
                                 <CardTitle>Historial de Tareas</CardTitle>
-                                <CardDescription>Lista detallada de las tareas completadas por el operario en el período seleccionado.</CardDescription>
+                                <div className="relative">
+                                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input 
+                                        type="search"
+                                        placeholder="Buscar por OT..."
+                                        className="pl-8 sm:w-[250px]"
+                                        value={taskSearchQuery}
+                                        onChange={(e) => { setTaskSearchQuery(e.target.value); setCurrentPage(1); }}
+                                    />
+                                </div>
                             </CardHeader>
                             <CardContent>
                                 <div className="overflow-x-auto">
@@ -658,17 +668,17 @@ export default function UserProfilePage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {(isLoading || isPending) ? (
+                                        {isLoading ? (
                                             <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
-                                        ) : filteredTasks.length > 0 ? (
-                                            filteredTasks.map((task: CompletedTask, index) => {
+                                        ) : paginatedTasks.length > 0 ? (
+                                            paginatedTasks.map((task: CompletedTask) => {
                                                 const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
                                                 const idealTimeId = `${task.details.power}-${task.details.task}`;
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
                                                 const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
 
                                                 return(
-                                                <TableRow key={`${task.otId}-${index}`}>
+                                                <TableRow key={task.uniqueId}>
                                                     <TableCell>{task.date}</TableCell>
                                                     <TableCell>
                                                         <div className="font-mono font-medium">{task.otId}</div>
@@ -714,6 +724,29 @@ export default function UserProfilePage() {
                                     </TableBody>
                                 </Table>
                                 </div>
+                                {totalPages > 1 && (
+                                    <div className="flex items-center justify-end space-x-2 pt-4">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                            disabled={currentPage === 1}
+                                        >
+                                            Anterior
+                                        </Button>
+                                        <span className="text-sm text-muted-foreground">
+                                            Página {currentPage} de {totalPages}
+                                        </span>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                            disabled={currentPage >= totalPages}
+                                        >
+                                            Siguiente
+                                        </Button>
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
                     )}
@@ -842,7 +875,7 @@ export default function UserProfilePage() {
                     <DialogHeader>
                         <DialogTitle>Detalle de Tarea: {selectedTaskForHistory?.taskName}</DialogTitle>
                         <DialogDescription>
-                            Desglose cronológico para la OT {selectedTaskForHistory?.otId}. Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory?.actualTime || 0) / 3600)}
+                            Desglose de sesiones de trabajo para la OT {selectedTaskForHistory?.otId}. Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory?.actualTime || 0) / 3600)}
                         </DialogDescription>
                     </DialogHeader>
                     <div className="max-h-[60vh] overflow-y-auto pr-4">
@@ -869,7 +902,7 @@ export default function UserProfilePage() {
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-center text-muted-foreground py-10">No se encontró un desglose para esta tarea.</p>
+                            <p className="text-center text-muted-foreground py-10">No se encontró un desglose de sesiones para esta tarea.</p>
                         )}
                     </div>
                 </DialogContent>
