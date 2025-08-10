@@ -82,6 +82,7 @@ export default function UserProfilePage() {
         setIsHistoryDetailOpen(true);
         setIsHistoryLoading(true);
         try {
+            // Simplified logic: show a single session representing the total work time.
             const session: TaskHistoryDetail = {
                 type: 'session',
                 duration: task.actualTime,
@@ -129,14 +130,15 @@ export default function UserProfilePage() {
             );
         }
         
-        q = query(q, orderBy('completionTimestamp', 'desc'));
-
         const tasksUnsubscribe = onSnapshot(q, (snapshot) => {
-            setAllTasksForPeriod(snapshot.docs.map(doc => doc.data() as CompletedTask));
+            const tasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
+             // Sort locally instead of in the query
+            tasks.sort((a, b) => b.completionTimestamp - a.completionTimestamp);
+            setAllTasksForPeriod(tasks);
             setIsLoading(false);
         }, (error) => {
             console.error('Failed to listen to user tasks:', error);
-            toast({ title: "Error de Base de Datos", description: "Se requiere un índice. Por favor, contacte a soporte.", variant: "destructive" });
+            toast({ title: "Error de Base de Datos", description: "No se pudo cargar el historial de tareas.", variant: "destructive" });
             setIsLoading(false);
         });
         
