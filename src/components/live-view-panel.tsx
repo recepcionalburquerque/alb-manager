@@ -351,7 +351,10 @@ export function LiveViewPanel() {
     }, [liveTasks, allOts]);
     
     const inactiveUsers = useMemo(() => {
-        const activeUserIds = new Set(liveTasks.map(task => task.userId));
+        // Define which statuses mean a user is "occupied"
+        const occupiedStatuses: CurrentTaskInfo['status'][] = ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'];
+        const activeUserIds = new Set(liveTasks.filter(task => occupiedStatuses.includes(task.status)).map(task => task.userId));
+        
         return userDatabase.users
             .filter(user => 
                 user.role === 'Operario' && 
