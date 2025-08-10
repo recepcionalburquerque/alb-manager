@@ -377,39 +377,59 @@ export default function CurrentTaskPage() {
     };
 
     // --- Automatic Suspension Logic ---
-    useEffect(() => {
-        if (!appSettings || !currentTaskInfo || suspensionTriggeredRef.current) {
-            return;
+    const handleAutomaticSuspension = useCallback(async () => {
+        if (!currentTaskInfo || !currentUser) return;
+    
+        const { status, otId, details } = currentTaskInfo;
+        const isInternalTask = otId === 'TAREA-INTERNA';
+        const isExternalService = details.workType === 'external_service';
+    
+        if (status === 'En Proceso' && !isExternalService) {
+            setSuspensionCountdown(10);
+        } else if (status === 'Pausada') {
+            // **CORRECCIÓN:** Simular la reanudación para registrar el tiempo, y luego suspender.
+            const reason = 'final de jornada automático';
+            // 1. Simular reanudación para registrar la pausa
+            const updates: Partial<CurrentTaskInfo> = {};
+            if (currentTaskInfo.lastPauseStartTime) {
+                const pauseDuration = Math.floor((Date.now() - currentTaskInfo.lastPauseStartTime) / 1000);
+                updates.accumulatedPauseTime = (currentTaskInfo.accumulatedPauseTime || 0) + pauseDuration;
+                await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: pauseDuration, timestamp: Date.now(), type: 'pause', reason });
+            }
+            updates.lastPauseStartTime = null;
+            await updateTask(currentTaskInfo.uniqueId, updates);
+    
+            // 2. Inmediatamente suspender la tarea
+            handleTaskAction('suspend', { reason });
         }
+    }, [currentTaskInfo, currentUser, handleTaskAction]);
+
+
+    useEffect(() => {
+        if (!appSettings || suspensionTriggeredRef.current) return;
 
         const suspensionTime = appSettings.horaDeSuspensionAutomatica;
-        if (!/^\d{2}:\d{2}$/.test(suspensionTime)) return; // Validate format
+        if (!/^\d{2}:\d{2}$/.test(suspensionTime)) return;
 
-        const [hours, minutes] = suspensionTime.split(':').map(Number);
-        
         const checkTimeInterval = setInterval(() => {
+            if (!currentTaskInfo) {
+                // Si no hay tarea, no necesitamos seguir verificando
+                clearInterval(checkTimeInterval);
+                return;
+            }
             const now = toZonedTime(new Date(), TIME_ZONE);
             const currentFormattedTime = formatTz(now, 'HH:mm', { timeZone: TIME_ZONE });
 
             if (currentFormattedTime >= suspensionTime && !suspensionTriggeredRef.current) {
                 suspensionTriggeredRef.current = true;
                 clearInterval(checkTimeInterval);
-                
-                // Rule application based on task state
-                const { status, details, otId } = currentTaskInfo;
-                const isInternalTask = otId === 'TAREA-INTERNA';
-                const isExternalService = details.workType === 'external_service';
-
-                if (status === 'En Proceso' && !isExternalService) {
-                    setSuspensionCountdown(10);
-                } else if (status === 'Pausada') {
-                    handleTaskAction('suspend', { reason: 'final de jornada automático' });
-                }
+                handleAutomaticSuspension();
             }
-        }, 1000); // Check every second
+        }, 1000);
 
         return () => clearInterval(checkTimeInterval);
-    }, [appSettings, currentTaskInfo, handleTaskAction]);
+    }, [appSettings, currentTaskInfo, handleAutomaticSuspension]);
+
 
     useEffect(() => {
         if (suspensionCountdown === null) return;
