@@ -236,10 +236,11 @@ export default function CrmMockupPage() {
                                     </div>
                                     <div className="grid grid-cols-3 gap-2">
                                         <Input value="10" readOnly disabled />
-                                        <div className="relative col-span-2">
+                                        <div className="relative">
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                                             <Input placeholder="Precio Unit." className="pl-6" />
                                         </div>
+                                        <Input type="number" placeholder="Plazo (días)" />
                                     </div>
                                     <p className="text-xs text-green-600 font-medium text-right">Plazo de entrega: INMEDIATO</p>
                                 </div>
@@ -247,10 +248,11 @@ export default function CrmMockupPage() {
                                     <p className="text-sm font-medium">Sello mecánico John Crane para bomba KSB.</p>
                                      <div className="grid grid-cols-3 gap-2">
                                         <Input value="1" readOnly disabled />
-                                        <div className="relative col-span-2">
+                                        <div className="relative">
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-                                            <Input value="5" placeholder="Precio Unit." className="pl-6" />
+                                            <Input placeholder="Precio Unit." className="pl-6" />
                                         </div>
+                                         <Input type="number" value="5" readOnly />
                                     </div>
                                 </div>
                             </div>
