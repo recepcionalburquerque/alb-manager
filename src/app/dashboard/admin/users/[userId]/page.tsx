@@ -67,7 +67,7 @@ export default function UserProfilePage() {
     const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [avatar, setAvatar] = useState<string | null>(null);
-    const [timeFilter, setTimeFilter] = useState<TimeFilter>('last7');
+    const [timeFilter, setTimeFilter] = useState<TimeFilter>('today');
     const [isLoading, setIsLoading] = useState(true);
     const [isPending, startTransition] = useTransition();
     const [taskSearchQuery, setTaskSearchQuery] = useState('');
@@ -552,7 +552,10 @@ export default function UserProfilePage() {
                                 ))}
                             </div>
                         ) : (
-                             <p className="text-center text-muted-foreground py-10">No se encontró un desglose de sesiones para esta tarea. (Posiblemente sea una tarea histórica sin registro detallado).</p>
+                             <div className="text-center text-muted-foreground py-10">
+                                 <p className="font-semibold">No hay desglose de sesiones disponible.</p>
+                                 <p className="text-xs mt-1">Esta es una tarea histórica registrada antes de la implementación del seguimiento detallado.</p>
+                             </div>
                         )}
                     </div>
                 </DialogContent>
