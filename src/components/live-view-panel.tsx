@@ -349,6 +349,18 @@ export function LiveViewPanel() {
             };
         });
     }, [liveTasks, allOts]);
+    
+    const inactiveUsers = useMemo(() => {
+        const activeUserIds = new Set(liveTasks.map(task => task.userId));
+        return userDatabase.users
+            .filter(user => 
+                user.role === 'Operario' && 
+                !activeUserIds.has(user.id) &&
+                !user.name.toLowerCase().startsWith('test operario')
+            )
+            .sort((a, b) => a.name.localeCompare(b.name));
+    }, [liveTasks]);
+
 
     const groupedAndFilteredTasks: DisplayItem[] = useMemo(() => {
         const query = liveSearchQuery.toLowerCase();
@@ -462,10 +474,10 @@ export function LiveViewPanel() {
             );
         }
         
-        if (groupedAndFilteredTasks.length === 0) {
+        if (groupedAndFilteredTasks.length === 0 && inactiveUsers.length === 0) {
             return (
                 <div className="text-center text-muted-foreground py-10">
-                    <p>{liveSearchQuery ? 'No se encontraron tareas con el criterio de búsqueda.' : 'No hay tareas activas o en pausa.'}</p>
+                    <p>{liveSearchQuery ? 'No se encontraron tareas con el criterio de búsqueda.' : 'No hay operarios activos o inactivos.'}</p>
                 </div>
             );
         }
@@ -475,6 +487,38 @@ export function LiveViewPanel() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {groupedAndFilteredTasks.map(item => <div key={'groupId' in item ? item.groupId : item.uniqueId}>{renderDisplayItem(item)}</div>)}
                 </div>
+                {inactiveUsers.length > 0 && liveSearchQuery === '' && (
+                     <Collapsible>
+                        <CollapsibleTrigger asChild>
+                           <Card className="cursor-pointer hover:bg-muted/50">
+                               <CardHeader>
+                                   <div className="flex justify-between items-center">
+                                       <CardTitle className="text-lg flex items-center gap-2">
+                                           <Users className="text-green-600"/>
+                                           Operarios Libres ({inactiveUsers.length})
+                                       </CardTitle>
+                                       <ChevronsUpDown className="h-5 w-5 text-muted-foreground" />
+                                   </div>
+                               </CardHeader>
+                           </Card>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                            <Card className="border-t-0 rounded-t-none">
+                                <CardContent className="pt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                                     {inactiveUsers.map(user => (
+                                         <div key={user.id} className="flex flex-col items-center text-center gap-2">
+                                            <Avatar>
+                                                <AvatarImage src={avatars[user.id] || user.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${user.name.substring(0, 2)}`} data-ai-hint="user avatar" />
+                                                <AvatarFallback>{user.name.substring(0, 2)}</AvatarFallback>
+                                            </Avatar>
+                                            <p className="text-xs font-medium">{user.name}</p>
+                                         </div>
+                                     ))}
+                                </CardContent>
+                            </Card>
+                        </CollapsibleContent>
+                    </Collapsible>
+                )}
             </div>
         );
     };
