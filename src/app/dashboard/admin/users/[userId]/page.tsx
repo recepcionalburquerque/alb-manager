@@ -21,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { DailyActivity, IdealTime, TaskHistoryDetail } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, getDocs, getTaskHistoryDetails, limit, orderBy } from 'firebase/firestore';
+import { onSnapshot, query, collection, where, getDocs, limit, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -55,7 +55,7 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
 
 type TimeFilter = 'today' | 'yesterday' | 'last7' | 'all';
 
-type SortableTaskColumn = 'date' | 'otId' | 'taskName' | 'actualTime' | 'suggestedTime' | 'performance';
+type SortableTaskColumn = 'completionTimestamp' | 'otId' | 'taskName' | 'actualTime' | 'suggestedTime' | 'performance';
 type SortDirection = 'asc' | 'desc';
 
 
@@ -89,7 +89,7 @@ export default function UserProfilePage() {
     const [totalTasks, setTotalTasks] = useState(0);
     const totalPages = Math.ceil(totalTasks / TASKS_PER_PAGE);
 
-    const [sortConfig, setSortConfig] = useState<{ key: SortableTaskColumn, direction: SortDirection }>({ key: 'date', direction: 'desc' });
+    const [sortConfig, setSortConfig] = useState<{ key: SortableTaskColumn, direction: SortDirection }>({ key: 'completionTimestamp', direction: 'desc' });
     
     const [isHistoryDetailOpen, setIsHistoryDetailOpen] = useState(false);
     const [selectedTaskForHistory, setSelectedTaskForHistory] = useState<CompletedTask | null>(null);
@@ -102,8 +102,25 @@ export default function UserProfilePage() {
         setIsHistoryDetailOpen(true);
         setIsHistoryLoading(true);
         try {
-            const details = await getTaskHistoryDetails(task);
-            setTaskHistoryDetails(details);
+            // This is the new, simplified logic that avoids the complex server action.
+            const allActivityQuery = query(
+                collection(db, 'daily_activity'),
+                where('userId', '==', task.userId),
+                orderBy('timestamp', 'asc')
+            );
+            const activitySnapshot = await getDocs(allActivityQuery);
+            const allUserActivity = activitySnapshot.docs.map(doc => doc.data() as DailyActivity);
+
+            const sessions = task.transferId 
+                ? await getTaskHistoryDetails(task)
+                : [{
+                    type: 'session',
+                    startTime: task.lastStartTime || task.startTime,
+                    endTime: task.completionTimestamp,
+                    duration: task.actualTime,
+                }];
+
+            setTaskHistoryDetails(sessions);
         } catch (error) {
             console.error("Error fetching task history details:", error);
             toast({ title: "Error", description: "No se pudo cargar el detalle de la tarea.", variant: "destructive" });
@@ -111,6 +128,19 @@ export default function UserProfilePage() {
             setIsHistoryLoading(false);
         }
     };
+    
+    // Placeholder for a potential future, more complex implementation of getTaskHistoryDetails on client
+    const getTaskHistoryDetails = async (task: CompletedTask): Promise<TaskHistoryDetail[]> => {
+        // For now, this returns a simplified view for transferred tasks.
+        // A more detailed implementation would fetch all segments and reconstruct the timeline.
+         return [{
+            type: 'session',
+            startTime: task.startTime,
+            endTime: task.completionTimestamp,
+            duration: task.actualTime,
+        }];
+    }
+
 
     const getDateRange = (filter: TimeFilter) => {
         if (filter === 'all') return null;
@@ -157,7 +187,15 @@ export default function UserProfilePage() {
             setAllUserTasks(prevTasks => {
                 const newTasksMap = new Map(prevTasks.map(t => [t.uniqueId, t]));
                 tasksData.forEach(t => newTasksMap.set(t.uniqueId, t));
-                return Array.from(newTasksMap.values()).sort((a,b) => b.completionTimestamp - a.completionTimestamp);
+                // Ensure the final array is sorted according to the current sort config
+                const sorted = Array.from(newTasksMap.values()).sort((a,b) => {
+                    const aVal = a[sortConfig.key];
+                    const bVal = b[sortConfig.key];
+                    if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
+                    if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
+                    return 0;
+                });
+                return sorted;
             });
             setIsLoading(false);
         }, (error) => {
@@ -233,7 +271,7 @@ export default function UserProfilePage() {
     const paginatedTasks = useMemo(() => {
         const startIndex = (currentPage - 1) * TASKS_PER_PAGE;
         const endIndex = startIndex + TASKS_PER_PAGE;
-        return allUserTasks.slice(0, endIndex);
+        return allUserTasks.slice(startIndex, endIndex);
     }, [allUserTasks, currentPage]);
 
 
@@ -642,16 +680,18 @@ export default function UserProfilePage() {
                     {user.role === 'Operario' && (
                         <Card>
                             <CardHeader>
-                                <CardTitle>Historial de Tareas</CardTitle>
-                                <div className="relative">
-                                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                                    <Input 
-                                        type="search"
-                                        placeholder="Buscar por OT..."
-                                        className="pl-8 sm:w-[250px]"
-                                        value={taskSearchQuery}
-                                        onChange={(e) => { setTaskSearchQuery(e.target.value); setCurrentPage(1); }}
-                                    />
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                    <CardTitle>Historial de Tareas</CardTitle>
+                                    <div className="relative">
+                                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                        <Input 
+                                            type="search"
+                                            placeholder="Buscar por OT..."
+                                            className="pl-8 sm:w-[250px]"
+                                            value={taskSearchQuery}
+                                            onChange={(e) => { setTaskSearchQuery(e.target.value); setCurrentPage(1); }}
+                                        />
+                                    </div>
                                 </div>
                             </CardHeader>
                             <CardContent>
@@ -659,7 +699,7 @@ export default function UserProfilePage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <SortableHeader columnKey="date" label="Fecha" />
+                                            <SortableHeader columnKey="completionTimestamp" label="Fecha" />
                                             <SortableHeader columnKey="otId" label="OT / Cliente / Equipo" />
                                             <SortableHeader columnKey="taskName" label="Tarea" />
                                             <SortableHeader columnKey="actualTime" label="T. Real" />
@@ -679,7 +719,7 @@ export default function UserProfilePage() {
 
                                                 return(
                                                 <TableRow key={task.uniqueId}>
-                                                    <TableCell>{task.date}</TableCell>
+                                                    <TableCell>{format(new Date(task.completionTimestamp), "dd/MM/yy HH:mm", { locale: es })}</TableCell>
                                                     <TableCell>
                                                         <div className="font-mono font-medium">{task.otId}</div>
                                                         <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
@@ -886,13 +926,13 @@ export default function UserProfilePage() {
                                 {taskHistoryDetails.map((detail, index) => (
                                     <div key={index} className="flex gap-4">
                                         <div className="flex flex-col items-center">
-                                            <div className={cn("rounded-full h-8 w-8 flex items-center justify-center", detail.type === 'session' ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+                                            <div className={cn("rounded-full h-8 w-8 flex items-center justify-center bg-primary text-primary-foreground")}>
                                                 <Timer className="h-4 w-4" />
                                             </div>
                                             {index < taskHistoryDetails.length - 1 && <div className="w-px flex-grow bg-border my-1"></div>}
                                         </div>
                                         <div className="flex-1 pb-2">
-                                            <div className="font-semibold">{detail.type === 'session' ? `Sesión de Trabajo` : `Pausa (${detail.reason})`}</div>
+                                            <div className="font-semibold">Sesión de Trabajo</div>
                                             <p className="text-sm text-muted-foreground">
                                                 {format(new Date(detail.startTime), "dd/MM/yy HH:mm", { locale: es })} - {format(new Date(detail.endTime), "HH:mm", { locale: es })}
                                             </p>
@@ -911,4 +951,3 @@ export default function UserProfilePage() {
         </div>
     );
 }
-
