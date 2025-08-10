@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, ChevronsUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, ChevronsUpDown, ArrowUp, ArrowDown, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, workSchedule } from '@/lib/constants';
@@ -20,13 +20,15 @@ import type { CompletedTask } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import type { DailyActivity, IdealTime } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, getDocs } from 'firebase/firestore';
+import type { DailyActivity, IdealTime, TaskHistoryDetail } from '@/lib/firestore';
+import { onSnapshot, query, collection, where, getDocs, getTaskHistoryDetails } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { es } from 'date-fns/locale';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -81,6 +83,27 @@ export default function UserProfilePage() {
     const [isPending, startTransition] = useTransition();
 
     const [sortConfig, setSortConfig] = useState<{ key: SortableTaskColumn, direction: SortDirection }>({ key: 'date', direction: 'asc' });
+    
+    const [isHistoryDetailOpen, setIsHistoryDetailOpen] = useState(false);
+    const [selectedTaskForHistory, setSelectedTaskForHistory] = useState<CompletedTask | null>(null);
+    const [taskHistoryDetails, setTaskHistoryDetails] = useState<TaskHistoryDetail[]>([]);
+    const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+
+
+    const handleShowHistory = async (task: CompletedTask) => {
+        setSelectedTaskForHistory(task);
+        setIsHistoryDetailOpen(true);
+        setIsHistoryLoading(true);
+        try {
+            const details = await getTaskHistoryDetails(task);
+            setTaskHistoryDetails(details);
+        } catch (error) {
+            console.error("Error fetching task history details:", error);
+            toast({ title: "Error", description: "No se pudo cargar el detalle de la tarea.", variant: "destructive" });
+        } finally {
+            setIsHistoryLoading(false);
+        }
+    };
 
     useEffect(() => {
         if (!userId) {
@@ -627,7 +650,7 @@ export default function UserProfilePage() {
                                     <TableHeader>
                                         <TableRow>
                                             <SortableHeader columnKey="date" label="Fecha" />
-                                            <SortableHeader columnKey="otId" label="OT / Cliente" />
+                                            <SortableHeader columnKey="otId" label="OT / Cliente / Equipo" />
                                             <SortableHeader columnKey="taskName" label="Tarea" />
                                             <SortableHeader columnKey="actualTime" label="T. Real" />
                                             <SortableHeader columnKey="suggestedTime" label="T. Esperado" className="hidden md:table-cell" />
@@ -640,7 +663,7 @@ export default function UserProfilePage() {
                                         ) : filteredTasks.length > 0 ? (
                                             filteredTasks.map((task: CompletedTask, index) => {
                                                 const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
-                                                const idealTimeId = `${task.details.power}-${task.taskName}`;
+                                                const idealTimeId = `${task.details.power}-${task.details.task}`;
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
                                                 const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
 
@@ -653,7 +676,14 @@ export default function UserProfilePage() {
                                                         <div className="text-xs text-muted-foreground">{task.details.type} {task.details.power}</div>
                                                     </TableCell>
                                                     <TableCell>{task.taskName}</TableCell>
-                                                    <TableCell>{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-2">
+                                                            <span>{formatHoursAndMinutes(task.actualTime / 3600)}</span>
+                                                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleShowHistory(task)}>
+                                                                <History className="h-4 w-4 text-muted-foreground" />
+                                                            </Button>
+                                                        </div>
+                                                    </TableCell>
                                                     <TableCell className="hidden md:table-cell">
                                                         <div className="flex items-center gap-1">
                                                             {formatHoursAndMinutes(task.suggestedTime)}
@@ -806,6 +836,44 @@ export default function UserProfilePage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+             <Dialog open={isHistoryDetailOpen} onOpenChange={setIsHistoryDetailOpen}>
+                <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Detalle de Tarea: {selectedTaskForHistory?.taskName}</DialogTitle>
+                        <DialogDescription>
+                            Desglose cronológico para la OT {selectedTaskForHistory?.otId}. Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory?.actualTime || 0) / 3600)}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-[60vh] overflow-y-auto pr-4">
+                        {isHistoryLoading ? (
+                            <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                        ) : taskHistoryDetails.length > 0 ? (
+                            <div className="space-y-4">
+                                {taskHistoryDetails.map((detail, index) => (
+                                    <div key={index} className="flex gap-4">
+                                        <div className="flex flex-col items-center">
+                                            <div className={cn("rounded-full h-8 w-8 flex items-center justify-center", detail.type === 'session' ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+                                                <Timer className="h-4 w-4" />
+                                            </div>
+                                            {index < taskHistoryDetails.length - 1 && <div className="w-px flex-grow bg-border my-1"></div>}
+                                        </div>
+                                        <div className="flex-1 pb-2">
+                                            <div className="font-semibold">{detail.type === 'session' ? `Sesión de Trabajo` : `Pausa (${detail.reason})`}</div>
+                                            <p className="text-sm text-muted-foreground">
+                                                {format(new Date(detail.startTime), "dd/MM/yy HH:mm", { locale: es })} - {format(new Date(detail.endTime), "HH:mm", { locale: es })}
+                                            </p>
+                                            <p className="text-sm font-semibold mt-1">Duración: {formatHoursAndMinutes(detail.duration / 3600)}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-center text-muted-foreground py-10">No se encontró un desglose para esta tarea.</p>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
 
         </div>
     );

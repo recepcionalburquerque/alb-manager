@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -18,6 +19,7 @@ import {
   arrayUnion,
   runTransaction,
   onSnapshot, // Import onSnapshot
+  orderBy,
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority, WorkType } from '@/app/dashboard/ots/page';
@@ -75,6 +77,14 @@ export interface TaskAverage {
 
 export interface AppSettings {
     horaDeSuspensionAutomatica: string; // e.g., "18:05"
+}
+
+export interface TaskHistoryDetail {
+    type: 'session' | 'pause';
+    startTime: number;
+    endTime: number;
+    duration: number; // in seconds
+    reason?: string;
 }
 
 
@@ -798,6 +808,63 @@ export async function getDailyActivityForUser(userId: string, startDate: Date, e
         return [];
     }
 }
+
+export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHistoryDetail[]> {
+    await waitForAuth();
+    
+    const { transferId, uniqueId, userId, startTime, completionTimestamp } = task;
+
+    // 1. Fetch all related task segments (for transfers)
+    const taskSegmentsQuery = query(
+        TasksCollection,
+        where(transferId ? 'transferId' : 'uniqueId', '==', transferId || uniqueId),
+        orderBy('completionTimestamp', 'asc')
+    );
+    const taskSegmentsSnapshot = await getDocs(taskSegmentsQuery);
+    const taskSegments = taskSegmentsSnapshot.docs.map(doc => doc.data() as CompletedTask);
+
+    // 2. Fetch all pauses for the user within the task's total timeframe
+    const pausesQuery = query(
+        DailyActivityCollection,
+        where('userId', '==', userId),
+        where('type', '==', 'pause'),
+        where('timestamp', '>=', startTime),
+        where('timestamp', '<=', completionTimestamp)
+    );
+    const pausesSnapshot = await getDocs(pausesQuery);
+    const pauses = pausesSnapshot.docs.map(doc => doc.data() as DailyActivity);
+
+    // 3. Combine and process the data
+    const details: TaskHistoryDetail[] = [];
+    let lastEventTime = startTime;
+
+    taskSegments.forEach(segment => {
+        if (!segment.lastStartTime) return;
+        details.push({
+            type: 'session',
+            startTime: segment.lastStartTime,
+            endTime: segment.completionTimestamp,
+            duration: segment.actualTime,
+        });
+    });
+
+    pauses.forEach(pause => {
+        if (!pause.duration) return;
+        const pauseEndTime = pause.timestamp;
+        const pauseStartTime = pauseEndTime - (pause.duration * 1000);
+        details.push({
+            type: 'pause',
+            startTime: pauseStartTime,
+            endTime: pauseEndTime,
+            duration: pause.duration,
+            reason: pause.reason || 'No especificado'
+        });
+    });
+
+    // Sort chronologically
+    return details.sort((a, b) => a.startTime - b.startTime);
+}
+
 
 export async function deleteAllIdealTimes(): Promise<void> {
     await waitForAuth();
