@@ -3,206 +3,149 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, FileText, Search, PackagePlus, HardHat, PlusCircle, Trash2, DollarSign, Info, FileDown, Calendar as CalendarIcon, User } from 'lucide-react';
+import { MoreHorizontal, FileText, Search, PackagePlus, FileDown } from 'lucide-react';
 import { PriorityIcon } from '@/components/priority-icon';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Logo } from '@/components/logo';
 import { WegLogo } from '@/components/weg-logo';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { format } from 'date-fns';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
-type OrderStatus = 'Nuevo' | 'En Presupuesto' | 'Presupuestado' | 'Aprobado' | 'Rechazado' | 'Cancelado';
-type OrderType = 'Venta' | 'Servicio';
+type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado';
 type Priority = 'Normal' | 'Alto' | 'Urgente';
 
 const mockOrders = [
-    { id: 'PED-001', client: 'Acindar', description: 'Reparación de motor 75 HP con vibraciones.', priority: 'Alto' as Priority, status: 'En Presupuesto' as OrderStatus, type: 'Servicio' as OrderType },
-    { id: 'PED-002', client: 'Loma Negra', description: 'Venta de rodamientos SKF 6205 para motor WEG (x10)', priority: 'Normal' as Priority, status: 'Aprobado' as OrderStatus, type: 'Venta' as OrderType },
-    { id: 'PED-003', client: 'Arcor', description: 'Cotización de servicio de balanceo dinámico para rotor.', priority: 'Normal' as Priority, status: 'Presupuestado' as OrderStatus, type: 'Servicio' as OrderType },
+    { id: 'PED-001', client: 'Acindar', description: 'Reparación de motor 75 HP con vibraciones.', priority: 'Alto' as Priority, status: 'Nuevo' as OrderStatus, type: 'Servicio', pedidoDate: '08/08/2024', limiteDate: '15/08/2024', registeredBy: 'FA' },
+    { id: 'PED-002', client: 'Loma Negra', description: 'Provisión de 10x rodamientos SKF 6205.', priority: 'Normal' as Priority, status: 'Aprobado' as OrderStatus, type: 'Venta', pedidoDate: '05/08/2024', limiteDate: '12/08/2024', registeredBy: 'AA' },
+    { id: 'PED-003', client: 'Arcor', description: 'Diagnóstico de bomba Grundfos, no levanta presión.', priority: 'Urgente' as Priority, status: 'En Presupuesto' as OrderStatus, type: 'Servicio', pedidoDate: '09/08/2024', limiteDate: null, registeredBy: 'FA' },
+    { id: 'PED-004', client: 'Siderar', description: 'Cotización de 2x motores WEG 5.5 HP 1500 RPM.', priority: 'Normal' as Priority, status: 'Presupuestado' as OrderStatus, type: 'Venta', pedidoDate: '07/08/2024', limiteDate: '20/08/2024', registeredBy: 'RA' },
+    { id: 'PED-005', client: 'Techint', description: 'Provisión y cambio de sellos mecánicos para bomba KSB.', priority: 'Alto' as Priority, status: 'Rechazado' as OrderStatus, type: 'Venta', pedidoDate: '06/08/2024', limiteDate: '18/08/2024', registeredBy: 'AA' },
 ];
 
-const getStatusBadge = (status: OrderStatus) => {
+const getStatusBadgeColor = (status: OrderStatus) => {
     switch (status) {
-        case 'Nuevo': return "bg-gray-500 text-white";
-        case 'En Presupuesto': return "bg-blue-500 text-white";
-        case 'Presupuestado': return "bg-purple-500 text-white";
-        case 'Aprobado': return "bg-green-600 text-white";
-        case 'Rechazado': return "bg-red-600 text-white";
-        case 'Cancelado': return "bg-gray-700 text-white";
+        case 'Nuevo': return "bg-blue-500 hover:bg-blue-600";
+        case 'Aprobado': return "bg-green-600 hover:bg-green-700";
+        case 'En Presupuesto': return "bg-yellow-500 hover:bg-yellow-600";
+        case 'Presupuestado': return "bg-purple-500 hover:bg-purple-600";
+        case 'Rechazado': return "bg-red-600 hover:bg-red-700";
         default: return "bg-gray-400";
     }
 }
 
-export default function CrmMockupPage() {
-    const [orders, setOrders] = useState(mockOrders);
-    const [selectedOrder, setSelectedOrder] = useState(mockOrders[0]);
-    const [isFormOpen, setIsFormOpen] = useState(false);
-    const [isNew, setIsNew] = useState(false);
-    
-    const handleOpenForm = (order?: typeof mockOrders[0]) => {
-        if (order) {
-            setSelectedOrder(order);
-            setIsNew(false);
-        } else {
-            // A simplified new order object for the form
-            setSelectedOrder({ id: `PED-00${orders.length + 1}`, client: '', description: '', priority: 'Normal', status: 'Nuevo', type: 'Servicio' });
-            setIsNew(true);
-        }
-        setIsFormOpen(true);
-    };
+const getTypeBadgeColor = (type: string) => {
+    switch (type) {
+        case 'Servicio': return "bg-gray-700 hover:bg-gray-800";
+        case 'Venta': return "bg-gray-200 text-gray-800 border-gray-300";
+        default: return "bg-gray-400";
+    }
+}
 
+
+export default function CrmMockupPage() {
     return (
         <div className="p-4 md:p-8 space-y-8">
-            {/* --- IMAGEN 1 y 2: BANDEJA Y FORMULARIO DE CARGA --- */}
+            {/* --- IMAGEN 1: BANDEJA DE ENTRADA DE PEDIDOS (REPLICA) --- */}
             <Card>
                 <CardHeader>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div>
-                            <CardTitle className="flex items-center gap-2"><FileText /> Bandeja de Entrada de Pedidos</CardTitle>
-                            <CardDescription>Simulación de la consola para gestionar cotizaciones y ventas.</CardDescription>
+                            <CardTitle className="flex items-center gap-2">Bandeja de Entrada de Pedidos</CardTitle>
+                            <CardDescription>Listado de solicitudes de servicio y venta de clientes.</CardDescription>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <div className="relative">
-                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input placeholder="Buscar por cliente..." className="pl-8 sm:w-[240px]" />
-                            </div>
-                            <Button onClick={() => handleOpenForm()}>
-                                <PlusCircle className="mr-2 h-4 w-4" /> Nuevo Pedido
-                            </Button>
+                        <Button>
+                            <PackagePlus className="mr-2 h-4 w-4" /> Nuevo Pedido
+                        </Button>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2 pt-4">
+                        <div className="relative">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input placeholder="Buscar por cliente o descripción..." className="pl-8 sm:w-[300px]" />
                         </div>
+                        <Select>
+                            <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Todos los Estados" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos los Estados</SelectItem>
+                                <SelectItem value="nuevo">Nuevo</SelectItem>
+                                <SelectItem value="aprobado">Aprobado</SelectItem>
+                            </SelectContent>
+                        </Select>
+                         <Select>
+                            <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Todas las..." /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos los Tipos</SelectItem>
+                                <SelectItem value="servicio">Servicio</SelectItem>
+                                <SelectItem value="venta">Venta</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>ID Pedido</TableHead>
-                                <TableHead>Cliente</TableHead>
-                                <TableHead>Descripción</TableHead>
-                                <TableHead>Prioridad</TableHead>
-                                <TableHead>Estado</TableHead>
+                                <TableHead className="w-[80px]">Prioridad</TableHead>
                                 <TableHead>Tipo</TableHead>
+                                <TableHead>Estado</TableHead>
+                                <TableHead>Cliente / Pedido</TableHead>
+                                <TableHead>Fechas Clave</TableHead>
+                                <TableHead>Registrado Por</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {orders.map(order => (
-                                <TableRow key={order.id} className={selectedOrder?.id === order.id ? 'bg-muted/50' : ''}>
-                                    <TableCell className="font-mono">{order.id}</TableCell>
-                                    <TableCell>{order.client}</TableCell>
-                                    <TableCell className="max-w-xs truncate">{order.description}</TableCell>
-                                    <TableCell><PriorityIcon priority={order.priority} /></TableCell>
-                                    <TableCell><Badge className={cn(getStatusBadge(order.status))}>{order.status}</Badge></TableCell>
-                                    <TableCell>{order.type}</TableCell>
+                            {mockOrders.map(order => (
+                                <TableRow key={order.id}>
+                                    <TableCell><PriorityIcon priority={order.priority} className="h-8 w-8" /></TableCell>
+                                    <TableCell><Badge variant={order.type === 'Venta' ? 'outline' : 'default'} className={cn("text-white", getTypeBadgeColor(order.type))}>{order.type}</Badge></TableCell>
+                                    <TableCell><Badge className={cn("text-white", getStatusBadgeColor(order.status))}>{order.status}</Badge></TableCell>
+                                    <TableCell>
+                                        <div className="font-medium">{order.client}</div>
+                                        <div className="text-muted-foreground text-xs">{order.description}</div>
+                                    </TableCell>
+                                    <TableCell className="text-xs">
+                                        <div>Pedido: {order.pedidoDate}</div>
+                                        {order.limiteDate && <div className="text-red-600">Límite: {order.limiteDate}</div>}
+                                    </TableCell>
+                                    <TableCell>
+                                        <Avatar className="h-8 w-8">
+                                            <AvatarFallback>{order.registeredBy}</AvatarFallback>
+                                        </Avatar>
+                                    </TableCell>
                                     <TableCell className="text-right">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent>
-                                                <DropdownMenuItem onClick={() => handleOpenForm(order)}>
-                                                    {order.status === 'Nuevo' ? <PackagePlus className="mr-2 h-4 w-4" /> : <HardHat className="mr-2 h-4 w-4" />}
-                                                    {order.status === 'Nuevo' ? 'Presupuestar' : 'Gestionar'}
-                                                </DropdownMenuItem>
-                                                 {order.status === 'Aprobado' && order.type === 'Venta' && <DropdownMenuItem><PackagePlus className="mr-2 h-4 w-4" />Crear Req.</DropdownMenuItem>}
-                                                 {order.status === 'Aprobado' && order.type === 'Servicio' && <DropdownMenuItem><HardHat className="mr-2 h-4 w-4" />Crear OT</DropdownMenuItem>}
-                                                 {order.status === 'Presupuestado' && <DropdownMenuItem><FileDown className="mr-2 h-4 w-4" />Descargar PDF</DropdownMenuItem>}
-                                                <DropdownMenuItem className="text-red-500"><Trash2 className="mr-2 h-4 w-4" />Cancelar Pedido</DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                        {order.status === 'Aprobado' && <Button size="sm"><PackagePlus className="mr-2 h-4 w-4" />Crear Req.</Button>}
+                                        {order.status === 'Presupuestado' && <Button size="sm" variant="outline"><FileDown className="mr-2 h-4 w-4" />Generar PDF</Button>}
+                                        {(order.status !== 'Aprobado' && order.status !== 'Presupuestado') && (
+                                            <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
                     </Table>
                 </CardContent>
-            </Card>
-
-            {/* Modal para Carga y Edición */}
-             <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-                <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <DialogTitle>{isNew ? 'Crear Nuevo Pedido' : `Gestionar Pedido: ${selectedOrder?.id}`}</DialogTitle>
-                        <DialogDescription>
-                            {isNew ? 'Complete la información inicial del pedido.' : `Actualice el estado y los detalles del pedido para ${selectedOrder?.client}.`}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid md:grid-cols-2 gap-6 py-4">
-                        {/* Columna de Datos */}
-                        <div className="space-y-4">
-                            <h3 className="font-semibold">Información del Pedido</h3>
-                             <div className="grid gap-2">
-                                <Label>Cliente</Label>
-                                <Input defaultValue={selectedOrder?.client} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label>Descripción / Ítems</Label>
-                                <Textarea defaultValue={selectedOrder?.description} rows={5} />
-                            </div>
-                             <div className="grid grid-cols-2 gap-4">
-                                <div className="grid gap-2">
-                                    <Label>Tipo</Label>
-                                    <Select defaultValue={selectedOrder?.type}>
-                                        <SelectTrigger><SelectValue/></SelectTrigger>
-                                        <SelectContent><SelectItem value="Servicio">Servicio</SelectItem><SelectItem value="Venta">Venta</SelectItem></SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label>Prioridad</Label>
-                                    <Select defaultValue={selectedOrder?.priority}>
-                                        <SelectTrigger><SelectValue/></SelectTrigger>
-                                        <SelectContent><SelectItem value="Normal">Normal</SelectItem><SelectItem value="Alto">Alto</SelectItem><SelectItem value="Urgente">Urgente</SelectItem></SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-                        </div>
-                        {/* Columna de Estado y Presupuesto */}
-                         <div className="space-y-4">
-                            <h3 className="font-semibold">Gestión de Estado y Costos</h3>
-                            <div className="grid gap-2">
-                                <Label>Cambiar Estado</Label>
-                                <Select defaultValue={selectedOrder?.status}>
-                                    <SelectTrigger><SelectValue/></SelectTrigger>
-                                    <SelectContent>
-                                        {Object.values(['Nuevo', 'En Presupuesto', 'Presupuestado', 'Aprobado', 'Rechazado', 'Cancelado']).map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                             <div className="grid gap-2">
-                                <Label className="flex items-center gap-2"><DollarSign className="h-4 w-4 text-muted-foreground"/> Costo Total Presupuestado (AR$)</Label>
-                                <Input type="number" placeholder="Ej: 150000" />
-                            </div>
-                             <div className="grid gap-2">
-                                <Label className="flex items-center gap-2"><Info className="h-4 w-4 text-muted-foreground"/> Notas Internas del Presupuesto</Label>
-                                <Textarea placeholder="Detalles de proveedores, márgenes, etc." rows={3} />
-                            </div>
-                            <Button className="w-full" onClick={() => setIsFormOpen(false)}>Guardar Cambios</Button>
-                        </div>
+                <CardFooter className="flex justify-end items-center gap-4 text-sm">
+                    <span>Página 1 de 2</span>
+                    <div className="flex gap-2">
+                        <Button variant="outline" size="sm">Anterior</Button>
+                        <Button variant="outline" size="sm">Siguiente</Button>
                     </div>
-                </DialogContent>
-            </Dialog>
-
+                </CardFooter>
+            </Card>
 
             {/* --- IMAGEN 3: MAQUETA DEL PDF --- */}
             <Card>
                 <CardHeader>
                     <CardTitle>Simulación: Vista Previa del PDF de Cotización</CardTitle>
-                    <CardDescription>Este es el diseño final que se usará para generar el PDF.</CardDescription>
+                    <CardDescription>Este es el diseño que se usará para generar el PDF.</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0 flex justify-center bg-muted">
                     <div className="aspect-[1/1.41] w-full max-w-4xl bg-white text-black shadow-lg rounded-sm p-8 overflow-hidden text-[10px] leading-snug font-sans">
