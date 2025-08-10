@@ -317,7 +317,7 @@ export default function CurrentTaskPage() {
                 }
                 newStatus = 'Suspendida';
                 const suspensionTimestamp = Date.now();
-                updates = { suspensionReason: payload.reason, elapsedTime: operativeTime, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: suspensionTimestamp };
+                updates = { status: newStatus, suspensionReason: payload.reason, elapsedTime: operativeTime, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: suspensionTimestamp };
                  if (currentTaskInfo.lastStartTime) {
                     await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: suspensionTimestamp, duration: Math.floor((suspensionTimestamp - currentTaskInfo.lastStartTime) / 1000) });
                 }
@@ -325,18 +325,17 @@ export default function CurrentTaskPage() {
             case 'request_suspend':
                 newStatus = 'Esperando Autorización';
                 const requestTime = Date.now();
-                updates = { accumulatedTime: operativeTime, lastStartTime: null, requestTime };
+                updates = { status: newStatus, accumulatedTime: operativeTime, lastStartTime: null, requestTime };
                 if (currentTaskInfo.lastStartTime) {
                     await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: requestTime, duration: Math.floor((requestTime - currentTaskInfo.lastStartTime) / 1000) });
                 }
-                await createAuthorizationRequest({ ...currentTaskInfo, ...updates, status: newStatus, elapsedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason });
+                await createAuthorizationRequest({ ...currentTaskInfo, ...updates, elapsedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason });
                 toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
                 break;
         }
     
         const updatedTask: CurrentTaskInfo = {
             ...currentTaskInfo,
-            status: newStatus,
             ...updates
         };
         
