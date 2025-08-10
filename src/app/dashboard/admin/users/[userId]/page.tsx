@@ -7,10 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, ChevronsUpDown, ArrowUp, ArrowDown, History, Search } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, History, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, workSchedule } from '@/lib/constants';
+import { availableTasks } from '@/lib/constants';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { userDatabase } from '@/lib/mock-data';
@@ -21,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import type { DailyActivity, IdealTime, TaskHistoryDetail } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, getDocs, limit, orderBy } from 'firebase/firestore';
+import { onSnapshot, query, collection, where, getDocs, limit, orderBy, startAfter, endBefore, limitToLast, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -55,10 +55,6 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
 
 type TimeFilter = 'today' | 'yesterday' | 'last7' | 'all';
 
-type SortableTaskColumn = 'completionTimestamp' | 'otId' | 'taskName' | 'actualTime' | 'suggestedTime' | 'performance';
-type SortDirection = 'asc' | 'desc';
-
-
 export default function UserProfilePage() {
     const params = useParams();
     const router = useRouter();
@@ -82,43 +78,30 @@ export default function UserProfilePage() {
     const [showAvatarActions, setShowAvatarActions] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isPending, startTransition] = useTransition();
-
-    // --- NEW STATE FOR PAGINATION AND SEARCH ---
+    
     const [taskSearchQuery, setTaskSearchQuery] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
+    const [pageDocs, setPageDocs] = useState<(QueryDocumentSnapshot<DocumentData> | null)[]>([null]);
     const [totalTasks, setTotalTasks] = useState(0);
-    const totalPages = Math.ceil(totalTasks / TASKS_PER_PAGE);
 
-    const [sortConfig, setSortConfig] = useState<{ key: SortableTaskColumn, direction: SortDirection }>({ key: 'completionTimestamp', direction: 'desc' });
-    
     const [isHistoryDetailOpen, setIsHistoryDetailOpen] = useState(false);
     const [selectedTaskForHistory, setSelectedTaskForHistory] = useState<CompletedTask | null>(null);
     const [taskHistoryDetails, setTaskHistoryDetails] = useState<TaskHistoryDetail[]>([]);
     const [isHistoryLoading, setIsHistoryLoading] = useState(false);
 
+    const totalPages = Math.ceil(totalTasks / TASKS_PER_PAGE);
 
     const handleShowHistory = async (task: CompletedTask) => {
         setSelectedTaskForHistory(task);
         setIsHistoryDetailOpen(true);
         setIsHistoryLoading(true);
         try {
-            // This is the new, simplified logic that avoids the complex server action.
-            const allActivityQuery = query(
-                collection(db, 'daily_activity'),
-                where('userId', '==', task.userId),
-                orderBy('timestamp', 'asc')
-            );
-            const activitySnapshot = await getDocs(allActivityQuery);
-            const allUserActivity = activitySnapshot.docs.map(doc => doc.data() as DailyActivity);
-
-            const sessions = task.transferId 
-                ? await getTaskHistoryDetails(task)
-                : [{
-                    type: 'session',
-                    startTime: task.lastStartTime || task.startTime,
-                    endTime: task.completionTimestamp,
-                    duration: task.actualTime,
-                }];
+            const sessions: TaskHistoryDetail[] = [{
+                type: 'session',
+                startTime: task.startTime,
+                endTime: task.completionTimestamp,
+                duration: task.actualTime,
+            }];
 
             setTaskHistoryDetails(sessions);
         } catch (error) {
@@ -128,19 +111,6 @@ export default function UserProfilePage() {
             setIsHistoryLoading(false);
         }
     };
-    
-    // Placeholder for a potential future, more complex implementation of getTaskHistoryDetails on client
-    const getTaskHistoryDetails = async (task: CompletedTask): Promise<TaskHistoryDetail[]> => {
-        // For now, this returns a simplified view for transferred tasks.
-        // A more detailed implementation would fetch all segments and reconstruct the timeline.
-         return [{
-            type: 'session',
-            startTime: task.startTime,
-            endTime: task.completionTimestamp,
-            duration: task.actualTime,
-        }];
-    }
-
 
     const getDateRange = (filter: TimeFilter) => {
         if (filter === 'all') return null;
@@ -158,70 +128,64 @@ export default function UserProfilePage() {
             return;
         }
         setIsLoading(true);
-
+    
         const range = getDateRange(timeFilter);
-        
-        let baseQuery = query(
-            collection(db, 'tasks'), 
-            where('userId', '==', userId), 
+    
+        let countQuery = query(
+            collection(db, 'tasks'),
+            where('userId', '==', userId),
             where('status', '==', 'Finalizada')
         );
-
+    
         if (range) {
-            baseQuery = query(baseQuery, where('completionTimestamp', '>=', range.start.getTime()), where('completionTimestamp', '<=', range.end.getTime()));
+            countQuery = query(countQuery, where('completionTimestamp', '>=', range.start.getTime()), where('completionTimestamp', '<=', range.end.getTime()));
         }
 
         if (taskSearchQuery) {
             const upperQuery = taskSearchQuery.toUpperCase();
-            baseQuery = query(baseQuery, where('otId', '>=', upperQuery), where('otId', '<=', upperQuery + '\uf8ff'));
+            countQuery = query(countQuery, where('otId', '>=', upperQuery), where('otId', '<=', upperQuery + '\uf8ff'));
         }
-
-        const countUnsubscribe = onSnapshot(baseQuery, (snapshot) => {
+    
+        const countUnsubscribe = onSnapshot(countQuery, (snapshot) => {
             setTotalTasks(snapshot.size);
         });
 
-        const finalQuery = query(baseQuery, orderBy(sortConfig.key, sortConfig.direction), limit(TASKS_PER_PAGE * currentPage));
+        let baseQuery = query(countQuery, orderBy('completionTimestamp', 'desc'));
+
+        if (currentPage > 1 && pageDocs[currentPage - 1]) {
+            baseQuery = query(baseQuery, startAfter(pageDocs[currentPage - 1]));
+        }
+        
+        const finalQuery = query(baseQuery, limit(TASKS_PER_PAGE));
 
         const tasksUnsubscribe = onSnapshot(finalQuery, (snapshot) => {
-            const tasksData = snapshot.docs.map((doc) => doc.data() as CompletedTask);
-            setAllUserTasks(prevTasks => {
-                const newTasksMap = new Map(prevTasks.map(t => [t.uniqueId, t]));
-                tasksData.forEach(t => newTasksMap.set(t.uniqueId, t));
-                // Ensure the final array is sorted according to the current sort config
-                const sorted = Array.from(newTasksMap.values()).sort((a,b) => {
-                    const aVal = a[sortConfig.key];
-                    const bVal = b[sortConfig.key];
-                    if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
-                    if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
-                    return 0;
-                });
-                return sorted;
-            });
+            setAllUserTasks(snapshot.docs.map(doc => doc.data() as CompletedTask));
+            if (snapshot.docs.length > 0) {
+                const newPageDocs = [...pageDocs];
+                newPageDocs[currentPage] = snapshot.docs[snapshot.docs.length - 1];
+                setPageDocs(newPageDocs);
+            }
             setIsLoading(false);
         }, (error) => {
             console.error('Failed to listen to user tasks:', error);
+            toast({ title: "Error de Base de Datos", description: "Se requiere un índice. Por favor, contacte a soporte.", variant: "destructive" });
             setIsLoading(false);
         });
         
-        // --- Other data fetching ---
+        // Other data fetching remains the same
         const suspendedTasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Suspendida'));
         const suspendedUnsubscribe = onSnapshot(suspendedTasksQuery, (snapshot) => {
              setAllUserSuspendedTasks(snapshot.docs.map((doc) => doc.data() as CompletedTask));
-        }, (error) => console.error('Failed to listen to suspended tasks:', error));
+        });
 
         const activityQuery = query(collection(db, 'daily_activity'), where('userId', '==', userId));
         const activityUnsubscribe = onSnapshot(activityQuery, (snapshot) => {
             setAllDailyActivity(snapshot.docs.map((doc) => doc.data() as DailyActivity));
-        }, (error) => console.error('Failed to listen to daily activities:', error));
+        });
 
         const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
             setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
         });
-
-        try {
-            const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
-            setNotificationsEnabled(settings[userId] ?? false);
-        } catch (e) { console.error("Failed to load notification settings:", e); }
 
         return () => {
             tasksUnsubscribe();
@@ -230,7 +194,8 @@ export default function UserProfilePage() {
             idealTimesUnsubscribe();
             countUnsubscribe();
         };
-    }, [userId, timeFilter, taskSearchQuery, currentPage, sortConfig]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [userId, timeFilter, taskSearchQuery, currentPage]);
 
 
     const handleNotificationToggle = async (enabled: boolean) => {
@@ -268,13 +233,6 @@ export default function UserProfilePage() {
         return map;
     }, [idealTimes]);
 
-    const paginatedTasks = useMemo(() => {
-        const startIndex = (currentPage - 1) * TASKS_PER_PAGE;
-        const endIndex = startIndex + TASKS_PER_PAGE;
-        return allUserTasks.slice(startIndex, endIndex);
-    }, [allUserTasks, currentPage]);
-
-
     const filteredSuspendedTasks = useMemo(() => {
         const range = getDateRange(timeFilter);
         if (!range) return allUserSuspendedTasks;
@@ -292,7 +250,6 @@ export default function UserProfilePage() {
             return isWithinInterval(new Date(activity.timestamp), range);
         });
     }, [allDailyActivity, timeFilter]);
-
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -313,7 +270,6 @@ export default function UserProfilePage() {
         loadUser();
     }, [userId, loadUser]);
 
-    
      const handleUpdateUser = () => {
         if (!user) return;
         let updated = false;
@@ -492,30 +448,6 @@ export default function UserProfilePage() {
             avgPerformance,
         };
     }, [allUserTasks, filteredSuspendedTasks, filteredActivity, timeFilter]);
-    
-    
-    const handleSort = (key: SortableTaskColumn) => {
-        startTransition(() => {
-            setSortConfig(prev => ({
-                key,
-                direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
-            }));
-        });
-    };
-
-    const SortableHeader = ({ columnKey, label, className }: { columnKey: SortableTaskColumn, label: string, className?: string }) => {
-        const isSorted = sortConfig.key === columnKey;
-        return (
-            <TableHead className={cn("cursor-pointer hover:bg-muted/50", className)} onClick={() => handleSort(columnKey)}>
-                <div className="flex items-center gap-2">
-                    {label}
-                    {isSorted ? (
-                        sortConfig.direction === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
-                    ) : <ChevronsUpDown className="h-4 w-4 opacity-50" />}
-                </div>
-            </TableHead>
-        );
-    };
 
     if (!user) {
         return (
@@ -622,7 +554,7 @@ export default function UserProfilePage() {
                                     <CardDescription>{user.role}</CardDescription>
                                 </div>
                                 {user.role === 'Operario' && (
-                                    <Select value={timeFilter} onValueChange={(value) => startTransition(() => { setTimeFilter(value as TimeFilter); setCurrentPage(1); })}>
+                                    <Select value={timeFilter} onValueChange={(value) => startTransition(() => { setTimeFilter(value as TimeFilter); setCurrentPage(1); setPageDocs([null]); })}>
                                         <SelectTrigger className="w-full md:w-[180px]">
                                             <SelectValue placeholder="Filtrar período" />
                                         </SelectTrigger>
@@ -689,7 +621,7 @@ export default function UserProfilePage() {
                                             placeholder="Buscar por OT..."
                                             className="pl-8 sm:w-[250px]"
                                             value={taskSearchQuery}
-                                            onChange={(e) => { setTaskSearchQuery(e.target.value); setCurrentPage(1); }}
+                                            onChange={(e) => { setTaskSearchQuery(e.target.value); setCurrentPage(1); setPageDocs([null]); }}
                                         />
                                     </div>
                                 </div>
@@ -699,19 +631,19 @@ export default function UserProfilePage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <SortableHeader columnKey="completionTimestamp" label="Fecha" />
-                                            <SortableHeader columnKey="otId" label="OT / Cliente / Equipo" />
-                                            <SortableHeader columnKey="taskName" label="Tarea" />
-                                            <SortableHeader columnKey="actualTime" label="T. Real" />
-                                            <SortableHeader columnKey="suggestedTime" label="T. Esperado" className="hidden md:table-cell" />
-                                            <SortableHeader columnKey="performance" label="Rendimiento" />
+                                            <TableHead>Fecha</TableHead>
+                                            <TableHead>OT / Cliente / Equipo</TableHead>
+                                            <TableHead>Tarea</TableHead>
+                                            <TableHead>T. Real</TableHead>
+                                            <TableHead className="hidden md:table-cell">T. Esperado</TableHead>
+                                            <TableHead>Rendimiento</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {isLoading ? (
                                             <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
-                                        ) : paginatedTasks.length > 0 ? (
-                                            paginatedTasks.map((task: CompletedTask) => {
+                                        ) : allUserTasks.length > 0 ? (
+                                            allUserTasks.map((task: CompletedTask) => {
                                                 const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
                                                 const idealTimeId = `${task.details.power}-${task.details.task}`;
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
@@ -780,7 +712,7 @@ export default function UserProfilePage() {
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                            onClick={() => setCurrentPage(prev => prev + 1)}
                                             disabled={currentPage >= totalPages}
                                         >
                                             Siguiente
@@ -803,8 +735,6 @@ export default function UserProfilePage() {
                             </CardContent>
                         </Card>
                     )}
-
-
                 </div>
 
                 <div className="lg:col-span-1 space-y-4">
