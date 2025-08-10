@@ -61,11 +61,10 @@ export default function UserProfilePage() {
     const { user: loggedInUser, loadUser } = useTabSession();
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
-    const [allTasksForPeriod, setAllTasksForPeriod] = useState<CompletedTask[]>([]);
+    const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]); // All tasks for the user from DB
     const [allUserSuspendedTasks, setAllUserSuspendedTasks] = useState<CompletedTask[]>([]);
     const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
-    const [notificationsEnabled, setNotificationsEnabled] = useState(false);
     const [avatar, setAvatar] = useState<string | null>(null);
     const [timeFilter, setTimeFilter] = useState<TimeFilter>('last7');
     const [isLoading, setIsLoading] = useState(true);
@@ -115,26 +114,16 @@ export default function UserProfilePage() {
         }
     
         setIsLoading(true);
-        const range = getDateRange(timeFilter);
-    
+        
         let q = query(
             collection(db, 'tasks'),
             where('userId', '==', userId),
             where('status', '==', 'Finalizada')
         );
-    
-        if (range) {
-            q = query(q, 
-                where('completionTimestamp', '>=', range.start.getTime()),
-                where('completionTimestamp', '<=', range.end.getTime())
-            );
-        }
         
         const tasksUnsubscribe = onSnapshot(q, (snapshot) => {
             const tasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
-             // Sort locally instead of in the query
-            tasks.sort((a, b) => b.completionTimestamp - a.completionTimestamp);
-            setAllTasksForPeriod(tasks);
+            setAllUserTasks(tasks);
             setIsLoading(false);
         }, (error) => {
             console.error('Failed to listen to user tasks:', error);
@@ -162,17 +151,24 @@ export default function UserProfilePage() {
             activityUnsubscribe();
             idealTimesUnsubscribe();
         };
-    }, [userId, timeFilter, toast]);
+    }, [userId, toast]);
 
     const filteredTasks = useMemo(() => {
-        if (!taskSearchQuery) {
-            return allTasksForPeriod;
-        }
-        const lowercasedQuery = taskSearchQuery.toLowerCase();
-        return allTasksForPeriod.filter(task =>
-            task.otId.toLowerCase().includes(lowercasedQuery)
-        );
-    }, [allTasksForPeriod, taskSearchQuery]);
+        // 1. Filter by date range
+        const range = getDateRange(timeFilter);
+        const tasksInPeriod = range
+            ? allUserTasks.filter(task => isWithinInterval(new Date(task.completionTimestamp), range))
+            : allUserTasks;
+
+        // 2. Filter by search query
+        const tasksSearched = taskSearchQuery
+            ? tasksInPeriod.filter(task => task.otId.toLowerCase().includes(taskSearchQuery.toLowerCase()))
+            : tasksInPeriod;
+        
+        // 3. Sort the final list
+        return tasksSearched.sort((a, b) => b.completionTimestamp - a.completionTimestamp);
+
+    }, [allUserTasks, timeFilter, taskSearchQuery]);
 
     const totalPages = Math.ceil(filteredTasks.length / TASKS_PER_PAGE);
     const paginatedTasks = useMemo(() => {
@@ -228,7 +224,10 @@ export default function UserProfilePage() {
     }, [userId, loadUser]);
 
     const performanceMetrics = useMemo(() => {
-        const tasksInPeriod = allTasksForPeriod;
+        const range = getDateRange(timeFilter);
+        const tasksInPeriod = range
+            ? allUserTasks.filter(task => isWithinInterval(new Date(task.completionTimestamp), range))
+            : allUserTasks;
         
         const totalProductiveSeconds =
             tasksInPeriod.reduce((acc, task) => acc + (task.actualTime || 0), 0) +
@@ -277,7 +276,7 @@ export default function UserProfilePage() {
             totalTasks: tasksInPeriod.length,
             avgPerformance,
         };
-    }, [allTasksForPeriod, filteredSuspendedTasks, filteredActivity]);
+    }, [allUserTasks, filteredSuspendedTasks, filteredActivity, timeFilter]);
 
     if (!user) {
         return (
@@ -290,7 +289,7 @@ export default function UserProfilePage() {
     const isAdminViewing = loggedInUser?.role === 'Administrador';
     
     const metricCards = [
-        { icon: CheckCircle, label: "Tareas Completadas", value: filteredTasks.length, iconColor: "text-primary" },
+        { icon: CheckCircle, label: "Tareas Completadas", value: performanceMetrics.totalTasks, iconColor: "text-primary" },
         { icon: Timer, label: "T. Operativo", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
           popoverContent: ( <div><p>Tiempo productivo total registrado en tareas.</p></div> )
         },
