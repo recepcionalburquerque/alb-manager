@@ -113,7 +113,6 @@ export default function CurrentTaskPage() {
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
     const [isSyncPaused, setIsSyncPaused] = useState(false);
     const appSettings = useAppSettings(); // Obtener configuración global
-    const suspensionTriggeredRef = useRef(false); // Ref to prevent multiple triggers
 
     const calculateElapsedTime = useCallback(() => {
         if (!currentTaskInfo) return 0;
@@ -306,8 +305,6 @@ export default function CurrentTaskPage() {
             case 'suspend':
                  if (payload.reason === 'final de jornada') {
                     await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], timestamp: Date.now(), type: 'end_workday' });
-                } else if (payload.reason === 'final de jornada automático') {
-                    // This is the automatic suspension, log it accordingly
                 }
                 newStatus = 'Suspendida';
                 updates = { suspensionReason: payload.reason, elapsedTime: operativeTime, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: Date.now() };
@@ -379,6 +376,10 @@ export default function CurrentTaskPage() {
     // --- Automatic Suspension Logic ---
     const handleAutomaticSuspension = useCallback(async () => {
         if (!currentTaskInfo || !currentUser) return;
+
+        // Set the flag in localStorage to prevent re-triggering for today
+        const todayStr = new Date().toISOString().split('T')[0];
+        localStorage.setItem(`autoSuspensionDone_${todayStr}`, 'true');
     
         const { status, otId, details } = currentTaskInfo;
         const isInternalTask = otId === 'TAREA-INTERNA';
@@ -387,45 +388,47 @@ export default function CurrentTaskPage() {
         if (status === 'En Proceso' && !isExternalService) {
             setSuspensionCountdown(10);
         } else if (status === 'Pausada') {
-            // **CORRECCIÓN:** Simular la reanudación para registrar el tiempo, y luego suspender.
             const reason = 'final de jornada automático';
-            // 1. Simular reanudación para registrar la pausa
             const updates: Partial<CurrentTaskInfo> = {};
             if (currentTaskInfo.lastPauseStartTime) {
                 const pauseDuration = Math.floor((Date.now() - currentTaskInfo.lastPauseStartTime) / 1000);
-                updates.accumulatedPauseTime = (currentTaskInfo.accumulatedPauseTime || 0) + pauseDuration;
                 await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: pauseDuration, timestamp: Date.now(), type: 'pause', reason });
             }
-            updates.lastPauseStartTime = null;
-            await updateTask(currentTaskInfo.uniqueId, updates);
-    
-            // 2. Inmediatamente suspender la tarea
+            // No need to manually update accumulatedPauseTime here as onAction('resume') would do it.
+            // We directly call onAction('suspend')
             handleTaskAction('suspend', { reason });
         }
     }, [currentTaskInfo, currentUser, handleTaskAction]);
 
 
     useEffect(() => {
-        if (!appSettings || suspensionTriggeredRef.current) return;
+        if (!appSettings) return;
 
         const suspensionTime = appSettings.horaDeSuspensionAutomatica;
         if (!/^\d{2}:\d{2}$/.test(suspensionTime)) return;
 
         const checkTimeInterval = setInterval(() => {
             if (!currentTaskInfo) {
-                // Si no hay tarea, no necesitamos seguir verificando
                 clearInterval(checkTimeInterval);
                 return;
             }
+
+            const todayStr = new Date().toISOString().split('T')[0];
+            const hasBeenSuspendedToday = localStorage.getItem(`autoSuspensionDone_${todayStr}`);
+
+            if (hasBeenSuspendedToday) {
+                clearInterval(checkTimeInterval);
+                return;
+            }
+            
             const now = toZonedTime(new Date(), TIME_ZONE);
             const currentFormattedTime = formatTz(now, 'HH:mm', { timeZone: TIME_ZONE });
 
-            if (currentFormattedTime >= suspensionTime && !suspensionTriggeredRef.current) {
-                suspensionTriggeredRef.current = true;
+            if (currentFormattedTime >= suspensionTime) {
                 clearInterval(checkTimeInterval);
                 handleAutomaticSuspension();
             }
-        }, 1000);
+        }, 5000); // Check every 5 seconds is enough
 
         return () => clearInterval(checkTimeInterval);
     }, [appSettings, currentTaskInfo, handleAutomaticSuspension]);
@@ -448,7 +451,6 @@ export default function CurrentTaskPage() {
                 }
             }
             setSuspensionCountdown(null);
-            suspensionTriggeredRef.current = false; // Reset for next day
         }
 
         return () => {
