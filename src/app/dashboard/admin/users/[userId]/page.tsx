@@ -64,7 +64,7 @@ export default function UserProfilePage() {
     const { user: loggedInUser, loadUser } = useTabSession();
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
-    const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]);
+    const [userTasks, setUserTasks] = useState<CompletedTask[]>([]);
     const [allUserSuspendedTasks, setAllUserSuspendedTasks] = useState<CompletedTask[]>([]);
     const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
@@ -96,17 +96,18 @@ export default function UserProfilePage() {
         setIsHistoryDetailOpen(true);
         setIsHistoryLoading(true);
         try {
-            const sessions: TaskHistoryDetail[] = [{
+            // This logic now assumes a single continuous session for simplicity,
+            // as requested, to avoid querying daily_activity.
+            const session: TaskHistoryDetail = {
                 type: 'session',
-                startTime: task.startTime,
-                endTime: task.completionTimestamp,
                 duration: task.actualTime,
-            }];
-
-            setTaskHistoryDetails(sessions);
+                endTime: task.completionTimestamp,
+                startTime: task.completionTimestamp - (task.actualTime * 1000), // Approximate start time
+            };
+            setTaskHistoryDetails([session]);
         } catch (error) {
-            console.error("Error fetching task history details:", error);
-            toast({ title: "Error", description: "No se pudo cargar el detalle de la tarea.", variant: "destructive" });
+            console.error("Error generating task history details:", error);
+            toast({ title: "Error", description: "No se pudo generar el detalle de la tarea.", variant: "destructive" });
         } finally {
             setIsHistoryLoading(false);
         }
@@ -127,7 +128,6 @@ export default function UserProfilePage() {
             setIsLoading(false);
             return;
         }
-        setIsLoading(true);
     
         const range = getDateRange(timeFilter);
     
@@ -136,40 +136,58 @@ export default function UserProfilePage() {
             where('userId', '==', userId),
             where('status', '==', 'Finalizada')
         );
+        let baseQuery = query(
+            collection(db, 'tasks'),
+            where('userId', '==', userId),
+            where('status', '==', 'Finalizada')
+        );
     
         if (range) {
-            countQuery = query(countQuery, where('completionTimestamp', '>=', range.start.getTime()), where('completionTimestamp', '<=', range.end.getTime()));
+            const rangeFilter = where('completionTimestamp', '>=', range.start.getTime());
+            const rangeFilterEnd = where('completionTimestamp', '<=', range.end.getTime());
+            countQuery = query(countQuery, rangeFilter, rangeFilterEnd);
+            baseQuery = query(baseQuery, rangeFilter, rangeFilterEnd);
         }
 
         if (taskSearchQuery) {
             const upperQuery = taskSearchQuery.toUpperCase();
-            countQuery = query(countQuery, where('otId', '>=', upperQuery), where('otId', '<=', upperQuery + '\uf8ff'));
+            const searchQueryFilter = where('otId', '>=', upperQuery);
+            const searchQueryFilterEnd = where('otId', '<=', upperQuery + '\uf8ff');
+            countQuery = query(countQuery, searchQueryFilter, searchQueryFilterEnd);
+            baseQuery = query(baseQuery, searchQueryFilter, searchQueryFilterEnd);
         }
     
         const countUnsubscribe = onSnapshot(countQuery, (snapshot) => {
             setTotalTasks(snapshot.size);
         });
-
-        let baseQuery = query(countQuery, orderBy('completionTimestamp', 'desc'));
-
-        if (currentPage > 1 && pageDocs[currentPage - 1]) {
-            baseQuery = query(baseQuery, startAfter(pageDocs[currentPage - 1]));
-        }
         
-        const finalQuery = query(baseQuery, limit(TASKS_PER_PAGE));
+        startTransition(() => {
+            setIsLoading(true);
+            let finalQuery = query(baseQuery, orderBy('completionTimestamp', 'desc'));
 
-        const tasksUnsubscribe = onSnapshot(finalQuery, (snapshot) => {
-            setAllUserTasks(snapshot.docs.map(doc => doc.data() as CompletedTask));
-            if (snapshot.docs.length > 0) {
-                const newPageDocs = [...pageDocs];
-                newPageDocs[currentPage] = snapshot.docs[snapshot.docs.length - 1];
-                setPageDocs(newPageDocs);
+            if (currentPage > 1 && pageDocs[currentPage - 1]) {
+                finalQuery = query(finalQuery, startAfter(pageDocs[currentPage - 1]));
             }
-            setIsLoading(false);
-        }, (error) => {
-            console.error('Failed to listen to user tasks:', error);
-            toast({ title: "Error de Base de Datos", description: "Se requiere un índice. Por favor, contacte a soporte.", variant: "destructive" });
-            setIsLoading(false);
+            
+            finalQuery = query(finalQuery, limit(TASKS_PER_PAGE));
+
+            const tasksUnsubscribe = onSnapshot(finalQuery, (snapshot) => {
+                setUserTasks(snapshot.docs.map(doc => doc.data() as CompletedTask));
+                if (snapshot.docs.length > 0) {
+                    const newPageDocs = [...pageDocs];
+                    newPageDocs[currentPage] = snapshot.docs[snapshot.docs.length - 1];
+                    setPageDocs(newPageDocs);
+                } else if (currentPage > 1) {
+                    // It might be that we are on a page that is now empty
+                }
+                setIsLoading(false);
+            }, (error) => {
+                console.error('Failed to listen to user tasks:', error);
+                toast({ title: "Error de Base de Datos", description: "Se requiere un índice. Por favor, contacte a soporte.", variant: "destructive" });
+                setIsLoading(false);
+            });
+
+            return () => tasksUnsubscribe();
         });
         
         // Other data fetching remains the same
@@ -188,7 +206,6 @@ export default function UserProfilePage() {
         });
 
         return () => {
-            tasksUnsubscribe();
             suspendedUnsubscribe();
             activityUnsubscribe();
             idealTimesUnsubscribe();
@@ -196,6 +213,12 @@ export default function UserProfilePage() {
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userId, timeFilter, taskSearchQuery, currentPage]);
+
+    useEffect(() => {
+        // Reset pagination when filters change
+        setCurrentPage(1);
+        setPageDocs([null]);
+    }, [timeFilter, taskSearchQuery]);
 
 
     const handleNotificationToggle = async (enabled: boolean) => {
@@ -394,7 +417,7 @@ export default function UserProfilePage() {
     };
 
     const performanceMetrics = useMemo(() => {
-        const tasksInPeriod = allUserTasks.filter(t => {
+        const tasksInPeriod = userTasks.filter(t => {
             const range = getDateRange(timeFilter);
             if (!range) return true;
             return t.completionTimestamp && isWithinInterval(new Date(t.completionTimestamp), range);
@@ -447,7 +470,7 @@ export default function UserProfilePage() {
             totalTasks: tasksInPeriod.length,
             avgPerformance,
         };
-    }, [allUserTasks, filteredSuspendedTasks, filteredActivity, timeFilter]);
+    }, [userTasks, filteredSuspendedTasks, filteredActivity, timeFilter]);
 
     if (!user) {
         return (
@@ -463,7 +486,7 @@ export default function UserProfilePage() {
     const canToggleNotifications = user.role === 'Administrador' || user.role === 'Coordinador';
     
     const metricCards = [
-        { icon: CheckCircle, label: "Tareas Completadas", value: performanceMetrics.totalTasks, iconColor: "text-primary" },
+        { icon: CheckCircle, label: "Tareas Completadas", value: totalTasks, iconColor: "text-primary" },
         { icon: Timer, label: "T. Operativo", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
           popoverContent: ( <div><p>Tiempo productivo total registrado en tareas.</p></div> )
         },
@@ -554,7 +577,7 @@ export default function UserProfilePage() {
                                     <CardDescription>{user.role}</CardDescription>
                                 </div>
                                 {user.role === 'Operario' && (
-                                    <Select value={timeFilter} onValueChange={(value) => startTransition(() => { setTimeFilter(value as TimeFilter); setCurrentPage(1); setPageDocs([null]); })}>
+                                    <Select value={timeFilter} onValueChange={(value) => setTimeFilter(value as TimeFilter)}>
                                         <SelectTrigger className="w-full md:w-[180px]">
                                             <SelectValue placeholder="Filtrar período" />
                                         </SelectTrigger>
@@ -621,7 +644,7 @@ export default function UserProfilePage() {
                                             placeholder="Buscar por OT..."
                                             className="pl-8 sm:w-[250px]"
                                             value={taskSearchQuery}
-                                            onChange={(e) => { setTaskSearchQuery(e.target.value); setCurrentPage(1); setPageDocs([null]); }}
+                                            onChange={(e) => setTaskSearchQuery(e.target.value)}
                                         />
                                     </div>
                                 </div>
@@ -642,8 +665,8 @@ export default function UserProfilePage() {
                                     <TableBody>
                                         {isLoading ? (
                                             <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
-                                        ) : allUserTasks.length > 0 ? (
-                                            allUserTasks.map((task: CompletedTask) => {
+                                        ) : userTasks.length > 0 ? (
+                                            userTasks.map((task: CompletedTask) => {
                                                 const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
                                                 const idealTimeId = `${task.details.power}-${task.details.task}`;
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
@@ -843,9 +866,9 @@ export default function UserProfilePage() {
              <Dialog open={isHistoryDetailOpen} onOpenChange={setIsHistoryDetailOpen}>
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
-                        <DialogTitle>Detalle de Tarea: {selectedTaskForHistory?.taskName}</DialogTitle>
+                        <DialogTitle>Desglose de Tiempo: {selectedTaskForHistory?.taskName}</DialogTitle>
                         <DialogDescription>
-                            Desglose de sesiones de trabajo para la OT {selectedTaskForHistory?.otId}. Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory?.actualTime || 0) / 3600)}
+                            OT: {selectedTaskForHistory?.otId} - {selectedTaskForHistory?.details.cliente} | Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory?.actualTime || 0) / 3600)}
                         </DialogDescription>
                     </DialogHeader>
                     <div className="max-h-[60vh] overflow-y-auto pr-4">
@@ -862,7 +885,7 @@ export default function UserProfilePage() {
                                             {index < taskHistoryDetails.length - 1 && <div className="w-px flex-grow bg-border my-1"></div>}
                                         </div>
                                         <div className="flex-1 pb-2">
-                                            <div className="font-semibold">Sesión de Trabajo</div>
+                                            <div className="font-semibold">Sesión de Trabajo #{index + 1}</div>
                                             <p className="text-sm text-muted-foreground">
                                                 {format(new Date(detail.startTime), "dd/MM/yy HH:mm", { locale: es })} - {format(new Date(detail.endTime), "HH:mm", { locale: es })}
                                             </p>
