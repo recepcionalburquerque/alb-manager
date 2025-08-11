@@ -1,6 +1,6 @@
 // src/app/api/generate-pdf/[id]/route.ts
-import { generatePdfBlob } from '@/lib/pdf';
 import { NextResponse } from 'next/server';
+import { generatePdf } from '@/lib/pdf';
 
 export async function GET(
   request: Request,
@@ -12,7 +12,8 @@ export async function GET(
       return new NextResponse('Order ID is required', { status: 400 });
     }
 
-    const pdfBlob = await generatePdfBlob(orderId);
+    // The generatePdf function now handles the entire Puppeteer process
+    const pdfBlob = await generatePdf(orderId);
 
     return new NextResponse(pdfBlob, {
       status: 200,

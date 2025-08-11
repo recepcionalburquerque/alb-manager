@@ -1,19 +1,28 @@
 // src/lib/pdf.ts
-import puppeteer from 'puppeteer';
-import ReactDOMServer from 'react-dom/server';
-import CrmPdfTemplate from '@/app/dashboard/admin/crm/pdf-template/[id]/page';
-import React from 'react';
+'use server';
 
-// This function must be called from a server environment (e.g., an API route), not a Server Action.
-export async function generatePdfBlob(orderId: string): Promise<Blob> {
+import puppeteer from 'puppeteer';
+
+// Determine the base URL based on the environment
+const getBaseUrl = () => {
+  if (process.env.NEXT_PUBLIC_VERCEL_URL) {
+    return `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`;
+  }
+  // Default to localhost for local development, which is crucial for this environment
+  return 'http://localhost:3000';
+};
+
+export async function generatePdf(orderId: string): Promise<Blob> {
+  const baseUrl = getBaseUrl();
+  const url = `${baseUrl}/dashboard/admin/crm/pdf-template/${orderId}`;
+  
+  console.log(`Attempting to generate PDF from URL: ${url}`);
+
   let browser;
   try {
-    // 1. Render React component to static HTML
-    const htmlContent = ReactDOMServer.renderToStaticMarkup(
-      React.createElement(CrmPdfTemplate, { params: { id: orderId } })
-    );
-
-    // 2. Launch Puppeteer
+    // Launch Puppeteer.
+    // The `headless: 'new'` is the recommended modern option.
+    // '--no-sandbox' is often required in server environments.
     browser = await puppeteer.launch({
       headless: 'new',
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
@@ -21,14 +30,14 @@ export async function generatePdfBlob(orderId: string): Promise<Blob> {
 
     const page = await browser.newPage();
     
-    // 3. Set page content directly from the HTML string
-    // Use 'domcontentloaded' as we are not waiting for network requests
-    await page.setContent(htmlContent, { waitUntil: 'domcontentloaded' });
+    // Navigate to the special template page.
+    // 'waitUntil: 'networkidle0'' waits until the network is quiet, ensuring all styles are loaded.
+    await page.goto(url, { waitUntil: 'networkidle0' });
 
-    // 4. Generate PDF from the loaded HTML
+    // Generate the PDF from the page content.
     const pdfBuffer = await page.pdf({
       format: 'A4',
-      printBackground: true,
+      printBackground: true, // Important for including CSS background colors
       margin: {
         top: '0px',
         right: '0px',
