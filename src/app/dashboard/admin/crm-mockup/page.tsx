@@ -62,63 +62,66 @@ export default function CrmMockupPage() {
                     <CardDescription>Este es el diseño que se usará para generar el PDF.</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0 flex justify-center bg-muted">
-                    <div className="aspect-[1/1.41] w-full max-w-4xl bg-white text-black shadow-lg rounded-sm p-8 overflow-hidden text-[10px] leading-snug font-sans">
-                         {/* Header del PDF */}
-                         <div className="flex justify-between items-start mb-8">
-                            <div className="flex items-center gap-3">
-                                <div className="w-20 h-16">
-                                    <Logo />
+                    <div className="relative aspect-[1/1.41] w-full max-w-4xl bg-white text-black shadow-lg rounded-sm p-8 flex flex-col text-[10px] leading-snug font-sans">
+                         {/* Contenido Principal */}
+                        <div className="flex-grow">
+                             {/* Header del PDF */}
+                             <div className="flex justify-between items-start mb-8">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-20 h-16">
+                                        <Logo />
+                                    </div>
+                                    <div className="text-[9px] text-gray-700 space-y-0.5">
+                                        <p className="font-bold text-base text-[#34495E]">ALBURQUERQUE S.R.L.</p>
+                                        <p>Lamadrid 3570 - San Miguel de Tucumán (Tucumán)</p>
+                                        <p>Tel.: 4230042 / 4518028 / 3815735930</p>
+                                        <p>e-mail: administracion@alburquerquesrl.com.ar</p>
+                                        <p>INICIO DE ACTIVIDAD: 03/2008</p>
+                                    </div>
                                 </div>
-                                <div className="text-[9px] text-gray-700 space-y-0.5">
-                                    <p className="font-bold text-base text-[#34495E]">ALBURQUERQUE S.R.L.</p>
-                                    <p>Lamadrid 3570 - San Miguel de Tucumán (Tucumán)</p>
-                                    <p>Tel.: 4230042 / 4518028 / 3815735930</p>
-                                    <p>e-mail: administracion@alburquerquesrl.com.ar</p>
-                                    <p>INICIO DE ACTIVIDAD: 03/2008</p>
+                                <div className="text-center bg-[#34495E] text-[#E67E22] p-2 rounded-md w-48">
+                                    <p className="text-xl font-bold tracking-wider">COTIZACIÓN</p>
+                                    <p className="text-sm">N°: 001-00012345</p>
                                 </div>
                             </div>
-                            <div className="text-center bg-[#34495E] text-[#E67E22] p-2 rounded-md w-48">
-                                <p className="text-xl font-bold tracking-wider">COTIZACIÓN</p>
-                                <p className="text-sm">N°: 001-00012345</p>
-                            </div>
-                        </div>
 
-                        {/* Info del Cliente */}
-                        <div className="border rounded-md p-4 mb-6 grid grid-cols-2 gap-4">
-                            <div>
-                                <p><span className="font-bold">CLIENTE:</span> Acindar</p>
-                                <p><span className="font-bold">CUIT:</span> 30-50072230-5</p>
+                            {/* Info del Cliente */}
+                            <div className="border rounded-md p-4 mb-6 grid grid-cols-2 gap-4">
+                                <div>
+                                    <p><span className="font-bold">CLIENTE:</span> Acindar</p>
+                                    <p><span className="font-bold">CUIT:</span> 30-50072230-5</p>
+                                </div>
+                                <div className="text-right">
+                                    <p><span className="font-bold">Fecha de cotización:</span> {format(new Date(), 'dd/MM/yyyy')}</p>
+                                </div>
                             </div>
-                            <div className="text-right">
-                                <p><span className="font-bold">Fecha de cotización:</span> {format(new Date(), 'dd/MM/yyyy')}</p>
-                            </div>
-                        </div>
 
-                        {/* Tabla de Items */}
-                        <Table className="text-[9px]">
-                            <TableHeader>
-                                <TableRow className="bg-[#34495E] text-[#E67E22]">
-                                    <TableHead className="text-[#E67E22] w-[10%]">CANT</TableHead>
-                                    <TableHead className="text-[#E67E22]">DETALLE DE OFERTA</TableHead>
-                                    <TableHead className="text-[#E67E22] w-[15%]">PLAZO</TableHead>
-                                    <TableHead className="text-[#E67E22] text-right w-[15%]">P. UNITARIO</TableHead>
-                                    <TableHead className="text-[#E67E22] text-right w-[15%]">SUBTOTAL</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                <TableRow>
-                                    <TableCell className="text-center">1</TableCell>
-                                    <TableCell>Reparación de motor 75 HP con vibraciones. Incluye cambio de rodamientos y balanceo dinámico.</TableCell>
-                                    <TableCell className="text-center">7 días</TableCell>
-                                    <TableCell className="text-right">$ 250,000.00</TableCell>
-                                    <TableCell className="text-right">$ 250,000.00</TableCell>
-                                </TableRow>
-                            </TableBody>
-                        </Table>
+                            {/* Tabla de Items */}
+                            <Table className="text-[9px]">
+                                <TableHeader>
+                                    <TableRow className="bg-[#34495E] text-[#E67E22]">
+                                        <TableHead className="text-[#E67E22] w-[10%]">CANT</TableHead>
+                                        <TableHead className="text-[#E67E22]">DETALLE DE OFERTA</TableHead>
+                                        <TableHead className="text-[#E67E22] w-[15%]">PLAZO</TableHead>
+                                        <TableHead className="text-[#E67E22] text-right w-[15%]">P. UNITARIO</TableHead>
+                                        <TableHead className="text-[#E67E22] text-right w-[15%]">SUBTOTAL</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    <TableRow>
+                                        <TableCell className="text-center">1</TableCell>
+                                        <TableCell>Reparación de motor 75 HP con vibraciones. Incluye cambio de rodamientos y balanceo dinámico.</TableCell>
+                                        <TableCell className="text-center">7 días</TableCell>
+                                        <TableCell className="text-right">$ 250,000.00</TableCell>
+                                        <TableCell className="text-right">$ 250,000.00</TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+                        </div>
 
                         {/* Footer del PDF */}
-                        <div className="absolute bottom-8 left-8 right-8">
-                            <div className="mt-6 flex justify-between items-start gap-4">
+                        <div className="mt-auto pt-6">
+                            <div className="flex justify-between items-start gap-4">
                                 {/* Condiciones */}
                                 <div className="w-3/5">
                                     <div className="bg-[#34495E] text-[#E67E22] p-1.5 rounded-t-md font-bold text-[9px]">
