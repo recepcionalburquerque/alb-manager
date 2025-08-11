@@ -48,7 +48,7 @@ export default function CrmMockupPage() {
                         </div>
 
                         {/* Info del Cliente */}
-                        <div className="border rounded-md p-4 mb-6 grid grid-cols-2 gap-4">
+                        <div className="border rounded-md p-4 mb-6 grid grid-cols-2 gap-4 text-sm">
                             <div>
                                 <p><span className="font-bold">CLIENTE:</span> Acindar</p>
                                 <p><span className="font-bold">CUIT:</span> 30-50072230-5</p>
@@ -59,7 +59,7 @@ export default function CrmMockupPage() {
                         </div>
 
                         {/* Tabla de Items */}
-                        <Table className="text-[9px]">
+                        <Table className="text-xs">
                             <TableHeader>
                                 <TableRow className="bg-[#34495E] text-[#E67E22]">
                                     <TableHead className="text-[#E67E22] w-[10%]">CANT</TableHead>
@@ -98,11 +98,11 @@ export default function CrmMockupPage() {
                         <div className="pt-6">
                             <div className="flex justify-between items-start gap-4">
                                 {/* Condiciones */}
-                                <div className="w-3/5">
-                                    <div className="bg-[#34495E] text-[#E67E22] p-1.5 rounded-t-md font-bold text-[9px]">
+                                <div className="w-3/5 text-xs">
+                                    <div className="bg-[#34495E] text-[#E67E22] p-1.5 rounded-t-md font-bold">
                                         PRECIO Y CONDICIONES:
                                     </div>
-                                    <div className="border p-2 rounded-b-md grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[9px]">
+                                    <div className="border p-2 rounded-b-md grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
                                         <span className="font-bold">GARANTÍA:</span><span>12 meses</span>
                                         <span className="font-bold">COND. DE PAGO:</span><span>A convenir</span>
                                         <span className="font-bold">VALIDEZ DE LA OFERTA:</span><span>3 días, luego consultar</span>
