@@ -82,11 +82,24 @@ const NewOrderDialog = () => {
                             <Checkbox id="guardar-cliente" />
                             <Label htmlFor="guardar-cliente" className="font-normal">Guardar como nuevo cliente</Label>
                         </div>
-                         <div className="grid gap-1.5">
-                            <Label htmlFor="fecha-limite">Fecha Límite para Cotizar (Opcional)</Label>
-                            <div className="relative">
-                                <Input id="fecha-limite" placeholder="dd/mm/aaaa" />
-                                <CalendarIcon className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <div className="grid md:grid-cols-2 gap-4">
+                             <div className="grid gap-1.5">
+                                <Label htmlFor="fecha-limite">Fecha Límite para Cotizar (Opcional)</Label>
+                                <div className="relative">
+                                    <Input id="fecha-limite" placeholder="dd/mm/aaaa" />
+                                    <CalendarIcon className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                </div>
+                            </div>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="prioridad-pedido">Prioridad</Label>
+                                <Select>
+                                    <SelectTrigger id="prioridad-pedido"><SelectValue placeholder="Normal"/></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="normal">Normal</SelectItem>
+                                        <SelectItem value="alto">Alto</SelectItem>
+                                        <SelectItem value="urgente">Urgente</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
                         </div>
                         <div className="space-y-2">
