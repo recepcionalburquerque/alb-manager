@@ -3,10 +3,8 @@
 
 'use client';
 
-import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/logo';
 import { WegLogo2 } from '@/components/weg-logo-2';
 import { format } from 'date-fns';
@@ -73,12 +71,12 @@ export default function CrmMockupPage() {
                                 </TableRow>
                             </TableBody>
                         </Table>
-
-                        {/* Spacer to push footer down only when content is short */}
-                        <div className="flex-grow min-h-[5rem]"></div>
-
+                        
+                        {/* Spacer to push everything below it down. This is the main body of the document. */}
+                        <div className="flex-grow"></div>
+                        
                         {/* Footer del PDF */}
-                        <div className="mt-auto pt-6">
+                        <div className="pt-6">
                             <div className="flex justify-between items-start gap-4">
                                 {/* Condiciones */}
                                 <div className="w-3/5">
@@ -103,11 +101,11 @@ export default function CrmMockupPage() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="mt-4 border-t pt-4 flex flex-col items-center justify-center text-[rgb(0,100,166)]">
-                                <div className="h-8 w-28">
+                            <div className="mt-4 border-t pt-4 flex flex-col items-center justify-center">
+                                <div className="h-8 w-28 text-[rgb(0,100,166)]">
                                     <WegLogo2 />
                                 </div>
-                                <p className="font-sans font-bold text-xs tracking-wider mt-1">DISTRIBUIDOR</p>
+                                <p className="font-sans font-bold text-xs tracking-wider mt-1 text-[rgb(0,100,166)]">DISTRIBUIDOR</p>
                             </div>
                         </div>
                     </div>
