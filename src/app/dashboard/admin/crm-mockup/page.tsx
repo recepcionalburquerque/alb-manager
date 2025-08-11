@@ -87,7 +87,7 @@ export default function CrmMockupPage() {
                         </Table>
                                                 
                         {/* Footer del PDF (Ahora adaptable) */}
-                        <div className="pt-6 mt-6">
+                        <div className="pt-6">
                             <div className="flex justify-between items-start gap-4">
                                 {/* Condiciones */}
                                 <div className="w-3/5">
@@ -116,7 +116,7 @@ export default function CrmMockupPage() {
                                 <div className="h-12 w-28 text-[rgb(0,100,166)]">
                                     <WegLogo2 />
                                 </div>
-                                <p className="font-sans font-bold text-sm tracking-wider mt-1 text-[rgb(0,100,166)]">DISTRIBUIDOR</p>
+                                <p className="font-sans font-bold text-sm tracking-wider mt-2 text-[rgb(0,100,166)]">DISTRIBUIDOR</p>
                             </div>
                         </div>
                     </div>
