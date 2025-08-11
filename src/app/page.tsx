@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,19 +15,46 @@ import { LoadingLogo } from '@/components/loading-logo';
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { login } = useTabSession();
+  const { login, user, loadUser } = useTabSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  // This effect will run once on mount to check if a user is already logged in FOR THIS TAB
+  // and redirect them. This is useful for browser refreshes.
+  useEffect(() => {
+    const sessionUser = loadUser();
+    if (sessionUser) {
+        // A user is already logged in for this tab, redirect immediately.
+        setIsLoading(true); // Show loading indicator during redirect
+        switch (sessionUser.role) {
+            case 'Administrador':
+                router.replace('/dashboard/admin');
+                break;
+            case 'Coordinador':
+                router.replace('/dashboard/ots');
+                break;
+            case 'Comprador':
+                router.replace('/dashboard/ots');
+                break;
+            case 'Operario':
+                router.replace('/dashboard/tasks');
+                break;
+            default:
+                router.replace('/dashboard/tasks');
+        }
+    }
+  }, [loadUser, router]);
+
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
-    const user = await login(email, password);
+    const loggedInUser = await login(email, password);
 
-    if (user) {
-      switch (user.role) {
+    if (loggedInUser) {
+      switch (loggedInUser.role) {
         case 'Administrador':
           router.push('/dashboard/admin');
           break;
