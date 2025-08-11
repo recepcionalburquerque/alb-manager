@@ -20,7 +20,7 @@ export default function CrmMockupPage() {
                     <CardDescription>Este es el diseño que se usará para generar el PDF.</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0 flex justify-center bg-muted">
-                    <div className="relative aspect-[1/1.41] w-full max-w-4xl bg-white text-black shadow-lg rounded-sm p-8 flex flex-col text-[10px] leading-snug font-sans">
+                    <div className="relative aspect-[1/1.414] w-full max-w-4xl bg-white text-black shadow-lg rounded-sm p-8 flex flex-col text-[10px] leading-snug font-sans">
                          {/* Contenido Principal */}
                         <div className="flex-grow">
                              {/* Header del PDF */}
@@ -103,11 +103,11 @@ export default function CrmMockupPage() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="mt-4 border-t pt-2 flex flex-col items-center justify-center">
-                                <p className="text-xs text-gray-600">Representante oficial WEG para el NOA.</p>
-                                <div className="h-10 w-32 text-gray-700 mt-1">
+                             <div className="mt-4 border-t pt-4 flex flex-col items-center justify-center text-[rgb(0,100,166)]">
+                                <div className="h-8 w-28">
                                     <WegLogo2 />
                                 </div>
+                                <p className="font-sans font-bold text-xs tracking-wider mt-1">DISTRIBUIDOR</p>
                             </div>
                         </div>
                     </div>
