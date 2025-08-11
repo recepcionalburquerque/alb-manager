@@ -6,52 +6,10 @@
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, FileText, Search, PackagePlus, FileDown, Trash2, PlusCircle, Calendar as CalendarIcon, Info } from 'lucide-react';
-import { PriorityIcon } from '@/components/priority-icon';
-import { cn } from '@/lib/utils';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Logo } from '@/components/logo';
-import { WegLogo } from '@/components/weg-logo';
+import { WegLogo2 } from '@/components/weg-logo-2';
 import { format } from 'date-fns';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Separator } from '@/components/ui/separator';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-
-type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado';
-type Priority = 'Normal' | 'Alto' | 'Urgente';
-
-const mockOrders = [
-    { id: 'PED-001', client: 'Acindar', description: 'Reparación de motor 75 HP con vibraciones.', priority: 'Alto' as Priority, status: 'Nuevo' as OrderStatus, type: 'Servicio', pedidoDate: '08/08/2024', limiteDate: '15/08/2024', registeredBy: 'FA' },
-    { id: 'PED-002', client: 'Loma Negra', description: 'Provisión de 10x rodamientos SKF 6205.', priority: 'Normal' as Priority, status: 'Aprobado' as OrderStatus, type: 'Venta', pedidoDate: '05/08/2024', limiteDate: '12/08/2024', registeredBy: 'AA' },
-    { id: 'PED-003', client: 'Arcor', description: 'Diagnóstico de bomba Grundfos, no levanta presión.', priority: 'Urgente' as Priority, status: 'En Presupuesto' as OrderStatus, type: 'Servicio', pedidoDate: '09/08/2024', limiteDate: null, registeredBy: 'FA' },
-    { id: 'PED-004', client: 'Siderar', description: 'Cotización de 2x motores WEG 5.5 HP 1500 RPM.', priority: 'Normal' as Priority, status: 'Presupuestado' as OrderStatus, type: 'Venta', pedidoDate: '07/08/2024', limiteDate: '20/08/2024', registeredBy: 'RA' },
-    { id: 'PED-005', client: 'Techint', description: 'Provisión y cambio de sellos mecánicos para bomba KSB.', priority: 'Alto' as Priority, status: 'Rechazado' as OrderStatus, type: 'Venta', pedidoDate: '06/08/2024', limiteDate: '18/08/2024', registeredBy: 'AA' },
-];
-
-const getStatusBadgeColor = (status: OrderStatus) => {
-    switch (status) {
-        case 'Nuevo': return "bg-blue-500 hover:bg-blue-600";
-        case 'Aprobado': return "bg-green-600 hover:bg-green-700";
-        case 'En Presupuesto': return "bg-yellow-500 hover:bg-yellow-600";
-        case 'Presupuestado': return "bg-purple-500 hover:bg-purple-600";
-        case 'Rechazado': return "bg-red-600 hover:bg-red-700";
-        default: return "bg-gray-400";
-    }
-}
-
-const getTypeBadgeColor = (type: string) => {
-    switch (type) {
-        case 'Servicio': return "bg-gray-700 hover:bg-gray-800";
-        case 'Venta': return "bg-gray-200 text-gray-800 border-gray-300";
-        default: return "bg-gray-400";
-    }
-}
-
 
 export default function CrmMockupPage() {
     return (
@@ -145,10 +103,10 @@ export default function CrmMockupPage() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="mt-4 border-t pt-2 flex justify-between items-center">
+                            <div className="mt-4 border-t pt-2 flex flex-col items-center justify-center">
                                 <p className="text-xs text-gray-600">Representante oficial WEG para el NOA.</p>
-                                <div className="h-8 w-24 text-gray-700">
-                                    <WegLogo />
+                                <div className="h-10 w-32 text-gray-700 mt-1">
+                                    <WegLogo2 />
                                 </div>
                             </div>
                         </div>
