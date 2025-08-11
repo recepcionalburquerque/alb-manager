@@ -8,8 +8,8 @@ const getBaseUrl = () => {
   if (process.env.NEXT_PUBLIC_VERCEL_URL) {
     return `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`;
   }
-  // Default to localhost for local development, which is crucial for this environment
-  return 'http://localhost:3000';
+  // Default to 127.0.0.1 for local development, which is more robust than localhost in some containerized environments
+  return 'http://127.0.0.1:3000';
 };
 
 export async function generatePdf(orderId: string): Promise<Blob> {
