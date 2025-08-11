@@ -17,7 +17,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { generatePdf } from '@/lib/pdf';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -228,17 +227,21 @@ export default function CrmPage() {
     const handleGeneratePdf = (order: MockOrder) => {
         startTransition(async () => {
             try {
-                const pdfBlob = await generatePdf(order.id);
-                const url = URL.createObjectURL(pdfBlob);
-                
-                // Create a temporary link to trigger the download
+                const response = await fetch(`/api/generate-pdf/${order.id}`);
+
+                if (!response.ok) {
+                    throw new Error('La respuesta del servidor no fue OK');
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
                 a.download = `cotizacion-${order.id}.pdf`;
                 document.body.appendChild(a);
                 a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                a.remove();
+                window.URL.revokeObjectURL(url);
                 
                 toast({
                     title: (

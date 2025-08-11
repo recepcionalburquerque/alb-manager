@@ -1,36 +1,19 @@
 // src/lib/pdf.ts
-'use server';
-
 import puppeteer from 'puppeteer';
+import ReactDOMServer from 'react-dom/server';
+import CrmPdfTemplate from '@/app/dashboard/admin/crm/pdf-template/[id]/page';
+import React from 'react';
 
-// This function is no longer needed as we'll pass HTML content directly.
-// const getBaseUrl = () => { ... };
-
-export async function generatePdf(orderId: string): Promise<Blob> {
-  // This is the raw HTML content of the template page.
-  // In a real application, you might fetch this from a file or another source.
-  // For now, we'll construct it here based on the template component.
-  // NOTE: This approach is less flexible than a URL but more robust in environments
-  // where server-side URL resolution is problematic.
-  
-  // To make this work, we need a way to get the rendered HTML of the template component on the server.
-  // The simplest way without major refactoring is to rebuild the core structure here.
-  // A more advanced solution would use React's renderToStaticMarkup.
-  
-  // Let's go back to the URL approach but with a crucial fix for the environment.
-  // It seems the relative URL was not resolving correctly. We'll construct the full URL
-  // again, but ensure it's correct for the server environment.
-
-  const baseUrl = process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : 'http://localhost:3000';
-    
-  const url = `${baseUrl}/dashboard/admin/crm/pdf-template/${orderId}`;
-  
-  console.log(`Final attempt to generate PDF from URL: ${url}`);
-
+// This function must be called from a server environment (e.g., an API route), not a Server Action.
+export async function generatePdfBlob(orderId: string): Promise<Blob> {
   let browser;
   try {
+    // 1. Render React component to static HTML
+    const htmlContent = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(CrmPdfTemplate, { params: { id: orderId } })
+    );
+
+    // 2. Launch Puppeteer
     browser = await puppeteer.launch({
       headless: 'new',
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
@@ -38,11 +21,11 @@ export async function generatePdf(orderId: string): Promise<Blob> {
 
     const page = await browser.newPage();
     
-    // Set a reasonable viewport to ensure styles are applied correctly.
-    await page.setViewport({ width: 1080, height: 1024 });
+    // 3. Set page content directly from the HTML string
+    // Use 'domcontentloaded' as we are not waiting for network requests
+    await page.setContent(htmlContent, { waitUntil: 'domcontentloaded' });
 
-    await page.goto(url, { waitUntil: 'networkidle0' });
-
+    // 4. Generate PDF from the loaded HTML
     const pdfBuffer = await page.pdf({
       format: 'A4',
       printBackground: true,
@@ -58,10 +41,8 @@ export async function generatePdf(orderId: string): Promise<Blob> {
 
   } catch (error) {
     console.error('Error generating PDF with Puppeteer:', error);
-    // Let's try to get more specific error information
     if (error instanceof Error) {
         console.error('Puppeteer Error Message:', error.message);
-        console.error('Puppeteer Stack Trace:', error.stack);
     }
     throw new Error('Failed to generate PDF.');
   } finally {
