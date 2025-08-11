@@ -10,6 +10,7 @@ import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSide
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useNotificationCounts } from '@/hooks/use-notification-counts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
+import { useEffect, useState } from 'react';
 
 
 const navItems = {
@@ -85,6 +86,11 @@ export function DashboardNav() {
   const { isMobile, setOpenMobile } = useSidebar();
   const { user } = useTabSession();
   const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount } = useNotificationCounts();
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
   
   const activeRole = user ? mapUserRoleToNavRole(user.role) : null;
   
@@ -108,10 +114,6 @@ export function DashboardNav() {
       return 0;
   }
 
-  if (!activeRole) {
-      return null;
-  }
-
   return (
     <>
       <SidebarHeader>
@@ -124,7 +126,7 @@ export function DashboardNav() {
       <SidebarSeparator />
       
       <SidebarMenu className="flex-1 p-2">
-        {items.map((item) => {
+        {isClient && items.map((item) => {
           if (!item || !item.icon) return null;
           const Icon = item.icon; 
 

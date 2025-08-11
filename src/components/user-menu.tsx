@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -30,7 +31,12 @@ export function UserMenu() {
     const { pendingAuthsCount, suspendedTasksCount, pendingCollabsCount } = useNotificationCounts();
     const [avatar, setAvatar] = useState<string | null>(null);
     const [isLogoutAlertOpen, setIsLogoutAlertOpen] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
+    const [isClient, setIsClient] = useState(false);
+
+    // This ensures the component only renders on the client side, avoiding hydration mismatches.
+    useEffect(() => {
+        setIsClient(true);
+    }, []);
 
     // Initialize notification listeners
     useRealtimeNotifications();
@@ -58,8 +64,9 @@ export function UserMenu() {
             }
         };
 
-        setIsLoading(false);
-        loadAvatar();
+        if (isClient) {
+            loadAvatar();
+        }
 
         const handleStorageChange = (e: StorageEvent) => {
             if (e.key === AVATAR_STORAGE_KEY) {
@@ -70,7 +77,7 @@ export function UserMenu() {
         window.addEventListener('storage', handleStorageChange);
         return () => window.removeEventListener('storage', handleStorageChange);
 
-    }, [user]);
+    }, [user, isClient]);
     
     const handleLogoutClick = async () => {
         const hasActiveTask = await checkForActiveTask();
@@ -86,20 +93,20 @@ export function UserMenu() {
         logout();
     };
     
-    const fallback = user ? user.name.substring(0, 2).toUpperCase() : 'U';
-    const profileLink = user ? `/dashboard/admin/users/${user.id}` : '#';
+    if (!isClient) {
+        return (
+            <div className="flex items-center gap-2">
+                <Skeleton className="h-10 w-10 rounded-full" />
+            </div>
+        );
+    }
 
-  if (isLoading) {
-    return (
-        <div className="flex items-center gap-2">
-            <Skeleton className="h-10 w-10 rounded-full" />
-        </div>
-    );
-  }
-
-  if (!user) {
+    if (!user) {
       return null;
-  }
+    }
+    
+    const fallback = user.name.substring(0, 2).toUpperCase();
+    const profileLink = `/dashboard/admin/users/${user.id}`;
 
 
   return (
