@@ -1,12 +1,12 @@
 // src/app/dashboard/admin/crm/page.tsx
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, FileText, Search, PackagePlus, FileDown, Trash2, PlusCircle, Calendar as CalendarIcon, Info, Edit } from 'lucide-react';
+import { MoreHorizontal, FileText, Search, PackagePlus, FileDown, Trash2, PlusCircle, Calendar as CalendarIcon, Info, Edit, Loader2, CheckCircle } from 'lucide-react';
 import { PriorityIcon } from '@/components/priority-icon';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
@@ -17,6 +17,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { generatePdf } from '@/lib/pdf';
+import { useToast } from '@/hooks/use-toast';
 
 
 type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado';
@@ -215,10 +217,47 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | n
 export default function CrmPage() {
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [selectedOrder, setSelectedOrder] = useState<MockOrder | null>(null);
+    const [isPending, startTransition] = useTransition();
+    const { toast } = useToast();
 
     const handleEditClick = (order: MockOrder) => {
         setSelectedOrder(order);
         setIsEditDialogOpen(true);
+    };
+
+    const handleGeneratePdf = (order: MockOrder) => {
+        startTransition(async () => {
+            try {
+                const pdfBlob = await generatePdf(order.id);
+                const url = URL.createObjectURL(pdfBlob);
+                
+                // Create a temporary link to trigger the download
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `cotizacion-${order.id}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                toast({
+                    title: (
+                        <div className="flex items-center gap-2">
+                            <CheckCircle className="h-5 w-5 text-green-600" />
+                            <span className="font-semibold">PDF Generado</span>
+                        </div>
+                    ),
+                    description: `La cotización ${order.id} se ha descargado.`,
+                });
+            } catch (error) {
+                console.error("Error generating PDF:", error);
+                toast({
+                    title: "Error al generar PDF",
+                    description: "No se pudo crear el archivo. Intente nuevamente.",
+                    variant: "destructive",
+                });
+            }
+        });
     };
 
     return (
@@ -289,7 +328,12 @@ export default function CrmPage() {
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {order.status === 'Aprobado' && <Button size="sm"><PackagePlus className="mr-2 h-4 w-4" />Crear Req.</Button>}
-                                        {order.status === 'Presupuestado' && <Button size="sm" variant="outline"><FileDown className="mr-2 h-4 w-4" />Generar PDF</Button>}
+                                        {order.status === 'Presupuestado' && (
+                                            <Button size="sm" variant="outline" onClick={() => handleGeneratePdf(order)} disabled={isPending}>
+                                                {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+                                                Generar PDF
+                                            </Button>
+                                        )}
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
