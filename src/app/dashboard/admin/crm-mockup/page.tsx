@@ -22,7 +22,7 @@ export default function CrmMockupPage() {
                          {/* Header del PDF */}
                          <div className="flex justify-between items-start mb-8">
                             <div className="flex items-center gap-3">
-                                <div className="w-20 h-16">
+                                <div className="w-20 h-16 text-accent">
                                     <Logo />
                                 </div>
                                 <div className="text-[9px] text-gray-700 space-y-0.5">
