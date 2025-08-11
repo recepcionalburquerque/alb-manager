@@ -136,6 +136,16 @@ const NewOrderDialog = () => {
 };
 
 const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
+    const [plazo, setPlazo] = useState('');
+
+    const handlePlazoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const value = e.target.value;
+        // Allow empty string or non-negative integers
+        if (value === '' || (Number.isInteger(Number(value)) && Number(value) >= 0)) {
+            setPlazo(value);
+        }
+    };
+
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-3xl">
@@ -177,9 +187,19 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | n
                                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                                         <Input placeholder="Precio Unit." className="pl-6" />
                                     </div>
-                                    <Input type="number" placeholder="Plazo (días)" />
+                                    <Input 
+                                        type="number" 
+                                        placeholder="Plazo (días)"
+                                        value={plazo}
+                                        onChange={handlePlazoChange}
+                                        min="0"
+                                    />
                                 </div>
-                                <p className="text-xs text-green-600 font-medium text-right">Plazo de entrega: INMEDIATO</p>
+                                {plazo === '0' && (
+                                    <p className="text-xs text-green-600 font-medium text-right">
+                                        Plazo de entrega: INMEDIATO
+                                    </p>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -270,19 +290,17 @@ export default function CrmPage() {
                                     <TableCell className="text-right">
                                         {order.status === 'Aprobado' && <Button size="sm"><PackagePlus className="mr-2 h-4 w-4" />Crear Req.</Button>}
                                         {order.status === 'Presupuestado' && <Button size="sm" variant="outline"><FileDown className="mr-2 h-4 w-4" />Generar PDF</Button>}
-                                        {(order.status !== 'Aprobado' && order.status !== 'Presupuestado') && (
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent>
-                                                    <DropdownMenuItem onSelect={() => handleEditClick(order)}>
-                                                        <Edit className="mr-2 h-4 w-4" />
-                                                        Editar / Presupuestar
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        )}
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent>
+                                                <DropdownMenuItem onSelect={() => handleEditClick(order)}>
+                                                    <Edit className="mr-2 h-4 w-4" />
+                                                    Editar / Presupuestar
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                     </TableCell>
                                 </TableRow>
                             ))}
