@@ -20,7 +20,7 @@ export default function CrmMockupPage() {
                 <CardContent className="p-0 flex justify-center bg-muted">
                     <div className="relative aspect-[1/1.414] w-full max-w-4xl bg-white text-black shadow-lg rounded-sm p-8 flex flex-col text-[10px] leading-snug font-sans">
                          {/* Header del PDF */}
-                         <div className="flex justify-between items-start mb-8">
+                         <div className="flex justify-between items-start mb-4">
                             <div className="flex items-center gap-3">
                                 <div className="w-20 h-16 text-accent">
                                     <Logo />
@@ -33,6 +33,14 @@ export default function CrmMockupPage() {
                                     <p>INICIO DE ACTIVIDAD: 03/2008</p>
                                 </div>
                             </div>
+                            
+                            <div className="flex flex-col items-center">
+                                <div className="border-2 border-black h-16 w-16 flex items-center justify-center">
+                                    <span className="text-4xl font-bold">X</span>
+                                </div>
+                                <p className="text-[8px] font-semibold mt-1 tracking-wider">DOCUMENTO NO VALIDO COMO FACTURA</p>
+                            </div>
+
                             <div className="text-center bg-[#34495E] text-[#E67E22] p-2 rounded-md w-48">
                                 <p className="text-xl font-bold tracking-wider">COTIZACIÓN</p>
                                 <p className="text-sm">N°: 001-00012345</p>
