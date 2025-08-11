@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
-import { getAuth, setPersistence, browserSessionPersistence } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import { 
   onAuthStateChanged, 
   signInWithEmailAndPassword, 
@@ -37,7 +37,7 @@ const getTabId = (): string => {
 const getSessions = (): Record<string, User> => {
   if (typeof window === 'undefined') return {};
   try {
-    const sessions = sessionStorage.getItem(SESSIONS_KEY);
+    const sessions = localStorage.getItem(SESSIONS_KEY);
     return sessions ? JSON.parse(sessions) : {};
   } catch {
     return {};
@@ -46,7 +46,9 @@ const getSessions = (): Record<string, User> => {
 
 const saveSessions = (sessions: Record<string, User>) => {
     if (typeof window === 'undefined') return;
-    sessionStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+    localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+    // Dispatch a storage event to notify other tabs
+    window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }));
 };
 
 export function useTabSession() {
@@ -70,14 +72,24 @@ export function useTabSession() {
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === firebaseUser.email?.toLowerCase());
         if (mockUser) {
           const sessionUser = { ...mockUser, id: mockUser.id };
-          sessions[tabId] = sessionUser;
+          // Set user for all tabs
+          Object.keys(sessions).forEach(key => {
+              sessions[key] = sessionUser;
+          });
+          sessions[tabId] = sessionUser; // Ensure current tab is set
           setUser(sessionUser);
         } else {
-            delete sessions[tabId];
+            // User not in our mock DB, clear sessions
+            Object.keys(sessions).forEach(key => {
+                delete sessions[key];
+            });
             setUser(null);
         }
       } else {
-        delete sessions[tabId];
+        // No firebase user, clear sessions
+         Object.keys(sessions).forEach(key => {
+            delete sessions[key];
+        });
         setUser(null);
       }
       saveSessions(sessions);
@@ -85,21 +97,30 @@ export function useTabSession() {
 
     loadUser();
 
+    const handleStorageChange = (e: StorageEvent) => {
+        if (e.key === SESSIONS_KEY) {
+            loadUser();
+        }
+    };
+    window.addEventListener('storage', handleStorageChange);
+
     return () => {
         unsubscribe();
+        window.removeEventListener('storage', handleStorageChange);
     };
   }, [tabId, loadUser]);
   
   const login = async (email: string, password: string): Promise<User | null> => {
     const auth = getAuth(app);
     try {
-        // Set persistence to session before signing in.
-        await setPersistence(auth, browserSessionPersistence);
         await signInWithEmailAndPassword(auth, email, password);
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === email.toLowerCase());
         
         if (mockUser) {
-            return mockUser;
+            const sessionUser = { ...mockUser, id: mockUser.id };
+            const sessions = getSessions();
+            // This will trigger onAuthStateChanged which handles setting the user for all tabs
+            return sessionUser;
         }
 
     } catch (error) {
@@ -123,16 +144,12 @@ export function useTabSession() {
     const auth = getAuth(app);
     try {
       await signOut(auth);
-      const sessions = getSessions();
-      delete sessions[tabId];
-      saveSessions(sessions);
-      setUser(null);
-      
-      window.location.href = '/';
+      // onAuthStateChanged will handle clearing sessions and user state
+      router.push('/');
     } catch (error) {
       console.error("Error signing out:", error);
     }
-  }, [tabId]);
+  }, [router]);
 
   return { user, login, logout, loadUser, tabId, checkForActiveTask };
 }
