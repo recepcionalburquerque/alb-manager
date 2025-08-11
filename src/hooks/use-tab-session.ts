@@ -5,9 +5,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { app, db as firestoreDb } from '@/lib/firebase'; // Renamed to avoid conflict
+import { app } from '@/lib/firebase';
 import { getCurrentTaskForUser } from '@/lib/firestore';
-import { getFirestore, terminate, initializeFirestore } from 'firebase/firestore';
 
 export const SESSIONS_KEY = 'ot_manager_sessions';
 const TAB_ID_KEY = 'ot_manager_tab_id';
@@ -30,7 +29,6 @@ const getTabId = (): string => {
   return tabId;
 };
 
-// This custom session management is now simplified as Firebase handles persistence.
 const getSession = (tabId: string): User | null => {
   if (typeof window === 'undefined') return null;
   try {
@@ -71,11 +69,6 @@ export function useTabSession() {
   useEffect(() => {
     const auth = getAuth(app);
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      // Terminate existing Firestore connection to clear old credentials
-      await terminate(firestoreDb); 
-      // Re-initialize Firestore to establish a new connection with the new auth state
-      initializeFirestore(app, {});
-
       if (firebaseUser) {
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === firebaseUser.email?.toLowerCase());
         if (mockUser) {
@@ -83,6 +76,7 @@ export function useTabSession() {
           saveSession(tabId, sessionUser);
           setUser(sessionUser);
         } else {
+          // This case handles if a user is in Firebase Auth but not in our mock DB
           saveSession(tabId, null);
           setUser(null);
         }
@@ -109,7 +103,6 @@ export function useTabSession() {
     const auth = getAuth(app);
     try {
         await signInWithEmailAndPassword(auth, email, password);
-        // onAuthStateChanged will handle setting the user state and saving the session
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === email.toLowerCase());
         return mockUser || null;
 
@@ -133,7 +126,6 @@ export function useTabSession() {
     const auth = getAuth(app);
     try {
       await signOut(auth);
-      // onAuthStateChanged will handle clearing the session and user state
       router.push('/');
     } catch (error) {
       console.error("Error signing out:", error);
