@@ -3,8 +3,20 @@
 
 import puppeteer from 'puppeteer';
 
-export async function generatePdfFromHtml(htmlContent: string): Promise<Buffer> {
-  console.log('Attempting to generate PDF from direct HTML content.');
+// Determine the base URL based on the environment
+const getBaseUrl = () => {
+  if (process.env.NEXT_PUBLIC_VERCEL_URL) {
+    return `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`;
+  }
+  // Default to localhost for local development, using 127.0.0.1 for robustness
+  return process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000';
+};
+
+export async function generatePdf(orderId: string): Promise<Blob> {
+  const baseUrl = getBaseUrl();
+  const url = `${baseUrl}/dashboard/admin/crm/pdf-template/${orderId}`;
+  
+  console.log(`Attempting to generate PDF from URL: ${url}`);
 
   let browser;
   try {
@@ -15,11 +27,8 @@ export async function generatePdfFromHtml(htmlContent: string): Promise<Buffer> 
 
     const page = await browser.newPage();
     
-    // Set the page content directly from the HTML string
-    // 'domcontentloaded' is crucial here as there's no network activity to wait for.
-    await page.setContent(htmlContent, { waitUntil: 'domcontentloaded' });
+    await page.goto(url, { waitUntil: 'networkidle0' });
 
-    // Generate the PDF from the page content.
     const pdfBuffer = await page.pdf({
       format: 'A4',
       printBackground: true,
@@ -31,7 +40,7 @@ export async function generatePdfFromHtml(htmlContent: string): Promise<Buffer> 
       },
     });
 
-    return pdfBuffer;
+    return new Blob([pdfBuffer], { type: 'application/pdf' });
 
   } catch (error) {
     console.error('Error generating PDF with Puppeteer:', error);

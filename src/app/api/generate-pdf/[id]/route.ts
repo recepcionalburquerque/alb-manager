@@ -1,9 +1,6 @@
 // src/app/api/generate-pdf/[id]/route.ts
 import { NextResponse } from 'next/server';
 import { generatePdf } from '@/lib/pdf';
-import ReactDOMServer from 'react-dom/server';
-import CrmPdfTemplate from '@/app/dashboard/admin/crm/pdf-template/[id]/page';
-import React from 'react';
 
 export async function GET(
   request: Request,
@@ -15,13 +12,7 @@ export async function GET(
       return new NextResponse('Order ID is required', { status: 400 });
     }
 
-    // Render the React component to an HTML string on the server
-    const htmlContent = ReactDOMServer.renderToString(
-      React.createElement(CrmPdfTemplate, { params: { id: orderId } })
-    );
-
-    // Pass the HTML string to the PDF generation function
-    const pdfBlob = await generatePdf(htmlContent);
+    const pdfBlob = await generatePdf(orderId);
 
     return new NextResponse(pdfBlob, {
       status: 200,

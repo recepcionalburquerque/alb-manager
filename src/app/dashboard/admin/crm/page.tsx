@@ -18,10 +18,6 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
-import { generatePdfFromHtml } from '@/lib/pdf';
-import CrmPdfTemplate from './pdf-template/[id]/page';
-import ReactDOMServer from 'react-dom/server';
-import React from 'react';
 
 
 type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado';
@@ -46,25 +42,6 @@ const mockOrders: MockOrder[] = [
     { id: 'PED-004', client: 'Siderar', description: 'Cotización de 2x motores WEG 5.5 HP 1500 RPM.', priority: 'Normal' as Priority, status: 'Presupuestado' as OrderStatus, type: 'Venta', pedidoDate: '07/08/2024', limiteDate: '20/08/2024', registeredBy: 'RA' },
     { id: 'PED-005', client: 'Techint', description: 'Provisión y cambio de sellos mecánicos para bomba KSB.', priority: 'Alto' as Priority, status: 'Rechazado' as OrderStatus, type: 'Venta', pedidoDate: '06/08/2024', limiteDate: '18/08/2024', registeredBy: 'AA' },
 ];
-
-async function generatePdfAction(orderId: string) {
-  'use server';
-  try {
-    // Render the React component to an HTML string on the server
-    const htmlContent = ReactDOMServer.renderToString(
-      React.createElement(CrmPdfTemplate, { params: { id: orderId } })
-    );
-
-    // Pass the HTML string to the PDF generation function
-    const pdfBuffer = await generatePdfFromHtml(htmlContent);
-    return { success: true, pdfBuffer: Buffer.from(pdfBuffer).toString('base64') };
-
-  } catch (error) {
-    console.error('Error in PDF generation server action:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    return { success: false, error: `Failed to generate PDF: ${errorMessage}` };
-  }
-}
 
 const getStatusBadgeColor = (status: OrderStatus) => {
     switch (status) {
@@ -250,20 +227,13 @@ export default function CrmPage() {
     const handleGeneratePdf = (order: MockOrder) => {
         startTransition(async () => {
             try {
-                const result = await generatePdfAction(order.id);
+                const response = await fetch(`/api/generate-pdf/${order.id}`);
                 
-                if (!result.success || !result.pdfBuffer) {
-                    throw new Error(result.error || 'La respuesta del servidor no fue OK');
+                if (!response.ok) {
+                    throw new Error('La respuesta del servidor no fue OK');
                 }
 
-                const byteCharacters = atob(result.pdfBuffer);
-                const byteNumbers = new Array(byteCharacters.length);
-                for (let i = 0; i < byteCharacters.length; i++) {
-                    byteNumbers[i] = byteCharacters.charCodeAt(i);
-                }
-                const byteArray = new Uint8Array(byteNumbers);
-                const blob = new Blob([byteArray], { type: 'application/pdf' });
-
+                const blob = await response.blob();
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
