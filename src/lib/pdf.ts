@@ -14,9 +14,11 @@ const getBaseUrl = () => {
 
 export async function generatePdf(orderId: string): Promise<Blob> {
   const baseUrl = getBaseUrl();
-  const url = `${baseUrl}/dashboard/admin/crm/pdf-template/${orderId}`;
+  // Using a relative path for Puppeteer to resolve from the root.
+  // This is more robust than constructing an absolute URL which can fail in containerized environments.
+  const url = `/dashboard/admin/crm/pdf-template/${orderId}`;
   
-  console.log(`Attempting to generate PDF from URL: ${url}`);
+  console.log(`Attempting to generate PDF from URL: ${baseUrl}${url}`);
 
   let browser;
   try {
@@ -30,9 +32,8 @@ export async function generatePdf(orderId: string): Promise<Blob> {
 
     const page = await browser.newPage();
     
-    // Navigate to the special template page.
-    // 'waitUntil: 'networkidle0'' waits until the network is quiet, ensuring all styles are loaded.
-    await page.goto(url, { waitUntil: 'networkidle0' });
+    // Navigate to the special template page using the fully constructed URL.
+    await page.goto(`${baseUrl}${url}`, { waitUntil: 'networkidle0' });
 
     // Generate the PDF from the page content.
     const pdfBuffer = await page.pdf({
