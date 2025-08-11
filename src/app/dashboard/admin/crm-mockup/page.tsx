@@ -113,10 +113,10 @@ export default function CrmMockupPage() {
                                 </div>
                             </div>
                              <div className="mt-8 border-t pt-4 flex flex-col items-center justify-center">
-                                <div className="w-28 text-[rgb(0,100,166)]">
+                                <div className="w-14 text-[rgb(0,100,166)]">
                                     <WegLogo2 />
                                 </div>
-                                <p className="font-sans font-bold text-sm tracking-wider mt-2 text-[rgb(0,100,166)]">DISTRIBUIDOR</p>
+                                <p className="font-sans font-bold text-[10px] tracking-wider mt-1 text-[rgb(0,100,166)]">DISTRIBUIDOR</p>
                             </div>
                         </div>
                     </div>
