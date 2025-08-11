@@ -73,7 +73,7 @@ export default function CrmMockupPage() {
                         </Table>
                                                 
                         {/* Footer del PDF (Ahora adaptable) */}
-                        <div className="pt-6 mt-auto"> {/* mt-auto will push it to the bottom IF there's space, but won't create extra space */}
+                        <div className="pt-6 mt-6"> {/* mt-auto removed, mt-6 added for spacing */}
                             <div className="flex justify-between items-start gap-4">
                                 {/* Condiciones */}
                                 <div className="w-3/5">
@@ -98,8 +98,8 @@ export default function CrmMockupPage() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="mt-8 border-t pt-4 flex flex-col items-center justify-center">
-                                <div className="h-16 w-36 text-[rgb(0,100,166)]">
+                             <div className="mt-8 border-t pt-4 flex flex-col items-center justify-center">
+                                <div className="h-12 w-28 text-[rgb(0,100,166)]">
                                     <WegLogo2 />
                                 </div>
                                 <p className="font-sans font-bold text-sm tracking-wider mt-1 text-[rgb(0,100,166)]">DISTRIBUIDOR</p>
