@@ -37,7 +37,7 @@ const getTabId = (): string => {
 const getSessions = (): Record<string, User> => {
   if (typeof window === 'undefined') return {};
   try {
-    const sessions = localStorage.getItem(SESSIONS_KEY);
+    const sessions = sessionStorage.getItem(SESSIONS_KEY);
     return sessions ? JSON.parse(sessions) : {};
   } catch {
     return {};
@@ -46,8 +46,9 @@ const getSessions = (): Record<string, User> => {
 
 const saveSessions = (sessions: Record<string, User>) => {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-    window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }));
+    sessionStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+    // When using sessionStorage, storage event is not fired.
+    // We don't need to dispatch it as sessions are tab-specific now.
 };
 
 export function useTabSession() {
@@ -86,17 +87,15 @@ export function useTabSession() {
       saveSessions(sessions);
     });
 
-    // Also listen for manual changes in other tabs
-     const handleStorageChange = (event: StorageEvent) => {
-      if (event.key === SESSIONS_KEY || event.key === null) {
-        loadUser();
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
+    // When using sessionStorage, we need a way to listen to changes within the same tab,
+    // for example when the login function updates it. A custom event could be used,
+    // but for this app's logic, just calling loadUser is sufficient.
+    loadUser();
+
+    // No need for storage event listener with sessionStorage as it's tab-specific.
 
     return () => {
         unsubscribe();
-        window.removeEventListener('storage', handleStorageChange);
     };
   }, [tabId, loadUser]);
   
@@ -132,14 +131,18 @@ export function useTabSession() {
     const auth = getAuth(app);
     try {
       await signOut(auth);
-      // No need to manually update state, onAuthStateChanged will fire
-      // and trigger a re-render.
+      // Manually clear session for this tab after sign out
+      const sessions = getSessions();
+      delete sessions[tabId];
+      saveSessions(sessions);
+      setUser(null);
+      
       // Force a hard reload to clear all states and listeners.
       window.location.href = '/';
     } catch (error) {
       console.error("Error signing out:", error);
     }
-  }, []);
+  }, [tabId]);
 
   return { user, login, logout, loadUser, tabId, checkForActiveTask };
 }
