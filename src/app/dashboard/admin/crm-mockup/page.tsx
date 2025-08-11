@@ -6,7 +6,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Logo } from '@/components/logo';
-import { WegLogo2 } from '@/components/weg-logo-2';
+import { WegLogo } from '@/components/weg-logo';
 import { format } from 'date-fns';
 
 export default function CrmMockupPage() {
@@ -71,12 +71,9 @@ export default function CrmMockupPage() {
                                 </TableRow>
                             </TableBody>
                         </Table>
-                        
-                        {/* Spacer to push everything below it down. This is the main body of the document. */}
-                        <div className="flex-grow"></div>
-                        
+                                                
                         {/* Footer del PDF */}
-                        <div className="pt-6">
+                        <div className="pt-6 mt-auto">
                             <div className="flex justify-between items-start gap-4">
                                 {/* Condiciones */}
                                 <div className="w-3/5">
@@ -103,9 +100,10 @@ export default function CrmMockupPage() {
                             </div>
                             <div className="mt-4 border-t pt-4 flex flex-col items-center justify-center">
                                 <div className="h-8 w-28 text-[rgb(0,100,166)]">
-                                    <WegLogo2 />
+                                    <WegLogo />
                                 </div>
-                                <p className="font-sans font-bold text-xs tracking-wider mt-1 text-[rgb(0,100,166)]">DISTRIBUIDOR</p>
+                                <p className="font-sans font-bold text-xs tracking-wider mt-1 text-[rgb(0,100,166)]">DISTRIBUIDOR OFICIAL</p>
+                                <p className="text-xs text-gray-600 mt-1">Representante oficial WEG para el NOA.</p>
                             </div>
                         </div>
                     </div>
