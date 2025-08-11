@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
-import { getAuth } from 'firebase/auth';
+import { getAuth, setPersistence, browserSessionPersistence } from 'firebase/auth';
 import { 
   onAuthStateChanged, 
   signInWithEmailAndPassword, 
@@ -47,8 +47,6 @@ const getSessions = (): Record<string, User> => {
 const saveSessions = (sessions: Record<string, User>) => {
     if (typeof window === 'undefined') return;
     sessionStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
-    // When using sessionStorage, storage event is not fired.
-    // We don't need to dispatch it as sessions are tab-specific now.
 };
 
 export function useTabSession() {
@@ -69,14 +67,12 @@ export function useTabSession() {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       const sessions = getSessions();
       if (firebaseUser) {
-        // Find the corresponding mock user to get role and other app-specific details
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === firebaseUser.email?.toLowerCase());
         if (mockUser) {
           const sessionUser = { ...mockUser, id: mockUser.id };
           sessions[tabId] = sessionUser;
           setUser(sessionUser);
         } else {
-            // User authenticated with Firebase but not found in our app's user list
             delete sessions[tabId];
             setUser(null);
         }
@@ -87,12 +83,7 @@ export function useTabSession() {
       saveSessions(sessions);
     });
 
-    // When using sessionStorage, we need a way to listen to changes within the same tab,
-    // for example when the login function updates it. A custom event could be used,
-    // but for this app's logic, just calling loadUser is sufficient.
     loadUser();
-
-    // No need for storage event listener with sessionStorage as it's tab-specific.
 
     return () => {
         unsubscribe();
@@ -102,8 +93,9 @@ export function useTabSession() {
   const login = async (email: string, password: string): Promise<User | null> => {
     const auth = getAuth(app);
     try {
+        // Set persistence to session before signing in.
+        await setPersistence(auth, browserSessionPersistence);
         await signInWithEmailAndPassword(auth, email, password);
-        // onAuthStateChanged will handle setting the user state
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === email.toLowerCase());
         
         if (mockUser) {
@@ -131,13 +123,11 @@ export function useTabSession() {
     const auth = getAuth(app);
     try {
       await signOut(auth);
-      // Manually clear session for this tab after sign out
       const sessions = getSessions();
       delete sessions[tabId];
       saveSessions(sessions);
       setUser(null);
       
-      // Force a hard reload to clear all states and listeners.
       window.location.href = '/';
     } catch (error) {
       console.error("Error signing out:", error);
