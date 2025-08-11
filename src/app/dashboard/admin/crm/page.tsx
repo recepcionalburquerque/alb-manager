@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, FileText, Search, PackagePlus, FileDown, Trash2, PlusCircle, Calendar as CalendarIcon, Info } from 'lucide-react';
+import { MoreHorizontal, FileText, Search, PackagePlus, FileDown, Trash2, PlusCircle, Calendar as CalendarIcon, Info, Edit } from 'lucide-react';
 import { PriorityIcon } from '@/components/priority-icon';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
@@ -16,12 +16,25 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 
 type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado';
 type Priority = 'Normal' | 'Alto' | 'Urgente';
 
-const mockOrders = [
+interface MockOrder {
+    id: string;
+    client: string;
+    description: string;
+    priority: Priority;
+    status: OrderStatus;
+    type: 'Servicio' | 'Venta';
+    pedidoDate: string;
+    limiteDate: string | null;
+    registeredBy: string;
+}
+
+const mockOrders: MockOrder[] = [
     { id: 'PED-001', client: 'Acindar', description: 'Reparación de motor 75 HP con vibraciones.', priority: 'Alto' as Priority, status: 'Nuevo' as OrderStatus, type: 'Servicio', pedidoDate: '08/08/2024', limiteDate: '15/08/2024', registeredBy: 'FA' },
     { id: 'PED-002', client: 'Loma Negra', description: 'Provisión de 10x rodamientos SKF 6205.', priority: 'Normal' as Priority, status: 'Aprobado' as OrderStatus, type: 'Venta', pedidoDate: '05/08/2024', limiteDate: '12/08/2024', registeredBy: 'AA' },
     { id: 'PED-003', client: 'Arcor', description: 'Diagnóstico de bomba Grundfos, no levanta presión.', priority: 'Urgente' as Priority, status: 'En Presupuesto' as OrderStatus, type: 'Servicio', pedidoDate: '09/08/2024', limiteDate: null, registeredBy: 'FA' },
@@ -122,35 +135,30 @@ const NewOrderDialog = () => {
     );
 };
 
-const EditOrderDialog = () => {
-    // This is a placeholder for the edit functionality
+const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
     return (
-        <Dialog>
-            <DialogTrigger asChild>
-                {/* This trigger will be part of the table row actions */}
-                <span className="hidden">Trigger</span>
-            </DialogTrigger>
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-3xl">
                  <DialogHeader>
                     <DialogTitle>Editar y Presupuestar Pedido</DialogTitle>
-                    <DialogDescription>Añada precios y plazos para generar la cotización.</DialogDescription>
+                    <DialogDescription>Añada precios y plazos para generar la cotización para {order?.client}.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-6 py-4">
                     <div className="grid md:grid-cols-2 gap-4">
                          <div className="grid gap-1.5">
                             <Label htmlFor="cliente-editar">Cliente</Label>
-                            <Input id="cliente-editar" value="Acindar" readOnly disabled />
+                            <Input id="cliente-editar" value={order?.client || ''} readOnly disabled />
                         </div>
                          <div className="grid gap-1.5">
                             <Label htmlFor="estado-pedido">Estado</Label>
-                            <Select defaultValue="en-presupuesto">
+                            <Select defaultValue={order?.status}>
                                 <SelectTrigger id="estado-pedido"><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="nuevo">Nuevo</SelectItem>
-                                    <SelectItem value="en-presupuesto">En Presupuesto</SelectItem>
-                                    <SelectItem value="presupuestado">Presupuestado</SelectItem>
-                                    <SelectItem value="aprobado">Aprobado</SelectItem>
-                                    <SelectItem value="rechazado">Rechazado</SelectItem>
+                                    <SelectItem value="Nuevo">Nuevo</SelectItem>
+                                    <SelectItem value="En Presupuesto">En Presupuesto</SelectItem>
+                                    <SelectItem value="Presupuestado">Presupuestado</SelectItem>
+                                    <SelectItem value="Aprobado">Aprobado</SelectItem>
+                                    <SelectItem value="Rechazado">Rechazado</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -160,11 +168,11 @@ const EditOrderDialog = () => {
                         <div className="space-y-4">
                             <div className="p-3 border rounded-md space-y-3 bg-card">
                                 <div className="flex justify-between items-center">
-                                    <p className="text-sm font-medium">Provisión de 10x rodamientos SKF 6205.</p>
+                                    <p className="text-sm font-medium">{order?.description || 'Descripción del ítem...'}</p>
                                     <Info className="h-4 w-4 text-muted-foreground" />
                                 </div>
                                 <div className="grid grid-cols-3 gap-2">
-                                    <Input value="10" readOnly disabled />
+                                    <Input value="1" readOnly disabled />
                                     <div className="relative">
                                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                                         <Input placeholder="Precio Unit." className="pl-6" />
@@ -185,6 +193,14 @@ const EditOrderDialog = () => {
 };
 
 export default function CrmPage() {
+    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+    const [selectedOrder, setSelectedOrder] = useState<MockOrder | null>(null);
+
+    const handleEditClick = (order: MockOrder) => {
+        setSelectedOrder(order);
+        setIsEditDialogOpen(true);
+    };
+
     return (
         <div className="p-4 md:p-8 space-y-8">
             <Card>
@@ -255,7 +271,17 @@ export default function CrmPage() {
                                         {order.status === 'Aprobado' && <Button size="sm"><PackagePlus className="mr-2 h-4 w-4" />Crear Req.</Button>}
                                         {order.status === 'Presupuestado' && <Button size="sm" variant="outline"><FileDown className="mr-2 h-4 w-4" />Generar PDF</Button>}
                                         {(order.status !== 'Aprobado' && order.status !== 'Presupuestado') && (
-                                            <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => handleEditClick(order)}>
+                                                        <Edit className="mr-2 h-4 w-4" />
+                                                        Editar / Presupuestar
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         )}
                                     </TableCell>
                                 </TableRow>
@@ -272,8 +298,11 @@ export default function CrmPage() {
                 </CardFooter>
             </Card>
             
-            {/* Placeholder for Edit Dialog Logic */}
-            <EditOrderDialog />
+            <EditOrderDialog 
+                isOpen={isEditDialogOpen} 
+                onOpenChange={setIsEditDialogOpen} 
+                order={selectedOrder} 
+            />
         </div>
     );
 }
