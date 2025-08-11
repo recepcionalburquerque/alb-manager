@@ -179,13 +179,14 @@ export default function ClientsPage() {
                                 <TableHead>Nombre de Fantasía</TableHead>
                                 <TableHead className="hidden md:table-cell">Razón Social</TableHead>
                                 <TableHead className="hidden lg:table-cell">CUIT</TableHead>
-                                <TableHead>Condiciones</TableHead>
+                                <TableHead>Condiciones de Pago</TableHead>
+                                <TableHead>Condiciones Tarea</TableHead>
                                 <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {isLoading ? (
-                                <TableRow><TableCell colSpan={5} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando clientes...</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando clientes...</TableCell></TableRow>
                             ) : paginatedClients.length > 0 ? (
                                 paginatedClients.map((client) => (
                                     <TableRow key={client.id}>
@@ -196,6 +197,9 @@ export default function ClientsPage() {
                                         </TableCell>
                                         <TableCell className="hidden md:table-cell text-muted-foreground">{client.businessName}</TableCell>
                                         <TableCell className="hidden lg:table-cell text-muted-foreground">{client.cuit}</TableCell>
+                                        <TableCell className="text-muted-foreground text-sm max-w-xs truncate">
+                                            {client.paymentTerms || <span className="text-muted-foreground">N/A</span>}
+                                        </TableCell>
                                         <TableCell>
                                             {client.specifications && client.specifications.length > 0 ? (
                                                 <Badge variant="outline" className="border-blue-500 text-blue-600 flex items-center gap-2 w-fit">
@@ -252,7 +256,7 @@ export default function ClientsPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">
+                                    <TableCell colSpan={6} className="h-24 text-center">
                                         No hay clientes que coincidan con la búsqueda.
                                     </TableCell>
                                 </TableRow>
