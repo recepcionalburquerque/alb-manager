@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, FileText, Search, PackagePlus, FileDown, Trash2, PlusCircle, Calendar as CalendarIcon, Info, Edit, Loader2, CheckCircle, Save } from 'lucide-react';
+import { MoreHorizontal, FileText, Search, PackagePlus, FileDown, Trash2, PlusCircle, Calendar as CalendarIcon, Info, Edit, Loader2, CheckCircle, Save, X } from 'lucide-react';
 import { PriorityIcon } from '@/components/priority-icon';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
@@ -80,6 +80,7 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
     const [isSaving, setIsSaving] = useState(false);
     const [clientSearch, setClientSearch] = useState('');
     const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
+    const [isCalendarOpen, setIsCalendarOpen] = useState(false);
     
     const { register, handleSubmit, control, setValue, reset, formState: { errors, isValid } } = useForm<NuevoPedidoFormData>({
         resolver: zodResolver(nuevoPedidoSchema),
@@ -101,7 +102,12 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                 const suggestions = clients.filter(client =>
                     client.name.toLowerCase().includes(query.toLowerCase())
                 );
-                setClientSuggestions(suggestions);
+                // Hide suggestions if the only suggestion is an exact match
+                if (suggestions.length === 1 && suggestions[0].name.toLowerCase() === query.toLowerCase()) {
+                    setClientSuggestions([]);
+                } else {
+                    setClientSuggestions(suggestions);
+                }
             } else {
                 setClientSuggestions([]);
             }
@@ -142,9 +148,17 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
             setIsSaving(false);
         }
     };
+    
+    const showSuggestions = clientSuggestions.length > 0 && clientSuggestions.some(c => c.name.toLowerCase() !== clientSearch.toLowerCase());
 
     return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog open={isOpen} onOpenChange={(open) => {
+            setIsOpen(open);
+            if (!open) {
+                reset();
+                setClientSearch('');
+            }
+        }}>
             <DialogTrigger asChild>
                 <Button>
                     <PackagePlus className="mr-2 h-4 w-4" /> Nuevo Pedido
@@ -166,7 +180,7 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                                     onChange={(e) => setClientSearch(e.target.value)}
                                     autoComplete="off"
                                 />
-                                {clientSuggestions.length > 0 && (
+                                {showSuggestions && (
                                     <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg">
                                         {clientSuggestions.map(client => (
                                             <div key={client.id} className="p-2 hover:bg-muted cursor-pointer" onClick={() => handleClientSelect(client)}>
@@ -192,20 +206,36 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                             </div>
                         </div>
                         <div className="grid md:grid-cols-2 gap-4">
-                             <div className="grid gap-1.5">
+                            <div className="grid gap-1.5">
                                 <Label htmlFor="fecha-limite">Fecha Límite para Cotizar (Opcional)</Label>
                                 <Controller name="fechaLimiteCotizacion" control={control} render={({ field }) => (
-                                    <Popover>
-                                        <PopoverTrigger asChild>
-                                             <Button variant={"outline"} className={cn("justify-start text-left font-normal", !field.value && "text-muted-foreground")}>
-                                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                                {field.value ? format(field.value, "PPP", { locale: es }) : <span>Seleccione fecha</span>}
+                                    <div className="relative">
+                                        <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+                                            <PopoverTrigger asChild>
+                                                <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !field.value && "text-muted-foreground")}>
+                                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                                    {field.value ? format(field.value, "PPP", { locale: es }) : <span>Seleccione fecha</span>}
+                                                </Button>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-auto p-0">
+                                                <Calendar
+                                                    mode="single"
+                                                    selected={field.value || undefined}
+                                                    onSelect={(date) => {
+                                                        field.onChange(date);
+                                                        setIsCalendarOpen(false);
+                                                    }}
+                                                    initialFocus
+                                                    locale={es}
+                                                />
+                                            </PopoverContent>
+                                        </Popover>
+                                        {field.value && (
+                                            <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" onClick={() => field.onChange(null)}>
+                                                <X className="h-4 w-4 text-muted-foreground" />
                                             </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-auto p-0">
-                                            <Calendar mode="single" selected={field.value || undefined} onSelect={field.onChange} initialFocus />
-                                        </PopoverContent>
-                                    </Popover>
+                                        )}
+                                    </div>
                                 )} />
                             </div>
                             <div className="grid gap-1.5">
@@ -229,10 +259,16 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                                     <div key={item.id} className="flex items-start gap-2">
                                         <Input {...register(`items.${index}.quantity`)} placeholder="Cant." type="number" className="w-20 text-center" />
                                         <Textarea {...register(`items.${index}.description`)} placeholder={`Descripción del ítem #${index + 1}...`} className="flex-1" rows={2} />
-                                        <Button variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                        <Button type="button" variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                                     </div>
                                 ))}
-                                {errors.items && <p className="text-sm text-destructive">{errors.items.message}</p>}
+                                {errors.items && !Array.isArray(errors.items) && <p className="text-sm text-destructive">{errors.items.message}</p>}
+                                {Array.isArray(errors.items) && errors.items.map((itemError, index) => (
+                                    <div key={index}>
+                                        {itemError?.quantity && <p className="text-sm text-destructive">{itemError.quantity.message}</p>}
+                                        {itemError?.description && <p className="text-sm text-destructive">{itemError.description.message}</p>}
+                                    </div>
+                                ))}
                             </div>
                         </div>
                         <Button type="button" variant="outline" onClick={() => append({ id: uuidv4(), quantity: 1, description: '' })}><PlusCircle className="mr-2 h-4 w-4" /> Añadir Ítem</Button>
@@ -284,7 +320,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: Pedido | null
                          <div className="grid gap-1.5">
                             <Label htmlFor="estado-pedido">Estado</Label>
                             <Select 
-                                defaultValue={order?.status}
+                                value={selectedStatus}
                                 onValueChange={(value) => setSelectedStatus(value as OrderStatus)}
                             >
                                 <SelectTrigger id="estado-pedido"><SelectValue /></SelectTrigger>
