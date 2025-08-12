@@ -3,31 +3,21 @@
 
 import puppeteer from 'puppeteer';
 
-// Determine the base URL based on the environment
-const getBaseUrl = () => {
-  // When in production, use the environment variable set in apphosting.yaml
-  if (process.env.NODE_ENV === 'production') {
-    if (process.env.NEXT_PUBLIC_BASE_URL) {
-      return process.env.NEXT_PUBLIC_BASE_URL;
-    }
-    // Fallback in case the production env var is not set, though it should be.
-    console.warn('Production environment detected, but NEXT_PUBLIC_BASE_URL is not set.');
-    // Attempt to use a Vercel-like variable if available, otherwise fail loudly.
-    return `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`;
-  }
+export async function generatePdf(orderId: string, apiBaseUrl: string): Promise<Blob> {
+  const templateUrl = `${apiBaseUrl}/api/get-pdf-template/${orderId}`;
   
-  // For local development (including Firebase Studio's test environment), use the local server address.
-  return 'http://127.0.0.1:3000';
-};
-
-export async function generatePdf(orderId: string): Promise<Blob> {
-  const baseUrl = getBaseUrl();
-  const url = `${baseUrl}/dashboard/admin/crm/pdf-template/${orderId}`;
-  
-  console.log(`[Puppeteer] Attempting to generate PDF from URL: ${url}`);
+  console.log(`[Puppeteer] Fetching HTML from internal API: ${templateUrl}`);
 
   let browser;
   try {
+    // 1. Fetch the static HTML from our new dedicated API route.
+    const response = await fetch(templateUrl, { cache: 'no-store' });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch HTML template. Status: ${response.status} ${response.statusText}`);
+    }
+    const htmlContent = await response.text();
+
+    // 2. Launch Puppeteer.
     browser = await puppeteer.launch({
       headless: 'new',
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
@@ -35,8 +25,11 @@ export async function generatePdf(orderId: string): Promise<Blob> {
 
     const page = await browser.newPage();
     
-    await page.goto(url, { waitUntil: 'networkidle0' });
+    // 3. Set the page content directly from the fetched HTML string.
+    // This avoids all network issues between the server and itself.
+    await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
 
+    // 4. Generate the PDF from the rendered content.
     const pdfBuffer = await page.pdf({
       format: 'A4',
       printBackground: true,
