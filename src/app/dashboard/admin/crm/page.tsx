@@ -33,14 +33,16 @@ interface MockOrder {
     pedidoDate: string;
     limiteDate: string | null;
     registeredBy: string;
+    lastManagedBy: string;
+    lastManagedDate: string;
 }
 
 const mockOrders: MockOrder[] = [
-    { id: 'PED-001', client: 'Acindar', description: 'Reparación de motor 75 HP con vibraciones.', priority: 'Alto' as Priority, status: 'Nuevo' as OrderStatus, type: 'Servicio', pedidoDate: '08/08/2024', limiteDate: '15/08/2024', registeredBy: 'FA' },
-    { id: 'PED-002', client: 'Loma Negra', description: 'Provisión de 10x rodamientos SKF 6205.', priority: 'Normal' as Priority, status: 'Aprobado' as OrderStatus, type: 'Venta', pedidoDate: '05/08/2024', limiteDate: '12/08/2024', registeredBy: 'AA' },
-    { id: 'PED-003', client: 'Arcor', description: 'Diagnóstico de bomba Grundfos, no levanta presión.', priority: 'Urgente' as Priority, status: 'En Presupuesto' as OrderStatus, type: 'Servicio', pedidoDate: '09/08/2024', limiteDate: null, registeredBy: 'FA' },
-    { id: 'PED-004', client: 'Siderar', description: 'Cotización de 2x motores WEG 5.5 HP 1500 RPM.', priority: 'Normal' as Priority, status: 'Presupuestado' as OrderStatus, type: 'Venta', pedidoDate: '07/08/2024', limiteDate: '20/08/2024', registeredBy: 'RA' },
-    { id: 'PED-005', client: 'Techint', description: 'Provisión y cambio de sellos mecánicos para bomba KSB.', priority: 'Alto' as Priority, status: 'Rechazado' as OrderStatus, type: 'Venta', pedidoDate: '06/08/2024', limiteDate: '18/08/2024', registeredBy: 'AA' },
+    { id: 'PED-001', client: 'Acindar', description: 'Reparación de motor 75 HP con vibraciones.', priority: 'Alto' as Priority, status: 'Nuevo' as OrderStatus, type: 'Servicio', pedidoDate: '08/08/2024', limiteDate: '15/08/2024', registeredBy: 'FA', lastManagedBy: 'FA', lastManagedDate: '08/08/2024' },
+    { id: 'PED-002', client: 'Loma Negra', description: 'Provisión de 10x rodamientos SKF 6205.', priority: 'Normal' as Priority, status: 'Aprobado' as OrderStatus, type: 'Venta', pedidoDate: '05/08/2024', limiteDate: '12/08/2024', registeredBy: 'AA', lastManagedBy: 'RA', lastManagedDate: '07/08/2024' },
+    { id: 'PED-003', client: 'Arcor', description: 'Diagnóstico de bomba Grundfos, no levanta presión.', priority: 'Urgente' as Priority, status: 'En Presupuesto' as OrderStatus, type: 'Servicio', pedidoDate: '09/08/2024', limiteDate: null, registeredBy: 'FA', lastManagedBy: 'AA', lastManagedDate: '09/08/2024' },
+    { id: 'PED-004', client: 'Siderar', description: 'Cotización de 2x motores WEG 5.5 HP 1500 RPM.', priority: 'Normal' as Priority, status: 'Presupuestado' as OrderStatus, type: 'Venta', pedidoDate: '07/08/2024', limiteDate: '20/08/2024', registeredBy: 'RA', lastManagedBy: 'RA', lastManagedDate: '08/08/2024' },
+    { id: 'PED-005', client: 'Techint', description: 'Provisión y cambio de sellos mecánicos para bomba KSB.', priority: 'Alto' as Priority, status: 'Rechazado' as OrderStatus, type: 'Venta', pedidoDate: '06/08/2024', limiteDate: '18/08/2024', registeredBy: 'AA', lastManagedBy: 'FA', lastManagedDate: '06/08/2024' },
 ];
 
 const getStatusBadgeColor = (status: OrderStatus) => {
@@ -273,6 +275,7 @@ export default function CrmPage() {
                                 <TableHead>Cliente / Pedido</TableHead>
                                 <TableHead>Fechas Clave</TableHead>
                                 <TableHead>Registrado Por</TableHead>
+                                <TableHead>Última Gestión</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -294,6 +297,14 @@ export default function CrmPage() {
                                         <Avatar className="h-8 w-8">
                                             <AvatarFallback>{order.registeredBy}</AvatarFallback>
                                         </Avatar>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            <Avatar className="h-8 w-8">
+                                                <AvatarFallback>{order.lastManagedBy}</AvatarFallback>
+                                            </Avatar>
+                                            <span className="text-xs text-muted-foreground">{order.lastManagedDate}</span>
+                                        </div>
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {order.status === 'Aprobado' && <Button size="sm"><PackagePlus className="mr-2 h-4 w-4" />Crear Req.</Button>}

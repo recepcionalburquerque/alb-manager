@@ -22,7 +22,7 @@ Este documento sirve como hoja de ruta para el desarrollo e implementación del 
 3.  **Implementación del Formulario "Nuevo Pedido":**
     *   Añadir la lógica de envío al formulario de creación.
     *   Crear una función (`addPedido` en `src/lib/firestore.ts`) que reciba los datos del formulario y cree un nuevo documento en la colección `pedidos`.
-    *   Asignar automáticamente el `estado: 'Nuevo'`, la `fechaCreacion` (timestamp actual) y el `creadoPor` (ID del usuario logueado).
+    *   Asignar automáticamente el `estado: 'Nuevo'`, la `fechaCreacion` (timestamp actual), el `creadoPor` (ID del usuario logueado) y los datos para `ultimaGestion`.
     *   Integrar `react-hook-form` y `zod` para una validación robusta de los campos.
     *   Mostrar una notificación (`toast`) de éxito o error tras el intento de creación.
 
@@ -35,6 +35,7 @@ Este documento sirve como hoja de ruta para el desarrollo e implementación del 
 1.  **Implementación del Formulario "Editar y Presupuestar":**
     *   Conectar el formulario de edición para que actualice el documento correspondiente en Firestore.
     *   Permitir la modificación de ítems, precios, plazos y el cambio de estado del pedido.
+    *   Cada vez que se guarde una modificación, actualizar los campos de `ultimaGestion`.
 
 2.  **Funcionalidad de Filtros y Paginación:**
     *   Conectar los controles de la cabecera (búsqueda, filtro por estado, filtro por tipo) para que realicen consultas (`queries`) a Firestore y actualicen la tabla en tiempo real.
