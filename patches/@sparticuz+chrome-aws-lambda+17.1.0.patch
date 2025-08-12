@@ -1,0 +1,22 @@
+diff --git a/node_modules/@sparticuz/chrome-aws-lambda/build/typescript/puppeteer.js b/node_modules/@sparticuz/chrome-aws-lambda/build/typescript/puppeteer.js
+index 9931b64..d909ff2 100644
+--- a/node_modules/@sparticuz/chrome-aws-lambda/build/typescript/puppeteer.js
++++ b/node_modules/@sparticuz/chrome-aws-lambda/build/typescript/puppeteer.js
+@@ -35,4 +35,4 @@
+     return await core(Object.assign(Object.assign({}, options), { executablePath: await module.executablePath() }));
+ };
+ exports.default = exports.puppeteer;
+-//# sourceMappingURL=puppeteer.js.map
+\ No newline at end of file
++//# sourceMappingURL=puppeteer.js.map
+diff --git a/node_modules/@sparticuz/chrome-aws-lambda/build/typescript/puppeteer/lib/Browser.js b/node_modules/@sparticuz/chrome-aws-lambda/build/typescript/puppeteer/lib/Browser.js
+index a27d819..6396781 100644
+--- a/node_modules/@sparticuz/chrome-aws-lambda/build/typescript/puppeteer/lib/Browser.js
++++ b/node_modules/@sparticuz/chrome-aws-lambda/build/typescript/puppeteer/lib/Browser.js
+@@ -39,4 +39,4 @@
+     return page;
+ };
+ exports.default = puppeteer;
+-//# sourceMappingURL=Browser.js.map
+\ No newline at end of file
++//# sourceMappingURL=Browser.js.map
