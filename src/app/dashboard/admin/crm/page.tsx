@@ -1,7 +1,7 @@
 // src/app/dashboard/admin/crm/page.tsx
 'use client';
 
-import { useState, useMemo, useTransition, useEffect } from 'react';
+import { useState, useMemo, useTransition, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -20,9 +20,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { addPedido } from '@/lib/firestore';
+import { addPedido, getClients } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
-import type { Pedido, OrderStatus, OrderType, ItemPedido, Priority } from '@/lib/types';
+import type { Pedido, OrderStatus, OrderType, ItemPedido } from '@/lib/types';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -31,7 +31,6 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { getClients } from '@/lib/firestore';
 import type { ClientWithId } from '@/components/client-form';
 import { debounce } from 'lodash';
 
