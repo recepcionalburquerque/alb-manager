@@ -34,7 +34,9 @@ export async function GET(
 
     if (!response.ok) {
        const errorText = await response.text();
-       throw new Error(`Failed to fetch PDF template page. Status: ${response.status}. URL: ${pageUrl}. Error: ${errorText}`);
+       // Log the detailed error and throw a new, more informative error.
+       console.error(`Failed to fetch PDF template page. Status: ${response.status}. URL: ${pageUrl}. Error: ${errorText}`);
+       throw new Error(`Failed to fetch PDF template page. Status: ${response.status}.`);
     }
 
     const htmlContent = await response.text();
