@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, FileText, Search, PackagePlus, FileDown, Trash2, PlusCircle, Calendar as CalendarIcon, Info, Edit, Loader2, CheckCircle } from 'lucide-react';
+import { MoreHorizontal, FileText, Search, PackagePlus, FileDown, Trash2, PlusCircle, Calendar as CalendarIcon, Info, Edit, Loader2, CheckCircle, Save } from 'lucide-react';
 import { PriorityIcon } from '@/components/priority-icon';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
@@ -18,40 +18,50 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { addPedido } from '@/lib/firestore';
+import { useTabSession } from '@/hooks/use-tab-session';
+import type { Pedido, OrderStatus, OrderType, ItemPedido, Priority } from '@/lib/types';
+import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { v4 as uuidv4 } from 'uuid';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { getClients } from '@/lib/firestore';
+import type { ClientWithId } from '@/components/client-form';
+import { debounce } from 'lodash';
 
 
-type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado';
-type Priority = 'Normal' | 'Alto' | 'Urgente';
+const itemPedidoSchema = z.object({
+  id: z.string(),
+  quantity: z.coerce.number().min(1, "La cantidad debe ser al menos 1."),
+  description: z.string().min(5, "La descripción es muy corta."),
+});
 
-interface MockOrder {
-    id: string;
-    client: string;
-    description: string;
-    priority: Priority;
-    status: OrderStatus;
-    type: 'Servicio' | 'Venta';
-    pedidoDate: string;
-    limiteDate: string | null;
-    registeredBy: string;
-    lastManagedBy: string;
-    lastManagedDate: string;
-}
+const nuevoPedidoSchema = z.object({
+  clienteId: z.string().min(1, "Debe seleccionar un cliente."),
+  clienteName: z.string(),
+  type: z.enum(['Venta', 'Servicio'], { required_error: "Debe seleccionar un tipo." }),
+  priority: z.enum(['Normal', 'Alto', 'Urgente']),
+  fechaLimiteCotizacion: z.date().optional().nullable(),
+  items: z.array(itemPedidoSchema).min(1, "Debe añadir al menos un ítem al pedido."),
+});
 
-const mockOrders: MockOrder[] = [
-    { id: 'PED-001', client: 'Acindar', description: 'Reparación de motor 75 HP con vibraciones.', priority: 'Alto' as Priority, status: 'Nuevo' as OrderStatus, type: 'Servicio', pedidoDate: '08/08/2024', limiteDate: '15/08/2024', registeredBy: 'FA', lastManagedBy: 'FA', lastManagedDate: '08/08/2024' },
-    { id: 'PED-002', client: 'Loma Negra', description: 'Provisión de 10x rodamientos SKF 6205.', priority: 'Normal' as Priority, status: 'Aprobado' as OrderStatus, type: 'Venta', pedidoDate: '05/08/2024', limiteDate: '12/08/2024', registeredBy: 'AA', lastManagedBy: 'RA', lastManagedDate: '07/08/2024' },
-    { id: 'PED-003', client: 'Arcor', description: 'Diagnóstico de bomba Grundfos, no levanta presión.', priority: 'Urgente' as Priority, status: 'En Presupuesto' as OrderStatus, type: 'Servicio', pedidoDate: '09/08/2024', limiteDate: null, registeredBy: 'FA', lastManagedBy: 'AA', lastManagedDate: '09/08/2024' },
-    { id: 'PED-004', client: 'Siderar', description: 'Cotización de 2x motores WEG 5.5 HP 1500 RPM.', priority: 'Normal' as Priority, status: 'Presupuestado' as OrderStatus, type: 'Venta', pedidoDate: '07/08/2024', limiteDate: '20/08/2024', registeredBy: 'RA', lastManagedBy: 'RA', lastManagedDate: '08/08/2024' },
-    { id: 'PED-005', client: 'Techint', description: 'Provisión y cambio de sellos mecánicos para bomba KSB.', priority: 'Alto' as Priority, status: 'Rechazado' as OrderStatus, type: 'Venta', pedidoDate: '06/08/2024', limiteDate: '18/08/2024', registeredBy: 'AA', lastManagedBy: 'FA', lastManagedDate: '06/08/2024' },
-];
+type NuevoPedidoFormData = z.infer<typeof nuevoPedidoSchema>;
+
 
 const getStatusBadgeColor = (status: OrderStatus) => {
     switch (status) {
         case 'Nuevo': return "bg-blue-500 hover:bg-blue-600";
         case 'Aprobado': return "bg-green-600 hover:bg-green-700";
-        case 'En Presupuesto': return "bg-yellow-500 hover:bg-yellow-600";
+        case 'En Presupuesto': return "bg-yellow-500 hover:bg-yellow-600 text-black";
         case 'Presupuestado': return "bg-purple-500 hover:bg-purple-600";
         case 'Rechazado': return "bg-red-600 hover:bg-red-700";
+        case 'Cancelado': return "bg-gray-700 hover:bg-gray-800";
         default: return "bg-gray-400";
     }
 }
@@ -64,81 +74,182 @@ const getTypeBadgeColor = (type: string) => {
     }
 }
 
-const NewOrderDialog = () => {
+const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
+    const { user } = useTabSession();
+    const { toast } = useToast();
+    const [isOpen, setIsOpen] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [clientSearch, setClientSearch] = useState('');
+    const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
+    
+    const { register, handleSubmit, control, setValue, reset, formState: { errors, isValid } } = useForm<NuevoPedidoFormData>({
+        resolver: zodResolver(nuevoPedidoSchema),
+        mode: 'onChange',
+        defaultValues: {
+            priority: 'Normal',
+            items: [{ id: uuidv4(), quantity: 1, description: '' }],
+        }
+    });
+
+    const { fields, append, remove } = useFieldArray({
+        control,
+        name: "items",
+    });
+
+    const debouncedClientSearch = useCallback(
+        debounce((query: string) => {
+            if (query && query.length > 1) {
+                const suggestions = clients.filter(client =>
+                    client.name.toLowerCase().includes(query.toLowerCase())
+                );
+                setClientSuggestions(suggestions);
+            } else {
+                setClientSuggestions([]);
+            }
+        }, 300),
+        [clients]
+    );
+
+    useEffect(() => {
+        debouncedClientSearch(clientSearch);
+    }, [clientSearch, debouncedClientSearch]);
+
+    const handleClientSelect = (client: ClientWithId) => {
+        setValue('clienteId', client.id, { shouldValidate: true });
+        setValue('clienteName', client.name);
+        setClientSearch(client.name);
+        setClientSuggestions([]);
+    };
+    
+    const onSubmit = async (data: NuevoPedidoFormData) => {
+        if (!user) {
+            toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive" });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            await addPedido(data, user);
+            toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Pedido Creado</span></div>,
+                description: `El pedido para ${data.clienteName} ha sido registrado.`,
+            });
+            reset();
+            setClientSearch('');
+            setIsOpen(false);
+        } catch (error) {
+            console.error(error);
+            toast({ title: "Error", description: "No se pudo crear el pedido.", variant: "destructive" });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
     return (
-        <Dialog>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
                 <Button>
                     <PackagePlus className="mr-2 h-4 w-4" /> Nuevo Pedido
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-3xl">
+            <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col">
                 <DialogHeader>
                     <DialogTitle>Nuevo Pedido</DialogTitle>
                     <DialogDescription>Complete los datos para crear una nueva solicitud de cliente.</DialogDescription>
                 </DialogHeader>
-                 <div className="space-y-6 py-4">
+                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 overflow-y-auto pr-2">
                         <div className="grid md:grid-cols-2 gap-4">
-                             <div className="grid gap-1.5">
+                             <div className="grid gap-1.5 relative">
                                 <Label htmlFor="cliente-nuevo">Cliente</Label>
-                                <Input id="cliente-nuevo" placeholder="Buscar o crear cliente..."/>
+                                 <Input 
+                                    id="cliente-nuevo" 
+                                    placeholder="Buscar o crear cliente..." 
+                                    value={clientSearch}
+                                    onChange={(e) => setClientSearch(e.target.value)}
+                                    autoComplete="off"
+                                />
+                                {clientSuggestions.length > 0 && (
+                                    <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg">
+                                        {clientSuggestions.map(client => (
+                                            <div key={client.id} className="p-2 hover:bg-muted cursor-pointer" onClick={() => handleClientSelect(client)}>
+                                                {client.name}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                                {errors.clienteId && <p className="text-sm text-destructive">{errors.clienteId.message}</p>}
                             </div>
                              <div className="grid gap-1.5">
                                 <Label htmlFor="tipo-pedido">Tipo de Pedido</Label>
-                                <Select>
-                                    <SelectTrigger id="tipo-pedido"><SelectValue placeholder="Seleccione..."/></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="venta">Venta</SelectItem>
-                                        <SelectItem value="servicio">Servicio</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                <Controller name="type" control={control} render={({ field }) => (
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <SelectTrigger id="tipo-pedido"><SelectValue placeholder="Seleccione..."/></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="Venta">Venta</SelectItem>
+                                            <SelectItem value="Servicio">Servicio</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )} />
+                                {errors.type && <p className="text-sm text-destructive">{errors.type.message}</p>}
                             </div>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                            <Checkbox id="guardar-cliente" />
-                            <Label htmlFor="guardar-cliente" className="font-normal">Guardar como nuevo cliente</Label>
                         </div>
                         <div className="grid md:grid-cols-2 gap-4">
                              <div className="grid gap-1.5">
                                 <Label htmlFor="fecha-limite">Fecha Límite para Cotizar (Opcional)</Label>
-                                <div className="relative">
-                                    <Input id="fecha-limite" placeholder="dd/mm/aaaa" />
-                                    <CalendarIcon className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                </div>
+                                <Controller name="fechaLimiteCotizacion" control={control} render={({ field }) => (
+                                    <Popover>
+                                        <PopoverTrigger asChild>
+                                             <Button variant={"outline"} className={cn("justify-start text-left font-normal", !field.value && "text-muted-foreground")}>
+                                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                                {field.value ? format(field.value, "PPP", { locale: es }) : <span>Seleccione fecha</span>}
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-auto p-0">
+                                            <Calendar mode="single" selected={field.value || undefined} onSelect={field.onChange} initialFocus />
+                                        </PopoverContent>
+                                    </Popover>
+                                )} />
                             </div>
                             <div className="grid gap-1.5">
                                 <Label htmlFor="prioridad-pedido">Prioridad</Label>
-                                <Select>
-                                    <SelectTrigger id="prioridad-pedido"><SelectValue placeholder="Normal"/></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="normal">Normal</SelectItem>
-                                        <SelectItem value="alto">Alto</SelectItem>
-                                        <SelectItem value="urgente">Urgente</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                <Controller name="priority" control={control} render={({ field }) => (
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <SelectTrigger id="prioridad-pedido"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="Normal">Normal</SelectItem>
+                                            <SelectItem value="Alto">Alto</SelectItem>
+                                            <SelectItem value="Urgente">Urgente</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )} />
                             </div>
                         </div>
                         <div className="space-y-2">
                             <Label>Ítems del Pedido</Label>
                             <div className="space-y-3">
-                                <div className="flex items-start gap-2">
-                                    <Input placeholder="Cant." className="w-16 text-center" />
-                                    <Textarea placeholder="Descripción del ítem..." className="flex-1" rows={2} />
-                                    <Button variant="ghost" size="icon"><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                                </div>
+                                {fields.map((item, index) => (
+                                    <div key={item.id} className="flex items-start gap-2">
+                                        <Input {...register(`items.${index}.quantity`)} placeholder="Cant." type="number" className="w-20 text-center" />
+                                        <Textarea {...register(`items.${index}.description`)} placeholder={`Descripción del ítem #${index + 1}...`} className="flex-1" rows={2} />
+                                        <Button variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                                    </div>
+                                ))}
+                                {errors.items && <p className="text-sm text-destructive">{errors.items.message}</p>}
                             </div>
                         </div>
-                        <Button variant="outline"><PlusCircle className="mr-2 h-4 w-4" /> Añadir Ítem</Button>
-                    </div>
-                <DialogFooter>
-                    <Button type="submit" className="w-full">Registrar Pedido</Button>
+                        <Button type="button" variant="outline" onClick={() => append({ id: uuidv4(), quantity: 1, description: '' })}><PlusCircle className="mr-2 h-4 w-4" /> Añadir Ítem</Button>
+                <DialogFooter className="pt-4 mt-auto">
+                    <Button type="submit" className="w-full" disabled={isSaving || !isValid}>
+                         {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                        Registrar Pedido
+                    </Button>
                 </DialogFooter>
+                 </form>
             </DialogContent>
         </Dialog>
     );
 };
 
-const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
+const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: Pedido | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
     const [plazo, setPlazo] = useState('');
     const [selectedStatus, setSelectedStatus] = useState<OrderStatus | undefined>(order?.status);
     const [overrideConditions, setOverrideConditions] = useState(false);
@@ -163,13 +274,13 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | n
             <DialogContent className="sm:max-w-3xl">
                  <DialogHeader>
                     <DialogTitle>Editar y Presupuestar Pedido</DialogTitle>
-                    <DialogDescription>Añada precios y plazos para generar la cotización para {order?.client}.</DialogDescription>
+                    <DialogDescription>Añada precios y plazos para generar la cotización para {order?.clienteName}.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-6 py-4">
                     <div className="grid md:grid-cols-2 gap-4">
                          <div className="grid gap-1.5">
                             <Label htmlFor="cliente-editar">Cliente</Label>
-                            <Input id="cliente-editar" value={order?.client || ''} readOnly disabled />
+                            <Input id="cliente-editar" value={order?.clienteName || ''} readOnly disabled />
                         </div>
                          <div className="grid gap-1.5">
                             <Label htmlFor="estado-pedido">Estado</Label>
@@ -191,31 +302,27 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | n
                      <div className="space-y-2">
                         <Label>Ítems a Cotizar</Label>
                         <div className="space-y-4">
-                            <div className="p-3 border rounded-md space-y-3 bg-card">
-                                <div className="flex justify-between items-center">
-                                    <p className="text-sm font-medium">{order?.description || 'Descripción del ítem...'}</p>
-                                    <Info className="h-4 w-4 text-muted-foreground" />
-                                </div>
-                                <div className="grid grid-cols-3 gap-2">
-                                    <Input value="1" readOnly disabled />
-                                    <div className="relative">
-                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-                                        <Input placeholder="Precio Unit." className="pl-6" />
+                            {order?.items.map((item, index) => (
+                                <div key={index} className="p-3 border rounded-md space-y-3 bg-card">
+                                    <div className="flex justify-between items-center">
+                                        <p className="text-sm font-medium">{item.description}</p>
+                                        <Info className="h-4 w-4 text-muted-foreground" />
                                     </div>
-                                    <Input 
-                                        type="number" 
-                                        placeholder="Plazo (días)"
-                                        value={plazo}
-                                        onChange={handlePlazoChange}
-                                        min="0"
-                                    />
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <Input value={item.quantity} readOnly disabled />
+                                        <div className="relative">
+                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+                                            <Input placeholder="Precio Unit." className="pl-6" />
+                                        </div>
+                                        <Input 
+                                            type="number" 
+                                            placeholder="Plazo (días)"
+                                            onChange={handlePlazoChange}
+                                            min="0"
+                                        />
+                                    </div>
                                 </div>
-                                {plazo === '0' && (
-                                    <p className="text-xs text-green-600 font-medium text-right">
-                                        Plazo de entrega: INMEDIATO
-                                    </p>
-                                )}
-                            </div>
+                            ))}
                         </div>
                     </div>
 
@@ -251,18 +358,45 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | n
 };
 
 export default function CrmPage() {
+    const [pedidos, setPedidos] = useState<Pedido[]>([]);
+    const [clients, setClients] = useState<ClientWithId[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-    const [selectedOrder, setSelectedOrder] = useState<MockOrder | null>(null);
+    const [selectedOrder, setSelectedOrder] = useState<Pedido | null>(null);
     const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
 
-    const handleEditClick = (order: MockOrder) => {
+    useEffect(() => {
+        setIsLoading(true);
+        const q = query(collection(db, 'pedidos'), orderBy('fechaCreacion', 'desc'));
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const firestorePedidos = snapshot.docs.map(doc => doc.data() as Pedido);
+            setPedidos(firestorePedidos);
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Failed to fetch pedidos:", error);
+            toast({ title: "Error", description: "No se pudieron cargar los pedidos.", variant: "destructive" });
+            setIsLoading(false);
+        });
+        
+        getClients().then(setClients).catch(console.error);
+
+        return () => unsubscribe();
+    }, [toast]);
+
+
+    const handleEditClick = (order: Pedido) => {
         setSelectedOrder(order);
         setIsEditDialogOpen(true);
     };
 
-    const handleGeneratePdf = (order: MockOrder) => {
+    const handleGeneratePdf = (order: Pedido) => {
         window.open(`/dashboard/admin/crm/pdf-template/${order.id}`, '_blank');
+    };
+    
+    const formatDate = (timestamp: any) => {
+        if (!timestamp) return 'N/A';
+        return format(timestamp.toDate(), 'dd/MM/yyyy');
     };
 
     return (
@@ -274,7 +408,7 @@ export default function CrmPage() {
                             <CardTitle className="flex items-center gap-2">Bandeja de Entrada de Pedidos</CardTitle>
                             <CardDescription>Listado de solicitudes de servicio y venta de clientes.</CardDescription>
                         </div>
-                        <NewOrderDialog />
+                        <NewOrderDialog clients={clients} />
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2 pt-4">
                         <div className="relative">
@@ -300,6 +434,11 @@ export default function CrmPage() {
                     </div>
                 </CardHeader>
                 <CardContent>
+                   {isLoading ? (
+                         <div className="flex justify-center items-center h-64">
+                            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                         </div>
+                   ) : (
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -314,30 +453,30 @@ export default function CrmPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {mockOrders.map(order => (
+                            {pedidos.length > 0 ? pedidos.map(order => (
                                 <TableRow key={order.id}>
                                     <TableCell><PriorityIcon priority={order.priority} className="h-8 w-8" /></TableCell>
                                     <TableCell><Badge variant={order.type === 'Venta' ? 'outline' : 'default'} className={cn("text-white", getTypeBadgeColor(order.type))}>{order.type}</Badge></TableCell>
                                     <TableCell><Badge className={cn("text-white", getStatusBadgeColor(order.status))}>{order.status}</Badge></TableCell>
                                     <TableCell>
-                                        <div className="font-medium">{order.id} - {order.client}</div>
-                                        <div className="text-muted-foreground text-xs">{order.description}</div>
+                                        <div className="font-medium">{order.numeroPedido} - {order.clienteName}</div>
+                                        <div className="text-muted-foreground text-xs">{order.items[0]?.description || 'Sin descripción'}</div>
                                     </TableCell>
                                     <TableCell className="text-xs">
-                                        <div>Pedido: {order.pedidoDate}</div>
-                                        {order.limiteDate && <div className="text-red-600">Límite: {order.limiteDate}</div>}
+                                        <div>Pedido: {formatDate(order.fechaCreacion)}</div>
+                                        {order.fechaLimiteCotizacion && <div className="text-red-600">Límite: {formatDate(order.fechaLimiteCotizacion)}</div>}
                                     </TableCell>
                                     <TableCell>
                                         <Avatar className="h-8 w-8">
-                                            <AvatarFallback>{order.registeredBy}</AvatarFallback>
+                                            <AvatarFallback>{order.creadoPor.userName.substring(0, 2)}</AvatarFallback>
                                         </Avatar>
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             <Avatar className="h-8 w-8">
-                                                <AvatarFallback>{order.lastManagedBy}</AvatarFallback>
+                                                <AvatarFallback>{order.ultimaGestion.userName.substring(0, 2)}</AvatarFallback>
                                             </Avatar>
-                                            <span className="text-xs text-muted-foreground">{order.lastManagedDate}</span>
+                                            <span className="text-xs text-muted-foreground">{formatDate(order.ultimaGestion.timestamp)}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-right">
@@ -361,15 +500,22 @@ export default function CrmPage() {
                                         </DropdownMenu>
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            )) : (
+                                <TableRow>
+                                    <TableCell colSpan={8} className="h-24 text-center">
+                                        No hay pedidos registrados. Cree el primero para comenzar.
+                                    </TableCell>
+                                </TableRow>
+                            )}
                         </TableBody>
                     </Table>
+                    )}
                 </CardContent>
                 <CardFooter className="flex justify-end items-center gap-4 text-sm">
-                    <span>Página 1 de 2</span>
+                    <span>Página 1 de 1</span>
                     <div className="flex gap-2">
-                        <Button variant="outline" size="sm">Anterior</Button>
-                        <Button variant="outline" size="sm">Siguiente</Button>
+                        <Button variant="outline" size="sm" disabled>Anterior</Button>
+                        <Button variant="outline" size="sm" disabled>Siguiente</Button>
                     </div>
                 </CardFooter>
             </Card>

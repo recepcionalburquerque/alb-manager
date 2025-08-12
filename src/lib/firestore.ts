@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -20,6 +19,7 @@ import {
   runTransaction,
   onSnapshot, // Import onSnapshot
   orderBy,
+  getCountFromServer
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority, WorkType } from '@/app/dashboard/ots/page';
@@ -27,8 +27,9 @@ import type { CurrentTaskInfo, CompletedTask, OTDetails } from '@/app/dashboard/
 import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
 import type { Client, ClientWithId, Specification } from '@/components/client-form';
 import { availableTasks } from './constants';
-import type { Requirement } from '@/app/dashboard/requirements/page';
+import type { Pedido, Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay } from 'date-fns';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus } from './types';
 
 
 export interface IdealTime {
@@ -124,6 +125,8 @@ const CollaborationHistoryCollection = collection(db, 'collaboration_history'); 
 const RequirementsCollection = collection(db, 'requirements');
 const TaskAveragesCollection = collection(db, 'taskAverages');
 const SettingsCollection = collection(db, 'settings'); // New
+const PedidosCollection = collection(db, 'pedidos'); // CRM Collection
+
 
 // --- App Settings Management ---
 export async function getAppSettings(): Promise<AppSettings | null> {
@@ -1163,8 +1166,53 @@ export async function findAndRemoveAnomalousPauses(userId: string, date: Date): 
     return removedCount;
 }
 
+// --- CRM (Pedidos) Management ---
+interface NuevoPedidoData {
+    clienteId: string;
+    clienteName: string;
+    type: OrderType;
+    priority: Priority;
+    fechaLimiteCotizacion?: Date | null;
+    items: ItemPedido[];
+}
+
+async function getNextPedidoNumber(): Promise<string> {
+    const snapshot = await getCountFromServer(PedidosCollection);
+    const count = snapshot.data().count;
+    return `PED-${String(count + 1).padStart(3, '0')}`;
+}
+
+export async function addPedido(data: NuevoPedidoData, user: { id: string; name: string }): Promise<void> {
+    await waitForAuth();
+
+    const newDocRef = doc(PedidosCollection);
+    const now = Timestamp.now();
+
+    const newPedido: PedidoType = {
+        id: newDocRef.id,
+        numeroPedido: await getNextPedidoNumber(),
+        clienteId: data.clienteId,
+        clienteName: data.clienteName,
+        type: data.type,
+        status: 'Nuevo',
+        priority: data.priority,
+        creadoPor: {
+            userId: user.id,
+            userName: user.name,
+            timestamp: now,
+        },
+        ultimaGestion: {
+            userId: user.id,
+            userName: user.name,
+            timestamp: now,
+        },
+        fechaCreacion: now,
+        fechaLimiteCotizacion: data.fechaLimiteCotizacion ? Timestamp.fromDate(data.fechaLimiteCotizacion) : null,
+        items: data.items,
+    };
+
+    await setDoc(newDocRef, newPedido);
+}
+
 
 export { deleteField, collection, addDoc, doc, setDoc };
-
-
-
