@@ -1,4 +1,3 @@
-
 // src/app/dashboard/tasks/current/page.tsx
 'use client';
 
@@ -618,3 +617,4 @@ export default function CurrentTaskPage() {
         </div>
     );
 }
+
