@@ -396,9 +396,9 @@ export default function CurrentTaskPage() {
     const handleAutomaticSuspension = useCallback(async () => {
         if (!currentTaskInfo || !currentUser) return;
 
-        // Set the flag in localStorage to prevent re-triggering for today
+        // Set the flag in sessionStorage to prevent re-triggering for this tab today
         const todayStr = new Date().toISOString().split('T')[0];
-        localStorage.setItem(`autoSuspensionDone_${todayStr}`, 'true');
+        sessionStorage.setItem(`autoSuspensionDone_${todayStr}`, 'true');
     
         const { status, otId, details } = currentTaskInfo;
         const isInternalTask = otId === 'TAREA-INTERNA';
@@ -433,7 +433,7 @@ export default function CurrentTaskPage() {
             }
 
             const todayStr = new Date().toISOString().split('T')[0];
-            const hasBeenSuspendedToday = localStorage.getItem(`autoSuspensionDone_${todayStr}`);
+            const hasBeenSuspendedToday = sessionStorage.getItem(`autoSuspensionDone_${todayStr}`);
 
             if (hasBeenSuspendedToday) {
                 clearInterval(checkTimeInterval);
@@ -617,4 +617,3 @@ export default function CurrentTaskPage() {
         </div>
     );
 }
-
