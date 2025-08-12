@@ -27,7 +27,7 @@ import type { CurrentTaskInfo, CompletedTask, OTDetails } from '@/app/dashboard/
 import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
 import type { Client, ClientWithId, Specification } from '@/components/client-form';
 import { availableTasks } from './constants';
-import type { Pedido, Requirement } from '@/app/dashboard/requirements/page';
+import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay } from 'date-fns';
 import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus } from './types';
 
@@ -1167,6 +1167,11 @@ export async function findAndRemoveAnomalousPauses(userId: string, date: Date): 
 }
 
 // --- CRM (Pedidos) Management ---
+interface UserInfo {
+  id: string;
+  name: string;
+}
+
 interface NuevoPedidoData {
     clienteId: string;
     clienteName: string;
@@ -1176,13 +1181,20 @@ interface NuevoPedidoData {
     items: ItemPedido[];
 }
 
+export interface EditarPedidoData {
+    status: OrderStatus;
+    items: ItemPedido[];
+    condicionesPago?: string | null;
+}
+
+
 async function getNextPedidoNumber(): Promise<string> {
     const snapshot = await getCountFromServer(PedidosCollection);
     const count = snapshot.data().count;
     return `PED-${String(count + 1).padStart(3, '0')}`;
 }
 
-export async function addPedido(data: NuevoPedidoData, user: { id: string; name: string }): Promise<void> {
+export async function addPedido(data: NuevoPedidoData, user: UserInfo): Promise<void> {
     await waitForAuth();
 
     const newDocRef = doc(PedidosCollection);
@@ -1212,6 +1224,24 @@ export async function addPedido(data: NuevoPedidoData, user: { id: string; name:
     };
 
     await setDoc(newDocRef, newPedido);
+}
+
+export async function updatePedido(pedidoId: string, data: EditarPedidoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const pedidoRef = doc(PedidosCollection, pedidoId);
+
+    const updates: Partial<PedidoType> & { ultimaGestion: any } = {
+        status: data.status,
+        items: data.items,
+        condicionesPago: data.condicionesPago,
+        ultimaGestion: {
+            userId: user.id,
+            userName: user.name,
+            timestamp: Timestamp.now(),
+        },
+    };
+
+    await updateDoc(pedidoRef, updates);
 }
 
 

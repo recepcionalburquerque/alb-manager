@@ -9,8 +9,8 @@ export interface ItemPedido {
   id: string; // uuid for react keys
   quantity: number;
   description: string;
-  unitPrice?: number;
-  deliveryTime?: string; // e.g., "7 días", "Inmediato"
+  unitPrice?: number | null;
+  deliveryTime?: string | null; // e.g., "7 días", "Inmediato"
 }
 
 export interface Gestion {
@@ -36,7 +36,7 @@ export interface Pedido {
 
   items: ItemPedido[];
   
-  condicionesPago?: string;
+  condicionesPago?: string | null;
   
   // Link to other documents
   otGeneradaId?: string | null;

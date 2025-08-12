@@ -20,7 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { addPedido, getClients } from '@/lib/firestore';
+import { addPedido, getClients, updatePedido } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Pedido, OrderStatus, OrderType, ItemPedido } from '@/lib/types';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -284,34 +284,79 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
     );
 };
 
-const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: Pedido | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
-    const [plazo, setPlazo] = useState('');
-    const [selectedStatus, setSelectedStatus] = useState<OrderStatus | undefined>(order?.status);
+const itemEditarSchema = z.object({
+  id: z.string(),
+  quantity: z.number(),
+  description: z.string(),
+  unitPrice: z.coerce.number().nullable().optional(),
+  deliveryTime: z.string().nullable().optional(),
+});
+
+const editarPedidoSchema = z.object({
+  status: z.enum(['Nuevo', 'Aprobado', 'En Presupuesto', 'Presupuestado', 'Rechazado', 'Cancelado']),
+  items: z.array(itemEditarSchema),
+  condicionesPago: z.string().nullable().optional(),
+});
+
+type EditarPedidoFormData = z.infer<typeof editarPedidoSchema>;
+
+const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedido | null, isOpen: boolean, onOpenChange: (open: boolean) => void, clients: ClientWithId[] }) => {
+    const { user } = useTabSession();
+    const { toast } = useToast();
+    const [isSaving, setIsSaving] = useState(false);
     const [overrideConditions, setOverrideConditions] = useState(false);
+    
+    const { register, handleSubmit, control, watch, setValue, reset, formState: { errors } } = useForm<EditarPedidoFormData>({
+        resolver: zodResolver(editarPedidoSchema),
+        mode: 'onChange',
+    });
+
+    const { fields } = useFieldArray({
+        control,
+        name: "items",
+    });
+
+    const selectedStatus = watch('status');
 
     useEffect(() => {
-        if (isOpen) {
-            setSelectedStatus(order?.status);
-            setOverrideConditions(false); // Reset on open
+        if (order) {
+            const clientData = clients.find(c => c.id === order.clienteId);
+            reset({
+                status: order.status,
+                items: order.items,
+                condicionesPago: order.condicionesPago ?? clientData?.paymentTerms ?? '',
+            });
+            setOverrideConditions(!!order.condicionesPago);
         }
-    }, [isOpen, order]);
+    }, [order, clients, reset]);
 
 
-    const handlePlazoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        if (value === '' || (Number.isInteger(Number(value)) && Number(value) >= 0)) {
-            setPlazo(value);
+    const onSubmit = async (data: EditarPedidoFormData) => {
+        if (!order || !user) return;
+        setIsSaving(true);
+        try {
+            await updatePedido(order.id, data, user);
+            toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Pedido Actualizado</span></div>,
+                description: `El pedido ${order.numeroPedido} ha sido actualizado correctamente.`,
+            });
+            onOpenChange(false);
+        } catch (error) {
+            console.error(error);
+            toast({ title: "Error", description: "No se pudo actualizar el pedido.", variant: "destructive" });
+        } finally {
+            setIsSaving(false);
         }
     };
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-3xl">
+            <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col">
                  <DialogHeader>
                     <DialogTitle>Editar y Presupuestar Pedido</DialogTitle>
                     <DialogDescription>Añada precios y plazos para generar la cotización para {order?.clienteName}.</DialogDescription>
                 </DialogHeader>
-                <div className="space-y-6 py-4">
+                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 overflow-y-auto pr-2">
                     <div className="grid md:grid-cols-2 gap-4">
                          <div className="grid gap-1.5">
                             <Label htmlFor="cliente-editar">Cliente</Label>
@@ -319,42 +364,34 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: Pedido | null
                         </div>
                          <div className="grid gap-1.5">
                             <Label htmlFor="estado-pedido">Estado</Label>
-                            <Select 
-                                value={selectedStatus}
-                                onValueChange={(value) => setSelectedStatus(value as OrderStatus)}
-                            >
-                                <SelectTrigger id="estado-pedido"><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Nuevo">Nuevo</SelectItem>
-                                    <SelectItem value="En Presupuesto">En Presupuesto</SelectItem>
-                                    <SelectItem value="Presupuestado">Presupuestado</SelectItem>
-                                    <SelectItem value="Aprobado">Aprobado</SelectItem>
-                                    <SelectItem value="Rechazado">Rechazado</SelectItem>
-                                </SelectContent>
-                            </Select>
+                            <Controller name="status" control={control} render={({ field }) => (
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <SelectTrigger id="estado-pedido"><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Nuevo">Nuevo</SelectItem>
+                                        <SelectItem value="En Presupuesto">En Presupuesto</SelectItem>
+                                        <SelectItem value="Presupuestado">Presupuestado</SelectItem>
+                                        <SelectItem value="Aprobado">Aprobado</SelectItem>
+                                        <SelectItem value="Rechazado">Rechazado</SelectItem>
+                                        <SelectItem value="Cancelado">Cancelado</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            )}/>
                         </div>
                     </div>
                      <div className="space-y-2">
                         <Label>Ítems a Cotizar</Label>
                         <div className="space-y-4">
-                            {order?.items.map((item, index) => (
-                                <div key={index} className="p-3 border rounded-md space-y-3 bg-card">
-                                    <div className="flex justify-between items-center">
-                                        <p className="text-sm font-medium">{item.description}</p>
-                                        <Info className="h-4 w-4 text-muted-foreground" />
-                                    </div>
-                                    <div className="grid grid-cols-3 gap-2">
-                                        <Input value={item.quantity} readOnly disabled />
+                            {fields.map((item, index) => (
+                                <div key={item.id} className="p-3 border rounded-md space-y-3 bg-card">
+                                    <p className="text-sm font-medium">{item.description}</p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                        <Input value={`Cant: ${item.quantity}`} readOnly disabled />
                                         <div className="relative">
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-                                            <Input placeholder="Precio Unit." className="pl-6" />
+                                            <Input {...register(`items.${index}.unitPrice`)} type="number" step="0.01" placeholder="Precio Unit." className="pl-6" />
                                         </div>
-                                        <Input 
-                                            type="number" 
-                                            placeholder="Plazo (días)"
-                                            onChange={handlePlazoChange}
-                                            min="0"
-                                        />
+                                        <Input {...register(`items.${index}.deliveryTime`)} placeholder="Plazo (ej: 7 días)" />
                                     </div>
                                 </div>
                             ))}
@@ -364,13 +401,15 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: Pedido | null
                     {selectedStatus === 'Presupuestado' && (
                         <div className="space-y-3 p-3 border rounded-md bg-card animate-in fade-in-50">
                              <Label>Condiciones de Pago</Label>
-                             <Textarea 
-                                placeholder="Condiciones de pago heredadas del cliente..."
-                                defaultValue="Ej: Cuenta corriente a 30 días, sujeto a aprobación crediticia."
-                                readOnly={!overrideConditions}
-                                disabled={!overrideConditions}
-                                className="disabled:cursor-not-allowed disabled:bg-muted/50"
-                             />
+                            <Controller name="condicionesPago" control={control} render={({ field }) => (
+                                <Textarea 
+                                    {...field}
+                                    placeholder="Condiciones de pago heredadas del cliente..."
+                                    readOnly={!overrideConditions}
+                                    disabled={!overrideConditions}
+                                    className="disabled:cursor-not-allowed disabled:bg-muted/50"
+                                />
+                            )} />
                              <div className="flex items-center space-x-2">
                                 <Checkbox 
                                     id="override-conditions"
@@ -383,10 +422,13 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: Pedido | null
                             </div>
                         </div>
                     )}
-                </div>
-                <DialogFooter>
-                    <Button type="submit" className="w-full">Guardar Cambios y Notificar</Button>
-                </DialogFooter>
+                    <DialogFooter className="pt-4 mt-auto">
+                        <Button type="submit" className="w-full" disabled={isSaving}>
+                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                            Guardar Cambios y Notificar
+                        </Button>
+                    </DialogFooter>
+                </form>
             </DialogContent>
         </Dialog>
     );
@@ -398,7 +440,6 @@ export default function CrmPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [selectedOrder, setSelectedOrder] = useState<Pedido | null>(null);
-    const [isPending, startTransition] = useTransition();
     const { toast } = useToast();
 
     useEffect(() => {
@@ -559,6 +600,7 @@ export default function CrmPage() {
                 isOpen={isEditDialogOpen} 
                 onOpenChange={setIsEditDialogOpen} 
                 order={selectedOrder} 
+                clients={clients}
             />
         </div>
     );
