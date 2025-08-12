@@ -1,8 +1,7 @@
 // src/lib/pdf.ts
 'use server';
 
-import puppeteer from 'puppeteer-core';
-import chromium from 'chrome-aws-lambda';
+import puppeteer from 'puppeteer';
 
 // This helper function determines the base URL for API calls made from the server itself.
 const getInternalApiBaseUrl = (requestHeaders: Headers) => {
@@ -36,14 +35,11 @@ export async function generatePdf(orderId: string, requestHeaders: Headers): Pro
     }
     const htmlContent = await response.text();
 
-    // 2. Launch Puppeteer using the serverless-compatible Chrome.
+    // 2. Launch Puppeteer.
     console.log('[Puppeteer] Launching browser...');
     browser = await puppeteer.launch({
-      args: chromium.args,
-      defaultViewport: chromium.defaultViewport,
-      executablePath: await chromium.executablePath,
-      headless: chromium.headless,
-      ignoreHTTPSErrors: true,
+      headless: 'new',
+      args: ['--no-sandbox', '--disable-setuid-sandbox'],
     });
     console.log('[Puppeteer] Browser launched.');
 
