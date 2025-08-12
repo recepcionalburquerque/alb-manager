@@ -227,10 +227,13 @@ export default function CrmPage() {
     const handleGeneratePdf = (order: MockOrder) => {
         startTransition(async () => {
             try {
+                // We now call our main API route directly from the client
                 const response = await fetch(`/api/generate-pdf/${order.id}`);
                 
                 if (!response.ok) {
-                    throw new Error('La respuesta del servidor no fue OK');
+                    const errorText = await response.text();
+                    console.error("Server responded with an error:", errorText);
+                    throw new Error(`La respuesta del servidor no fue OK: ${errorText}`);
                 }
 
                 const blob = await response.blob();

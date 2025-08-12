@@ -1,13 +1,7 @@
 // src/app/api/generate-pdf/[id]/route.ts
 import { NextResponse } from 'next/server';
 import { generatePdf } from '@/lib/pdf';
-
-// This helper function determines the base URL for API calls made from the server itself.
-const getInternalApiBaseUrl = (request: Request) => {
-  const host = request.headers.get('host');
-  const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
-  return `${protocol}://${host}`;
-};
+import { headers } from 'next/headers';
 
 export async function GET(
   request: Request,
@@ -18,9 +12,11 @@ export async function GET(
     if (!orderId) {
       return new NextResponse('Order ID is required', { status: 400 });
     }
-
-    const internalApiBaseUrl = getInternalApiBaseUrl(request);
-    const pdfBlob = await generatePdf(orderId, internalApiBaseUrl);
+    
+    // Pass the incoming request headers to the PDF generation function.
+    // This is crucial for making internal API calls work correctly in production.
+    const requestHeaders = headers();
+    const pdfBlob = await generatePdf(orderId, requestHeaders);
 
     return new NextResponse(pdfBlob, {
       status: 200,

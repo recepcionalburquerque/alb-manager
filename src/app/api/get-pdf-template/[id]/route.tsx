@@ -1,10 +1,9 @@
 // src/app/api/get-pdf-template/[id]/route.tsx
 import { NextResponse } from 'next/server';
-import { renderToStaticMarkup } from 'react-dom/server';
-import CrmPdfTemplate from '@/app/dashboard/admin/crm/pdf-template/[id]/page';
-import React from 'react';
+import { headers } from 'next/headers';
 
-// This new API route's only job is to render the React component to an HTML string.
+// This API route's job is to fetch the fully rendered HTML of the PDF template page.
+// It acts as a proxy for Puppeteer, ensuring we get the server-rendered component as HTML.
 export async function GET(
   request: Request,
   { params }: { params: { id: string } }
@@ -15,32 +14,32 @@ export async function GET(
       return new NextResponse('Order ID is required', { status: 400 });
     }
 
-    // Use renderToStaticMarkup to get the pure HTML of the component.
-    const htmlContent = renderToStaticMarkup(
-      React.createElement(CrmPdfTemplate, { params: { id: orderId } })
-    );
-
-    // We need to manually add the DOCTYPE and html/body tags as renderToStaticMarkup
-    // only renders the component itself. We also need to link to the global stylesheet.
-    const fullHtml = `
-      <!DOCTYPE html>
-      <html lang="es">
-      <head>
-          <meta charset="UTF-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Cotizacion ${orderId}</title>
-          <link rel="stylesheet" href="${new URL('/globals.css', request.url).href}">
-          <style>
-            body { font-family: Inter, sans-serif; }
-          </style>
-      </head>
-      <body>
-          ${htmlContent}
-      </body>
-      </html>
-    `;
+    // Determine the base URL for the internal fetch.
+    const requestHeaders = headers();
+    const host = requestHeaders.get('host');
+    const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
+    const baseUrl = `${protocol}://${host}`;
     
-    return new NextResponse(fullHtml, {
+    // The URL of the page we want to render to HTML.
+    const pageUrl = `${baseUrl}/dashboard/admin/crm/pdf-template/${orderId}`;
+    
+    // Fetch the page. This tells Next.js to render it on the server and return the HTML.
+    // We pass along the cookie header to ensure authentication context is maintained if needed.
+    const response = await fetch(pageUrl, {
+      headers: {
+        'Cookie': requestHeaders.get('Cookie') || '',
+      },
+      cache: 'no-store'
+    });
+
+    if (!response.ok) {
+       const errorText = await response.text();
+       throw new Error(`Failed to fetch PDF template page. Status: ${response.status}. URL: ${pageUrl}. Error: ${errorText}`);
+    }
+
+    const htmlContent = await response.text();
+    
+    return new NextResponse(htmlContent, {
       status: 200,
       headers: {
         'Content-Type': 'text/html',
@@ -49,6 +48,7 @@ export async function GET(
 
   } catch (error) {
     console.error('Error rendering PDF template to HTML:', error);
-    return new NextResponse('Error rendering template', { status: 500 });
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    return new NextResponse(`Error rendering template: ${errorMessage}`, { status: 500 });
   }
 }

@@ -3,17 +3,35 @@
 
 import puppeteer from 'puppeteer';
 
-export async function generatePdf(orderId: string, apiBaseUrl: string): Promise<Blob> {
-  const templateUrl = `${apiBaseUrl}/api/get-pdf-template/${orderId}`;
+// This helper function determines the base URL for API calls made from the server itself.
+const getInternalApiBaseUrl = (requestHeaders: Headers) => {
+  const host = requestHeaders.get('host');
+  // Use https in production, http otherwise.
+  const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
+  return `${protocol}://${host}`;
+};
+
+export async function generatePdf(orderId: string, requestHeaders: Headers): Promise<Blob> {
+  const internalApiBaseUrl = getInternalApiBaseUrl(requestHeaders);
+  const templateUrl = `${internalApiBaseUrl}/api/get-pdf-template/${orderId}`;
   
   console.log(`[Puppeteer] Fetching HTML from internal API: ${templateUrl}`);
 
   let browser;
   try {
-    // 1. Fetch the static HTML from our new dedicated API route.
-    const response = await fetch(templateUrl, { cache: 'no-store' });
+    // 1. Fetch the static HTML from our dedicated API route.
+    // We pass along the necessary headers for the fetch to work in production.
+    const response = await fetch(templateUrl, { 
+      cache: 'no-store',
+      headers: {
+        'host': requestHeaders.get('host') || '',
+        'cookie': requestHeaders.get('cookie') || '',
+      }
+    });
+
     if (!response.ok) {
-      throw new Error(`Failed to fetch HTML template. Status: ${response.status} ${response.statusText}`);
+      const errorText = await response.text();
+      throw new Error(`Failed to fetch HTML template. Status: ${response.status}. Body: ${errorText}`);
     }
     const htmlContent = await response.text();
 
@@ -26,7 +44,6 @@ export async function generatePdf(orderId: string, apiBaseUrl: string): Promise<
     const page = await browser.newPage();
     
     // 3. Set the page content directly from the fetched HTML string.
-    // This avoids all network issues between the server and itself.
     await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
 
     // 4. Generate the PDF from the rendered content.
