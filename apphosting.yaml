@@ -5,3 +5,10 @@ runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
   maxInstances: 1
+# apphosting.yaml
+env:
+  - variable: NEXT_PUBLIC_BASE_URL
+    value: https://studio--control-horas-cfmch.us-central1.hosted.app
+    availability:
+      - BUILD
+      - RUNTIME
