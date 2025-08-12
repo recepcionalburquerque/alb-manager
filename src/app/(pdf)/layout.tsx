@@ -1,4 +1,4 @@
-// src/app/dashboard/admin/crm/pdf-template/layout.tsx
+// src/app/(pdf)/layout.tsx
 // Este layout simple se asegura de que solo el contenido de la plantilla se renderice,
 // sin la cabecera, sidebar, o cualquier otro elemento de la interfaz de la aplicación.
 import '@/app/globals.css';

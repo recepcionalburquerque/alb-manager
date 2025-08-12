@@ -1,5 +1,5 @@
 'use client';
-// src/app/dashboard/admin/crm/pdf-template/[id]/page.tsx
+// src/app/(pdf)/dashboard/admin/crm/pdf-template/[id]/page.tsx
 // Esta es la plantilla visual que se mostrará al usuario para imprimir como PDF.
 
 import { Logo } from '@/components/logo';
