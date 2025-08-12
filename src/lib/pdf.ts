@@ -1,13 +1,14 @@
 // src/lib/pdf.ts
 'use server';
 
-import puppeteer from 'puppeteer';
+import puppeteer from 'puppeteer-core';
+import chromium from 'chrome-aws-lambda';
 
 // This helper function determines the base URL for API calls made from the server itself.
 const getInternalApiBaseUrl = (requestHeaders: Headers) => {
   const host = requestHeaders.get('host');
-  // Use https in production, http otherwise.
-  const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
+  // Use http for local/test environments.
+  const protocol = host?.includes('localhost') || host?.includes('127.0.0.1') ? 'http' : 'https';
   return `${protocol}://${host}`;
 };
 
@@ -20,7 +21,6 @@ export async function generatePdf(orderId: string, requestHeaders: Headers): Pro
   let browser;
   try {
     // 1. Fetch the static HTML from our dedicated API route.
-    // We pass along the necessary headers for the fetch to work in production.
     const response = await fetch(templateUrl, { 
       cache: 'no-store',
       headers: {
@@ -31,17 +31,19 @@ export async function generatePdf(orderId: string, requestHeaders: Headers): Pro
 
     if (!response.ok) {
       const errorText = await response.text();
-      // Log the detailed error from the template API and throw a more specific error.
       console.error(`[Puppeteer] Error fetching HTML template. Status: ${response.status}. Body: ${errorText}`);
       throw new Error(`Failed to fetch HTML template. Status: ${response.status}.`);
     }
     const htmlContent = await response.text();
 
-    // 2. Launch Puppeteer.
+    // 2. Launch Puppeteer using the serverless-compatible Chrome.
     console.log('[Puppeteer] Launching browser...');
     browser = await puppeteer.launch({
-      headless: 'new',
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      args: chromium.args,
+      defaultViewport: chromium.defaultViewport,
+      executablePath: await chromium.executablePath,
+      headless: chromium.headless,
+      ignoreHTTPSErrors: true,
     });
     console.log('[Puppeteer] Browser launched.');
 
@@ -73,7 +75,6 @@ export async function generatePdf(orderId: string, requestHeaders: Headers): Pro
     if (error instanceof Error) {
         console.error('[Puppeteer] Error Stack:', error.stack);
     }
-    // Re-throw the original error to be caught by the API route
     throw error;
   } finally {
     if (browser) {
