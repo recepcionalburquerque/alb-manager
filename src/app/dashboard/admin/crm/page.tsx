@@ -140,10 +140,19 @@ const NewOrderDialog = () => {
 
 const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
     const [plazo, setPlazo] = useState('');
+    const [selectedStatus, setSelectedStatus] = useState<OrderStatus | undefined>(order?.status);
+    const [overrideConditions, setOverrideConditions] = useState(false);
+
+    useEffect(() => {
+        if (isOpen) {
+            setSelectedStatus(order?.status);
+            setOverrideConditions(false); // Reset on open
+        }
+    }, [isOpen, order]);
+
 
     const handlePlazoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value;
-        // Allow empty string or non-negative integers
         if (value === '' || (Number.isInteger(Number(value)) && Number(value) >= 0)) {
             setPlazo(value);
         }
@@ -164,7 +173,10 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | n
                         </div>
                          <div className="grid gap-1.5">
                             <Label htmlFor="estado-pedido">Estado</Label>
-                            <Select defaultValue={order?.status}>
+                            <Select 
+                                defaultValue={order?.status}
+                                onValueChange={(value) => setSelectedStatus(value as OrderStatus)}
+                            >
                                 <SelectTrigger id="estado-pedido"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Nuevo">Nuevo</SelectItem>
@@ -206,6 +218,29 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange }: { order: MockOrder | n
                             </div>
                         </div>
                     </div>
+
+                    {selectedStatus === 'Presupuestado' && (
+                        <div className="space-y-3 p-3 border rounded-md bg-card animate-in fade-in-50">
+                             <Label>Condiciones de Pago</Label>
+                             <Textarea 
+                                placeholder="Condiciones de pago heredadas del cliente..."
+                                defaultValue="Ej: Cuenta corriente a 30 días, sujeto a aprobación crediticia."
+                                readOnly={!overrideConditions}
+                                disabled={!overrideConditions}
+                                className="disabled:cursor-not-allowed disabled:bg-muted/50"
+                             />
+                             <div className="flex items-center space-x-2">
+                                <Checkbox 
+                                    id="override-conditions"
+                                    checked={overrideConditions}
+                                    onCheckedChange={(checked) => setOverrideConditions(!!checked)}
+                                />
+                                <Label htmlFor="override-conditions" className="font-normal text-sm">
+                                    Modificar condiciones de pago para esta cotización
+                                </Label>
+                            </div>
+                        </div>
+                    )}
                 </div>
                 <DialogFooter>
                     <Button type="submit" className="w-full">Guardar Cambios y Notificar</Button>
@@ -227,7 +262,6 @@ export default function CrmPage() {
     };
 
     const handleGeneratePdf = (order: MockOrder) => {
-        // Open the PDF template page in a new tab. The user can then print/save as PDF.
         window.open(`/dashboard/admin/crm/pdf-template/${order.id}`, '_blank');
     };
 
