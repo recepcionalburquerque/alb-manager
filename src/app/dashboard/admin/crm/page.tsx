@@ -225,46 +225,8 @@ export default function CrmPage() {
     };
 
     const handleGeneratePdf = (order: MockOrder) => {
-        startTransition(async () => {
-            try {
-                // We now call our main API route directly from the client
-                const response = await fetch(`/api/generate-pdf/${order.id}`);
-                
-                if (!response.ok) {
-                    const errorText = await response.text();
-                    console.error("Server responded with an error:", errorText);
-                    throw new Error(`La respuesta del servidor no fue OK: ${errorText}`);
-                }
-
-                const blob = await response.blob();
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `cotizacion-${order.id}.pdf`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                window.URL.revokeObjectURL(url);
-                
-                toast({
-                    title: (
-                        <div className="flex items-center gap-2">
-                            <CheckCircle className="h-5 w-5 text-green-600" />
-                            <span className="font-semibold">PDF Generado</span>
-                        </div>
-                    ),
-                    description: `La cotización ${order.id} se ha descargado.`,
-                });
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : "Error desconocido";
-                console.error("Error generating PDF:", error);
-                toast({
-                    title: "Error al generar PDF",
-                    description: `No se pudo crear el archivo. Detalles: ${errorMessage}`,
-                    variant: "destructive",
-                });
-            }
-        });
+        // Open the PDF template page in a new tab. The user can then print/save as PDF.
+        window.open(`/dashboard/admin/crm/pdf-template/${order.id}`, '_blank');
     };
 
     return (
@@ -336,9 +298,9 @@ export default function CrmPage() {
                                     <TableCell className="text-right">
                                         {order.status === 'Aprobado' && <Button size="sm"><PackagePlus className="mr-2 h-4 w-4" />Crear Req.</Button>}
                                         {order.status === 'Presupuestado' && (
-                                            <Button size="sm" variant="outline" onClick={() => handleGeneratePdf(order)} disabled={isPending}>
-                                                {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
-                                                Generar PDF
+                                            <Button size="sm" variant="outline" onClick={() => handleGeneratePdf(order)}>
+                                                <FileDown className="mr-2 h-4 w-4" />
+                                                Ver PDF
                                             </Button>
                                         )}
                                         <DropdownMenu>
