@@ -283,7 +283,7 @@ export default function CrmPage() {
                                     <TableCell><Badge variant={order.type === 'Venta' ? 'outline' : 'default'} className={cn("text-white", getTypeBadgeColor(order.type))}>{order.type}</Badge></TableCell>
                                     <TableCell><Badge className={cn("text-white", getStatusBadgeColor(order.status))}>{order.status}</Badge></TableCell>
                                     <TableCell>
-                                        <div className="font-medium">{order.client}</div>
+                                        <div className="font-medium">{order.id} - {order.client}</div>
                                         <div className="text-muted-foreground text-xs">{order.description}</div>
                                     </TableCell>
                                     <TableCell className="text-xs">
