@@ -404,11 +404,14 @@ export default function CurrentTaskPage() {
         const isInternalTask = otId === 'TAREA-INTERNA';
         const isExternalService = details.workType === 'external_service';
         const reason = 'final de jornada automático';
+
+        if (isExternalService) return;
     
-        if (status === 'En Proceso' && !isExternalService) {
+        if (status === 'En Proceso') {
             setSuspensionCountdown(10);
         } else if (status === 'Pausada') {
-            if (currentTaskInfo.lastPauseStartTime) {
+            const reasonForPauseLog = "final de jornada automático";
+             if (currentTaskInfo.lastPauseStartTime) {
                 const pauseDuration = Math.floor((Date.now() - currentTaskInfo.lastPauseStartTime) / 1000);
                 await logDailyActivity({ 
                     userId: currentUser.id, 
@@ -416,7 +419,7 @@ export default function CurrentTaskPage() {
                     duration: pauseDuration, 
                     timestamp: Date.now(), 
                     type: 'pause', 
-                    reason: reason 
+                    reason: reasonForPauseLog
                 });
             }
             if (isInternalTask) {
@@ -429,37 +432,33 @@ export default function CurrentTaskPage() {
     
     
     useEffect(() => {
-        if (!appSettings) return;
+        if (!appSettings || !currentTaskInfo || !currentUser) return;
     
         const suspensionTime = appSettings.horaDeSuspensionAutomatica;
         if (!/^\d{2}:\d{2}$/.test(suspensionTime)) return;
     
-        const checkTimeInterval = setInterval(() => {
-            if (!currentTaskInfo || !currentUser) {
-                return;
-            }
-    
+        const checkTimeAndAct = () => {
             const todayStr = new Date().toISOString().split('T')[0];
             const sessionKey = `autoSuspensionDone_${todayStr}_${currentUser.id}`;
-            const hasBeenSuspendedToday = sessionStorage.getItem(sessionKey);
-    
-            if (hasBeenSuspendedToday) {
-                return;
-            }
-            
+            if (sessionStorage.getItem(sessionKey)) return;
+
             const now = toZonedTime(new Date(), TIME_ZONE);
             const currentFormattedTime = formatTz(now, 'HH:mm', { timeZone: TIME_ZONE });
     
             if (currentFormattedTime >= suspensionTime) {
-                // The crucial check to only trigger if the countdown isn't already running
-                // and the task is in a valid state for auto-suspension.
                 if (suspensionCountdown === null && ['En Proceso', 'Pausada'].includes(currentTaskInfo.status)) {
                     handleAutomaticSuspension();
                 }
             }
-        }, 5000);
+        };
+
+        // Check immediately on load/change
+        checkTimeAndAct();
+
+        // And check on an interval
+        const checkInterval = setInterval(checkTimeAndAct, 5000);
     
-        return () => clearInterval(checkTimeInterval);
+        return () => clearInterval(checkInterval);
     }, [appSettings, currentTaskInfo, currentUser, handleAutomaticSuspension, suspensionCountdown]);
     
     
