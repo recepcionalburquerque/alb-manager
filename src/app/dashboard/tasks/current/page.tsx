@@ -396,7 +396,6 @@ export default function CurrentTaskPage() {
     const handleAutomaticSuspension = useCallback(async () => {
         if (!currentTaskInfo || !currentUser) return;
 
-        // Set the flag in sessionStorage to prevent re-triggering for this tab today
         const todayStr = new Date().toISOString().split('T')[0];
         sessionStorage.setItem(`autoSuspensionDone_${todayStr}`, 'true');
     
@@ -408,14 +407,22 @@ export default function CurrentTaskPage() {
             setSuspensionCountdown(10);
         } else if (status === 'Pausada') {
             const reason = 'final de jornada automático';
-            const updates: Partial<CurrentTaskInfo> = {};
             if (currentTaskInfo.lastPauseStartTime) {
                 const pauseDuration = Math.floor((Date.now() - currentTaskInfo.lastPauseStartTime) / 1000);
-                await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: pauseDuration, timestamp: Date.now(), type: 'pause', reason });
+                await logDailyActivity({ 
+                    userId: currentUser.id, 
+                    date: todayStr, 
+                    duration: pauseDuration, 
+                    timestamp: Date.now(), 
+                    type: 'pause', 
+                    reason: 'final de jornada automático' 
+                });
             }
-            // No need to manually update accumulatedPauseTime here as onAction('resume') would do it.
-            // We directly call onAction('suspend')
-            handleTaskAction('suspend', { reason });
+            if (isInternalTask) {
+                handleTaskAction('finish', { notes: 'Finalizada automáticamente por fin de jornada.' });
+            } else {
+                handleTaskAction('suspend', { reason });
+            }
         }
     }, [currentTaskInfo, currentUser, handleTaskAction]);
 
@@ -427,8 +434,7 @@ export default function CurrentTaskPage() {
         if (!/^\d{2}:\d{2}$/.test(suspensionTime)) return;
 
         const checkTimeInterval = setInterval(() => {
-            if (!currentTaskInfo) {
-                clearInterval(checkTimeInterval);
+            if (!currentTaskInfo || suspensionCountdown !== null) {
                 return;
             }
 
@@ -436,7 +442,6 @@ export default function CurrentTaskPage() {
             const hasBeenSuspendedToday = sessionStorage.getItem(`autoSuspensionDone_${todayStr}`);
 
             if (hasBeenSuspendedToday) {
-                clearInterval(checkTimeInterval);
                 return;
             }
             
@@ -444,13 +449,12 @@ export default function CurrentTaskPage() {
             const currentFormattedTime = formatTz(now, 'HH:mm', { timeZone: TIME_ZONE });
 
             if (currentFormattedTime >= suspensionTime) {
-                clearInterval(checkTimeInterval);
                 handleAutomaticSuspension();
             }
-        }, 5000); // Check every 5 seconds is enough
+        }, 5000);
 
         return () => clearInterval(checkTimeInterval);
-    }, [appSettings, currentTaskInfo, handleAutomaticSuspension]);
+    }, [appSettings, currentTaskInfo, handleAutomaticSuspension, suspensionCountdown]);
 
 
     useEffect(() => {
