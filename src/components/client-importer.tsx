@@ -15,6 +15,7 @@ interface ClientImporterProps {
 }
 
 const requiredHeaders = ['NOMBRE DE FANTASIA', 'RAZON SOCIAL', 'CUIT'];
+const optionalHeaders = ['CONDICIONES DE PAGO'];
 
 export function ClientImporter({ onImport }: ClientImporterProps) {
   const [importedData, setImportedData] = useState<Omit<Client, 'id'>[]>([]);
@@ -56,12 +57,14 @@ export function ClientImporter({ onImport }: ClientImporterProps) {
           const tradeNameKey = Object.keys(row).find(k => k.toUpperCase() === 'NOMBRE DE FANTASIA') || 'NOMBRE DE FANTASIA';
           const businessNameKey = Object.keys(row).find(k => k.toUpperCase() === 'RAZON SOCIAL') || 'RAZON SOCIAL';
           const cuitKey = Object.keys(row).find(k => k.toUpperCase() === 'CUIT') || 'CUIT';
+          const paymentTermsKey = Object.keys(row).find(k => k.toUpperCase() === 'CONDICIONES DE PAGO');
           
           return {
             name: String(row[tradeNameKey] || ''),
             tradeName: String(row[tradeNameKey] || ''),
             businessName: String(row[businessNameKey] || ''),
             cuit: String(row[cuitKey] || ''),
+            paymentTerms: paymentTermsKey ? String(row[paymentTermsKey] || '') : '',
           }
         });
         
@@ -91,7 +94,8 @@ export function ClientImporter({ onImport }: ClientImporterProps) {
         { 
             'NOMBRE DE FANTASIA': 'Cliente de Ejemplo SA', 
             'RAZON SOCIAL': 'CLIENTE DE EJEMPLO SOCIEDAD ANONIMA',
-            'CUIT': '30-12345678-9'
+            'CUIT': '30-12345678-9',
+            'CONDICIONES DE PAGO': 'Cuenta Corriente a 30 días'
         },
     ]);
     const wb = XLSX.utils.book_new();
@@ -145,7 +149,7 @@ export function ClientImporter({ onImport }: ClientImporterProps) {
                 <TableRow>
                     <TableHead>Nombre de Fantasía</TableHead>
                     <TableHead>Razón Social</TableHead>
-                    <TableHead>CUIT</TableHead>
+                    <TableHead>Condiciones de Pago</TableHead>
                 </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -153,7 +157,7 @@ export function ClientImporter({ onImport }: ClientImporterProps) {
                     <TableRow key={index}>
                     <TableCell>{client.tradeName}</TableCell>
                     <TableCell>{client.businessName}</TableCell>
-                    <TableCell>{client.cuit}</TableCell>
+                    <TableCell className="truncate max-w-xs">{client.paymentTerms}</TableCell>
                     </TableRow>
                 ))}
                 </TableBody>

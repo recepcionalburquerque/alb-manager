@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from '@/hooks/use-toast';
-import { Trash2, PlusCircle, CheckCircle, Building, User, Phone, Mail } from 'lucide-react';
+import { Trash2, PlusCircle, CheckCircle, Building, User, Phone, Mail, Wallet } from 'lucide-react';
 import { doc, setDoc, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Separator } from './ui/separator';
@@ -119,7 +119,7 @@ export function ClientForm({ initialData, onFormSubmit }: ClientFormProps) {
                     </CardContent>
                 </Card>
                  <Card>
-                    <CardHeader><CardTitle className="text-lg">Condiciones de Pago</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Wallet />Condiciones de Pago</CardTitle></CardHeader>
                     <CardContent>
                         <Textarea {...register('paymentTerms')} placeholder="Describa las condiciones de pago..." rows={6} />
                     </CardContent>
