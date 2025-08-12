@@ -1,24 +1,30 @@
-diff --git a/node_modules/chrome-aws-lambda/tsconfig.json b/node_modules/chrome-aws-lambda/tsconfig.json
-index 5a1a257..b3815b8 100644
---- a/node_modules/chrome-aws-lambda/tsconfig.json
-+++ b/node_modules/chrome-aws-lambda/tsconfig.json
-@@ -3,7 +3,7 @@
-     "target": "es2017",
-     "module": "commonjs",
-     "declaration": true,
--    "sourceMap": true,
-+    "sourceMap": false,
-     "strict": true,
-     "alwaysStrict": true,
-     "pretty": true,
-diff --git a/node_modules/chrome-aws-lambda/build/puppeteer/lib/Browser.js b/node_modules/chrome-aws-lambda/build/puppeteer/lib/Browser.js
-index 4514213..f1a8cc1 100644
---- a/node_modules/chrome-aws-lambda/build/puppeteer/lib/Browser.js
-+++ b/node_modules/chrome-aws-lambda/build/puppeteer/lib/Browser.js
-@@ -48,4 +48,4 @@
-     }
-     return pages;
- });
--//# sourceMappingURL=Browser.js.map
-\ No newline at end of file
-+//# sourceMappingURL=Browser.js.map
+diff --git a/node_modules/chrome-aws-lambda/build/typescript.js b/node_modules/chrome-aws-lambda/build/typescript.js
+index 5a1b353..e805566 100644
+--- a/node_modules/chrome-aws-lambda/build/typescript.js
++++ b/node_modules/chrome-aws-lambda/build/typescript.js
+@@ -1,6 +1,6 @@
+ "use strict";
+ Object.defineProperty(exports, "__esModule", { value: true });
+ const path_1 = require("path");
+-const typescript_1 = require("typescript");
+-const { options } = typescript_1.convertCompilerOptionsFromJson(require(path_1.join(process.cwd(), "tsconfig.json")).compilerOptions, process.cwd());
+-exports.default = options;
++const ts = require("typescript");
++const { options } = ts.convertCompilerOptionsFromJson(require(path_1.join(process.cwd(), "tsconfig.json")).compilerOptions, process.cwd());
++module.exports = options;
+diff --git a/node_modules/chrome-aws-lambda/package.json b/node_modules/chrome-aws-lambda/package.json
+index 548a60f..5d8721c 100644
+--- a/node_modules/chrome-aws-lambda/package.json
++++ b/node_modules/chrome-aws-lambda/package.json
+@@ -32,7 +32,6 @@
+     "test": "npm run build && nyc ava",
+     "postinstall": "node install.js"
+   },
+-  "resolutions": {
+-    "puppeteer-core": "^10.1.0"
+-  }
++  "peerDependencies": {
++    "puppeteer-core": "^10.1.0"
++  },
++  "dependencies": {}
+ }
