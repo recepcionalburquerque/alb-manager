@@ -5,18 +5,26 @@ import puppeteer from 'puppeteer';
 
 // Determine the base URL based on the environment
 const getBaseUrl = () => {
-  if (process.env.NEXT_PUBLIC_VERCEL_URL) {
+  // When in production, use the environment variable set in apphosting.yaml
+  if (process.env.NODE_ENV === 'production') {
+    if (process.env.NEXT_PUBLIC_BASE_URL) {
+      return process.env.NEXT_PUBLIC_BASE_URL;
+    }
+    // Fallback in case the production env var is not set, though it should be.
+    console.warn('Production environment detected, but NEXT_PUBLIC_BASE_URL is not set.');
+    // Attempt to use a Vercel-like variable if available, otherwise fail loudly.
     return `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`;
   }
-  // Default to localhost for local development, using 127.0.0.1 for robustness
-  return process.env.NEXT_PUBLIC_BASE_URL || 'http://127.0.0.1:3000';
+  
+  // For local development (including Firebase Studio's test environment), use the local server address.
+  return 'http://127.0.0.1:3000';
 };
 
 export async function generatePdf(orderId: string): Promise<Blob> {
   const baseUrl = getBaseUrl();
   const url = `${baseUrl}/dashboard/admin/crm/pdf-template/${orderId}`;
   
-  console.log(`Attempting to generate PDF from URL: ${url}`);
+  console.log(`[Puppeteer] Attempting to generate PDF from URL: ${url}`);
 
   let browser;
   try {
@@ -43,9 +51,9 @@ export async function generatePdf(orderId: string): Promise<Blob> {
     return new Blob([pdfBuffer], { type: 'application/pdf' });
 
   } catch (error) {
-    console.error('Error generating PDF with Puppeteer:', error);
+    console.error('[Puppeteer] Error generating PDF:', error);
     if (error instanceof Error) {
-        console.error('Puppeteer Error Message:', error.message);
+        console.error('[Puppeteer] Error Message:', error.message);
     }
     throw new Error('Failed to generate PDF.');
   } finally {
