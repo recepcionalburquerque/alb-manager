@@ -1,6 +1,5 @@
 // src/app/dashboard/admin/crm/pdf-template/[id]/page.tsx
-// Esta es la plantilla visual que Puppeteer usará para generar el PDF.
-// No es una página visible para el usuario en la navegación normal.
+// Esta es la plantilla visual que se mostrará al usuario para imprimir como PDF.
 
 import { Logo } from '@/components/logo';
 import { WegLogo2 } from '@/components/weg-logo-2';
@@ -28,7 +27,28 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     return (
-        <main className="bg-white text-black">
+        <>
+         <style jsx global>{`
+            @page {
+              margin: 0;
+              size: A4;
+            }
+            @media print {
+              body {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+              }
+              main {
+                 height: 100vh;
+                 width: 100%;
+              }
+              /* Ocultar barras de scroll al imprimir */
+              ::-webkit-scrollbar {
+                display: none;
+              }
+            }
+          `}</style>
+        <main className="bg-muted flex justify-center items-center p-4">
             <div className="relative aspect-[1/1.414] w-full max-w-4xl bg-white text-black shadow-lg rounded-sm p-8 flex flex-col text-[10px] leading-snug font-sans">
                 {/* Header del PDF */}
                 <div className="flex justify-between items-start mb-4">
@@ -130,5 +150,6 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                 </div>
             </div>
         </main>
+        </>
     );
 }
