@@ -293,21 +293,29 @@ const editarPedidoSchema = z.object({
   items: z.array(itemEditarSchema),
   condicionesPago: z.string().nullable().optional(),
   motivoRechazo: z.object({
-    razon: z.string(),
+    razones: z.array(z.string()),
     detalle: z.string().optional(),
   }).nullable().optional(),
 }).refine(data => {
     if (data.status === 'Rechazado') {
-        return !!data.motivoRechazo?.razon;
+        return !!data.motivoRechazo?.razones && data.motivoRechazo.razones.length > 0;
     }
     return true;
 }, {
-    message: "Debe seleccionar un motivo de rechazo.",
+    message: "Debe seleccionar al menos un motivo de rechazo.",
     path: ["motivoRechazo"],
 });
 
 
 type EditarPedidoFormData = z.infer<typeof editarPedidoSchema>;
+
+const motivosRechazo = [
+    { id: 'Precio', label: 'Precio' },
+    { id: 'Marca', label: 'Marca' },
+    { id: 'Condiciones de pago', label: 'Condiciones de pago' },
+    { id: 'Plazo de entrega', label: 'Plazo de entrega' },
+    { id: 'Otro', label: 'Otro' },
+];
 
 const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedido | null, isOpen: boolean, onOpenChange: (open: boolean) => void, clients: ClientWithId[] }) => {
     const { user } = useTabSession();
@@ -326,7 +334,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
     });
 
     const selectedStatus = watch('status');
-    const razonRechazo = watch('motivoRechazo.razon');
+    const razonesRechazo = watch('motivoRechazo.razones') || [];
 
     useEffect(() => {
         if (order) {
@@ -335,7 +343,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                 status: order.status,
                 items: order.items,
                 condicionesPago: order.condicionesPago ?? clientData?.paymentTerms ?? '',
-                motivoRechazo: order.motivoRechazo ?? { razon: '', detalle: '' },
+                motivoRechazo: order.motivoRechazo ?? { razones: [], detalle: '' },
             });
             setOverrideConditions(!!order.condicionesPago);
         }
@@ -436,24 +444,32 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
 
                     {selectedStatus === 'Rechazado' && (
                         <div className="space-y-3 p-3 border rounded-md bg-destructive/10 animate-in fade-in-50">
-                            <Label>Motivo del Rechazo</Label>
-                            <Controller 
-                                name="motivoRechazo.razon" 
-                                control={control} 
+                            <Label>Motivo(s) del Rechazo</Label>
+                            <Controller
+                                name="motivoRechazo.razones"
+                                control={control}
                                 render={({ field }) => (
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                    <SelectTrigger><SelectValue placeholder="Seleccione un motivo..." /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Precio">Precio</SelectItem>
-                                        <SelectItem value="Marca">Marca</SelectItem>
-                                        <SelectItem value="Condiciones de pago">Condiciones de pago</SelectItem>
-                                        <SelectItem value="Plazo de entrega">Plazo de entrega</SelectItem>
-                                        <SelectItem value="Otro">Otro</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            )} />
-                            {razonRechazo === 'Otro' && (
-                                <Controller 
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {motivosRechazo.map((motivo) => (
+                                            <div key={motivo.id} className="flex items-center space-x-2">
+                                                <Checkbox
+                                                    id={`motivo-${motivo.id}`}
+                                                    checked={field.value?.includes(motivo.id)}
+                                                    onCheckedChange={(checked) => {
+                                                        const newValue = checked
+                                                            ? [...(field.value || []), motivo.id]
+                                                            : (field.value || []).filter(v => v !== motivo.id);
+                                                        field.onChange(newValue);
+                                                    }}
+                                                />
+                                                <Label htmlFor={`motivo-${motivo.id}`} className="font-normal text-sm">{motivo.label}</Label>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            />
+                            {razonesRechazo.includes('Otro') && (
+                                <Controller
                                     name="motivoRechazo.detalle"
                                     control={control}
                                     render={({ field }) => (
@@ -461,7 +477,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                                     )}
                                 />
                             )}
-                            {errors.motivoRechazo && <p className="text-sm text-destructive">{errors.motivoRechazo.razon?.message || errors.motivoRechazo.message}</p>}
+                            {errors.motivoRechazo && <p className="text-sm text-destructive">{errors.motivoRechazo.message || (errors.motivoRechazo.razones as any)?.message}</p>}
                         </div>
                     )}
                     <DialogFooter className="pt-4 mt-auto">
@@ -488,6 +504,7 @@ export default function CrmPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
     const [typeFilter, setTypeFilter] = useState<OrderType | 'all'>('all');
+    const [rejectionFilter, setRejectionFilter] = useState<string>('all');
     const [currentPage, setCurrentPage] = useState(1);
 
 
@@ -515,14 +532,17 @@ export default function CrmPage() {
             const searchMatch = searchQuery === '' ||
                 order.clienteName.toLowerCase().includes(searchLower) ||
                 order.numeroPedido.toLowerCase().includes(searchLower) ||
-                (order.items[0]?.description || '').toLowerCase().includes(searchLower);
+                (order.items.map(i => i.description).join(' ').toLowerCase().includes(searchLower));
             
             const statusMatch = statusFilter === 'all' || order.status === statusFilter;
             const typeMatch = typeFilter === 'all' || order.type === typeFilter;
 
-            return searchMatch && statusMatch && typeMatch;
+            const rejectionMatch = statusFilter !== 'Rechazado' || rejectionFilter === 'all' || 
+                (order.motivoRechazo?.razones?.includes(rejectionFilter));
+
+            return searchMatch && statusMatch && typeMatch && rejectionMatch;
         });
-    }, [pedidos, searchQuery, statusFilter, typeFilter]);
+    }, [pedidos, searchQuery, statusFilter, typeFilter, rejectionFilter]);
     
     const paginatedPedidos = useMemo(() => {
         const startIndex = (currentPage - 1) * PEDIDOS_PER_PAGE;
@@ -586,6 +606,17 @@ export default function CrmPage() {
                                 <SelectItem value="Venta">Venta</SelectItem>
                             </SelectContent>
                         </Select>
+                        {statusFilter === 'Rechazado' && (
+                            <Select value={rejectionFilter} onValueChange={(value) => { setRejectionFilter(value); setCurrentPage(1); }}>
+                                <SelectTrigger className="w-full sm:w-[220px]"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Todos los Motivos de Rechazo</SelectItem>
+                                    {motivosRechazo.map(motivo => (
+                                        <SelectItem key={motivo.id} value={motivo.id}>{motivo.label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
                     </div>
                 </CardHeader>
                 <CardContent>

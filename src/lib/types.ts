@@ -39,7 +39,7 @@ export interface Pedido {
   condicionesPago?: string | null;
 
   motivoRechazo?: {
-    razon: string;
+    razones: string[]; // Changed from 'razon' to 'razones' (array of strings)
     detalle?: string;
   } | null;
   
