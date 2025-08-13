@@ -762,18 +762,20 @@ export default function CrmPage() {
                     </Table>
                     )}
                 </CardContent>
-                <CardFooter className="flex justify-between items-center text-sm">
-                     <span className="text-muted-foreground">
-                        Mostrando {paginatedPedidos.length} de {filteredPedidos.length} pedidos.
-                    </span>
-                    <div className="flex items-center gap-4">
-                        <span>Página {currentPage} de {totalPages > 0 ? totalPages : 1}</span>
-                        <div className="flex gap-2">
-                            <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p - 1)} disabled={currentPage === 1}>Anterior</Button>
-                            <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p + 1)} disabled={currentPage >= totalPages}>Siguiente</Button>
+                {totalPages > 1 && (
+                    <CardFooter className="flex justify-between items-center text-sm">
+                        <span className="text-muted-foreground">
+                            Mostrando {paginatedPedidos.length} de {filteredPedidos.length} pedidos.
+                        </span>
+                        <div className="flex items-center gap-4">
+                            <span>Página {currentPage} de {totalPages > 0 ? totalPages : 1}</span>
+                            <div className="flex gap-2">
+                                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p - 1)} disabled={currentPage === 1}>Anterior</Button>
+                                <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p + 1)} disabled={currentPage >= totalPages}>Siguiente</Button>
+                            </div>
                         </div>
-                    </div>
-                </CardFooter>
+                    </CardFooter>
+                )}
             </Card>
             
             <EditOrderDialog 

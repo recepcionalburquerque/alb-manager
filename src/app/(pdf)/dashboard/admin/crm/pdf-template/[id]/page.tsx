@@ -1,7 +1,7 @@
 
 'use client';
 // src/app/(pdf)/dashboard/admin/crm/pdf-template/[id]/page.tsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, use } from 'react';
 import { Logo } from '@/components/logo';
 import { WegLogo2 } from '@/components/weg-logo-2';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,19 +12,20 @@ import type { Pedido } from '@/lib/types';
 import type { ClientWithId } from '@/components/client-form';
 import { Loader2 } from 'lucide-react';
 
-export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
+export default function CrmPdfTemplate({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = use(params);
     const [order, setOrder] = useState<Pedido | null>(null);
     const [client, setClient] = useState<ClientWithId | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!params.id) return;
+        if (!id) return;
 
         const fetchOrderAndClient = async () => {
             try {
                 setLoading(true);
-                const orderDocRef = doc(db, 'pedidos', params.id);
+                const orderDocRef = doc(db, 'pedidos', id);
                 const orderSnap = await getDoc(orderDocRef);
                 
                 if (orderSnap.exists()) {
@@ -51,7 +52,7 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
         };
 
         fetchOrderAndClient();
-    }, [params.id]);
+    }, [id]);
 
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -220,4 +221,3 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
         </>
     );
 }
-

@@ -41,7 +41,7 @@ export interface Pedido {
   ivaType?: IvaType | null;
 
   motivoRechazo?: {
-    razones: string[]; // Changed from 'razon' to 'razones' (array of strings)
+    razones: string[];
     detalle?: string;
   } | null;
   

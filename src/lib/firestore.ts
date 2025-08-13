@@ -1252,7 +1252,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
         updates.motivoRechazo = data.motivoRechazo;
     } else {
         // Ensure reason is cleared if status changes from 'Rechazado'
-        updates.motivoRechazo = null;
+        updates.motivoRechazo = deleteField();
     }
 
     await updateDoc(pedidoRef, updates);

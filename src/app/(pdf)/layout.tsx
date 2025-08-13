@@ -24,7 +24,7 @@ export default function PdfTemplateLayout({
 }) {
   return (
     <html lang="es" suppressHydrationWarning>
-      <body className={cn("font-body antialiased bg-muted", fontBody.variable, fontHeadline.variable)}>
+      <body className={cn("font-body antialiased", fontBody.variable, fontHeadline.variable)}>
         {children}
       </body>
     </html>
