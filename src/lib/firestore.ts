@@ -1120,6 +1120,7 @@ export async function runHistoricalAverageMigration(): Promise<{ processed: numb
     }
 
     await batch.commit();
+    return { processed: tasksSnapshot.docs.length, migrated: migratedCount };
 }
 
 
@@ -1185,6 +1186,10 @@ export interface EditarPedidoData {
     status: OrderStatus;
     items: ItemPedido[];
     condicionesPago?: string | null;
+    motivoRechazo?: {
+        razon: string;
+        detalle?: string;
+    } | null;
 }
 
 
@@ -1240,6 +1245,13 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
             timestamp: Timestamp.now(),
         },
     };
+
+    if (data.status === 'Rechazado') {
+        updates.motivoRechazo = data.motivoRechazo;
+    } else {
+        // Ensure reason is cleared if status changes from 'Rechazado'
+        updates.motivoRechazo = null;
+    }
 
     await updateDoc(pedidoRef, updates);
 }

@@ -292,7 +292,20 @@ const editarPedidoSchema = z.object({
   status: z.enum(['Nuevo', 'Aprobado', 'En Presupuesto', 'Presupuestado', 'Rechazado', 'Cancelado']),
   items: z.array(itemEditarSchema),
   condicionesPago: z.string().nullable().optional(),
+  motivoRechazo: z.object({
+    razon: z.string(),
+    detalle: z.string().optional(),
+  }).nullable().optional(),
+}).refine(data => {
+    if (data.status === 'Rechazado') {
+        return !!data.motivoRechazo?.razon;
+    }
+    return true;
+}, {
+    message: "Debe seleccionar un motivo de rechazo.",
+    path: ["motivoRechazo"],
 });
+
 
 type EditarPedidoFormData = z.infer<typeof editarPedidoSchema>;
 
@@ -313,6 +326,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
     });
 
     const selectedStatus = watch('status');
+    const razonRechazo = watch('motivoRechazo.razon');
 
     useEffect(() => {
         if (order) {
@@ -321,6 +335,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                 status: order.status,
                 items: order.items,
                 condicionesPago: order.condicionesPago ?? clientData?.paymentTerms ?? '',
+                motivoRechazo: order.motivoRechazo ?? { razon: '', detalle: '' },
             });
             setOverrideConditions(!!order.condicionesPago);
         }
@@ -416,6 +431,37 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                                     Modificar condiciones de pago para esta cotización
                                 </Label>
                             </div>
+                        </div>
+                    )}
+
+                    {selectedStatus === 'Rechazado' && (
+                        <div className="space-y-3 p-3 border rounded-md bg-destructive/10 animate-in fade-in-50">
+                            <Label>Motivo del Rechazo</Label>
+                            <Controller 
+                                name="motivoRechazo.razon" 
+                                control={control} 
+                                render={({ field }) => (
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <SelectTrigger><SelectValue placeholder="Seleccione un motivo..." /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Precio">Precio</SelectItem>
+                                        <SelectItem value="Marca">Marca</SelectItem>
+                                        <SelectItem value="Condiciones de pago">Condiciones de pago</SelectItem>
+                                        <SelectItem value="Plazo de entrega">Plazo de entrega</SelectItem>
+                                        <SelectItem value="Otro">Otro</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            )} />
+                            {razonRechazo === 'Otro' && (
+                                <Controller 
+                                    name="motivoRechazo.detalle"
+                                    control={control}
+                                    render={({ field }) => (
+                                        <Textarea {...field} placeholder="Especifique el motivo del rechazo..." />
+                                    )}
+                                />
+                            )}
+                            {errors.motivoRechazo && <p className="text-sm text-destructive">{errors.motivoRechazo.razon?.message || errors.motivoRechazo.message}</p>}
                         </div>
                     )}
                     <DialogFooter className="pt-4 mt-auto">

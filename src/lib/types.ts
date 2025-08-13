@@ -37,6 +37,11 @@ export interface Pedido {
   items: ItemPedido[];
   
   condicionesPago?: string | null;
+
+  motivoRechazo?: {
+    razon: string;
+    detalle?: string;
+  } | null;
   
   // Link to other documents
   otGeneradaId?: string | null;
