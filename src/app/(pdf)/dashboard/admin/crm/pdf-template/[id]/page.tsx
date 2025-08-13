@@ -1,3 +1,4 @@
+
 'use client';
 // src/app/(pdf)/dashboard/admin/crm/pdf-template/[id]/page.tsx
 import { useState, useEffect } from 'react';
@@ -8,35 +9,48 @@ import { format } from 'date-fns';
 import { db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import type { Pedido } from '@/lib/types';
+import type { ClientWithId } from '@/components/client-form';
 import { Loader2 } from 'lucide-react';
 
 export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
     const [order, setOrder] = useState<Pedido | null>(null);
+    const [client, setClient] = useState<ClientWithId | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         if (!params.id) return;
 
-        const fetchOrder = async () => {
+        const fetchOrderAndClient = async () => {
             try {
                 setLoading(true);
                 const orderDocRef = doc(db, 'pedidos', params.id);
-                const docSnap = await getDoc(orderDocRef);
-                if (docSnap.exists()) {
-                    setOrder(docSnap.data() as Pedido);
+                const orderSnap = await getDoc(orderDocRef);
+                
+                if (orderSnap.exists()) {
+                    const orderData = orderSnap.data() as Pedido;
+                    setOrder(orderData);
+
+                    // Now fetch the client using the clienteId from the order
+                    if (orderData.clienteId) {
+                        const clientDocRef = doc(db, 'clients', orderData.clienteId);
+                        const clientSnap = await getDoc(clientDocRef);
+                        if (clientSnap.exists()) {
+                            setClient(clientSnap.data() as ClientWithId);
+                        }
+                    }
                 } else {
                     setError('No se encontró el pedido.');
                 }
             } catch (err) {
-                setError('Error al cargar los datos del pedido.');
+                setError('Error al cargar los datos del pedido o del cliente.');
                 console.error(err);
             } finally {
                 setLoading(false);
             }
         };
 
-        fetchOrder();
+        fetchOrderAndClient();
     }, [params.id]);
 
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -122,8 +136,7 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                 <div className="border rounded-md p-4 mb-6 grid grid-cols-2 gap-4 text-sm">
                     <div>
                         <p><span className="font-bold">CLIENTE:</span> {order.clienteName}</p>
-                        {/* CUIT can be fetched from clients collection in a future iteration */}
-                        {/* <p><span className="font-bold">CUIT:</span> {order.cuit}</p> */}
+                        {client?.cuit && <p><span className="font-bold">CUIT:</span> {client.cuit}</p>}
                     </div>
                     <div className="text-right">
                         <p><span className="font-bold">Fecha de cotización:</span> {format(order.fechaCreacion.toDate(), 'dd/MM/yyyy')}</p>
@@ -207,3 +220,4 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
         </>
     );
 }
+
