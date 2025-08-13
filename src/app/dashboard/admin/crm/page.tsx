@@ -1,7 +1,7 @@
 // src/app/dashboard/admin/crm/page.tsx
 'use client';
 
-import { useState, useMemo, useTransition, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,7 @@ import { es } from 'date-fns/locale';
 import type { ClientWithId } from '@/components/client-form';
 import { debounce } from 'lodash';
 
+const PEDIDOS_PER_PAGE = 10;
 
 const itemPedidoSchema = z.object({
   id: z.string(),
@@ -102,12 +103,7 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                 const suggestions = clients.filter(client =>
                     client.name.toLowerCase().includes(query.toLowerCase())
                 );
-                // Hide suggestions if the only suggestion is an exact match
-                if (suggestions.length === 1 && suggestions[0].name.toLowerCase() === query.toLowerCase()) {
-                    setClientSuggestions([]);
-                } else {
-                    setClientSuggestions(suggestions);
-                }
+                setClientSuggestions(suggestions);
             } else {
                 setClientSuggestions([]);
             }
@@ -149,7 +145,7 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
         }
     };
     
-    const showSuggestions = clientSuggestions.length > 0 && clientSuggestions.some(c => c.name.toLowerCase() !== clientSearch.toLowerCase());
+    const showSuggestions = clientSuggestions.length > 0 && !clientSuggestions.some(c => c.name.toLowerCase() === clientSearch.toLowerCase());
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => {
@@ -441,6 +437,13 @@ export default function CrmPage() {
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [selectedOrder, setSelectedOrder] = useState<Pedido | null>(null);
     const { toast } = useToast();
+    
+    // State for filters and pagination
+    const [searchQuery, setSearchQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
+    const [typeFilter, setTypeFilter] = useState<OrderType | 'all'>('all');
+    const [currentPage, setCurrentPage] = useState(1);
+
 
     useEffect(() => {
         setIsLoading(true);
@@ -460,6 +463,27 @@ export default function CrmPage() {
         return () => unsubscribe();
     }, [toast]);
 
+    const filteredPedidos = useMemo(() => {
+        return pedidos.filter(order => {
+            const searchLower = searchQuery.toLowerCase();
+            const searchMatch = searchQuery === '' ||
+                order.clienteName.toLowerCase().includes(searchLower) ||
+                order.numeroPedido.toLowerCase().includes(searchLower) ||
+                (order.items[0]?.description || '').toLowerCase().includes(searchLower);
+            
+            const statusMatch = statusFilter === 'all' || order.status === statusFilter;
+            const typeMatch = typeFilter === 'all' || order.type === typeFilter;
+
+            return searchMatch && statusMatch && typeMatch;
+        });
+    }, [pedidos, searchQuery, statusFilter, typeFilter]);
+    
+    const paginatedPedidos = useMemo(() => {
+        const startIndex = (currentPage - 1) * PEDIDOS_PER_PAGE;
+        return filteredPedidos.slice(startIndex, startIndex + PEDIDOS_PER_PAGE);
+    }, [filteredPedidos, currentPage]);
+    
+    const totalPages = Math.ceil(filteredPedidos.length / PEDIDOS_PER_PAGE);
 
     const handleEditClick = (order: Pedido) => {
         setSelectedOrder(order);
@@ -489,22 +513,31 @@ export default function CrmPage() {
                     <div className="flex flex-col sm:flex-row gap-2 pt-4">
                         <div className="relative">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Buscar por cliente o descripción..." className="pl-8 sm:w-[300px]" />
+                            <Input 
+                                placeholder="Buscar por cliente, pedido o descripción..." 
+                                className="pl-8 sm:w-[300px]" 
+                                value={searchQuery}
+                                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                            />
                         </div>
-                        <Select>
-                            <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Todos los Estados" /></SelectTrigger>
+                        <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value as any); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">Todos los Estados</SelectItem>
-                                <SelectItem value="nuevo">Nuevo</SelectItem>
-                                <SelectItem value="aprobado">Aprobado</SelectItem>
+                                <SelectItem value="Nuevo">Nuevo</SelectItem>
+                                <SelectItem value="En Presupuesto">En Presupuesto</SelectItem>
+                                <SelectItem value="Presupuestado">Presupuestado</SelectItem>
+                                <SelectItem value="Aprobado">Aprobado</SelectItem>
+                                <SelectItem value="Rechazado">Rechazado</SelectItem>
+                                <SelectItem value="Cancelado">Cancelado</SelectItem>
                             </SelectContent>
                         </Select>
-                         <Select>
-                            <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Todos los Tipos" /></SelectTrigger>
+                         <Select value={typeFilter} onValueChange={(value) => { setTypeFilter(value as any); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">Todos los Tipos</SelectItem>
-                                <SelectItem value="servicio">Servicio</SelectItem>
-                                <SelectItem value="venta">Venta</SelectItem>
+                                <SelectItem value="Servicio">Servicio</SelectItem>
+                                <SelectItem value="Venta">Venta</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -529,7 +562,7 @@ export default function CrmPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {pedidos.length > 0 ? pedidos.map(order => (
+                            {paginatedPedidos.length > 0 ? paginatedPedidos.map(order => (
                                 <TableRow key={order.id}>
                                     <TableCell><PriorityIcon priority={order.priority} className="h-8 w-8" /></TableCell>
                                     <TableCell><Badge variant={order.type === 'Venta' ? 'outline' : 'default'} className={cn("text-white", getTypeBadgeColor(order.type))}>{order.type}</Badge></TableCell>
@@ -579,7 +612,7 @@ export default function CrmPage() {
                             )) : (
                                 <TableRow>
                                     <TableCell colSpan={8} className="h-24 text-center">
-                                        No hay pedidos registrados. Cree el primero para comenzar.
+                                        No hay pedidos que coincidan con los filtros.
                                     </TableCell>
                                 </TableRow>
                             )}
@@ -587,11 +620,16 @@ export default function CrmPage() {
                     </Table>
                     )}
                 </CardContent>
-                <CardFooter className="flex justify-end items-center gap-4 text-sm">
-                    <span>Página 1 de 1</span>
-                    <div className="flex gap-2">
-                        <Button variant="outline" size="sm" disabled>Anterior</Button>
-                        <Button variant="outline" size="sm" disabled>Siguiente</Button>
+                <CardFooter className="flex justify-between items-center text-sm">
+                     <span className="text-muted-foreground">
+                        Mostrando {paginatedPedidos.length} de {filteredPedidos.length} pedidos.
+                    </span>
+                    <div className="flex items-center gap-4">
+                        <span>Página {currentPage} de {totalPages > 0 ? totalPages : 1}</span>
+                        <div className="flex gap-2">
+                            <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p - 1)} disabled={currentPage === 1}>Anterior</Button>
+                            <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => p + 1)} disabled={currentPage >= totalPages}>Siguiente</Button>
+                        </div>
                     </div>
                 </CardFooter>
             </Card>
