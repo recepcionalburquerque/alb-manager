@@ -20,7 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { addPedido, getClients, updatePedido, deletePedido } from '@/lib/firestore';
+import { addPedido, getClients, updatePedido, deletePedido, convertPedidoToRequirement } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Pedido, OrderStatus, OrderType, ItemPedido, IvaType } from '@/lib/types';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -519,6 +519,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
 };
 
 export default function CrmPage() {
+    const { user } = useTabSession();
     const [pedidos, setPedidos] = useState<Pedido[]>([]);
     const [clients, setClients] = useState<ClientWithId[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -595,6 +596,23 @@ export default function CrmPage() {
             });
         } catch (error) {
             toast({ title: "Error", description: "No se pudo eliminar el pedido.", variant: "destructive" });
+        }
+    };
+    
+    const handleCreateRequirement = async (pedido: Pedido) => {
+        if (!user) {
+            toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive" });
+            return;
+        }
+        try {
+            await convertPedidoToRequirement(pedido, user);
+            toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Requerimiento Creado</span></div>,
+                description: `Se ha generado un nuevo requerimiento a partir del pedido ${pedido.numeroPedido}.`,
+            });
+        } catch (error) {
+            console.error("Error converting pedido to requirement:", error);
+            toast({ title: "Error", description: "No se pudo crear el requerimiento.", variant: "destructive" });
         }
     };
 
@@ -704,7 +722,11 @@ export default function CrmPage() {
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        {order.status === 'Aprobado' && <Button size="sm"><PackagePlus className="mr-2 h-4 w-4" />Crear Req.</Button>}
+                                        {order.status === 'Aprobado' && order.type === 'Venta' && !order.requerimientoGeneradoId && (
+                                            <Button size="sm" onClick={() => handleCreateRequirement(order)}>
+                                                <PackagePlus className="mr-2 h-4 w-4" />Crear Req.
+                                            </Button>
+                                        )}
                                         {order.status === 'Presupuestado' && (
                                             <Button size="sm" variant="outline" onClick={() => handleGeneratePdf(order)}>
                                                 <FileDown className="mr-2 h-4 w-4" />

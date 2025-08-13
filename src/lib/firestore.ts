@@ -13,6 +13,7 @@ import {
   getDoc,
   Timestamp,
   addDoc,
+  collection as firestoreCollection,
   deleteField,
   or,
   arrayUnion,
@@ -1262,6 +1263,44 @@ export async function deletePedido(pedidoId: string): Promise<void> {
     await waitForAuth();
     const pedidoRef = doc(PedidosCollection, pedidoId);
     await deleteDoc(pedidoRef);
+}
+
+export async function convertPedidoToRequirement(pedido: PedidoType, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    
+    const batch = writeBatch(db);
+
+    // 1. Create the new requirement
+    const newReqRef = doc(RequirementsCollection);
+    const description = `Adquisición desde Pedido ${pedido.numeroPedido}: ` +
+        pedido.items.map(item => `(${item.quantity}) ${item.description}`).join(', ');
+
+    const newRequirement: Omit<Requirement, 'id'> = {
+        type: 'Adquisición',
+        description: description,
+        status: 'Solicitado',
+        requesterId: user.id,
+        requesterName: user.name,
+        createdAt: Date.now(),
+        otId: null, // It's a sale, not tied to a service OT
+        otCliente: pedido.clienteName, // But we know who the final client is
+        otDeliveryDate: null,
+        priority: pedido.priority,
+    };
+    batch.set(newReqRef, { ...newRequirement, id: newReqRef.id });
+
+    // 2. Update the original pedido to link it to the new requirement
+    const pedidoRef = doc(PedidosCollection, pedido.id);
+    batch.update(pedidoRef, {
+        requerimientoGeneradoId: newReqRef.id,
+        ultimaGestion: {
+            userId: user.id,
+            userName: user.name,
+            timestamp: Timestamp.now(),
+        },
+    });
+
+    await batch.commit();
 }
 
 
