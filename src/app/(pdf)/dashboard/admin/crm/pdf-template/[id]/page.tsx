@@ -13,7 +13,7 @@ import type { ClientWithId } from '@/components/client-form';
 import { Loader2 } from 'lucide-react';
 
 export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
-    const { id } = use(params);
+    const id = use(params.id);
     const [order, setOrder] = useState<Pedido | null>(null);
     const [client, setClient] = useState<ClientWithId | null>(null);
     const [loading, setLoading] = useState(true);
@@ -57,7 +57,7 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     
     const formatDeliveryTime = (days: number | null | undefined): string => {
-        if (days === null || days === undefined || days < 0) return 'A convenir';
+        if (days === null || days === undefined || isNaN(days) || days < 0) return 'A convenir';
         if (days === 0) return 'Inmediato';
         return `${days} día(s)`;
     };
@@ -84,9 +84,12 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
     
     // Calculations
     const subtotal = order.items.reduce((acc, item) => acc + (item.quantity * (item.unitPrice || 0)), 0);
-    const ivaRate = order.ivaType ? parseFloat(order.ivaType) / 100 : 0;
-    const ivaAmount = subtotal * ivaRate;
-    const total = subtotal + ivaAmount;
+    const totalIva = order.items.reduce((acc, item) => {
+        const itemSubtotal = item.quantity * (item.unitPrice || 0);
+        const ivaRate = item.ivaType ? parseFloat(item.ivaType) / 100 : 0;
+        return acc + (itemSubtotal * ivaRate);
+    }, 0);
+    const total = subtotal + totalIva;
 
     return (
         <>
@@ -167,6 +170,7 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                     <TableBody>
                         {order.items.map((item) => {
                              const itemSubtotal = item.quantity * (item.unitPrice || 0);
+                             const ivaRate = item.ivaType ? parseFloat(item.ivaType) / 100 : 0;
                              const itemIva = itemSubtotal * ivaRate;
                              const itemTotal = itemSubtotal + itemIva;
                              return (
@@ -176,7 +180,7 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                                     <TableCell className="text-center">{formatDeliveryTime(item.deliveryTime)}</TableCell>
                                     <TableCell className="text-right">$ {formatCurrency(item.unitPrice || 0)}</TableCell>
                                     <TableCell className="text-right">$ {formatCurrency(itemSubtotal)}</TableCell>
-                                    <TableCell className="text-right">{order.ivaType || 0}%</TableCell>
+                                    <TableCell className="text-right">{item.ivaType || 0}%</TableCell>
                                     <TableCell className="text-right">$ {formatCurrency(itemTotal)}</TableCell>
                                 </TableRow>
                              )
@@ -205,8 +209,8 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                                 <span>$ {formatCurrency(subtotal)}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="font-bold">IVA ({order.ivaType || 0}%):</span>
-                                <span>$ {formatCurrency(ivaAmount)}</span>
+                                <span className="font-bold">IVA:</span>
+                                <span>$ {formatCurrency(totalIva)}</span>
                             </div>
                             <div className="flex justify-between mt-2 pt-2 border-t font-bold text-base">
                                 <span>TOTAL:</span>

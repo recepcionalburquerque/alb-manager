@@ -285,17 +285,18 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
 
 const itemEditarSchema = z.object({
   id: z.string(),
-  quantity: z.number(),
+  quantity: z.coerce.number().min(1, "Debe ser mayor a 0."),
   description: z.string(),
   unitPrice: z.coerce.number().nullable().optional(),
   deliveryTime: z.coerce.number().nullable().optional(),
+  ivaType: z.enum(['21', '10.5', '0']).nullable().optional(),
 });
+
 
 const editarPedidoSchema = z.object({
   status: z.enum(['Nuevo', 'Aprobado', 'En Presupuesto', 'Presupuestado', 'Rechazado', 'Cancelado']),
   items: z.array(itemEditarSchema),
   condicionesPago: z.string().nullable().optional(),
-  ivaType: z.enum(['21', '10.5', '0']).nullable().optional(),
   motivoRechazo: z.object({
     razones: z.array(z.string()),
     detalle: z.string().optional(),
@@ -345,9 +346,11 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
             const clientData = clients.find(c => c.id === order.clienteId);
             reset({
                 status: order.status,
-                items: order.items,
+                items: order.items.map(item => ({
+                    ...item,
+                    ivaType: item.ivaType ?? '21' // Default to 21% if not set
+                })),
                 condicionesPago: order.condicionesPago ?? clientData?.paymentTerms ?? '',
-                ivaType: order.ivaType ?? '21',
                 motivoRechazo: order.motivoRechazo ?? { razones: [], detalle: '' },
             });
             setOverrideConditions(!!order.condicionesPago);
@@ -375,7 +378,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col">
+            <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
                  <DialogHeader>
                     <DialogTitle>Editar y Presupuestar Pedido</DialogTitle>
                     <DialogDescription>Añada precios y plazos para generar la cotización para {order?.clienteName}.</DialogDescription>
@@ -409,13 +412,23 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                             {fields.map((item, index) => (
                                 <div key={item.id} className="p-3 border rounded-md space-y-3 bg-card">
                                     <p className="text-sm font-medium">{item.description}</p>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                        <Input value={`Cant: ${item.quantity}`} readOnly disabled />
+                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                                        <Input {...register(`items.${index}.quantity`)} type="number" placeholder="Cantidad" />
                                         <div className="relative">
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                                             <Input {...register(`items.${index}.unitPrice`)} type="number" step="0.01" placeholder="Precio Unit." className="pl-6" />
                                         </div>
-                                        <Input {...register(`items.${index}.deliveryTime`)} type="number" placeholder="Plazo en días (0 para inmediato)" />
+                                        <Input {...register(`items.${index}.deliveryTime`)} type="number" placeholder="Plazo (días)" />
+                                        <Controller name={`items.${index}.ivaType`} control={control} render={({ field }) => (
+                                             <Select onValueChange={field.onChange} value={field.value ?? '21'}>
+                                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="21">IVA 21%</SelectItem>
+                                                    <SelectItem value="10.5">IVA 10.5%</SelectItem>
+                                                    <SelectItem value="0">Exento</SelectItem>
+                                                </SelectContent>
+                                             </Select>
+                                        )}/>
                                     </div>
                                 </div>
                             ))}
@@ -446,25 +459,6 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                                     </Label>
                                 </div>
                              </div>
-                             <div>
-                                <Label>Impuestos (IVA)</Label>
-                                <Controller name="ivaType" control={control} render={({ field }) => (
-                                     <RadioGroup onValueChange={field.onChange} value={field.value ?? undefined} className="flex gap-4 pt-2">
-                                        <div className="flex items-center space-x-2">
-                                            <RadioGroupItem value="21" id="iva-21"/>
-                                            <Label htmlFor="iva-21" className="font-normal">21%</Label>
-                                        </div>
-                                        <div className="flex items-center space-x-2">
-                                            <RadioGroupItem value="10.5" id="iva-105"/>
-                                            <Label htmlFor="iva-105" className="font-normal">10.5%</Label>
-                                        </div>
-                                        <div className="flex items-center space-x-2">
-                                            <RadioGroupItem value="0" id="iva-0"/>
-                                            <Label htmlFor="iva-0" className="font-normal">Exento</Label>
-                                        </div>
-                                    </RadioGroup>
-                                )} />
-                            </div>
                         </div>
                     )}
 

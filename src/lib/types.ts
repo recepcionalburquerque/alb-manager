@@ -12,6 +12,7 @@ export interface ItemPedido {
   description: string;
   unitPrice?: number | null;
   deliveryTime?: number | null; // e.g., 7 (days), 0 (immediate)
+  ivaType?: IvaType | null; // IVA per item
 }
 
 export interface Gestion {
@@ -38,7 +39,6 @@ export interface Pedido {
   items: ItemPedido[];
   
   condicionesPago?: string | null;
-  ivaType?: IvaType | null;
 
   motivoRechazo?: {
     razones: string[];
