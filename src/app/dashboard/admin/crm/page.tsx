@@ -46,8 +46,8 @@ const itemPedidoSchema = z.object({
 });
 
 const nuevoPedidoSchema = z.object({
-  clienteId: z.string().min(1, "Debe seleccionar un cliente."),
-  clienteName: z.string(),
+  clienteId: z.string().optional(),
+  clienteName: z.string().min(1, "El nombre del cliente es obligatorio."),
   type: z.enum(['Venta', 'Servicio'], { required_error: "Debe seleccionar un tipo." }),
   priority: z.enum(['Normal', 'Alto', 'Urgente']),
   fechaLimiteCotizacion: z.date().optional().nullable(),
@@ -116,11 +116,15 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
 
     useEffect(() => {
         debouncedClientSearch(clientSearch);
-    }, [clientSearch, debouncedClientSearch]);
+        setValue('clienteName', clientSearch, { shouldValidate: true });
+        if (!clientSuggestions.some(c => c.name.toLowerCase() === clientSearch.toLowerCase())) {
+            setValue('clienteId', undefined);
+        }
+    }, [clientSearch, debouncedClientSearch, setValue, clientSuggestions]);
 
     const handleClientSelect = (client: ClientWithId) => {
         setValue('clienteId', client.id, { shouldValidate: true });
-        setValue('clienteName', client.name);
+        setValue('clienteName', client.name, { shouldValidate: true });
         setClientSearch(client.name);
         setClientSuggestions([]);
     };
@@ -188,7 +192,7 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                                         ))}
                                     </div>
                                 )}
-                                {errors.clienteId && <p className="text-sm text-destructive">{errors.clienteId.message}</p>}
+                                {errors.clienteName && <p className="text-sm text-destructive">{errors.clienteName.message}</p>}
                             </div>
                              <div className="grid gap-1.5">
                                 <Label htmlFor="tipo-pedido">Tipo de Pedido</Label>
