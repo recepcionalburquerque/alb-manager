@@ -348,7 +348,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                 status: order.status,
                 items: order.items.map(item => ({
                     ...item,
-                    ivaType: item.ivaType ?? '21' // Default to 21% if not set
+                    ivaType: item.ivaType ?? '21' // **BUG FIX**: Default to 21% if not set to prevent 'undefined'
                 })),
                 condicionesPago: order.condicionesPago ?? clientData?.paymentTerms ?? '',
                 motivoRechazo: order.motivoRechazo ?? { razones: [], detalle: '' },
@@ -375,6 +375,13 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
             setIsSaving(false);
         }
     };
+    
+    const formatDeliveryTime = (days: number | null | undefined): string => {
+        if (days === null || days === undefined || isNaN(days) || days < 0) return 'A convenir';
+        if (days === 0) return 'Inmediato';
+        return `${days} día(s)`;
+    };
+
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -430,6 +437,9 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                                              </Select>
                                         )}/>
                                     </div>
+                                    <p className="text-xs text-muted-foreground text-right">
+                                       Plazo de entrega: {formatDeliveryTime(watch(`items.${index}.deliveryTime`))}
+                                    </p>
                                 </div>
                             ))}
                         </div>
