@@ -4,6 +4,7 @@ import type { Priority } from '@/app/dashboard/ots/page';
 
 export type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado' | 'Cancelado';
 export type OrderType = 'Servicio' | 'Venta';
+export type IvaType = '21' | '10.5' | '0';
 
 export interface ItemPedido {
   id: string; // uuid for react keys
@@ -37,6 +38,7 @@ export interface Pedido {
   items: ItemPedido[];
   
   condicionesPago?: string | null;
+  ivaType?: IvaType | null;
 
   motivoRechazo?: {
     razones: string[]; // Changed from 'razon' to 'razones' (array of strings)

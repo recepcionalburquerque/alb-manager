@@ -22,7 +22,7 @@ import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { addPedido, getClients, updatePedido, deletePedido } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
-import type { Pedido, OrderStatus, OrderType, ItemPedido } from '@/lib/types';
+import type { Pedido, OrderStatus, OrderType, ItemPedido, IvaType } from '@/lib/types';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -34,6 +34,7 @@ import { es } from 'date-fns/locale';
 import type { ClientWithId } from '@/components/client-form';
 import { debounce } from 'lodash';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 
 const PEDIDOS_PER_PAGE = 10;
@@ -294,6 +295,7 @@ const editarPedidoSchema = z.object({
   status: z.enum(['Nuevo', 'Aprobado', 'En Presupuesto', 'Presupuestado', 'Rechazado', 'Cancelado']),
   items: z.array(itemEditarSchema),
   condicionesPago: z.string().nullable().optional(),
+  ivaType: z.enum(['21', '10.5', '0']).nullable().optional(),
   motivoRechazo: z.object({
     razones: z.array(z.string()),
     detalle: z.string().optional(),
@@ -345,6 +347,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                 status: order.status,
                 items: order.items,
                 condicionesPago: order.condicionesPago ?? clientData?.paymentTerms ?? '',
+                ivaType: order.ivaType ?? '21',
                 motivoRechazo: order.motivoRechazo ?? { razones: [], detalle: '' },
             });
             setOverrideConditions(!!order.condicionesPago);
@@ -420,26 +423,47 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                     </div>
 
                     {selectedStatus === 'Presupuestado' && (
-                        <div className="space-y-3 p-3 border rounded-md bg-card animate-in fade-in-50">
-                             <Label>Condiciones de Pago</Label>
-                            <Controller name="condicionesPago" control={control} render={({ field }) => (
-                                <Textarea 
-                                    {...field}
-                                    placeholder="Condiciones de pago heredadas del cliente..."
-                                    readOnly={!overrideConditions}
-                                    disabled={!overrideConditions}
-                                    className="disabled:cursor-not-allowed disabled:bg-muted/50"
-                                />
-                            )} />
-                             <div className="flex items-center space-x-2">
-                                <Checkbox 
-                                    id="override-conditions"
-                                    checked={overrideConditions}
-                                    onCheckedChange={(checked) => setOverrideConditions(!!checked)}
-                                />
-                                <Label htmlFor="override-conditions" className="font-normal text-sm">
-                                    Modificar condiciones de pago para esta cotización
-                                </Label>
+                        <div className="space-y-4 p-3 border rounded-md bg-card animate-in fade-in-50">
+                             <div>
+                                <Label>Condiciones de Pago</Label>
+                                <Controller name="condicionesPago" control={control} render={({ field }) => (
+                                    <Textarea 
+                                        {...field}
+                                        placeholder="Condiciones de pago heredadas del cliente..."
+                                        readOnly={!overrideConditions}
+                                        disabled={!overrideConditions}
+                                        className="mt-1.5 disabled:cursor-not-allowed disabled:bg-muted/50"
+                                    />
+                                )} />
+                                <div className="flex items-center space-x-2 mt-2">
+                                    <Checkbox 
+                                        id="override-conditions"
+                                        checked={overrideConditions}
+                                        onCheckedChange={(checked) => setOverrideConditions(!!checked)}
+                                    />
+                                    <Label htmlFor="override-conditions" className="font-normal text-sm">
+                                        Modificar condiciones para esta cotización
+                                    </Label>
+                                </div>
+                             </div>
+                             <div>
+                                <Label>Impuestos (IVA)</Label>
+                                <Controller name="ivaType" control={control} render={({ field }) => (
+                                     <RadioGroup onValueChange={field.onChange} value={field.value ?? undefined} className="flex gap-4 pt-2">
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="21" id="iva-21"/>
+                                            <Label htmlFor="iva-21" className="font-normal">21%</Label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="10.5" id="iva-105"/>
+                                            <Label htmlFor="iva-105" className="font-normal">10.5%</Label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="0" id="iva-0"/>
+                                            <Label htmlFor="iva-0" className="font-normal">Exento</Label>
+                                        </div>
+                                    </RadioGroup>
+                                )} />
                             </div>
                         </div>
                     )}

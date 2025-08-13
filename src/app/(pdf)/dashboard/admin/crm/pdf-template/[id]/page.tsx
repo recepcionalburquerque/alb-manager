@@ -1,31 +1,70 @@
 'use client';
 // src/app/(pdf)/dashboard/admin/crm/pdf-template/[id]/page.tsx
-// Esta es la plantilla visual que se mostrará al usuario para imprimir como PDF.
-
+import { useState, useEffect } from 'react';
 import { Logo } from '@/components/logo';
 import { WegLogo2 } from '@/components/weg-logo-2';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { format } from 'date-fns';
-
-// Mock data - En una implementación real, esto vendría de la base de datos
-const getMockOrderData = (id: string) => ({
-    id: id,
-    client: 'Acindar',
-    cuit: '30-50072230-5',
-    date: new Date(),
-    items: [
-      { quantity: 1, description: 'Reparación de motor 75 HP con vibraciones. Incluye cambio de rodamientos y balanceo dinámico.', plazo: '7 días', unitPrice: 250000, subtotal: 250000 },
-      { quantity: 2, description: 'Provisión de rodamientos SKF 6309 para el lado opuesto acople.', plazo: 'Inmediato', unitPrice: 45000, subtotal: 90000 },
-      { quantity: 1, description: 'Mecanizado de eje y encamisado en zona de rodamiento lado acople.', plazo: '3 días', unitPrice: 120000, subtotal: 120000 },
-    ],
-    subtotal: 460000,
-    total: 460000,
-});
-
+import { db } from '@/lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import type { Pedido } from '@/lib/types';
+import { Loader2 } from 'lucide-react';
 
 export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
-    const order = getMockOrderData(params.id);
+    const [order, setOrder] = useState<Pedido | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!params.id) return;
+
+        const fetchOrder = async () => {
+            try {
+                setLoading(true);
+                const orderDocRef = doc(db, 'pedidos', params.id);
+                const docSnap = await getDoc(orderDocRef);
+                if (docSnap.exists()) {
+                    setOrder(docSnap.data() as Pedido);
+                } else {
+                    setError('No se encontró el pedido.');
+                }
+            } catch (err) {
+                setError('Error al cargar los datos del pedido.');
+                console.error(err);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchOrder();
+    }, [params.id]);
+
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    if (loading) {
+        return (
+            <main className="bg-muted flex justify-center items-center p-4 min-h-screen">
+                <div className="flex flex-col items-center gap-4 text-muted-foreground">
+                    <Loader2 className="h-12 w-12 animate-spin" />
+                    <p>Generando cotización...</p>
+                </div>
+            </main>
+        );
+    }
+    
+    if (error || !order) {
+        return (
+             <main className="bg-muted flex justify-center items-center p-4 min-h-screen">
+                <p className="text-destructive">{error || "No se pudo cargar el pedido."}</p>
+            </main>
+        )
+    }
+    
+    // Calculations
+    const subtotal = order.items.reduce((acc, item) => acc + (item.quantity * (item.unitPrice || 0)), 0);
+    const ivaRate = order.ivaType ? parseFloat(order.ivaType) / 100 : 0;
+    const ivaAmount = subtotal * ivaRate;
+    const total = subtotal + ivaAmount;
 
     return (
         <>
@@ -75,42 +114,52 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
 
                     <div className="text-center bg-[#34495E] text-[#E67E22] p-2 rounded-md w-48">
                         <p className="text-xl font-bold tracking-wider">COTIZACIÓN</p>
-                        <p className="text-sm">N°: {order.id}</p>
+                        <p className="text-sm">N°: {order.numeroPedido}</p>
                     </div>
                 </div>
 
                 {/* Info del Cliente */}
                 <div className="border rounded-md p-4 mb-6 grid grid-cols-2 gap-4 text-sm">
                     <div>
-                        <p><span className="font-bold">CLIENTE:</span> {order.client}</p>
-                        <p><span className="font-bold">CUIT:</span> {order.cuit}</p>
+                        <p><span className="font-bold">CLIENTE:</span> {order.clienteName}</p>
+                        {/* CUIT can be fetched from clients collection in a future iteration */}
+                        {/* <p><span className="font-bold">CUIT:</span> {order.cuit}</p> */}
                     </div>
                     <div className="text-right">
-                        <p><span className="font-bold">Fecha de cotización:</span> {format(order.date, 'dd/MM/yyyy')}</p>
+                        <p><span className="font-bold">Fecha de cotización:</span> {format(order.fechaCreacion.toDate(), 'dd/MM/yyyy')}</p>
                     </div>
                 </div>
 
                 {/* Tabla de Items */}
-                <Table className="text-xs">
+                <Table className="text-[9px]">
                     <TableHeader>
                         <TableRow className="bg-[#34495E] text-[#E67E22]">
-                            <TableHead className="text-[#E67E22] w-[10%]">CANT</TableHead>
-                            <TableHead className="text-[#E67E22]">DETALLE DE OFERTA</TableHead>
-                            <TableHead className="text-[#E67E22] w-[15%]">PLAZO</TableHead>
-                            <TableHead className="text-[#E67E22] text-right w-[15%]">P. UNITARIO</TableHead>
-                            <TableHead className="text-[#E67E22] text-right w-[15%]">SUBTOTAL</TableHead>
+                            <TableHead className="text-[#E67E22]">CANT</TableHead>
+                            <TableHead className="text-[#E67E22] w-[40%]">DETALLE DE OFERTA</TableHead>
+                            <TableHead className="text-[#E67E22]">PLAZO</TableHead>
+                            <TableHead className="text-[#E67E22] text-right">P. UNITARIO</TableHead>
+                            <TableHead className="text-[#E67E22] text-right">SUBTOTAL</TableHead>
+                            <TableHead className="text-[#E67E22] text-right">IVA</TableHead>
+                            <TableHead className="text-[#E67E22] text-right">SUBTOTAL c/IMP</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {order.items.map((item, index) => (
-                             <TableRow key={index}>
-                                <TableCell className="text-center">{item.quantity}</TableCell>
-                                <TableCell>{item.description}</TableCell>
-                                <TableCell className="text-center">{item.plazo}</TableCell>
-                                <TableCell className="text-right">$ {formatCurrency(item.unitPrice)}</TableCell>
-                                <TableCell className="text-right">$ {formatCurrency(item.subtotal)}</TableCell>
-                            </TableRow>
-                        ))}
+                        {order.items.map((item) => {
+                             const itemSubtotal = item.quantity * (item.unitPrice || 0);
+                             const itemIva = itemSubtotal * ivaRate;
+                             const itemTotal = itemSubtotal + itemIva;
+                             return (
+                                <TableRow key={item.id}>
+                                    <TableCell className="text-center">{item.quantity}</TableCell>
+                                    <TableCell>{item.description}</TableCell>
+                                    <TableCell className="text-center">{item.deliveryTime || 'A convenir'}</TableCell>
+                                    <TableCell className="text-right">$ {formatCurrency(item.unitPrice || 0)}</TableCell>
+                                    <TableCell className="text-right">$ {formatCurrency(itemSubtotal)}</TableCell>
+                                    <TableCell className="text-right">{order.ivaType || 0}%</TableCell>
+                                    <TableCell className="text-right">$ {formatCurrency(itemTotal)}</TableCell>
+                                </TableRow>
+                             )
+                        })}
                     </TableBody>
                 </Table>
                                         
@@ -124,19 +173,23 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                             </div>
                             <div className="border p-2 rounded-b-md grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
                                 <span className="font-bold">GARANTÍA:</span><span>12 meses</span>
-                                <span className="font-bold">COND. DE PAGO:</span><span>A convenir</span>
+                                <span className="font-bold">COND. DE PAGO:</span><span>{order.condicionesPago || 'A convenir'}</span>
                                 <span className="font-bold">VALIDEZ DE LA OFERTA:</span><span>3 días, luego consultar</span>
                             </div>
                         </div>
                         {/* Totales */}
-                        <div className="w-2/5 text-right text-sm">
+                        <div className="w-2/5 text-right text-sm space-y-1">
                             <div className="flex justify-between">
                                 <span className="font-bold">SUBTOTAL:</span>
-                                <span>$ {formatCurrency(order.subtotal)}</span>
+                                <span>$ {formatCurrency(subtotal)}</span>
                             </div>
-                                <div className="flex justify-between mt-2">
-                                <span className="font-bold">TOTAL:</span>
-                                <span className="font-bold">$ {formatCurrency(order.total)} + IVA</span>
+                            <div className="flex justify-between">
+                                <span className="font-bold">IVA ({order.ivaType || 0}%):</span>
+                                <span>$ {formatCurrency(ivaAmount)}</span>
+                            </div>
+                            <div className="flex justify-between mt-2 pt-2 border-t font-bold text-base">
+                                <span>TOTAL:</span>
+                                <span>$ {formatCurrency(total)}</span>
                             </div>
                         </div>
                     </div>

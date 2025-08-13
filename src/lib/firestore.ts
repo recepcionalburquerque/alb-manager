@@ -29,7 +29,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType } from './types';
 
 
 export interface IdealTime {
@@ -1186,6 +1186,7 @@ export interface EditarPedidoData {
     status: OrderStatus;
     items: ItemPedido[];
     condicionesPago?: string | null;
+    ivaType?: IvaType | null;
     motivoRechazo?: {
         razones: string[];
         detalle?: string;
@@ -1239,6 +1240,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
         status: data.status,
         items: data.items,
         condicionesPago: data.condicionesPago,
+        ivaType: data.ivaType,
         ultimaGestion: {
             userId: user.id,
             userName: user.name,
