@@ -11,7 +11,7 @@ export interface ItemPedido {
   quantity: number;
   description: string;
   unitPrice?: number | null;
-  deliveryTime?: string | null; // e.g., "7 días", "Inmediato"
+  deliveryTime?: number | null; // e.g., 7 (days), 0 (immediate)
 }
 
 export interface Gestion {

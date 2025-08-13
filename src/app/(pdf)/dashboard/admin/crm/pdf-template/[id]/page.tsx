@@ -12,7 +12,7 @@ import type { Pedido } from '@/lib/types';
 import type { ClientWithId } from '@/components/client-form';
 import { Loader2 } from 'lucide-react';
 
-export default function CrmPdfTemplate({ params }: { params: Promise<{ id: string }> }) {
+export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
     const { id } = use(params);
     const [order, setOrder] = useState<Pedido | null>(null);
     const [client, setClient] = useState<ClientWithId | null>(null);
@@ -55,6 +55,13 @@ export default function CrmPdfTemplate({ params }: { params: Promise<{ id: strin
     }, [id]);
 
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    
+    const formatDeliveryTime = (days: number | null | undefined): string => {
+        if (days === null || days === undefined || days < 0) return 'A convenir';
+        if (days === 0) return 'Inmediato';
+        return `${days} día(s)`;
+    };
+
 
     if (loading) {
         return (
@@ -103,7 +110,7 @@ export default function CrmPdfTemplate({ params }: { params: Promise<{ id: strin
               }
             }
           `}</style>
-        <main className="bg-muted flex justify-center items-center p-4">
+        <main className="bg-white flex justify-center items-center p-4">
             <div className="relative aspect-[1/1.414] w-full max-w-4xl bg-white text-black shadow-lg rounded-sm p-8 flex flex-col text-[10px] leading-snug font-sans">
                 {/* Header del PDF */}
                 <div className="flex justify-between items-start mb-4">
@@ -166,7 +173,7 @@ export default function CrmPdfTemplate({ params }: { params: Promise<{ id: strin
                                 <TableRow key={item.id}>
                                     <TableCell className="text-center">{item.quantity}</TableCell>
                                     <TableCell>{item.description}</TableCell>
-                                    <TableCell className="text-center">{item.deliveryTime || 'A convenir'}</TableCell>
+                                    <TableCell className="text-center">{formatDeliveryTime(item.deliveryTime)}</TableCell>
                                     <TableCell className="text-right">$ {formatCurrency(item.unitPrice || 0)}</TableCell>
                                     <TableCell className="text-right">$ {formatCurrency(itemSubtotal)}</TableCell>
                                     <TableCell className="text-right">{order.ivaType || 0}%</TableCell>

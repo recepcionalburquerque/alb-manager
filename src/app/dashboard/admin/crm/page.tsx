@@ -288,7 +288,7 @@ const itemEditarSchema = z.object({
   quantity: z.number(),
   description: z.string(),
   unitPrice: z.coerce.number().nullable().optional(),
-  deliveryTime: z.string().nullable().optional(),
+  deliveryTime: z.coerce.number().nullable().optional(),
 });
 
 const editarPedidoSchema = z.object({
@@ -415,7 +415,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                                             <Input {...register(`items.${index}.unitPrice`)} type="number" step="0.01" placeholder="Precio Unit." className="pl-6" />
                                         </div>
-                                        <Input {...register(`items.${index}.deliveryTime`)} placeholder="Plazo (ej: 7 días)" />
+                                        <Input {...register(`items.${index}.deliveryTime`)} type="number" placeholder="Plazo en días (0 para inmediato)" />
                                     </div>
                                 </div>
                             ))}
