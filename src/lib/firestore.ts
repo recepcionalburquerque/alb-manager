@@ -1187,7 +1187,7 @@ export interface EditarPedidoData {
     items: ItemPedido[];
     condicionesPago?: string | null;
     motivoRechazo?: {
-        razon: string;
+        razones: string[];
         detalle?: string;
     } | null;
 }
@@ -1254,6 +1254,12 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     }
 
     await updateDoc(pedidoRef, updates);
+}
+
+export async function deletePedido(pedidoId: string): Promise<void> {
+    await waitForAuth();
+    const pedidoRef = doc(PedidosCollection, pedidoId);
+    await deleteDoc(pedidoRef);
 }
 
 

@@ -16,11 +16,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { addPedido, getClients, updatePedido } from '@/lib/firestore';
+import { addPedido, getClients, updatePedido, deletePedido } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import type { Pedido, OrderStatus, OrderType, ItemPedido } from '@/lib/types';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
@@ -33,6 +33,8 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { ClientWithId } from '@/components/client-form';
 import { debounce } from 'lodash';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+
 
 const PEDIDOS_PER_PAGE = 10;
 
@@ -560,6 +562,18 @@ export default function CrmPage() {
         window.open(`/dashboard/admin/crm/pdf-template/${order.id}`, '_blank');
     };
     
+    const handleDeletePedido = async (pedidoId: string) => {
+        try {
+            await deletePedido(pedidoId);
+            toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Pedido Eliminado</span></div>,
+                description: "El pedido ha sido eliminado correctamente.",
+            });
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo eliminar el pedido.", variant: "destructive" });
+        }
+    };
+
     const formatDate = (timestamp: any) => {
         if (!timestamp) return 'N/A';
         return format(timestamp.toDate(), 'dd/MM/yyyy');
@@ -673,17 +687,44 @@ export default function CrmPage() {
                                                 Ver PDF
                                             </Button>
                                         )}
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent>
-                                                <DropdownMenuItem onSelect={() => handleEditClick(order)}>
-                                                    <Edit className="mr-2 h-4 w-4" />
-                                                    Editar / Presupuestar
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                         <AlertDialog>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => handleEditClick(order)}>
+                                                        <Edit className="mr-2 h-4 w-4" />
+                                                        Editar / Presupuestar
+                                                    </DropdownMenuItem>
+                                                    {!['Aprobado', 'Rechazado'].includes(order.status) && (
+                                                        <>
+                                                            <DropdownMenuSeparator />
+                                                            <AlertDialogTrigger asChild>
+                                                                <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={e => e.preventDefault()}>
+                                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                                    Eliminar Pedido
+                                                                </DropdownMenuItem>
+                                                            </AlertDialogTrigger>
+                                                        </>
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                             <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>¿Está seguro de eliminar el pedido {order.numeroPedido}?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        Esta acción no se puede deshacer. Se eliminará permanentemente el pedido.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDeletePedido(order.id)} className="bg-destructive hover:bg-destructive/90">
+                                                        Sí, eliminar
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
                                     </TableCell>
                                 </TableRow>
                             )) : (
