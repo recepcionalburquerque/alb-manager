@@ -376,12 +376,14 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
     useEffect(() => {
         if (order) {
             const clientData = clients.find(c => c.id === order.clienteId);
+            const sanitizedItems = order.items.map(item => ({
+                ...item,
+                ivaType: item.ivaType ?? '21'
+            }));
+
             reset({
                 status: order.status,
-                items: order.items.map(item => ({
-                    ...item,
-                    ivaType: item.ivaType ?? '21'
-                })),
+                items: sanitizedItems,
                 condicionesPago: order.condicionesPago ?? clientData?.paymentTerms ?? '',
                 motivoRechazo: order.motivoRechazo ?? { razones: [], detalle: '' },
             });
@@ -451,21 +453,20 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                             {fields.map((item, index) => (
                                 <div key={item.id} className="p-3 border rounded-md space-y-3 bg-card">
                                     <p className="text-sm font-medium">{item.description}</p>
-                                    <div className={cn(
-                                        "grid grid-cols-1 gap-2",
-                                        selectedStatus === 'Presupuestado' ? "sm:grid-cols-4" : "sm:grid-cols-3"
-                                    )}>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                         <Input {...register(`items.${index}.quantity`)} type="number" placeholder="Cantidad" />
                                         <div className="relative">
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                                             <Input {...register(`items.${index}.unitPrice`)} type="number" step="0.01" placeholder="Precio Unit." className="pl-6" />
                                         </div>
                                         <Input {...register(`items.${index}.deliveryTime`)} type="number" placeholder="Plazo (días)" />
-                                        {selectedStatus === 'Presupuestado' && (
-                                            <Controller
+                                    </div>
+                                    {selectedStatus === 'Presupuestado' && (
+                                         <div className="pt-2">
+                                             <Label className="text-xs">IVA</Label>
+                                             <Controller
                                                 name={`items.${index}.ivaType`}
                                                 control={control}
-                                                defaultValue={item.ivaType ?? '21'}
                                                 render={({ field }) => (
                                                     <Select onValueChange={field.onChange} value={field.value ?? '21'}>
                                                         <SelectTrigger><SelectValue/></SelectTrigger>
@@ -477,8 +478,8 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                                                     </Select>
                                                 )}
                                             />
-                                        )}
-                                    </div>
+                                         </div>
+                                    )}
                                     <p className="text-xs text-muted-foreground text-right">
                                        Plazo de entrega: {formatDeliveryTime(watch(`items.${index}.deliveryTime`))}
                                     </p>
@@ -856,3 +857,4 @@ export default function CrmPage() {
     );
 }
     
+

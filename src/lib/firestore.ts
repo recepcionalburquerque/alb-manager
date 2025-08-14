@@ -1225,10 +1225,15 @@ export async function addPedido(data: NuevoPedidoData, user: UserInfo, crearNuev
     const newDocRef = doc(PedidosCollection);
     const now = Timestamp.now();
 
+    const itemsWithDefaultIva = data.items.map(item => ({
+        ...item,
+        ivaType: '21' as IvaType, // Assign default IVA type here
+    }));
+
     const newPedido: PedidoType = {
         id: newDocRef.id,
         numeroPedido: await getNextPedidoNumber(),
-        clienteId: clienteId || '', // Ensure clienteId is a string
+        clienteId: clienteId || '',
         clienteName: data.clienteName,
         type: data.type,
         status: 'Nuevo',
@@ -1245,7 +1250,7 @@ export async function addPedido(data: NuevoPedidoData, user: UserInfo, crearNuev
         },
         fechaCreacion: now,
         fechaLimiteCotizacion: data.fechaLimiteCotizacion ? Timestamp.fromDate(data.fechaLimiteCotizacion) : null,
-        items: data.items,
+        items: itemsWithDefaultIva,
     };
 
     batch.set(newDocRef, newPedido);
@@ -1260,7 +1265,6 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
         status: data.status,
         items: data.items,
         condicionesPago: data.condicionesPago,
-        ivaType: data.ivaType,
         ultimaGestion: {
             userId: user.id,
             userName: user.name,
@@ -1271,7 +1275,6 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     if (data.status === 'Rechazado') {
         updates.motivoRechazo = data.motivoRechazo;
     } else {
-        // Ensure reason is cleared if status changes from 'Rechazado'
         updates.motivoRechazo = deleteField();
     }
 
