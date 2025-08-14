@@ -192,13 +192,13 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                                     onBlur={() => setTimeout(() => setIsSuggestionsOpen(false), 150)}
                                     autoComplete="off"
                                 />
-                                {isSuggestionsOpen && clientSuggestions.length > 0 && (
+                                {isSuggestionsOpen && (clientSuggestions.length > 0 || showNewClientOption) && (
                                     <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-48 overflow-y-auto">
                                         {clientSuggestions.map(client => (
                                             <div 
                                                 key={client.id}
                                                 className="p-2 hover:bg-muted cursor-pointer text-sm"
-                                                onMouseDown={() => handleClientSelect(client)} // use onMouseDown to fire before blur
+                                                onMouseDown={() => handleClientSelect(client)}
                                             >
                                                 <p className="font-medium">{client.tradeName}</p>
                                                 <p className="text-xs text-muted-foreground">{client.businessName}</p>
@@ -225,10 +225,11 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
 
                          {showNewClientOption && (
                             <div className="p-3 bg-muted/50 border rounded-md animate-in fade-in-50">
-                                <p className="text-sm text-muted-foreground">"{clientSearch}" no se encontró en el catálogo.</p>
-                                <div className="flex items-center space-x-2 mt-2">
+                                <div className="flex items-center space-x-2">
                                     <Checkbox id="create-client" checked={createClientCheck} onCheckedChange={(checked) => setCreateClientCheck(!!checked)} />
-                                    <Label htmlFor="create-client" className="font-normal text-sm">Registrar como nuevo cliente al guardar este pedido</Label>
+                                    <Label htmlFor="create-client" className="font-normal text-sm">
+                                        Registrar "{clientSearch}" como nuevo cliente al guardar este pedido.
+                                    </Label>
                                 </div>
                             </div>
                         )}
@@ -377,7 +378,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                 status: order.status,
                 items: order.items.map(item => ({
                     ...item,
-                    ivaType: item.ivaType ?? '21' // **BUG FIX**: Default to 21% if not set to prevent 'undefined'
+                    ivaType: item.ivaType ?? '21'
                 })),
                 condicionesPago: order.condicionesPago ?? clientData?.paymentTerms ?? '',
                 motivoRechazo: order.motivoRechazo ?? { razones: [], detalle: '' },
@@ -455,16 +456,21 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                                             <Input {...register(`items.${index}.unitPrice`)} type="number" step="0.01" placeholder="Precio Unit." className="pl-6" />
                                         </div>
                                         <Input {...register(`items.${index}.deliveryTime`)} type="number" placeholder="Plazo (días)" />
-                                        <Controller name={`items.${index}.ivaType`} control={control} render={({ field }) => (
-                                             <Select onValueChange={field.onChange} value={field.value ?? '21'}>
-                                                <SelectTrigger><SelectValue/></SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="21">IVA 21%</SelectItem>
-                                                    <SelectItem value="10.5">IVA 10.5%</SelectItem>
-                                                    <SelectItem value="0">Exento</SelectItem>
-                                                </SelectContent>
-                                             </Select>
-                                        )}/>
+                                        <Controller
+                                            name={`items.${index}.ivaType`}
+                                            control={control}
+                                            defaultValue={item.ivaType ?? '21'}
+                                            render={({ field }) => (
+                                                <Select onValueChange={field.onChange} value={field.value ?? '21'}>
+                                                    <SelectTrigger><SelectValue/></SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="21">IVA 21%</SelectItem>
+                                                        <SelectItem value="10.5">IVA 10.5%</SelectItem>
+                                                        <SelectItem value="0">Exento</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            )}
+                                        />
                                     </div>
                                     <p className="text-xs text-muted-foreground text-right">
                                        Plazo de entrega: {formatDeliveryTime(watch(`items.${index}.deliveryTime`))}
