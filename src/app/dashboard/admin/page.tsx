@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Users, Wrench, Link as LinkIcon, Search, Loader2, Info, User as UserIcon } from 'lucide-react';
+import { Clock, Users, Wrench, Link as LinkIcon, Search, Loader2, Info, User as UserIcon, CopyPlus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
@@ -76,6 +76,7 @@ interface AggregatedTaskInfo {
     isMecanizado: boolean;
     isCollaboration: boolean;
     isTransfer: boolean;
+    isRework: boolean;
 }
 
 // --- New Paginated OT Summary Component ---
@@ -193,6 +194,7 @@ function PaginatedOtSummary() {
             const aggregatedTasks: AggregatedTaskInfo[] = Object.entries(tasksGroupedByType).map(([taskType, taskSegments]) => {
                 const firstSegment = taskSegments[0];
                 const isCollaboration = taskSegments.some(s => s.collaborationInfo);
+                const isRework = taskSegments.some(s => (s as any).origin === 'rework');
                 let totalActualTimeSeconds = 0;
                 const participantContributions: Record<string, number> = {};
     
@@ -244,6 +246,7 @@ function PaginatedOtSummary() {
                     isMecanizado: firstSegment.details.task === 'mecanizado_torneria',
                     isCollaboration,
                     isTransfer: taskSegments.some(s => s.transferId),
+                    isRework,
                 };
             });
     
@@ -414,13 +417,16 @@ function PaginatedOtSummary() {
                                                             {(task.isCollaboration || task.isTransfer) && (
                                                                 <Badge variant="outline" className='border-blue-500 text-blue-600 mt-1 sm:mt-0'><LinkIcon className="h-3 w-3 mr-1" />{task.isCollaboration ? 'Colaboración' : 'Transferencia'}</Badge>
                                                             )}
+                                                            {task.isRework && (
+                                                                <Badge variant="outline" className='border-orange-500 text-orange-600 mt-1 sm:mt-0'><CopyPlus className="h-3 w-3 mr-1" />Re-trabajo</Badge>
+                                                            )}
                                                             <div className="block md:hidden text-xs text-muted-foreground mt-1">({task.participants.map(p => p.userName).join(', ')})</div>
                                                           </div>
                                                         </TableCell>
                                                         <TableCell className="hidden md:table-cell">
                                                             <TooltipProvider>
                                                                 <Tooltip>
-                                                                    <TooltipTrigger><span className="cursor-help hover:underline">{task.participants.map(p => p.userName).join(', ')}</span></TooltipTrigger>
+                                                                    <TooltipTrigger><span className="cursor-help hover:underline">{task.participants.map(p => p.userName).join(', ') }</span></TooltipTrigger>
                                                                     <TooltipContent>
                                                                         <div className="space-y-1 p-1"><p className="font-bold">Aporte Total por Operario:</p>{task.participants.map(p => (<div key={p.userId} className="flex justify-between gap-4"><span>{p.userName}:</span><span className="font-mono">{formatHoursAndMinutes(p.totalTime)}</span></div>))}</div>
                                                                     </TooltipContent>

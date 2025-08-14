@@ -508,6 +508,39 @@ export async function addExternalService(data: { id: string, cliente: string, se
     await batch.commit();
 }
 
+export async function addReworkTask(ot: OT, taskId: string, userId: string): Promise<void> {
+    await waitForAuth();
+    const taskDef = availableTasks.find(t => t.id === taskId);
+    if (!taskDef) throw new Error("Task definition not found.");
+
+    const idealTimes = await getIdealTimes();
+    const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${it.task}`, it.time]));
+    
+    const idealTimeId = `${ot.power}-${taskDef.label}`;
+    const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
+
+    const clients = await getClients();
+    const client = clients.find(c => c.name.toLowerCase() === ot.cliente?.toLowerCase());
+
+    const newTaskRef = doc(collection(db, 'tasks'));
+    const taskData = {
+        uniqueId: newTaskRef.id,
+        otId: ot.id,
+        details: {
+            ...ot,
+            task: taskId,
+            clientSpecifications: client?.specifications || [],
+        } as OTDetails,
+        taskName: taskDef.label,
+        suggestedTime,
+        status: 'Pendiente' as const,
+        userId: userId,
+        origin: 'rework', // The special flag for re-works
+    };
+    
+    await setDoc(newTaskRef, taskData);
+}
+
 
 // --- Task Management ---
 

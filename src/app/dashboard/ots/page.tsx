@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench } from "lucide-react";
+import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench, CopyPlus } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -90,7 +90,8 @@ function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNe
         setIsClient(true);
     }, []);
 
-    if (!isClient || !canCreateAndImport) return null;
+    if (!isClient) return null;
+    if (!canCreateAndImport) return null;
 
     return (
         <div className="flex items-center gap-2">
@@ -156,7 +157,9 @@ export default function OTsPage() {
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [serviceDialogOpen, setServiceDialogOpen] = useState(false);
   const [internalTaskDialogOpen, setInternalTaskDialogOpen] = useState(false);
+  const [reworkDialogOpen, setReworkDialogOpen] = useState(false); // New state for rework dialog
   const [internalTaskData, setInternalTaskData] = useState({ task: '', userId: '', destination: '' });
+  const [reworkData, setReworkData] = useState({ taskId: '', userId: '' }); // New state for rework data
   const [busyOperators, setBusyOperators] = useState<string[]>([]);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
@@ -463,6 +466,38 @@ export default function OTsPage() {
     setHistoryDialogOpen(true);
   };
 
+  const handleReworkClick = (ot: OT) => {
+    setSelectedOt(ot);
+    setReworkData({ taskId: '', userId: '' });
+    setReworkDialogOpen(true);
+  };
+  
+  const handleConfirmRework = () => {
+    if (!selectedOt || !reworkData.taskId || !reworkData.userId) {
+      toast({ title: "Datos incompletos", description: "Debe seleccionar una tarea y un operario.", variant: "destructive" });
+      return;
+    }
+    startTransition(async () => {
+      try {
+        await addReworkTask(selectedOt, reworkData.taskId, reworkData.userId);
+        setReworkDialogOpen(false);
+        setSelectedOt(null);
+        toast({
+          title: (
+            <div className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-green-600" />
+              <span className="font-semibold">Re-trabajo Asignado</span>
+            </div>
+          ),
+          description: `Se ha añadido una nueva tarea a la OT ${selectedOt.id}.`,
+        });
+      } catch (error) {
+        console.error("Error adding re-work task:", error);
+        toast({ title: "Error", description: "No se pudo asignar el re-trabajo.", variant: "destructive" });
+      }
+    });
+  };
+
   const handleAssignInternalTask = async () => {
     startTransition(async () => {
       if (!internalTaskData.task || !internalTaskData.userId) {
@@ -613,6 +648,10 @@ export default function OTsPage() {
         </DropdownMenuItem>
         {user?.role === 'Administrador' && (
             <>
+            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleReworkClick(ot); }}>
+                <CopyPlus className="mr-2 h-4 w-4" />
+                Añadir Tarea / Re-trabajo
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
                 <History className="mr-2 h-4 w-4" />
                 Forzar Estado
@@ -1044,6 +1083,54 @@ export default function OTsPage() {
                 <p className="text-center text-muted-foreground py-8">No hay historial de cambios para esta OT.</p>
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={reworkDialogOpen} onOpenChange={setReworkDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Añadir Tarea / Re-trabajo a OT: {selectedOt?.id}</DialogTitle>
+                <DialogDescription>
+                    Seleccione una tarea y un operario para crear un nuevo registro de trabajo en esta OT.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="rework-task-select">Tarea a Repetir</Label>
+                    <Select value={reworkData.taskId} onValueChange={(value) => setReworkData(prev => ({...prev, taskId: value}))}>
+                        <SelectTrigger id="rework-task-select">
+                            <SelectValue placeholder="Seleccione una tarea" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {allAvailableTasks.map(task => (
+                                <SelectItem key={task.id} value={task.id}>{task.label}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="rework-operator-select">Asignar a Operario</Label>
+                    <Select value={reworkData.userId} onValueChange={(value) => setReworkData(prev => ({...prev, userId: value}))}>
+                        <SelectTrigger id="rework-operator-select">
+                            <SelectValue placeholder="Seleccione un operario" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {operators.map(op => (
+                                <SelectItem key={op.id} value={op.id}>
+                                    <div className="flex items-center justify-between w-full">
+                                        <span>{op.name}</span>
+                                        {busyOperators.includes(op.id) && <Badge variant="destructive">Ocupado</Badge>}
+                                    </div>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                 <Button onClick={handleConfirmRework} disabled={isProcessing || !reworkData.taskId || !reworkData.userId}>
+                    {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Confirmar y Asignar Tarea
+                </Button>
+            </div>
         </DialogContent>
       </Dialog>
 
