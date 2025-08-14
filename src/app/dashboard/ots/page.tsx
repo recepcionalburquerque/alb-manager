@@ -32,6 +32,8 @@ import { ServiceForm } from '@/components/service-form';
 import type { CurrentTaskInfo } from '../tasks/current/page';
 import { availableTasks as allAvailableTasks } from '@/lib/constants';
 import { SparePartsForm } from '@/components/spare-parts-form';
+import type { SparePartsVoucher } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -79,6 +81,7 @@ export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
   const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
+  const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
@@ -168,7 +171,15 @@ export default function OTsPage() {
         setLiveTasks(tasks);
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
     });
-    return () => liveTasksUnsubscribe();
+
+    const vouchersUnsubscribe = onSnapshot(collection(db, 'valesRepuestos'), (snapshot) => {
+        setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucher));
+    });
+
+    return () => {
+        liveTasksUnsubscribe();
+        vouchersUnsubscribe();
+    };
   }, []);
 
   const resetPagination = useCallback(() => {
@@ -519,6 +530,25 @@ export default function OTsPage() {
   const canShowActions = user?.role === 'Administrador' || user?.role === 'Coordinador';
   const canCreateAndImport = user?.role === 'Administrador' || user?.role === 'Coordinador';
 
+  const vouchersMap = useMemo(() => {
+    const map = new Map<string, SparePartsVoucher['status']>();
+    sparePartsVouchers.forEach(v => {
+        map.set(v.otId, v.status);
+    });
+    return map;
+  }, [sparePartsVouchers]);
+
+  const SparePartStatusIcon = ({ otId }: { otId: string }) => {
+    const status = vouchersMap.get(otId);
+    if (!status) return null;
+
+    const isComplete = status === 'Completo';
+
+    return (
+        <Wrench className={cn("h-4 w-4", isComplete ? 'text-primary' : 'text-muted-foreground opacity-50')} />
+    );
+  };
+
   const OtActionsMenu = ({ ot }: { ot: OT }) => (
      <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -737,7 +767,12 @@ export default function OTsPage() {
                             <span className="text-muted-foreground">N/A</span>
                         )}
                         </TableCell>
-                        <TableCell><Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge></TableCell>
+                        <TableCell>
+                            <div className="flex items-center gap-2">
+                                <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                <SparePartStatusIcon otId={ot.id} />
+                            </div>
+                        </TableCell>
                         <TableCell className="text-right">
                         {canShowActions && <OtActionsMenu ot={ot} />}
                         </TableCell>
@@ -784,7 +819,10 @@ export default function OTsPage() {
                                 </div>
                             )}
                              <div className="flex justify-between items-center mt-2">
-                                <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                <div className="flex items-center gap-2">
+                                    <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                    <SparePartStatusIcon otId={ot.id} />
+                                </div>
                                 {canShowActions && <OtActionsMenu ot={ot} />}
                              </div>
                         </CardContent>

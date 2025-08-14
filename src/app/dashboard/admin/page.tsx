@@ -21,8 +21,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AiAgentChat } from '@/components/ai-agent-chat';
 import { onSnapshot, collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { IdealTime } from '@/lib/firestore';
+import type { IdealTime, SparePartsVoucher } from '@/lib/firestore';
 import { PriorityIcon } from '@/components/priority-icon';
+import { cn } from '@/lib/utils';
 
 const users = userDatabase.users;
 const OTS_PER_PAGE = 10;
@@ -82,6 +83,7 @@ function PaginatedOtSummary() {
     const [ots, setOts] = useState<OT[]>([]);
     const [tasksForOts, setTasksForOts] = useState<Record<string, (CompletedTask | CurrentTaskInfo)[]>>({});
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
+    const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isTasksLoading, setIsTasksLoading] = useState(false);
     
@@ -133,9 +135,13 @@ function PaginatedOtSummary() {
         const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
             setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
         });
+        const vouchersUnsubscribe = onSnapshot(collection(db, 'valesRepuestos'), (snapshot) => {
+            setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucher));
+        });
         return () => {
             unsubscribe.then(unsub => unsub());
             idealTimesUnsubscribe();
+            vouchersUnsubscribe();
         }
     }, [fetchOts]);
 
@@ -265,6 +271,25 @@ function PaginatedOtSummary() {
         return `${ot.rpm} RPM`;
     };
 
+    const vouchersMap = useMemo(() => {
+        const map = new Map<string, SparePartsVoucher['status']>();
+        sparePartsVouchers.forEach(v => {
+            map.set(v.otId, v.status);
+        });
+        return map;
+    }, [sparePartsVouchers]);
+    
+    const SparePartStatusIcon = ({ otId }: { otId: string }) => {
+        const status = vouchersMap.get(otId);
+        if (!status) return null;
+    
+        const isComplete = status === 'Completo';
+    
+        return (
+            <Wrench className={cn("h-4 w-4", isComplete ? 'text-primary' : 'text-muted-foreground opacity-50')} />
+        );
+    };
+
     return (
         <Card>
             <CardHeader>
@@ -321,7 +346,10 @@ function PaginatedOtSummary() {
                                     </div>
                                     <p className="text-xs text-muted-foreground capitalize mt-2">{ot.type} {ot.marca} - {ot.power} - {getDisplayRpm(ot)}</p>
                                     <div className="flex items-center justify-between text-sm mt-2">
-                                        <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                        <div className="flex items-center gap-2">
+                                            <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                            <SparePartStatusIcon otId={ot.id} />
+                                        </div>
                                         <div className="flex items-center gap-2">
                                             <span><Clock className="inline h-4 w-4 mr-1" />{formatHoursAndMinutes(ot.totalRealTime)} / {formatHoursAndMinutes(ot.totalExpectedTime)}</span>
                                         </div>
@@ -334,7 +362,10 @@ function PaginatedOtSummary() {
                                                 <span className="font-mono font-semibold">{ot.id}</span>
                                                 <span className="text-sm text-muted-foreground font-sans">({ot.cliente})</span>
                                             </div>
-                                            <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                                <SparePartStatusIcon otId={ot.id} />
+                                            </div>
                                             <Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge>
                                         </div>
                                         <div className="text-xs text-muted-foreground capitalize">
@@ -467,5 +498,3 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
-
-    

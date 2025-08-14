@@ -1,3 +1,4 @@
+
 // src/app/dashboard/tasks/page.tsx
 'use client';
 
@@ -9,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Loader2, AlertTriangle, Info, Clock, Calendar } from 'lucide-react';
+import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Loader2, AlertTriangle, Info, Clock, Calendar, Wrench } from 'lucide-react';
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
@@ -28,6 +29,7 @@ import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
+import type { SparePartsVoucher } from '@/lib/types';
 
 
 export interface OTDetails extends OT {
@@ -50,6 +52,7 @@ export default function TasksPage() {
   const [allOts, setAllOts] = useState<OT[]>([]);
   const [allClients, setAllClients] = useState<ClientWithId[]>([]);
   const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
+  const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
   const [selectedClient, setSelectedClient] = useState<ClientWithId | null>(null);
   const [hasActiveTask, setHasActiveTask] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -82,6 +85,10 @@ export default function TasksPage() {
     const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
         setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
     });
+    
+    const vouchersUnsubscribe = onSnapshot(collection(db, 'valesRepuestos'), (snapshot) => {
+        setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucher));
+    });
 
     const tasksQuery = query(collection(db, 'tasks'), where("userId", "==", currentUser.id), where("status", "==", "Finalizada"));
     const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
@@ -101,6 +108,7 @@ export default function TasksPage() {
       clientsUnsubscribe();
       idealTimesUnsubscribe();
       tasksUnsubscribe();
+      vouchersUnsubscribe();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
@@ -383,6 +391,27 @@ export default function TasksPage() {
       }
   };
 
+  const vouchersMap = useMemo(() => {
+    const map = new Map<string, SparePartsVoucher['status']>();
+    sparePartsVouchers.forEach(v => {
+        map.set(v.otId, v.status);
+    });
+    return map;
+  }, [sparePartsVouchers]);
+
+  const SparePartStatusIcon = ({ otId, taskId }: { otId: string, taskId: string }) => {
+    const status = vouchersMap.get(otId);
+    const dependentTasks = ['armado_ensayos'];
+    
+    if (!status || !dependentTasks.includes(taskId)) return null;
+
+    const isComplete = status === 'Completo';
+
+    return (
+        <Wrench className={cn("h-4 w-4", isComplete ? 'text-primary' : 'text-muted-foreground opacity-50')} />
+    );
+  };
+
   const renderContent = () => {
     if (hasActiveTask && mode !== 'selection') {
         resetManualEntry();
@@ -511,6 +540,7 @@ export default function TasksPage() {
                                                 <SelectItem key={task.id} value={task.id}>
                                                     <div className="flex items-center gap-2">
                                                         {hasSpec && <AlertTriangle className="h-4 w-4 text-orange-500" />}
+                                                        <SparePartStatusIcon otId={foundOt.id} taskId={task.id} />
                                                         <span>{task.label}</span>
                                                     </div>
                                                 </SelectItem>
