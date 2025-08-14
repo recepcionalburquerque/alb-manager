@@ -125,6 +125,7 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
     const handleClientSelect = (client: ClientWithId) => {
         setClientSearch(client.tradeName);
         setValue('clienteId', client.id);
+        setValue('clienteName', client.tradeName, { shouldValidate: true });
         setClientSuggestions([]);
         setIsSuggestionsOpen(false);
         setShowNewClientOption(false);
@@ -189,10 +190,11 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                                         setValue('clienteId', undefined); // Clear ID on manual change
                                         setIsSuggestionsOpen(true);
                                     }}
+                                    onFocus={() => setIsSuggestionsOpen(true)}
                                     onBlur={() => setTimeout(() => setIsSuggestionsOpen(false), 150)}
                                     autoComplete="off"
                                 />
-                                {isSuggestionsOpen && (clientSuggestions.length > 0 || showNewClientOption) && (
+                                {isSuggestionsOpen && (clientSuggestions.length > 0) && (
                                     <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-48 overflow-y-auto">
                                         {clientSuggestions.map(client => (
                                             <div 
@@ -449,28 +451,33 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                             {fields.map((item, index) => (
                                 <div key={item.id} className="p-3 border rounded-md space-y-3 bg-card">
                                     <p className="text-sm font-medium">{item.description}</p>
-                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                                    <div className={cn(
+                                        "grid grid-cols-1 gap-2",
+                                        selectedStatus === 'Presupuestado' ? "sm:grid-cols-4" : "sm:grid-cols-3"
+                                    )}>
                                         <Input {...register(`items.${index}.quantity`)} type="number" placeholder="Cantidad" />
                                         <div className="relative">
                                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                                             <Input {...register(`items.${index}.unitPrice`)} type="number" step="0.01" placeholder="Precio Unit." className="pl-6" />
                                         </div>
                                         <Input {...register(`items.${index}.deliveryTime`)} type="number" placeholder="Plazo (días)" />
-                                        <Controller
-                                            name={`items.${index}.ivaType`}
-                                            control={control}
-                                            defaultValue={item.ivaType ?? '21'}
-                                            render={({ field }) => (
-                                                <Select onValueChange={field.onChange} value={field.value ?? '21'}>
-                                                    <SelectTrigger><SelectValue/></SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="21">IVA 21%</SelectItem>
-                                                        <SelectItem value="10.5">IVA 10.5%</SelectItem>
-                                                        <SelectItem value="0">Exento</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                            )}
-                                        />
+                                        {selectedStatus === 'Presupuestado' && (
+                                            <Controller
+                                                name={`items.${index}.ivaType`}
+                                                control={control}
+                                                defaultValue={item.ivaType ?? '21'}
+                                                render={({ field }) => (
+                                                    <Select onValueChange={field.onChange} value={field.value ?? '21'}>
+                                                        <SelectTrigger><SelectValue/></SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="21">IVA 21%</SelectItem>
+                                                            <SelectItem value="10.5">IVA 10.5%</SelectItem>
+                                                            <SelectItem value="0">Exento</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                )}
+                                            />
+                                        )}
                                     </div>
                                     <p className="text-xs text-muted-foreground text-right">
                                        Plazo de entrega: {formatDeliveryTime(watch(`items.${index}.deliveryTime`))}
