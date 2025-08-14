@@ -155,11 +155,11 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                 </div>
 
                 {/* Tabla de Items */}
-                <Table className="text-[9px]">
+                <Table className="text-[12px]">
                     <TableHeader>
                         <TableRow className="bg-[#34495E] text-[#E67E22]">
                             <TableHead className="text-[#E67E22]">CANT</TableHead>
-                            <TableHead className="text-[#E67E22] w-[40%]">DETALLE DE OFERTA</TableHead>
+                            <TableHead className="text-[#E67E22]">DETALLE DE OFERTA</TableHead>
                             <TableHead className="text-[#E67E22]">PLAZO</TableHead>
                             <TableHead className="text-[#E67E22] text-right">P. UNITARIO</TableHead>
                             <TableHead className="text-[#E67E22] text-right">SUBTOTAL</TableHead>
