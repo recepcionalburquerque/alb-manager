@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -32,6 +32,7 @@ const navItems = {
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
     { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
+    { href: '/dashboard/repuestos', label: 'Repuestos', icon: Wrench, id: 'repuestos' },
   ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
@@ -40,6 +41,7 @@ const navItems = {
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
     { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
+    { href: '/dashboard/repuestos', label: 'Repuestos', icon: Wrench, id: 'repuestos' },
     { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
     { 
       label: 'Configuración', 
@@ -85,7 +87,7 @@ export function DashboardNav() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { user } = useTabSession();
-  const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount } = useNotificationCounts();
+  const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount, incompleteVouchersCount } = useNotificationCounts();
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
@@ -110,6 +112,9 @@ export function DashboardNav() {
       }
       if (activeRole === 'comprador' || activeRole === 'admin' || activeRole === 'coordinador') {
         if (id === 'requirements') return pendingRequirementsCount;
+      }
+      if ((activeRole === 'comprador' || activeRole === 'admin') && id === 'repuestos') {
+        return incompleteVouchersCount;
       }
       return 0;
   }

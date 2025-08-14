@@ -1,3 +1,4 @@
+
 // src/hooks/use-notification-counts.ts
 import { useState, useEffect } from 'react';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -11,6 +12,7 @@ export function useNotificationCounts() {
     const [suspendedTasksCount, setSuspendedTasksCount] = useState(0);
     const [pendingCollabsCount, setPendingCollabsCount] = useState(0);
     const [pendingRequirementsCount, setPendingRequirementsCount] = useState(0);
+    const [incompleteVouchersCount, setIncompleteVouchersCount] = useState(0);
 
     const userRole = user?.role;
 
@@ -21,6 +23,7 @@ export function useNotificationCounts() {
             setSuspendedTasksCount(0);
             setPendingCollabsCount(0);
             setPendingRequirementsCount(0);
+            setIncompleteVouchersCount(0);
             return;
         }
 
@@ -70,8 +73,7 @@ export function useNotificationCounts() {
             unsubscribers.push(unsubCollabs);
         }
         
-        // Listener for new Requirements (ONLY for Buyer)
-        if (userRole === 'Comprador') {
+        if (userRole === 'Comprador' || userRole === 'Administrador' || userRole === 'Coordinador') {
             const reqsQuery = query(collection(db, 'requirements'), where('status', '==', 'Solicitado'));
             const unsubReqs = onSnapshot(reqsQuery, (snapshot) => {
                 setPendingRequirementsCount(snapshot.size);
@@ -81,8 +83,20 @@ export function useNotificationCounts() {
             });
             unsubscribers.push(unsubReqs);
         } else {
-            // Ensure count is 0 for other roles
             setPendingRequirementsCount(0);
+        }
+        
+        if (userRole === 'Comprador' || userRole === 'Administrador') {
+            const vouchersQuery = query(collection(db, 'valesRepuestos'), where('status', '!=', 'Completo'));
+            const unsubVouchers = onSnapshot(vouchersQuery, (snapshot) => {
+                setIncompleteVouchersCount(snapshot.size);
+            }, (error) => {
+                console.error("Error in vouchers listener:", error);
+                setIncompleteVouchersCount(0);
+            });
+            unsubscribers.push(unsubVouchers);
+        } else {
+            setIncompleteVouchersCount(0);
         }
 
 
@@ -91,5 +105,5 @@ export function useNotificationCounts() {
         };
     }, [user, userRole]);
 
-    return { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount };
+    return { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount, incompleteVouchersCount };
 }
