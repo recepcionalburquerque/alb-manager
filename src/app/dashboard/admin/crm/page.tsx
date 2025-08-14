@@ -84,9 +84,10 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
     const [isSaving, setIsSaving] = useState(false);
     const [clientSearch, setClientSearch] = useState('');
     const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
+    const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
     const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-    const [clientExists, setClientExists] = useState<boolean | null>(null);
     const [createClientCheck, setCreateClientCheck] = useState(false);
+    const [showNewClientOption, setShowNewClientOption] = useState(false);
     
     const { register, handleSubmit, control, setValue, reset, watch, formState: { errors, isValid } } = useForm<NuevoPedidoFormData>({
         resolver: zodResolver(nuevoPedidoSchema),
@@ -103,28 +104,31 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
     });
 
     const debouncedClientSearch = useCallback(
-        debounce((query: string) => {
-            if (query.length > 2) {
-                const queryLower = query.toLowerCase();
-                const foundClient = clients.find(c => c.name.toLowerCase() === queryLower);
-                if (foundClient) {
-                    setClientExists(true);
-                    setValue('clienteId', foundClient.id);
-                } else {
-                    setClientExists(false);
-                    setValue('clienteId', undefined);
-                }
-            } else {
-                setClientExists(null);
-                setValue('clienteId', undefined);
-            }
-        }, 300),
-    [clients, setValue]);
+      debounce((query: string) => {
+          if (query.length > 2) {
+              const queryLower = query.toLowerCase();
+              const results = clients.filter(c => c.tradeName.toLowerCase().includes(queryLower));
+              setClientSuggestions(results);
+              setShowNewClientOption(results.length === 0);
+          } else {
+              setClientSuggestions([]);
+              setShowNewClientOption(false);
+          }
+      }, 300),
+    [clients]);
     
     useEffect(() => {
-        debouncedClientSearch(clientSearch);
         setValue('clienteName', clientSearch, { shouldValidate: true });
+        debouncedClientSearch(clientSearch);
     }, [clientSearch, debouncedClientSearch, setValue]);
+    
+    const handleClientSelect = (client: ClientWithId) => {
+        setClientSearch(client.tradeName);
+        setValue('clienteId', client.id);
+        setClientSuggestions([]);
+        setIsSuggestionsOpen(false);
+        setShowNewClientOption(false);
+    };
     
     const onSubmit = async (data: NuevoPedidoFormData) => {
         if (!user) {
@@ -133,15 +137,15 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
         }
         setIsSaving(true);
         try {
-            await addPedido(data, user, createClientCheck && clientExists === false);
+            await addPedido(data, user, createClientCheck && showNewClientOption);
             toast({
                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Pedido Creado</span></div>,
                 description: `El pedido para ${data.clienteName} ha sido registrado.`,
             });
             reset();
             setClientSearch('');
-            setClientExists(null);
             setCreateClientCheck(false);
+            setShowNewClientOption(false);
             setIsOpen(false);
         } catch (error) {
             console.error(error);
@@ -157,7 +161,8 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
             if (!open) {
                 reset();
                 setClientSearch('');
-                setClientExists(null);
+                setClientSuggestions([]);
+                setShowNewClientOption(false);
                 setCreateClientCheck(false);
             }
         }}>
@@ -173,25 +178,32 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                 </DialogHeader>
                  <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 overflow-y-auto pr-2">
                         <div className="grid md:grid-cols-2 gap-4">
-                             <div className="grid gap-1.5">
+                             <div className="grid gap-1.5 relative">
                                 <Label htmlFor="cliente-nuevo">Cliente</Label>
                                  <Input 
                                     id="cliente-nuevo" 
                                     placeholder="Buscar o crear cliente..." 
                                     value={clientSearch}
-                                    onChange={(e) => setClientSearch(e.target.value)}
+                                    onChange={(e) => {
+                                        setClientSearch(e.target.value);
+                                        setValue('clienteId', undefined); // Clear ID on manual change
+                                        setIsSuggestionsOpen(true);
+                                    }}
+                                    onBlur={() => setTimeout(() => setIsSuggestionsOpen(false), 150)}
                                     autoComplete="off"
                                 />
-                                {clientExists === true && (
-                                    <p className="text-sm text-green-600">Cliente existente.</p>
-                                )}
-                                {clientExists === false && (
-                                    <div className="p-2 bg-yellow-50 border border-yellow-200 rounded-md">
-                                        <p className="text-sm text-yellow-800">Nuevo cliente. ¿Desea registrarlo en el catálogo?</p>
-                                        <div className="flex items-center space-x-2 mt-2">
-                                            <Checkbox id="create-client" checked={createClientCheck} onCheckedChange={(checked) => setCreateClientCheck(!!checked)} />
-                                            <Label htmlFor="create-client" className="font-normal text-sm">Sí, registrar nuevo cliente</Label>
-                                        </div>
+                                {isSuggestionsOpen && clientSuggestions.length > 0 && (
+                                    <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-48 overflow-y-auto">
+                                        {clientSuggestions.map(client => (
+                                            <div 
+                                                key={client.id}
+                                                className="p-2 hover:bg-muted cursor-pointer text-sm"
+                                                onMouseDown={() => handleClientSelect(client)} // use onMouseDown to fire before blur
+                                            >
+                                                <p className="font-medium">{client.tradeName}</p>
+                                                <p className="text-xs text-muted-foreground">{client.businessName}</p>
+                                            </div>
+                                        ))}
                                     </div>
                                 )}
                                 {errors.clienteName && <p className="text-sm text-destructive">{errors.clienteName.message}</p>}
@@ -210,6 +222,17 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                                 {errors.type && <p className="text-sm text-destructive">{errors.type.message}</p>}
                             </div>
                         </div>
+
+                         {showNewClientOption && (
+                            <div className="p-3 bg-muted/50 border rounded-md animate-in fade-in-50">
+                                <p className="text-sm text-muted-foreground">"{clientSearch}" no se encontró en el catálogo.</p>
+                                <div className="flex items-center space-x-2 mt-2">
+                                    <Checkbox id="create-client" checked={createClientCheck} onCheckedChange={(checked) => setCreateClientCheck(!!checked)} />
+                                    <Label htmlFor="create-client" className="font-normal text-sm">Registrar como nuevo cliente al guardar este pedido</Label>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="grid md:grid-cols-2 gap-4">
                             <div className="grid gap-1.5">
                                 <Label htmlFor="fecha-limite">Fecha Límite para Cotizar (Opcional)</Label>
@@ -819,3 +842,4 @@ export default function CrmPage() {
         </div>
     );
 }
+    
