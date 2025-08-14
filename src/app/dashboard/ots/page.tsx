@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
 import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService } from '@/lib/firestore';
-import { onSnapshot, collection, query, where, orderBy, limit, startAfter, getDocs, limitToLast, endBefore, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
+import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
@@ -77,6 +77,81 @@ const internalTasks = [
     { id: 'retiro_materiales_equipos', label: 'Retiro de materiales/equipos' },
 ];
 
+function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNewInternalTask }: {
+    canCreateAndImport: boolean | undefined;
+    onImport: (open: boolean) => void;
+    onNewOt: (open: boolean) => void;
+    onNewService: (open: boolean) => void;
+    onNewInternalTask: (open: boolean) => void;
+}) {
+    return (
+        <div className="flex items-center gap-2">
+            {canCreateAndImport && (
+                <>
+                    <Dialog onOpenChange={onImport}>
+                        <DialogTrigger asChild>
+                            <Button variant="outline">
+                                <FileUp className="mr-2 h-4 w-4" />
+                                Importar
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-[625px]">
+                            <DialogHeader>
+                                <DialogTitle className="font-headline">Importar Órdenes de Trabajo</DialogTitle>
+                                <DialogDescription>
+                                    Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <OtImporter onImport={() => onImport(false)} />
+                        </DialogContent>
+                    </Dialog>
+                    <Button variant="outline" /*onClick={handleExport}*/ >
+                        <FileDown className="mr-2 h-4 w-4" />
+                        Exportar
+                    </Button>
+                    <div className="flex rounded-md shadow-sm">
+                        <Dialog onOpenChange={onNewOt}>
+                            <DialogTrigger asChild>
+                                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-r-none">
+                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    Crear Nueva OT
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+                                <DialogHeader>
+                                    <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
+                                    <DialogDescription>
+                                        Complete los detalles de la nueva orden de trabajo.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <OtForm onSubmit={() => onNewOt(false)} />
+                            </DialogContent>
+                        </Dialog>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20 bg-primary hover:bg-primary/90 text-primary-foreground">
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => onNewService(true)}>
+                                    <Truck className="mr-2 h-4 w-4" />
+                                    <span>Crear Servicio Externo</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => onNewInternalTask(true)}>
+                                    <PenSquare className="mr-2 h-4 w-4" />
+                                    <span>Asignar Tarea Interna</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
+
+
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
@@ -94,8 +169,6 @@ export default function OTsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [isClient, setIsClient] = useState(false);
   
-  // Pagination state
-  const [pageDocs, setPageDocs] = useState<(QueryDocumentSnapshot<DocumentData> | null)[]>([null]);
   const [isLastPage, setIsLastPage] = useState(false);
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -119,39 +192,35 @@ export default function OTsPage() {
     setIsClient(true);
   }, []);
   
-  // Main data fetching effect with pagination
-  useEffect(() => {
+  const fetchOts = useCallback(() => {
     setIsLoading(true);
 
     const activeStatusFilters = (Object.keys(statusFilter) as Array<OT['status']>)
       .filter(status => statusFilter[status]);
     
-    // If no statuses are selected, don't fetch anything.
     if (activeStatusFilters.length === 0 && !searchQuery) {
       setOts([]);
       setIsLoading(false);
       setIsLastPage(true);
-      return;
+      return () => {};
     }
 
     let q = query(collection(db, 'ots'));
 
-    // Apply filters
     if (searchQuery) {
         q = query(q, where('id', '>=', searchQuery.toUpperCase()), where('id', '<=', searchQuery.toUpperCase() + '\uf8ff'));
     } else {
         if (priorityFilter !== 'all') {
             q = query(q, where('prioridad', '==', priorityFilter));
         }
-        if (activeStatusFilters.length > 0 && activeStatusFilters.length < 3) { // Avoid 'in' query for all statuses
+        if (activeStatusFilters.length > 0 && activeStatusFilters.length < 3) {
             q = query(q, where('status', 'in', activeStatusFilters));
         }
     }
     
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    return onSnapshot(q, (snapshot) => {
         const newOts = snapshot.docs.map(doc => doc.data() as OT);
         
-        // Sort client-side since compound queries require indexes
         newOts.sort((a, b) => b.id.localeCompare(a.id));
 
         const startIndex = (currentPage - 1) * OTS_PER_PAGE;
@@ -164,10 +233,12 @@ export default function OTsPage() {
         console.error("Error fetching OTs:", error);
         setIsLoading(false);
     });
-
-    return () => unsubscribe();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, priorityFilter, statusFilter, searchQuery]);
+
+  useEffect(() => {
+      const unsubscribe = fetchOts();
+      return () => unsubscribe();
+  }, [fetchOts]);
 
   useEffect(() => {
     getIdealTimes().then(setIdealTimes);
@@ -187,12 +258,6 @@ export default function OTsPage() {
     };
   }, []);
 
-  const resetPagination = useCallback(() => {
-    setCurrentPage(1);
-    setPageDocs([null]);
-    setIsLastPage(false);
-  }, []);
-
   const handleNextPage = () => {
     if (!isLastPage) {
         setCurrentPage(prev => prev + 1);
@@ -205,7 +270,6 @@ export default function OTsPage() {
       }
   };
   
-  // Reset pagination when filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [priorityFilter, statusFilter, searchQuery]);
@@ -239,7 +303,7 @@ export default function OTsPage() {
             ),
             description: `La OT ${newOt.id} ha sido creada exitosamente.` 
         });
-        resetPagination();
+        setCurrentPage(1);
       } catch (error) {
         console.error("Error adding OT to Firestore:", error);
         toast({ title: "Error", description: "No se pudo guardar la nueva OT.", variant: "destructive" });
@@ -272,7 +336,7 @@ export default function OTsPage() {
                 ),
                 description: `El servicio para la OT ${serviceData.id} ha sido registrado y asignado.`,
             });
-             resetPagination();
+             setCurrentPage(1);
         } catch (error) {
              console.error("Error adding Service OT to Firestore:", error);
              toast({ title: "Error", description: "No se pudo guardar el nuevo servicio.", variant: "destructive" });
@@ -353,7 +417,7 @@ export default function OTsPage() {
                 ),
                 description: `${newOts.length} nuevas órdenes de trabajo han sido añadidas.`,
             });
-            resetPagination();
+            setCurrentPage(1);
         } catch(e) {
             toast({ title: "Error de Importación", description: "Algunas OTs no pudieron ser importadas.", variant: "destructive" });
         }
@@ -608,72 +672,6 @@ export default function OTsPage() {
     </DropdownMenu>
   );
 
-  const PageActions = () => (
-    <div className="flex items-center gap-2">
-      {canCreateAndImport && (
-        <>
-          <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline">
-                <FileUp className="mr-2 h-4 w-4" />
-                Importar
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[625px]">
-              <DialogHeader>
-                <DialogTitle className="font-headline">Importar Órdenes de Trabajo</DialogTitle>
-                <DialogDescription>
-                  Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
-                </DialogDescription>
-              </DialogHeader>
-              <OtImporter onImport={handleAddImportedOts} />
-            </DialogContent>
-          </Dialog>
-          <Button variant="outline" onClick={handleExport}>
-            <FileDown className="mr-2 h-4 w-4" />
-            Exportar
-          </Button>
-          <div className="flex rounded-md shadow-sm">
-            <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-              <DialogTrigger asChild>
-                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-r-none">
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  Crear Nueva OT
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
-                  <DialogDescription>
-                    Complete los detalles de la nueva orden de trabajo.
-                  </DialogDescription>
-                </DialogHeader>
-                <OtForm onSubmit={handleAddOt} />
-              </DialogContent>
-            </Dialog>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20 bg-primary hover:bg-primary/90 text-primary-foreground">
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setServiceDialogOpen(true)}>
-                  <Truck className="mr-2 h-4 w-4" />
-                  <span>Crear Servicio Externo</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setInternalTaskDialogOpen(true)}>
-                  <PenSquare className="mr-2 h-4 w-4" />
-                  <span>Asignar Tarea Interna</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </>
-      )}
-    </div>
-  );
-
   return (
     <div className="space-y-8 p-4 md:p-6 lg:p-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -681,7 +679,15 @@ export default function OTsPage() {
             <h1 className="text-3xl font-headline font-bold">Gestión de Órdenes de Trabajo</h1>
             <p className="text-muted-foreground">Cree, importe y administre las OTs de la planta desde la nube.</p>
         </div>
-        {isClient && <PageActions />}
+        {isClient && 
+            <PageActions 
+                canCreateAndImport={canCreateAndImport}
+                onImport={setImportDialogOpen}
+                onNewOt={setCreateDialogOpen}
+                onNewService={setServiceDialogOpen}
+                onNewInternalTask={setInternalTaskDialogOpen}
+            />
+        }
       </div>
 
       <Card>
@@ -884,7 +890,7 @@ export default function OTsPage() {
               Modifique los detalles de la orden de trabajo.
             </DialogDescription>
           </DialogHeader>
-          <OtForm onSubmit={handleUpdateOt} initialData={editingOt}/>
+          <OtForm onSubmit={() => setEditDialogOpen(false)} initialData={editingOt}/>
         </DialogContent>
       </Dialog>
 
@@ -896,7 +902,7 @@ export default function OTsPage() {
                     Cree una OT y asigne la tarea de servicio externo a uno o más operarios.
                 </DialogDescription>
             </DialogHeader>
-            <ServiceForm onSubmit={handleAddService} busyOperators={busyOperators} />
+            <ServiceForm onSubmit={() => setServiceDialogOpen(false)} busyOperators={busyOperators} />
         </DialogContent>
       </Dialog>
 
