@@ -1350,6 +1350,12 @@ export async function addSparePartsVoucher(
     await setDoc(newVoucherRef, newVoucher);
 }
 
+export async function deleteSparePartsVoucher(voucherId: string): Promise<void> {
+    await waitForAuth();
+    const voucherRef = doc(ValesRepuestosCollection, voucherId);
+    await deleteDoc(voucherRef);
+}
+
 
 export const deleteField = firestoreDeleteField;
 export { collection, addDoc, doc, setDoc };

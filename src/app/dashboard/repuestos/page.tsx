@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle, Search } from "lucide-react";
+import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle, Search, Trash2 } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -23,9 +23,11 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import { deleteField } from '@/lib/firestore';
+import { deleteSparePartsVoucher } from '@/lib/firestore';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 
 const VOUCHERS_PER_PAGE = 10;
@@ -54,6 +56,7 @@ export default function RepuestosPage() {
     const [statusFilter, setStatusFilter] = useState<'all' | SparePartsVoucher['status']>('all');
 
     const canEdit = user?.role === 'Comprador' || user?.role === 'Administrador';
+    const canDelete = user?.role === 'Administrador';
 
     useEffect(() => {
         setIsLoading(true);
@@ -111,6 +114,19 @@ export default function RepuestosPage() {
         } catch (error) {
             console.error("Error updating voucher:", error);
             toast({ title: "Error", description: "No se pudo actualizar el vale.", variant: "destructive"});
+        }
+    };
+
+    const handleDeleteVoucher = async (voucherId: string) => {
+        try {
+            await deleteSparePartsVoucher(voucherId);
+            toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale Eliminado</span></div>,
+                description: `El vale de repuestos ha sido eliminado.`
+            });
+        } catch (error) {
+            console.error("Error deleting voucher:", error);
+            toast({ title: "Error", description: "No se pudo eliminar el vale.", variant: "destructive"});
         }
     };
     
@@ -189,9 +205,39 @@ export default function RepuestosPage() {
                                                 {voucher.completedAt && <p className="text-green-600">Completado: {format(new Date(voucher.completedAt), 'dd/MM/yy')}</p>}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Button variant="outline" size="sm" onClick={() => openEditDialog(voucher)}>
-                                                    <Edit className="mr-2 h-4 w-4" /> Gestionar
-                                                </Button>
+                                                <AlertDialog>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent>
+                                                            <DropdownMenuItem onSelect={() => openEditDialog(voucher)}>
+                                                                <Edit className="mr-2 h-4 w-4" /> Gestionar
+                                                            </DropdownMenuItem>
+                                                            {canDelete && (
+                                                                <AlertDialogTrigger asChild>
+                                                                    <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={e => e.preventDefault()}>
+                                                                        <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                                                                    </DropdownMenuItem>
+                                                                </AlertDialogTrigger>
+                                                            )}
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>¿Está seguro de eliminar este vale?</AlertDialogTitle>
+                                                            <AlertDialogDescription>
+                                                                Esta acción es permanente y no se puede deshacer. Se eliminará el vale de repuestos para la OT {voucher.otId}.
+                                                            </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={() => handleDeleteVoucher(voucher.id)} className="bg-destructive hover:bg-destructive/90">
+                                                                Sí, eliminar
+                                                            </AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
                                             </TableCell>
                                         </TableRow>
                                     )
@@ -263,7 +309,7 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
         setItems(currentItems => currentItems.map(item => ({ ...item, completed: checked })));
     };
     
-    const handleSave = () => {
+    const handleSave = async () => {
         const completedCount = items.filter(item => item.completed).length;
         let newStatus: SparePartsVoucher['status'];
         const updates: any = { items, status: '' };
