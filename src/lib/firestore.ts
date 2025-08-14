@@ -516,6 +516,7 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
     const idealTimes = await getIdealTimes();
     const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${it.task}`, it.time]));
     
+    // The key for idealTimes is the label, not the ID.
     const idealTimeId = `${ot.power}-${taskDef.label}`;
     const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
 
@@ -543,6 +544,14 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
 
 
 // --- Task Management ---
+
+export async function getTasksForOt(otId: string): Promise<CurrentTaskInfo[]> {
+    await waitForAuth();
+    const q = query(TasksCollection, where("otId", "==", otId));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+}
+
 
 export async function getLiveTasks(): Promise<Record<string, CurrentTaskInfo>> {
     await waitForAuth();

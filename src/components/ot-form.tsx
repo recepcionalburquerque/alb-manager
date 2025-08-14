@@ -17,7 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
 import { Checkbox } from './ui/checkbox';
-import { getClients, getIdealTimes } from '@/lib/firestore';
+import { getClients, getIdealTimes, getTasksForOt } from '@/lib/firestore';
 import type { ClientWithId, Specification } from './client-form';
 import { debounce } from 'lodash';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -25,6 +25,7 @@ import { Calendar } from './ui/calendar';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
@@ -132,6 +133,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const [binaryShortcut, setBinaryShortcut] = useState('');
     const [hpOptions, setHpOptions] = useState<string[]>([]);
     const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+    const [otTasks, setOtTasks] = useState<CurrentTaskInfo[]>([]); // State for existing tasks
 
     useEffect(() => {
         const fetchInitialData = async () => {
@@ -151,6 +153,13 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         };
         fetchInitialData();
     }, []);
+
+    // Fetch existing tasks when editing an OT
+    useEffect(() => {
+        if (initialData?.id) {
+            getTasksForOt(initialData.id).then(setOtTasks);
+        }
+    }, [initialData]);
 
     const watchRpm = watch('rpm');
     const watchTasks = watch('tasks') || [];
@@ -478,12 +487,18 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                     control={control}
                     render={({ field }) => (
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-2 rounded-lg border p-4">
-                            {availableTasks.map(task => (
+                            {availableTasks.map(task => {
+                                const existingTask = otTasks.find(t => t.details.task === task.id);
+                                const isLocked = !!existingTask && existingTask.status !== 'Pendiente';
+
+                                return (
                                 <div key={task.id} className="flex items-center space-x-2">
                                     <Checkbox 
                                         id={`task-${task.id}`}
                                         checked={field.value?.includes(task.id) || false}
+                                        disabled={isLocked}
                                         onCheckedChange={(checked) => {
+                                            if (isLocked) return;
                                             const currentTasks = field.value || [];
                                             const newTasks = checked
                                                 ? [...currentTasks, task.id]
@@ -491,9 +506,9 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                                             field.onChange(newTasks);
                                         }}
                                     />
-                                    <Label htmlFor={`task-${task.id}`} className="text-sm font-normal">{task.label}</Label>
+                                    <Label htmlFor={`task-${task.id}`} className={cn("text-sm font-normal", isLocked && "text-muted-foreground cursor-not-allowed")}>{task.label}</Label>
                                 </div>
-                            ))}
+                            )})}
                         </div>
                     )}
                 />
