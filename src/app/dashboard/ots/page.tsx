@@ -80,73 +80,45 @@ const internalTasks = [
 function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNewInternalTask }: {
     canCreateAndImport: boolean | undefined;
     onImport: (open: boolean) => void;
-    onNewOt: (open: boolean) => void;
-    onNewService: (open: boolean) => void;
-    onNewInternalTask: (open: boolean) => void;
+    onNewOt: () => void;
+    onNewService: () => void;
+    onNewInternalTask: () => void;
 }) {
+     if (!canCreateAndImport) return null;
+
     return (
         <div className="flex items-center gap-2">
-            {canCreateAndImport && (
-                <>
-                    <Dialog onOpenChange={onImport}>
-                        <DialogTrigger asChild>
-                            <Button variant="outline">
-                                <FileUp className="mr-2 h-4 w-4" />
-                                Importar
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-[625px]">
-                            <DialogHeader>
-                                <DialogTitle className="font-headline">Importar Órdenes de Trabajo</DialogTitle>
-                                <DialogDescription>
-                                    Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <OtImporter onImport={() => onImport(false)} />
-                        </DialogContent>
-                    </Dialog>
-                    <Button variant="outline" /*onClick={handleExport}*/ >
-                        <FileDown className="mr-2 h-4 w-4" />
-                        Exportar
-                    </Button>
-                    <div className="flex rounded-md shadow-sm">
-                        <Dialog onOpenChange={onNewOt}>
-                            <DialogTrigger asChild>
-                                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-r-none">
-                                    <PlusCircle className="mr-2 h-4 w-4" />
-                                    Crear Nueva OT
-                                </Button>
-                            </DialogTrigger>
-                            <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
-                                <DialogHeader>
-                                    <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
-                                    <DialogDescription>
-                                        Complete los detalles de la nueva orden de trabajo.
-                                    </DialogDescription>
-                                </DialogHeader>
-                                <OtForm onSubmit={() => onNewOt(false)} />
-                            </DialogContent>
-                        </Dialog>
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20 bg-primary hover:bg-primary/90 text-primary-foreground">
-                                    <ChevronDown className="h-4 w-4" />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem onSelect={() => onNewService(true)}>
-                                    <Truck className="mr-2 h-4 w-4" />
-                                    <span>Crear Servicio Externo</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => onNewInternalTask(true)}>
-                                    <PenSquare className="mr-2 h-4 w-4" />
-                                    <span>Asignar Tarea Interna</span>
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                </>
-            )}
+            <Button variant="outline" onClick={() => onImport(true)}>
+                <FileUp className="mr-2 h-4 w-4" />
+                Importar
+            </Button>
+            <Button variant="outline" >
+                <FileDown className="mr-2 h-4 w-4" />
+                Exportar
+            </Button>
+            <div className="flex rounded-md shadow-sm">
+                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-r-none" onClick={onNewOt}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Crear Nueva OT
+                </Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20 bg-primary hover:bg-primary/90 text-primary-foreground">
+                            <ChevronDown className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={onNewService}>
+                            <Truck className="mr-2 h-4 w-4" />
+                            <span>Crear Servicio Externo</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={onNewInternalTask}>
+                            <PenSquare className="mr-2 h-4 w-4" />
+                            <span>Asignar Tarea Interna</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
         </div>
     );
 }
@@ -167,7 +139,6 @@ export default function OTsPage() {
     Finalizado: false, // Default to not showing finalized OTs
   });
   const [currentPage, setCurrentPage] = useState(1);
-  const [isClient, setIsClient] = useState(false);
   
   const [isLastPage, setIsLastPage] = useState(false);
 
@@ -188,10 +159,6 @@ export default function OTsPage() {
   const { toast } = useToast();
   const { user } = useTabSession();
 
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
-  
   const fetchOts = useCallback(() => {
     setIsLoading(true);
 
@@ -218,7 +185,7 @@ export default function OTsPage() {
         }
     }
     
-    return onSnapshot(q, (snapshot) => {
+    const unsubscribe = onSnapshot(q, (snapshot) => {
         const newOts = snapshot.docs.map(doc => doc.data() as OT);
         
         newOts.sort((a, b) => b.id.localeCompare(a.id));
@@ -233,11 +200,15 @@ export default function OTsPage() {
         console.error("Error fetching OTs:", error);
         setIsLoading(false);
     });
+    return unsubscribe;
   }, [currentPage, priorityFilter, statusFilter, searchQuery]);
 
+
   useEffect(() => {
-      const unsubscribe = fetchOts();
-      return () => unsubscribe();
+    const unsubscribe = fetchOts();
+    return () => {
+      if(unsubscribe) unsubscribe();
+    }
   }, [fetchOts]);
 
   useEffect(() => {
@@ -609,7 +580,7 @@ export default function OTsPage() {
   const SparePartStatusIcon = ({ otId }: { otId: string }) => {
     const status = vouchersMap.get(otId);
     if (!status) return null;
-
+    
     const isComplete = status === 'Completo';
 
     return (
@@ -679,15 +650,13 @@ export default function OTsPage() {
             <h1 className="text-3xl font-headline font-bold">Gestión de Órdenes de Trabajo</h1>
             <p className="text-muted-foreground">Cree, importe y administre las OTs de la planta desde la nube.</p>
         </div>
-        {isClient && 
-            <PageActions 
-                canCreateAndImport={canCreateAndImport}
-                onImport={setImportDialogOpen}
-                onNewOt={setCreateDialogOpen}
-                onNewService={setServiceDialogOpen}
-                onNewInternalTask={setInternalTaskDialogOpen}
-            />
-        }
+        <PageActions 
+            canCreateAndImport={canCreateAndImport}
+            onImport={setImportDialogOpen}
+            onNewOt={() => setCreateDialogOpen(true)}
+            onNewService={() => setServiceDialogOpen(true)}
+            onNewInternalTask={() => setInternalTaskDialogOpen(true)}
+        />
       </div>
 
       <Card>
@@ -788,7 +757,7 @@ export default function OTsPage() {
                             </div>
                         </TableCell>
                         <TableCell className="text-right">
-                        {isClient && <OtActionsMenu ot={ot} />}
+                            <OtActionsMenu ot={ot} />
                         </TableCell>
                     </TableRow>
                     ))
@@ -837,7 +806,7 @@ export default function OTsPage() {
                                     <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
                                     <SparePartStatusIcon otId={ot.id} />
                                 </div>
-                                {isClient && <OtActionsMenu ot={ot} />}
+                                <OtActionsMenu ot={ot} />
                              </div>
                         </CardContent>
                     </Card>
@@ -869,7 +838,31 @@ export default function OTsPage() {
             </Button>
         </div>
       </Card>
+      
+      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+        <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+                <DialogTitle className="font-headline">Crear Orden de Trabajo</DialogTitle>
+                <DialogDescription>
+                    Complete los detalles de la nueva orden de trabajo.
+                </DialogDescription>
+            </DialogHeader>
+            <OtForm onSubmit={handleAddOt} />
+        </DialogContent>
+      </Dialog>
 
+      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+          <DialogContent className="sm:max-w-[625px]">
+              <DialogHeader>
+                  <DialogTitle className="font-headline">Importar Órdenes de Trabajo</DialogTitle>
+                  <DialogDescription>
+                      Seleccione un archivo de Excel (.xlsx) para cargar OTs en lote.
+                  </DialogDescription>
+              </DialogHeader>
+              <OtImporter onImport={handleAddImportedOts} />
+          </DialogContent>
+      </Dialog>
+      
       <Dialog open={sparePartsDialogOpen} onOpenChange={setSparePartsDialogOpen}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
@@ -890,7 +883,7 @@ export default function OTsPage() {
               Modifique los detalles de la orden de trabajo.
             </DialogDescription>
           </DialogHeader>
-          <OtForm onSubmit={() => setEditDialogOpen(false)} initialData={editingOt}/>
+          <OtForm onSubmit={handleUpdateOt} initialData={editingOt}/>
         </DialogContent>
       </Dialog>
 
@@ -902,7 +895,7 @@ export default function OTsPage() {
                     Cree una OT y asigne la tarea de servicio externo a uno o más operarios.
                 </DialogDescription>
             </DialogHeader>
-            <ServiceForm onSubmit={() => setServiceDialogOpen(false)} busyOperators={busyOperators} />
+            <ServiceForm onSubmit={handleAddService} busyOperators={busyOperators} />
         </DialogContent>
       </Dialog>
 
