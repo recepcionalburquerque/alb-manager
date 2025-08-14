@@ -23,6 +23,8 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
+import { deleteField } from '@/lib/firestore';
+
 
 const VOUCHERS_PER_PAGE = 10;
 
@@ -78,17 +80,13 @@ export default function RepuestosPage() {
         setIsFormOpen(true);
     };
     
-    const handleVoucherUpdate = async (updatedVoucher: SparePartsVoucher) => {
+    const handleVoucherUpdate = async (voucherToUpdate: SparePartsVoucher, updates: any) => {
         try {
-            const voucherRef = doc(db, 'valesRepuestos', updatedVoucher.id);
-            await updateDoc(voucherRef, {
-                items: updatedVoucher.items,
-                status: updatedVoucher.status,
-                completedAt: updatedVoucher.completedAt
-            });
+            const voucherRef = doc(db, 'valesRepuestos', voucherToUpdate.id);
+            await updateDoc(voucherRef, updates);
             toast({
                  title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale Actualizado</span></div>,
-                description: `El vale para la OT ${updatedVoucher.otId} ha sido actualizado.`
+                description: `El vale para la OT ${voucherToUpdate.otId} ha sido actualizado.`
             });
             setIsFormOpen(false);
         } catch (error) {
@@ -104,7 +102,7 @@ export default function RepuestosPage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-headline font-bold flex items-center gap-2">
-                        <PackageSearch /> Gestión de Repuestos
+                        <PackageSearch /> Repuestos
                     </h1>
                     <p className="text-muted-foreground mt-1 max-w-2xl">
                         Bandeja de entrada para la gestión y seguimiento de vales de repuestos solicitados desde el taller.
@@ -209,7 +207,7 @@ export default function RepuestosPage() {
 }
 
 // Internal component for the edit form
-function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, onUpdate: (data: SparePartsVoucher) => void }) {
+function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, onUpdate: (voucher: SparePartsVoucher, updates: any) => void }) {
     const [items, setItems] = useState([...voucher.items]);
 
     const handleCheckChange = (itemId: string, checked: boolean) => {
@@ -223,22 +221,23 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
     const handleSave = () => {
         const completedCount = items.filter(item => item.completed).length;
         let newStatus: SparePartsVoucher['status'];
-        let completedAt: number | undefined = voucher.completedAt;
+        const updates: any = { items, status: '' };
 
         if (completedCount === 0) {
             newStatus = 'Incompleto';
-            completedAt = undefined;
+            updates.completedAt = deleteField();
         } else if (completedCount === items.length) {
             newStatus = 'Completo';
-            if (!voucher.completedAt) { // Only set date if it wasn't already completed
-                completedAt = Date.now();
+            if (!voucher.completedAt) {
+                updates.completedAt = Date.now();
             }
         } else {
             newStatus = 'Parcial';
-            completedAt = undefined;
+            updates.completedAt = deleteField();
         }
         
-        onUpdate({ ...voucher, items, status: newStatus, completedAt });
+        updates.status = newStatus;
+        onUpdate(voucher, updates);
     };
 
     return (
