@@ -1,12 +1,12 @@
-
+// src/app/dashboard/repuestos/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle } from "lucide-react";
+import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle, Search } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -17,20 +17,22 @@ import type { OT } from '../ots/page';
 import type { SparePartsVoucher } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import { deleteField } from '@/lib/firestore';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 const VOUCHERS_PER_PAGE = 10;
 
 const getStatusBadgeColor = (status: SparePartsVoucher['status']) => {
     switch (status) {
-        case 'Incompleto': return "bg-red-500 hover:bg-red-500 text-white";
+        case 'Pendiente': return "bg-red-500 hover:bg-red-500 text-white";
         case 'Parcial': return "bg-yellow-500 hover:bg-yellow-500 text-black";
         case 'Completo': return "bg-green-600 hover:bg-green-600 text-white";
         default: return "bg-gray-400";
@@ -46,6 +48,10 @@ export default function RepuestosPage() {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingVoucher, setEditingVoucher] = useState<SparePartsVoucher | null>(null);
     const [currentPage, setCurrentPage] = useState(1);
+    
+    // Filters
+    const [searchQuery, setSearchQuery] = useState('');
+    const [statusFilter, setStatusFilter] = useState<'all' | SparePartsVoucher['status']>('all');
 
     const canEdit = user?.role === 'Comprador' || user?.role === 'Administrador';
 
@@ -68,12 +74,25 @@ export default function RepuestosPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     
+    const filteredVouchers = useMemo(() => {
+        return vouchers.filter(voucher => {
+            const searchLower = searchQuery.toLowerCase();
+            const searchMatch = searchQuery === '' ||
+                voucher.otId.toLowerCase().includes(searchLower) ||
+                voucher.otCliente.toLowerCase().includes(searchLower);
+
+            const statusMatch = statusFilter === 'all' || voucher.status === statusFilter;
+            
+            return searchMatch && statusMatch;
+        });
+    }, [vouchers, searchQuery, statusFilter]);
+
     const paginatedVouchers = useMemo(() => {
         const startIndex = (currentPage - 1) * VOUCHERS_PER_PAGE;
-        return vouchers.slice(startIndex, startIndex + VOUCHERS_PER_PAGE);
-    }, [vouchers, currentPage]);
+        return filteredVouchers.slice(startIndex, startIndex + VOUCHERS_PER_PAGE);
+    }, [filteredVouchers, currentPage]);
 
-    const totalPages = Math.ceil(vouchers.length / VOUCHERS_PER_PAGE);
+    const totalPages = Math.ceil(filteredVouchers.length / VOUCHERS_PER_PAGE);
     
     const openEditDialog = (voucher: SparePartsVoucher) => {
         setEditingVoucher(voucher);
@@ -112,7 +131,28 @@ export default function RepuestosPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Vales de Repuestos Pendientes y Completados</CardTitle>
+                    <CardTitle>Vales de Repuestos</CardTitle>
+                    <div className="flex flex-col sm:flex-row gap-2 pt-4">
+                        <div className="relative">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                type="search"
+                                placeholder="Buscar por OT o cliente..."
+                                className="pl-8 sm:w-[300px]"
+                                value={searchQuery}
+                                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                            />
+                        </div>
+                        <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value as any); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos los Estados</SelectItem>
+                                <SelectItem value="Pendiente">Pendiente</SelectItem>
+                                <SelectItem value="Parcial">Parcial</SelectItem>
+                                <SelectItem value="Completo">Completo</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -158,7 +198,7 @@ export default function RepuestosPage() {
                                 })
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={7} className="h-24 text-center">No hay vales de repuestos solicitados.</TableCell>
+                                    <TableCell colSpan={7} className="h-24 text-center">No hay vales de repuestos que coincidan con los filtros.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
@@ -209,6 +249,7 @@ export default function RepuestosPage() {
 // Internal component for the edit form
 function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, onUpdate: (voucher: SparePartsVoucher, updates: any) => void }) {
     const [items, setItems] = useState([...voucher.items]);
+    const allItemsCompleted = items.every(item => item.completed);
 
     const handleCheckChange = (itemId: string, checked: boolean) => {
         setItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, completed: checked } : item));
@@ -217,6 +258,10 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
     const handleNotesChange = (itemId: string, notes: string) => {
         setItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, notes } : item));
     };
+
+    const handleSelectAll = (checked: boolean) => {
+        setItems(currentItems => currentItems.map(item => ({ ...item, completed: checked })));
+    };
     
     const handleSave = () => {
         const completedCount = items.filter(item => item.completed).length;
@@ -224,7 +269,7 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
         const updates: any = { items, status: '' };
 
         if (completedCount === 0) {
-            newStatus = 'Incompleto';
+            newStatus = 'Pendiente';
             updates.completedAt = deleteField();
         } else if (completedCount === items.length) {
             newStatus = 'Completo';
@@ -242,7 +287,18 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
 
     return (
         <div className="space-y-4 pt-4">
-            <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
+            <div className="flex items-center space-x-2 pl-4">
+                <Checkbox
+                    id="select-all"
+                    checked={allItemsCompleted}
+                    onCheckedChange={(checked) => handleSelectAll(!!checked)}
+                />
+                <Label htmlFor="select-all" className="font-semibold">
+                    Seleccionar / Deseleccionar Todo
+                </Label>
+            </div>
+            <Separator />
+            <div className="max-h-[50vh] overflow-y-auto pr-4 space-y-3">
                 {items.map(item => (
                     <div key={item.id} className="p-3 border rounded-lg bg-muted/50">
                         <div className="flex items-start space-x-3">

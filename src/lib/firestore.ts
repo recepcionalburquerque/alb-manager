@@ -14,7 +14,7 @@ import {
   Timestamp,
   addDoc,
   collection as firestoreCollection,
-  deleteField,
+  deleteField as firestoreDeleteField,
   or,
   arrayUnion,
   runTransaction,
@@ -972,7 +972,7 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
             };
 
             if (allCollaboratorsFinished) {
-                updates['collaborationInfo.status'] = deleteField();
+                updates['collaborationInfo.status'] = firestoreDeleteField();
             }
 
             transaction.update(leaderTaskRef, updates);
@@ -1276,7 +1276,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     if (data.status === 'Rechazado') {
         updates.motivoRechazo = data.motivoRechazo;
     } else {
-        updates.motivoRechazo = deleteField();
+        updates.motivoRechazo = firestoreDeleteField();
     }
 
     await updateDoc(pedidoRef, updates);
@@ -1343,7 +1343,7 @@ export async function addSparePartsVoucher(
         requesterId: user.id,
         requesterName: user.name,
         createdAt: Date.now(),
-        status: 'Incompleto',
+        status: 'Pendiente',
         items,
     };
     
@@ -1351,4 +1351,5 @@ export async function addSparePartsVoucher(
 }
 
 
-export { deleteField, collection, addDoc, doc, setDoc };
+export const deleteField = firestoreDeleteField;
+export { collection, addDoc, doc, setDoc };

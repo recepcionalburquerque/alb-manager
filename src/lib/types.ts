@@ -59,7 +59,7 @@ export interface SparePartsVoucher {
   requesterName: string;
   createdAt: number;
   completedAt?: number;
-  status: 'Incompleto' | 'Parcial' | 'Completo';
+  status: 'Pendiente' | 'Parcial' | 'Completo';
   items: {
       id: string; // e.g., 'rodamiento_lm'
       label: string; // e.g., 'Rodamiento LM'
