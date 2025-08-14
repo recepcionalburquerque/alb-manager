@@ -6,12 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, QrCode, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown } from "lucide-react";
+import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import QRCode from 'qrcode.react';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
@@ -32,6 +31,7 @@ import { PriorityIcon } from '@/components/priority-icon';
 import { ServiceForm } from '@/components/service-form';
 import type { CurrentTaskInfo } from '../tasks/current/page';
 import { availableTasks as allAvailableTasks } from '@/lib/constants';
+import { SparePartsForm } from '@/components/spare-parts-form';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -96,7 +96,7 @@ export default function OTsPage() {
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [qrDialogOpen, setQrDialogOpen] = useState(false);
+  const [sparePartsDialogOpen, setSparePartsDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [forceStatusDialogOpen, setForceStatusDialogOpen] = useState(false);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
@@ -310,6 +310,11 @@ export default function OTsPage() {
     setEditDialogOpen(true);
   }
 
+  const handleSparePartsClick = (ot: OT) => {
+    setSelectedOt(ot);
+    setSparePartsDialogOpen(true);
+  };
+
   const handleAddImportedOts = (importedOts: Omit<OT, 'status'>[]) => {
     startTransition(async () => {
         const newOts = importedOts.map((ot, index) => ({
@@ -394,11 +399,6 @@ export default function OTsPage() {
         });
       }
     });
-  };
-
-  const handleGenerateQr = (ot: OT) => {
-    setSelectedOt(ot);
-    setQrDialogOpen(true);
   };
   
   const handleHistoryClick = (ot: OT) => {
@@ -529,9 +529,9 @@ export default function OTsPage() {
             </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => handleGenerateQr(ot)}>
-                <QrCode className="mr-2 h-4 w-4" />
-                Generar QR
+            <DropdownMenuItem onClick={() => handleSparePartsClick(ot)}>
+                <Wrench className="mr-2 h-4 w-4" />
+                Vale de Repuestos
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => handleEditClick(ot)}>
                 <FileEdit className="mr-2 h-4 w-4" />
@@ -818,18 +818,16 @@ export default function OTsPage() {
         </div>
       </Card>
 
-      <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-                <DialogTitle>Código QR para la OT: {selectedOt?.id}</DialogTitle>
-                <DialogDescription>
-                    Escanee este código con la cámara desde el perfil de operario para iniciar una tarea rápidamente.
-                </DialogDescription>
-            </DialogHeader>
-            <div className="flex items-center justify-center p-4">
-                {selectedOt && <QRCode value={selectedOt.id} size={256} />}
-            </div>
-          </DialogContent>
+      <Dialog open={sparePartsDialogOpen} onOpenChange={setSparePartsDialogOpen}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Vale de Repuestos para OT: {selectedOt?.id}</DialogTitle>
+            <DialogDescription>
+              Complete los campos con los repuestos necesarios. Puede usar el atajo rápido para una carga eficiente.
+            </DialogDescription>
+          </DialogHeader>
+          {selectedOt && <SparePartsForm ot={selectedOt} onFormSubmit={() => setSparePartsDialogOpen(false)} />}
+        </DialogContent>
       </Dialog>
       
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>

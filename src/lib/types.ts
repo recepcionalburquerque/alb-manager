@@ -49,3 +49,22 @@ export interface Pedido {
   otGeneradaId?: string | null;
   requerimientoGeneradoId?: string | null;
 }
+
+export interface SparePartsVoucher {
+  id: string;
+  otId: string;
+  otCliente: string;
+  otEquipo: string;
+  requesterId: string;
+  requesterName: string;
+  createdAt: number;
+  completedAt?: number;
+  status: 'Incompleto' | 'Parcial' | 'Completo';
+  items: {
+      id: string; // e.g., 'rodamiento_lm'
+      label: string; // e.g., 'Rodamiento LM'
+      value: string; // e.g., '6203 2RS C3'
+      completed: boolean;
+      notes?: string;
+  }[];
+}

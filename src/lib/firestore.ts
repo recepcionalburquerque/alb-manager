@@ -30,7 +30,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher } from './types';
 
 
 export interface IdealTime {
@@ -127,6 +127,7 @@ const RequirementsCollection = collection(db, 'requirements');
 const TaskAveragesCollection = collection(db, 'taskAverages');
 const SettingsCollection = collection(db, 'settings'); // New
 const PedidosCollection = collection(db, 'pedidos'); // CRM Collection
+const ValesRepuestosCollection = collection(db, 'valesRepuestos'); // Spare Parts Collection
 
 
 // --- App Settings Management ---
@@ -1323,6 +1324,30 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
     });
 
     await batch.commit();
+}
+
+// --- Spare Parts Voucher Management ---
+export async function addSparePartsVoucher(
+    ot: OT,
+    items: SparePartsVoucher['items'],
+    user: { id: string; name: string }
+): Promise<void> {
+    await waitForAuth();
+
+    const newVoucherRef = doc(ValesRepuestosCollection);
+    const newVoucher: SparePartsVoucher = {
+        id: newVoucherRef.id,
+        otId: ot.id,
+        otCliente: ot.cliente || 'N/A',
+        otEquipo: `${ot.type} ${ot.power} ${ot.rpm} RPM`,
+        requesterId: user.id,
+        requesterName: user.name,
+        createdAt: Date.now(),
+        status: 'Incompleto',
+        items,
+    };
+    
+    await setDoc(newVoucherRef, newVoucher);
 }
 
 
