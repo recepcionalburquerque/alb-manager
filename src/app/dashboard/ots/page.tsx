@@ -520,58 +520,58 @@ export default function OTsPage() {
   const canCreateAndImport = user?.role === 'Administrador' || user?.role === 'Coordinador';
 
   const OtActionsMenu = ({ ot }: { ot: OT }) => (
-     <AlertDialog>
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-            <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isProcessing}>
-                <MoreHorizontal className="h-4 w-4" />
-                <span className="sr-only">Toggle menu</span>
-            </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => handleSparePartsClick(ot)}>
-                <Wrench className="mr-2 h-4 w-4" />
-                Vale de Repuestos
+     <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+        <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isProcessing}>
+            <MoreHorizontal className="h-4 w-4" />
+            <span className="sr-only">Toggle menu</span>
+        </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => handleSparePartsClick(ot)}>
+            <Wrench className="mr-2 h-4 w-4" />
+            Vale de Repuestos
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handleEditClick(ot)}>
+            <FileEdit className="mr-2 h-4 w-4" />
+            Editar
+        </DropdownMenuItem>
+        {user?.role === 'Administrador' && (
+            <>
+            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
+                <History className="mr-2 h-4 w-4" />
+                Forzar Estado
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleEditClick(ot)}>
-                <FileEdit className="mr-2 h-4 w-4" />
-                Editar
+            {ot.history && ot.history.length > 0 && (
+                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleHistoryClick(ot); }}>
+                <History className="mr-2 h-4 w-4 text-blue-500" />
+                Ver Historial
             </DropdownMenuItem>
-            {user?.role === 'Administrador' && (
-                <>
-                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleForceStatusClick(ot); }}>
-                    <History className="mr-2 h-4 w-4" />
-                    Forzar Estado
-                </DropdownMenuItem>
-                {ot.history && ot.history.length > 0 && (
-                    <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleHistoryClick(ot); }}>
-                    <History className="mr-2 h-4 w-4 text-blue-500" />
-                    Ver Historial
-                </DropdownMenuItem>
-                )}
-                </>
             )}
+            </>
+        )}
+        <AlertDialog>
             <AlertDialogTrigger asChild>
                 <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={(e) => e.preventDefault()}>
                 <Trash2 className="mr-2 h-4 w-4" />
                 Eliminar
                 </DropdownMenuItem>
             </AlertDialogTrigger>
-            </DropdownMenuContent>
-        </DropdownMenu>
-        <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>¿Está seguro de eliminar la OT {ot.id}?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        Esta acción no se puede deshacer. Se eliminará permanentemente la orden de trabajo y todas sus tareas asociadas.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => handleDeleteOt(ot.id)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
-                </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
+            <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Está seguro de eliminar la OT {ot.id}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción no se puede deshacer. Se eliminará permanentemente la orden de trabajo y todas sus tareas asociadas.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleDeleteOt(ot.id)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                    </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+        </DropdownMenuContent>
+    </DropdownMenu>
   );
 
   return (
