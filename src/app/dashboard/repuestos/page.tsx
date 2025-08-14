@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, orderBy, doc, updateDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteField } from 'firebase/firestore';
 import type { OT } from '../ots/page';
 import type { SparePartsVoucher } from '@/lib/types';
 import { format } from 'date-fns';
@@ -227,7 +227,7 @@ export default function RepuestosPage() {
                                                         <AlertDialogHeader>
                                                             <AlertDialogTitle>¿Está seguro de eliminar este vale?</AlertDialogTitle>
                                                             <AlertDialogDescription>
-                                                                Esta acción es permanente y no se puede deshacer. Se eliminará el vale de repuestos para la OT {voucher.otId}.
+                                                                Esta acción es permanente y no se puede deshacer. Se eliminará el vale de repuestos para la OT ${voucher.otId}.
                                                             </AlertDialogDescription>
                                                         </AlertDialogHeader>
                                                         <AlertDialogFooter>
@@ -261,7 +261,7 @@ export default function RepuestosPage() {
                             Anterior
                         </Button>
                         <span className="text-sm text-muted-foreground">
-                            Página {currentPage} de {totalPages}
+                            Página ${currentPage} de ${totalPages}
                         </span>
                         <Button
                             variant="outline"
@@ -279,7 +279,7 @@ export default function RepuestosPage() {
                 <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
                     <DialogContent className="sm:max-w-2xl">
                         <DialogHeader>
-                            <DialogTitle>Gestionar Vale de Repuestos: OT {editingVoucher.otId}</DialogTitle>
+                            <DialogTitle>Gestionar Vale de Repuestos: OT ${editingVoucher.otId}</DialogTitle>
                             <DialogDescription>
                                 Marque los repuestos a medida que estén listos y añada notas si es necesario.
                             </DialogDescription>
@@ -356,9 +356,9 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
                             />
                             <div className="grid gap-1.5 flex-1">
                                 <Label htmlFor={`item-${item.id}`} className="font-semibold cursor-pointer">
-                                    {item.label}
+                                    ${item.label}
                                 </Label>
-                                <p className="text-sm text-primary font-medium bg-background p-2 rounded-md border">{item.value}</p>
+                                <p className="text-sm text-primary font-medium bg-background p-2 rounded-md border">${item.value}</p>
                                 <Textarea
                                     placeholder="Añadir notas (ej: N° de remito, proveedor...)"
                                     value={item.notes || ''}
