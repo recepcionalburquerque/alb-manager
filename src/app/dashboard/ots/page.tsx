@@ -84,7 +84,13 @@ function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNe
     onNewService: () => void;
     onNewInternalTask: () => void;
 }) {
-     if (!canCreateAndImport) return null;
+    // Client-side rendering guard to prevent hydration mismatch
+    const [isClient, setIsClient] = useState(false);
+    useEffect(() => {
+        setIsClient(true);
+    }, []);
+
+    if (!isClient || !canCreateAndImport) return null;
 
     return (
         <div className="flex items-center gap-2">
@@ -246,7 +252,7 @@ export default function OTsPage() {
   }, [priorityFilter, statusFilter, searchQuery]);
 
 
-  const handleAddOt = (newOtData: Omit<OT, 'status'>) => {
+  const handleAddOt = useCallback((newOtData: Omit<OT, 'status'>) => {
     startTransition(async () => {
       const newId = newOtData.id || `OT-${(ots.length + 1).toString().padStart(5, '0')}`;
       const otsQuery = query(collection(db, 'ots'), where('id', '==', newId.toUpperCase()));
@@ -280,7 +286,7 @@ export default function OTsPage() {
         toast({ title: "Error", description: "No se pudo guardar la nueva OT.", variant: "destructive" });
       }
     });
-  };
+  }, [idealTimes, ots.length, toast]);
 
   const handleAddService = (serviceData: any) => {
     startTransition(async () => {
