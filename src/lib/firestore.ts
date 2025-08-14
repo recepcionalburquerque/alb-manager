@@ -1175,7 +1175,7 @@ interface UserInfo {
 }
 
 interface NuevoPedidoData {
-    clienteId: string;
+    clienteId?: string;
     clienteName: string;
     type: OrderType;
     priority: Priority;
@@ -1201,8 +1201,26 @@ async function getNextPedidoNumber(): Promise<string> {
     return `PED-${String(count + 1).padStart(3, '0')}`;
 }
 
-export async function addPedido(data: NuevoPedidoData, user: UserInfo): Promise<void> {
+export async function addPedido(data: NuevoPedidoData, user: UserInfo, crearNuevoCliente: boolean): Promise<void> {
     await waitForAuth();
+
+    const batch = writeBatch(db);
+    let clienteId = data.clienteId;
+
+    if (crearNuevoCliente && !clienteId) {
+        const newClientRef = doc(ClientsCollection);
+        const newClient: Omit<Client, 'id'> = {
+            name: data.clienteName,
+            tradeName: data.clienteName,
+            businessName: data.clienteName,
+            cuit: '',
+            paymentTerms: '',
+            contacts: [],
+            specifications: [],
+        };
+        batch.set(newClientRef, newClient);
+        clienteId = newClientRef.id;
+    }
 
     const newDocRef = doc(PedidosCollection);
     const now = Timestamp.now();
@@ -1210,7 +1228,7 @@ export async function addPedido(data: NuevoPedidoData, user: UserInfo): Promise<
     const newPedido: PedidoType = {
         id: newDocRef.id,
         numeroPedido: await getNextPedidoNumber(),
-        clienteId: data.clienteId,
+        clienteId: clienteId || '', // Ensure clienteId is a string
         clienteName: data.clienteName,
         type: data.type,
         status: 'Nuevo',
@@ -1230,7 +1248,8 @@ export async function addPedido(data: NuevoPedidoData, user: UserInfo): Promise<
         items: data.items,
     };
 
-    await setDoc(newDocRef, newPedido);
+    batch.set(newDocRef, newPedido);
+    await batch.commit();
 }
 
 export async function updatePedido(pedidoId: string, data: EditarPedidoData, user: UserInfo): Promise<void> {
