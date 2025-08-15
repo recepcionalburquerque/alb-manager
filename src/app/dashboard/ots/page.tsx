@@ -720,10 +720,10 @@ export default function OTsPage() {
               
               let Icon = Clock;
               let iconColor = "text-muted-foreground";
-              if (status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo' || status === 'Esperando Autorización') {
+              if (status === 'En Proceso' || status === 'Suspendida') {
                   Icon = Loader2;
                   iconColor = "text-blue-500 animate-spin";
-              } else if (status === 'Finalizada' || status === 'Suspendida') {
+              } else if (status === 'Finalizada') {
                   Icon = CheckCircle;
                   iconColor = "text-green-600";
               }
@@ -732,7 +732,6 @@ export default function OTsPage() {
                 <li key={taskId} className="flex items-center gap-2">
                   <Icon className={cn("h-4 w-4", iconColor)} />
                   <span>{taskLabel}</span>
-                  <span className="text-xs text-muted-foreground">({status})</span>
                 </li>
               );
             })}

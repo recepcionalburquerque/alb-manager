@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -613,34 +614,34 @@ export async function completeTask(completedTask: CompletedTask): Promise<void> 
             const otRef = doc(OTsCollection, completedTask.otId);
 
             // --- ALL READS MUST HAPPEN BEFORE ANY WRITES ---
-
-            // READ 1: Get the OT document.
             const otSnap = await transaction.get(otRef);
             if (!otSnap.exists()) {
                 console.warn(`OT ${completedTask.otId} not found during task completion. Skipping OT status update.`);
-                // We will still allow the task to be completed.
+                transaction.set(taskRef, completedTask, { merge: true });
+                return;
             }
-
-            // READ 2: Get all tasks for the OT to check for remaining active ones.
+            
+            const otData = otSnap.data() as OT;
             const allTasksForOtQuery = query(TasksCollection, where('otId', '==', completedTask.otId));
-            const allTasksForOtSnap = await getDocs(allTasksForOtQuery); // Use getDocs, not transaction.get for queries
+            const allTasksForOtSnap = await getDocs(allTasksForOtQuery); // Non-transactional read inside transaction is fine
             
             // --- ALL WRITES HAPPEN AFTER READS ---
-            
-            // WRITE 1: Finalize the current task.
             transaction.set(taskRef, completedTask, { merge: true });
 
-            // WRITE 2 (Conditional): Finalize the OT if it was the last task.
-            if (otSnap.exists()) {
-                const activeStatuses = ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'];
-                const allTasks = allTasksForOtSnap.docs.map(d => d.data());
-                const remainingActiveTasks = allTasks.filter(task => 
-                    task.uniqueId !== completedTask.uniqueId && activeStatuses.includes(task.status)
-                );
-                
-                if (remainingActiveTasks.length === 0) {
-                    transaction.update(otRef, { status: 'Finalizado' });
+            const totalAssignedTasks = otData.tasks?.length || 0;
+            const terminalStatuses = ['Finalizada', 'Cancelada'];
+            
+            // We need to count based on the *future* state, including the task being completed now.
+            let completedCount = 1; // Start with the current task
+            allTasksForOtSnap.docs.forEach(doc => {
+                const task = doc.data();
+                if (task.uniqueId !== completedTask.uniqueId && terminalStatuses.includes(task.status)) {
+                    completedCount++;
                 }
+            });
+
+            if (totalAssignedTasks > 0 && completedCount >= totalAssignedTasks) {
+                transaction.update(otRef, { status: 'Finalizado' });
             }
         });
     } catch (error) {
