@@ -222,7 +222,17 @@ export default function OTsPage() {
 
   useEffect(() => {
     getIdealTimes().then(setIdealTimes);
-    const allTasksUnsubscribe = onSnapshot(collection(db, 'tasks'), (snapshot) => {
+    // This listener now fetches all tasks for the OTs currently visible on the page, regardless of their status.
+    // This ensures the tooltip is always accurate, even for resurrected OTs.
+    const otIds = ots.map(ot => ot.id);
+    if (otIds.length === 0) {
+        setAllTasks([]);
+        setBusyOperators([]);
+        return;
+    }
+
+    const tasksQuery = query(collection(db, 'tasks'), where('otId', 'in', otIds));
+    const allTasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
         const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
         setAllTasks(tasks);
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
@@ -236,7 +246,7 @@ export default function OTsPage() {
         allTasksUnsubscribe();
         vouchersUnsubscribe();
     };
-  }, []);
+  }, [ots]); // Re-run when the visible OTs change
 
   const allTasksByOtId = useMemo(() => {
       const map = new Map<string, CurrentTaskInfo[]>();
@@ -479,6 +489,14 @@ export default function OTsPage() {
   };
 
   const handleReworkClick = (ot: OT) => {
+    if (ot.status === 'Finalizado') {
+        toast({
+            title: "Acción no permitida",
+            description: "No se pueden añadir tareas a una OT que ya ha sido finalizada.",
+            variant: "destructive",
+        });
+        return;
+    }
     setSelectedOt(ot);
     setReworkData({ taskId: '', userId: '' });
     setReworkDialogOpen(true);

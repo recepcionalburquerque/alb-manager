@@ -511,6 +511,12 @@ export async function addExternalService(data: { id: string, cliente: string, se
 
 export async function addReworkTask(ot: OT, taskId: string, userId: string): Promise<void> {
     await waitForAuth();
+
+    // Server-side check to prevent adding tasks to finalized OTs
+    if (ot.status === 'Finalizado') {
+        throw new Error("Acción no permitida. No se pueden añadir tareas a una OT que ya ha sido finalizada.");
+    }
+
     const taskDef = availableTasks.find(t => t.id === taskId);
     if (!taskDef) throw new Error("Task definition not found.");
 
@@ -631,7 +637,6 @@ export async function completeTask(completedTask: CompletedTask): Promise<void> 
             const totalAssignedTasks = otData.tasks?.length || 0;
             const terminalStatuses = ['Finalizada', 'Cancelada'];
             
-            // We need to count based on the *future* state, including the task being completed now.
             let completedCount = 1; // Start with the current task
             allTasksForOtSnap.docs.forEach(doc => {
                 const task = doc.data();
