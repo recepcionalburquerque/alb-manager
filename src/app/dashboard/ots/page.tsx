@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOtAndTasks, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -224,15 +224,14 @@ export default function OTsPage() {
     getIdealTimes().then(setIdealTimes);
     // This listener now fetches all tasks for the OTs currently visible on the page, regardless of their status.
     // This ensures the tooltip is always accurate, even for resurrected OTs.
-    const otIds = ots.map(ot => ot.id);
-    if (otIds.length === 0) {
+    const otIdsOnPage = ots.map(ot => ot.id);
+    if (otIdsOnPage.length === 0) {
         setAllTasks([]);
         setBusyOperators([]);
         return;
     }
 
-    const tasksQuery = query(collection(db, 'tasks'), where('otId', 'in', otIds));
-    const allTasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
+    const tasksUnsubscribe = onSnapshot(query(collection(db, 'tasks'), where('otId', 'in', otIdsOnPage)), (snapshot) => {
         const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
         setAllTasks(tasks);
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
@@ -243,7 +242,7 @@ export default function OTsPage() {
     });
 
     return () => {
-        allTasksUnsubscribe();
+        tasksUnsubscribe();
         vouchersUnsubscribe();
     };
   }, [ots]); // Re-run when the visible OTs change
@@ -367,7 +366,7 @@ export default function OTsPage() {
       }
       
       try {
-        await updateOtAndTasks(originalOt, finalOtData, idealTimes);
+        await updateOt(originalOt, finalOtData, idealTimes);
         setEditingOt(null);
         setEditDialogOpen(false);
         toast({
@@ -523,7 +522,8 @@ export default function OTsPage() {
         });
       } catch (error) {
         console.error("Error adding re-work task:", error);
-        toast({ title: "Error", description: "No se pudo asignar el re-trabajo.", variant: "destructive" });
+        const errorMessage = error instanceof Error ? error.message : "No se pudo asignar el re-trabajo.";
+        toast({ title: "Error", description: errorMessage, variant: "destructive" });
       }
     });
   };
