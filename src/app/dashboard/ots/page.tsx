@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -222,16 +222,8 @@ export default function OTsPage() {
 
   useEffect(() => {
     getIdealTimes().then(setIdealTimes);
-    // This listener now fetches all tasks for the OTs currently visible on the page, regardless of their status.
-    // This ensures the tooltip is always accurate, even for resurrected OTs.
-    const otIdsOnPage = ots.map(ot => ot.id);
-    if (otIdsOnPage.length === 0) {
-        setAllTasks([]);
-        setBusyOperators([]);
-        return;
-    }
-
-    const tasksUnsubscribe = onSnapshot(query(collection(db, 'tasks'), where('otId', 'in', otIdsOnPage)), (snapshot) => {
+    
+    const tasksUnsubscribe = onSnapshot(query(collection(db, 'tasks')), (snapshot) => {
         const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
         setAllTasks(tasks);
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
@@ -245,7 +237,7 @@ export default function OTsPage() {
         tasksUnsubscribe();
         vouchersUnsubscribe();
     };
-  }, [ots]); // Re-run when the visible OTs change
+  }, []);
 
   const allTasksByOtId = useMemo(() => {
       const map = new Map<string, CurrentTaskInfo[]>();
@@ -349,24 +341,8 @@ export default function OTsPage() {
     startTransition(async () => {
       if (!editingOt) return;
 
-      const originalOt = editingOt;
-      let finalOtData = { ...updatedOtData };
-
-      if (finalOtData.id !== originalOt.id) {
-         const otsQuery = query(collection(db, 'ots'), where('id', '==', finalOtData.id.toUpperCase()));
-         const existingOts = await getDocs(otsQuery);
-         if (!existingOts.empty) {
-              toast({
-                  title: "Error al actualizar",
-                  description: "El nuevo número de OT ya está en uso por otra orden de trabajo.",
-                  variant: "destructive",
-              });
-              return;
-         }
-      }
-      
       try {
-        await updateOt(originalOt, finalOtData, idealTimes);
+        await updateOt(editingOt, updatedOtData, idealTimes);
         setEditingOt(null);
         setEditDialogOpen(false);
         toast({
@@ -376,7 +352,7 @@ export default function OTsPage() {
                   <span className="font-semibold">OT Actualizada</span>
                 </div>
             ),
-            description: `La orden de trabajo ${finalOtData.id} ha sido modificada.`,
+            description: `La orden de trabajo ${updatedOtData.id} ha sido modificada.`,
         });
       } catch (error) {
         console.error("Error updating OT in Firestore:", error);
@@ -738,7 +714,7 @@ export default function OTsPage() {
               
               let Icon = Clock;
               let iconColor = "text-muted-foreground";
-              if (status === 'En Proceso' || status === 'Suspendida') {
+              if (status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo' || status === 'Esperando Autorización') {
                   Icon = Loader2;
                   iconColor = "text-blue-500 animate-spin";
               } else if (status === 'Finalizada') {
