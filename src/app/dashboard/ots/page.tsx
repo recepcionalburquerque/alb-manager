@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench, CopyPlus } from "lucide-react";
+import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,7 @@ import { availableTasks as allAvailableTasks } from '@/lib/constants';
 import { SparePartsForm } from '@/components/spare-parts-form';
 import type { SparePartsVoucher } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -90,8 +91,7 @@ function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNe
         setIsClient(true);
     }, []);
 
-    if (!isClient) return null;
-    if (!canCreateAndImport) return null;
+    if (!isClient || !canCreateAndImport) return null;
 
     return (
         <div className="flex items-center gap-2">
@@ -689,6 +689,7 @@ export default function OTsPage() {
   );
 
   return (
+    <TooltipProvider>
     <div className="space-y-8 p-4 md:p-6 lg:p-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -776,7 +777,30 @@ export default function OTsPage() {
                 ) : ots.length > 0 ? (
                     ots.map((ot) => (
                     <TableRow key={ot.id}>
-                        <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
+                        <TableCell className="font-mono font-semibold">
+                            <div className="flex items-center gap-2">
+                                <span>{ot.id}</span>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button className="cursor-pointer"><Info className="h-4 w-4 text-muted-foreground" /></button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <div className="p-1 space-y-1 text-sm">
+                                            <p className="font-semibold border-b pb-1 mb-1">Tareas Asignadas:</p>
+                                            {(ot.tasks && ot.tasks.length > 0) ? (
+                                                <ul className="list-disc list-inside">
+                                                    {ot.tasks.map(taskId => (
+                                                        <li key={taskId}>{allAvailableTasks.find(t => t.id === taskId)?.label || taskId}</li>
+                                                    ))}
+                                                </ul>
+                                            ) : (
+                                                <p>No hay tareas asignadas.</p>
+                                            )}
+                                        </div>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </div>
+                        </TableCell>
                         <TableCell>{ot.cliente}</TableCell>
                         <TableCell>
                             {ot.workType === 'external_service' 
@@ -1140,5 +1164,7 @@ export default function OTsPage() {
         </div>
       )}
     </div>
+    </TooltipProvider>
   );
 }
+
