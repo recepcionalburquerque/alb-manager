@@ -689,10 +689,12 @@ export default function OTsPage() {
   const OtTaskTooltipContent = ({ ot }: { ot: OT }) => {
     const otTasks = allTasksByOtId.get(ot.id) || [];
     
-    // Create a map of task IDs to their most recent status for this OT
-    const taskStatusMap = new Map<string, string>();
+    // Create a map of task IDs/uniqueIds to their most recent data
+    const taskDataMap = new Map<string, { name: string; status: string }>();
     otTasks.forEach(task => {
-        taskStatusMap.set(task.details.task, task.status);
+        // For reworks, use uniqueId. For regular tasks, use the task ID from details.
+        const key = (task.origin === 'rework' || task.uniqueId.includes('-rework-')) ? task.uniqueId : task.details.task;
+        taskDataMap.set(key, { name: task.taskName || 'Tarea Desconocida', status: task.status });
     });
 
     return (
@@ -701,15 +703,12 @@ export default function OTsPage() {
         {(ot.tasks && ot.tasks.length > 0) ? (
           <ul className="space-y-1">
             {ot.tasks.map(taskId => {
-              const taskDef = allAvailableTasks.find(t => t.id === taskId);
-              const taskLabel = taskDef ? taskDef.label : taskId;
-              
               const isRework = taskId.includes('-rework-');
-              if (isRework) {
-                 // Logic for rework task display can be added here if needed
-              }
+              const taskKey = isRework ? taskId : taskId; // The key in ot.tasks is now always unique
+              const taskData = taskDataMap.get(taskKey);
               
-              const status = taskStatusMap.get(taskId) || 'Pendiente';
+              const taskLabel = taskData ? taskData.name : allAvailableTasks.find(t => t.id === taskId)?.label || taskId;
+              const status = taskData ? taskData.status : 'Pendiente';
               
               let Icon = Clock;
               let iconColor = "text-muted-foreground";
