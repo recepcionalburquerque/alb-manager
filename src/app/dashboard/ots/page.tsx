@@ -464,14 +464,6 @@ export default function OTsPage() {
   };
 
   const handleReworkClick = (ot: OT) => {
-    if (ot.status === 'Finalizado') {
-        toast({
-            title: "Acción no permitida",
-            description: "No se pueden añadir tareas a una OT que ya ha sido finalizada.",
-            variant: "destructive",
-        });
-        return;
-    }
     setSelectedOt(ot);
     setReworkData({ taskId: '', userId: '' });
     setReworkDialogOpen(true);
@@ -709,7 +701,14 @@ export default function OTsPage() {
         {(ot.tasks && ot.tasks.length > 0) ? (
           <ul className="space-y-1">
             {ot.tasks.map(taskId => {
-              const taskLabel = allAvailableTasks.find(t => t.id === taskId)?.label || taskId;
+              const taskDef = allAvailableTasks.find(t => t.id === taskId);
+              const taskLabel = taskDef ? taskDef.label : taskId;
+              
+              const isRework = taskId.includes('-rework-');
+              if (isRework) {
+                 // Logic for rework task display can be added here if needed
+              }
+              
               const status = taskStatusMap.get(taskId) || 'Pendiente';
               
               let Icon = Clock;

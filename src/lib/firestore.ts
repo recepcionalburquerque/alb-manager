@@ -534,21 +534,13 @@ export async function addExternalService(data: { id: string, cliente: string, se
 
 export async function addReworkTask(ot: OT, taskId: string, userId: string): Promise<void> {
     await waitForAuth();
-
-    // Server-side check to prevent adding tasks to finalized OTs
-    const otRef = doc(OTsCollection, ot.id);
-    const otSnap = await getDoc(otRef);
-    if (!otSnap.exists() || otSnap.data().status === 'Finalizado') {
-        throw new Error("Acción no permitida. No se pueden añadir tareas a una OT que ya ha sido finalizada.");
-    }
-
+    
     const taskDef = availableTasks.find(t => t.id === taskId);
     if (!taskDef) throw new Error("Task definition not found.");
 
     const idealTimes = await getIdealTimes();
     const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${it.task}`, it.time]));
     
-    // The key for idealTimes is the label, not the ID.
     const idealTimeId = `${ot.power}-${taskDef.label}`;
     const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
 
@@ -556,6 +548,8 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
     const client = clients.find(c => c.name.toLowerCase() === ot.cliente?.toLowerCase());
 
     const newTaskRef = doc(collection(db, 'tasks'));
+    const reworkUniqueId = `${taskId}-rework-${Date.now()}`;
+
     const taskData = {
         uniqueId: newTaskRef.id,
         otId: ot.id,
@@ -564,14 +558,26 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
             task: taskId,
             clientSpecifications: client?.specifications || [],
         } as OTDetails,
-        taskName: taskDef.label,
+        taskName: `Re-trabajo (${taskDef.label})`,
         suggestedTime,
         status: 'Pendiente' as const,
         userId: userId,
-        origin: 'rework', // The special flag for re-works
+        origin: 'rework',
     };
-    
-    await setDoc(newTaskRef, taskData);
+
+    // Use a transaction to ensure atomicity
+    await runTransaction(db, async (transaction) => {
+        const otRef = doc(OTsCollection, ot.id);
+        
+        // 1. Create the new rework task
+        transaction.set(newTaskRef, taskData);
+        
+        // 2. Update the parent OT to include the new task and set status to "En Proceso"
+        transaction.update(otRef, {
+            tasks: arrayUnion(reworkUniqueId),
+            status: 'En Proceso'
+        });
+    });
 }
 
 
@@ -1421,3 +1427,51 @@ export async function deleteSparePartsVoucher(voucherId: string): Promise<void> 
 
 export const deleteField = firestoreDeleteField;
 export { collection, addDoc, doc, setDoc };
+
+// This new function will re-evaluate the status of an OT based on its tasks.
+export async function reEvaluateOtStatus(otId: string) {
+    await runTransaction(db, async (transaction) => {
+        const otRef = doc(OTsCollection, otId);
+        const otSnap = await transaction.get(otRef);
+        if (!otSnap.exists()) {
+            console.error(`reEvaluateOtStatus: OT ${otId} not found.`);
+            return;
+        }
+
+        const otData = otSnap.data() as OT;
+        const totalAssignedTasks = otData.tasks?.length || 0;
+
+        if (totalAssignedTasks === 0) {
+            // No tasks assigned, it should be 'Ingresado' unless it's a special type.
+            if (otData.status !== 'Ingresado' && otData.workType !== 'external_service') {
+                transaction.update(otRef, { status: 'Ingresado' });
+            }
+            return;
+        }
+
+        const assignedTaskIds = otData.tasks!;
+        const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+        const tasksSnap = await getDocs(tasksQuery); // Cannot use transaction.get() on a query, so we do a read outside the transaction writes.
+        
+        const tasksForOt = tasksSnap.docs.map(d => d.data() as CurrentTaskInfo);
+        
+        const relevantTasks = tasksForOt.filter(t => assignedTaskIds.includes(t.uniqueId) || assignedTaskIds.includes(t.details.task));
+        
+        const completedCount = relevantTasks.filter(t => t.status === 'Finalizada').length;
+        const activeCount = relevantTasks.filter(t => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(t.status)).length;
+
+        let newStatus: OT['status'] = otData.status;
+
+        if (completedCount === totalAssignedTasks) {
+            newStatus = 'Finalizado';
+        } else if (activeCount > 0 || completedCount > 0) {
+            newStatus = 'En Proceso';
+        } else {
+            newStatus = 'Ingresado';
+        }
+
+        if (newStatus !== otData.status) {
+            transaction.update(otRef, { status: newStatus });
+        }
+    });
+}
