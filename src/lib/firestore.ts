@@ -265,46 +265,6 @@ export async function getClients(): Promise<ClientWithId[]> {
   }
 }
 
-/**
- * Centralized logic to re-evaluate and set the correct status for an OT.
- * This should be called AFTER any transaction that modifies tasks or the OT's task list.
- * It uses the provided list of assigned tasks as the source of truth.
- */
-async function reEvaluateOtStatus(otId: string, assignedTaskIds: string[]) {
-    const otRef = doc(OTsCollection, otId);
-    
-    const totalAssignedTasks = assignedTaskIds.length;
-
-    if (totalAssignedTasks === 0) {
-        // If no tasks are assigned, it should be 'Ingresado', unless it's an external service which is always 'En Proceso' until finalized manually.
-        const otSnap = await getDoc(otRef);
-        if (otSnap.exists()) {
-            const otData = otSnap.data() as OT;
-            if (otData.workType !== 'external_service') {
-                await updateDoc(otRef, { status: 'Ingresado' });
-            }
-        }
-        return;
-    }
-
-    const tasksQuery = query(
-        TasksCollection, 
-        where('otId', '==', otId), 
-        where('details.task', 'in', assignedTaskIds),
-        where('status', '==', 'Finalizada')
-    );
-    const tasksSnapshot = await getDocs(tasksQuery);
-    
-    const completedCount = tasksSnapshot.size;
-
-    if (completedCount >= totalAssignedTasks) {
-        await updateDoc(otRef, { status: 'Finalizado' });
-    } else {
-        await updateDoc(otRef, { status: 'En Proceso' });
-    }
-}
-
-
 // --- OT Management ---
 
 export async function getOts(): Promise<OT[]> {
@@ -376,43 +336,59 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
 }
 
 export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: IdealTime[]): Promise<void> {
-    // Phase 1: Run the transaction to update tasks and OT data
     await runTransaction(db, async (transaction) => {
         if (originalOt.id !== updatedOtData.id) {
             throw new Error("Changing OT ID is not supported in this function.");
         }
-        
+
         const otRef = doc(OTsCollection, originalOt.id);
-
         const originalTasks = new Set(originalOt.tasks || []);
-        const updatedTasksSet = new Set(updatedOtData.tasks || []);
+        const finalTasksSet = new Set(updatedOtData.tasks || []);
 
-        const removedTasks = [...originalTasks].filter(task => !updatedTasksSet.has(task));
-        if (removedTasks.length > 0) {
-            const tasksToRemoveQuery = query(TasksCollection, 
-                where('otId', '==', originalOt.id),
-                where('details.task', 'in', removedTasks),
-                where('status', '==', 'Pendiente')
-            );
-            // This read must happen before any writes in the transaction.
-            const tasksToRemoveSnap = await getDocs(tasksToRemoveQuery); 
-            tasksToRemoveSnap.forEach(doc => transaction.delete(doc.ref));
+        // --- 1. READS ---
+        // Read all existing tasks for this OT to determine their status
+        const allTasksQuery = query(TasksCollection, where('otId', '==', originalOt.id));
+        const allTasksSnap = await getDocs(allTasksQuery); // Using getDocs as it's allowed in transactions before writes
+        const existingTasks = allTasksSnap.docs.map(d => d.data() as CurrentTaskInfo);
+
+        // --- 2. LOGIC & CALCULATIONS ---
+        const tasksToDelete = [...originalTasks].filter(task => !finalTasksSet.has(task));
+        const tasksToAdd = [...finalTasksSet].filter(task => !originalTasks.has(task));
+
+        // Determine the final status based on the *intended* final state
+        let newStatus: OT['status'] = 'Ingresado';
+        if (finalTasksSet.size > 0) {
+            const completedTaskIds = new Set(existingTasks.filter(t => t.status === 'Finalizada').map(t => t.details.task));
+            const finalCompletedCount = [...finalTasksSet].filter(taskId => completedTaskIds.has(taskId)).length;
+
+            if (finalCompletedCount === finalTasksSet.size) {
+                newStatus = 'Finalizado';
+            } else {
+                newStatus = 'En Proceso';
+            }
+        }
+        
+        // --- 3. WRITES ---
+        // Delete tasks that were removed
+        if (tasksToDelete.length > 0) {
+            const tasksToRemoveRefs = existingTasks
+                .filter(t => tasksToDelete.includes(t.details.task) && t.status === 'Pendiente')
+                .map(t => doc(TasksCollection, t.uniqueId));
+            
+            tasksToRemoveRefs.forEach(ref => transaction.delete(ref));
         }
 
-        // Defer other reads until after this check
-        const clients = await getClients(); 
-
-        const addedTasks = [...updatedTasksSet].filter(task => !originalTasks.has(task));
-        if (addedTasks.length > 0) {
+        // Add new tasks
+        if (tasksToAdd.length > 0) {
+            const clients = await getClients();
             const client = clients.find(c => c.name.toLowerCase() === updatedOtData.cliente?.toLowerCase());
-            
-            for (const taskId of addedTasks) {
+            const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));
+
+            for (const taskId of tasksToAdd) {
                 const taskDef = availableTasks.find(t => t.id === taskId);
                 if (!taskDef) continue;
                 
-                // Using idealTimes from outside the transaction, which is fine as it's config data
-                const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${it.task}`, it.time]));
-                const idealTimeId = `${updatedOtData.power}-${taskDef.label}`;
+                const idealTimeId = `${updatedOtData.power}-${taskId}`;
                 const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
                 
                 const newPendingTaskRef = doc(TasksCollection);
@@ -429,13 +405,10 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
             }
         }
         
-        transaction.update(otRef, updatedOtData as any);
+        // Finally, update the OT with the new data and the calculated status
+        transaction.update(otRef, { ...updatedOtData, status: newStatus } as any);
     });
-
-    // Phase 2: Re-evaluate status AFTER the transaction is complete, using the new task list as the source of truth.
-    await reEvaluateOtStatus(updatedOtData.id, updatedOtData.tasks || []);
 }
-
 
 
 export async function deleteOtWithTasks(otId: string): Promise<void> {
