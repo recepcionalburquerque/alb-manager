@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info } from "lucide-react";
+import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -134,7 +134,7 @@ function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNe
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
-  const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
+  const [allTasks, setAllTasks] = useState<CurrentTaskInfo[]>([]);
   const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, startTransition] = useTransition();
@@ -222,9 +222,9 @@ export default function OTsPage() {
 
   useEffect(() => {
     getIdealTimes().then(setIdealTimes);
-    const liveTasksUnsubscribe = onSnapshot(collection(db, 'tasks'), (snapshot) => {
+    const allTasksUnsubscribe = onSnapshot(collection(db, 'tasks'), (snapshot) => {
         const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
-        setLiveTasks(tasks);
+        setAllTasks(tasks);
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
     });
 
@@ -233,10 +233,22 @@ export default function OTsPage() {
     });
 
     return () => {
-        liveTasksUnsubscribe();
+        allTasksUnsubscribe();
         vouchersUnsubscribe();
     };
   }, []);
+
+  const allTasksByOtId = useMemo(() => {
+      const map = new Map<string, CurrentTaskInfo[]>();
+      allTasks.forEach(task => {
+          if (!map.has(task.otId)) {
+              map.set(task.otId, []);
+          }
+          map.get(task.otId)!.push(task);
+      });
+      return map;
+  }, [allTasks]);
+
 
   const handleNextPage = () => {
     if (!isLastPage) {
@@ -687,6 +699,51 @@ export default function OTsPage() {
         </DropdownMenuContent>
     </DropdownMenu>
   );
+  
+  const OtTaskTooltipContent = ({ ot }: { ot: OT }) => {
+    const otTasks = allTasksByOtId.get(ot.id) || [];
+    
+    // Create a map of task IDs to their most recent status for this OT
+    const taskStatusMap = new Map<string, string>();
+    otTasks.forEach(task => {
+        taskStatusMap.set(task.details.task, task.status);
+    });
+
+    return (
+      <div className="p-1 space-y-1 text-sm">
+        <p className="font-semibold border-b pb-1 mb-1">Tareas Asignadas:</p>
+        {(ot.tasks && ot.tasks.length > 0) ? (
+          <ul className="space-y-1">
+            {ot.tasks.map(taskId => {
+              const taskLabel = allAvailableTasks.find(t => t.id === taskId)?.label || taskId;
+              const status = taskStatusMap.get(taskId) || 'Pendiente';
+              
+              let Icon = Clock;
+              let iconColor = "text-muted-foreground";
+              if (status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo' || status === 'Esperando Autorización') {
+                  Icon = Loader2;
+                  iconColor = "text-blue-500 animate-spin";
+              } else if (status === 'Finalizada' || status === 'Suspendida') {
+                  Icon = CheckCircle;
+                  iconColor = "text-green-600";
+              }
+
+              return (
+                <li key={taskId} className="flex items-center gap-2">
+                  <Icon className={cn("h-4 w-4", iconColor)} />
+                  <span>{taskLabel}</span>
+                  <span className="text-xs text-muted-foreground">({status})</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p>No hay tareas asignadas.</p>
+        )}
+      </div>
+    );
+  };
+
 
   return (
     <TooltipProvider>
@@ -785,18 +842,7 @@ export default function OTsPage() {
                                         <button className="cursor-pointer"><Info className="h-4 w-4 text-muted-foreground" /></button>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                        <div className="p-1 space-y-1 text-sm">
-                                            <p className="font-semibold border-b pb-1 mb-1">Tareas Asignadas:</p>
-                                            {(ot.tasks && ot.tasks.length > 0) ? (
-                                                <ul className="list-disc list-inside">
-                                                    {ot.tasks.map(taskId => (
-                                                        <li key={taskId}>{allAvailableTasks.find(t => t.id === taskId)?.label || taskId}</li>
-                                                    ))}
-                                                </ul>
-                                            ) : (
-                                                <p>No hay tareas asignadas.</p>
-                                            )}
-                                        </div>
+                                        <OtTaskTooltipContent ot={ot} />
                                     </TooltipContent>
                                 </Tooltip>
                             </div>
@@ -851,7 +897,17 @@ export default function OTsPage() {
                         <CardHeader className="p-4">
                             <div className="flex justify-between items-start">
                                 <div>
-                                    <CardTitle className="text-base font-mono">{ot.id}</CardTitle>
+                                    <CardTitle className="text-base font-mono flex items-center gap-2">
+                                      {ot.id}
+                                      <Tooltip>
+                                          <TooltipTrigger asChild>
+                                              <button className="cursor-pointer"><Info className="h-4 w-4 text-muted-foreground" /></button>
+                                          </TooltipTrigger>
+                                          <TooltipContent>
+                                              <OtTaskTooltipContent ot={ot} />
+                                          </TooltipContent>
+                                      </Tooltip>
+                                    </CardTitle>
                                     <CardDescription>{ot.cliente}</CardDescription>
                                 </div>
                                 <PriorityIcon priority={ot.prioridad} />
@@ -1167,4 +1223,3 @@ export default function OTsPage() {
     </TooltipProvider>
   );
 }
-
