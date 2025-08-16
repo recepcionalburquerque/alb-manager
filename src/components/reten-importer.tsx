@@ -6,7 +6,7 @@ import { useDropzone } from 'react-dropzone';
 import * as XLSX from 'xlsx';
 import { Button } from './ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { UploadCloud, FileText, CheckCircle } from 'lucide-react';
+import { UploadCloud, FileText, CheckCircle, Info } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
@@ -144,6 +144,18 @@ export function RetenImporter({ onImport }: RetenImporterProps) {
             <AlertDescription className="flex flex-col sm:flex-row justify-between sm:items-center">
                 <span>El Excel debe tener las columnas requeridas.</span>
                  <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto self-start sm:self-center">Descargar Plantilla</Button>
+            </AlertDescription>
+        </Alert>
+
+         <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800 [&>svg]:text-blue-600">
+            <Info className="h-4 w-4" />
+            <AlertTitle>Reglas de Importación</AlertTitle>
+            <AlertDescription>
+                 <ul className="list-disc list-inside text-xs space-y-1 mt-1">
+                    <li><b>Actualización:</b> Si un ítem del Excel ya existe, sus datos (cantidad, costo, etc.) serán <strong>actualizados</strong> con los valores del archivo.</li>
+                    <li><b>Nuevos Ítems:</b> Si un ítem no existe en el sistema, será <strong>añadido</strong> como nuevo.</li>
+                    <li><b>Sin Eliminaciones:</b> La importación <strong>no elimina</strong> ítems del sistema.</li>
+                </ul>
             </AlertDescription>
         </Alert>
     
