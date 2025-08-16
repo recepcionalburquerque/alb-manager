@@ -205,39 +205,43 @@ export default function RepuestosPage() {
                                                 {voucher.completedAt && <p className="text-green-600">Completado: {format(new Date(voucher.completedAt), 'dd/MM/yy')}</p>}
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <AlertDialog>
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent>
-                                                            <DropdownMenuItem onSelect={() => openEditDialog(voucher)}>
-                                                                <Edit className="mr-2 h-4 w-4" /> Gestionar
-                                                            </DropdownMenuItem>
-                                                            {canDelete && (
-                                                                <AlertDialogTrigger asChild>
-                                                                    <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={e => e.preventDefault()}>
-                                                                        <Trash2 className="mr-2 h-4 w-4" /> Eliminar
-                                                                    </DropdownMenuItem>
-                                                                </AlertDialogTrigger>
-                                                            )}
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                    <AlertDialogContent>
-                                                        <AlertDialogHeader>
-                                                            <AlertDialogTitle>¿Está seguro de eliminar este vale?</AlertDialogTitle>
-                                                            <AlertDialogDescription>
-                                                                Esta acción es permanente y no se puede deshacer. Se eliminará el vale de repuestos para la OT ${voucher.otId}.
-                                                            </AlertDialogDescription>
-                                                        </AlertDialogHeader>
-                                                        <AlertDialogFooter>
-                                                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                                            <AlertDialogAction onClick={() => handleDeleteVoucher(voucher.id)} className="bg-destructive hover:bg-destructive/90">
-                                                                Sí, eliminar
-                                                            </AlertDialogAction>
-                                                        </AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
+                                                 <div className="flex items-center justify-end gap-2">
+                                                    {canEdit && (
+                                                         <Button variant="outline" size="sm" onClick={() => openEditDialog(voucher)}>
+                                                            <Edit className="mr-2 h-4 w-4" /> Gestionar
+                                                        </Button>
+                                                    )}
+                                                    {canDelete && (
+                                                        <AlertDialog>
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent>
+                                                                     <AlertDialogTrigger asChild>
+                                                                        <DropdownMenuItem className="text-red-600 focus:text-red-600 focus:bg-red-50" onSelect={e => e.preventDefault()}>
+                                                                            <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                                                                        </DropdownMenuItem>
+                                                                    </AlertDialogTrigger>
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
+                                                            <AlertDialogContent>
+                                                                <AlertDialogHeader>
+                                                                    <AlertDialogTitle>¿Está seguro de eliminar este vale?</AlertDialogTitle>
+                                                                    <AlertDialogDescription>
+                                                                        Esta acción es permanente y no se puede deshacer. Se eliminará el vale de repuestos para la OT ${voucher.otId}.
+                                                                    </AlertDialogDescription>
+                                                                </AlertDialogHeader>
+                                                                <AlertDialogFooter>
+                                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                                    <AlertDialogAction onClick={() => handleDeleteVoucher(voucher.id)} className="bg-destructive hover:bg-destructive/90">
+                                                                        Sí, eliminar
+                                                                    </AlertDialogAction>
+                                                                </AlertDialogFooter>
+                                                            </AlertDialogContent>
+                                                        </AlertDialog>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     )
@@ -281,7 +285,7 @@ export default function RepuestosPage() {
                         <DialogHeader>
                             <DialogTitle>Gestionar Vale de Repuestos: OT ${editingVoucher.otId}</DialogTitle>
                             <DialogDescription>
-                                Marque los repuestos a medida que estén listos y añada notas si es necesario.
+                                Marque los repuestos a medida que estén listos, edite la descripción si hubo un reemplazo y añada notas.
                             </DialogDescription>
                         </DialogHeader>
                         <VoucherEditForm voucher={editingVoucher} onUpdate={handleVoucherUpdate} />
@@ -294,23 +298,27 @@ export default function RepuestosPage() {
 
 // Internal component for the edit form
 function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, onUpdate: (voucher: SparePartsVoucher, updates: any) => void }) {
-    const [items, setItems] = useState([...voucher.items]);
-    const allItemsCompleted = items.every(item => item.completed);
+    const [items, setItems] = useState(JSON.parse(JSON.stringify(voucher.items))); // Deep copy
+    const allItemsCompleted = items.every((item: any) => item.completed);
 
     const handleCheckChange = (itemId: string, checked: boolean) => {
-        setItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, completed: checked } : item));
+        setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, completed: checked } : item));
     };
     
     const handleNotesChange = (itemId: string, notes: string) => {
-        setItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, notes } : item));
+        setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, notes } : item));
+    };
+
+    const handleValueChange = (itemId: string, value: string) => {
+        setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, value } : item));
     };
 
     const handleSelectAll = (checked: boolean) => {
-        setItems(currentItems => currentItems.map(item => ({ ...item, completed: checked })));
+        setItems((currentItems: any[]) => currentItems.map(item => ({ ...item, completed: checked })));
     };
     
     const handleSave = async () => {
-        const completedCount = items.filter(item => item.completed).length;
+        const completedCount = items.filter((item: any) => item.completed).length;
         let newStatus: SparePartsVoucher['status'];
         const updates: any = { items, status: '' };
 
@@ -345,7 +353,7 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
             </div>
             <Separator />
             <div className="max-h-[50vh] overflow-y-auto pr-4 space-y-3">
-                {items.map(item => (
+                {items.map((item: any) => (
                     <div key={item.id} className="p-3 border rounded-lg bg-muted/50">
                         <div className="flex items-start space-x-3">
                             <Checkbox
@@ -358,9 +366,14 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
                                 <Label htmlFor={`item-${item.id}`} className="font-semibold cursor-pointer">
                                     ${item.label}
                                 </Label>
-                                <p className="text-sm text-primary font-medium bg-background p-2 rounded-md border">${item.value}</p>
+                                <Input
+                                    placeholder="Descripción del repuesto..."
+                                    value={item.value}
+                                    onChange={(e) => handleValueChange(item.id, e.target.value)}
+                                    className="text-sm text-primary font-medium bg-background p-2 rounded-md border"
+                                />
                                 <Textarea
-                                    placeholder="Añadir notas (ej: N° de remito, proveedor...)"
+                                    placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
                                     value={item.notes || ''}
                                     onChange={(e) => handleNotesChange(item.id, e.target.value)}
                                     className="text-xs"
@@ -371,7 +384,7 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
                 ))}
             </div>
             <Separator />
-            <Button onClick={handleSave} className="w-full">Guardar Cambios</Button>
+            <Button onClick={handleSave} className="w-full">Guardar Cambios y Actualizar Estado</Button>
         </div>
     );
 }
