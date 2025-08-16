@@ -4,18 +4,13 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock } from 'lucide-react';
+import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock, Wrench } from 'lucide-react';
 import Link from 'next/link';
-
-// Placeholder icons for each category
-import { RodamientoIcon } from '@/components/icons/rodamientos-icon';
-import { RetenesIcon } from '@/components/icons/retenes-icon';
-import { AlambreIcon } from '@/components/icons/alambre-icon';
 
 const mockAlmacenData = [
   {
     title: "Rodamientos",
-    icon: RodamientoIcon,
+    icon: Wrench,
     href: "/dashboard/almacen/rodamientos",
     stats: {
       repedido: 5,
@@ -26,7 +21,7 @@ const mockAlmacenData = [
   },
   {
     title: "Retenes",
-    icon: RetenesIcon,
+    icon: Wrench,
     href: "/dashboard/almacen/retenes",
     stats: {
       repedido: 2,
@@ -37,7 +32,7 @@ const mockAlmacenData = [
   },
   {
     title: "Alambre de Cobre",
-    icon: AlambreIcon,
+    icon: Wrench,
     href: "/dashboard/almacen/alambres",
     stats: {
       repedido: 1,
