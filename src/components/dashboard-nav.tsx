@@ -41,6 +41,7 @@ const navItems = {
       icon: Warehouse,
       isGroup: true,
       subItems: [
+        { href: '/dashboard/almacen', label: 'Dashboard', icon: LayoutDashboard },
         { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: RodamientoIcon }, 
         { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: RetenesIcon }, 
         { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: AlambreIcon }, 
@@ -175,19 +176,21 @@ export function DashboardNav() {
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className="pl-6 pt-1 space-y-1">
-                    {item.subItems.map(subItem => (
+                    {item.subItems.map(subItem => {
+                      const SubIcon = subItem.icon;
+                      return (
                        <SidebarMenuItem key={subItem.href}>
                           <Link href={subItem.href} onClick={handleLinkClick}>
                              <SidebarMenuButton
                                 isActive={pathname === subItem.href}
                                 className="w-full justify-start"
                               >
-                                {subItem.icon && <subItem.icon className="h-5 w-5 mr-3" />}
+                                {SubIcon && <SubIcon className="h-5 w-5 mr-3" />}
                                 <span>{subItem.label}</span>
                              </SidebarMenuButton>
                           </Link>
                        </SidebarMenuItem>
-                    ))}
+                    )})}
                   </div>
                 </CollapsibleContent>
               </Collapsible>

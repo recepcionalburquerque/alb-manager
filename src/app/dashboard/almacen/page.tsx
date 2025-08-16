@@ -8,7 +8,7 @@ import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock } from 'luci
 import Link from 'next/link';
 
 // Placeholder icons for each category
-import { RodamientoIcon } from '@/components/icons/rodamientos-icon'; 
+import { RodamientoIcon } from '@/components/icons/rodamientos-icon';
 import { RetenesIcon } from '@/components/icons/retenes-icon';
 import { AlambreIcon } from '@/components/icons/alambre-icon';
 
