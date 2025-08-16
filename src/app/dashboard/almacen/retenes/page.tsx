@@ -106,8 +106,8 @@ export default function RetenesPage() {
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [editingReten, setEditingReten] = useState<Reten | undefined>(undefined);
     const { toast } = useToast();
-
-    const [searchQuery, setSearchQuery] = useState('');
+    
+    const [searchFilters, setSearchFilters] = useState({ interior: '', exterior: '', espesor: '' });
     const [currentPage, setCurrentPage] = useState(1);
     
     useEffect(() => {
@@ -120,14 +120,13 @@ export default function RetenesPage() {
     }, []);
 
     const filteredRetenes = useMemo(() => {
-        const query = searchQuery.toLowerCase();
-        if (!query) return retenes.sort((a,b) => a.diametroInterior - b.diametroInterior);
-
         return retenes.filter(item => {
-            const medidasString = `${item.diametroInterior}-${item.diametroExterior}-${item.espesor}`;
-            return medidasString.toLowerCase().includes(query);
-        }).sort((a,b) => a.diametroInterior - b.diametroInterior);
-    }, [retenes, searchQuery]);
+            const matchInterior = searchFilters.interior === '' || String(item.diametroInterior).startsWith(searchFilters.interior);
+            const matchExterior = searchFilters.exterior === '' || String(item.diametroExterior).startsWith(searchFilters.exterior);
+            const matchEspesor = searchFilters.espesor === '' || String(item.espesor).startsWith(searchFilters.espesor);
+            return matchInterior && matchExterior && matchEspesor;
+        }).sort((a,b) => a.diametroInterior - b.diametroInterior || a.diametroExterior - b.diametroExterior || a.espesor - b.espesor);
+    }, [retenes, searchFilters]);
 
     const paginatedRetenes = useMemo(() => {
         const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -135,6 +134,11 @@ export default function RetenesPage() {
     }, [filteredRetenes, currentPage]);
 
     const totalPages = Math.ceil(filteredRetenes.length / ITEMS_PER_PAGE);
+    
+     const handleFilterChange = (field: keyof typeof searchFilters, value: string) => {
+        setSearchFilters(prev => ({ ...prev, [field]: value }));
+        setCurrentPage(1);
+    };
 
     const handleSave = async (data: Reten) => {
         try {
@@ -198,14 +202,34 @@ export default function RetenesPage() {
             </div>
             <Card>
                 <CardHeader>
-                    <div className="relative">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                            placeholder="Buscar por medida (ej: 25-47-7)..." 
-                            className="pl-8 sm:w-[300px]" 
-                            value={searchQuery}
-                            onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                        />
+                    <div className="flex flex-col sm:flex-row gap-4 items-end">
+                        <div className="grid gap-1.5">
+                            <Label htmlFor="search-interior">Buscar por Ø Interior</Label>
+                            <Input 
+                                id="search-interior"
+                                placeholder="Ej: 25" 
+                                value={searchFilters.interior}
+                                onChange={e => handleFilterChange('interior', e.target.value)}
+                            />
+                        </div>
+                         <div className="grid gap-1.5">
+                            <Label htmlFor="search-exterior">Buscar por Ø Exterior</Label>
+                            <Input 
+                                id="search-exterior"
+                                placeholder="Ej: 47" 
+                                value={searchFilters.exterior}
+                                onChange={e => handleFilterChange('exterior', e.target.value)}
+                            />
+                        </div>
+                         <div className="grid gap-1.5">
+                            <Label htmlFor="search-espesor">Buscar por Espesor</Label>
+                            <Input 
+                                id="search-espesor"
+                                placeholder="Ej: 7" 
+                                value={searchFilters.espesor}
+                                onChange={e => handleFilterChange('espesor', e.target.value)}
+                            />
+                        </div>
                     </div>
                 </CardHeader>
                 <CardContent>
