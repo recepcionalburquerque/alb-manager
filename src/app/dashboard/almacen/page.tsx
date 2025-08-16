@@ -2,14 +2,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock, Loader2 } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, where, getCountFromServer, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, Timestamp } from 'firebase/firestore';
 import type { Rodamiento, Reten, Alambre } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -19,8 +19,6 @@ interface AlmacenStat {
     repedido: number;
     lastUpdate: string;
     totalItems: number;
-    // mostUsed: string; // Future implementation
-    // leastUsed: string; // Future implementation
 }
 
 export default function AlmacenDashboardPage() {
@@ -32,25 +30,21 @@ export default function AlmacenDashboardPage() {
     });
 
     useEffect(() => {
-        const collections = {
-            rodamientos: collection(db, 'almacen_rodamientos') as any,
-            retenes: collection(db, 'almacen_retenes') as any,
-            alambres: collection(db, 'almacen_alambres') as any,
+        const collections: { [key: string]: 'rodamientos' | 'retenes' | 'alambres' } = {
+            rodamientos: 'rodamientos',
+            retenes: 'retenes',
+            alambres: 'alambres',
         };
 
         const unsubs: (() => void)[] = [];
         setLoading(true);
 
-        const fetchStats = async () => {
-            const newStats: Record<string, AlmacenStat> = { rodamientos: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 }, retenes: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 }, alambres: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 } };
+        const setupListeners = () => {
+            Object.keys(collections).forEach(key => {
+                const collectionName = `almacen_${collections[key]}`;
+                const collRef = collection(db, collectionName);
 
-            for (const key in collections) {
-                const coll = collections[key as keyof typeof collections];
-                
-                const qRepedido = query(coll, where('cantidad', '<=', 0)); // For now, let's consider 0 or less as reorder point
-                const repedidoSnap = await getCountFromServer(qRepedido);
-
-                const unsub = onSnapshot(coll, (snapshot) => {
+                const unsub = onSnapshot(collRef, (snapshot) => {
                     const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre);
                     let latestUpdate: Timestamp | null = null;
                     let repedidoCount = 0;
@@ -59,7 +53,7 @@ export default function AlmacenDashboardPage() {
                         if (item.cantidad <= item.stockMinimo) {
                             repedidoCount++;
                         }
-                        if (!latestUpdate || item.ultimaActualizacion.seconds > latestUpdate.seconds) {
+                        if (item.ultimaActualizacion && (!latestUpdate || item.ultimaActualizacion.seconds > latestUpdate.seconds)) {
                             latestUpdate = item.ultimaActualizacion;
                         }
                     });
@@ -67,19 +61,21 @@ export default function AlmacenDashboardPage() {
                     setStats(prev => ({
                         ...prev,
                         [key]: {
-                            ...prev[key],
                             repedido: repedidoCount,
                             totalItems: items.length,
                             lastUpdate: latestUpdate ? format(latestUpdate.toDate(), "dd/MM/yyyy", { locale: es }) : 'Nunca'
                         }
                     }));
+                }, (error) => {
+                    console.error(`Error fetching ${key}:`, error);
                 });
-                unsubs.push(unsub);
-            }
-            setLoading(false);
-        }
 
-        fetchStats();
+                unsubs.push(unsub);
+            });
+            setLoading(false);
+        };
+
+        setupListeners();
         
         return () => unsubs.forEach(unsub => unsub());
 
