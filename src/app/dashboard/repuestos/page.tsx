@@ -229,7 +229,7 @@ export default function RepuestosPage() {
                                                                 <AlertDialogHeader>
                                                                     <AlertDialogTitle>¿Está seguro de eliminar este vale?</AlertDialogTitle>
                                                                     <AlertDialogDescription>
-                                                                        Esta acción es permanente y no se puede deshacer. Se eliminará el vale de repuestos para la OT ${voucher.otId}.
+                                                                        Esta acción es permanente y no se puede deshacer. Se eliminará el vale de repuestos para la OT {voucher.otId}.
                                                                     </AlertDialogDescription>
                                                                 </AlertDialogHeader>
                                                                 <AlertDialogFooter>
@@ -265,7 +265,7 @@ export default function RepuestosPage() {
                             Anterior
                         </Button>
                         <span className="text-sm text-muted-foreground">
-                            Página ${currentPage} de ${totalPages}
+                            Página {currentPage} de {totalPages}
                         </span>
                         <Button
                             variant="outline"
@@ -283,7 +283,7 @@ export default function RepuestosPage() {
                 <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
                     <DialogContent className="sm:max-w-2xl">
                         <DialogHeader>
-                            <DialogTitle>Gestionar Vale de Repuestos: OT ${editingVoucher.otId}</DialogTitle>
+                            <DialogTitle>Gestionar Vale de Repuestos: OT {editingVoucher.otId}</DialogTitle>
                             <DialogDescription>
                                 Marque los repuestos a medida que estén listos, edite la descripción si hubo un reemplazo y añada notas.
                             </DialogDescription>
@@ -364,7 +364,7 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
                             />
                             <div className="grid gap-1.5 flex-1">
                                 <Label htmlFor={`item-${item.id}`} className="font-semibold cursor-pointer">
-                                    ${item.label}
+                                    {item.label}
                                 </Label>
                                 <Input
                                     placeholder="Descripción del repuesto..."
