@@ -1,31 +1,168 @@
 // src/app/dashboard/almacen/retenes/page.tsx
-// ESTE ARCHIVO ES UNA SIMULACIÓN VISUAL TEMPORAL Y NO ES FUNCIONAL
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Reten } from '@/lib/types';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { Label } from '@/components/ui/label';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { RetenImporter } from '@/components/reten-importer';
+import * as XLSX from 'xlsx';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
-const mockRetenes = [
-  { id: '1', medidas: '25x47x7', cantidad: 30, costoUnitario: 1200, stockMinimo: 20 },
-  { id: '2', medidas: '40x62x10', cantidad: 18, costoUnitario: 1800, stockMinimo: 15 },
-  { id: '3', medidas: '12x22x5', cantidad: 4, costoUnitario: 800, stockMinimo: 10 },
-  { id: '4', medidas: '35x52x8', cantidad: 25, costoUnitario: 1500, stockMinimo: 20 },
-  { id: '5', medidas: '20x35x7', cantidad: 9, costoUnitario: 1000, stockMinimo: 10 },
-];
+const retenSchema = z.object({
+    medidas: z.string().min(1, "Las medidas son requeridas."),
+    cantidad: z.coerce.number().min(0, "La cantidad no puede ser negativa."),
+    costoUnitario: z.coerce.number().min(0, "El costo no puede ser negativo."),
+    stockMinimo: z.coerce.number().min(0, "El stock mínimo no puede ser negativo."),
+});
+
+type RetenFormData = z.infer<typeof retenSchema>;
+
+const ITEMS_PER_PAGE = 10;
+
+// Form Component
+const RetenForm = ({ reten, onSave }: { reten?: Reten, onSave: (data: Reten) => Promise<void> }) => {
+    const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<RetenFormData>({
+        resolver: zodResolver(retenSchema),
+        defaultValues: reten || { cantidad: 0, costoUnitario: 0, stockMinimo: 0 }
+    });
+
+    const onSubmit = async (data: RetenFormData) => {
+        const finalData: Reten = {
+            ...reten,
+            id: reten?.id || data.medidas,
+            ...data,
+            ultimaActualizacion: Timestamp.now(),
+        };
+        await onSave(finalData);
+    };
+
+    return (
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1 sm:col-span-2">
+                    <Label htmlFor="medidas">Medidas (ØInt x ØExt x Espesor)</Label>
+                    <Input id="medidas" {...register('medidas')} placeholder="Ej: 25x47x7" />
+                    {errors.medidas && <p className="text-sm text-destructive">{errors.medidas.message}</p>}
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor="cantidad">Cantidad</Label>
+                    <Input id="cantidad" type="number" {...register('cantidad')} />
+                    {errors.cantidad && <p className="text-sm text-destructive">{errors.cantidad.message}</p>}
+                </div>
+                 <div className="space-y-1">
+                    <Label htmlFor="costoUnitario">Costo Unitario (AR$)</Label>
+                    <Input id="costoUnitario" type="number" step="0.01" {...register('costoUnitario')} />
+                    {errors.costoUnitario && <p className="text-sm text-destructive">{errors.costoUnitario.message}</p>}
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor="stockMinimo">Stock Mínimo</Label>
+                    <Input id="stockMinimo" type="number" {...register('stockMinimo')} />
+                    {errors.stockMinimo && <p className="text-sm text-destructive">{errors.stockMinimo.message}</p>}
+                </div>
+            </div>
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Guardar
+            </Button>
+        </form>
+    );
+};
+
 
 export default function RetenesPage() {
+    const [retenes, setRetenes] = useState<Reten[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [isImportOpen, setIsImportOpen] = useState(false);
+    const [editingReten, setEditingReten] = useState<Reten | undefined>(undefined);
+    const { toast } = useToast();
+
+    const [searchQuery, setSearchQuery] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
-    const totalPages = 3; // Simulación
+    
+    useEffect(() => {
+        setIsLoading(true);
+        const unsubscribe = onSnapshot(collection(db, 'almacen_retenes'), snapshot => {
+            setRetenes(snapshot.docs.map(doc => doc.data() as Reten));
+            setIsLoading(false);
+        });
+        return () => unsubscribe();
+    }, []);
+
+    const filteredRetenes = useMemo(() => {
+        const query = searchQuery.toLowerCase();
+        return retenes.filter(item => 
+            item.medidas.toLowerCase().includes(query)
+        ).sort((a, b) => a.medidas.localeCompare(b.medidas));
+    }, [retenes, searchQuery]);
+
+    const paginatedRetenes = useMemo(() => {
+        const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+        return filteredRetenes.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+    }, [filteredRetenes, currentPage]);
+
+    const totalPages = Math.ceil(filteredRetenes.length / ITEMS_PER_PAGE);
+
+    const handleSave = async (data: Reten) => {
+        try {
+            const docRef = doc(db, 'almacen_retenes', data.id);
+            await setDoc(docRef, data, { merge: true });
+             toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
+                description: `El retén ${data.medidas} ha sido guardado exitosamente.`,
+            });
+            setIsFormOpen(false);
+        } catch (error) {
+            toast({ title: 'Error', description: 'No se pudo guardar el retén.', variant: 'destructive' });
+        }
+    };
+    
+    const handleDelete = async (item: Reten) => {
+        try {
+            await deleteDoc(doc(db, 'almacen_retenes', item.id));
+            toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
+                description: `El retén ${item.medidas} fue eliminado.`,
+            });
+        } catch (error) {
+            toast({ title: 'Error', description: 'No se pudo eliminar el ítem.', variant: 'destructive' });
+        }
+    };
+    
+    const handleExport = () => {
+        const dataToExport = filteredRetenes.map(item => ({
+            'Medidas': item.medidas,
+            'Cantidad': item.cantidad,
+            'Stock Mínimo': item.stockMinimo,
+            'Costo Unitario (AR$)': item.costoUnitario,
+            'Última Actualización': item.ultimaActualizacion ? item.ultimaActualizacion.toDate().toLocaleDateString('es-AR') : 'N/A',
+        }));
+        
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Retenes");
+        XLSX.writeFile(wb, "export_retenes.xlsx");
+    };
+
 
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 
     return (
+        <TooltipProvider>
         <div className="p-4 md:p-8 space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
@@ -33,18 +170,29 @@ export default function RetenesPage() {
                     <p className="text-muted-foreground">Inventario de retenes por medidas (ØInt x ØExt x Espesor).</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button><PlusCircle className="mr-2 h-4 w-4" /> Añadir Retén</Button>
+                    <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
+                    <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
+                    <Button onClick={() => { setEditingReten(undefined); setIsFormOpen(true); }}>
+                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Retén
+                    </Button>
                 </div>
             </div>
             <Card>
                 <CardHeader>
                     <div className="relative">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Buscar por medida (ej: 25x47x7)..." className="pl-8 sm:w-[300px]" />
+                        <Input 
+                            placeholder="Buscar por medida (ej: 25x47x7)..." 
+                            className="pl-8 sm:w-[300px]" 
+                            value={searchQuery}
+                            onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                        />
                     </div>
                 </CardHeader>
                 <CardContent>
+                     {isLoading ? (
+                        <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : (
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -56,41 +204,70 @@ export default function RetenesPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {mockRetenes.map((item) => (
+                            {paginatedRetenes.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
                                     <TableCell className="font-medium">{item.medidas}</TableCell>
-                                    <TableCell className="text-center">
+                                    <TableCell>
                                         <div className="flex items-center justify-center gap-2">
                                             <span>{item.cantidad}</span>
                                             {item.cantidad <= item.stockMinimo && (
-                                                <Badge variant="destructive" className="flex items-center gap-1">
-                                                    <AlertTriangle className="h-3 w-3" /> Repedir
-                                                </Badge>
+                                                <Tooltip>
+                                                    <TooltipTrigger>
+                                                        <AlertTriangle className="h-4 w-4 text-destructive" />
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        <p>Stock bajo, se recomienda repedir.</p>
+                                                    </TooltipContent>
+                                                </Tooltip>
                                             )}
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-right">{formatCurrency(item.costoUnitario)}</TableCell>
                                     <TableCell className="text-center">{item.stockMinimo}</TableCell>
                                     <TableCell className="text-right">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent>
-                                                <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
-                                                <DropdownMenuItem className="text-red-500"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                         <AlertDialog>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => { setEditingReten(item); setIsFormOpen(true); }}>
+                                                        <Edit className="mr-2 h-4 w-4" /> Editar
+                                                    </DropdownMenuItem>
+                                                     <AlertDialogTrigger asChild>
+                                                        <DropdownMenuItem className="text-red-500" onSelect={e => e.preventDefault()}>
+                                                            <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                                                        </DropdownMenuItem>
+                                                    </AlertDialogTrigger>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        Esta acción no se puede deshacer. Se eliminará el registro del retén {item.medidas}.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDelete(item)} className="bg-destructive hover:bg-destructive/90">
+                                                        Sí, eliminar
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
                                     </TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
                     </Table>
+                    )}
                 </CardContent>
                  <CardFooter className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">
-                        Mostrando {mockRetenes.length} de {mockRetenes.length * totalPages} retenes.
+                        Mostrando {paginatedRetenes.length} de {filteredRetenes.length} retenes.
                     </span>
+                     {totalPages > 1 && (
                     <div className="flex items-center gap-4">
                         <span>Página {currentPage} de {totalPages}</span>
                         <div className="flex gap-2">
@@ -98,8 +275,30 @@ export default function RetenesPage() {
                             <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>Siguiente</Button>
                         </div>
                     </div>
+                    )}
                 </CardFooter>
             </Card>
+
+            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{editingReten ? 'Editar Retén' : 'Añadir Nuevo Retén'}</DialogTitle>
+                        <DialogDescription>Complete los detalles del ítem de stock.</DialogDescription>
+                    </DialogHeader>
+                    <RetenForm reten={editingReten} onSave={handleSave} />
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Importar Retenes</DialogTitle>
+                        <DialogDescription>Suba un archivo Excel (.xlsx) para cargar el inventario.</DialogDescription>
+                    </DialogHeader>
+                    <RetenImporter onImport={() => setIsImportOpen(false)} />
+                </DialogContent>
+            </Dialog>
         </div>
+        </TooltipProvider>
     );
 }

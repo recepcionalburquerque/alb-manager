@@ -4,12 +4,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Alambre } from '@/lib/types';
 import { db } from '@/lib/firebase';
@@ -19,6 +18,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { AlambreImporter } from '@/components/alambre-importer';
+import * as XLSX from 'xlsx';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const alambreSchema = z.object({
     diametro: z.coerce.number().positive("El diámetro debe ser un número positivo."),
@@ -91,6 +93,7 @@ export default function AlambresPage() {
     const [alambres, setAlambres] = useState<Alambre[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
+    const [isImportOpen, setIsImportOpen] = useState(false);
     const [editingAlambre, setEditingAlambre] = useState<Alambre | undefined>(undefined);
     const { toast } = useToast();
 
@@ -125,7 +128,7 @@ export default function AlambresPage() {
     const handleSave = async (data: Alambre) => {
         try {
             const docRef = doc(db, 'almacen_alambres', data.id);
-            await setDoc(docRef, data, { merge: true }); // Use merge to avoid overwriting existing data if only editing
+            await setDoc(docRef, data, { merge: true });
              toast({
                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
                 description: `El alambre Ø ${data.diametro} ha sido guardado exitosamente.`,
@@ -148,10 +151,27 @@ export default function AlambresPage() {
         }
     };
 
+    const handleExport = () => {
+        const dataToExport = filteredAlambres.map(item => ({
+            'Diámetro (mm)': item.diametro.toFixed(2),
+            'Proveedor': item.proveedor,
+            'Cantidad (Kg)': item.cantidad.toFixed(2),
+            'Stock Mínimo (Kg)': item.stockMinimo.toFixed(2),
+            'Costo por Kg (AR$)': item.costoUnitario,
+            'Última Actualización': item.ultimaActualizacion ? item.ultimaActualizacion.toDate().toLocaleDateString('es-AR') : 'N/A',
+        }));
+        
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Alambres");
+        XLSX.writeFile(wb, "export_alambres.xlsx");
+    };
+
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
     const formatWeight = (amount: number) => `${amount.toFixed(2)} Kg`;
 
     return (
+        <TooltipProvider>
         <div className="p-4 md:p-8 space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
@@ -159,8 +179,8 @@ export default function AlambresPage() {
                     <p className="text-muted-foreground">Inventario de alambre de cobre por diámetro y proveedor.</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" disabled><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
-                    <Button variant="outline" disabled><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
+                    <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
+                    <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
                     <Button onClick={() => { setEditingAlambre(undefined); setIsFormOpen(true); }}>
                         <PlusCircle className="mr-2 h-4 w-4" /> Añadir Alambre
                     </Button>
@@ -198,13 +218,18 @@ export default function AlambresPage() {
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
                                     <TableCell className="font-medium">Ø {item.diametro.toFixed(2)}</TableCell>
                                     <TableCell>{item.proveedor}</TableCell>
-                                    <TableCell className="text-center">
+                                    <TableCell>
                                         <div className="flex items-center justify-center gap-2">
                                             <span>{formatWeight(item.cantidad)}</span>
                                             {item.cantidad <= item.stockMinimo && (
-                                                <Badge variant="destructive" className="flex items-center gap-1">
-                                                    <AlertTriangle className="h-3 w-3" /> Repedir
-                                                </Badge>
+                                                <Tooltip>
+                                                    <TooltipTrigger>
+                                                        <AlertTriangle className="h-4 w-4 text-destructive" />
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        <p>Stock bajo, se recomienda repedir.</p>
+                                                    </TooltipContent>
+                                                </Tooltip>
                                             )}
                                         </div>
                                     </TableCell>
@@ -274,6 +299,17 @@ export default function AlambresPage() {
                     <AlambreForm alambre={editingAlambre} onSave={handleSave} />
                 </DialogContent>
             </Dialog>
+
+             <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Importar Alambres</DialogTitle>
+                        <DialogDescription>Suba un archivo Excel (.xlsx) para cargar el inventario.</DialogDescription>
+                    </DialogHeader>
+                    <AlambreImporter onImport={() => setIsImportOpen(false)} />
+                </DialogContent>
+            </Dialog>
         </div>
+        </TooltipProvider>
     );
 }
