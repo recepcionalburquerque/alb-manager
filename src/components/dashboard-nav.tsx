@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -33,6 +33,16 @@ const navItems = {
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
     { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
     { href: '/dashboard/repuestos', label: 'Repuestos', icon: Wrench, id: 'repuestos' },
+    { 
+      label: 'Almacén', 
+      icon: Warehouse,
+      isGroup: true,
+      subItems: [
+        { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: Users }, // Placeholder icon
+        { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: Users }, // Placeholder icon
+        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: Users }, // Placeholder icon
+      ]
+    },
   ],
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
@@ -43,6 +53,17 @@ const navItems = {
     { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
     { href: '/dashboard/repuestos', label: 'Repuestos', icon: Wrench, id: 'repuestos' },
     { href: '/dashboard/admin/reports', label: 'Informes', icon: FileText },
+    { 
+      label: 'Almacén', 
+      icon: Warehouse,
+      isGroup: true,
+      subItems: [
+        { href: '/dashboard/almacen', label: 'Dashboard', icon: LayoutDashboard },
+        { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: Users }, // Placeholder icon
+        { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: Users }, // Placeholder icon
+        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: Users }, // Placeholder icon
+      ]
+    },
     { 
       label: 'Configuración', 
       icon: Settings,
@@ -158,7 +179,7 @@ export function DashboardNav() {
                                 isActive={pathname === subItem.href}
                                 className="w-full justify-start"
                               >
-                                <subItem.icon className="h-5 w-5 mr-3" />
+                                {subItem.icon && <subItem.icon className="h-5 w-5 mr-3" />}
                                 <span>{subItem.label}</span>
                              </SidebarMenuButton>
                           </Link>

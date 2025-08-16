@@ -68,3 +68,41 @@ export interface SparePartsVoucher {
       notes?: string;
   }[];
 }
+
+
+// --- Almacén (Warehouse/Inventory) Types ---
+
+export interface HistorialMovimiento {
+  id: string;
+  fecha: Timestamp;
+  tipo: 'Ingreso' | 'Salida' | 'Ajuste';
+  cantidad: number; // Positivo para ingresos, negativo para salidas/ajustes negativos
+  costoUnitario?: number;
+  otId?: string; // Para salidas
+  proveedor?: string; // Para ingresos
+  notas?: string;
+}
+
+export interface StockItem {
+  id: string; // Firestore document ID
+  cantidad: number;
+  costoUnitario: number;
+  stockMinimo: number;
+  ubicacion?: string;
+  ultimaActualizacion: Timestamp;
+}
+
+export interface Rodamiento extends StockItem {
+  numeracion: string;
+  marca: string;
+}
+
+export interface Reten extends StockItem {
+  medidas: string; // Formato "AxBxC"
+}
+
+export interface Alambre extends StockItem {
+  diametro: number; // en mm
+  proveedor: string;
+  // la cantidad en StockItem ya representa el peso en Kg
+}
