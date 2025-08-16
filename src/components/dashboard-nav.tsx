@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Spline, Spool } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Spline } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -41,7 +41,7 @@ const navItems = {
         { href: '/dashboard/almacen', label: 'Dashboard', icon: LayoutDashboard },
         { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: CircleDotDashed }, 
         { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: Torus }, 
-        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: Spool }, 
+        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: Spline }, 
       ]
     },
   ],
@@ -62,7 +62,7 @@ const navItems = {
         { href: '/dashboard/almacen', label: 'Dashboard', icon: LayoutDashboard },
         { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: CircleDotDashed }, 
         { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: Torus }, 
-        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: Spool }, 
+        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: Spline }, 
       ]
     },
     { 

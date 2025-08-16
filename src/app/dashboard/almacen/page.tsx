@@ -4,7 +4,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock, CircleDotDashed, Torus, Spool } from 'lucide-react';
+import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock, CircleDotDashed, Torus, Spline } from 'lucide-react';
 import Link from 'next/link';
 
 const mockAlmacenData = [
@@ -32,7 +32,7 @@ const mockAlmacenData = [
   },
   {
     title: "Alambre de Cobre",
-    icon: Spool,
+    icon: Spline,
     href: "/dashboard/almacen/alambres",
     stats: {
       repedido: 1,
