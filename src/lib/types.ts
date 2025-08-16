@@ -98,7 +98,8 @@ export interface Rodamiento extends StockItem {
 }
 
 export interface Reten extends StockItem {
-  medidas: string; // Formato "25-35-7"
+  medidas: string; // Formato "25-35-7" o "V-25"
+  tipo: 'Retén' | 'V-Ring';
   diametroInterior: number;
   diametroExterior: number;
   espesor: number;

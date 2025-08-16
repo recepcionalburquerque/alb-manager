@@ -14,22 +14,33 @@ import { Reten } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { RetenImporter } from '@/components/reten-importer';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const retenSchema = z.object({
+    tipo: z.enum(['Retén', 'V-Ring']),
     diametroInterior: z.coerce.number().positive("Debe ser un número positivo."),
-    diametroExterior: z.coerce.number().positive("Debe ser un número positivo."),
-    espesor: z.coerce.number().positive("Debe ser un número positivo."),
+    diametroExterior: z.coerce.number().optional(),
+    espesor: z.coerce.number().optional(),
     cantidad: z.coerce.number().min(0, "La cantidad no puede ser negativa."),
     costoUnitario: z.coerce.number().min(0, "El costo no puede ser negativo."),
     stockMinimo: z.coerce.number().min(0, "El stock mínimo no puede ser negativo."),
+}).refine(data => {
+    if (data.tipo === 'Retén') {
+        return data.diametroExterior && data.diametroExterior > 0 && data.espesor && data.espesor > 0;
+    }
+    return true;
+}, {
+    message: "Para 'Retén', el Ø Exterior y el Espesor son requeridos.",
+    path: ["diametroExterior"], // Asigna el error a uno de los campos para visibilidad
 });
+
 
 type RetenFormData = z.infer<typeof retenSchema>;
 
@@ -37,18 +48,30 @@ const ITEMS_PER_PAGE = 10;
 
 // Form Component
 const RetenForm = ({ reten, onSave }: { reten?: Reten, onSave: (data: Reten) => Promise<void> }) => {
-    const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<RetenFormData>({
+    const { register, handleSubmit, watch, control, formState: { errors, isSubmitting } } = useForm<RetenFormData>({
         resolver: zodResolver(retenSchema),
-        defaultValues: reten || { cantidad: 0, costoUnitario: 0, stockMinimo: 0 }
+        defaultValues: reten || { tipo: 'Retén', cantidad: 0, costoUnitario: 0, stockMinimo: 0 }
     });
 
+    const tipoSeleccionado = watch('tipo');
+
     const onSubmit = async (data: RetenFormData) => {
-        const medidas = `${data.diametroInterior}-${data.diametroExterior}-${data.espesor}`;
+        const esReten = data.tipo === 'Retén';
+        const medidas = esReten
+          ? `${data.diametroInterior}-${data.diametroExterior}-${data.espesor}`
+          : `V-${data.diametroInterior}`;
+        
         const finalData: Reten = {
             ...reten,
             id: reten?.id || medidas,
             medidas: medidas,
-            ...data,
+            tipo: data.tipo,
+            diametroInterior: data.diametroInterior,
+            diametroExterior: esReten ? data.diametroExterior || 0 : 0,
+            espesor: esReten ? data.espesor || 0 : 0,
+            cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario,
+            stockMinimo: data.stockMinimo,
             ultimaActualizacion: Timestamp.now(),
         };
         await onSave(finalData);
@@ -56,24 +79,46 @@ const RetenForm = ({ reten, onSave }: { reten?: Reten, onSave: (data: Reten) => 
 
     return (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                 <div className="space-y-1">
+                    <Label htmlFor="tipo">Tipo de Sello</Label>
+                    <Controller
+                        name="tipo"
+                        control={control}
+                        render={({ field }) => (
+                            <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger id="tipo"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Retén">Retén (3 medidas)</SelectItem>
+                                    <SelectItem value="V-Ring">V-Ring (1 medida)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                </div>
                  <div className="space-y-1">
                     <Label htmlFor="diametroInterior">Ø Interior</Label>
                     <Input id="diametroInterior" type="number" step="any" {...register('diametroInterior')} />
                     {errors.diametroInterior && <p className="text-sm text-destructive">{errors.diametroInterior.message}</p>}
                 </div>
-                 <div className="space-y-1">
-                    <Label htmlFor="diametroExterior">Ø Exterior</Label>
-                    <Input id="diametroExterior" type="number" step="any" {...register('diametroExterior')} />
-                    {errors.diametroExterior && <p className="text-sm text-destructive">{errors.diametroExterior.message}</p>}
-                </div>
-                <div className="space-y-1">
-                    <Label htmlFor="espesor">Espesor</Label>
-                    <Input id="espesor" type="number" step="any" {...register('espesor')} />
-                    {errors.espesor && <p className="text-sm text-destructive">{errors.espesor.message}</p>}
-                </div>
             </div>
-             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            
+            {tipoSeleccionado === 'Retén' && (
+                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in-50">
+                     <div className="space-y-1">
+                        <Label htmlFor="diametroExterior">Ø Exterior</Label>
+                        <Input id="diametroExterior" type="number" step="any" {...register('diametroExterior')} />
+                        {errors.diametroExterior && <p className="text-sm text-destructive">{errors.diametroExterior.message}</p>}
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="espesor">Espesor</Label>
+                        <Input id="espesor" type="number" step="any" {...register('espesor')} />
+                        {errors.espesor && <p className="text-sm text-destructive">{errors.espesor.message}</p>}
+                    </div>
+                </div>
+            )}
+           
+             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t pt-4">
                 <div className="space-y-1">
                     <Label htmlFor="cantidad">Cantidad</Label>
                     <Input id="cantidad" type="number" {...register('cantidad')} />
@@ -146,11 +191,11 @@ export default function RetenesPage() {
             await setDoc(docRef, data, { merge: true });
              toast({
                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
-                description: `El retén ${data.medidas} ha sido guardado exitosamente.`,
+                description: `El sello ${data.medidas} ha sido guardado exitosamente.`,
             });
             setIsFormOpen(false);
         } catch (error) {
-            toast({ title: 'Error', description: 'No se pudo guardar el retén.', variant: 'destructive' });
+            toast({ title: 'Error', description: 'No se pudo guardar el sello.', variant: 'destructive' });
         }
     };
     
@@ -159,7 +204,7 @@ export default function RetenesPage() {
             await deleteDoc(doc(db, 'almacen_retenes', item.id));
             toast({
                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
-                description: `El retén ${item.medidas} fue eliminado.`,
+                description: `El sello ${item.medidas} fue eliminado.`,
             });
         } catch (error) {
             toast({ title: 'Error', description: 'No se pudo eliminar el ítem.', variant: 'destructive' });
@@ -189,14 +234,14 @@ export default function RetenesPage() {
         <div className="p-4 md:p-8 space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-headline font-bold">Gestión de Retenes</h1>
-                    <p className="text-muted-foreground">Inventario de retenes por medidas (ØInt-ØExt-Espesor).</p>
+                    <h1 className="text-3xl font-headline font-bold">Gestión de Retenes y V-Rings</h1>
+                    <p className="text-muted-foreground">Inventario de sellos por medidas.</p>
                 </div>
                 <div className="flex gap-2">
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
                     <Button onClick={() => { setEditingReten(undefined); setIsFormOpen(true); }}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Retén
+                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Sello
                     </Button>
                 </div>
             </div>
@@ -239,7 +284,7 @@ export default function RetenesPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Medidas (ØInt-ØExt-Espesor)</TableHead>
+                                <TableHead>Medidas</TableHead>
                                 <TableHead className="text-center">Cantidad</TableHead>
                                 <TableHead className="text-right">Costo Unitario</TableHead>
                                 <TableHead className="text-center">Stock Mínimo</TableHead>
@@ -288,7 +333,7 @@ export default function RetenesPage() {
                                                 <AlertDialogHeader>
                                                     <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
                                                     <AlertDialogDescription>
-                                                        Esta acción no se puede deshacer. Se eliminará el registro del retén {item.medidas}.
+                                                        Esta acción no se puede deshacer. Se eliminará el registro del sello {item.medidas}.
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
@@ -308,7 +353,7 @@ export default function RetenesPage() {
                 </CardContent>
                  <CardFooter className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">
-                        Mostrando {paginatedRetenes.length} de {filteredRetenes.length} retenes.
+                        Mostrando {paginatedRetenes.length} de {filteredRetenes.length} sellos.
                     </span>
                      {totalPages > 1 && (
                     <div className="flex items-center gap-4">
@@ -325,7 +370,7 @@ export default function RetenesPage() {
             <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>{editingReten ? 'Editar Retén' : 'Añadir Nuevo Retén'}</DialogTitle>
+                        <DialogTitle>{editingReten ? 'Editar Sello' : 'Añadir Nuevo Sello'}</DialogTitle>
                         <DialogDescription>Complete los detalles del ítem de stock.</DialogDescription>
                     </DialogHeader>
                     <RetenForm reten={editingReten} onSave={handleSave} />
