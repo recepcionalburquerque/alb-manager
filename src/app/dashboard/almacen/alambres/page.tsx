@@ -1,27 +1,152 @@
 // src/app/dashboard/almacen/alambres/page.tsx
-// ESTE ARCHIVO ES UNA SIMULACIÓN VISUAL TEMPORAL Y NO ES FUNCIONAL
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Alambre } from '@/lib/types';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { Label } from '@/components/ui/label';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
-const mockAlambres = [
-  { id: '1', diametro: 0.80, proveedor: 'IMS Amsa', cantidad: 25.5, costoUnitario: 15000, stockMinimo: 10 },
-  { id: '2', diametro: 1.20, proveedor: 'Cobre Cerrillos', cantidad: 8.2, costoUnitario: 18500, stockMinimo: 15 },
-  { id: '3', diametro: 0.95, proveedor: 'IMS Amsa', cantidad: 35, costoUnitario: 16200, stockMinimo: 20 },
-  { id: '4', diametro: 0.50, proveedor: 'Cobre Cerrillos', cantidad: 4.5, costoUnitario: 13000, stockMinimo: 5 },
-  { id: '5', diametro: 1.50, proveedor: 'IMS Amsa', cantidad: 18.7, costoUnitario: 22000, stockMinimo: 10 },
-];
+const alambreSchema = z.object({
+    diametro: z.coerce.number().positive("El diámetro debe ser un número positivo."),
+    proveedor: z.string().min(1, "El proveedor es requerido."),
+    cantidad: z.coerce.number().min(0, "La cantidad no puede ser negativa."),
+    costoUnitario: z.coerce.number().min(0, "El costo no puede ser negativo."),
+    stockMinimo: z.coerce.number().min(0, "El stock mínimo no puede ser negativo."),
+});
+
+type AlambreFormData = z.infer<typeof alambreSchema>;
+
+const ITEMS_PER_PAGE = 10;
+
+// Form Component
+const AlambreForm = ({ alambre, onSave }: { alambre?: Alambre, onSave: (data: Alambre) => Promise<void> }) => {
+    const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<AlambreFormData>({
+        resolver: zodResolver(alambreSchema),
+        defaultValues: alambre || { cantidad: 0, costoUnitario: 0, stockMinimo: 0 }
+    });
+
+    const onSubmit = async (data: AlambreFormData) => {
+        const finalData: Alambre = {
+            ...alambre,
+            id: alambre?.id || `${data.diametro}-${data.proveedor}`,
+            ...data,
+            ultimaActualizacion: Timestamp.now(),
+        };
+        await onSave(finalData);
+    };
+
+    return (
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                    <Label htmlFor="diametro">Diámetro (mm)</Label>
+                    <Input id="diametro" type="number" step="0.01" {...register('diametro')} />
+                    {errors.diametro && <p className="text-sm text-destructive">{errors.diametro.message}</p>}
+                </div>
+                 <div className="space-y-1">
+                    <Label htmlFor="proveedor">Proveedor</Label>
+                    <Input id="proveedor" {...register('proveedor')} />
+                    {errors.proveedor && <p className="text-sm text-destructive">{errors.proveedor.message}</p>}
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor="cantidad">Cantidad (Kg)</Label>
+                    <Input id="cantidad" type="number" step="0.01" {...register('cantidad')} />
+                    {errors.cantidad && <p className="text-sm text-destructive">{errors.cantidad.message}</p>}
+                </div>
+                 <div className="space-y-1">
+                    <Label htmlFor="costoUnitario">Costo por Kg (AR$)</Label>
+                    <Input id="costoUnitario" type="number" step="0.01" {...register('costoUnitario')} />
+                    {errors.costoUnitario && <p className="text-sm text-destructive">{errors.costoUnitario.message}</p>}
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor="stockMinimo">Stock Mínimo (Kg)</Label>
+                    <Input id="stockMinimo" type="number" step="0.01" {...register('stockMinimo')} />
+                    {errors.stockMinimo && <p className="text-sm text-destructive">{errors.stockMinimo.message}</p>}
+                </div>
+            </div>
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Guardar
+            </Button>
+        </form>
+    );
+};
+
 
 export default function AlambresPage() {
+    const [alambres, setAlambres] = useState<Alambre[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editingAlambre, setEditingAlambre] = useState<Alambre | undefined>(undefined);
+    const { toast } = useToast();
+
+    // Filters and pagination
+    const [searchQuery, setSearchQuery] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
-    const totalPages = 2; // Simulación
+    
+    useEffect(() => {
+        setIsLoading(true);
+        const unsubscribe = onSnapshot(collection(db, 'almacen_alambres'), snapshot => {
+            setAlambres(snapshot.docs.map(doc => doc.data() as Alambre));
+            setIsLoading(false);
+        });
+        return () => unsubscribe();
+    }, []);
+
+    const filteredAlambres = useMemo(() => {
+        const query = searchQuery.toLowerCase();
+        return alambres.filter(item => 
+            String(item.diametro).toLowerCase().includes(query) ||
+            item.proveedor.toLowerCase().includes(query)
+        ).sort((a, b) => a.diametro - b.diametro);
+    }, [alambres, searchQuery]);
+
+    const paginatedAlambres = useMemo(() => {
+        const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+        return filteredAlambres.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+    }, [filteredAlambres, currentPage]);
+
+    const totalPages = Math.ceil(filteredAlambres.length / ITEMS_PER_PAGE);
+
+    const handleSave = async (data: Alambre) => {
+        try {
+            const docRef = doc(db, 'almacen_alambres', data.id);
+            await setDoc(docRef, data, { merge: true }); // Use merge to avoid overwriting existing data if only editing
+             toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
+                description: `El alambre Ø ${data.diametro} ha sido guardado exitosamente.`,
+            });
+            setIsFormOpen(false);
+        } catch (error) {
+            toast({ title: 'Error', description: 'No se pudo guardar el alambre.', variant: 'destructive' });
+        }
+    };
+    
+    const handleDelete = async (item: Alambre) => {
+        try {
+            await deleteDoc(doc(db, 'almacen_alambres', item.id));
+            toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
+                description: `El alambre Ø ${item.diametro} fue eliminado.`,
+            });
+        } catch (error) {
+            toast({ title: 'Error', description: 'No se pudo eliminar el ítem.', variant: 'destructive' });
+        }
+    };
 
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
     const formatWeight = (amount: number) => `${amount.toFixed(2)} Kg`;
@@ -34,25 +159,29 @@ export default function AlambresPage() {
                     <p className="text-muted-foreground">Inventario de alambre de cobre por diámetro y proveedor.</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline"><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
-                    <Button variant="outline"><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button><PlusCircle className="mr-2 h-4 w-4" /> Añadir Alambre</Button>
+                    <Button variant="outline" disabled><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
+                    <Button variant="outline" disabled><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
+                    <Button onClick={() => { setEditingAlambre(undefined); setIsFormOpen(true); }}>
+                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Alambre
+                    </Button>
                 </div>
             </div>
             <Card>
                 <CardHeader>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                        <div className="relative">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Buscar por diámetro..." className="pl-8 sm:w-[250px]" />
-                        </div>
-                         <div className="relative">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Buscar por proveedor..." className="pl-8 sm:w-[250px]" />
-                        </div>
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                            placeholder="Buscar por diámetro o proveedor..." 
+                            className="pl-8 sm:w-[300px]" 
+                            value={searchQuery}
+                            onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+                        />
                     </div>
                 </CardHeader>
                 <CardContent>
+                    {isLoading ? (
+                        <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : (
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -65,7 +194,7 @@ export default function AlambresPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {mockAlambres.map((item) => (
+                            {paginatedAlambres.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
                                     <TableCell className="font-medium">Ø {item.diametro.toFixed(2)}</TableCell>
                                     <TableCell>{item.proveedor}</TableCell>
@@ -82,25 +211,49 @@ export default function AlambresPage() {
                                     <TableCell className="text-right">{formatCurrency(item.costoUnitario)}</TableCell>
                                     <TableCell className="text-center">{formatWeight(item.stockMinimo)}</TableCell>
                                     <TableCell className="text-right">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent>
-                                                <DropdownMenuItem><Edit className="mr-2 h-4 w-4" /> Editar</DropdownMenuItem>
-                                                <DropdownMenuItem className="text-red-500"><Trash2 className="mr-2 h-4 w-4" /> Eliminar</DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                        <AlertDialog>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => { setEditingAlambre(item); setIsFormOpen(true); }}>
+                                                        <Edit className="mr-2 h-4 w-4" /> Editar
+                                                    </DropdownMenuItem>
+                                                     <AlertDialogTrigger asChild>
+                                                        <DropdownMenuItem className="text-red-500" onSelect={e => e.preventDefault()}>
+                                                            <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                                                        </DropdownMenuItem>
+                                                    </AlertDialogTrigger>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        Esta acción no se puede deshacer. Se eliminará el registro del alambre Ø {item.diametro}.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDelete(item)} className="bg-destructive hover:bg-destructive/90">
+                                                        Sí, eliminar
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
                                     </TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
                     </Table>
+                    )}
                 </CardContent>
                  <CardFooter className="flex justify-between items-center text-sm">
                     <span className="text-muted-foreground">
-                        Mostrando {mockAlambres.length} de {mockAlambres.length * totalPages} tipos de alambre.
+                        Mostrando {paginatedAlambres.length} de {filteredAlambres.length} tipos de alambre.
                     </span>
+                    {totalPages > 1 && (
                     <div className="flex items-center gap-4">
                         <span>Página {currentPage} de {totalPages}</span>
                         <div className="flex gap-2">
@@ -108,8 +261,19 @@ export default function AlambresPage() {
                             <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>Siguiente</Button>
                         </div>
                     </div>
+                    )}
                 </CardFooter>
             </Card>
+
+            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{editingAlambre ? 'Editar Alambre' : 'Añadir Nuevo Alambre'}</DialogTitle>
+                        <DialogDescription>Complete los detalles del ítem de stock.</DialogDescription>
+                    </DialogHeader>
+                    <AlambreForm alambre={editingAlambre} onSave={handleSave} />
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
