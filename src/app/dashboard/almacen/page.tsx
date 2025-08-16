@@ -4,13 +4,16 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock, CircleDotDashed, Torus, Spline } from 'lucide-react';
+import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock, CircleDotDashed, Torus } from 'lucide-react';
 import Link from 'next/link';
+import { RodamientoIcon } from '@/components/icons/rodamientos-icon';
+import { SpoolIcon } from '@/components/icons/spool-icon';
+
 
 const mockAlmacenData = [
   {
     title: "Rodamientos",
-    icon: CircleDotDashed,
+    icon: RodamientoIcon,
     href: "/dashboard/almacen/rodamientos",
     stats: {
       repedido: 5,
@@ -32,7 +35,7 @@ const mockAlmacenData = [
   },
   {
     title: "Alambre de Cobre",
-    icon: Spline,
+    icon: SpoolIcon,
     href: "/dashboard/almacen/alambres",
     stats: {
       repedido: 1,
