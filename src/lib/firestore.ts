@@ -30,7 +30,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem } from './types';
 
 
 export interface IdealTime {
@@ -512,7 +512,7 @@ export async function addExternalService(data: { id: string, cliente: string, se
     batch.set(otRef, serviceOt);
 
     // 2. Create an individual "Pendiente" task for each operator
-    for (let i = 0; i < data.operatorIds.length; i++) {
+    for (let i = 0;i < data.operatorIds.length; i++) {
         const operatorId = data.operatorIds[i];
         const taskId = taskIds[i];
         const taskRef = doc(collection(db, 'tasks'));
@@ -1395,6 +1395,30 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 }
 
 // --- Spare Parts Voucher Management ---
+
+const getCollectionForSparePart = (partId: string) => {
+    if (partId.includes('rodamiento')) return 'almacen_rodamientos';
+    if (partId.includes('reten')) return 'almacen_retenes';
+    if (partId.includes('alambre')) return 'almacen_alambres';
+    return null;
+};
+
+const findItemIdInStock = async (partId: string, partValue: string) => {
+    const collectionName = getCollectionForSparePart(partId);
+    if (!collectionName || !partValue) return null;
+
+    if (collectionName === 'almacen_rodamientos') {
+        const [numeracion, marca] = partValue.split(' ').map(s => s.trim());
+        if (!numeracion || !marca) return null;
+        return `${numeracion}-${marca}`;
+    }
+    if (collectionName === 'almacen_retenes') {
+        return partValue; // The ID is the measure itself
+    }
+    // Add logic for alambres if needed
+    return null;
+};
+
 export async function addSparePartsVoucher(
     ot: OT,
     items: SparePartsVoucher['items'],
@@ -1416,6 +1440,47 @@ export async function addSparePartsVoucher(
     };
     
     await setDoc(newVoucherRef, newVoucher);
+}
+
+export async function updateSparePartsVoucher(voucher: SparePartsVoucher, updates: Partial<SparePartsVoucher>): Promise<void> {
+    await waitForAuth();
+    await runTransaction(db, async (transaction) => {
+        const voucherRef = doc(ValesRepuestosCollection, voucher.id);
+        const originalVoucherSnap = await transaction.get(voucherRef);
+        if (!originalVoucherSnap.exists()) throw new Error("Voucher not found");
+
+        const originalItems = originalVoucherSnap.data().items;
+        const newItems = updates.items || [];
+
+        // Identify newly completed items
+        for (const newItem of newItems) {
+            const originalItem = originalItems.find(item => item.id === newItem.id);
+            if (newItem.completed && (!originalItem || !originalItem.completed)) {
+                
+                const stockItemId = await findItemIdInStock(newItem.id, newItem.value);
+                if (stockItemId) {
+                    const collectionName = getCollectionForSparePart(newItem.id);
+                    if (collectionName) {
+                        const stockItemRef = doc(db, collectionName, stockItemId);
+                        const stockItemSnap = await transaction.get(stockItemRef);
+                        
+                        if (stockItemSnap.exists()) {
+                            const currentStock = (stockItemSnap.data() as StockItem).cantidad || 0;
+                            if (currentStock > 0) {
+                                transaction.update(stockItemRef, { cantidad: currentStock - 1 });
+                            } else {
+                                console.warn(`Stock for ${stockItemId} is already 0. Cannot decrement.`);
+                            }
+                        } else {
+                            console.warn(`Stock item ${stockItemId} not found in ${collectionName}. Cannot decrement stock.`);
+                        }
+                    }
+                }
+            }
+        }
+        
+        transaction.update(voucherRef, updates);
+    });
 }
 
 export async function deleteSparePartsVoucher(voucherId: string): Promise<void> {
