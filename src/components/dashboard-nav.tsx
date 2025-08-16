@@ -11,6 +11,9 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { useNotificationCounts } from '@/hooks/use-notification-counts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { useEffect, useState } from 'react';
+import { RodamientoIcon } from './icons/rodamientos-icon';
+import { RetenesIcon } from './icons/retenes-icon';
+import { AlambreIcon } from './icons/alambre-icon';
 
 
 const navItems = {
@@ -38,9 +41,9 @@ const navItems = {
       icon: Warehouse,
       isGroup: true,
       subItems: [
-        { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: Users }, // Placeholder icon
-        { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: Users }, // Placeholder icon
-        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: Users }, // Placeholder icon
+        { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: RodamientoIcon }, 
+        { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: RetenesIcon }, 
+        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: AlambreIcon }, 
       ]
     },
   ],
@@ -59,9 +62,9 @@ const navItems = {
       isGroup: true,
       subItems: [
         { href: '/dashboard/almacen', label: 'Dashboard', icon: LayoutDashboard },
-        { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: Users }, // Placeholder icon
-        { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: Users }, // Placeholder icon
-        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: Users }, // Placeholder icon
+        { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: RodamientoIcon }, 
+        { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: RetenesIcon }, 
+        { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: AlambreIcon }, 
       ]
     },
     { 

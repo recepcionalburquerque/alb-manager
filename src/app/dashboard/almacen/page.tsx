@@ -8,14 +8,14 @@ import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock } from 'luci
 import Link from 'next/link';
 
 // Placeholder icons for each category
-import { Users as RodamientosIcon } from 'lucide-react'; 
-import { CircleDotDashed as RetenesIcon } from 'lucide-react';
-import { Sprout as AlambreIcon } from 'lucide-react';
+import { RodamientoIcon } from '@/components/icons/rodamientos-icon'; 
+import { RetenesIcon } from '@/components/icons/retenes-icon';
+import { AlambreIcon } from '@/components/icons/alambre-icon';
 
 const mockAlmacenData = [
   {
     title: "Rodamientos",
-    icon: RodamientosIcon,
+    icon: RodamientoIcon,
     href: "/dashboard/almacen/rodamientos",
     stats: {
       repedido: 5,
