@@ -11,7 +11,7 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { useNotificationCounts } from '@/hooks/use-notification-counts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { useEffect, useState } from 'react';
-import { SpoolIcon } from '../icons/spool-icon';
+import { SpoolIcon } from '@/components/icons/spool-icon';
 
 
 const navItems = {
