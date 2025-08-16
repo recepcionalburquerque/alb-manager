@@ -6,14 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock, CircleDotDashed, Torus } from 'lucide-react';
 import Link from 'next/link';
-import { RodamientoIcon } from '@/components/icons/rodamientos-icon';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 
 
 const mockAlmacenData = [
   {
     title: "Rodamientos",
-    icon: RodamientoIcon,
+    icon: CircleDotDashed,
     href: "/dashboard/almacen/rodamientos",
     stats: {
       repedido: 5,
