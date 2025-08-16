@@ -4,7 +4,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock, CircleDotDashed, Radius, Spline } from 'lucide-react';
+import { ArrowRight, AlertTriangle, TrendingUp, TrendingDown, Clock, CircleDotDashed, Torus, Spool } from 'lucide-react';
 import Link from 'next/link';
 
 const mockAlmacenData = [
@@ -21,7 +21,7 @@ const mockAlmacenData = [
   },
   {
     title: "Retenes",
-    icon: Radius,
+    icon: Torus,
     href: "/dashboard/almacen/retenes",
     stats: {
       repedido: 2,
@@ -32,7 +32,7 @@ const mockAlmacenData = [
   },
   {
     title: "Alambre de Cobre",
-    icon: Spline,
+    icon: Spool,
     href: "/dashboard/almacen/alambres",
     stats: {
       repedido: 1,
