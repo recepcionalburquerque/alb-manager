@@ -23,7 +23,9 @@ import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const retenSchema = z.object({
-    medidas: z.string().min(1, "Las medidas son requeridas."),
+    diametroInterior: z.coerce.number().positive("Debe ser un número positivo."),
+    diametroExterior: z.coerce.number().positive("Debe ser un número positivo."),
+    espesor: z.coerce.number().positive("Debe ser un número positivo."),
     cantidad: z.coerce.number().min(0, "La cantidad no puede ser negativa."),
     costoUnitario: z.coerce.number().min(0, "El costo no puede ser negativo."),
     stockMinimo: z.coerce.number().min(0, "El stock mínimo no puede ser negativo."),
@@ -41,9 +43,11 @@ const RetenForm = ({ reten, onSave }: { reten?: Reten, onSave: (data: Reten) => 
     });
 
     const onSubmit = async (data: RetenFormData) => {
+        const medidas = `${data.diametroInterior}-${data.diametroExterior}-${data.espesor}`;
         const finalData: Reten = {
             ...reten,
-            id: reten?.id || data.medidas,
+            id: reten?.id || medidas,
+            medidas: medidas,
             ...data,
             ultimaActualizacion: Timestamp.now(),
         };
@@ -52,12 +56,24 @@ const RetenForm = ({ reten, onSave }: { reten?: Reten, onSave: (data: Reten) => 
 
     return (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1 sm:col-span-2">
-                    <Label htmlFor="medidas">Medidas (ØInt x ØExt x Espesor)</Label>
-                    <Input id="medidas" {...register('medidas')} placeholder="Ej: 25x47x7" />
-                    {errors.medidas && <p className="text-sm text-destructive">{errors.medidas.message}</p>}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                 <div className="space-y-1">
+                    <Label htmlFor="diametroInterior">Ø Interior</Label>
+                    <Input id="diametroInterior" type="number" step="any" {...register('diametroInterior')} />
+                    {errors.diametroInterior && <p className="text-sm text-destructive">{errors.diametroInterior.message}</p>}
                 </div>
+                 <div className="space-y-1">
+                    <Label htmlFor="diametroExterior">Ø Exterior</Label>
+                    <Input id="diametroExterior" type="number" step="any" {...register('diametroExterior')} />
+                    {errors.diametroExterior && <p className="text-sm text-destructive">{errors.diametroExterior.message}</p>}
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor="espesor">Espesor</Label>
+                    <Input id="espesor" type="number" step="any" {...register('espesor')} />
+                    {errors.espesor && <p className="text-sm text-destructive">{errors.espesor.message}</p>}
+                </div>
+            </div>
+             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1">
                     <Label htmlFor="cantidad">Cantidad</Label>
                     <Input id="cantidad" type="number" {...register('cantidad')} />
@@ -105,9 +121,12 @@ export default function RetenesPage() {
 
     const filteredRetenes = useMemo(() => {
         const query = searchQuery.toLowerCase();
-        return retenes.filter(item => 
-            item.medidas.toLowerCase().includes(query)
-        ).sort((a, b) => a.medidas.localeCompare(b.medidas));
+        if (!query) return retenes.sort((a,b) => a.diametroInterior - b.diametroInterior);
+
+        return retenes.filter(item => {
+            const medidasString = `${item.diametroInterior}-${item.diametroExterior}-${item.espesor}`;
+            return medidasString.toLowerCase().includes(query);
+        }).sort((a,b) => a.diametroInterior - b.diametroInterior);
     }, [retenes, searchQuery]);
 
     const paginatedRetenes = useMemo(() => {
@@ -167,7 +186,7 @@ export default function RetenesPage() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-headline font-bold">Gestión de Retenes</h1>
-                    <p className="text-muted-foreground">Inventario de retenes por medidas (ØInt x ØExt x Espesor).</p>
+                    <p className="text-muted-foreground">Inventario de retenes por medidas (ØInt-ØExt-Espesor).</p>
                 </div>
                 <div className="flex gap-2">
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
@@ -182,7 +201,7 @@ export default function RetenesPage() {
                     <div className="relative">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input 
-                            placeholder="Buscar por medida (ej: 25x47x7)..." 
+                            placeholder="Buscar por medida (ej: 25-47-7)..." 
                             className="pl-8 sm:w-[300px]" 
                             value={searchQuery}
                             onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
@@ -196,7 +215,7 @@ export default function RetenesPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Medidas (ØInt x ØExt x Espesor)</TableHead>
+                                <TableHead>Medidas (ØInt-ØExt-Espesor)</TableHead>
                                 <TableHead className="text-center">Cantidad</TableHead>
                                 <TableHead className="text-right">Costo Unitario</TableHead>
                                 <TableHead className="text-center">Stock Mínimo</TableHead>

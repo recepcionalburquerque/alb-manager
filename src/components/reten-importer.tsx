@@ -17,7 +17,7 @@ interface RetenImporterProps {
   onImport: () => void;
 }
 
-const requiredHeaders = ['Medidas', 'Cantidad', 'Stock Mínimo', 'Costo Unitario (AR$)'];
+const requiredHeaders = ['Medidas (int-ext-esp)', 'Cantidad', 'Stock Mínimo', 'Costo Unitario (AR$)'];
 
 export function RetenImporter({ onImport }: RetenImporterProps) {
   const [importedData, setImportedData] = useState<Omit<Reten, 'id' | 'ultimaActualizacion'>[]>([]);
@@ -55,12 +55,20 @@ export function RetenImporter({ onImport }: RetenImporterProps) {
             return;
         }
         
-        const formattedData: Omit<Reten, 'id' | 'ultimaActualizacion'>[] = json.map(row => ({
-          medidas: String(row['Medidas'] || ''),
-          cantidad: Number(String(row['Cantidad'] || '0').replace(',', '.')),
-          costoUnitario: Number(String(row['Costo Unitario (AR$)'] || '0').replace(',', '.')),
-          stockMinimo: Number(String(row['Stock Mínimo'] || '0').replace(',', '.')),
-        }));
+        const formattedData: Omit<Reten, 'id' | 'ultimaActualizacion'>[] = json.map(row => {
+            const medidas = String(row['Medidas (int-ext-esp)'] || '').replace(/x/gi, '-');
+            const parts = medidas.split('-').map(p => parseFloat(p.replace(',', '.')));
+            
+            return {
+                medidas: medidas,
+                diametroInterior: parts[0] || 0,
+                diametroExterior: parts[1] || 0,
+                espesor: parts[2] || 0,
+                cantidad: Number(String(row['Cantidad'] || '0').replace(',', '.')),
+                costoUnitario: Number(String(row['Costo Unitario (AR$)'] || '0').replace(',', '.')),
+                stockMinimo: Number(String(row['Stock Mínimo'] || '0').replace(',', '.')),
+            }
+        });
         
         setImportedData(formattedData);
       } catch (e) {
@@ -117,7 +125,7 @@ export function RetenImporter({ onImport }: RetenImporterProps) {
   const downloadTemplate = () => {
     const ws = XLSX.utils.json_to_sheet([
         { 
-            'Medidas': '25x47x7',
+            'Medidas (int-ext-esp)': '25-47-7',
             'Cantidad': 10,
             'Stock Mínimo': 2,
             'Costo Unitario (AR$)': 1500.50,

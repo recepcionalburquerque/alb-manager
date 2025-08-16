@@ -98,7 +98,10 @@ export interface Rodamiento extends StockItem {
 }
 
 export interface Reten extends StockItem {
-  medidas: string; // Formato "AxBxC"
+  medidas: string; // Formato "25-35-7"
+  diametroInterior: number;
+  diametroExterior: number;
+  espesor: number;
 }
 
 export interface Alambre extends StockItem {
