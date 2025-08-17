@@ -30,7 +30,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten } from './types';
 
 
 export interface IdealTime {
@@ -1397,9 +1397,9 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 // --- Spare Parts Voucher Management ---
 
 const getCollectionForSparePart = (partId: string) => {
-    if (partId.includes('rodamiento')) return 'almacen_rodamientos';
-    if (partId.includes('reten')) return 'almacen_retenes';
-    if (partId.includes('alambre')) return 'almacen_alambres';
+    if (partId.toLowerCase().includes('rodamiento')) return 'almacen_rodamientos';
+    if (partId.toLowerCase().includes('reten')) return 'almacen_retenes';
+    if (partId.toLowerCase().includes('alambre')) return 'almacen_alambres';
     return null;
 };
 
@@ -1411,27 +1411,29 @@ const findItemIdInStock = async (partId: string, partValue: string): Promise<str
     const normalizedValue = partValue.trim().toUpperCase();
 
     if (collectionName === 'almacen_rodamientos') {
-        const parts = normalizedValue.split(' ');
-        const marca = parts.pop() || '';
-        const numeracion = parts.join(' ').replace(/-/g, '').replace(/\s+/g, '');
+        const parts = normalizedValue.split(' ').filter(p => p);
+        if (parts.length < 2) return null;
         
-        if (!numeracion || !marca) return null;
-
-        // Fetch all bearings of that brand to normalize numeration
+        const marca = parts.pop() || '';
+        const numeracion = parts.join('');
+        
         const q = query(collection(db, collectionName), where('marca', '==', marca));
         const snapshot = await getDocs(q);
         for (const doc of snapshot.docs) {
             const stockItem = doc.data() as Rodamiento;
-            const stockNumeracion = stockItem.numeracion.toUpperCase().replace(/-/g, '').replace(/\s+/g, '');
+            const stockNumeracion = stockItem.numeracion.toUpperCase().replace(/[-\s]/g, '');
             if (stockNumeracion === numeracion) {
-                return doc.id; // Return the actual document ID
+                return doc.id;
             }
         }
         return null;
     }
 
     if (collectionName === 'almacen_retenes') {
-        return normalizedValue.replace(/X/g, '-');
+        const normalizedMedidas = normalizedValue.replace(/X/g, '-');
+        const itemRef = doc(db, collectionName, normalizedMedidas);
+        const docSnap = await getDoc(itemRef);
+        return docSnap.exists() ? docSnap.id : null;
     }
 
     return null;
@@ -1471,56 +1473,56 @@ export async function updateSparePartsVoucher(
         const voucherRef = doc(ValesRepuestosCollection, originalVoucher.id);
         const originalItems = originalVoucher.items;
 
-        const itemsToDecrement: { [key: string]: number } = {};
-        const itemsToIncrement: { [key: string]: number } = {};
+        const stockChanges: { ref: any, change: number }[] = [];
 
-        // Compare original and updated items to determine stock changes
-        for (const newItem of updatedItems) {
-            const originalItem = originalItems.find(item => item.id === newItem.id);
+        // First, resolve all stock item IDs
+        const itemStockIds = await Promise.all(
+            updatedItems.map(async (item) => ({
+                ...item,
+                stockId: await findItemIdInStock(item.id, item.value),
+            }))
+        );
+
+        const originalItemStockIds = await Promise.all(
+            originalItems.map(async (item) => ({
+                ...item,
+                stockId: await findItemIdInStock(item.id, item.value),
+            }))
+        );
+
+        // Calculate changes
+        for (const newItem of itemStockIds) {
+            const originalItem = originalItemStockIds.find(item => item.id === newItem.id);
             if (!originalItem) continue;
 
-            // Item was newly completed
-            if (newItem.completed && !originalItem.completed) {
-                const stockItemId = await findItemIdInStock(newItem.id, newItem.value);
-                if (stockItemId) itemsToDecrement[stockItemId] = (itemsToDecrement[stockItemId] || 0) + 1;
+            if (newItem.completed && !originalItem.completed && newItem.stockId) {
+                const collectionName = getCollectionForSparePart(newItem.id);
+                if(collectionName) stockChanges.push({ ref: doc(db, collectionName, newItem.stockId), change: -1 });
             }
-            // Item was un-completed
-            else if (!newItem.completed && originalItem.completed) {
-                const stockItemId = await findItemIdInStock(originalItem.value, originalItem.value); // Use original value for return
-                if (stockItemId) itemsToIncrement[stockItemId] = (itemsToIncrement[stockItemId] || 0) + 1;
+            if (!newItem.completed && originalItem.completed && originalItem.stockId) {
+                const collectionName = getCollectionForSparePart(originalItem.id);
+                 if(collectionName) stockChanges.push({ ref: doc(db, collectionName, originalItem.stockId), change: 1 });
             }
         }
+        
+        // --- ALL READS FIRST ---
+        const stockDocs = await Promise.all(
+            stockChanges.map(change => transaction.get(change.ref))
+        );
 
-        // Apply stock decrements
-        for (const stockItemId in itemsToDecrement) {
-            const collectionName = getCollectionForSparePart(stockItemId.includes('-') ? 'rodamiento' : 'reten'); // Simple check
-            if (collectionName) {
-                const stockItemRef = doc(db, collectionName, stockItemId);
-                const stockItemSnap = await transaction.get(stockItemRef);
-                if (stockItemSnap.exists()) {
-                    const currentStock = (stockItemSnap.data() as StockItem).cantidad || 0;
-                    transaction.update(stockItemRef, { cantidad: currentStock - itemsToDecrement[stockItemId] });
-                }
+        // --- THEN ALL WRITES ---
+        stockDocs.forEach((docSnap, index) => {
+            if (docSnap.exists()) {
+                const change = stockChanges[index];
+                const currentStock = (docSnap.data() as StockItem).cantidad || 0;
+                transaction.update(change.ref, { cantidad: currentStock + change.change });
             }
-        }
-
-        // Apply stock increments
-        for (const stockItemId in itemsToIncrement) {
-             const collectionName = getCollectionForSparePart(stockItemId.includes('-') ? 'rodamiento' : 'reten'); // Simple check
-            if (collectionName) {
-                const stockItemRef = doc(db, collectionName, stockItemId);
-                 const stockItemSnap = await transaction.get(stockItemRef);
-                 if (stockItemSnap.exists()) {
-                    const currentStock = (stockItemSnap.data() as StockItem).cantidad || 0;
-                    transaction.update(stockItemRef, { cantidad: currentStock + itemsToIncrement[stockItemId] });
-                }
-            }
-        }
+        });
 
         // Finally, update the voucher itself
         const completedCount = updatedItems.filter(item => item.completed).length;
         let newStatus: SparePartsVoucher['status'] = 'Pendiente';
-        let completedAt: number | FieldValue = firestoreDeleteField();
+        let completedAt: number | typeof firestoreDeleteField = firestoreDeleteField();
 
         if (completedCount === updatedItems.length) {
             newStatus = 'Completo';
@@ -1536,7 +1538,6 @@ export async function updateSparePartsVoucher(
         });
     });
 }
-
 
 export async function deleteSparePartsVoucher(voucherId: string): Promise<void> {
     await waitForAuth();
