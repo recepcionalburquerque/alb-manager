@@ -415,16 +415,15 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                         <div className="flex items-center gap-2">
                            <Checkbox
                                 id={`item-check-${item.id}`}
-                                checked={item.reservado}
                                 onCheckedChange={() => { /* Functionality disabled */ }}
                                 disabled={true}
                             />
                             <Label htmlFor={`item-check-${item.id}`} className="font-semibold">{`${index + 1}. ${item.solicitado_label}`}</Label>
                         </div>
 
-                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                        <div className="flex items-center gap-2">
                             <Input
-                                value={item.solicitado_value}
+                                value={item.entregado_value}
                                 readOnly
                                 disabled
                                 className="bg-muted/80"
