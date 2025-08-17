@@ -1,7 +1,7 @@
 // src/app/dashboard/repuestos/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,7 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteField } from 'firebase/firestore';
 import type { OT } from '../ots/page';
-import type { SparePartsVoucher } from '@/lib/types';
+import type { SparePartsVoucher, Rodamiento, Reten } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import { deleteSparePartsVoucher } from '@/lib/firestore';
+import { deleteSparePartsVoucher, updateSparePartsVoucher } from '@/lib/firestore';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -46,6 +46,8 @@ export default function RepuestosPage() {
     const { toast } = useToast();
     const [vouchers, setVouchers] = useState<SparePartsVoucher[]>([]);
     const [ots, setOts] = useState<OT[]>([]);
+    const [rodamientosStock, setRodamientosStock] = useState<Rodamiento[]>([]);
+    const [retenesStock, setRetenesStock] = useState<Reten[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingVoucher, setEditingVoucher] = useState<SparePartsVoucher | null>(null);
@@ -69,10 +71,20 @@ export default function RepuestosPage() {
         const otsUnsubscribe = onSnapshot(collection(db, 'ots'), (snapshot) => {
             setOts(snapshot.docs.map(doc => doc.data() as OT));
         });
+        
+        const rodamientosUnsubscribe = onSnapshot(collection(db, 'almacen_rodamientos'), (snapshot) => {
+            setRodamientosStock(snapshot.docs.map(doc => doc.data() as Rodamiento));
+        });
+        
+        const retenesUnsubscribe = onSnapshot(collection(db, 'almacen_retenes'), (snapshot) => {
+            setRetenesStock(snapshot.docs.map(doc => doc.data() as Reten));
+        });
 
         return () => {
             vouchersUnsubscribe();
             otsUnsubscribe();
+            rodamientosUnsubscribe();
+            retenesUnsubscribe();
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -104,8 +116,7 @@ export default function RepuestosPage() {
     
     const handleVoucherUpdate = async (voucherToUpdate: SparePartsVoucher, updates: any) => {
         try {
-            const voucherRef = doc(db, 'valesRepuestos', voucherToUpdate.id);
-            await updateDoc(voucherRef, updates);
+            await updateSparePartsVoucher(voucherToUpdate, updates);
             toast({
                  title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale Actualizado</span></div>,
                 description: `El vale para la OT ${voucherToUpdate.otId} ha sido actualizado.`
@@ -288,7 +299,12 @@ export default function RepuestosPage() {
                                 Marque los repuestos a medida que estén listos, edite la descripción si hubo un reemplazo y añada notas.
                             </DialogDescription>
                         </DialogHeader>
-                        <VoucherEditForm voucher={editingVoucher} onUpdate={handleVoucherUpdate} />
+                        <VoucherEditForm 
+                            voucher={editingVoucher} 
+                            onUpdate={handleVoucherUpdate}
+                            rodamientosStock={rodamientosStock}
+                            retenesStock={retenesStock}
+                        />
                     </DialogContent>
                 </Dialog>
             )}
@@ -297,8 +313,15 @@ export default function RepuestosPage() {
 }
 
 // Internal component for the edit form
-function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, onUpdate: (voucher: SparePartsVoucher, updates: any) => void }) {
+function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: { 
+    voucher: SparePartsVoucher, 
+    onUpdate: (voucher: SparePartsVoucher, updates: any) => void,
+    rodamientosStock: Rodamiento[],
+    retenesStock: Reten[]
+}) {
     const [items, setItems] = useState(JSON.parse(JSON.stringify(voucher.items))); // Deep copy
+    const [suggestions, setSuggestions] = useState<any[]>([]);
+    const [activeInput, setActiveInput] = useState<string | null>(null);
     const allItemsCompleted = items.every((item: any) => item.completed);
 
     const handleCheckChange = (itemId: string, checked: boolean) => {
@@ -311,6 +334,28 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
 
     const handleValueChange = (itemId: string, value: string) => {
         setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, value } : item));
+        
+        if (itemId.includes('rodamiento')) {
+            const query = value.split(' ')[0].trim().toUpperCase();
+            if (query.length > 2) {
+                const results = rodamientosStock
+                    .filter(r => r.numeracion.startsWith(query) && r.cantidad > 0)
+                    .sort((a, b) => a.marca.localeCompare(b.marca));
+                setSuggestions(results.map(r => ({...r, type: 'rodamiento'})));
+            } else {
+                setSuggestions([]);
+            }
+        }
+    };
+    
+     const handleSuggestionClick = (itemId: string, suggestion: any) => {
+        let newValue = '';
+        if (suggestion.type === 'rodamiento') {
+            newValue = `${suggestion.numeracion} ${suggestion.marca}`;
+        }
+        setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, value: newValue } : item));
+        setSuggestions([]);
+        setActiveInput(null);
     };
 
     const handleSelectAll = (checked: boolean) => {
@@ -362,7 +407,7 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
                                 onCheckedChange={(checked) => handleCheckChange(item.id, !!checked)}
                                 className="mt-1"
                             />
-                            <div className="grid gap-1.5 flex-1">
+                            <div className="grid gap-1.5 flex-1 relative">
                                 <Label htmlFor={`item-${item.id}`} className="font-semibold cursor-pointer">
                                     {item.label}
                                 </Label>
@@ -370,8 +415,28 @@ function VoucherEditForm({ voucher, onUpdate }: { voucher: SparePartsVoucher, on
                                     placeholder="Descripción del repuesto..."
                                     value={item.value}
                                     onChange={(e) => handleValueChange(item.id, e.target.value)}
+                                    onFocus={() => {
+                                        setActiveInput(item.id);
+                                        handleValueChange(item.id, item.value); // Trigger search on focus
+                                    }}
+                                    onBlur={() => setTimeout(() => setActiveInput(null), 150)}
                                     className="text-sm text-primary font-medium bg-background p-2 rounded-md border"
+                                    autoComplete="off"
                                 />
+                                {activeInput === item.id && suggestions.length > 0 && (
+                                    <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                                        {suggestions.map((s, index) => (
+                                            <div
+                                                key={index}
+                                                className="p-2 hover:bg-muted cursor-pointer text-sm"
+                                                onMouseDown={() => handleSuggestionClick(item.id, s)}
+                                            >
+                                                <p className="font-medium">{s.numeracion} {s.marca}</p>
+                                                <p className="text-xs text-muted-foreground">Stock: {s.cantidad}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                                 <Textarea
                                     placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
                                     value={item.notes || ''}
