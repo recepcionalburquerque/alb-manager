@@ -16,13 +16,13 @@ import { useState, useEffect } from 'react';
 import type { SparePartItem } from '@/lib/types';
 
 const sparePartFields = [
-    { id: 'rodamiento_lm', label: 'Rodamiento LM' },
-    { id: 'rodamiento_lom', label: 'Rodamiento LOM' },
-    { id: 'reten_lm', label: 'Retén/V-Ring LM' },
-    { id: 'reten_lom', label: 'Retén/V-Ring LOM' },
     { id: 'bornera', label: 'Cambio de Bornera' },
     { id: 'caja_conexion', label: 'Cambio Caja Conexión' },
+    { id: 'rodamiento_lm', label: 'Rodamiento LM' },
+    { id: 'rodamiento_lom', label: 'Rodamiento LOM' },
     { id: 'ventilador', label: 'Ventilador' },
+    { id: 'reten_lm', label: 'Retén/V-Ring LM' },
+    { id: 'reten_lom', label: 'Retén/V-Ring LOM' },
     { id: 'cancamo', label: 'Cáncamo' },
     { id: 'capuchon', label: 'Capuchón' },
     { id: 'alemites', label: 'Alemites' },
@@ -84,6 +84,7 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
                 entregado_value: data[field.id as keyof SparePartsFormData] || '',
                 entregado_stockId: null,
                 reservado: false,
+                notes: '',
             }))
             .filter(item => item.entregado_value.trim() !== '');
 
