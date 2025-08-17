@@ -293,7 +293,11 @@ export default function RepuestosPage() {
             
             {editingVoucher && (
                 <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-                    <DialogContent className="sm:max-w-3xl">
+                    <DialogContent 
+                        className="sm:max-w-3xl" 
+                        onInteractOutside={(e) => e.preventDefault()}
+                        onEscapeKeyDown={(e) => e.preventDefault()}
+                    >
                         <DialogHeader>
                             <DialogTitle>Gestionar Vale de Repuestos: OT {editingVoucher.otId}</DialogTitle>
                             <DialogDescription>
@@ -399,13 +403,13 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         setIsLoading(true);
         try {
             if (isStockManaged) {
-                const stockId = await findStockItemId(item.id, item.entregado_value);
+                const stockId = await findStockItemId(item.solicitado_label, item.entregado_value);
                 if (!stockId) {
                     toast({ title: "Repuesto no encontrado", description: "No se encontró un ítem en el stock que coincida con la descripción.", variant: "destructive" });
                     return;
                 }
                 
-                await reserveStockItem(stockId, item.id);
+                await reserveStockItem(stockId, item.solicitado_label);
                 
                 setEditableItems(currentItems => currentItems.map(i => 
                     i.id === itemId ? { ...i, reservado: true, entregado_stockId: stockId } : i

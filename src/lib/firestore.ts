@@ -1396,20 +1396,20 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 
 // --- Spare Parts Voucher Management ---
 
-const getCollectionForSparePart = (partId: string) => {
-    const label = partId.toLowerCase();
+const getCollectionForSparePart = (partLabel: string) => {
+    const label = partLabel.toLowerCase();
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
     if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    // Add other types here if needed
+    if (label.includes('alambre')) return 'almacen_alambres';
     return null;
 };
 
 // Normalizes and finds a stock item ID
-export async function findStockItemId(partId: string, partValue: string): Promise<string | null> {
-    const collectionName = getCollectionForSparePart(partId);
+export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
+    const collectionName = getCollectionForSparePart(partLabel);
     const normalizedValue = partValue.trim().toUpperCase();
     
-    if (!partValue) return null;
+    if (!collectionName || !normalizedValue) return null;
 
     if (collectionName === 'almacen_rodamientos') {
         const parts = normalizedValue.split(' ').filter(p => p);
@@ -1431,7 +1431,6 @@ export async function findStockItemId(partId: string, partValue: string): Promis
         return docSnap.exists() ? docSnap.id : null;
     }
     
-    // If it's not a stock-managed item, we don't need to find an ID.
     return null;
 };
 
