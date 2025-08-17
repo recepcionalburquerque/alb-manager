@@ -314,6 +314,8 @@ export default function RepuestosPage() {
 }
 
 // Internal component for the edit form
+const stockManagedItems = ['rodamiento', 'retén', 'v-ring', 'alambre'];
+
 function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: { 
     voucher: SparePartsVoucher, 
     onUpdate: (voucher: SparePartsVoucher, updatedItems: SparePartItem[]) => void,
@@ -392,12 +394,11 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         const item = editableItems.find(i => i.id === itemId);
         if (!item) return;
 
+        const isStockManaged = stockManagedItems.some(term => item.solicitado_label.toLowerCase().includes(term));
+
         setIsLoading(true);
         try {
-            if (item.reservado) {
-                // This will be handled by the "Cambiar" button now.
-                return;
-            } else {
+            if (isStockManaged) {
                 const stockId = await findStockItemId(item.id, item.entregado_value);
                 if (!stockId) {
                     toast({ title: "Repuesto no encontrado", description: "No se encontró un ítem en el stock que coincida con la descripción.", variant: "destructive" });
@@ -414,6 +415,15 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                     title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Stock Reservado</span></div>,
                     description: `Se ha descontado una unidad de "${item.entregado_value}" del inventario.`
                 });
+            } else {
+                // For non-stock managed items, just confirm visually
+                 setEditableItems(currentItems => currentItems.map(i => 
+                    i.id === itemId ? { ...i, reservado: true } : i
+                ));
+                 toast({
+                    title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Ítem Confirmado</span></div>,
+                    description: `El ítem "${item.entregado_value}" ha sido marcado como gestionado.`
+                });
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "Ocurrió un error inesperado.";
@@ -425,18 +435,22 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     
      const handleReturnItem = async (itemId: string) => {
         const item = editableItems.find(i => i.id === itemId);
-        if (!item || !item.entregado_stockId) return;
+        if (!item) return;
 
         setIsLoading(true);
         try {
-            await returnStockItem(item.entregado_stockId);
+            if (item.entregado_stockId) { // Only return to stock if it has a stock ID
+                await returnStockItem(item.entregado_stockId);
+                toast({
+                    title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Stock Devuelto</span></div>,
+                    description: `Se ha devuelto una unidad de "${item.entregado_value}" al inventario.`
+                });
+            }
+            
             setEditableItems(currentItems => currentItems.map(i =>
                 i.id === itemId ? { ...i, reservado: false, entregado_stockId: null } : i
             ));
-            toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Stock Devuelto</span></div>,
-                description: `Se ha devuelto una unidad de "${item.entregado_value}" al inventario.`
-            });
+
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "Ocurrió un error inesperado.";
             toast({ title: "Error de Stock", description: errorMessage, variant: "destructive" });
@@ -459,6 +473,8 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
                 {editableItems.map((item, index) => {
                     const originalItem = originalItems.find(oi => oi.id === item.id) || item;
+                    const isStockManaged = stockManagedItems.some(term => item.solicitado_label.toLowerCase().includes(term));
+
                     return (
                     <div key={item.id} className="p-3 border rounded-lg space-y-3">
                         <div className="flex items-center gap-2">
@@ -489,7 +505,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                                     autoComplete="off"
                                     disabled={item.reservado || isLoading}
                                 />
-                                {activeInput === item.id && suggestions.length > 0 && (
+                                {activeInput === item.id && suggestions.length > 0 && isStockManaged && (
                                     <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
                                         {suggestions.map((s, idx) => {
                                             const isLowStock = s.cantidad <= s.stockMinimo;

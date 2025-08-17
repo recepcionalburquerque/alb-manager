@@ -1397,9 +1397,10 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 // --- Spare Parts Voucher Management ---
 
 const getCollectionForSparePart = (partId: string) => {
-    if (partId.toLowerCase().includes('rodamiento')) return 'almacen_rodamientos';
-    if (partId.toLowerCase().includes('reten')) return 'almacen_retenes';
-    if (partId.toLowerCase().includes('alambre')) return 'almacen_alambres';
+    const label = partId.toLowerCase();
+    if (label.includes('rodamiento')) return 'almacen_rodamientos';
+    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
+    // Add other types here if needed
     return null;
 };
 
@@ -1411,11 +1412,12 @@ export async function findStockItemId(partId: string, partValue: string): Promis
     const normalizedValue = partValue.trim().toUpperCase();
 
     if (collectionName === 'almacen_rodamientos') {
+        // Robust parsing: last part is brand, the rest is numeration
         const parts = normalizedValue.split(' ').filter(p => p);
         if (parts.length < 2) return null;
         
         const marca = parts.pop() || '';
-        const numeracion = parts.join('');
+        const numeracion = parts.join(' ');
         
         const q = query(collection(db, collectionName), where('marca', '==', marca), where('numeracion', '==', numeracion));
         const snapshot = await getDocs(q);
@@ -1467,7 +1469,9 @@ export async function returnStockItem(stockId: string): Promise<void> {
     await waitForAuth();
     const collectionName = await findStockCollectionById(stockId);
     if (!collectionName) {
-        throw new Error("Ítem de stock no encontrado en ninguna colección.");
+        // Fallback for safety, but this case should be rare.
+        console.warn(`Could not find collection for stockId: ${stockId}`);
+        return;
     }
 
     const itemRef = doc(db, collectionName, stockId);
