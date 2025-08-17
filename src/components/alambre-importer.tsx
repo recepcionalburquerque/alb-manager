@@ -57,7 +57,7 @@ export function AlambreImporter({ onImport }: AlambreImporterProps) {
         
         const formattedData: Omit<Alambre, 'id' | 'ultimaActualizacion'>[] = json.map(row => ({
           diametro: Number(String(row['Diámetro (mm)'] || '0').replace(',', '.')),
-          proveedor: String(row['Proveedor'] || ''),
+          proveedor: String(row['Proveedor'] || '').toUpperCase().trim(),
           cantidad: Number(String(row['Cantidad (Kg)'] || '0').replace(',', '.')),
           costoUnitario: Number(String(row['Costo por Kg (AR$)'] || '0').replace(',', '.')),
           stockMinimo: Number(String(row['Stock Mínimo (Kg)'] || '0').replace(',', '.')),

@@ -20,7 +20,7 @@ interface RetenImporterProps {
 const requiredHeaders = ['Medidas (int-ext-esp)', 'Cantidad', 'Stock Mínimo', 'Costo Unitario (AR$)'];
 
 export function RetenImporter({ onImport }: RetenImporterProps) {
-  const [importedData, setImportedData] = useState<Omit<Reten, 'id' | 'ultimaActualizacion'>[]>([]);
+  const [importedData, setImportedData] = useState<Omit<Reten, 'id' | 'ultimaActualizacion' | 'tipo'>[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const { toast } = useToast();
@@ -55,15 +55,16 @@ export function RetenImporter({ onImport }: RetenImporterProps) {
             return;
         }
         
-        const formattedData: Omit<Reten, 'id' | 'ultimaActualizacion'>[] = json.map(row => {
-            const medidas = String(row['Medidas (int-ext-esp)'] || '').replace(/x/gi, '-');
-            const parts = medidas.split('-').map(p => parseFloat(p.replace(',', '.')));
+        const formattedData: Omit<Reten, 'id' | 'ultimaActualizacion' | 'tipo'>[] = json.map(row => {
+            const medidas = String(row['Medidas (int-ext-esp)'] || '').toUpperCase().trim().replace(/X/g, '-');
+            const isVRing = medidas.startsWith('V-');
+            const parts = medidas.replace('V-', '').split('-').map(p => parseFloat(p.replace(',', '.')));
             
             return {
                 medidas: medidas,
                 diametroInterior: parts[0] || 0,
-                diametroExterior: parts[1] || 0,
-                espesor: parts[2] || 0,
+                diametroExterior: isVRing ? 0 : (parts[1] || 0),
+                espesor: isVRing ? 0 : (parts[2] || 0),
                 cantidad: Number(String(row['Cantidad'] || '0').replace(',', '.')),
                 costoUnitario: Number(String(row['Costo Unitario (AR$)'] || '0').replace(',', '.')),
                 stockMinimo: Number(String(row['Stock Mínimo'] || '0').replace(',', '.')),
@@ -85,7 +86,7 @@ export function RetenImporter({ onImport }: RetenImporterProps) {
     maxFiles: 1
   });
 
-  const processAndSaveData = async (dataToSave: Omit<Reten, 'id' | 'ultimaActualizacion'>[]) => {
+  const processAndSaveData = async (dataToSave: Omit<Reten, 'id' | 'ultimaActualizacion' | 'tipo'>[]) => {
       try {
         let processedCount = 0;
         const promises = dataToSave.map(item => {
@@ -93,6 +94,7 @@ export function RetenImporter({ onImport }: RetenImporterProps) {
 
             const retenDoc: Reten = {
                 id: item.medidas,
+                tipo: item.medidas.startsWith('V-') ? 'V-Ring' : 'Retén',
                 ...item,
                 ultimaActualizacion: Timestamp.now(),
             };
@@ -129,6 +131,12 @@ export function RetenImporter({ onImport }: RetenImporterProps) {
             'Cantidad': 10,
             'Stock Mínimo': 2,
             'Costo Unitario (AR$)': 1500.50,
+        },
+        { 
+            'Medidas (int-ext-esp)': 'V-25',
+            'Cantidad': 5,
+            'Stock Mínimo': 1,
+            'Costo Unitario (AR$)': 1200,
         },
     ]);
     const wb = XLSX.utils.book_new();

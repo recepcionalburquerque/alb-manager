@@ -56,8 +56,8 @@ export function RodamientoImporter({ onImport }: RodamientoImporterProps) {
         }
         
         const formattedData: Omit<Rodamiento, 'id' | 'ultimaActualizacion'>[] = json.map(row => ({
-          numeracion: String(row['Numeración'] || ''),
-          marca: String(row['Marca'] || ''),
+          numeracion: String(row['Numeración'] || '').toUpperCase().trim(),
+          marca: String(row['Marca'] || '').toUpperCase().trim(),
           cantidad: Number(String(row['Cantidad'] || '0').replace(',', '.')),
           costoUnitario: Number(String(row['Costo Unitario (AR$)'] || '0').replace(',', '.')),
           stockMinimo: Number(String(row['Stock Mínimo'] || '0').replace(',', '.')),
