@@ -338,30 +338,31 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
             return;
         }
 
-        const itemType = items.find(i => i.id === itemId)?.solicitado_label || '';
+        const itemTypeLabel = items.find(i => i.id === itemId)?.solicitado_label || '';
+        const itemType = itemTypeLabel.toLowerCase();
 
-        if (itemType.toLowerCase().includes('rodamiento')) {
+        if (itemType.includes('rodamiento')) {
             const results = rodamientosStock
-                .filter(r => (r.numeracion.toUpperCase().startsWith(query) || value.toUpperCase() === r.numeracion.toUpperCase()) && r.cantidad > 0)
+                .filter(r => (r.numeracion.toUpperCase().startsWith(query)) && r.cantidad > 0)
                 .sort((a, b) => a.marca.localeCompare(b.marca));
             setSuggestions(results.map(r => ({...r, type: 'rodamiento'})));
-        } else if (itemType.toLowerCase().includes('retén')) {
-             const parts = query.split('-').map(p => p.trim());
+        } else if (itemType.includes('retén') || itemType.includes('v-ring')) {
+            const parts = query.split('-').map(p => p.trim());
             
             let results = retenesStock.filter(r => r.cantidad > 0);
             
             if (parts.length === 1 && parts[0]) {
                  results = results.filter(r => r.medidas.toUpperCase().startsWith(parts[0]));
-            } else if (parts.length === 2 && parts[0] && parts[1]) {
-                 results = results.filter(r => r.medidas.toUpperCase().startsWith(`${parts[0]}-${parts[1]}`));
-            } else if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
-                 results = results.filter(r => r.medidas.toUpperCase().startsWith(`${parts[0]}-${parts[1]}-${parts[2]}`));
+            } else if (parts.length > 1) {
+                 results = results.filter(r => r.medidas.toUpperCase().startsWith(query));
             } else {
                 results = [];
             }
             
             results.sort((a, b) => a.medidas.localeCompare(b.medidas));
             setSuggestions(results.map(r => ({...r, type: 'reten'})));
+        } else {
+            setSuggestions([]);
         }
     };
     
@@ -409,25 +410,26 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                     <div key={item.id} className="p-3 border rounded-lg bg-muted/50">
                         <div className="flex items-start space-x-3">
                             <div className="flex flex-col items-center pt-1">
-                                <Checkbox
-                                    id={`item-${item.id}`}
-                                    checked={item.reservado}
-                                    onCheckedChange={() => handleReserveToggle(item.id)}
-                                    disabled={!item.entregado_value && !item.reservado}
-                                />
-                                 {item.reservado && (
-                                    <Button size="sm" variant="link" className="text-xs h-auto p-0 mt-2 text-destructive" onClick={() => handleReserveToggle(item.id)}>
+                                {!item.reservado ? (
+                                    <Checkbox
+                                        id={`item-${item.id}`}
+                                        checked={item.reservado}
+                                        onCheckedChange={() => handleReserveToggle(item.id)}
+                                        disabled={!item.entregado_value}
+                                    />
+                                ) : (
+                                    <Button size="sm" variant="outline" className="text-xs h-auto p-1" onClick={() => handleReserveToggle(item.id)}>
                                         Cambiar
                                     </Button>
                                 )}
                             </div>
                             <div className="grid gap-2 flex-1">
-                               <div className="flex items-center gap-4">
+                               <div className="flex items-center gap-2">
                                     <Input
                                         value={item.solicitado_label}
                                         readOnly
                                         disabled
-                                        className="text-sm font-semibold border-none p-0 h-auto bg-transparent"
+                                        className="w-1/2 text-sm font-semibold border-none p-0 h-auto bg-transparent"
                                     />
                                     <GitCompareArrows className="text-muted-foreground" />
                                      <div className="relative w-full">
@@ -454,7 +456,18 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                                                             <div className="flex justify-between items-center">
                                                                 <p className="font-medium">{s.numeracion || s.medidas} {s.marca}</p>
                                                                 <div className="flex items-center gap-2">
-                                                                    {isLowStock && <AlertTriangle className="h-4 w-4 text-destructive" />}
+                                                                    {isLowStock && 
+                                                                        <TooltipProvider>
+                                                                            <Tooltip>
+                                                                                <TooltipTrigger>
+                                                                                    <AlertTriangle className="h-4 w-4 text-destructive" />
+                                                                                </TooltipTrigger>
+                                                                                <TooltipContent>
+                                                                                    <p>Stock bajo</p>
+                                                                                </TooltipContent>
+                                                                            </Tooltip>
+                                                                        </TooltipProvider>
+                                                                    }
                                                                     <span className="text-xs text-muted-foreground">Stock: {s.cantidad}</span>
                                                                 </div>
                                                             </div>
