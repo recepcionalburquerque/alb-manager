@@ -1407,12 +1407,11 @@ const getCollectionForSparePart = (partId: string) => {
 // Normalizes and finds a stock item ID
 export async function findStockItemId(partId: string, partValue: string): Promise<string | null> {
     const collectionName = getCollectionForSparePart(partId);
-    if (!collectionName || !partValue) return null;
-
     const normalizedValue = partValue.trim().toUpperCase();
+    
+    if (!partValue) return null;
 
     if (collectionName === 'almacen_rodamientos') {
-        // Robust parsing: last part is brand, the rest is numeration
         const parts = normalizedValue.split(' ').filter(p => p);
         if (parts.length < 2) return null;
         
@@ -1431,7 +1430,8 @@ export async function findStockItemId(partId: string, partValue: string): Promis
         const docSnap = await getDoc(itemRef);
         return docSnap.exists() ? docSnap.id : null;
     }
-
+    
+    // If it's not a stock-managed item, we don't need to find an ID.
     return null;
 };
 
