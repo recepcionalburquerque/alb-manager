@@ -115,11 +115,24 @@ export default function RepuestosPage() {
     };
     
     const handleVoucherUpdate = async (originalVoucher: SparePartsVoucher, updatedItems: SparePartItem[]) => {
+        // Temporarily disable stock logic
+        const originalCompletedCount = originalVoucher.items.filter(i => i.reservado).length;
+        const newCompletedCount = updatedItems.filter(i => i.reservado).length;
+        
+        if (originalCompletedCount !== newCompletedCount) {
+             toast({
+                title: "Funcionalidad Desactivada (Visual)",
+                description: "La lógica de reserva de stock está desactivada para esta prueba visual. Se activará en el siguiente paso.",
+                variant: "default",
+            });
+        }
+        
+        // Save logic (without stock update for now)
         try {
-            await updateSparePartsVoucher(originalVoucher, updatedItems);
+            await updateSparePartsVoucher(originalVoucher, updatedItems, false); // Pass false to skip stock logic
             toast({
-                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale Actualizado</span></div>,
-                description: `El vale para la OT ${originalVoucher.otId} ha sido actualizado.`
+                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale Guardado</span></div>,
+                description: `Los cambios en el vale para la OT ${originalVoucher.otId} han sido guardados.`
             });
             setIsFormOpen(false);
         } catch (error) {
@@ -383,14 +396,11 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         setSuggestions([]);
         setActiveInput(null);
     };
-
-    const handleReserveToggle = async (itemId: string) => {
-        // Temporarily disabled for visual verification phase
-        toast({
-            title: "Función Deshabilitada Temporalmente",
-            description: "La lógica de reserva de stock se activará en la siguiente fase.",
-            variant: "default",
-        });
+    
+    const handleReserveToggle = (itemId: string) => {
+        // Dummy function for visual test
+        const isCurrentlyReserved = items.find(i => i.id === itemId)?.reservado;
+        handleItemChange(itemId, 'reservado', !isCurrentlyReserved);
     };
     
     const handleSave = async () => {
@@ -400,78 +410,77 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     return (
         <div className="space-y-4 pt-4">
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
-                {items.map((item: SparePartItem) => (
-                    <div key={item.id} className="p-3 border rounded-lg bg-muted/50">
-                        <div className="grid gap-2">
-                           <div className="flex items-center gap-2">
-                                <Checkbox
-                                    id={`item-${item.id}`}
-                                    checked={item.reservado}
-                                    // onCheckedChange={() => handleReserveToggle(item.id)} // Temporarily disabled
-                                />
-                               <div className="flex-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                                    <Input
-                                        value={item.solicitado_label}
-                                        readOnly
-                                        disabled
-                                        className="text-sm font-semibold bg-background border-dashed"
-                                    />
-                                    <GitCompareArrows className="text-muted-foreground flex-shrink-0" />
-                                    <div className="relative w-full">
-                                        <Input
-                                            placeholder="Describa el repuesto a entregar..."
-                                            value={item.entregado_value}
-                                            onChange={(e) => handleValueChange(item.id, e.target.value)}
-                                            onFocus={() => { setActiveInput(item.id); handleValueChange(item.id, item.entregado_value); }}
-                                            onBlur={() => setTimeout(() => setActiveInput(null), 150)}
-                                            className="text-sm text-primary font-medium bg-background"
-                                            autoComplete="off"
-                                            disabled={item.reservado}
-                                        />
-                                        {activeInput === item.id && suggestions.length > 0 && (
-                                            <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
-                                                {suggestions.map((s, index) => {
-                                                    const isLowStock = s.cantidad <= s.stockMinimo;
-                                                    return (
-                                                        <div
-                                                            key={index}
-                                                            className="p-2 hover:bg-muted cursor-pointer text-sm"
-                                                            onMouseDown={() => handleSuggestionClick(item.id, s)}
-                                                        >
-                                                            <div className="flex justify-between items-center">
-                                                                <p className="font-medium">{s.numeracion || s.medidas} {s.marca}</p>
-                                                                <div className="flex items-center gap-2">
-                                                                    {isLowStock && 
-                                                                        <TooltipProvider>
-                                                                            <Tooltip>
-                                                                                <TooltipTrigger>
-                                                                                    <AlertTriangle className="h-4 w-4 text-destructive" />
-                                                                                </TooltipTrigger>
-                                                                                <TooltipContent>
-                                                                                    <p>Stock bajo</p>
-                                                                                </TooltipContent>
-                                                                            </Tooltip>
-                                                                        </TooltipProvider>
-                                                                    }
-                                                                    <span className="text-xs text-muted-foreground">Stock: {s.cantidad}</span>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    )
-                                                })}
-                                            </div>
-                                        )}
-                                    </div>
-                               </div>
-                           </div>
-                            <Textarea
-                                placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
-                                value={item.notes || ''}
-                                onChange={(e) => handleItemChange(item.id, 'notes', e.target.value)}
-                                className="text-xs"
-                                disabled={item.reservado}
+                {items.map((item: SparePartItem, index: number) => (
+                    <div key={item.id} className="p-3 border rounded-lg">
+                        <div className="flex items-center gap-2 mb-2">
+                           <Checkbox
+                                id={`item-check-${item.id}`}
+                                checked={item.reservado}
+                                onCheckedChange={() => { /* Functionality disabled */ }}
+                                disabled={true}
                             />
+                            <Label htmlFor={`item-check-${item.id}`} className="font-semibold text-base">{`${index + 1}. ${item.solicitado_label}`}</Label>
                         </div>
+                        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                            <Input
+                                value={item.solicitado_label}
+                                readOnly
+                                disabled
+                                className="bg-muted/80"
+                            />
+                            <GitCompareArrows className="text-muted-foreground flex-shrink-0" />
+                            <div className="relative w-full">
+                                <Input
+                                    placeholder="Describa el repuesto a entregar..."
+                                    value={item.entregado_value}
+                                    onChange={(e) => handleValueChange(item.id, e.target.value)}
+                                    onFocus={() => { setActiveInput(item.id); handleValueChange(item.id, item.entregado_value); }}
+                                    onBlur={() => setTimeout(() => setActiveInput(null), 150)}
+                                    autoComplete="off"
+                                    disabled={item.reservado}
+                                />
+                                {activeInput === item.id && suggestions.length > 0 && (
+                                    <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                                        {suggestions.map((s, idx) => {
+                                            const isLowStock = s.cantidad <= s.stockMinimo;
+                                            return (
+                                                <div
+                                                    key={idx}
+                                                    className="p-2 hover:bg-muted cursor-pointer text-sm"
+                                                    onMouseDown={() => handleSuggestionClick(item.id, s)}
+                                                >
+                                                    <div className="flex justify-between items-center">
+                                                        <p className="font-medium">{s.numeracion || s.medidas} {s.marca}</p>
+                                                        <div className="flex items-center gap-2">
+                                                            {isLowStock && 
+                                                                <TooltipProvider>
+                                                                    <Tooltip>
+                                                                        <TooltipTrigger>
+                                                                            <AlertTriangle className="h-4 w-4 text-destructive" />
+                                                                        </TooltipTrigger>
+                                                                        <TooltipContent>
+                                                                            <p>Stock bajo</p>
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                </TooltipProvider>
+                                                            }
+                                                            <span className="text-xs text-muted-foreground">Stock: {s.cantidad}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        <Textarea
+                            placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
+                            value={item.notes || ''}
+                            onChange={(e) => handleItemChange(item.id, 'notes', e.target.value)}
+                            className="text-xs mt-2"
+                            disabled={item.reservado}
+                        />
                     </div>
                 ))}
             </div>
