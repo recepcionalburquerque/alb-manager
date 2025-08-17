@@ -385,34 +385,12 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     };
 
     const handleReserveToggle = async (itemId: string) => {
-        const itemToToggle = items.find(item => item.id === itemId);
-        if (!itemToToggle) return;
-
-        // Temporarily disable functionality as per user request
+        // Temporarily disabled for visual verification phase
         toast({
             title: "Función Deshabilitada Temporalmente",
-            description: "La lógica de reserva de stock se reactivará en la siguiente fase.",
+            description: "La lógica de reserva de stock se activará en la siguiente fase.",
             variant: "default",
         });
-
-        // The old logic (now commented out for the visual phase):
-        /*
-        try {
-            const { newStockId, stockChange } = await updateStockOnVoucherChange(itemToToggle);
-            setItems(currentItems => currentItems.map(item =>
-                item.id === itemId
-                    ? { ...item, reservado: !item.reservado, entregado_stockId: newStockId }
-                    : item
-            ));
-             toast({
-                title: `Stock ${stockChange > 0 ? 'devuelto' : 'reservado'}`,
-                description: `Se ha ${stockChange > 0 ? 'sumado 1 unidad a' : 'descontado 1 unidad de'} ${newStockId}.`,
-            });
-        } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "Error desconocido.";
-            toast({ title: "Error de Stock", description: errorMessage, variant: "destructive" });
-        }
-        */
     };
     
     const handleSave = async () => {
@@ -424,26 +402,22 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
                 {items.map((item: SparePartItem) => (
                     <div key={item.id} className="p-3 border rounded-lg bg-muted/50">
-                        <div className="flex items-start space-x-3">
-                            <div className="flex flex-col items-center pt-1">
+                        <div className="grid gap-2">
+                           <div className="flex items-center gap-2">
                                 <Checkbox
                                     id={`item-${item.id}`}
                                     checked={item.reservado}
-                                    onCheckedChange={() => handleReserveToggle(item.id)}
-                                    // Temporarily disabled until visual confirmation
-                                    // disabled={!item.entregado_value} 
+                                    // onCheckedChange={() => handleReserveToggle(item.id)} // Temporarily disabled
                                 />
-                            </div>
-                            <div className="grid gap-2 flex-1">
-                               <div className="flex items-center gap-2">
+                               <div className="flex-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                                     <Input
                                         value={item.solicitado_label}
                                         readOnly
                                         disabled
-                                        className="w-full sm:w-1/2 text-sm font-semibold border-none p-0 h-auto bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
+                                        className="text-sm font-semibold bg-background border-dashed"
                                     />
                                     <GitCompareArrows className="text-muted-foreground flex-shrink-0" />
-                                     <div className="relative w-full">
+                                    <div className="relative w-full">
                                         <Input
                                             placeholder="Describa el repuesto a entregar..."
                                             value={item.entregado_value}
@@ -489,14 +463,14 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                                         )}
                                     </div>
                                </div>
-                                <Textarea
-                                    placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
-                                    value={item.notes || ''}
-                                    onChange={(e) => handleItemChange(item.id, 'notes', e.target.value)}
-                                    className="text-xs"
-                                    disabled={item.reservado}
-                                />
-                            </div>
+                           </div>
+                            <Textarea
+                                placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
+                                value={item.notes || ''}
+                                onChange={(e) => handleItemChange(item.id, 'notes', e.target.value)}
+                                className="text-xs"
+                                disabled={item.reservado}
+                            />
                         </div>
                     </div>
                 ))}
