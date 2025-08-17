@@ -333,13 +333,17 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     rodamientosStock: Rodamiento[],
     retenesStock: Reten[]
 }) {
-    const [items, setItems] = useState<SparePartItem[]>(() => JSON.parse(JSON.stringify(voucher.items))); // Deep copy
+    // This state holds the editable data for the form. It's a deep copy of the original voucher items.
+    const [editableItems, setEditableItems] = useState<SparePartItem[]>(() => JSON.parse(JSON.stringify(voucher.items))); 
     const [suggestions, setSuggestions] = useState<any[]>([]);
     const [activeInput, setActiveInput] = useState<string | null>(null);
     const { toast } = useToast();
 
+    // The original voucher data is stored separately to be used as the "inalterable truth".
+    const originalItems = useMemo(() => voucher.items, [voucher.items]);
+
     const handleItemChange = (itemId: string, field: keyof SparePartItem, value: any) => {
-        setItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, [field]: value } : item));
+        setEditableItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, [field]: value } : item));
     };
 
     const handleValueChange = (itemId: string, value: string) => {
@@ -351,7 +355,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
             return;
         }
 
-        const itemTypeLabel = items.find(i => i.id === itemId)?.solicitado_label || '';
+        const itemTypeLabel = editableItems.find(i => i.id === itemId)?.solicitado_label || '';
         const itemType = itemTypeLabel.toLowerCase();
 
         if (itemType.includes('rodamiento')) {
@@ -399,20 +403,22 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     
     const handleReserveToggle = (itemId: string) => {
         // Dummy function for visual test
-        const isCurrentlyReserved = items.find(i => i.id === itemId)?.reservado;
+        const isCurrentlyReserved = editableItems.find(i => i.id === itemId)?.reservado;
         handleItemChange(itemId, 'reservado', !isCurrentlyReserved);
     };
     
     const handleSave = async () => {
-        onUpdate(voucher, items);
+        onUpdate(voucher, editableItems);
     };
 
     return (
         <div className="space-y-4 pt-4">
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
-                {items.map((item: SparePartItem, index: number) => (
+                {editableItems.map((item: SparePartItem, index: number) => {
+                    const originalItem = originalItems[index]; // Get the unchangeable original data.
+                    return (
                     <div key={item.id} className="p-3 border rounded-lg space-y-2">
-                        <div className="flex items-center gap-2">
+                         <div className="flex items-center gap-2">
                            <Checkbox
                                 id={`item-check-${item.id}`}
                                 onCheckedChange={() => { /* Functionality disabled */ }}
@@ -422,8 +428,8 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <Input
-                                value={item.entregado_value}
+                           <Input
+                                value={originalItem.entregado_value} // Always show the original value here.
                                 readOnly
                                 disabled
                                 className="bg-muted/80"
@@ -482,7 +488,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                             disabled={item.reservado}
                         />
                     </div>
-                ))}
+                )})}
             </div>
             <Separator />
             <Button onClick={handleSave} className="w-full">Guardar Cambios y Actualizar Estado</Button>
