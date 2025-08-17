@@ -411,19 +411,20 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         <div className="space-y-4 pt-4">
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
                 {items.map((item: SparePartItem, index: number) => (
-                    <div key={item.id} className="p-3 border rounded-lg">
-                        <div className="flex items-center gap-2 mb-2">
+                    <div key={item.id} className="p-3 border rounded-lg space-y-2">
+                        <div className="flex items-center gap-2">
                            <Checkbox
                                 id={`item-check-${item.id}`}
                                 checked={item.reservado}
                                 onCheckedChange={() => { /* Functionality disabled */ }}
                                 disabled={true}
                             />
-                            <Label htmlFor={`item-check-${item.id}`} className="font-semibold text-base">{`${index + 1}. ${item.solicitado_label}`}</Label>
+                            <Label htmlFor={`item-check-${item.id}`} className="font-semibold">{`${index + 1}. ${item.solicitado_label}`}</Label>
                         </div>
+
                         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                             <Input
-                                value={item.solicitado_label}
+                                value={item.solicitado_value}
                                 readOnly
                                 disabled
                                 className="bg-muted/80"
@@ -435,7 +436,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                                     value={item.entregado_value}
                                     onChange={(e) => handleValueChange(item.id, e.target.value)}
                                     onFocus={() => { setActiveInput(item.id); handleValueChange(item.id, item.entregado_value); }}
-                                    onBlur={() => setTimeout(() => setActiveInput(null), 150)}
+                                    onBlur={() => setTimeout(() => { if (activeInput === item.id) setActiveInput(null); }, 150)}
                                     autoComplete="off"
                                     disabled={item.reservado}
                                 />
