@@ -333,13 +333,11 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     rodamientosStock: Rodamiento[],
     retenesStock: Reten[]
 }) {
-    // This state holds the editable data for the form. It's a deep copy of the original voucher items.
     const [editableItems, setEditableItems] = useState<SparePartItem[]>(() => JSON.parse(JSON.stringify(voucher.items))); 
     const [suggestions, setSuggestions] = useState<any[]>([]);
     const [activeInput, setActiveInput] = useState<string | null>(null);
     const { toast } = useToast();
 
-    // The original voucher data is stored separately to be used as the "inalterable truth".
     const originalItems = useMemo(() => voucher.items, [voucher.items]);
 
     const handleItemChange = (itemId: string, field: keyof SparePartItem, value: any) => {
@@ -415,9 +413,9 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         <div className="space-y-4 pt-4">
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
                 {editableItems.map((item: SparePartItem, index: number) => {
-                    const originalItem = originalItems[index]; // Get the unchangeable original data.
+                    const originalItem = originalItems[index];
                     return (
-                    <div key={item.id} className="p-3 border rounded-lg space-y-2">
+                    <div key={item.id} className="p-3 border rounded-lg space-y-3">
                          <div className="flex items-center gap-2">
                            <Checkbox
                                 id={`item-check-${item.id}`}
@@ -428,8 +426,8 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                         </div>
 
                         <div className="flex items-center gap-2">
-                           <Input
-                                value={originalItem.entregado_value} // Always show the original value here.
+                            <Input
+                                value={originalItem.entregado_value}
                                 readOnly
                                 disabled
                                 className="bg-muted/80"
