@@ -30,7 +30,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten, SparePartItem } from './types';
 
 
 export interface IdealTime {
@@ -1404,7 +1404,7 @@ const getCollectionForSparePart = (partId: string) => {
 };
 
 // Normalizes and finds a stock item ID
-const findItemIdInStock = async (partId: string, partValue: string): Promise<string | null> => {
+export async function findStockItemId(partId: string, partValue: string): Promise<string | null> {
     const collectionName = getCollectionForSparePart(partId);
     if (!collectionName || !partValue) return null;
 
@@ -1417,16 +1417,10 @@ const findItemIdInStock = async (partId: string, partValue: string): Promise<str
         const marca = parts.pop() || '';
         const numeracion = parts.join('');
         
-        const q = query(collection(db, collectionName), where('marca', '==', marca));
+        const q = query(collection(db, collectionName), where('marca', '==', marca), where('numeracion', '==', numeracion));
         const snapshot = await getDocs(q);
-        for (const doc of snapshot.docs) {
-            const stockItem = doc.data() as Rodamiento;
-            const stockNumeracion = stockItem.numeracion.toUpperCase().replace(/[-\s]/g, '');
-            if (stockNumeracion === numeracion) {
-                return doc.id;
-            }
-        }
-        return null;
+
+        return snapshot.empty ? null : snapshot.docs[0].id;
     }
 
     if (collectionName === 'almacen_retenes') {
@@ -1438,6 +1432,58 @@ const findItemIdInStock = async (partId: string, partValue: string): Promise<str
 
     return null;
 };
+
+export async function reserveStockItem(stockId: string, partId: string): Promise<void> {
+    await waitForAuth();
+    const collectionName = getCollectionForSparePart(partId);
+    if (!collectionName) throw new Error("Tipo de repuesto no válido.");
+    
+    const itemRef = doc(db, collectionName, stockId);
+    
+    await runTransaction(db, async (transaction) => {
+        const itemDoc = await transaction.get(itemRef);
+        if (!itemDoc.exists()) throw new Error("El ítem de stock no existe.");
+        
+        const currentStock = (itemDoc.data() as StockItem).cantidad;
+        if (currentStock < 1) throw new Error("No hay stock suficiente para este ítem.");
+
+        transaction.update(itemRef, { cantidad: currentStock - 1 });
+    });
+}
+
+export async function findStockCollectionById(stockId: string): Promise<string | null> {
+    const collectionsToSearch = ['almacen_rodamientos', 'almacen_retenes', 'almacen_alambres'];
+    for (const collName of collectionsToSearch) {
+        const docRef = doc(db, collName, stockId);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            return collName;
+        }
+    }
+    return null;
+}
+
+export async function returnStockItem(stockId: string): Promise<void> {
+    await waitForAuth();
+    const collectionName = await findStockCollectionById(stockId);
+    if (!collectionName) {
+        throw new Error("Ítem de stock no encontrado en ninguna colección.");
+    }
+
+    const itemRef = doc(db, collectionName, stockId);
+
+    await runTransaction(db, async (transaction) => {
+        const itemDoc = await transaction.get(itemRef);
+        if (!itemDoc.exists()) {
+            // This case should be rare if the ID was valid, but good to handle.
+            throw new Error("El ítem de stock ya no existe.");
+        }
+
+        const currentStock = (itemDoc.data() as StockItem).cantidad;
+        transaction.update(itemRef, { cantidad: currentStock + 1 });
+    });
+}
+
 
 
 export async function addSparePartsVoucher(
@@ -1475,33 +1521,18 @@ export async function updateSparePartsVoucher(
 
         const stockChanges: { ref: any, change: number }[] = [];
 
-        // First, resolve all stock item IDs
-        const itemStockIds = await Promise.all(
-            updatedItems.map(async (item) => ({
-                ...item,
-                stockId: await findItemIdInStock(item.id, item.value),
-            }))
-        );
-
-        const originalItemStockIds = await Promise.all(
-            originalItems.map(async (item) => ({
-                ...item,
-                stockId: await findItemIdInStock(item.id, item.value),
-            }))
-        );
-
         // Calculate changes
-        for (const newItem of itemStockIds) {
-            const originalItem = originalItemStockIds.find(item => item.id === newItem.id);
+        for (const newItem of updatedItems) {
+            const originalItem = originalItems.find(item => item.id === newItem.id);
             if (!originalItem) continue;
 
-            if (newItem.completed && !originalItem.completed && newItem.stockId) {
-                const collectionName = getCollectionForSparePart(newItem.id);
-                if(collectionName) stockChanges.push({ ref: doc(db, collectionName, newItem.stockId), change: -1 });
+            if (newItem.reservado && !originalItem.reservado && newItem.entregado_stockId) {
+                const collectionName = await findStockCollectionById(newItem.entregado_stockId);
+                if(collectionName) stockChanges.push({ ref: doc(db, collectionName, newItem.entregado_stockId), change: -1 });
             }
-            if (!newItem.completed && originalItem.completed && originalItem.stockId) {
-                const collectionName = getCollectionForSparePart(originalItem.id);
-                 if(collectionName) stockChanges.push({ ref: doc(db, collectionName, originalItem.stockId), change: 1 });
+            if (!newItem.reservado && originalItem.reservado && originalItem.entregado_stockId) {
+                const collectionName = await findStockCollectionById(originalItem.entregado_stockId);
+                 if(collectionName) stockChanges.push({ ref: doc(db, collectionName, originalItem.entregado_stockId), change: 1 });
             }
         }
         
@@ -1515,19 +1546,22 @@ export async function updateSparePartsVoucher(
             if (docSnap.exists()) {
                 const change = stockChanges[index];
                 const currentStock = (docSnap.data() as StockItem).cantidad || 0;
+                if (change.change < 0 && currentStock < 1) {
+                    throw new Error("No hay stock suficiente para un ítem reservado.");
+                }
                 transaction.update(change.ref, { cantidad: currentStock + change.change });
             }
         });
 
         // Finally, update the voucher itself
-        const completedCount = updatedItems.filter(item => item.completed).length;
+        const reservedCount = updatedItems.filter(item => item.reservado).length;
         let newStatus: SparePartsVoucher['status'] = 'Pendiente';
         let completedAt: number | typeof firestoreDeleteField = firestoreDeleteField();
 
-        if (completedCount === updatedItems.length) {
+        if (reservedCount === updatedItems.length) {
             newStatus = 'Completo';
             completedAt = originalVoucher.completedAt || Date.now();
-        } else if (completedCount > 0) {
+        } else if (reservedCount > 0) {
             newStatus = 'Parcial';
         }
 
