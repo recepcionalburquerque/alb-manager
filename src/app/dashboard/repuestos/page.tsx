@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle, Search, Trash2, AlertTriangle } from "lucide-react";
+import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle, Search, Trash2, AlertTriangle, GitCompareArrows } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,7 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteField } from 'firebase/firestore';
 import type { OT } from '../ots/page';
-import type { SparePartsVoucher, Rodamiento, Reten } from '@/lib/types';
+import type { SparePartsVoucher, Rodamiento, Reten, SparePartItem } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import { deleteSparePartsVoucher, updateSparePartsVoucher } from '@/lib/firestore';
+import { deleteSparePartsVoucher, updateSparePartsVoucher, updateStockOnVoucherChange } from '@/lib/firestore';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -114,7 +114,7 @@ export default function RepuestosPage() {
         setIsFormOpen(true);
     };
     
-    const handleVoucherUpdate = async (originalVoucher: SparePartsVoucher, updatedItems: SparePartsVoucher['items']) => {
+    const handleVoucherUpdate = async (originalVoucher: SparePartsVoucher, updatedItems: SparePartItem[]) => {
         try {
             await updateSparePartsVoucher(originalVoucher, updatedItems);
             toast({
@@ -124,7 +124,8 @@ export default function RepuestosPage() {
             setIsFormOpen(false);
         } catch (error) {
             console.error("Error updating voucher:", error);
-            toast({ title: "Error", description: "No se pudo actualizar el vale.", variant: "destructive"});
+            const errorMessage = error instanceof Error ? error.message : "No se pudo actualizar el vale.";
+            toast({ title: "Error", description: errorMessage, variant: "destructive"});
         }
     };
 
@@ -292,11 +293,11 @@ export default function RepuestosPage() {
             
             {editingVoucher && (
                 <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-                    <DialogContent className="sm:max-w-2xl">
+                    <DialogContent className="sm:max-w-3xl">
                         <DialogHeader>
                             <DialogTitle>Gestionar Vale de Repuestos: OT {editingVoucher.otId}</DialogTitle>
                             <DialogDescription>
-                                Marque los repuestos a medida que estén listos, edite la descripción si hubo un reemplazo y añada notas.
+                                Confirme o reemplace los repuestos solicitados. Las acciones de reserva de stock son inmediatas.
                             </DialogDescription>
                         </DialogHeader>
                         <VoucherEditForm 
@@ -315,25 +316,21 @@ export default function RepuestosPage() {
 // Internal component for the edit form
 function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: { 
     voucher: SparePartsVoucher, 
-    onUpdate: (voucher: SparePartsVoucher, updatedItems: SparePartsVoucher['items']) => void,
+    onUpdate: (voucher: SparePartsVoucher, updatedItems: SparePartItem[]) => void,
     rodamientosStock: Rodamiento[],
     retenesStock: Reten[]
 }) {
-    const [items, setItems] = useState(JSON.parse(JSON.stringify(voucher.items))); // Deep copy
+    const [items, setItems] = useState<SparePartItem[]>(() => JSON.parse(JSON.stringify(voucher.items))); // Deep copy
     const [suggestions, setSuggestions] = useState<any[]>([]);
     const [activeInput, setActiveInput] = useState<string | null>(null);
-    const allItemsCompleted = items.every((item: any) => item.completed);
+    const { toast } = useToast();
 
-    const handleCheckChange = (itemId: string, checked: boolean) => {
-        setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, completed: checked } : item));
-    };
-    
-    const handleNotesChange = (itemId: string, notes: string) => {
-        setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, notes } : item));
+    const handleItemChange = (itemId: string, field: keyof SparePartItem, value: any) => {
+        setItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, [field]: value } : item));
     };
 
     const handleValueChange = (itemId: string, value: string) => {
-        setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, value } : item));
+        handleItemChange(itemId, 'entregado_value', value);
         
         const query = value.trim().toUpperCase();
         if (query.length < 2) {
@@ -341,35 +338,29 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
             return;
         }
 
-        if (itemId.includes('rodamiento')) {
+        const itemType = items.find(i => i.id === itemId)?.solicitado_label || '';
+
+        if (itemType.toLowerCase().includes('rodamiento')) {
             const results = rodamientosStock
                 .filter(r => (r.numeracion.toUpperCase().startsWith(query) || value.toUpperCase() === r.numeracion.toUpperCase()) && r.cantidad > 0)
                 .sort((a, b) => a.marca.localeCompare(b.marca));
             setSuggestions(results.map(r => ({...r, type: 'rodamiento'})));
-        } else if (itemId.includes('reten')) {
-            const parts = query.split('-').map(p => p.trim());
+        } else if (itemType.toLowerCase().includes('retén')) {
+             const parts = query.split('-').map(p => p.trim());
             
             let results = retenesStock.filter(r => r.cantidad > 0);
             
-            if (parts.length === 1 && parts[0]) { // 25
+            if (parts.length === 1 && parts[0]) {
                  results = results.filter(r => r.medidas.toUpperCase().startsWith(parts[0]));
-            } else if (parts.length === 2 && parts[0] && parts[1]) { // 25-35
+            } else if (parts.length === 2 && parts[0] && parts[1]) {
                  results = results.filter(r => r.medidas.toUpperCase().startsWith(`${parts[0]}-${parts[1]}`));
-            } else if (parts.length === 3 && parts[0] && parts[1] && parts[2]) { // 25-35-7
+            } else if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
                  results = results.filter(r => r.medidas.toUpperCase().startsWith(`${parts[0]}-${parts[1]}-${parts[2]}`));
             } else {
                 results = [];
             }
             
-            // Prioritize exact match, then by similarity
-            results.sort((a, b) => {
-                const aExact = a.medidas.toUpperCase() === query;
-                const bExact = b.medidas.toUpperCase() === query;
-                if (aExact && !bExact) return -1;
-                if (!aExact && bExact) return 1;
-                return a.medidas.localeCompare(b.medidas);
-            });
-            
+            results.sort((a, b) => a.medidas.localeCompare(b.medidas));
             setSuggestions(results.map(r => ({...r, type: 'reten'})));
         }
     };
@@ -381,13 +372,30 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         } else if (suggestion.type === 'reten') {
             newValue = suggestion.medidas;
         }
-        setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, value: newValue } : item));
+        handleItemChange(itemId, 'entregado_value', newValue);
         setSuggestions([]);
         setActiveInput(null);
     };
 
-    const handleSelectAll = (checked: boolean) => {
-        setItems((currentItems: any[]) => currentItems.map(item => ({ ...item, completed: checked })));
+    const handleReserveToggle = async (itemId: string) => {
+        const itemToToggle = items.find(item => item.id === itemId);
+        if (!itemToToggle) return;
+
+        try {
+            const { newStockId, stockChange } = await updateStockOnVoucherChange(itemToToggle, rodamientosStock, retenesStock);
+            setItems(currentItems => currentItems.map(item =>
+                item.id === itemId
+                    ? { ...item, reservado: !item.reservado, entregado_stockId: newStockId }
+                    : item
+            ));
+             toast({
+                title: `Stock ${stockChange > 0 ? 'devuelto' : 'reservado'}`,
+                description: `Se ha ${stockChange > 0 ? 'sumado 1 unidad a' : 'descontado 1 unidad de'} ${newStockId}.`,
+            });
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "Error desconocido.";
+            toast({ title: "Error de Stock", description: errorMessage, variant: "destructive" });
+        }
     };
     
     const handleSave = async () => {
@@ -396,70 +404,73 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
 
     return (
         <div className="space-y-4 pt-4">
-            <div className="flex items-center space-x-2 pl-4">
-                <Checkbox
-                    id="select-all"
-                    checked={allItemsCompleted}
-                    onCheckedChange={(checked) => handleSelectAll(!!checked)}
-                />
-                <Label htmlFor="select-all" className="font-semibold">
-                    Seleccionar / Deseleccionar Todo
-                </Label>
-            </div>
-            <Separator />
-            <div className="max-h-[50vh] overflow-y-auto pr-4 space-y-3">
-                {items.map((item: any) => (
+            <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
+                {items.map((item: SparePartItem) => (
                     <div key={item.id} className="p-3 border rounded-lg bg-muted/50">
                         <div className="flex items-start space-x-3">
-                            <Checkbox
-                                id={`item-${item.id}`}
-                                checked={item.completed}
-                                onCheckedChange={(checked) => handleCheckChange(item.id, !!checked)}
-                                className="mt-1"
-                            />
-                            <div className="grid gap-1.5 flex-1 relative">
-                                <Label htmlFor={`item-${item.id}`} className="font-semibold cursor-pointer">
-                                    {item.label}
-                                </Label>
-                                <Input
-                                    placeholder="Descripción del repuesto..."
-                                    value={item.value}
-                                    onChange={(e) => handleValueChange(item.id, e.target.value)}
-                                    onFocus={() => {
-                                        setActiveInput(item.id);
-                                        handleValueChange(item.id, item.value); // Trigger search on focus
-                                    }}
-                                    onBlur={() => setTimeout(() => setActiveInput(null), 150)}
-                                    className="text-sm text-primary font-medium bg-background p-2 rounded-md border"
-                                    autoComplete="off"
+                            <div className="flex flex-col items-center pt-1">
+                                <Checkbox
+                                    id={`item-${item.id}`}
+                                    checked={item.reservado}
+                                    onCheckedChange={() => handleReserveToggle(item.id)}
+                                    disabled={!item.entregado_value && !item.reservado}
                                 />
-                                {activeInput === item.id && suggestions.length > 0 && (
-                                    <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
-                                        {suggestions.map((s, index) => {
-                                            const isLowStock = s.cantidad <= s.stockMinimo;
-                                            return (
-                                                <div
-                                                    key={index}
-                                                    className="p-2 hover:bg-muted cursor-pointer text-sm"
-                                                    onMouseDown={() => handleSuggestionClick(item.id, s)}
-                                                >
-                                                    <div className="flex justify-between items-center">
-                                                        <p className="font-medium">{s.numeracion || s.medidas} {s.marca}</p>
-                                                        <div className="flex items-center gap-2">
-                                                            {isLowStock && <AlertTriangle className="h-4 w-4 text-destructive" />}
-                                                            <span className="text-xs text-muted-foreground">Stock: {s.cantidad}</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            )
-                                        })}
-                                    </div>
+                                 {item.reservado && (
+                                    <Button size="sm" variant="link" className="text-xs h-auto p-0 mt-2 text-destructive" onClick={() => handleReserveToggle(item.id)}>
+                                        Cambiar
+                                    </Button>
                                 )}
+                            </div>
+                            <div className="grid gap-2 flex-1">
+                               <div className="flex items-center gap-4">
+                                    <Input
+                                        value={item.solicitado_label}
+                                        readOnly
+                                        disabled
+                                        className="text-sm font-semibold border-none p-0 h-auto bg-transparent"
+                                    />
+                                    <GitCompareArrows className="text-muted-foreground" />
+                                     <div className="relative w-full">
+                                        <Input
+                                            placeholder="Describa el repuesto a entregar..."
+                                            value={item.entregado_value}
+                                            onChange={(e) => handleValueChange(item.id, e.target.value)}
+                                            onFocus={() => { setActiveInput(item.id); handleValueChange(item.id, item.entregado_value); }}
+                                            onBlur={() => setTimeout(() => setActiveInput(null), 150)}
+                                            className="text-sm text-primary font-medium bg-background"
+                                            autoComplete="off"
+                                            disabled={item.reservado}
+                                        />
+                                        {activeInput === item.id && suggestions.length > 0 && (
+                                            <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                                                {suggestions.map((s, index) => {
+                                                    const isLowStock = s.cantidad <= s.stockMinimo;
+                                                    return (
+                                                        <div
+                                                            key={index}
+                                                            className="p-2 hover:bg-muted cursor-pointer text-sm"
+                                                            onMouseDown={() => handleSuggestionClick(item.id, s)}
+                                                        >
+                                                            <div className="flex justify-between items-center">
+                                                                <p className="font-medium">{s.numeracion || s.medidas} {s.marca}</p>
+                                                                <div className="flex items-center gap-2">
+                                                                    {isLowStock && <AlertTriangle className="h-4 w-4 text-destructive" />}
+                                                                    <span className="text-xs text-muted-foreground">Stock: {s.cantidad}</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    )
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                               </div>
                                 <Textarea
                                     placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
                                     value={item.notes || ''}
-                                    onChange={(e) => handleNotesChange(item.id, e.target.value)}
+                                    onChange={(e) => handleItemChange(item.id, 'notes', e.target.value)}
                                     className="text-xs"
+                                    disabled={item.reservado}
                                 />
                             </div>
                         </div>

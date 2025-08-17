@@ -50,6 +50,16 @@ export interface Pedido {
   requerimientoGeneradoId?: string | null;
 }
 
+export interface SparePartItem {
+  id: string; // Unique ID for the item row (e.g., 'rodamiento_lm_1')
+  solicitado_label: string; // What the coordinator asked for (e.g., 'Rodamiento LM')
+  entregado_value: string; // What the buyer is providing (e.g., '6203 2RS SKF')
+  entregado_stockId: string | null; // The unique ID of the item in the stock collection (e.g., '6203-2RS-C3-SKF')
+  reservado: boolean; // Replaces 'completed'
+  notes?: string;
+}
+
+
 export interface SparePartsVoucher {
   id: string;
   otId: string;
@@ -60,13 +70,7 @@ export interface SparePartsVoucher {
   createdAt: number;
   completedAt?: number;
   status: 'Pendiente' | 'Parcial' | 'Completo';
-  items: {
-      id: string; // e.g., 'rodamiento_lm'
-      label: string; // e.g., 'Rodamiento LM'
-      value: string; // e.g., '6203 2RS C3'
-      completed: boolean;
-      notes?: string;
-  }[];
+  items: SparePartItem[];
 }
 
 

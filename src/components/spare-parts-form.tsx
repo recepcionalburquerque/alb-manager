@@ -13,15 +13,16 @@ import type { OT } from '@/app/dashboard/ots/page';
 import { addSparePartsVoucher } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useState, useEffect } from 'react';
+import type { SparePartItem } from '@/lib/types';
 
 const sparePartFields = [
-    { id: 'bornera', label: 'Cambio de Bornera' },
-    { id: 'caja_conexion', label: 'Cambio Caja Conexión' },
     { id: 'rodamiento_lm', label: 'Rodamiento LM' },
     { id: 'rodamiento_lom', label: 'Rodamiento LOM' },
-    { id: 'ventilador', label: 'Ventilador' },
     { id: 'reten_lm', label: 'Retén/V-Ring LM' },
     { id: 'reten_lom', label: 'Retén/V-Ring LOM' },
+    { id: 'bornera', label: 'Cambio de Bornera' },
+    { id: 'caja_conexion', label: 'Cambio Caja Conexión' },
+    { id: 'ventilador', label: 'Ventilador' },
     { id: 'cancamo', label: 'Cáncamo' },
     { id: 'capuchon', label: 'Capuchón' },
     { id: 'alemites', label: 'Alemites' },
@@ -76,14 +77,16 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
             return;
         }
 
-        const items = sparePartFields
-            .map(field => ({
-                id: field.id,
-                label: field.label,
-                value: data[field.id as keyof SparePartsFormData] || '',
-                completed: false,
+        const items: SparePartItem[] = sparePartFields
+            .map((field, index) => ({
+                id: `${field.id}_${index}`,
+                solicitado_label: field.label,
+                entregado_value: data[field.id as keyof SparePartsFormData] || '',
+                entregado_stockId: null,
+                reservado: false,
             }))
-            .filter(item => item.value.trim() !== '');
+            .filter(item => item.entregado_value.trim() !== '');
+
 
         if (items.length === 0) {
             toast({ title: "Vale Vacío", description: "Debe solicitar al menos un repuesto.", variant: "destructive" });
