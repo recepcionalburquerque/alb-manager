@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle, Search, Trash2 } from "lucide-react";
+import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle, Search, Trash2, AlertTriangle } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -114,12 +114,12 @@ export default function RepuestosPage() {
         setIsFormOpen(true);
     };
     
-    const handleVoucherUpdate = async (voucherToUpdate: SparePartsVoucher, updates: any) => {
+    const handleVoucherUpdate = async (originalVoucher: SparePartsVoucher, updatedItems: SparePartsVoucher['items']) => {
         try {
-            await updateSparePartsVoucher(voucherToUpdate, updates);
+            await updateSparePartsVoucher(originalVoucher, updatedItems);
             toast({
                  title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale Actualizado</span></div>,
-                description: `El vale para la OT ${voucherToUpdate.otId} ha sido actualizado.`
+                description: `El vale para la OT ${originalVoucher.otId} ha sido actualizado.`
             });
             setIsFormOpen(false);
         } catch (error) {
@@ -315,7 +315,7 @@ export default function RepuestosPage() {
 // Internal component for the edit form
 function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: { 
     voucher: SparePartsVoucher, 
-    onUpdate: (voucher: SparePartsVoucher, updates: any) => void,
+    onUpdate: (voucher: SparePartsVoucher, updatedItems: SparePartsVoucher['items']) => void,
     rodamientosStock: Rodamiento[],
     retenesStock: Reten[]
 }) {
@@ -335,16 +335,42 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     const handleValueChange = (itemId: string, value: string) => {
         setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, value } : item));
         
+        const query = value.trim().toUpperCase();
+        if (query.length < 2) {
+            setSuggestions([]);
+            return;
+        }
+
         if (itemId.includes('rodamiento')) {
-            const query = value.split(' ')[0].trim().toUpperCase();
-            if (query.length > 2) {
-                const results = rodamientosStock
-                    .filter(r => r.numeracion.startsWith(query) && r.cantidad > 0)
-                    .sort((a, b) => a.marca.localeCompare(b.marca));
-                setSuggestions(results.map(r => ({...r, type: 'rodamiento'})));
+            const results = rodamientosStock
+                .filter(r => (r.numeracion.toUpperCase().startsWith(query) || value.toUpperCase() === r.numeracion.toUpperCase()) && r.cantidad > 0)
+                .sort((a, b) => a.marca.localeCompare(b.marca));
+            setSuggestions(results.map(r => ({...r, type: 'rodamiento'})));
+        } else if (itemId.includes('reten')) {
+            const parts = query.split('-').map(p => p.trim());
+            
+            let results = retenesStock.filter(r => r.cantidad > 0);
+            
+            if (parts.length === 1 && parts[0]) { // 25
+                 results = results.filter(r => r.medidas.toUpperCase().startsWith(parts[0]));
+            } else if (parts.length === 2 && parts[0] && parts[1]) { // 25-35
+                 results = results.filter(r => r.medidas.toUpperCase().startsWith(`${parts[0]}-${parts[1]}`));
+            } else if (parts.length === 3 && parts[0] && parts[1] && parts[2]) { // 25-35-7
+                 results = results.filter(r => r.medidas.toUpperCase().startsWith(`${parts[0]}-${parts[1]}-${parts[2]}`));
             } else {
-                setSuggestions([]);
+                results = [];
             }
+            
+            // Prioritize exact match, then by similarity
+            results.sort((a, b) => {
+                const aExact = a.medidas.toUpperCase() === query;
+                const bExact = b.medidas.toUpperCase() === query;
+                if (aExact && !bExact) return -1;
+                if (!aExact && bExact) return 1;
+                return a.medidas.localeCompare(b.medidas);
+            });
+            
+            setSuggestions(results.map(r => ({...r, type: 'reten'})));
         }
     };
     
@@ -352,6 +378,8 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         let newValue = '';
         if (suggestion.type === 'rodamiento') {
             newValue = `${suggestion.numeracion} ${suggestion.marca}`;
+        } else if (suggestion.type === 'reten') {
+            newValue = suggestion.medidas;
         }
         setItems((currentItems: any[]) => currentItems.map(item => item.id === itemId ? { ...item, value: newValue } : item));
         setSuggestions([]);
@@ -363,25 +391,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     };
     
     const handleSave = async () => {
-        const completedCount = items.filter((item: any) => item.completed).length;
-        let newStatus: SparePartsVoucher['status'];
-        const updates: any = { items, status: '' };
-
-        if (completedCount === 0) {
-            newStatus = 'Pendiente';
-            updates.completedAt = deleteField();
-        } else if (completedCount === items.length) {
-            newStatus = 'Completo';
-            if (!voucher.completedAt) {
-                updates.completedAt = Date.now();
-            }
-        } else {
-            newStatus = 'Parcial';
-            updates.completedAt = deleteField();
-        }
-        
-        updates.status = newStatus;
-        onUpdate(voucher, updates);
+        onUpdate(voucher, items);
     };
 
     return (
@@ -425,16 +435,24 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                                 />
                                 {activeInput === item.id && suggestions.length > 0 && (
                                     <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
-                                        {suggestions.map((s, index) => (
-                                            <div
-                                                key={index}
-                                                className="p-2 hover:bg-muted cursor-pointer text-sm"
-                                                onMouseDown={() => handleSuggestionClick(item.id, s)}
-                                            >
-                                                <p className="font-medium">{s.numeracion} {s.marca}</p>
-                                                <p className="text-xs text-muted-foreground">Stock: {s.cantidad}</p>
-                                            </div>
-                                        ))}
+                                        {suggestions.map((s, index) => {
+                                            const isLowStock = s.cantidad <= s.stockMinimo;
+                                            return (
+                                                <div
+                                                    key={index}
+                                                    className="p-2 hover:bg-muted cursor-pointer text-sm"
+                                                    onMouseDown={() => handleSuggestionClick(item.id, s)}
+                                                >
+                                                    <div className="flex justify-between items-center">
+                                                        <p className="font-medium">{s.numeracion || s.medidas} {s.marca}</p>
+                                                        <div className="flex items-center gap-2">
+                                                            {isLowStock && <AlertTriangle className="h-4 w-4 text-destructive" />}
+                                                            <span className="text-xs text-muted-foreground">Stock: {s.cantidad}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            )
+                                        })}
                                     </div>
                                 )}
                                 <Textarea
