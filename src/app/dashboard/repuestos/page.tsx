@@ -1,7 +1,7 @@
 // src/app/dashboard/repuestos/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import { deleteSparePartsVoucher, updateSparePartsVoucher, updateStockOnVoucherChange } from '@/lib/firestore';
+import { deleteSparePartsVoucher, updateSparePartsVoucher } from '@/lib/firestore';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -115,21 +115,8 @@ export default function RepuestosPage() {
     };
     
     const handleVoucherUpdate = async (originalVoucher: SparePartsVoucher, updatedItems: SparePartItem[]) => {
-        // Temporarily disable stock logic
-        const originalCompletedCount = originalVoucher.items.filter(i => i.reservado).length;
-        const newCompletedCount = updatedItems.filter(i => i.reservado).length;
-        
-        if (originalCompletedCount !== newCompletedCount) {
-             toast({
-                title: "Funcionalidad Desactivada (Visual)",
-                description: "La lógica de reserva de stock está desactivada para esta prueba visual. Se activará en el siguiente paso.",
-                variant: "default",
-            });
-        }
-        
-        // Save logic (without stock update for now)
         try {
-            await updateSparePartsVoucher(originalVoucher, updatedItems, false); // Pass false to skip stock logic
+            await updateSparePartsVoucher(originalVoucher, updatedItems);
             toast({
                  title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale Guardado</span></div>,
                 description: `Los cambios en el vale para la OT ${originalVoucher.otId} han sido guardados.`
@@ -337,8 +324,22 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     const [suggestions, setSuggestions] = useState<any[]>([]);
     const [activeInput, setActiveInput] = useState<string | null>(null);
     const { toast } = useToast();
+    const formRef = useRef<HTMLDivElement>(null);
 
     const originalItems = useMemo(() => voucher.items, [voucher.items]);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (formRef.current && !formRef.current.contains(event.target as Node)) {
+                setActiveInput(null);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, []);
 
     const handleItemChange = (itemId: string, field: keyof SparePartItem, value: any) => {
         setEditableItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, [field]: value } : item));
@@ -400,7 +401,6 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     };
     
     const handleReserveToggle = (itemId: string) => {
-        // Dummy function for visual test
         const isCurrentlyReserved = editableItems.find(i => i.id === itemId)?.reservado;
         handleItemChange(itemId, 'reservado', !isCurrentlyReserved);
     };
@@ -410,17 +410,17 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     };
 
     return (
-        <div className="space-y-4 pt-4">
+        <div ref={formRef} className="space-y-4 pt-4">
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
-                {editableItems.map((item: SparePartItem, index: number) => {
+                {editableItems.map((item, index) => {
                     const originalItem = originalItems[index];
                     return (
                     <div key={item.id} className="p-3 border rounded-lg space-y-3">
-                         <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2">
                            <Checkbox
                                 id={`item-check-${item.id}`}
-                                onCheckedChange={() => { /* Functionality disabled */ }}
-                                disabled={true}
+                                checked={item.reservado}
+                                onCheckedChange={() => handleReserveToggle(item.id)}
                             />
                             <Label htmlFor={`item-check-${item.id}`} className="font-semibold">{`${index + 1}. ${item.solicitado_label}`}</Label>
                         </div>
@@ -439,7 +439,6 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                                     value={item.entregado_value}
                                     onChange={(e) => handleValueChange(item.id, e.target.value)}
                                     onFocus={() => { setActiveInput(item.id); handleValueChange(item.id, item.entregado_value); }}
-                                    onBlur={() => setTimeout(() => { if (activeInput === item.id) setActiveInput(null); }, 150)}
                                     autoComplete="off"
                                     disabled={item.reservado}
                                 />
