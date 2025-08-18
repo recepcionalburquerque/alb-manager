@@ -295,14 +295,9 @@ export default function RepuestosPage() {
                 <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
                     <DialogContent 
                         className="sm:max-w-3xl" 
-                        onInteractOutside={(e) => e.preventDefault()}
-                        onEscapeKeyDown={(e) => {
-                            // Find if there's any open dropdown menu. This is a bit of a hack.
-                            const isDropdownOpen = document.querySelector('[data-radix-popper-content-wrapper]');
-                            if (!isDropdownOpen) {
-                                e.preventDefault();
-                            }
-                        }}
+                        onPointerDownOutside={(e) => e.preventDefault()}
+                        onEscapeKeyDown={(e) => e.preventDefault()}
+                        showCloseButton={false}
                     >
                         <DialogHeader>
                             <DialogTitle>Gestionar Vale de Repuestos: OT {editingVoucher.otId}</DialogTitle>
