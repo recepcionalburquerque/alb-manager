@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, Calendar as CalendarIcon } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, Calendar as CalendarIcon, Check } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -29,6 +29,7 @@ import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import type { OT } from '@/app/dashboard/ots/page';
 import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
 
 
 const alambreSchema = z.object({
@@ -331,6 +332,16 @@ export default function AlambresPage() {
     );
 }
 
+const getStatusColor = (status: string) => {
+    switch (status) {
+        case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
+        case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
+        case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
+        default: return "bg-gray-400";
+    }
+};
+
+
 // Separate component for the new Dialog
 const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: boolean, onOpenChange: (open: boolean) => void, alambres: Alambre[] }) => {
     const [ots, setOts] = useState<OT[]>([]);
@@ -338,11 +349,12 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
     const [selectedOt, setSelectedOt] = useState<OT | null>(null);
     const [pesoInicial, setPesoInicial] = useState('');
     const [pesoFinal, setPesoFinal] = useState('');
+    const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
     
     useEffect(() => {
         if (isOpen) {
             const fetchOts = async () => {
-                const q = query(collection(db, 'ots'), where('status', 'in', ['En Proceso', 'Finalizado']));
+                const q = query(collection(db, 'ots'), where('status', '!=', 'Ingresado'));
                 const snapshot = await getDocs(q);
                 setOts(snapshot.docs.map(doc => doc.data() as OT));
             };
@@ -363,6 +375,12 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
         if (!otSearch) return [];
         return ots.filter(ot => ot.id.toLowerCase().includes(otSearch.toLowerCase()));
     }, [otSearch, ots]);
+    
+    const handleOtSelect = (ot: OT) => {
+        setSelectedOt(ot);
+        setOtSearch(ot.id);
+        setIsSuggestionsOpen(false);
+    };
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -380,13 +398,20 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
                             <Input 
                                 id="ot-consumo" 
                                 value={otSearch} 
-                                onChange={(e) => { setOtSearch(e.target.value); setSelectedOt(null); }}
+                                onChange={(e) => { 
+                                    setOtSearch(e.target.value); 
+                                    setSelectedOt(null);
+                                    setIsSuggestionsOpen(true);
+                                }}
+                                onBlur={() => setTimeout(() => setIsSuggestionsOpen(false), 150)}
+                                onFocus={() => setIsSuggestionsOpen(true)}
                                 placeholder="Buscar OT..."
+                                autoComplete="off"
                             />
-                             {otFiltered.length > 0 && (
+                             {isSuggestionsOpen && otFiltered.length > 0 && (
                                 <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
                                     {otFiltered.map(ot => (
-                                        <div key={ot.id} className="p-2 hover:bg-muted cursor-pointer" onClick={() => { setSelectedOt(ot); setOtSearch(ot.id); }}>
+                                        <div key={ot.id} className="p-2 hover:bg-muted cursor-pointer" onMouseDown={() => handleOtSelect(ot)}>
                                             {ot.id} - {ot.cliente}
                                         </div>
                                     ))}
@@ -394,6 +419,14 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
                             )}
                         </div>
                     </div>
+
+                    {selectedOt && (
+                        <div className="p-3 rounded-md border bg-muted/50 text-sm animate-in fade-in-50">
+                            <p><span className="font-semibold">Cliente:</span> {selectedOt.cliente}</p>
+                            <p><span className="font-semibold">Equipo:</span> {selectedOt.type} {selectedOt.power} {selectedOt.rpm} RPM</p>
+                             <p className="flex items-center gap-2"><span className="font-semibold">Estado:</span> <Badge className={cn(getStatusColor(selectedOt.status))}>{selectedOt.status}</Badge></p>
+                        </div>
+                    )}
 
                     <div className="space-y-1.5">
                         <Label htmlFor="alambre-select">Tipo de Alambre</Label>
