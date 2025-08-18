@@ -30,6 +30,8 @@ import { cn } from '@/lib/utils';
 import type { OT } from '@/app/dashboard/ots/page';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { registerAlambreConsumption } from '@/lib/firestore';
+import { useTabSession } from '@/hooks/use-tab-session';
 
 
 const alambreSchema = z.object({
@@ -344,13 +346,19 @@ const getStatusColor = (status: string) => {
 
 // Separate component for the new Dialog
 const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: boolean, onOpenChange: (open: boolean) => void, alambres: Alambre[] }) => {
+    const { user } = useTabSession();
+    const { toast } = useToast();
     const [ots, setOts] = useState<OT[]>([]);
     const [otSearch, setOtSearch] = useState('');
     const [selectedOt, setSelectedOt] = useState<OT | null>(null);
+    const [selectedAlambreId, setSelectedAlambreId] = useState('');
     const [pesoInicial, setPesoInicial] = useState('');
     const [pesoFinal, setPesoFinal] = useState('');
+    const [fecha, setFecha] = useState<Date | undefined>(new Date());
+    const [notas, setNotas] = useState('');
     const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
-    
+    const [isSaving, setIsSaving] = useState(false);
+
     useEffect(() => {
         if (isOpen) {
             const fetchOts = async () => {
@@ -366,9 +374,9 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
         const inicial = parseFloat(pesoInicial);
         const final = parseFloat(pesoFinal);
         if (!isNaN(inicial) && !isNaN(final) && inicial >= final) {
-            return (inicial - final).toFixed(3);
+            return inicial - final;
         }
-        return '0.000';
+        return 0;
     }, [pesoInicial, pesoFinal]);
 
     const otFiltered = useMemo(() => {
@@ -380,6 +388,50 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
         setSelectedOt(ot);
         setOtSearch(ot.id);
         setIsSuggestionsOpen(false);
+    };
+
+    const resetForm = () => {
+        setOtSearch('');
+        setSelectedOt(null);
+        setSelectedAlambreId('');
+        setPesoInicial('');
+        setPesoFinal('');
+        setFecha(new Date());
+        setNotas('');
+    };
+
+    const handleSubmit = async () => {
+        if (!user) {
+            toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive" });
+            return;
+        }
+        if (!selectedOt || !selectedAlambreId || consumoCalculado <= 0) {
+            toast({ title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos.", variant: "destructive" });
+            return;
+        }
+
+        setIsSaving(true);
+        try {
+            await registerAlambreConsumption({
+                otId: selectedOt.id,
+                alambreId: selectedAlambreId,
+                consumoKg: consumoCalculado,
+                fecha: fecha?.getTime() || Date.now(),
+                notas,
+            }, user);
+            
+            toast({
+                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Consumo Registrado</span></div>,
+                description: `Se descontaron ${consumoCalculado.toFixed(3)} Kg de alambre.`,
+            });
+            resetForm();
+            onOpenChange(false);
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "Ocurrió un error inesperado.";
+            toast({ title: "Error al registrar", description: errorMessage, variant: "destructive" });
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     return (
@@ -430,7 +482,7 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
 
                     <div className="space-y-1.5">
                         <Label htmlFor="alambre-select">Tipo de Alambre</Label>
-                        <Select>
+                        <Select value={selectedAlambreId} onValueChange={setSelectedAlambreId}>
                             <SelectTrigger id="alambre-select">
                                 <SelectValue placeholder="Seleccione un alambre..." />
                             </SelectTrigger>
@@ -457,31 +509,32 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
 
                     <div className="space-y-1.5">
                         <Label>Consumo Calculado (Kg)</Label>
-                        <Input value={consumoCalculado} readOnly disabled className="font-bold text-lg" />
+                        <Input value={consumoCalculado > 0 ? consumoCalculado.toFixed(3) : '0.000'} readOnly disabled className="font-bold text-lg" />
                     </div>
 
                     <div className="space-y-1.5">
                         <Label htmlFor="fecha-consumo">Fecha</Label>
                         <Popover>
                             <PopoverTrigger asChild>
-                                <Button variant="outline" className={cn("w-full justify-start text-left font-normal")}>
+                                <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !fecha && "text-muted-foreground")}>
                                     <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {format(new Date(), "dd 'de' LLLL, yyyy", { locale: es })}
+                                    {fecha ? format(fecha, "dd 'de' LLLL, yyyy", { locale: es }) : <span>Seleccione fecha</span>}
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Calendar mode="single" selected={new Date()} disabled />
+                                <Calendar mode="single" selected={fecha} onSelect={setFecha} initialFocus />
                             </PopoverContent>
                         </Popover>
                     </div>
 
                     <div className="space-y-1.5">
                         <Label htmlFor="notas-consumo">Notas (Opcional)</Label>
-                        <Textarea id="notas-consumo" placeholder="Ej: Se descartaron 250g por enredo..." />
+                        <Textarea id="notas-consumo" placeholder="Ej: Se descartaron 250g por enredo..." value={notas} onChange={(e) => setNotas(e.target.value)} />
                     </div>
                 </div>
                 <div className="pt-4 mt-auto">
-                    <Button disabled className="w-full">
+                    <Button onClick={handleSubmit} disabled={isSaving || !selectedOt || !selectedAlambreId || consumoCalculado <= 0} className="w-full">
+                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
                         Guardar Consumo
                     </Button>
                 </div>
