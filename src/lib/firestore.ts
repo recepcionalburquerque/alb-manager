@@ -128,6 +128,7 @@ const TaskAveragesCollection = collection(db, 'taskAverages');
 const SettingsCollection = collection(db, 'settings'); // New
 const PedidosCollection = collection(db, 'pedidos'); // CRM Collection
 const ValesRepuestosCollection = collection(db, 'valesRepuestos'); // Spare Parts Collection
+const AlmacenAlambresCollection = collection(db, 'almacen_alambres');
 
 
 // --- App Settings Management ---
@@ -1544,6 +1545,58 @@ export async function deleteSparePartsVoucher(voucherId: string): Promise<void> 
     const voucherRef = doc(ValesRepuestosCollection, voucherId);
     await deleteDoc(voucherRef);
 }
+
+// --- Almacen: Alambre Management ---
+interface AlambreConsumptionData {
+    otId: string;
+    alambreId: string;
+    consumoKg: number;
+    fecha: number; // timestamp
+    notas: string;
+}
+
+export async function registerAlambreConsumption(data: AlambreConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+
+    const alambreRef = doc(AlmacenAlambresCollection, data.alambreId);
+
+    await runTransaction(db, async (transaction) => {
+        // 1. Read the current stock
+        const alambreDoc = await transaction.get(alambreRef);
+        if (!alambreDoc.exists()) {
+            throw new Error("El tipo de alambre seleccionado no existe en el inventario.");
+        }
+
+        const currentStock = alambreDoc.data().cantidad as number;
+
+        // 2. Validate stock
+        if (currentStock < data.consumoKg) {
+            throw new Error(`Stock insuficiente. Stock actual: ${currentStock.toFixed(2)} Kg.`);
+        }
+
+        // 3. Update stock
+        const newStock = currentStock - data.consumoKg;
+        transaction.update(alambreRef, { 
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        });
+        
+        // 4. (Future) Log the movement
+        // const logRef = doc(collection(db, 'historial_movimientos_almacen'));
+        // const logData = {
+        //     itemId: data.alambreId,
+        //     itemType: 'alambre',
+        //     otId: data.otId,
+        //     cantidad: -data.consumoKg,
+        //     userId: user.id,
+        //     userName: user.name,
+        //     fecha: data.fecha,
+        //     notas: data.notas
+        // };
+        // transaction.set(logRef, logData);
+    });
+}
+
 
 
 export const deleteField = firestoreDeleteField;
