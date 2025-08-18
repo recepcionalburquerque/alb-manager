@@ -1,4 +1,3 @@
-
 // src/app/dashboard/tasks/page.tsx
 'use client';
 
@@ -22,7 +21,7 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc, updateOtAndTasks } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc, updateOtAndTasks, getTasksForOt } from '@/lib/firestore';
 import { getDocs, query, where, or, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
@@ -44,7 +43,7 @@ type Mode = 'selection' | 'manual' | 'qr';
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
   const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
-  const [formData, setFormData] = useState<Partial<OTDetails & {suggestedTime: number | null}>>({});
+  const [formData, setFormData] = useState<Partial<OTDetails & {suggestedTime: number | null, uniqueTaskId: string}>>({});
   
   const [otSearchQuery, setOtSearchQuery] = useState('');
   const [foundOt, setFoundOt] = useState<OT | null>(null);
@@ -57,6 +56,8 @@ export default function TasksPage() {
   const [hasActiveTask, setHasActiveTask] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
+
+  const [tasksForSelectedOt, setTasksForSelectedOt] = useState<CurrentTaskInfo[]>([]);
 
   const { toast } = useToast();
   const router = useRouter();
@@ -125,12 +126,20 @@ export default function TasksPage() {
   }, [idealTimes]);
 
 
-  const tasksForSelectedOt = useMemo(() => {
-    if (!foundOt || !foundOt.tasks || foundOt.tasks.length === 0) {
-      return [];
-    }
-    return availableTasks.filter(task => foundOt.tasks?.includes(task.id));
-  }, [foundOt]);
+   useEffect(() => {
+        const fetchPendingTasks = async () => {
+            if (foundOt) {
+                const q = query(collection(db, 'tasks'), where('otId', '==', foundOt.id), where('status', '==', 'Pendiente'));
+                const snapshot = await getDocs(q);
+                const pendingTasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+                setTasksForSelectedOt(pendingTasks);
+            } else {
+                setTasksForSelectedOt([]);
+            }
+        };
+
+        fetchPendingTasks();
+    }, [foundOt]);
 
 
   useEffect(() => {
@@ -185,7 +194,7 @@ export default function TasksPage() {
 
   const handleStartTask = () => {
     startTransition(async () => {
-        if (!currentUser || currentUser.role !== 'Operario' || !foundOt || !formData.task) {
+        if (!currentUser || currentUser.role !== 'Operario' || !foundOt || !formData.uniqueTaskId) {
             toast({ title: "Faltan datos", description: "Por favor, busque una OT y seleccione una tarea.", variant: 'destructive' });
             return;
         }
@@ -213,21 +222,7 @@ export default function TasksPage() {
 
         const timestamp = now.getTime();
         
-        const q = query(
-            collection(db, 'tasks'),
-            where('otId', '==', foundOt.id),
-            where('details.task', '==', formData.task),
-            where('status', '==', 'Pendiente')
-        );
-        const pendingTasksSnap = await getDocs(q);
-
-        if (pendingTasksSnap.empty) {
-            toast({ title: "Error", description: "No se encontró la tarea pendiente para esta OT. Puede que ya haya sido iniciada por otro operario o ya no esté disponible.", variant: "destructive" });
-            return;
-        }
-        
-        const taskToStartDoc = pendingTasksSnap.docs[0];
-        const uniqueId = taskToStartDoc.id;
+        const uniqueId = formData.uniqueTaskId;
 
         const newTaskInfo: Partial<CurrentTaskInfo> = {
             userId: currentUser.id,
@@ -315,8 +310,14 @@ export default function TasksPage() {
   };
 
 
-  const handleFormChange = (field: keyof OTDetails, value: string) => {
+  const handleFormChange = (field: keyof OTDetails | 'uniqueTaskId', value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+     if(field === 'uniqueTaskId') {
+        const selectedTask = tasksForSelectedOt.find(t => t.uniqueId === value);
+        if (selectedTask) {
+            setFormData(prev => ({...prev, task: selectedTask.details.task, suggestedTime: selectedTask.suggestedTime}));
+        }
+    }
   };
   
   const handleScanSuccess: QrCodeSuccessCallback = (decodedText, result) => {
@@ -528,26 +529,26 @@ export default function TasksPage() {
 
                         <div className="grid gap-2">
                             <Label htmlFor="task">Tarea a Realizar</Label>
-                            <Select name="task" required onValueChange={(value) => handleFormChange('task', value)} value={formData.task || ''}>
+                            <Select name="task" required onValueChange={(value) => handleFormChange('uniqueTaskId', value)} value={formData.uniqueTaskId || ''}>
                                 <SelectTrigger id="task">
-                                    <SelectValue placeholder={tasksForSelectedOt.length > 0 ? "Seleccione una tarea" : "No hay tareas asignadas"} />
+                                    <SelectValue placeholder={tasksForSelectedOt.length > 0 ? "Seleccione una tarea" : "No hay tareas pendientes"} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {tasksForSelectedOt.length > 0 ? (
                                         tasksForSelectedOt.map(task => {
-                                            const hasSpec = selectedClient?.specifications?.some(spec => spec.tasks.includes(task.id));
+                                            const hasSpec = selectedClient?.specifications?.some(spec => spec.tasks.includes(task.details.task));
                                             return (
-                                                <SelectItem key={task.id} value={task.id}>
+                                                <SelectItem key={task.uniqueId} value={task.uniqueId}>
                                                     <div className="flex items-center gap-2">
                                                         {hasSpec && <AlertTriangle className="h-4 w-4 text-orange-500" />}
-                                                        <SparePartStatusIcon otId={foundOt.id} taskId={task.id} />
-                                                        <span>{task.label}</span>
+                                                        <SparePartStatusIcon otId={foundOt.id} taskId={task.details.task} />
+                                                        <span>{task.taskName}</span>
                                                     </div>
                                                 </SelectItem>
                                             )
                                         })
                                     ) : (
-                                        <SelectItem value="no-tasks" disabled>No hay tareas asignadas a esta OT</SelectItem>
+                                        <SelectItem value="no-tasks" disabled>No hay tareas pendientes para esta OT</SelectItem>
                                     )}
                                 </SelectContent>
                             </Select>
@@ -568,7 +569,7 @@ export default function TasksPage() {
                             <Button 
                                 type="button" 
                                 className="w-full sm:w-auto" 
-                                disabled={!foundOt || !formData.task || isPending}
+                                disabled={!foundOt || !formData.uniqueTaskId || isPending}
                                 onClick={handleStartTask}
                             >
                                 {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -578,7 +579,7 @@ export default function TasksPage() {
                                 type="button" 
                                 variant="outline" 
                                 className="w-full sm:w-auto" 
-                                disabled={!foundOt || !formData.task || isPending}
+                                disabled={!foundOt || !formData.uniqueTaskId || isPending}
                                 onClick={handleStartVarnishSession}
                             >
                                 <FuelCanIcon className="mr-2 h-5 w-5" /> Iniciar Lote de Barnizado
@@ -588,7 +589,7 @@ export default function TasksPage() {
                         <Button 
                             type="button" 
                             className="w-full sm:w-auto" 
-                            disabled={!foundOt || !formData.task || isPending}
+                            disabled={!foundOt || !formData.uniqueTaskId || isPending}
                             onClick={handleStartTask}
                         >
                             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
