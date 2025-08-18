@@ -49,7 +49,7 @@ export interface OT {
   status: 'Ingresado' | 'En Proceso' | 'Finalizado';
   workType?: WorkType;
   serviceDescription?: string;
-  tasks?: string[];
+  tasks?: string[]; // Now stores unique task IDs
   mecanizadoSubTasks?: string[];
   mecanizadoOtros?: string;
   customRpm?: string;
@@ -687,43 +687,28 @@ export default function OTsPage() {
   );
   
   const OtTaskTooltipContent = ({ ot }: { ot: OT }) => {
-    const otTasks = allTasksByOtId.get(ot.id) || [];
-    
-    // Create a map of task IDs/uniqueIds to their most recent data
-    const taskDataMap = new Map<string, { name: string; status: string }>();
-    otTasks.forEach(task => {
-        // For reworks, use uniqueId. For regular tasks, use the task ID from details.
-        const key = (task.origin === 'rework' || task.uniqueId.includes('-rework-')) ? task.uniqueId : task.details.task;
-        taskDataMap.set(key, { name: task.taskName || 'Tarea Desconocida', status: task.status });
-    });
+    const otTasks = allTasks.filter(t => ot.tasks?.includes(t.uniqueId));
 
     return (
       <div className="p-1 space-y-1 text-sm">
         <p className="font-semibold border-b pb-1 mb-1">Tareas Asignadas:</p>
-        {(ot.tasks && ot.tasks.length > 0) ? (
+        {(otTasks && otTasks.length > 0) ? (
           <ul className="space-y-1">
-            {ot.tasks.map(taskId => {
-              const isRework = taskId.includes('-rework-');
-              const taskKey = isRework ? taskId : taskId; // The key in ot.tasks is now always unique
-              const taskData = taskDataMap.get(taskKey);
-              
-              const taskLabel = taskData ? taskData.name : allAvailableTasks.find(t => t.id === taskId)?.label || taskId;
-              const status = taskData ? taskData.status : 'Pendiente';
-              
+            {otTasks.map(task => {
               let Icon = Clock;
               let iconColor = "text-muted-foreground";
-              if (status === 'En Proceso' || status === 'Pausada' || status === 'En Almuerzo' || status === 'Esperando Autorización') {
+              if (['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(task.status)) {
                   Icon = Loader2;
                   iconColor = "text-blue-500 animate-spin";
-              } else if (status === 'Finalizada') {
+              } else if (task.status === 'Finalizada') {
                   Icon = CheckCircle;
                   iconColor = "text-green-600";
               }
 
               return (
-                <li key={taskId} className="flex items-center gap-2">
+                <li key={task.uniqueId} className="flex items-center gap-2">
                   <Icon className={cn("h-4 w-4", iconColor)} />
-                  <span>{taskLabel}</span>
+                  <span>{task.taskName}</span>
                 </li>
               );
             })}

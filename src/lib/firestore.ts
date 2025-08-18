@@ -282,9 +282,11 @@ export async function getOts(): Promise<OT[]> {
   }
 }
 
-// Helper function to create pending tasks
-async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], idealTimes: IdealTime[], clientSpecifications: Specification[] | undefined) {
+// Helper function to create pending tasks and return their unique IDs
+async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], idealTimes: IdealTime[], clientSpecifications: Specification[] | undefined): Promise<string[]> {
     const idealTimesMap = new Map(idealTimes.map(it => [it.id, it.time]));
+    const newPendingTaskIds: string[] = [];
+
     for (const taskId of tasksToCreate) {
         const taskDef = availableTasks.find(t => t.id === taskId);
         if (!taskDef) continue;
@@ -293,12 +295,13 @@ async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], i
         const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
 
         const newPendingTaskRef = doc(collection(db, 'tasks'));
+        newPendingTaskIds.push(newPendingTaskRef.id);
 
         const taskData = {
             uniqueId: newPendingTaskRef.id,
             otId: ot.id,
             details: {
-                ...ot, // Spread all properties of OT
+                ...ot,
                 task: taskId, 
                 clientSpecifications: clientSpecifications || [],
             } as OTDetails,
@@ -309,7 +312,9 @@ async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], i
         };
         batch.set(newPendingTaskRef, taskData);
     }
+    return newPendingTaskIds;
 }
+
 
 export async function addOt(otData: OT & { clientSpecifications?: Specification[] }, idealTimes: IdealTime[]): Promise<void> {
   try {
@@ -322,11 +327,14 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
     }
 
     const batch = writeBatch(db);
-    batch.set(otRef, ot);
     
-    if (ot.tasks && ot.tasks.length > 0) {
-        await createPendingTasks(batch, ot, ot.tasks, idealTimes, clientSpecifications);
-    }
+    // Create tasks first and get their unique IDs
+    const tasksToCreate = ot.tasks || [];
+    const newPendingTaskIds = await createPendingTasks(batch, ot, tasksToCreate, idealTimes, clientSpecifications);
+
+    // Now, create the OT with the list of unique task IDs
+    const otWithTaskIds = { ...ot, tasks: newPendingTaskIds };
+    batch.set(otRef, otWithTaskIds);
     
     await batch.commit();
 
@@ -336,6 +344,7 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
   }
 }
 
+
 export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: IdealTime[]): Promise<void> {
     await runTransaction(db, async (transaction) => {
         if (originalOt.id !== updatedOtData.id) {
@@ -343,49 +352,38 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
         }
 
         const otRef = doc(OTsCollection, originalOt.id);
-        const originalTasks = new Set(originalOt.tasks || []);
-        const finalTasksSet = new Set(updatedOtData.tasks || []);
-
+        
         // --- 1. READS ---
-        // Read all existing tasks for this OT to determine their status
         const allTasksQuery = query(TasksCollection, where('otId', '==', originalOt.id));
-        const allTasksSnap = await getDocs(allTasksQuery); // Using getDocs as it's allowed in transactions before writes
+        const allTasksSnap = await getDocs(allTasksQuery);
         const existingTasks = allTasksSnap.docs.map(d => d.data() as CurrentTaskInfo);
+        
+        const originalTaskIds = new Set(originalOt.tasks || []);
+        const updatedTaskTypes = new Set(updatedOtData.tasks || []); // This now contains task *types* like 'bobinado' from the form
 
         // --- 2. LOGIC & CALCULATIONS ---
-        const tasksToDelete = [...originalTasks].filter(task => !finalTasksSet.has(task));
-        const tasksToAdd = [...finalTasksSet].filter(task => !originalTasks.has(task));
+        const existingTaskTypes = new Set(existingTasks.map(t => t.details.task));
 
-        // Determine the final status based on the *intended* final state
-        let newStatus: OT['status'] = 'Ingresado';
-        if (finalTasksSet.size > 0) {
-            const completedTaskIds = new Set(existingTasks.filter(t => t.status === 'Finalizada').map(t => t.details.task));
-            const finalCompletedCount = [...finalTasksSet].filter(taskId => completedTaskIds.has(taskId)).length;
+        const tasksToDelete = existingTasks.filter(task => {
+            return !updatedTaskTypes.has(task.details.task) && task.status === 'Pendiente';
+        });
 
-            if (finalCompletedCount === finalTasksSet.size) {
-                newStatus = 'Finalizado';
-            } else {
-                newStatus = 'En Proceso';
-            }
-        }
+        const taskTypesToAdd = [...updatedTaskTypes].filter(taskType => !existingTaskTypes.has(taskType));
         
         // --- 3. WRITES ---
-        // Delete tasks that were removed
-        if (tasksToDelete.length > 0) {
-            const tasksToRemoveRefs = existingTasks
-                .filter(t => tasksToDelete.includes(t.details.task) && t.status === 'Pendiente')
-                .map(t => doc(TasksCollection, t.uniqueId));
-            
-            tasksToRemoveRefs.forEach(ref => transaction.delete(ref));
-        }
+        // Delete tasks that were removed and are still pending
+        tasksToDelete.forEach(task => {
+            transaction.delete(doc(TasksCollection, task.uniqueId));
+        });
 
         // Add new tasks
-        if (tasksToAdd.length > 0) {
+        let newPendingTaskIds: string[] = [];
+        if (taskTypesToAdd.length > 0) {
             const clients = await getClients();
             const client = clients.find(c => c.name.toLowerCase() === updatedOtData.cliente?.toLowerCase());
             const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));
 
-            for (const taskId of tasksToAdd) {
+            for (const taskId of taskTypesToAdd) {
                 const taskDef = availableTasks.find(t => t.id === taskId);
                 if (!taskDef) continue;
                 
@@ -393,6 +391,7 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
                 const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
                 
                 const newPendingTaskRef = doc(TasksCollection);
+                newPendingTaskIds.push(newPendingTaskRef.id);
                 const taskData = {
                     uniqueId: newPendingTaskRef.id,
                     otId: updatedOtData.id,
@@ -406,8 +405,18 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
             }
         }
         
-        // Finally, update the OT with the new data and the calculated status
-        transaction.update(otRef, { ...updatedOtData, status: newStatus } as any);
+        const finalTaskIds = [
+            ...existingTasks.filter(t => !tasksToDelete.some(td => td.uniqueId === t.uniqueId)).map(t => t.uniqueId),
+            ...newPendingTaskIds
+        ];
+
+        // Re-evaluate status
+        await reEvaluateOtStatus(originalOt.id, transaction); // Pass transaction to use within the function
+
+        // Finally, update the OT with the new data
+        const finalOtData = { ...updatedOtData, tasks: finalTaskIds };
+        delete (finalOtData as any).status; // Let reEvaluateOtStatus handle the status
+        transaction.update(otRef, finalOtData as any);
     });
 }
 
@@ -493,9 +502,40 @@ export async function addExternalService(data: { id: string, cliente: string, se
     await waitForAuth();
     const batch = writeBatch(db);
 
-    const taskIds = data.operatorIds.map((_, index) => `servicio_externo_${index + 1}`);
+    const taskIds: string[] = [];
 
-    // 1. Create the main OT document
+    // 1. Create an individual "Pendiente" task for each operator
+    for (let i = 0; i < data.operatorIds.length; i++) {
+        const operatorId = data.operatorIds[i];
+        const taskId = `servicio_externo_${i + 1}`;
+        const taskRef = doc(collection(db, 'tasks'));
+        taskIds.push(taskRef.id);
+
+        const taskData = {
+            uniqueId: taskRef.id,
+            otId: data.id,
+            details: { 
+                id: data.id,
+                cliente: data.cliente,
+                prioridad: data.prioridad,
+                serviceDescription: data.serviceDescription,
+                status: 'En Proceso' as const,
+                workType: 'external_service' as const,
+                type: 'Servicio Externo',
+                power: 'N/A',
+                rpm: 'N/A',
+                tension: 'N/A',
+                task: taskId 
+            } as OTDetails,
+            taskName: data.serviceDescription,
+            suggestedTime: null,
+            status: 'Pendiente' as const,
+            userId: operatorId,
+        };
+        batch.set(taskRef, taskData);
+    }
+
+    // 2. Create the main OT document with the unique task IDs
     const otRef = doc(db, 'ots', data.id);
     const serviceOt: OT = {
         id: data.id,
@@ -512,23 +552,6 @@ export async function addExternalService(data: { id: string, cliente: string, se
     };
     batch.set(otRef, serviceOt);
 
-    // 2. Create an individual "Pendiente" task for each operator
-    for (let i = 0;i < data.operatorIds.length; i++) {
-        const operatorId = data.operatorIds[i];
-        const taskId = taskIds[i];
-        const taskRef = doc(collection(db, 'tasks'));
-
-        const taskData = {
-            uniqueId: taskRef.id,
-            otId: data.id,
-            details: { ...serviceOt, task: taskId } as OTDetails,
-            taskName: data.serviceDescription, // Use the description as the task name
-            suggestedTime: null,
-            status: 'Pendiente' as const,
-            userId: operatorId,
-        };
-        batch.set(taskRef, taskData);
-    }
 
     await batch.commit();
 }
@@ -549,10 +572,10 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
     const client = clients.find(c => c.name.toLowerCase() === ot.cliente?.toLowerCase());
 
     const newTaskRef = doc(collection(db, 'tasks'));
-    const reworkUniqueId = `${taskId}-rework-${Date.now()}`;
+    const reworkUniqueId = newTaskRef.id;
 
     const taskData = {
-        uniqueId: newTaskRef.id,
+        uniqueId: reworkUniqueId,
         otId: ot.id,
         details: {
             ...ot,
@@ -566,14 +589,9 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
         origin: 'rework',
     };
 
-    // Use a transaction to ensure atomicity
     await runTransaction(db, async (transaction) => {
         const otRef = doc(OTsCollection, ot.id);
-        
-        // 1. Create the new rework task
         transaction.set(newTaskRef, taskData);
-        
-        // 2. Update the parent OT to include the new task and set status to "En Proceso"
         transaction.update(otRef, {
             tasks: arrayUnion(reworkUniqueId),
             status: 'En Proceso'
@@ -649,30 +667,11 @@ export async function completeTask(completedTask: CompletedTask): Promise<void> 
 
     await runTransaction(db, async (transaction) => {
         const taskRef = doc(TasksCollection, completedTask.uniqueId);
+        // Ensure the completed task is written within the transaction
         transaction.set(taskRef, completedTask, { merge: true });
 
-        // IMPORTANT: Read OT data inside the transaction before any writes to it.
-        const otSnap = await transaction.get(otRef);
-        if (!otSnap.exists()) {
-            throw "OT not found!";
-        }
-        const otData = otSnap.data() as OT;
-        const totalAssignedTasks = otData.tasks?.length || 0;
-        
-        // Count completed tasks *within* the transaction's context
-        const tasksQuery = query(
-            TasksCollection, 
-            where('otId', '==', completedTask.otId),
-            where('details.task', 'in', otData.tasks),
-            where('status', '==', 'Finalizada')
-        );
-        const tasksSnapshot = await getDocs(tasksQuery);
-        // Add 1 for the task we are currently completing
-        const completedCount = tasksSnapshot.size + 1;
-        
-        if (completedCount >= totalAssignedTasks) {
-            transaction.update(otRef, { status: 'Finalizado' });
-        }
+        // Now, re-evaluate the OT's status within the same transaction
+        await reEvaluateOtStatus(completedTask.otId, transaction);
     });
 }
 
@@ -1602,50 +1601,45 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
 export const deleteField = firestoreDeleteField;
 export { collection, addDoc, doc, setDoc };
 
-// This new function will re-evaluate the status of an OT based on its tasks.
-export async function reEvaluateOtStatus(otId: string) {
-    await runTransaction(db, async (transaction) => {
-        const otRef = doc(OTsCollection, otId);
-        const otSnap = await transaction.get(otRef);
-        if (!otSnap.exists()) {
-            console.error(`reEvaluateOtStatus: OT ${otId} not found.`);
-            return;
+export async function reEvaluateOtStatus(otId: string, transaction?: any) {
+    const otRef = doc(OTsCollection, otId);
+    const get = transaction ? transaction.get.bind(transaction) : getDoc;
+    const update = transaction ? transaction.update.bind(transaction) : updateDoc;
+
+    const otSnap = await get(otRef);
+    if (!otSnap.exists()) {
+        console.error(`reEvaluateOtStatus: OT ${otId} not found.`);
+        return;
+    }
+
+    const otData = otSnap.data() as OT;
+    const totalAssignedTasks = otData.tasks?.length || 0;
+
+    if (totalAssignedTasks === 0) {
+        if (otData.status !== 'Ingresado' && otData.workType !== 'external_service') {
+            await update(otRef, { status: 'Ingresado' });
         }
+        return;
+    }
 
-        const otData = otSnap.data() as OT;
-        const totalAssignedTasks = otData.tasks?.length || 0;
+    const assignedTaskIds = otData.tasks!;
+    const tasksQuery = query(TasksCollection, where('otId', '==', otId), where('uniqueId', 'in', assignedTaskIds));
+    const tasksSnap = await getDocs(tasksQuery);
+    
+    const completedCount = tasksSnap.docs.filter(doc => doc.data().status === 'Finalizada').length;
+    const activeCount = tasksSnap.docs.filter(doc => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(doc.data().status)).length;
+    
+    let newStatus: OT['status'] = otData.status;
 
-        if (totalAssignedTasks === 0) {
-            // No tasks assigned, it should be 'Ingresado' unless it's a special type.
-            if (otData.status !== 'Ingresado' && otData.workType !== 'external_service') {
-                transaction.update(otRef, { status: 'Ingresado' });
-            }
-            return;
-        }
+    if (completedCount === totalAssignedTasks) {
+        newStatus = 'Finalizado';
+    } else if (activeCount > 0 || completedCount > 0) {
+        newStatus = 'En Proceso';
+    } else {
+        newStatus = 'Ingresado';
+    }
 
-        const assignedTaskIds = otData.tasks!;
-        const tasksQuery = query(TasksCollection, where('otId', '==', otId));
-        const tasksSnap = await getDocs(tasksQuery); // Cannot use transaction.get() on a query, so we do a read outside the transaction writes.
-        
-        const tasksForOt = tasksSnap.docs.map(d => d.data() as CurrentTaskInfo);
-        
-        const relevantTasks = tasksForOt.filter(t => assignedTaskIds.includes(t.uniqueId) || assignedTaskIds.includes(t.details.task));
-        
-        const completedCount = relevantTasks.filter(t => t.status === 'Finalizada').length;
-        const activeCount = relevantTasks.filter(t => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(t.status)).length;
-
-        let newStatus: OT['status'] = otData.status;
-
-        if (completedCount === totalAssignedTasks) {
-            newStatus = 'Finalizado';
-        } else if (activeCount > 0 || completedCount > 0) {
-            newStatus = 'En Proceso';
-        } else {
-            newStatus = 'Ingresado';
-        }
-
-        if (newStatus !== otData.status) {
-            transaction.update(otRef, { status: newStatus });
-        }
-    });
+    if (newStatus !== otData.status) {
+        await update(otRef, { status: newStatus });
+    }
 }
