@@ -21,7 +21,7 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc, updateOtAndTasks, getTasksForOt } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc, updateOt, getTasksForOt } from '@/lib/firestore';
 import { getDocs, query, where, or, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
@@ -238,7 +238,7 @@ export default function TasksPage() {
             await startTask({ ...newTaskInfo, uniqueId });
 
             if (foundOt.status === 'Ingresado') {
-                await updateOtAndTasks(foundOt, { ...foundOt, status: 'En Proceso' }, []);
+                await updateOt(foundOt, { ...foundOt, status: 'En Proceso' }, []);
             }
             
             router.push('/dashboard/tasks/current');
