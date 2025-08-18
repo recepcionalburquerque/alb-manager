@@ -122,18 +122,16 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     
     const { register, handleSubmit, control, watch, formState: { errors }, reset, setValue } = useForm<OtFormData>({
         resolver: zodResolver(otFormSchema),
-        defaultValues: initialData 
-            ? { ...initialData, deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : null }
-            : defaultFormValues
+        defaultValues: defaultFormValues
     });
     
     const [allClients, setAllClients] = useState<ClientWithId[]>([]);
-    const [clientSearch, setClientSearch] = useState(initialData?.cliente || '');
+    const [clientSearch, setClientSearch] = useState('');
     const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
     const [binaryShortcut, setBinaryShortcut] = useState('');
     const [hpOptions, setHpOptions] = useState<string[]>([]);
     const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-    const [otTasks, setOtTasks] = useState<CurrentTaskInfo[]>([]); // State for existing tasks
+    const [otTasks, setOtTasks] = useState<CurrentTaskInfo[]>([]);
 
     useEffect(() => {
         const fetchInitialData = async () => {
@@ -153,13 +151,6 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         };
         fetchInitialData();
     }, []);
-
-    // Fetch existing tasks when editing an OT
-    useEffect(() => {
-        if (initialData?.id) {
-            getTasksForOt(initialData.id).then(setOtTasks);
-        }
-    }, [initialData]);
 
     const watchRpm = watch('rpm');
     const watchTasks = watch('tasks') || [];
@@ -208,13 +199,28 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     };
 
     useEffect(() => {
-        if(initialData) {
-            reset({ ...initialData, deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : null });
-            setClientSearch(initialData.cliente || '');
-        } else {
-            reset(defaultFormValues);
-            setClientSearch('');
-        }
+        const initializeForm = async () => {
+            if (initialData) {
+                // Fetch existing tasks for the OT
+                const existingTasks = await getTasksForOt(initialData.id);
+                setOtTasks(existingTasks);
+                
+                // Extract task types from the fetched tasks to check the boxes
+                const taskTypes = existingTasks.map(task => task.details.task);
+                
+                reset({ 
+                    ...initialData, 
+                    tasks: taskTypes, // Set the tasks for the checkboxes
+                    deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : null 
+                });
+                setClientSearch(initialData.cliente || '');
+            } else {
+                reset(defaultFormValues);
+                setClientSearch('');
+                setOtTasks([]);
+            }
+        };
+        initializeForm();
     }, [initialData, reset]);
 
 
