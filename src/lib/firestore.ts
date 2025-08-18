@@ -1514,67 +1514,30 @@ export async function addSparePartsVoucher(
 
 export async function updateSparePartsVoucher(
     originalVoucher: SparePartsVoucher, 
-    updatedItems: SparePartsVoucher['items']
+    updatedItems: SparePartItem[]
 ): Promise<void> {
     await waitForAuth();
+    const voucherRef = doc(ValesRepuestosCollection, originalVoucher.id);
 
-    await runTransaction(db, async (transaction) => {
-        const voucherRef = doc(ValesRepuestosCollection, originalVoucher.id);
-        const originalItems = originalVoucher.items;
+    const reservedCount = updatedItems.filter(item => item.reservado).length;
+    let newStatus: SparePartsVoucher['status'] = 'Pendiente';
+    let completedAt: number | typeof firestoreDeleteField = firestoreDeleteField();
 
-        const stockChanges: { ref: any, change: number }[] = [];
+    if (reservedCount === updatedItems.length) {
+        newStatus = 'Completo';
+        // Only set completedAt if it wasn't already set
+        completedAt = originalVoucher.completedAt || Date.now();
+    } else if (reservedCount > 0) {
+        newStatus = 'Parcial';
+    }
 
-        // Calculate changes
-        for (const newItem of updatedItems) {
-            const originalItem = originalItems.find(item => item.id === newItem.id);
-            if (!originalItem) continue;
-
-            if (newItem.reservado && !originalItem.reservado && newItem.entregado_stockId) {
-                const collectionName = await findStockCollectionById(newItem.entregado_stockId);
-                if(collectionName) stockChanges.push({ ref: doc(db, collectionName, newItem.entregado_stockId), change: -1 });
-            }
-            if (!newItem.reservado && originalItem.reservado && originalItem.entregado_stockId) {
-                const collectionName = await findStockCollectionById(originalItem.entregado_stockId);
-                 if(collectionName) stockChanges.push({ ref: doc(db, collectionName, originalItem.entregado_stockId), change: 1 });
-            }
-        }
-        
-        // --- ALL READS FIRST ---
-        const stockDocs = await Promise.all(
-            stockChanges.map(change => transaction.get(change.ref))
-        );
-
-        // --- THEN ALL WRITES ---
-        stockDocs.forEach((docSnap, index) => {
-            if (docSnap.exists()) {
-                const change = stockChanges[index];
-                const currentStock = (docSnap.data() as StockItem).cantidad || 0;
-                if (change.change < 0 && currentStock < 1) {
-                    throw new Error("No hay stock suficiente para un ítem reservado.");
-                }
-                transaction.update(change.ref, { cantidad: currentStock + change.change });
-            }
-        });
-
-        // Finally, update the voucher itself
-        const reservedCount = updatedItems.filter(item => item.reservado).length;
-        let newStatus: SparePartsVoucher['status'] = 'Pendiente';
-        let completedAt: number | typeof firestoreDeleteField = firestoreDeleteField();
-
-        if (reservedCount === updatedItems.length) {
-            newStatus = 'Completo';
-            completedAt = originalVoucher.completedAt || Date.now();
-        } else if (reservedCount > 0) {
-            newStatus = 'Parcial';
-        }
-
-        transaction.update(voucherRef, {
-            items: updatedItems,
-            status: newStatus,
-            completedAt: completedAt,
-        });
+    await updateDoc(voucherRef, {
+        items: updatedItems,
+        status: newStatus,
+        completedAt: completedAt,
     });
 }
+
 
 export async function deleteSparePartsVoucher(voucherId: string): Promise<void> {
     await waitForAuth();
