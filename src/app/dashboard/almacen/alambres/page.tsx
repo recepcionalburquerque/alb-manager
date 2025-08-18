@@ -366,14 +366,14 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="sm:max-w-lg flex flex-col max-h-[90vh]">
                 <DialogHeader>
                     <DialogTitle>Registrar Consumo de Alambre</DialogTitle>
                     <DialogDescription>
                         Seleccione la OT, el tipo de alambre y los pesos para registrar el consumo.
                     </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-4 py-4">
+                <div className="space-y-4 py-4 overflow-y-auto px-1">
                     <div className="space-y-1.5">
                         <Label htmlFor="ot-consumo">Orden de Trabajo</Label>
                         <div className="relative">
@@ -446,7 +446,8 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
                         <Label htmlFor="notas-consumo">Notas (Opcional)</Label>
                         <Textarea id="notas-consumo" placeholder="Ej: Se descartaron 250g por enredo..." />
                     </div>
-                    
+                </div>
+                <div className="pt-4 mt-auto">
                     <Button disabled className="w-full">
                         Guardar Consumo
                     </Button>
