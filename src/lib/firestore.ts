@@ -284,7 +284,7 @@ export async function getOts(): Promise<OT[]> {
 
 // Helper function to create pending tasks and return their unique IDs
 async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], idealTimes: IdealTime[], clientSpecifications: Specification[] | undefined): Promise<string[]> {
-    const idealTimesMap = new Map(idealTimes.map(it => [it.id, it.time]));
+    const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));
     const newPendingTaskIds: string[] = [];
 
     for (const taskId of tasksToCreate) {
@@ -353,15 +353,19 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
 
         const otRef = doc(OTsCollection, originalOt.id);
         
-        // --- 1. READS ---
+        // --- 1. READS (ALL MUST COME FIRST) ---
         const allTasksQuery = query(TasksCollection, where('otId', '==', originalOt.id));
         const allTasksSnap = await getDocs(allTasksQuery);
         const existingTasks = allTasksSnap.docs.map(d => d.data() as CurrentTaskInfo);
         
-        const originalTaskIds = new Set(originalOt.tasks || []);
-        const updatedTaskTypes = new Set(updatedOtData.tasks || []); // This now contains task *types* like 'bobinado' from the form
+        // This is also a read operation, let's get the data needed before writes.
+        const clients = await getClients();
+        const client = clients.find(c => c.name.toLowerCase() === updatedOtData.cliente?.toLowerCase());
 
         // --- 2. LOGIC & CALCULATIONS ---
+        const originalTaskIds = new Set(originalOt.tasks || []);
+        const updatedTaskTypes = new Set(updatedOtData.tasks || []); // This now contains task *types* like 'bobinado' from the form
+        
         const existingTaskTypes = new Set(existingTasks.map(t => t.details.task));
 
         const tasksToDelete = existingTasks.filter(task => {
@@ -379,8 +383,6 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
         // Add new tasks
         let newPendingTaskIds: string[] = [];
         if (taskTypesToAdd.length > 0) {
-            const clients = await getClients();
-            const client = clients.find(c => c.name.toLowerCase() === updatedOtData.cliente?.toLowerCase());
             const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));
 
             for (const taskId of taskTypesToAdd) {
@@ -410,13 +412,21 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
             ...newPendingTaskIds
         ];
 
-        // Re-evaluate status
-        await reEvaluateOtStatus(originalOt.id, transaction); // Pass transaction to use within the function
-
-        // Finally, update the OT with the new data
+        // Finally, update the OT with the new data and the final list of task IDs
         const finalOtData = { ...updatedOtData, tasks: finalTaskIds };
-        delete (finalOtData as any).status; // Let reEvaluateOtStatus handle the status
-        transaction.update(otRef, finalOtData as any);
+        
+        // Re-evaluate status within the transaction
+        const completedCount = existingTasks.filter(t => t.status === 'Finalizada' && finalTaskIds.includes(t.uniqueId)).length;
+        const activeCount = existingTasks.filter(t => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(t.status) && finalTaskIds.includes(t.uniqueId)).length;
+        
+        let newStatus: OT['status'] = 'Ingresado';
+        if (completedCount === finalTaskIds.length && finalTaskIds.length > 0) {
+            newStatus = 'Finalizado';
+        } else if (activeCount > 0 || completedCount > 0) {
+            newStatus = 'En Proceso';
+        }
+
+        transaction.update(otRef, { ...finalOtData, status: newStatus });
     });
 }
 
@@ -563,9 +573,9 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
     if (!taskDef) throw new Error("Task definition not found.");
 
     const idealTimes = await getIdealTimes();
-    const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${it.task}`, it.time]));
+    const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));
     
-    const idealTimeId = `${ot.power}-${taskDef.label}`;
+    const idealTimeId = `${ot.power}-${taskId}`;
     const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
 
     const clients = await getClients();
@@ -663,8 +673,6 @@ export async function updateTask(taskId: string, updates: Record<string, any>): 
 }
 
 export async function completeTask(completedTask: CompletedTask): Promise<void> {
-    const otRef = doc(OTsCollection, completedTask.otId);
-
     await runTransaction(db, async (transaction) => {
         const taskRef = doc(TasksCollection, completedTask.uniqueId);
         // Ensure the completed task is written within the transaction
@@ -1603,8 +1611,17 @@ export { collection, addDoc, doc, setDoc };
 
 export async function reEvaluateOtStatus(otId: string, transaction?: any) {
     const otRef = doc(OTsCollection, otId);
+    
+    // Determine which get/update method to use (transactional or direct)
     const get = transaction ? transaction.get.bind(transaction) : getDoc;
     const update = transaction ? transaction.update.bind(transaction) : updateDoc;
+    
+    // We need getDocs for querying, which cannot be part of a transaction read phase
+    // if the transaction has writes. So we must perform this read outside.
+    // This is a limitation, but we can make it work.
+    // The most accurate data will come from a direct query.
+    const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+    const tasksSnap = await getDocs(tasksQuery); // Cannot use transaction here
 
     const otSnap = await get(otRef);
     if (!otSnap.exists()) {
@@ -1621,13 +1638,11 @@ export async function reEvaluateOtStatus(otId: string, transaction?: any) {
         }
         return;
     }
-
-    const assignedTaskIds = otData.tasks!;
-    const tasksQuery = query(TasksCollection, where('otId', '==', otId), where('uniqueId', 'in', assignedTaskIds));
-    const tasksSnap = await getDocs(tasksQuery);
     
-    const completedCount = tasksSnap.docs.filter(doc => doc.data().status === 'Finalizada').length;
-    const activeCount = tasksSnap.docs.filter(doc => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(doc.data().status)).length;
+    const allTasksForOt = tasksSnap.docs.map(doc => doc.data());
+
+    const completedCount = allTasksForOt.filter(task => task.status === 'Finalizada').length;
+    const activeCount = allTasksForOt.filter(task => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(task.status)).length;
     
     let newStatus: OT['status'] = otData.status;
 
