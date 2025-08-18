@@ -6,13 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, Calendar as CalendarIcon } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Alambre } from '@/lib/types';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp, query, where, getDocs } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,6 +21,15 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { AlambreImporter } from '@/components/alambre-importer';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { cn } from '@/lib/utils';
+import type { OT } from '@/app/dashboard/ots/page';
+import { Textarea } from '@/components/ui/textarea';
+
 
 const alambreSchema = z.object({
     diametro: z.coerce.number().positive("El diámetro debe ser un número positivo."),
@@ -94,6 +103,7 @@ export default function AlambresPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
+    const [isConsumoOpen, setIsConsumoOpen] = useState(false);
     const [editingAlambre, setEditingAlambre] = useState<Alambre | undefined>(undefined);
     const { toast } = useToast();
 
@@ -179,6 +189,7 @@ export default function AlambresPage() {
                     <p className="text-muted-foreground">Inventario de alambre de cobre por diámetro y proveedor.</p>
                 </div>
                 <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
                     <Button onClick={() => { setEditingAlambre(undefined); setIsFormOpen(true); }}>
@@ -309,7 +320,138 @@ export default function AlambresPage() {
                     <AlambreImporter onImport={() => setIsImportOpen(false)} />
                 </DialogContent>
             </Dialog>
+
+            <RegistrarConsumoDialog 
+                isOpen={isConsumoOpen}
+                onOpenChange={setIsConsumoOpen}
+                alambres={alambres}
+            />
         </div>
         </TooltipProvider>
+    );
+}
+
+// Separate component for the new Dialog
+const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: boolean, onOpenChange: (open: boolean) => void, alambres: Alambre[] }) => {
+    const [ots, setOts] = useState<OT[]>([]);
+    const [otSearch, setOtSearch] = useState('');
+    const [selectedOt, setSelectedOt] = useState<OT | null>(null);
+    const [pesoInicial, setPesoInicial] = useState('');
+    const [pesoFinal, setPesoFinal] = useState('');
+    
+    useEffect(() => {
+        if (isOpen) {
+            const fetchOts = async () => {
+                const q = query(collection(db, 'ots'), where('status', 'in', ['En Proceso', 'Finalizado']));
+                const snapshot = await getDocs(q);
+                setOts(snapshot.docs.map(doc => doc.data() as OT));
+            };
+            fetchOts();
+        }
+    }, [isOpen]);
+
+    const consumoCalculado = useMemo(() => {
+        const inicial = parseFloat(pesoInicial);
+        const final = parseFloat(pesoFinal);
+        if (!isNaN(inicial) && !isNaN(final) && inicial >= final) {
+            return (inicial - final).toFixed(3);
+        }
+        return '0.000';
+    }, [pesoInicial, pesoFinal]);
+
+    const otFiltered = useMemo(() => {
+        if (!otSearch) return [];
+        return ots.filter(ot => ot.id.toLowerCase().includes(otSearch.toLowerCase()));
+    }, [otSearch, ots]);
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Registrar Consumo de Alambre</DialogTitle>
+                    <DialogDescription>
+                        Seleccione la OT, el tipo de alambre y los pesos para registrar el consumo.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-1.5">
+                        <Label htmlFor="ot-consumo">Orden de Trabajo</Label>
+                        <div className="relative">
+                            <Input 
+                                id="ot-consumo" 
+                                value={otSearch} 
+                                onChange={(e) => { setOtSearch(e.target.value); setSelectedOt(null); }}
+                                placeholder="Buscar OT..."
+                            />
+                             {otFiltered.length > 0 && (
+                                <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                                    {otFiltered.map(ot => (
+                                        <div key={ot.id} className="p-2 hover:bg-muted cursor-pointer" onClick={() => { setSelectedOt(ot); setOtSearch(ot.id); }}>
+                                            {ot.id} - {ot.cliente}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="alambre-select">Tipo de Alambre</Label>
+                        <Select>
+                            <SelectTrigger id="alambre-select">
+                                <SelectValue placeholder="Seleccione un alambre..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {alambres.map(alambre => (
+                                    <SelectItem key={alambre.id} value={alambre.id}>
+                                        Ø {alambre.diametro.toFixed(2)} ({alambre.proveedor}) - Stock: {alambre.cantidad.toFixed(2)} Kg
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="peso-inicial">Peso Inicial Carretel (Kg)</Label>
+                            <Input id="peso-inicial" type="number" placeholder="Ej: 50.5" value={pesoInicial} onChange={(e) => setPesoInicial(e.target.value)} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="peso-final">Peso Final Carretel (Kg)</Label>
+                            <Input id="peso-final" type="number" placeholder="Ej: 48.2" value={pesoFinal} onChange={(e) => setPesoFinal(e.target.value)} />
+                        </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label>Consumo Calculado (Kg)</Label>
+                        <Input value={consumoCalculado} readOnly disabled className="font-bold text-lg" />
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="fecha-consumo">Fecha</Label>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" className={cn("w-full justify-start text-left font-normal")}>
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {format(new Date(), "dd 'de' LLLL, yyyy", { locale: es })}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                                <Calendar mode="single" selected={new Date()} disabled />
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label htmlFor="notas-consumo">Notas (Opcional)</Label>
+                        <Textarea id="notas-consumo" placeholder="Ej: Se descartaron 250g por enredo..." />
+                    </div>
+                    
+                    <Button disabled className="w-full">
+                        Guardar Consumo
+                    </Button>
+                </div>
+            </DialogContent>
+        </Dialog>
     );
 }
