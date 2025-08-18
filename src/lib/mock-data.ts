@@ -40,7 +40,7 @@ const initialUsers: User[] = [
     { id: 'coord01', name: 'Gabriel Miana', email: 'coordinador@taller.com', role: 'Coordinador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/95A5A6/FFFFFF.png?text=GM' },
     { id: 'coord02', name: 'Rafael Nuñez', email: 'recepcion@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/2C3E50/FFFFFF.png?text=RN' },
     { id: 'coord03', name: 'Test Coordinador', email: 'test.coordinador@taller.com', role: 'Coordinador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=TC' },
-    { id: 'buyer01', name: 'Usuario Compras', email: 'compras@alburquerquesrl.com.ar', role: 'Comprador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/16A085/FFFFFF.png?text=UC' },
+    { id: 'buyer01', name: 'Pablo Romano', email: 'compras@alburquerquesrl.com.ar', role: 'Comprador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/16A085/FFFFFF.png?text=UC' },
     { id: 'buyer02', name: 'Test Comprador', email: 'test.comprador@taller.com', role: 'Comprador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/1ABC9C/FFFFFF.png?text=TC' },
     {
         id: 'user01',
