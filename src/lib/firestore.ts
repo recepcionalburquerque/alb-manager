@@ -822,6 +822,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     const newTask: CurrentTaskInfo = {
         otId: task.otId,
         details: task.details,
+        taskName: task.taskName,
         suggestedTime: task.suggestedTime,
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime, // Preserve original estimate
         userId: newUserId,
