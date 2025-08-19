@@ -27,7 +27,6 @@ import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 
 export default function VarnishSessionPage() {
     const [sessionInfo, setSessionInfo] = useState<CurrentTaskInfo | null>(null);
-    const sessionInfoRef = useRef(sessionInfo);
     const [batchOts, setBatchOts] = useState<OT[]>([]);
     const [allOts, setAllOts] = useState<OT[]>([]);
     const [allTasks, setAllTasks] = useState<CurrentTaskInfo[]>([]); // To resolve task types
@@ -40,80 +39,77 @@ export default function VarnishSessionPage() {
     const { toast } = useToast();
     const router = useRouter();
 
-    const calculateElapsedTime = useCallback(() => {
-        if (!sessionInfoRef.current) return 0;
-        const { accumulatedTime = 0, lastStartTime, status } = sessionInfoRef.current;
-        if (status !== 'En Proceso' || !lastStartTime) {
-            return accumulatedTime;
-        }
-        const now = Date.now();
-        const activeDuration = Math.floor((now - lastStartTime) / 1000);
-        return accumulatedTime + activeDuration;
+    // Cargar datos estáticos una sola vez
+    useEffect(() => {
+        const loadStaticData = async () => {
+            try {
+                const firestoreOts = await getOts();
+                setAllOts(firestoreOts);
+
+                const tasksSnapshot = await getDocs(collection(db, 'tasks'));
+                setAllTasks(tasksSnapshot.docs.map(doc => doc.data() as CurrentTaskInfo));
+            } catch (error) {
+                console.error("Failed to load initial data:", error);
+            }
+        };
+        loadStaticData();
     }, []);
 
-    useEffect(() => {
-        sessionInfoRef.current = sessionInfo;
-    }, [sessionInfo]);
-
-    useEffect(() => {
-        if (sessionInfo?.status === 'En Proceso') {
-            setCurrentTime(calculateElapsedTime());
-            const interval = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
-            return () => clearInterval(interval);
-        } else if (sessionInfo) {
-            setCurrentTime(sessionInfo.accumulatedTime || 0);
-        } else {
-             setCurrentTime(0);
-        }
-    }, [sessionInfo, calculateElapsedTime]);
-
-
-    const loadInitialData = useCallback(async () => {
-        try {
-            const firestoreOts = await getOts();
-            setAllOts(firestoreOts);
-
-            const tasksSnapshot = await getDocs(collection(db, 'tasks'));
-            setAllTasks(tasksSnapshot.docs.map(doc => doc.data() as CurrentTaskInfo));
-        } catch (error) {
-            console.error("Failed to load initial data:", error);
-        }
-    }, []);
-
-    useEffect(() => {
-        loadInitialData();
-    }, [loadInitialData]);
-    
+    // Escuchar la sesión de barnizado del usuario actual
     useEffect(() => {
         if (!currentUser) {
             setIsLoading(false);
             return;
         }
+
         setIsLoading(true);
-        const q = query(collection(db, 'tasks'), where("userId", "==", currentUser.id), where("details.task", "==", VARNISH_SESSION_TASK_ID), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
+        const q = query(
+            collection(db, 'tasks'),
+            where("userId", "==", currentUser.id),
+            where("details.task", "==", VARNISH_SESSION_TASK_ID),
+            where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"])
+        );
         
         const unsubscribe = onSnapshot(q, (snapshot) => {
             if (snapshot.empty) {
-                if (isLoading) setIsLoading(false);
-                // Only redirect if a session existed before and now it's gone.
-                if (sessionInfoRef.current) {
-                    setSessionInfo(null);
+                setSessionInfo(null);
+                 // Solo redirigir si el componente ya no está en estado de carga inicial
+                if (!isLoading) {
                     router.replace('/dashboard/tasks');
                 }
-                return;
+            } else {
+                const docData = snapshot.docs[0];
+                const taskFromDb = { ...docData.data(), uniqueId: docData.id } as CurrentTaskInfo;
+                setSessionInfo(taskFromDb);
             }
-            const docData = snapshot.docs[0];
-            const taskFromDb = { ...docData.data(), uniqueId: docData.id } as CurrentTaskInfo;
-            setSessionInfo(taskFromDb);
             if(isLoading) setIsLoading(false);
-
         }, (error) => {
-            setIsLoading(false);
             console.error("Error listening to varnish session:", error);
+            setIsLoading(false);
         });
 
         return () => unsubscribe();
-    }, [currentUser, isLoading, router]);
+    }, [currentUser, router, isLoading]);
+
+    // Actualizar el cronómetro
+    useEffect(() => {
+        let interval: NodeJS.Timeout | null = null;
+        if (sessionInfo?.status === 'En Proceso' && sessionInfo.lastStartTime) {
+            const calculate = () => {
+                const now = Date.now();
+                const activeDuration = Math.floor((now - (sessionInfo.lastStartTime || now)) / 1000);
+                setCurrentTime((sessionInfo.accumulatedTime || 0) + activeDuration);
+            };
+            calculate();
+            interval = setInterval(calculate, 1000);
+        } else {
+            setCurrentTime(sessionInfo?.accumulatedTime || 0);
+        }
+        return () => {
+            if (interval) clearInterval(interval);
+        };
+    }, [sessionInfo?.status, sessionInfo?.accumulatedTime, sessionInfo?.lastStartTime]);
+
 
     useEffect(() => {
         if (sessionInfo && allOts.length > 0) {
@@ -148,7 +144,6 @@ export default function VarnishSessionPage() {
             const otTasks = tasksByOtId.get(ot.id) || [];
             const hasVarnishTaskNew = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
             
-            // Legacy check for old OTs
             const hasVarnishTaskOld = ot.tasks?.includes(VARNISH_TASK_ID);
 
             return hasVarnishTaskOld || hasVarnishTaskNew;
@@ -210,7 +205,7 @@ export default function VarnishSessionPage() {
     const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!sessionInfo || !currentUser || !sessionInfo.uniqueId) return;
     
-        const finalTime = calculateElapsedTime();
+        const finalTime = currentTime;
         let newStatus: TaskStatus = sessionInfo.status;
         let updates: Partial<CurrentTaskInfo> = {};
     
