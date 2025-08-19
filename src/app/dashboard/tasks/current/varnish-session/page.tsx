@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Search, PlusCircle, Trash2, QrCode, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
+import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID, suggestedTimes as suggestedTimesData } from '@/lib/constants';
 import type { OT } from '../../../ots/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -27,6 +27,7 @@ import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 
 export default function VarnishSessionPage() {
     const [sessionInfo, setSessionInfo] = useState<CurrentTaskInfo | null>(null);
+    const sessionInfoRef = useRef(sessionInfo);
     const [batchOts, setBatchOts] = useState<OT[]>([]);
     const [allOts, setAllOts] = useState<OT[]>([]);
     const [allTasks, setAllTasks] = useState<CurrentTaskInfo[]>([]); // To resolve task types
@@ -40,14 +41,18 @@ export default function VarnishSessionPage() {
     const router = useRouter();
 
     const calculateElapsedTime = useCallback(() => {
-        if (!sessionInfo) return 0;
-        const { accumulatedTime = 0, lastStartTime, status } = sessionInfo;
+        if (!sessionInfoRef.current) return 0;
+        const { accumulatedTime = 0, lastStartTime, status } = sessionInfoRef.current;
         if (status !== 'En Proceso' || !lastStartTime) {
             return accumulatedTime;
         }
         const now = Date.now();
         const activeDuration = Math.floor((now - lastStartTime) / 1000);
         return accumulatedTime + activeDuration;
+    }, []);
+
+    useEffect(() => {
+        sessionInfoRef.current = sessionInfo;
     }, [sessionInfo]);
 
     useEffect(() => {
@@ -88,14 +93,19 @@ export default function VarnishSessionPage() {
         const q = query(collection(db, 'tasks'), where("userId", "==", currentUser.id), where("details.task", "==", VARNISH_SESSION_TASK_ID), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
         
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            setIsLoading(false);
             if (snapshot.empty) {
-                setSessionInfo(null);
+                if (isLoading) setIsLoading(false);
+                // Only redirect if a session existed before and now it's gone.
+                if (sessionInfoRef.current) {
+                    setSessionInfo(null);
+                    router.replace('/dashboard/tasks');
+                }
                 return;
             }
             const docData = snapshot.docs[0];
             const taskFromDb = { ...docData.data(), uniqueId: docData.id } as CurrentTaskInfo;
             setSessionInfo(taskFromDb);
+            if(isLoading) setIsLoading(false);
 
         }, (error) => {
             setIsLoading(false);
@@ -103,14 +113,7 @@ export default function VarnishSessionPage() {
         });
 
         return () => unsubscribe();
-    }, [currentUser]);
-    
-    // Redirect if session ends
-    useEffect(() => {
-        if (!isLoading && !sessionInfo) {
-            router.replace('/dashboard/tasks');
-        }
-    }, [isLoading, sessionInfo, router]);
+    }, [currentUser, isLoading, router]);
 
     useEffect(() => {
         if (sessionInfo && allOts.length > 0) {
