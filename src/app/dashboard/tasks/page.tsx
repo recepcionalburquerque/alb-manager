@@ -1,3 +1,4 @@
+
 // src/app/dashboard/tasks/page.tsx
 'use client';
 
@@ -13,7 +14,7 @@ import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, 
 import { QrScanner } from '@/components/qr-scanner';
 import { useToast } from '@/hooks/use-toast';
 import type { QrCodeSuccessCallback } from 'html5-qrcode';
-import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
+import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID, internalTasks } from '@/lib/constants';
 import type { OT, Priority } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -413,6 +414,14 @@ export default function TasksPage() {
     );
   };
 
+  const getTaskLabel = (task: CompletedTask) => {
+    if (task.otId === 'TAREA-INTERNA') {
+        return internalTasks.find(t => t.id === task.details.task)?.label || task.taskName;
+    }
+    return availableTasks.find(t => t.id === task.details.task)?.label;
+  };
+
+
   const renderContent = () => {
     if (hasActiveTask && mode !== 'selection') {
         resetManualEntry();
@@ -705,7 +714,7 @@ export default function TasksPage() {
                                                     <div className="font-medium">{task.details.id}</div>
                                                     <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                                 </TableCell>
-                                                <TableCell>{availableTasks.find(t => t.id === task.details.task)?.label}</TableCell>
+                                                <TableCell>{getTaskLabel(task)}</TableCell>
                                                 <TableCell>
                                                     <div className="flex items-center gap-1">
                                                         {formatHoursAndMinutes(task.suggestedTime)}
@@ -763,7 +772,7 @@ export default function TasksPage() {
                                         </div>
                                     </CardHeader>
                                     <CardContent className="p-3 pt-0 space-y-2">
-                                        <p className="font-medium">{availableTasks.find(t => t.id === task.details.task)?.label}</p>
+                                        <p className="font-medium">{getTaskLabel(task)}</p>
                                         <div className="flex items-center justify-between text-sm text-muted-foreground">
                                             <div className="flex items-center gap-1"><Clock className="h-4 w-4" /> {formatChronometerTime(task.actualTime)} / {formatHoursAndMinutes(task.suggestedTime)}</div>
                                             <div className="flex items-center gap-1"><Calendar className="h-4 w-4" /> {task.date}</div>

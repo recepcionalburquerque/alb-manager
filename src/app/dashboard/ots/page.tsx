@@ -30,7 +30,7 @@ import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
 import { ServiceForm } from '@/components/service-form';
 import type { CurrentTaskInfo } from '../tasks/current/page';
-import { availableTasks as allAvailableTasks } from '@/lib/constants';
+import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
 import { SparePartsForm } from '@/components/spare-parts-form';
 import type { SparePartsVoucher } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -69,14 +69,7 @@ export interface OT {
 
 const OTS_PER_PAGE = 10;
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
-const internalTasks = [
-    { id: 'mantenimiento_instalaciones', label: 'Mantenimiento de Instalaciones' },
-    { id: 'fabricacion_herramientas', label: 'Fabricación de Herramientas' },
-    { id: 'limpieza_organizacion_sector', label: 'Limpieza y Organización de Sector' },
-    { id: 'capacitacion', label: 'Capacitación' },
-    { id: 'tareas_generales', label: 'Tareas generales (Cambio de brida/tapa, ensayo rápido, etc.)' },
-    { id: 'retiro_materiales_equipos', label: 'Retiro de materiales/equipos' },
-];
+
 
 function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNewInternalTask }: {
     canCreateAndImport: boolean | undefined;

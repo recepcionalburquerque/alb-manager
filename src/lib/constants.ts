@@ -42,6 +42,16 @@ export const mecanizadoSubTasks = [
     { id: 'encamisar_alojamiento_sello_tapa', label: 'Encamisar alojamiento sello en tapa' },
 ];
 
+export const internalTasks = [
+    { id: 'mantenimiento_instalaciones', label: 'Mantenimiento de Instalaciones' },
+    { id: 'fabricacion_herramientas', label: 'Fabricación de Herramientas' },
+    { id: 'limpieza_organizacion_sector', label: 'Limpieza y Organización de Sector' },
+    { id: 'capacitacion', label: 'Capacitación' },
+    { id: 'tareas_generales', label: 'Tareas generales (Cambio de brida/tapa, ensayo rápido, etc.)' },
+    { id: 'retiro_materiales_equipos', label: 'Retiro de materiales/equipos' },
+];
+
+
 // Re-structured to use task IDs for consistency
 export let suggestedTimes: Record<string, Record<string, number>> = {
   "0.5 HP": { "desarmado_presupuesto": 0.5, "cortado_aislado": 1.5, "bobinado": 3.5, "raspado_armado_bornera": 0.58, "barnizado": 0.25, "limpieza_partes": 0.5, "lavado_estator": 0.5, "mecanizado_torneria": 2, "armado_ensayos": 1, "pintura": 0.5, "inspeccion_ensayos_informes": 1.5, "balanceos_dinamicos": 1 },
