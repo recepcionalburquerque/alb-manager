@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Search, PlusCircle, Trash2, QrCode, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, suggestedTimes as suggestedTimesData, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
+import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import type { OT } from '../../../ots/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -33,7 +33,7 @@ export default function VarnishSessionPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [qrScannerOpen, setQrScannerOpen] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
-    const intervalRef = useRef<NodeJS.Timeout | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
     
     const { user: currentUser, tabId } = useTabSession();
     const { toast } = useToast();
@@ -63,39 +63,33 @@ export default function VarnishSessionPage() {
     }, [sessionInfo, calculateElapsedTime]);
 
 
-    const loadInitialOts = useCallback(async () => {
+    const loadInitialData = useCallback(async () => {
         try {
             const firestoreOts = await getOts();
             setAllOts(firestoreOts);
+
+            const tasksSnapshot = await getDocs(collection(db, 'tasks'));
+            setAllTasks(tasksSnapshot.docs.map(doc => doc.data() as CurrentTaskInfo));
         } catch (error) {
-            console.error("Failed to load OTs:", error);
+            console.error("Failed to load initial data:", error);
         }
     }, []);
 
     useEffect(() => {
-        loadInitialOts();
-        
-        // Also fetch all tasks to check for barnizado requirement
-        const tasksUnsubscribe = onSnapshot(collection(db, 'tasks'), (snapshot) => {
-            setAllTasks(snapshot.docs.map(doc => doc.data() as CurrentTaskInfo));
-        });
-
-        return () => {
-            tasksUnsubscribe();
-        }
-    }, [loadInitialOts]);
+        loadInitialData();
+    }, [loadInitialData]);
     
     useEffect(() => {
-        if (!currentUser) return;
-
+        if (!currentUser) {
+            setIsLoading(false);
+            return;
+        }
+        setIsLoading(true);
         const q = query(collection(db, 'tasks'), where("userId", "==", currentUser.id), where("details.task", "==", VARNISH_SESSION_TASK_ID), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
         
-        const sessionInfoRef = { current: sessionInfo };
         const unsubscribe = onSnapshot(q, (snapshot) => {
+            setIsLoading(false);
             if (snapshot.empty) {
-                if (sessionInfoRef.current) { // if there was a session before, it means it just ended/was deleted
-                    router.replace('/dashboard/tasks');
-                }
                 setSessionInfo(null);
                 return;
             }
@@ -104,12 +98,19 @@ export default function VarnishSessionPage() {
             setSessionInfo(taskFromDb);
 
         }, (error) => {
+            setIsLoading(false);
             console.error("Error listening to varnish session:", error);
         });
-        sessionInfoRef.current = sessionInfo;
 
         return () => unsubscribe();
-    }, [currentUser, router, sessionInfo]);
+    }, [currentUser]);
+    
+    // Redirect if session ends
+    useEffect(() => {
+        if (!isLoading && !sessionInfo) {
+            router.replace('/dashboard/tasks');
+        }
+    }, [isLoading, sessionInfo, router]);
 
     useEffect(() => {
         if (sessionInfo && allOts.length > 0) {
@@ -139,15 +140,13 @@ export default function VarnishSessionPage() {
             const searchMatch = ot.id.toLowerCase().includes(query) || ot.cliente?.toLowerCase().includes(query);
             if (!searchMatch) return false;
 
-            // Check if already in the batch
             if (batchOts.some(batchOt => batchOt.id === ot.id)) return false;
 
-            // Old method: check tasks array directly for the slug
-            const hasVarnishTaskOld = ot.tasks?.includes(VARNISH_TASK_ID);
-
-            // New method: check the related task documents
             const otTasks = tasksByOtId.get(ot.id) || [];
             const hasVarnishTaskNew = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
+            
+            // Legacy check for old OTs
+            const hasVarnishTaskOld = ot.tasks?.includes(VARNISH_TASK_ID);
 
             return hasVarnishTaskOld || hasVarnishTaskNew;
         }).slice(0, 5);
@@ -176,7 +175,6 @@ export default function VarnishSessionPage() {
         if (!currentUser || !sessionInfo || !sessionInfo.uniqueId) return;
         try {
             await deleteDoc(doc(db, 'tasks', sessionInfo.uniqueId));
-            setSessionInfo(null);
             toast({ title: "Sesión Cancelada", description: "Has vuelto al panel de tareas.", variant: "destructive" });
         } catch (error) {
             console.error("Error cancelling session:", error);
@@ -190,8 +188,9 @@ export default function VarnishSessionPage() {
         if (ot) {
              const otTasks = tasksByOtId.get(ot.id) || [];
              const hasVarnishTaskNew = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
+             const hasVarnishTaskOld = ot.tasks?.includes(VARNISH_TASK_ID);
 
-            if (ot.tasks?.includes(VARNISH_TASK_ID) || hasVarnishTaskNew) {
+            if (hasVarnishTaskOld || hasVarnishTaskNew) {
                 if (!batchOts.some(batchOt => batchOt.id === ot.id)) {
                     handleAddOt(ot);
                 } else {
@@ -251,21 +250,14 @@ export default function VarnishSessionPage() {
                 break;
         }
     
-        const updatedTask: CurrentTaskInfo = {
-            ...sessionInfo,
+        const updatedTask: Partial<CurrentTaskInfo> = {
             status: newStatus,
             accumulatedTime: finalTime,
             lastStartTime: newStatus === 'En Proceso' || newStatus === 'En Almuerzo' ? updates.lastStartTime || Date.now() : null,
             ...updates
         };
         
-        setSessionInfo(updatedTask);
-        await updateTask(sessionInfo.uniqueId, { 
-            status: newStatus, 
-            accumulatedTime: finalTime, 
-            lastStartTime: updatedTask.lastStartTime, 
-            ...updates 
-        });
+        await updateTask(sessionInfo.uniqueId, updatedTask);
     };
     
     const handleFinishSession = async (finalTime: number, notes: string) => {
@@ -331,7 +323,6 @@ export default function VarnishSessionPage() {
     
         try {
             await batch.commit();
-            setSessionInfo(null);
             toast({ title: "Sesión de Barnizado Finalizada", description: `${currentBatchOtData.length} tareas han sido registradas.` });
         } catch (error) {
             console.error("Error finalizing varnish session:", error);
@@ -339,7 +330,7 @@ export default function VarnishSessionPage() {
         }
     };
     
-    if (!sessionInfo) {
+    if (isLoading || !sessionInfo) {
         return <div className="flex h-full w-full items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
