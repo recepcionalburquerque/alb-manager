@@ -86,7 +86,9 @@ export default function VarnishSessionPage() {
         
         const unsubscribe = onSnapshot(q, (snapshot) => {
             if (snapshot.empty) {
-                 if (sessionInfo) { 
+                // If the session info is already null, we don't need to do anything.
+                // If it's not null, it means the session was just deleted/finished, so we redirect.
+                if (sessionInfoRef.current) {
                     router.replace('/dashboard/tasks');
                 }
                 setSessionInfo(null);
@@ -100,9 +102,13 @@ export default function VarnishSessionPage() {
         }, (error) => {
             console.error("Error listening to varnish session:", error);
         });
+        
+        // This ref helps us check the previous state inside the snapshot listener
+        const sessionInfoRef = { current: sessionInfo };
+        sessionInfoRef.current = sessionInfo;
 
         return () => unsubscribe();
-    }, [currentUser, router, sessionInfo]);
+    }, [currentUser, router]);
 
     useEffect(() => {
         if (sessionInfo && allOts.length > 0) {
