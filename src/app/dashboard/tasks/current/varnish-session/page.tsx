@@ -329,6 +329,7 @@ export default function VarnishSessionPage() {
                 isBatchTask={true}
                 batchTaskCount={batchOts.length}
                 currentTime={currentTime}
+                suspensionCountdown={null}
             />
 
             <Card>
