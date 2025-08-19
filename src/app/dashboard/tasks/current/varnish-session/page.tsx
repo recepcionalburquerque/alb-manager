@@ -1,4 +1,4 @@
-
+// src/app/dashboard/tasks/current/varnish-session/page.tsx
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -20,7 +20,7 @@ import { QrScanner } from '@/components/qr-scanner';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TaskTracker, TaskStatus } from '@/components/task-tracker';
 import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, updateDoc } from '@/lib/firestore';
-import { onSnapshot, query, where, doc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { onSnapshot, query, where, doc, deleteDoc, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 
@@ -63,7 +63,7 @@ export default function VarnishSessionPage() {
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
-    }, [sessionInfo, calculateElapsedTime, sessionInfo?.status]);
+    }, [sessionInfo, calculateElapsedTime]);
 
 
     const loadInitialOts = useCallback(async () => {
@@ -86,7 +86,7 @@ export default function VarnishSessionPage() {
         
         const unsubscribe = onSnapshot(q, (snapshot) => {
             if (snapshot.empty) {
-                if (sessionInfo) { // If there was a session before, it means it ended.
+                 if (sessionInfo) { 
                     router.replace('/dashboard/tasks');
                 }
                 setSessionInfo(null);
@@ -96,17 +96,21 @@ export default function VarnishSessionPage() {
             const docData = snapshot.docs[0];
             const taskFromDb = { ...docData.data(), uniqueId: docData.id } as CurrentTaskInfo;
             setSessionInfo(taskFromDb);
-            
-            const batchOtIds = taskFromDb.varnishBatchOtIds || [];
-            const newBatchOts = allOts.filter(ot => batchOtIds.includes(ot.id));
-            setBatchOts(newBatchOts);
 
         }, (error) => {
             console.error("Error listening to varnish session:", error);
         });
 
         return () => unsubscribe();
-    }, [currentUser, router, allOts, sessionInfo]);
+    }, [currentUser, router, sessionInfo]);
+
+    useEffect(() => {
+        if (sessionInfo && allOts.length > 0) {
+            const batchOtIds = sessionInfo.varnishBatchOtIds || [];
+            const newBatchOts = allOts.filter(ot => batchOtIds.includes(ot.id));
+            setBatchOts(newBatchOts);
+        }
+    }, [sessionInfo, allOts]);
 
 
     const searchResults = useMemo(() => {
@@ -124,8 +128,6 @@ export default function VarnishSessionPage() {
         const currentBatchIds = sessionInfo.varnishBatchOtIds || [];
         const newBatchIds = [...currentBatchIds, ot.id];
         
-        const updatedSession = { ...sessionInfo, varnishBatchOtIds: newBatchIds };
-        setSessionInfo(updatedSession); // Optimistic update
         await updateTask(sessionInfo.uniqueId, { varnishBatchOtIds: newBatchIds });
 
         setSearchQuery('');
@@ -136,9 +138,7 @@ export default function VarnishSessionPage() {
         if (!currentUser || !sessionInfo || !sessionInfo.uniqueId) return;
         const currentBatchIds = sessionInfo.varnishBatchOtIds || [];
         const newBatchIds = currentBatchIds.filter(id => id !== otId);
-
-        const updatedSession = { ...sessionInfo, varnishBatchOtIds: newBatchIds };
-        setSessionInfo(updatedSession); // Optimistic update
+        
         await updateTask(sessionInfo.uniqueId, { varnishBatchOtIds: newBatchIds });
     };
 
@@ -238,10 +238,15 @@ export default function VarnishSessionPage() {
     const handleFinishSession = async (finalTime: number, notes: string) => {
         if (!sessionInfo || !currentUser || !sessionInfo.varnishBatchOtIds || sessionInfo.varnishBatchOtIds.length === 0) return;
     
-        // Use the most up-to-date OT data from `allOts` state to ensure data integrity
-        const currentBatchOtData = allOts.filter(ot => sessionInfo.varnishBatchOtIds!.includes(ot.id));
-        if (currentBatchOtData.length === 0) {
-            toast({ title: "Error", description: "No se encontraron las OTs del lote para finalizar.", variant: "destructive" });
+        const otIds = sessionInfo.varnishBatchOtIds;
+        if (otIds.length === 0) return;
+
+        const q = query(collection(db, 'ots'), where('id', 'in', otIds));
+        const otDocs = await getDocs(q);
+        const currentBatchOtData = otDocs.docs.map(d => d.data() as OT);
+        
+        if (currentBatchOtData.length !== otIds.length) {
+            toast({ title: "Error de Sincronización", description: "Algunas OTs del lote no se encontraron. La sesión no puede finalizar.", variant: "destructive" });
             return;
         }
     
@@ -266,13 +271,12 @@ export default function VarnishSessionPage() {
             const details: OTDetails = { ...ot, task: VARNISH_TASK_ID };
             const newCompletedTaskId = `${ot.id}-${VARNISH_TASK_ID}-${currentUser.id}-${now}-${Math.random()}`;
     
-            // Create a clean object, omitting session-specific fields
             const { varnishBatchOtIds, ...sessionDataForTask } = sessionInfo;
     
             const newCompletedTask: CompletedTask = {
                 ...(sessionDataForTask as Omit<CurrentTaskInfo, 'varnishBatchOtIds'>),
                 uniqueId: newCompletedTaskId,
-                otId: ot.id, // **** CRITICAL FIX: Assign the correct OT ID ****
+                otId: ot.id,
                 details,
                 suggestedTime: ot.suggestedTimeInSeconds / 3600,
                 userId: currentUser.id,
@@ -289,7 +293,6 @@ export default function VarnishSessionPage() {
             batch.set(taskRef, newCompletedTask);
         });
         
-        // Delete the session task
         const sessionTaskRef = doc(db, 'tasks', sessionInfo.uniqueId);
         batch.delete(sessionTaskRef);
     

@@ -390,7 +390,7 @@ export default function CurrentTaskPage() {
 
     // --- Automatic Suspension Logic ---
     const handleAutomaticSuspension = useCallback(async () => {
-        if (!currentTaskInfo || !currentUser) return;
+        if (!currentTaskInfo || !currentUser || currentTaskInfo.details.task === VARNISH_SESSION_TASK_ID) return;
     
         const todayStr = new Date().toISOString().split('T')[0];
         const sessionKey = `autoSuspensionDone_${todayStr}_${currentUser.id}`;
