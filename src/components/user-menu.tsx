@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, User as UserIcon, Bell, CheckCircle, PauseCircle, Users } from "lucide-react";
+import { LogOut, User as UserIcon, Bell, CheckCircle, PauseCircle, Users, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
 import { SidebarTrigger } from "./ui/sidebar";
 import { useTabSession } from "@/hooks/use-tab-session";
@@ -28,7 +28,7 @@ const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
 export function UserMenu() {
     const { user, logout, checkForActiveTask } = useTabSession();
-    const { pendingAuthsCount, suspendedTasksCount, pendingCollabsCount } = useNotificationCounts();
+    const { pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, assignedTasksCount } = useNotificationCounts();
     const [avatar, setAvatar] = useState<string | null>(null);
     const [isLogoutAlertOpen, setIsLogoutAlertOpen] = useState(false);
     const [isClient, setIsClient] = useState(false);
@@ -41,7 +41,8 @@ export function UserMenu() {
     // Initialize notification listeners
     useRealtimeNotifications();
 
-    const totalNotifications = pendingAuthsCount + suspendedTasksCount + pendingCollabsCount;
+    const coordinatorNotifications = pendingAuthsCount + pendingCollabsCount + suspendedTasksCount;
+    const operatorNotifications = assignedTasksCount + suspendedTasksCount;
 
     useEffect(() => {
         const loadAvatar = () => {
@@ -115,14 +116,54 @@ export function UserMenu() {
        <div className="md:hidden">
          <SidebarTrigger />
        </div>
+       {user.role === 'Operario' && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="relative rounded-full h-10 w-10">
+                    <Bell className="h-6 w-6" />
+                    {operatorNotifications > 0 && (
+                        <Badge className="absolute top-0 right-0 h-5 w-5 p-0 flex items-center justify-center text-xs bg-red-600 hover:bg-red-600 text-white">
+                            {operatorNotifications}
+                        </Badge>
+                    )}
+                    <span className="sr-only">Notificaciones</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Notificaciones de Operario</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                    <Link href="/dashboard/tasks/assigned" className="flex justify-between items-center w-full">
+                        <div className="flex items-center">
+                           <ClipboardCheck className="mr-2 h-4 w-4" />
+                           <span>Tareas Asignadas</span>
+                        </div>
+                        {assignedTasksCount > 0 && <Badge variant="secondary">{assignedTasksCount}</Badge>}
+                    </Link>
+                </DropdownMenuItem>
+                 <DropdownMenuItem asChild>
+                    <Link href="/dashboard/tasks/suspended" className="flex justify-between items-center w-full">
+                       <div className="flex items-center">
+                           <PauseCircle className="mr-2 h-4 w-4" />
+                           <span>Tareas Suspendidas</span>
+                       </div>
+                        {suspendedTasksCount > 0 && <Badge variant="secondary">{suspendedTasksCount}</Badge>}
+                    </Link>
+                </DropdownMenuItem>
+                {operatorNotifications === 0 && (
+                    <DropdownMenuItem disabled>No hay notificaciones</DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+       )}
        { (user.role === 'Administrador' || user.role === 'Coordinador') && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="relative rounded-full h-10 w-10">
                     <Bell className="h-6 w-6" />
-                    {totalNotifications > 0 && (
+                    {coordinatorNotifications > 0 && (
                         <Badge className="absolute top-0 right-0 h-5 w-5 p-0 flex items-center justify-center text-xs bg-red-600 hover:bg-red-600 text-white">
-                            {totalNotifications}
+                            {coordinatorNotifications}
                         </Badge>
                     )}
                     <span className="sr-only">Notificaciones</span>
@@ -158,7 +199,7 @@ export function UserMenu() {
                         {suspendedTasksCount > 0 && <Badge variant="secondary">{suspendedTasksCount}</Badge>}
                     </Link>
                 </DropdownMenuItem>
-                 {totalNotifications === 0 && (
+                 {coordinatorNotifications === 0 && (
                     <DropdownMenuItem disabled>No hay notificaciones</DropdownMenuItem>
                 )}
               </DropdownMenuContent>

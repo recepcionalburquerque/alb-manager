@@ -1,4 +1,3 @@
-
 // src/hooks/use-notification-counts.ts
 import { useState, useEffect } from 'react';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -30,18 +29,31 @@ export function useNotificationCounts() {
         const unsubscribers: Unsubscribe[] = [];
 
         if (userRole === 'Operario') {
-            const q = query(
+            const assignedQuery = query(
                 collection(db, 'tasks'),
                 where('userId', '==', user.id),
                 where('status', '==', 'Pendiente')
             );
-            const unsubscribe = onSnapshot(q, (snapshot) => {
+            const unsubAssigned = onSnapshot(assignedQuery, (snapshot) => {
                 setAssignedTasksCount(snapshot.size);
             }, (error) => {
                 console.error("Error in assigned tasks listener:", error);
                 setAssignedTasksCount(0);
             });
-            unsubscribers.push(unsubscribe);
+            unsubscribers.push(unsubAssigned);
+
+            const suspendedQuery = query(
+                collection(db, 'tasks'),
+                where('userId', '==', user.id),
+                where('status', '==', 'Suspendida')
+            );
+            const unsubSuspended = onSnapshot(suspendedQuery, (snapshot) => {
+                setSuspendedTasksCount(snapshot.size);
+            }, (error) => {
+                console.error("Error in operator suspended tasks listener:", error);
+                setSuspendedTasksCount(0);
+            });
+            unsubscribers.push(unsubSuspended);
         }
 
         if (userRole === 'Administrador' || userRole === 'Coordinador') {
