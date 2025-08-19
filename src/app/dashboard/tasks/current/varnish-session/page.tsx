@@ -29,6 +29,7 @@ export default function VarnishSessionPage() {
     const [sessionInfo, setSessionInfo] = useState<CurrentTaskInfo | null>(null);
     const [batchOts, setBatchOts] = useState<OT[]>([]);
     const [allOts, setAllOts] = useState<OT[]>([]);
+    const [allTasks, setAllTasks] = useState<CurrentTaskInfo[]>([]); // To resolve task types
     const [searchQuery, setSearchQuery] = useState('');
     const [qrScannerOpen, setQrScannerOpen] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
@@ -52,17 +53,13 @@ export default function VarnishSessionPage() {
     useEffect(() => {
         if (sessionInfo?.status === 'En Proceso') {
             setCurrentTime(calculateElapsedTime());
-            intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
+            const interval = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
+            return () => clearInterval(interval);
         } else if (sessionInfo) {
             setCurrentTime(sessionInfo.accumulatedTime || 0);
         } else {
-             if (intervalRef.current) clearInterval(intervalRef.current);
              setCurrentTime(0);
         }
-
-        return () => {
-            if (intervalRef.current) clearInterval(intervalRef.current);
-        };
     }, [sessionInfo, calculateElapsedTime]);
 
 
@@ -77,6 +74,15 @@ export default function VarnishSessionPage() {
 
     useEffect(() => {
         loadInitialOts();
+        
+        // Also fetch all tasks to check for barnizado requirement
+        const tasksUnsubscribe = onSnapshot(collection(db, 'tasks'), (snapshot) => {
+            setAllTasks(snapshot.docs.map(doc => doc.data() as CurrentTaskInfo));
+        });
+
+        return () => {
+            tasksUnsubscribe();
+        }
     }, [loadInitialOts]);
     
     useEffect(() => {
@@ -84,17 +90,15 @@ export default function VarnishSessionPage() {
 
         const q = query(collection(db, 'tasks'), where("userId", "==", currentUser.id), where("details.task", "==", VARNISH_SESSION_TASK_ID), where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"]));
         
+        const sessionInfoRef = { current: sessionInfo };
         const unsubscribe = onSnapshot(q, (snapshot) => {
             if (snapshot.empty) {
-                // If the session info is already null, we don't need to do anything.
-                // If it's not null, it means the session was just deleted/finished, so we redirect.
-                if (sessionInfoRef.current) {
+                if (sessionInfoRef.current) { // if there was a session before, it means it just ended/was deleted
                     router.replace('/dashboard/tasks');
                 }
                 setSessionInfo(null);
                 return;
             }
-
             const docData = snapshot.docs[0];
             const taskFromDb = { ...docData.data(), uniqueId: docData.id } as CurrentTaskInfo;
             setSessionInfo(taskFromDb);
@@ -102,13 +106,10 @@ export default function VarnishSessionPage() {
         }, (error) => {
             console.error("Error listening to varnish session:", error);
         });
-        
-        // This ref helps us check the previous state inside the snapshot listener
-        const sessionInfoRef = { current: sessionInfo };
         sessionInfoRef.current = sessionInfo;
 
         return () => unsubscribe();
-    }, [currentUser, router]);
+    }, [currentUser, router, sessionInfo]);
 
     useEffect(() => {
         if (sessionInfo && allOts.length > 0) {
@@ -118,16 +119,39 @@ export default function VarnishSessionPage() {
         }
     }, [sessionInfo, allOts]);
 
+    const tasksByOtId = useMemo(() => {
+        const map = new Map<string, CurrentTaskInfo[]>();
+        allTasks.forEach(task => {
+            if (!map.has(task.otId)) {
+                map.set(task.otId, []);
+            }
+            map.get(task.otId)!.push(task);
+        });
+        return map;
+    }, [allTasks]);
+
 
     const searchResults = useMemo(() => {
         if (!searchQuery) return [];
         const query = searchQuery.toLowerCase();
-        return allOts.filter(ot => 
-            (ot.id.toLowerCase().includes(query) || ot.cliente?.toLowerCase().includes(query))
-            && ot.tasks?.includes(VARNISH_TASK_ID)
-            && !batchOts.some(batchOt => batchOt.id === ot.id)
-        ).slice(0, 5);
-    }, [searchQuery, allOts, batchOts]);
+
+        return allOts.filter(ot => {
+            const searchMatch = ot.id.toLowerCase().includes(query) || ot.cliente?.toLowerCase().includes(query);
+            if (!searchMatch) return false;
+
+            // Check if already in the batch
+            if (batchOts.some(batchOt => batchOt.id === ot.id)) return false;
+
+            // Old method: check tasks array directly for the slug
+            const hasVarnishTaskOld = ot.tasks?.includes(VARNISH_TASK_ID);
+
+            // New method: check the related task documents
+            const otTasks = tasksByOtId.get(ot.id) || [];
+            const hasVarnishTaskNew = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
+
+            return hasVarnishTaskOld || hasVarnishTaskNew;
+        }).slice(0, 5);
+    }, [searchQuery, allOts, batchOts, tasksByOtId]);
 
     const handleAddOt = async (ot: OT) => {
         if (!currentUser || !sessionInfo || !sessionInfo.uniqueId) return;
@@ -164,7 +188,10 @@ export default function VarnishSessionPage() {
         setQrScannerOpen(false);
         const ot = allOts.find(o => o.id.toLowerCase() === decodedText.toLowerCase());
         if (ot) {
-            if (ot.tasks?.includes(VARNISH_TASK_ID)) {
+             const otTasks = tasksByOtId.get(ot.id) || [];
+             const hasVarnishTaskNew = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
+
+            if (ot.tasks?.includes(VARNISH_TASK_ID) || hasVarnishTaskNew) {
                 if (!batchOts.some(batchOt => batchOt.id === ot.id)) {
                     handleAddOt(ot);
                 } else {
