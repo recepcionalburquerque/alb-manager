@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Search, PlusCircle, Trash2, QrCode, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID, suggestedTimes as suggestedTimesData } from '@/lib/constants';
+import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID, suggestedTimes } from '@/lib/constants';
 import type { OT } from '../../../ots/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
@@ -19,7 +19,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { QrScanner } from '@/components/qr-scanner';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TaskTracker, TaskStatus } from '@/components/task-tracker';
-import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, updateDoc } from '@/lib/firestore';
+import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, updateDoc, getTasksForOt } from '@/lib/firestore';
 import { onSnapshot, query, where, doc, deleteDoc, writeBatch, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
@@ -29,7 +29,7 @@ export default function VarnishSessionPage() {
     const [sessionInfo, setSessionInfo] = useState<CurrentTaskInfo | null>(null);
     const [batchOts, setBatchOts] = useState<OT[]>([]);
     const [allOts, setAllOts] = useState<OT[]>([]);
-    const [allTasks, setAllTasks] = useState<CurrentTaskInfo[]>([]); // To resolve task types
+    const [allTasks, setAllTasks] = useState<CurrentTaskInfo[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [qrScannerOpen, setQrScannerOpen] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
@@ -38,14 +38,15 @@ export default function VarnishSessionPage() {
     const { user: currentUser, tabId } = useTabSession();
     const { toast } = useToast();
     const router = useRouter();
+    const routerRef = useRef(router);
 
-    // Cargar datos estáticos una sola vez
+    // Load static data like all OTs and all tasks once
     useEffect(() => {
         const loadStaticData = async () => {
             try {
                 const firestoreOts = await getOts();
                 setAllOts(firestoreOts);
-
+    
                 const tasksSnapshot = await getDocs(collection(db, 'tasks'));
                 setAllTasks(tasksSnapshot.docs.map(doc => doc.data() as CurrentTaskInfo));
             } catch (error) {
@@ -55,14 +56,13 @@ export default function VarnishSessionPage() {
         loadStaticData();
     }, []);
 
-    // Escuchar la sesión de barnizado del usuario actual
+    // Listen to the user's specific varnish session
     useEffect(() => {
         if (!currentUser) {
             setIsLoading(false);
             return;
         }
 
-        setIsLoading(true);
         const q = query(
             collection(db, 'tasks'),
             where("userId", "==", currentUser.id),
@@ -73,42 +73,46 @@ export default function VarnishSessionPage() {
         const unsubscribe = onSnapshot(q, (snapshot) => {
             if (snapshot.empty) {
                 setSessionInfo(null);
-                 // Solo redirigir si el componente ya no está en estado de carga inicial
-                if (!isLoading) {
-                    router.replace('/dashboard/tasks');
-                }
+                // Redirect if the session ends
+                routerRef.current.replace('/dashboard/tasks');
             } else {
                 const docData = snapshot.docs[0];
                 const taskFromDb = { ...docData.data(), uniqueId: docData.id } as CurrentTaskInfo;
                 setSessionInfo(taskFromDb);
             }
-            if(isLoading) setIsLoading(false);
+            setIsLoading(false);
         }, (error) => {
             console.error("Error listening to varnish session:", error);
             setIsLoading(false);
         });
 
         return () => unsubscribe();
-    }, [currentUser, router, isLoading]);
+    }, [currentUser]);
 
-    // Actualizar el cronómetro
+
+    const calculateElapsedTime = useCallback(() => {
+        if (!sessionInfo || sessionInfo.status !== 'En Proceso' || !sessionInfo.lastStartTime) {
+            return sessionInfo?.accumulatedTime || 0;
+        }
+        const now = Date.now();
+        const activeDuration = Math.floor((now - sessionInfo.lastStartTime) / 1000);
+        return (sessionInfo.accumulatedTime || 0) + activeDuration;
+    }, [sessionInfo]);
+
+    // Update the timer
     useEffect(() => {
         let interval: NodeJS.Timeout | null = null;
-        if (sessionInfo?.status === 'En Proceso' && sessionInfo.lastStartTime) {
-            const calculate = () => {
-                const now = Date.now();
-                const activeDuration = Math.floor((now - (sessionInfo.lastStartTime || now)) / 1000);
-                setCurrentTime((sessionInfo.accumulatedTime || 0) + activeDuration);
-            };
-            calculate();
-            interval = setInterval(calculate, 1000);
+        if (sessionInfo?.status === 'En Proceso') {
+            interval = setInterval(() => {
+                setCurrentTime(calculateElapsedTime());
+            }, 1000);
         } else {
             setCurrentTime(sessionInfo?.accumulatedTime || 0);
         }
         return () => {
             if (interval) clearInterval(interval);
         };
-    }, [sessionInfo?.status, sessionInfo?.accumulatedTime, sessionInfo?.lastStartTime]);
+    }, [sessionInfo, calculateElapsedTime]);
 
 
     useEffect(() => {
@@ -138,15 +142,17 @@ export default function VarnishSessionPage() {
         return allOts.filter(ot => {
             const searchMatch = ot.id.toLowerCase().includes(query) || ot.cliente?.toLowerCase().includes(query);
             if (!searchMatch) return false;
-
+            
             if (batchOts.some(batchOt => batchOt.id === ot.id)) return false;
 
+            // NEW LOGIC: Check against all tasks in the system
             const otTasks = tasksByOtId.get(ot.id) || [];
-            const hasVarnishTaskNew = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
+            const hasVarnishTask = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
             
-            const hasVarnishTaskOld = ot.tasks?.includes(VARNISH_TASK_ID);
+            // OLD LOGIC: For backwards compatibility with OTs created before the task system change
+            const hasVarnishTaskLegacy = ot.tasks?.includes(VARNISH_TASK_ID);
 
-            return hasVarnishTaskOld || hasVarnishTaskNew;
+            return hasVarnishTask || hasVarnishTaskLegacy;
         }).slice(0, 5);
     }, [searchQuery, allOts, batchOts, tasksByOtId]);
 
@@ -184,11 +190,11 @@ export default function VarnishSessionPage() {
         setQrScannerOpen(false);
         const ot = allOts.find(o => o.id.toLowerCase() === decodedText.toLowerCase());
         if (ot) {
-             const otTasks = tasksByOtId.get(ot.id) || [];
-             const hasVarnishTaskNew = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
-             const hasVarnishTaskOld = ot.tasks?.includes(VARNISH_TASK_ID);
+            const otTasks = tasksByOtId.get(ot.id) || [];
+            const hasVarnishTask = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
+            const hasVarnishTaskLegacy = ot.tasks?.includes(VARNISH_TASK_ID);
 
-            if (hasVarnishTaskOld || hasVarnishTaskNew) {
+            if (hasVarnishTask || hasVarnishTaskLegacy) {
                 if (!batchOts.some(batchOt => batchOt.id === ot.id)) {
                     handleAddOt(ot);
                 } else {
@@ -277,8 +283,8 @@ export default function VarnishSessionPage() {
         const varnishTaskLabel = availableTasks.find(t => t.id === VARNISH_TASK_ID)?.label || 'Barnizado';
     
         const otsWithSuggestedTime = currentBatchOtData.map(ot => {
-            const powerKey = ot.power as keyof typeof suggestedTimesData;
-            const timeInHours = suggestedTimesData[powerKey]?.[VARNISH_TASK_ID] ?? 0;
+            const powerKey = ot.power as keyof typeof suggestedTimes;
+            const timeInHours = suggestedTimes[powerKey]?.[VARNISH_TASK_ID] ?? 0;
             return { ...ot, suggestedTimeInSeconds: timeInHours * 3600 };
         });
     
@@ -413,8 +419,8 @@ export default function VarnishSessionPage() {
                         </TableHeader>
                         <TableBody>
                             {batchOts.length > 0 ? batchOts.map(ot => {
-                                const powerKey = ot.power as keyof typeof suggestedTimesData;
-                                const suggestedTime = suggestedTimesData[powerKey]?.[VARNISH_TASK_ID] ?? null;
+                                const powerKey = ot.power as keyof typeof suggestedTimes;
+                                const suggestedTime = suggestedTimes[powerKey]?.[VARNISH_TASK_ID] ?? null;
                                 return (
                                 <TableRow key={ot.id}>
                                     <TableCell className="font-mono">{ot.id}</TableCell>
