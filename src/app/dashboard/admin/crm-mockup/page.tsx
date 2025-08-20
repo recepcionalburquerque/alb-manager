@@ -8,10 +8,26 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Logo } from '@/components/logo';
 import { WegLogo2 } from '@/components/weg-logo-2';
 import { format } from 'date-fns';
+import { CzerwenyLogo } from "@/components/icons/czerweny-logo";
+import { Separator } from "@/components/ui/separator";
 
 export default function CrmMockupPage() {
     return (
         <div className="p-4 md:p-8 space-y-8">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Verificación Visual de Logo</CardTitle>
+                    <CardDescription>Este es el logo de CZERWENY que se ha guardado. Una vez confirmado, se integrará en el diseño final del PDF.</CardDescription>
+                </CardHeader>
+                <CardContent className="flex justify-center items-center p-6 bg-muted">
+                    <div className="w-48 h-48">
+                        <CzerwenyLogo />
+                    </div>
+                </CardContent>
+            </Card>
+
+            <Separator />
+
             <Card>
                 <CardHeader>
                     <CardTitle>Simulación: Vista Previa del PDF de Cotización</CardTitle>
