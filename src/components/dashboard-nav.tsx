@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -65,6 +65,7 @@ const navItems = {
         { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: Torus }, 
         { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: SpoolIcon }, 
         { href: '#', label: 'Borneras', icon: Dice6, disabled: true },
+        { href: '#', label: 'Sellos', icon: Shell, disabled: true },
         { href: '#', label: 'Impulsores', icon: LoaderPinwheel, disabled: true },
         { href: '#', label: 'Ventiladores', icon: Fan, disabled: true },
       ]

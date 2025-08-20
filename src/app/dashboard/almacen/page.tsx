@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
@@ -30,6 +30,7 @@ export default function AlmacenDashboardPage() {
         borneras: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
         impulsores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
         ventiladores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
+        sellos: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
     });
 
     useEffect(() => {
@@ -89,6 +90,7 @@ export default function AlmacenDashboardPage() {
       { title: "Retenes", icon: Torus, href: "/dashboard/almacen/retenes", stats: stats.retenes },
       { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres },
       { title: "Borneras", icon: Dice6, href: "#", stats: stats.borneras, disabled: true },
+      { title: "Sellos", icon: Shell, href: "#", stats: stats.sellos, disabled: true },
       { title: "Impulsores", icon: LoaderPinwheel, href: "#", stats: stats.impulsores, disabled: true },
       { title: "Ventiladores", icon: Fan, href: "#", stats: stats.ventiladores, disabled: true },
     ];
@@ -119,7 +121,7 @@ export default function AlmacenDashboardPage() {
                         <Icon className={`h-6 w-6 ${almacen.disabled ? 'text-muted-foreground' : 'text-primary'}`} />
                         {almacen.title}
                       </CardTitle>
-                       <Button asChild variant="ghost" size="icon" disabled={almacen.disabled} className={almacen.disabled ? 'pointer-events-none' : ''}>
+                       <Button asChild variant="ghost" size="icon" disabled={almacen.disabled}>
                           <Link href={almacen.href}>
                             <ArrowRight className="h-5 w-5" />
                           </Link>
