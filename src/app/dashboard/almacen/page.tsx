@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, Loader2, Clock } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
@@ -27,6 +27,9 @@ export default function AlmacenDashboardPage() {
         rodamientos: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         retenes: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         alambres: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
+        borneras: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
+        impulsores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
+        ventiladores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
     });
 
     useEffect(() => {
@@ -84,7 +87,10 @@ export default function AlmacenDashboardPage() {
     const almacenData = [
       { title: "Rodamientos", icon: CircleDotDashed, href: "/dashboard/almacen/rodamientos", stats: stats.rodamientos },
       { title: "Retenes", icon: Torus, href: "/dashboard/almacen/retenes", stats: stats.retenes },
-      { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres }
+      { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres },
+      { title: "Borneras", icon: Dice6, href: "#", stats: stats.borneras, disabled: true },
+      { title: "Impulsores", icon: LoaderPinwheel, href: "#", stats: stats.impulsores, disabled: true },
+      { title: "Ventiladores", icon: Fan, href: "#", stats: stats.ventiladores, disabled: true },
     ];
 
 
@@ -106,27 +112,29 @@ export default function AlmacenDashboardPage() {
             {almacenData.map((almacen) => {
               const Icon = almacen.icon;
               return (
-                <Card key={almacen.title} className="flex flex-col">
+                <Card key={almacen.title} className={`flex flex-col ${almacen.disabled ? 'bg-muted/50' : ''}`}>
                   <CardHeader>
                     <div className="flex items-center justify-between">
-                      <CardTitle className="flex items-center gap-3 text-xl">
-                        <Icon className="h-6 w-6 text-primary" />
+                      <CardTitle className={`flex items-center gap-3 text-xl ${almacen.disabled ? 'text-muted-foreground' : ''}`}>
+                        <Icon className={`h-6 w-6 ${almacen.disabled ? 'text-muted-foreground' : 'text-primary'}`} />
                         {almacen.title}
                       </CardTitle>
-                       <Link href={almacen.href}>
-                        <Button variant="ghost" size="icon">
-                            <ArrowRight className="h-5 w-5" />
-                        </Button>
+                       <Link href={almacen.href} passHref legacyBehavior>
+                        <a className={almacen.disabled ? 'pointer-events-none' : ''}>
+                            <Button variant="ghost" size="icon" disabled={almacen.disabled}>
+                                <ArrowRight className="h-5 w-5" />
+                            </Button>
+                        </a>
                       </Link>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4 flex-grow">
-                     <div className={`p-3 rounded-lg border ${almacen.stats.repedido > 0 ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-green-100/60 border-green-200 text-green-800'}`}>
-                      <div className="flex items-center gap-3">
+                     <div className={`p-3 rounded-lg border ${almacen.stats.repedido > 0 ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-green-100/60 border-green-200 text-green-800'} ${almacen.disabled ? '!bg-muted !border-muted-foreground/20' : ''}`}>
+                      <div className={`flex items-center gap-3 ${almacen.disabled ? 'text-muted-foreground' : ''}`}>
                         <AlertTriangle className="h-6 w-6" />
                         <div>
-                          <p className="font-bold">{almacen.stats.repedido} Ítem(s) en Punto de Repedido</p>
-                          <p className="text-xs">{almacen.stats.repedido > 0 ? 'Requieren atención inmediata.' : 'Stock saludable.'}</p>
+                          <p className="font-bold">{almacen.stats.repedido > 0 ? `${almacen.stats.repedido} Ítem(s) en Punto de Repedido` : 'Stock Saludable'}</p>
+                          <p className="text-xs">{almacen.stats.repedido > 0 ? 'Requieren atención inmediata.' : `${almacen.stats.totalItems} ítems en catálogo.`}</p>
                         </div>
                       </div>
                     </div>
@@ -139,7 +147,11 @@ export default function AlmacenDashboardPage() {
                     </div>
                   </CardContent>
                    <CardFooter className="text-sm text-muted-foreground">
-                    <p>{almacen.stats.totalItems} tipos de ítems en catálogo.</p>
+                     {almacen.disabled ? (
+                        <p>Esta sección estará disponible próximamente.</p>
+                     ) : (
+                        <p>{almacen.stats.totalItems} tipos de ítems en catálogo.</p>
+                     )}
                   </CardFooter>
                 </Card>
               );
