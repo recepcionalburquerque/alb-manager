@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
@@ -28,9 +28,11 @@ export default function AlmacenDashboardPage() {
         retenes: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         alambres: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         borneras: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
+        sellos: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
         impulsores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
         ventiladores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
-        sellos: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
+        cables: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
+        aislantes: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
     });
 
     useEffect(() => {
@@ -89,6 +91,8 @@ export default function AlmacenDashboardPage() {
       { title: "Rodamientos", icon: CircleDotDashed, href: "/dashboard/almacen/rodamientos", stats: stats.rodamientos },
       { title: "Retenes", icon: Torus, href: "/dashboard/almacen/retenes", stats: stats.retenes },
       { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres },
+      { title: "Cables", icon: Cable, href: "#", stats: stats.cables, disabled: true },
+      { title: "Aislantes", icon: ZapOff, href: "#", stats: stats.aislantes, disabled: true },
       { title: "Borneras", icon: Dice6, href: "#", stats: stats.borneras, disabled: true },
       { title: "Sellos", icon: Shell, href: "#", stats: stats.sellos, disabled: true },
       { title: "Impulsores", icon: LoaderPinwheel, href: "#", stats: stats.impulsores, disabled: true },
