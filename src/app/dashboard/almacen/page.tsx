@@ -119,13 +119,11 @@ export default function AlmacenDashboardPage() {
                         <Icon className={`h-6 w-6 ${almacen.disabled ? 'text-muted-foreground' : 'text-primary'}`} />
                         {almacen.title}
                       </CardTitle>
-                       <Link href={almacen.href} passHref legacyBehavior>
-                        <a className={almacen.disabled ? 'pointer-events-none' : ''}>
-                            <Button variant="ghost" size="icon" disabled={almacen.disabled}>
-                                <ArrowRight className="h-5 w-5" />
-                            </Button>
-                        </a>
-                      </Link>
+                       <Button asChild variant="ghost" size="icon" disabled={almacen.disabled} className={almacen.disabled ? 'pointer-events-none' : ''}>
+                          <Link href={almacen.href}>
+                            <ArrowRight className="h-5 w-5" />
+                          </Link>
+                        </Button>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4 flex-grow">
