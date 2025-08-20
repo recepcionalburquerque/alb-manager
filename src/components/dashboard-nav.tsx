@@ -180,7 +180,7 @@ export function DashboardNav() {
                     {item.subItems.map(subItem => {
                       const SubIcon = subItem.icon;
                       return (
-                       <SidebarMenuItem key={subItem.href}>
+                       <SidebarMenuItem key={subItem.label}>
                           <Link href={subItem.href} onClick={handleLinkClick}>
                              <SidebarMenuButton
                                 isActive={pathname === subItem.href}
