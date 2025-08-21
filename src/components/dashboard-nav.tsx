@@ -70,8 +70,8 @@ const navItems = {
         { href: '/dashboard/almacen/condensadores', label: 'Condensadores', icon: SmartphoneCharging },
         { href: '/dashboard/almacen/aislantes', label: 'Aislantes', icon: ZapOff },
         { href: '/dashboard/almacen/borneras', label: 'Borneras', icon: Dice6 },
+        { href: '/dashboard/almacen/sellos', label: 'Sellos', icon: Shell },
         { href: '#', label: 'Cables', icon: Cable, disabled: true },
-        { href: '#', label: 'Sellos', icon: Shell, disabled: true },
         { href: '#', label: 'Impulsores', icon: LoaderPinwheel, disabled: true },
         { href: '#', label: 'Ventiladores', icon: Fan, disabled: true },
       ]

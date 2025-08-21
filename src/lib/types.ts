@@ -137,3 +137,9 @@ export interface Bornera extends StockItem {
   ancho: number;
   distanciaAnclaje: number;
 }
+
+export interface Sello extends StockItem {
+  diametroEje: number;
+  tipo: 'AF' | 'Cónico';
+  proveedorMarca?: string;
+}
