@@ -96,3 +96,25 @@
 .animate-fill {
   animation: fill-animation 1.5s ease-in-out infinite alternate;
 }
+
+/* Custom scrollbar for sidebar content */
+@layer utilities {
+  [data-sidebar="content"] {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--sidebar-primary)) hsl(var(--sidebar-background));
+  }
+  [data-sidebar="content"]::-webkit-scrollbar {
+    width: 8px;
+  }
+  [data-sidebar="content"]::-webkit-scrollbar-track {
+    background-color: hsl(var(--sidebar-accent));
+    border-radius: 10px;
+  }
+  [data-sidebar="content"]::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--sidebar-primary));
+    border-radius: 10px;
+  }
+  [data-sidebar="content"]::-webkit-scrollbar-thumb:hover {
+    opacity: 0.8;
+  }
+}
