@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator } from './ui/sidebar';
+import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarContent } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useNotificationCounts } from '@/hooks/use-notification-counts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
@@ -163,71 +163,73 @@ export function DashboardNav() {
 
       <SidebarSeparator />
       
-      <SidebarMenu className="flex-1 p-2">
-        {isClient && items.map((item) => {
-          if (!item || !item.icon) return null;
-          const Icon = item.icon; 
+      <SidebarContent>
+        <SidebarMenu className="p-2">
+          {isClient && items.map((item) => {
+            if (!item || !item.icon) return null;
+            const Icon = item.icon; 
 
-          if (item.isGroup && item.subItems) {
+            if (item.isGroup && item.subItems) {
+              return (
+                <Collapsible key={item.label} className="w-full">
+                  <CollapsibleTrigger asChild>
+                    <div className="w-full">
+                        <SidebarMenuButton className="w-full justify-between group">
+                            <div className="flex items-center gap-2">
+                              <Icon className="h-5 w-5 mr-1" />
+                              <span>{item.label}</span>
+                            </div>
+                            <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
+                        </SidebarMenuButton>
+                    </div>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <div className="pl-6 pt-1 space-y-1">
+                      {item.subItems.map(subItem => {
+                        const SubIcon = subItem.icon;
+                        return (
+                        <SidebarMenuItem key={subItem.label}>
+                            <Link href={subItem.href} onClick={handleLinkClick}>
+                              <SidebarMenuButton
+                                  isActive={pathname === subItem.href}
+                                  className={cn("w-full justify-start", subItem.disabled && "text-muted-foreground/70 cursor-not-allowed")}
+                                  disabled={subItem.disabled}
+                                >
+                                  {SubIcon && <SubIcon className="h-5 w-5 mr-3" />}
+                                  <span>{subItem.label}</span>
+                              </SidebarMenuButton>
+                            </Link>
+                        </SidebarMenuItem>
+                      )})}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              )
+            }
+
+            const badgeCount = getBadgeCount(item.id);
+
             return (
-              <Collapsible key={item.label} className="w-full">
-                <CollapsibleTrigger asChild>
-                   <div className="w-full">
-                      <SidebarMenuButton className="w-full justify-between group">
-                          <div className="flex items-center gap-2">
-                             <Icon className="h-5 w-5 mr-1" />
-                             <span>{item.label}</span>
-                          </div>
-                          <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
-                       </SidebarMenuButton>
-                   </div>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <div className="pl-6 pt-1 space-y-1">
-                    {item.subItems.map(subItem => {
-                      const SubIcon = subItem.icon;
-                      return (
-                       <SidebarMenuItem key={subItem.label}>
-                          <Link href={subItem.href} onClick={handleLinkClick}>
-                             <SidebarMenuButton
-                                isActive={pathname === subItem.href}
-                                className={cn("w-full justify-start", subItem.disabled && "text-muted-foreground/70 cursor-not-allowed")}
-                                disabled={subItem.disabled}
-                              >
-                                {SubIcon && <SubIcon className="h-5 w-5 mr-3" />}
-                                <span>{subItem.label}</span>
-                             </SidebarMenuButton>
-                          </Link>
-                       </SidebarMenuItem>
-                    )})}
-                  </div>
-                </CollapsibleContent>
-              </Collapsible>
+              <SidebarMenuItem key={item.href}>
+                <Link href={item.href} onClick={handleLinkClick}>
+                  <SidebarMenuButton
+                    isActive={pathname === item.href}
+                    className={cn(
+                      'w-full justify-start',
+                    )}
+                  >
+                    <Icon className="h-5 w-5 mr-3" />
+                    <span>{item.label}</span>
+                    {badgeCount > 0 && (
+                        <SidebarMenuBadge>{badgeCount}</SidebarMenuBadge>
+                    )}
+                  </SidebarMenuButton>
+                </Link>
+              </SidebarMenuItem>
             )
-          }
-
-          const badgeCount = getBadgeCount(item.id);
-
-          return (
-            <SidebarMenuItem key={item.href}>
-              <Link href={item.href} onClick={handleLinkClick}>
-                <SidebarMenuButton
-                  isActive={pathname === item.href}
-                  className={cn(
-                    'w-full justify-start',
-                  )}
-                >
-                  <Icon className="h-5 w-5 mr-3" />
-                  <span>{item.label}</span>
-                   {badgeCount > 0 && (
-                      <SidebarMenuBadge>{badgeCount}</SidebarMenuBadge>
-                  )}
-                </SidebarMenuButton>
-              </Link>
-            </SidebarMenuItem>
-          )
-        })}
-      </SidebarMenu>
+          })}
+        </SidebarMenu>
+      </SidebarContent>
     </>
   );
 }
