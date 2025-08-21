@@ -116,8 +116,15 @@ export interface Alambre extends StockItem {
 }
 
 export interface Condensador extends StockItem {
-    capacidad: string; // ej. "25", "200-240"
-    voltaje: string; // ej. "450V"
+    capacidad: string;
+    voltaje: string;
     marca: string;
     aplicacion: 'Arranque' | 'Trabajo';
+}
+
+export interface Aislante extends StockItem {
+  tipo: 'NPN' | 'DMD' | 'NOMEX';
+  espesor: number; // en mm
+  proveedor: string;
+  // la cantidad en StockItem ya representa el peso en Kg
 }
