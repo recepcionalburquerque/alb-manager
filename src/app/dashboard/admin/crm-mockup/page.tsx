@@ -9,8 +9,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Logo } from '@/components/logo';
 import { WegLogo2 } from '@/components/weg-logo-2';
 import { format } from 'date-fns';
-import { CzerwenyLogo } from "@/components/icons/czerweny-logo";
-import { Separator } from "@/components/ui/separator";
+import Image from 'next/image';
+
 
 export default function CrmMockupPage() {
     const [currentDate, setCurrentDate] = useState<Date | null>(null);
@@ -20,26 +20,20 @@ export default function CrmMockupPage() {
         setCurrentDate(new Date());
     }, []);
 
+    const brandLogos = [
+        { src: "https://placehold.co/150x50.png", alt: "WEG Logo", dataHint: "weg logo" },
+        { src: "https://placehold.co/150x50.png", alt: "Czerweny Logo", dataHint: "czerweny logo" },
+        { src: "https://placehold.co/150x50.png", alt: "Tauro Logo", dataHint: "tauro logo" },
+        { src: "https://placehold.co/150x50.png", alt: "MEC Logo", dataHint: "mec logo" },
+        { src: "https://placehold.co/150x50.png", alt: "Saer Logo", dataHint: "saer logo" },
+    ];
+
     return (
         <div className="p-4 md:p-8 space-y-8">
             <Card>
                 <CardHeader>
-                    <CardTitle>Verificación Visual de Logo</CardTitle>
-                    <CardDescription>Este es el logo de CZERWENY que se ha guardado. Una vez confirmado, se integrará en el diseño final del PDF.</CardDescription>
-                </CardHeader>
-                <CardContent className="flex justify-center items-center p-6 bg-muted">
-                    <div className="w-48 h-48">
-                        <CzerwenyLogo />
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Separator />
-
-            <Card>
-                <CardHeader>
                     <CardTitle>Simulación: Vista Previa del PDF de Cotización</CardTitle>
-                    <CardDescription>Este es el diseño que se usará para generar el PDF.</CardDescription>
+                    <CardDescription>Este es el diseño que se usará para generar el PDF, incluyendo la nueva fila de logos de marcas.</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0 flex justify-center bg-muted">
                     <div className="relative aspect-[1/1.414] w-full max-w-4xl bg-white text-black shadow-lg rounded-sm p-8 flex flex-col text-[10px] leading-snug font-sans">
@@ -119,7 +113,7 @@ export default function CrmMockupPage() {
                         </Table>
                                                 
                         {/* Footer del PDF (Ahora adaptable) */}
-                        <div className="pt-6">
+                        <div className="pt-6 mt-auto">
                             <div className="flex justify-between items-start gap-4">
                                 {/* Condiciones */}
                                 <div className="w-3/5 text-xs">
@@ -145,10 +139,20 @@ export default function CrmMockupPage() {
                                 </div>
                             </div>
                             <div className="flex flex-col items-center justify-center mt-8 pt-4 border-t">
-                                <div className="w-16">
-                                    <WegLogo2 />
+                                <p className="text-[9px] font-semibold text-gray-600 mb-2">Service Oficial y Distribuidores:</p>
+                                <div className="flex items-center justify-center gap-4">
+                                    {brandLogos.map((logo, index) => (
+                                        <div key={index} className="relative h-8 w-20">
+                                            <Image 
+                                                src={logo.src} 
+                                                alt={logo.alt} 
+                                                layout="fill"
+                                                objectFit="contain"
+                                                data-ai-hint={logo.dataHint}
+                                            />
+                                        </div>
+                                    ))}
                                 </div>
-                                <p className="font-sans font-bold text-[10px] tracking-wider mt-2 text-[rgb(0,100,166)]">DISTRIBUIDOR</p>
                             </div>
                         </div>
                     </div>
