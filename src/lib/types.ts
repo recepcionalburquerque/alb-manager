@@ -143,3 +143,9 @@ export interface Sello extends StockItem {
   tipo: 'AF' | 'Cónico';
   proveedorMarca?: string;
 }
+
+export interface Ventilador extends StockItem {
+  diametroEje: number;
+  diametroExterior: number;
+  marca: 'WEG' | 'Genérica';
+}

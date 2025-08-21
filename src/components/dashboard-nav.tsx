@@ -71,9 +71,9 @@ const navItems = {
         { href: '/dashboard/almacen/aislantes', label: 'Aislantes', icon: ZapOff },
         { href: '/dashboard/almacen/borneras', label: 'Borneras', icon: Dice6 },
         { href: '/dashboard/almacen/sellos', label: 'Sellos', icon: Shell },
+        { href: '/dashboard/almacen/ventiladores', label: 'Ventiladores', icon: Fan },
         { href: '#', label: 'Cables', icon: Cable, disabled: true },
         { href: '#', label: 'Impulsores', icon: LoaderPinwheel, disabled: true },
-        { href: '#', label: 'Ventiladores', icon: Fan, disabled: true },
       ]
     },
     { 
