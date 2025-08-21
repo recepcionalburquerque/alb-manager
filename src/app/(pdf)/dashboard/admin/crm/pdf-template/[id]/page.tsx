@@ -159,13 +159,13 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                 <Table className="text-[12px]">
                     <TableHeader>
                         <TableRow className="bg-[#34495E] text-[#E67E22]">
-                            <TableHead className="text-[#E67E22]">CANT</TableHead>
+                            <TableHead className="text-[#E67E22] w-[5%]">CANT</TableHead>
                             <TableHead className="text-[#E67E22]">DETALLE DE OFERTA</TableHead>
-                            <TableHead className="text-[#E67E22]">PLAZO</TableHead>
-                            <TableHead className="text-[#E67E22] text-right">P. UNITARIO</TableHead>
-                            <TableHead className="text-[#E67E22] text-right">SUBTOTAL</TableHead>
-                            <TableHead className="text-[#E67E22] text-right">IVA</TableHead>
-                            <TableHead className="text-[#E67E22] text-right">SUBTOTAL C/IMP</TableHead>
+                            <TableHead className="text-[#E67E22] w-[10%]">PLAZO</TableHead>
+                            <TableHead className="text-[#E67E22] text-right w-[15%]">P. UNITARIO</TableHead>
+                            <TableHead className="text-[#E67E22] text-right w-[15%]">SUBTOTAL</TableHead>
+                            <TableHead className="text-[#E67E22] text-right w-[5%]">IVA</TableHead>
+                            <TableHead className="text-[#E67E22] text-right w-[15%]">SUBTOTAL C/IMP</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
