@@ -116,6 +116,8 @@ export interface Alambre extends StockItem {
 }
 
 export interface Condensador extends StockItem {
-    capacidad: string; // ej. "10 uF"
+    capacidad: string; // ej. "25", "200-240"
     voltaje: string; // ej. "450V"
+    marca: string;
+    aplicacion: 'Arranque' | 'Trabajo';
 }

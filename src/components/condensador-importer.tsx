@@ -17,7 +17,7 @@ interface CondensadorImporterProps {
   onImport: () => void;
 }
 
-const requiredHeaders = ['Capacidad', 'Voltaje', 'Cantidad', 'Stock Mínimo', 'Costo Unitario (AR$)'];
+const requiredHeaders = ['Capacidad (uF)', 'Voltaje', 'Marca', 'Aplicacion', 'Cantidad', 'Stock Mínimo', 'Costo Unitario (AR$)'];
 
 export function CondensadorImporter({ onImport }: CondensadorImporterProps) {
   const [importedData, setImportedData] = useState<Omit<Condensador, 'id' | 'ultimaActualizacion'>[]>([]);
@@ -55,13 +55,20 @@ export function CondensadorImporter({ onImport }: CondensadorImporterProps) {
             return;
         }
         
-        const formattedData: Omit<Condensador, 'id' | 'ultimaActualizacion'>[] = json.map(row => ({
-          capacidad: String(row['Capacidad'] || ''),
-          voltaje: String(row['Voltaje'] || ''),
-          cantidad: Number(String(row['Cantidad'] || '0').replace(',', '.')),
-          costoUnitario: Number(String(row['Costo Unitario (AR$)'] || '0').replace(',', '.')),
-          stockMinimo: Number(String(row['Stock Mínimo'] || '0').replace(',', '.')),
-        }));
+        const formattedData: Omit<Condensador, 'id' | 'ultimaActualizacion'>[] = json.map(row => {
+          const aplicacionRaw = String(row['Aplicacion'] || '').trim().toLowerCase();
+          const aplicacion: 'Arranque' | 'Trabajo' = aplicacionRaw === 'arranque' ? 'Arranque' : 'Trabajo';
+
+          return {
+            capacidad: String(row['Capacidad (uF)'] || ''),
+            voltaje: String(row['Voltaje'] || ''),
+            marca: String(row['Marca'] || '').toUpperCase().trim(),
+            aplicacion: aplicacion,
+            cantidad: Number(String(row['Cantidad'] || '0').replace(',', '.')),
+            costoUnitario: Number(String(row['Costo Unitario (AR$)'] || '0').replace(',', '.')),
+            stockMinimo: Number(String(row['Stock Mínimo'] || '0').replace(',', '.')),
+          }
+        });
         
         setImportedData(formattedData);
       } catch (e) {
@@ -82,10 +89,10 @@ export function CondensadorImporter({ onImport }: CondensadorImporterProps) {
       try {
         let processedCount = 0;
         const promises = dataToSave.map(item => {
-            if (!item.capacidad || !item.voltaje) return Promise.resolve();
+            if (!item.capacidad || !item.marca) return Promise.resolve();
 
             const condensadorDoc: Condensador = {
-                id: `${item.capacidad}-${item.voltaje}`.replace(/\s/g, '_'),
+                id: `${item.capacidad}-${item.marca}`.replace(/\s/g, '_'),
                 ...item,
                 ultimaActualizacion: Timestamp.now(),
             };
@@ -118,11 +125,22 @@ export function CondensadorImporter({ onImport }: CondensadorImporterProps) {
   const downloadTemplate = () => {
     const ws = XLSX.utils.json_to_sheet([
         { 
-            'Capacidad': '25 uF',
+            'Capacidad (uF)': '25',
             'Voltaje': '450V',
+            'Marca': 'EPCOS',
+            'Aplicacion': 'Trabajo',
             'Cantidad': 10,
             'Stock Mínimo': 2,
             'Costo Unitario (AR$)': 2500.00,
+        },
+        { 
+            'Capacidad (uF)': '200-240',
+            'Voltaje': '220V',
+            'Marca': 'DUCATI',
+            'Aplicacion': 'Arranque',
+            'Cantidad': 5,
+            'Stock Mínimo': 1,
+            'Costo Unitario (AR$)': 4800.00,
         },
     ]);
     const wb = XLSX.utils.book_new();
@@ -146,8 +164,8 @@ export function CondensadorImporter({ onImport }: CondensadorImporterProps) {
             <AlertTitle>Reglas de Importación</AlertTitle>
             <AlertDescription>
                  <ul className="list-disc list-inside text-xs space-y-1 mt-1">
-                    <li><b>Actualización:</b> Si un ítem del Excel ya existe, sus datos (cantidad, costo, etc.) serán <strong>actualizados</strong> con los valores del archivo.</li>
-                    <li><b>Nuevos Ítems:</b> Si un ítem no existe en el sistema, será <strong>añadido</strong> como nuevo.</li>
+                    <li><b>Actualización:</b> Si un ítem del Excel ya existe (misma Capacidad y Marca), sus datos serán <strong>actualizados</strong>.</li>
+                    <li><b>Nuevos Ítems:</b> Si un ítem no existe, será <strong>añadido</strong> como nuevo.</li>
                     <li><b>Sin Eliminaciones:</b> La importación <strong>no elimina</strong> ítems del sistema.</li>
                 </ul>
             </AlertDescription>
@@ -187,7 +205,8 @@ export function CondensadorImporter({ onImport }: CondensadorImporterProps) {
                 <TableHeader>
                 <TableRow>
                     <TableHead>Capacidad</TableHead>
-                    <TableHead>Voltaje</TableHead>
+                    <TableHead>Marca</TableHead>
+                    <TableHead>Aplicación</TableHead>
                     <TableHead>Cantidad</TableHead>
                 </TableRow>
                 </TableHeader>
@@ -195,7 +214,8 @@ export function CondensadorImporter({ onImport }: CondensadorImporterProps) {
                 {importedData.slice(0, 100).map((item, index) => (
                     <TableRow key={index}>
                         <TableCell>{item.capacidad}</TableCell>
-                        <TableCell>{item.voltaje}</TableCell>
+                        <TableCell>{item.marca}</TableCell>
+                        <TableCell>{item.aplicacion}</TableCell>
                         <TableCell>{item.cantidad}</TableCell>
                     </TableRow>
                 ))}

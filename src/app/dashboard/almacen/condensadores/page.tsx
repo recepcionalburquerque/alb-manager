@@ -18,6 +18,7 @@ import { CondensadorImporter } from '@/components/condensador-importer';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -46,8 +47,19 @@ export default function CondensadoresPage() {
         const query = searchQuery.toLowerCase();
         return condensadores.filter(item => 
             item.capacidad.toLowerCase().includes(query) ||
-            item.voltaje.toLowerCase().includes(query)
-        ).sort((a, b) => a.capacidad.localeCompare(b.capacidad));
+            item.voltaje.toLowerCase().includes(query) ||
+            item.marca.toLowerCase().includes(query) ||
+            item.aplicacion.toLowerCase().includes(query)
+        ).sort((a, b) => {
+            // Sort by 'Arranque' then 'Trabajo'
+            if (a.aplicacion !== b.aplicacion) {
+                return a.aplicacion === 'Arranque' ? -1 : 1;
+            }
+            // Then sort by capacity (handling ranges)
+            const capA = parseFloat(a.capacidad.split('-')[0]);
+            const capB = parseFloat(b.capacidad.split('-')[0]);
+            return capA - capB;
+        });
     }, [condensadores, searchQuery]);
 
     const paginatedCondensadores = useMemo(() => {
@@ -63,7 +75,7 @@ export default function CondensadoresPage() {
             await setDoc(docRef, data, { merge: true });
              toast({
                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
-                description: `El condensador ${data.capacidad} ${data.voltaje} ha sido guardado.`,
+                description: `El condensador ${data.capacidad} uF - ${data.marca} ha sido guardado.`,
             });
             setIsFormOpen(false);
         } catch (error) {
@@ -76,7 +88,7 @@ export default function CondensadoresPage() {
             await deleteDoc(doc(db, 'almacen_condensadores', item.id));
             toast({
                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
-                description: `El condensador ${item.capacidad} ${item.voltaje} fue eliminado.`,
+                description: `El condensador ${item.capacidad} uF - ${item.marca} fue eliminado.`,
             });
         } catch (error) {
             toast({ title: 'Error', description: 'No se pudo eliminar el ítem.', variant: 'destructive' });
@@ -85,8 +97,10 @@ export default function CondensadoresPage() {
 
     const handleExport = () => {
         const dataToExport = filteredCondensadores.map(item => ({
-            'Capacidad': item.capacidad,
+            'Capacidad (uF)': item.capacidad,
             'Voltaje': item.voltaje,
+            'Marca': item.marca,
+            'Aplicacion': item.aplicacion,
             'Cantidad': item.cantidad,
             'Stock Mínimo': item.stockMinimo,
             'Costo Unitario (AR$)': item.costoUnitario,
@@ -122,8 +136,8 @@ export default function CondensadoresPage() {
                     <div className="relative">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input 
-                            placeholder="Buscar por capacidad o voltaje..." 
-                            className="pl-8 sm:w-[300px]" 
+                            placeholder="Buscar por capacidad, voltaje, marca o aplicación..." 
+                            className="pl-8 sm:w-[350px]" 
                             value={searchQuery}
                             onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                         />
@@ -136,8 +150,10 @@ export default function CondensadoresPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Capacidad</TableHead>
+                                <TableHead>Capacidad (uF)</TableHead>
+                                <TableHead>Aplicación</TableHead>
                                 <TableHead>Voltaje</TableHead>
+                                <TableHead>Marca</TableHead>
                                 <TableHead className="text-center">Cantidad</TableHead>
                                 <TableHead className="text-right">Costo Unitario</TableHead>
                                 <TableHead className="text-center">Stock Mínimo</TableHead>
@@ -148,7 +164,13 @@ export default function CondensadoresPage() {
                             {paginatedCondensadores.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
                                     <TableCell className="font-medium">{item.capacidad}</TableCell>
+                                    <TableCell>
+                                        <Badge variant={item.aplicacion === 'Arranque' ? 'secondary' : 'outline'}>
+                                            {item.aplicacion}
+                                        </Badge>
+                                    </TableCell>
                                     <TableCell>{item.voltaje}</TableCell>
+                                    <TableCell>{item.marca}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center justify-center gap-2">
                                             <span>{item.cantidad}</span>
@@ -187,7 +209,7 @@ export default function CondensadoresPage() {
                                                 <AlertDialogHeader>
                                                     <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
                                                     <AlertDialogDescription>
-                                                        Esta acción no se puede deshacer. Se eliminará el registro del condensador {item.capacidad} {item.voltaje}.
+                                                        Esta acción no se puede deshacer. Se eliminará el registro del condensador {item.capacidad} uF - {item.marca}.
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
