@@ -10,7 +10,7 @@ export function WegLogo(props: HTMLAttributes<HTMLDivElement>) {
     <div
       {...props}
       className={cn(
-        'relative',
+        'relative h-8 w-20',
         props.className
       )}
     >

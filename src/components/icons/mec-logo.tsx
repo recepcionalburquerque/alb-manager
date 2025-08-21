@@ -7,13 +7,9 @@ export function MecLogo(props: HTMLAttributes<HTMLDivElement>) {
     <div
       {...props}
       className={cn(
-        'flex items-center justify-center text-sm bg-gray-200 text-gray-800 border border-gray-300 rounded-md h-full',
+        'h-8 w-20 bg-gray-200 border border-gray-300 rounded-md',
         props.className
       )}
-    >
-      <span>MEC</span>
-    </div>
+    />
   );
 }
-
-    
