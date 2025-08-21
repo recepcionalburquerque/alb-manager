@@ -10,7 +10,7 @@ import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, Timestamp } from 'firebase/firestore';
-import type { Rodamiento, Reten, Alambre, Condensador, Aislante } from '@/lib/types';
+import type { Rodamiento, Reten, Alambre, Condensador, Aislante, Bornera } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -29,7 +29,7 @@ export default function AlmacenDashboardPage() {
         alambres: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         condensadores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         aislantes: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
-        borneras: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
+        borneras: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         sellos: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
         impulsores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
         ventiladores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
@@ -37,12 +37,13 @@ export default function AlmacenDashboardPage() {
     });
 
     useEffect(() => {
-        const collections: { [key: string]: 'rodamientos' | 'retenes' | 'alambres' | 'condensadores' | 'aislantes' } = {
+        const collections: { [key: string]: 'rodamientos' | 'retenes' | 'alambres' | 'condensadores' | 'aislantes' | 'borneras' } = {
             rodamientos: 'rodamientos',
             retenes: 'retenes',
             alambres: 'alambres',
             condensadores: 'condensadores',
             aislantes: 'aislantes',
+            borneras: 'borneras',
         };
 
         const unsubs: (() => void)[] = [];
@@ -54,7 +55,7 @@ export default function AlmacenDashboardPage() {
                 const collRef = collection(db, collectionName);
 
                 const unsub = onSnapshot(collRef, (snapshot) => {
-                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador | Aislante);
+                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador | Aislante | Bornera);
                     let latestUpdate: Timestamp | null = null;
                     let repedidoCount = 0;
 
@@ -96,8 +97,8 @@ export default function AlmacenDashboardPage() {
       { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres },
       { title: "Condensadores", icon: SmartphoneCharging, href: "/dashboard/almacen/condensadores", stats: stats.condensadores },
       { title: "Aislantes", icon: ZapOff, href: "/dashboard/almacen/aislantes", stats: stats.aislantes },
+      { title: "Borneras", icon: Dice6, href: "/dashboard/almacen/borneras", stats: stats.borneras },
       { title: "Cables", icon: Cable, href: "#", stats: stats.cables, disabled: true },
-      { title: "Borneras", icon: Dice6, href: "#", stats: stats.borneras, disabled: true },
       { title: "Sellos", icon: Shell, href: "#", stats: stats.sellos, disabled: true },
       { title: "Impulsores", icon: LoaderPinwheel, href: "#", stats: stats.impulsores, disabled: true },
       { title: "Ventiladores", icon: Fan, href: "#", stats: stats.ventiladores, disabled: true },

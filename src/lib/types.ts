@@ -128,3 +128,12 @@ export interface Aislante extends StockItem {
   proveedor: string;
   // la cantidad en StockItem ya representa el peso en Kg
 }
+
+export interface Bornera extends StockItem {
+  modelo: string;
+  marca: 'WEG' | 'Genérica';
+  alto: number;
+  largo: number;
+  ancho: number;
+  distanciaAnclaje: number;
+}

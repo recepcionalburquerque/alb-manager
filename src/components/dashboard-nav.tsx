@@ -45,6 +45,7 @@ const navItems = {
         { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: SpoolIcon }, 
         { href: '/dashboard/almacen/condensadores', label: 'Condensadores', icon: SmartphoneCharging },
         { href: '/dashboard/almacen/aislantes', label: 'Aislantes', icon: ZapOff },
+        { href: '/dashboard/almacen/borneras', label: 'Borneras', icon: Dice6 },
       ]
     },
   ],
@@ -68,8 +69,8 @@ const navItems = {
         { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: SpoolIcon }, 
         { href: '/dashboard/almacen/condensadores', label: 'Condensadores', icon: SmartphoneCharging },
         { href: '/dashboard/almacen/aislantes', label: 'Aislantes', icon: ZapOff },
+        { href: '/dashboard/almacen/borneras', label: 'Borneras', icon: Dice6 },
         { href: '#', label: 'Cables', icon: Cable, disabled: true },
-        { href: '#', label: 'Borneras', icon: Dice6, disabled: true },
         { href: '#', label: 'Sellos', icon: Shell, disabled: true },
         { href: '#', label: 'Impulsores', icon: LoaderPinwheel, disabled: true },
         { href: '#', label: 'Ventiladores', icon: Fan, disabled: true },
