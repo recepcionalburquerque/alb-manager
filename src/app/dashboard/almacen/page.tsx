@@ -10,7 +10,7 @@ import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, Timestamp } from 'firebase/firestore';
-import type { Rodamiento, Reten, Alambre, Condensador, Aislante, Bornera, Sello, Ventilador } from '@/lib/types';
+import type { Rodamiento, Reten, Alambre, Condensador, Aislante, Bornera, Sello, Ventilador, Impulsor } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -32,12 +32,12 @@ export default function AlmacenDashboardPage() {
         borneras: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         sellos: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         ventiladores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
-        impulsores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
+        impulsores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         cables: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
     });
 
     useEffect(() => {
-        const collections: { [key: string]: 'rodamientos' | 'retenes' | 'alambres' | 'condensadores' | 'aislantes' | 'borneras' | 'sellos' | 'ventiladores' } = {
+        const collections: { [key: string]: string } = {
             rodamientos: 'rodamientos',
             retenes: 'retenes',
             alambres: 'alambres',
@@ -46,6 +46,7 @@ export default function AlmacenDashboardPage() {
             borneras: 'borneras',
             sellos: 'sellos',
             ventiladores: 'ventiladores',
+            impulsores: 'impulsores',
         };
 
         const unsubs: (() => void)[] = [];
@@ -57,7 +58,7 @@ export default function AlmacenDashboardPage() {
                 const collRef = collection(db, collectionName);
 
                 const unsub = onSnapshot(collRef, (snapshot) => {
-                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador | Aislante | Bornera | Sello | Ventilador);
+                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador | Aislante | Bornera | Sello | Ventilador | Impulsor);
                     let latestUpdate: Timestamp | null = null;
                     let repedidoCount = 0;
 
@@ -102,8 +103,8 @@ export default function AlmacenDashboardPage() {
       { title: "Borneras", icon: Dice6, href: "/dashboard/almacen/borneras", stats: stats.borneras },
       { title: "Sellos", icon: Shell, href: "/dashboard/almacen/sellos", stats: stats.sellos },
       { title: "Ventiladores", icon: Fan, href: "/dashboard/almacen/ventiladores", stats: stats.ventiladores },
+      { title: "Impulsores", icon: LoaderPinwheel, href: "/dashboard/almacen/impulsores", stats: stats.impulsores },
       { title: "Cables", icon: Cable, href: "#", stats: stats.cables, disabled: true },
-      { title: "Impulsores", icon: LoaderPinwheel, href: "#", stats: stats.impulsores, disabled: true },
     ];
 
 

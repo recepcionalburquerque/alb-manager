@@ -149,3 +149,11 @@ export interface Ventilador extends StockItem {
   diametroExterior: number;
   marca: 'WEG' | 'Genérica';
 }
+
+export interface Impulsor extends StockItem {
+  codigoInterno: string;
+  modelosCompatibles: string;
+  diametroExterior: number;
+  material: 'Noryl' | 'Bronce';
+  marca?: string;
+}
