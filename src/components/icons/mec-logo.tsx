@@ -7,7 +7,7 @@ export function MecLogo(props: HTMLAttributes<HTMLDivElement>) {
     <div
       {...props}
       className={cn(
-        'flex items-center justify-center text-sm bg-gray-200 text-gray-500 rounded h-full',
+        'flex items-center justify-center text-sm bg-gray-200 text-gray-800 border border-gray-300 rounded-md h-full',
         props.className
       )}
     >
