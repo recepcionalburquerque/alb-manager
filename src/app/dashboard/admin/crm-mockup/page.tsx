@@ -7,7 +7,11 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Logo } from '@/components/logo';
-import { WegLogo2 } from '@/components/weg-logo-2';
+import { WegLogo } from '@/components/weg-logo';
+import { CzerwenyLogo } from '@/components/icons/czerweny-logo';
+import { TauroLogo } from '@/components/icons/tauro-logo';
+import { MecLogo } from '@/components/icons/mec-logo';
+import { SaerLogo } from '@/components/icons/saer-logo';
 import { format } from 'date-fns';
 import Image from 'next/image';
 
@@ -21,11 +25,11 @@ export default function CrmMockupPage() {
     }, []);
 
     const brandLogos = [
-        { src: "https://placehold.co/150x50.png", alt: "WEG Logo", dataHint: "weg logo" },
-        { src: "https://placehold.co/150x50.png", alt: "Czerweny Logo", dataHint: "czerweny logo" },
-        { src: "https://placehold.co/150x50.png", alt: "Tauro Logo", dataHint: "tauro logo" },
-        { src: "https://placehold.co/150x50.png", alt: "MEC Logo", dataHint: "mec logo" },
-        { src: "https://placehold.co/150x50.png", alt: "Saer Logo", dataHint: "saer logo" },
+        { component: WegLogo, alt: "WEG Logo" },
+        { component: CzerwenyLogo, alt: "Czerweny Logo" },
+        { component: TauroLogo, alt: "Tauro Logo" },
+        { component: MecLogo, alt: "MEC Logo" },
+        { component: SaerLogo, alt: "Saer Logo" },
     ];
 
     return (
@@ -141,17 +145,14 @@ export default function CrmMockupPage() {
                             <div className="flex flex-col items-center justify-center mt-8 pt-4 border-t">
                                 <p className="text-[9px] font-semibold text-gray-600 mb-2">Service Oficial y Distribuidores:</p>
                                 <div className="flex items-center justify-center gap-4">
-                                    {brandLogos.map((logo, index) => (
-                                        <div key={index} className="relative h-8 w-20">
-                                            <Image 
-                                                src={logo.src} 
-                                                alt={logo.alt} 
-                                                layout="fill"
-                                                objectFit="contain"
-                                                data-ai-hint={logo.dataHint}
-                                            />
-                                        </div>
-                                    ))}
+                                    {brandLogos.map((logo, index) => {
+                                        const LogoComponent = logo.component;
+                                        return (
+                                            <div key={index} className="relative h-8 w-20">
+                                               <LogoComponent />
+                                            </div>
+                                        )
+                                    })}
                                 </div>
                             </div>
                         </div>
@@ -161,3 +162,5 @@ export default function CrmMockupPage() {
         </div>
     );
 }
+
+    

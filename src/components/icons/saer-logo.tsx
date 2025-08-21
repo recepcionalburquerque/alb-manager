@@ -7,13 +7,13 @@ export function SaerLogo(props: HTMLAttributes<HTMLDivElement>) {
     <div
       {...props}
       className={cn(
-        'flex items-center justify-center',
+        'flex items-center justify-center text-sm bg-gray-200 text-gray-500 rounded h-full',
         props.className
       )}
     >
-      {/* PEGUE SU CÓDIGO SVG DE SAER AQUÍ */}
-      {/* Asegúrese de que el SVG no tenga atributos de ancho (width) o alto (height) fijos para que sea responsive. */}
-      {/* Puede mantener el viewBox. */}
+      <span>SAER</span>
     </div>
   );
 }
+
+    
