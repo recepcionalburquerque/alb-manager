@@ -367,6 +367,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                                     <SelectItem value="transformador">Transformador</SelectItem>
                                     <SelectItem value="rotor">Rotor</SelectItem>
                                     <SelectItem value="tapa/s">Tapa/s</SelectItem>
+                                    <SelectItem value="bobina/s">Bobina/s</SelectItem>
                                 </SelectContent>
                             </Select>
                         )}
