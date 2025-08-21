@@ -23,7 +23,7 @@ const sparePartFields = [
     { id: 'ventilador', label: 'Ventilador' },
     { id: 'reten_lm', label: 'Retén/V-Ring LM' },
     { id: 'reten_lom', label: 'Retén/V-Ring LOM' },
-    { id: 'cancamo', label: 'Cáncamo' },
+    { id: 'condensador', label: 'Condensador' },
     { id: 'capuchon', label: 'Capuchón' },
     { id: 'alemites', label: 'Alemites' },
     { id: 'sello', label: 'Sello' },

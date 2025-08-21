@@ -4,13 +4,13 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, Timestamp } from 'firebase/firestore';
-import type { Rodamiento, Reten, Alambre } from '@/lib/types';
+import type { Rodamiento, Reten, Alambre, Condensador } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -27,6 +27,7 @@ export default function AlmacenDashboardPage() {
         rodamientos: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         retenes: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         alambres: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
+        condensadores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         borneras: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
         sellos: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
         impulsores: { repedido: 0, lastUpdate: 'Próximamente', totalItems: 0 },
@@ -36,10 +37,11 @@ export default function AlmacenDashboardPage() {
     });
 
     useEffect(() => {
-        const collections: { [key: string]: 'rodamientos' | 'retenes' | 'alambres' } = {
+        const collections: { [key: string]: 'rodamientos' | 'retenes' | 'alambres' | 'condensadores' } = {
             rodamientos: 'rodamientos',
             retenes: 'retenes',
             alambres: 'alambres',
+            condensadores: 'condensadores',
         };
 
         const unsubs: (() => void)[] = [];
@@ -51,7 +53,7 @@ export default function AlmacenDashboardPage() {
                 const collRef = collection(db, collectionName);
 
                 const unsub = onSnapshot(collRef, (snapshot) => {
-                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre);
+                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador);
                     let latestUpdate: Timestamp | null = null;
                     let repedidoCount = 0;
 
@@ -91,6 +93,7 @@ export default function AlmacenDashboardPage() {
       { title: "Rodamientos", icon: CircleDotDashed, href: "/dashboard/almacen/rodamientos", stats: stats.rodamientos },
       { title: "Retenes", icon: Torus, href: "/dashboard/almacen/retenes", stats: stats.retenes },
       { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres },
+      { title: "Condensadores", icon: SmartphoneCharging, href: "/dashboard/almacen/condensadores", stats: stats.condensadores },
       { title: "Cables", icon: Cable, href: "#", stats: stats.cables, disabled: true },
       { title: "Aislantes", icon: ZapOff, href: "#", stats: stats.aislantes, disabled: true },
       { title: "Borneras", icon: Dice6, href: "#", stats: stats.borneras, disabled: true },

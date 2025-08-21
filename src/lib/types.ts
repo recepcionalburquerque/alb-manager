@@ -114,3 +114,8 @@ export interface Alambre extends StockItem {
   proveedor: string;
   // la cantidad en StockItem ya representa el peso en Kg
 }
+
+export interface Condensador extends StockItem {
+    capacidad: string; // ej. "10 uF"
+    voltaje: string; // ej. "450V"
+}
