@@ -165,7 +165,7 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                             <TableHead className="text-[#E67E22] text-right">P. UNITARIO</TableHead>
                             <TableHead className="text-[#E67E22] text-right">SUBTOTAL</TableHead>
                             <TableHead className="text-[#E67E22] text-right">IVA</TableHead>
-                            <TableHead className="text-[#E67E22] text-right">TOTAL POR ÍTEM</TableHead>
+                            <TableHead className="text-[#E67E22] text-right">SUBTOTAL C/IMP</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -179,10 +179,10 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                                     <TableCell className="text-center">{item.quantity}</TableCell>
                                     <TableCell>{item.description}</TableCell>
                                     <TableCell className="text-center">{formatDeliveryTime(item.deliveryTime)}</TableCell>
-                                    <TableCell className="text-right font-mono">{formatCurrency(item.unitPrice || 0)}</TableCell>
-                                    <TableCell className="text-right font-mono">{formatCurrency(itemSubtotal)}</TableCell>
+                                    <TableCell className="text-right">{formatCurrency(item.unitPrice || 0)}</TableCell>
+                                    <TableCell className="text-right">{formatCurrency(itemSubtotal)}</TableCell>
                                     <TableCell className="text-right">{item.ivaType || 0}%</TableCell>
-                                    <TableCell className="text-right font-mono font-semibold">{formatCurrency(itemTotal)}</TableCell>
+                                    <TableCell className="text-right font-semibold">{formatCurrency(itemTotal)}</TableCell>
                                 </TableRow>
                              )
                         })}
@@ -204,17 +204,17 @@ export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
                             </div>
                         </div>
                         {/* Totales */}
-                        <div className="w-2/5 text-right text-sm space-y-1 font-mono">
+                        <div className="w-2/5 text-right text-sm space-y-1">
                             <div className="flex justify-between">
-                                <span className="font-bold font-sans">SUBTOTAL:</span>
+                                <span className="font-bold">SUBTOTAL:</span>
                                 <span>{formatCurrency(subtotal)}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="font-bold font-sans">IVA:</span>
+                                <span className="font-bold">IVA:</span>
                                 <span>{formatCurrency(totalIva)}</span>
                             </div>
                             <div className="flex justify-between mt-2 pt-2 border-t font-bold text-base">
-                                <span className="font-sans">TOTAL:</span>
+                                <span>TOTAL:</span>
                                 <span>{formatCurrency(total)}</span>
                             </div>
                         </div>
