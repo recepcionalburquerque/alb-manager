@@ -3,6 +3,7 @@
 
 'use client';
 
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Logo } from '@/components/logo';
@@ -12,6 +13,13 @@ import { CzerwenyLogo } from "@/components/icons/czerweny-logo";
 import { Separator } from "@/components/ui/separator";
 
 export default function CrmMockupPage() {
+    const [currentDate, setCurrentDate] = useState<Date | null>(null);
+
+    useEffect(() => {
+        // Set the date only on the client side after hydration
+        setCurrentDate(new Date());
+    }, []);
+
     return (
         <div className="p-4 md:p-8 space-y-8">
             <Card>
@@ -70,7 +78,7 @@ export default function CrmMockupPage() {
                                 <p><span className="font-bold">CUIT:</span> 30-50072230-5</p>
                             </div>
                             <div className="text-right">
-                                <p><span className="font-bold">Fecha de cotización:</span> {format(new Date(), 'dd/MM/yyyy')}</p>
+                                <p><span className="font-bold">Fecha de cotización:</span> {currentDate ? format(currentDate, 'dd/MM/yyyy') : '...'}</p>
                             </div>
                         </div>
 
