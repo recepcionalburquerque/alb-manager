@@ -944,45 +944,38 @@ export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHi
 
 export async function getAggregatedActivityForUser(userId: string, dateRange?: { from: Date; to: Date }): Promise<AggregatedActivity> {
     await waitForAuth();
-  
-    // Fetch all tasks for the user.
+    
     const tasksQuery = query(TasksCollection, where("userId", "==", userId));
     const tasksSnapshot = await getDocs(tasksQuery);
     const allUserTasks = tasksSnapshot.docs.map(doc => doc.data() as CompletedTask);
-  
-    // Fetch activity logs for the user.
-    const activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
-    const activitySnapshot = await getDocs(activityQuery);
-    const allActivityLogs = activitySnapshot.docs.map(doc => doc.data() as DailyActivity);
-  
-    const activityLogsInPeriod = dateRange
-      ? allActivityLogs.filter(log => isWithinInterval(new Date(log.timestamp), dateRange))
-      : allActivityLogs;
-  
+
     let operativeTimeSeconds = 0;
     const performanceRatios: number[] = [];
     const completedTasksInPeriod = new Set<string>();
-  
-    // 1. Calculate operative time by analyzing the history subcollection of every task.
-    for (const task of allUserTasks) {
-      if (!task.uniqueId) continue;
-      const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
-      const historySnapshot = await getDocs(historyCollectionRef);
-  
-      historySnapshot.docs.forEach(doc => {
-        const session = doc.data() as TaskHistoryDetail;
-        if (!dateRange || isWithinInterval(new Date(session.startTime), dateRange)) {
-          operativeTimeSeconds += session.duration;
-        }
-      });
 
-      // Also check if the task itself was completed in the period to count it for performance.
-      if (task.status === 'Finalizada' && task.completionTimestamp && (!dateRange || isWithinInterval(new Date(task.completionTimestamp), dateRange))) {
-        completedTasksInPeriod.add(task.uniqueId);
-      }
+    for (const task of allUserTasks) {
+        if (!task.uniqueId) continue;
+        const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
+        const historySnapshot = await getDocs(historyCollectionRef);
+
+        historySnapshot.docs.forEach(doc => {
+            const session = doc.data() as TaskHistoryDetail;
+            if (!dateRange || (session.startTime >= dateRange.from.getTime() && session.startTime <= dateRange.to.getTime())) {
+                operativeTimeSeconds += session.duration;
+            }
+        });
+
+        if (task.status === 'Finalizada' && task.completionTimestamp && (!dateRange || isWithinInterval(new Date(task.completionTimestamp), dateRange))) {
+            completedTasksInPeriod.add(task.uniqueId);
+        }
     }
-    
-    // 2. Process daily activity logs for pauses and lunch within the period.
+
+    const activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
+    const activitySnapshot = await getDocs(activityQuery);
+    const activityLogsInPeriod = activitySnapshot.docs
+      .map(doc => doc.data() as DailyActivity)
+      .filter(log => !dateRange || isWithinInterval(new Date(log.timestamp), dateRange));
+      
     let pausedTimeSeconds = 0;
     let lunchTimeSeconds = 0;
     const pausesByReason: Record<string, number> = {};
@@ -998,7 +991,6 @@ export async function getAggregatedActivityForUser(userId: string, dateRange?: {
         }
     });
 
-    // 3. Calculate performance based ONLY on tasks completed in the period.
     allUserTasks.forEach(task => {
         if (completedTasksInPeriod.has(task.uniqueId)) {
             const { suggestedTime, actualTime } = task;
@@ -1010,37 +1002,44 @@ export async function getAggregatedActivityForUser(userId: string, dateRange?: {
             }
         }
     });
-  
-    // 4. Calculate dead time
+
     let totalWorkDaysInPeriod = 0;
     if (dateRange) {
-        const uniqueDays = new Set<string>(activityLogsInPeriod.map(log => log.date));
+        const uniqueDays = new Set<string>();
+        activityLogsInPeriod.forEach(log => {
+            if(log.type === 'start_workday') {
+                uniqueDays.add(log.date);
+            }
+        });
+        if(uniqueDays.size === 0 && (operativeTimeSeconds > 0 || pausedTimeSeconds > 0 || lunchTimeSeconds > 0)) {
+            uniqueDays.add(new Date(dateRange.from).toISOString().split('T')[0]);
+        }
         totalWorkDaysInPeriod = uniqueDays.size;
     }
-  
+
     const totalAccountedTimeSeconds = operativeTimeSeconds + pausedTimeSeconds + lunchTimeSeconds;
     const theoreticalWorkSeconds = totalWorkDaysInPeriod * 9 * 3600;
     const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - totalAccountedTimeSeconds);
-  
-    // 5. Calculate average performance
+
     const avgRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : null;
     let avgPerformance: AggregatedActivity['avgPerformance'] = 'N/A';
     if (avgRatio !== null) {
-      if (avgRatio < 0.9) avgPerformance = 'Eficiente';
-      else if (avgRatio <= 1.1) avgPerformance = 'Normal';
-      else avgPerformance = 'Lento';
+        if (avgRatio < 0.9) avgPerformance = 'Eficiente';
+        else if (avgRatio <= 1.1) avgPerformance = 'Normal';
+        else avgPerformance = 'Lento';
     }
-  
+
     return {
-      totalTasks: completedTasksInPeriod.size,
-      operativeTimeHours: operativeTimeSeconds / 3600,
-      pausedTimeHours: pausedTimeSeconds / 3600,
-      lunchTimeHours: lunchTimeSeconds / 3600,
-      deadTimeHours: deadTimeSeconds / 3600,
-      avgPerformance,
-      pausesByReason,
+        totalTasks: completedTasksInPeriod.size,
+        operativeTimeHours: operativeTimeSeconds / 3600,
+        pausedTimeHours: pausedTimeSeconds / 3600,
+        lunchTimeHours: lunchTimeSeconds / 3600,
+        deadTimeHours: deadTimeSeconds / 3600,
+        avgPerformance,
+        pausesByReason,
     };
-  }
+}
+
 
 
 
