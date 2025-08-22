@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { getEstimatedDuration } from '@/lib/actions';
 import { useEffect, useState, useActionState, useCallback } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck } from 'lucide-react';
+import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import type { OT, Priority } from '@/app/dashboard/ots/page';
@@ -113,6 +113,7 @@ const defaultFormValues: Partial<OtFormData> = {
     fallaAparente: '',
     observaciones: '',
     clientSpecifications: [],
+    outsourcedTasks: [],
 };
 
 const BRAND_CATALOG_KEY = 'brand_catalog_data';
@@ -518,7 +519,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                                     />
                                     <Label htmlFor={`task-${task.id}`} className={cn("text-sm font-normal flex items-center gap-2", isDisabled && "text-muted-foreground cursor-not-allowed")}>
                                       {task.label}
-                                      {isLockedByOutsource && <Truck className="h-4 w-4 text-primary" />}
+                                      {isLockedByOutsource && <Handshake className="h-4 w-4 text-primary" />}
                                     </Label>
                                 </div>
                             )})}
