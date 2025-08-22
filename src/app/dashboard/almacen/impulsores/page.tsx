@@ -47,7 +47,7 @@ export default function ImpulsoresPage() {
         const query = searchQuery.toLowerCase();
         return impulsores.filter(item => 
             item.codigoInterno.toLowerCase().includes(query) ||
-            item.modelosCompatibles.toLowerCase().includes(query) ||
+            item.modelosCompatibles?.toLowerCase().includes(query) ||
             item.marca?.toLowerCase().includes(query)
         ).sort((a, b) => a.codigoInterno.localeCompare(b.codigoInterno));
     }, [impulsores, searchQuery]);
@@ -126,7 +126,7 @@ export default function ImpulsoresPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Código Interno</TableHead>
+                                <TableHead>Código / Modelo Ppal.</TableHead>
                                 <TableHead>Modelos Compatibles</TableHead>
                                 <TableHead>Ø Ext. (mm)</TableHead>
                                 <TableHead>Material</TableHead>
@@ -141,11 +141,13 @@ export default function ImpulsoresPage() {
                                     <TableCell className="max-w-xs truncate">
                                         <Tooltip>
                                             <TooltipTrigger>
-                                                <span>{item.modelosCompatibles}</span>
+                                                <span>{item.modelosCompatibles || 'N/A'}</span>
                                             </TooltipTrigger>
-                                            <TooltipContent>
-                                                <p className="max-w-md">{item.modelosCompatibles}</p>
-                                            </TooltipContent>
+                                            {item.modelosCompatibles && (
+                                                <TooltipContent>
+                                                    <p className="max-w-md">{item.modelosCompatibles}</p>
+                                                </TooltipContent>
+                                            )}
                                         </Tooltip>
                                     </TableCell>
                                     <TableCell>{item.diametroExterior}</TableCell>

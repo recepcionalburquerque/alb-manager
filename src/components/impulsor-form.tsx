@@ -8,14 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from 'lucide-react';
-import { Timestamp } from 'firebase/firestore';
+import { Timestamp, doc, collection } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import type { Impulsor } from '@/lib/types';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select';
 import { Textarea } from './ui/textarea';
 
 const impulsorSchema = z.object({
-    codigoInterno: z.string().min(1, "El código es requerido.").toUpperCase(),
-    modelosCompatibles: z.string().min(1, "Especifique al menos un modelo compatible."),
+    codigoInterno: z.string().min(1, "El código/modelo principal es requerido.").toUpperCase(),
+    modelosCompatibles: z.string().optional(),
     diametroExterior: z.coerce.number().positive("El Ø exterior debe ser un número positivo."),
     material: z.enum(['Noryl', 'Bronce'], { required_error: "Debe seleccionar un material." }),
     marca: z.string().optional(),
@@ -38,9 +39,11 @@ export const ImpulsorForm = ({ impulsor, onSave }: ImpulsorFormProps) => {
     });
 
     const onSubmit = async (data: ImpulsorFormData) => {
+        const docRef = impulsor ? doc(db, 'almacen_impulsores', impulsor.id) : doc(collection(db, 'almacen_impulsores'));
+        
         const finalData: Impulsor = {
             ...impulsor,
-            id: data.codigoInterno,
+            id: docRef.id,
             ...data,
             ultimaActualizacion: Timestamp.now(),
         };
@@ -51,8 +54,8 @@ export const ImpulsorForm = ({ impulsor, onSave }: ImpulsorFormProps) => {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                    <Label htmlFor="codigoInterno">Código Interno / SKU</Label>
-                    <Input id="codigoInterno" {...register('codigoInterno')} placeholder="Ej: IMP-001" disabled={!!impulsor} />
+                    <Label htmlFor="codigoInterno">Código Interno / Modelo Principal</Label>
+                    <Input id="codigoInterno" {...register('codigoInterno')} placeholder="Ej: Z6 o 60-45-200-1" />
                     {errors.codigoInterno && <p className="text-sm text-destructive">{errors.codigoInterno.message}</p>}
                 </div>
                  <div className="space-y-1">
@@ -60,8 +63,8 @@ export const ImpulsorForm = ({ impulsor, onSave }: ImpulsorFormProps) => {
                     <Input id="marca" {...register('marca')} placeholder="Ej: Czerweny" />
                 </div>
                 <div className="sm:col-span-2 space-y-1">
-                    <Label htmlFor="modelosCompatibles">Modelos Compatibles (separados por coma)</Label>
-                    <Textarea id="modelosCompatibles" {...register('modelosCompatibles')} placeholder="Ej: Tauro V2, Czerweny Z4, 50-32-200-1" />
+                    <Label htmlFor="modelosCompatibles">Modelos Compatibles Adicionales (opcional)</Label>
+                    <Textarea id="modelosCompatibles" {...register('modelosCompatibles')} placeholder="Ej: Z6T, 32-25-200-1 (separados por coma)" />
                     {errors.modelosCompatibles && <p className="text-sm text-destructive">{errors.modelosCompatibles.message}</p>}
                 </div>
             </div>
