@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, processOutsourcedOt } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -65,7 +65,7 @@ export interface OT {
     justification: string;
     timestamp: number;
   }[];
-  outsourcedTasks?: string[]; // Array of task IDs that are outsourced
+  isOutsourced?: boolean;
 }
 
 const OTS_PER_PAGE = 10;
@@ -538,14 +538,17 @@ export default function OTsPage() {
     });
   };
 
-  const handleMarkAsOutsourced = (ot: OT) => {
+    const handleMarkAsOutsourced = (ot: OT) => {
     startTransition(async () => {
-        if (!ot.tasks || ot.tasks.length === 0) {
-            toast({ title: "Sin Tareas", description: "Debe seleccionar al menos una tarea en 'Editar' antes de marcarla como tercerizada.", variant: "destructive" });
+        const tasksToOutsource = allTasksByOtId.get(ot.id)?.filter(t => t.status === 'Pendiente').map(t => t.details.task) || [];
+        
+        if (tasksToOutsource.length === 0) {
+            toast({ title: "Sin Tareas Pendientes", description: "No hay tareas pendientes para marcar como tercerizadas. Las tareas en curso o finalizadas no se pueden tercerizar.", variant: "destructive" });
             return;
         }
+
         try {
-            await markOtAsOutsourced(ot.id, ot.tasks);
+            await processOutsourcedOt(ot, tasksToOutsource, idealTimes);
             toast({
                 title: (
                     <div className="flex items-center gap-2">
@@ -553,11 +556,12 @@ export default function OTsPage() {
                       <span className="font-semibold">OT Marcada como Tercerizada</span>
                     </div>
                 ),
-                description: `Las tareas seleccionadas para la OT ${ot.id} han sido bloqueadas.`,
+                description: `Las tareas pendientes para la OT ${ot.id} han sido bloqueadas y marcadas como finalizadas.`,
             });
         } catch (error) {
             console.error("Error marking OT as outsourced:", error);
-            toast({ title: "Error", description: "No se pudo actualizar la OT.", variant: "destructive" });
+            const errorMessage = error instanceof Error ? error.message : "No se pudo actualizar la OT.";
+            toast({ title: "Error", description: errorMessage, variant: "destructive" });
         }
     });
   };
@@ -646,7 +650,7 @@ export default function OTsPage() {
   };
   
   const OutsourcedIcon = ({ ot }: { ot: OT }) => {
-    if (!ot.outsourcedTasks || ot.outsourcedTasks.length === 0) return null;
+    if (!ot.isOutsourced) return null;
     
     return (
         <Handshake className="h-4 w-4 text-primary" />
@@ -721,7 +725,7 @@ export default function OTsPage() {
         <AlertDialogHeader>
             <AlertDialogTitle>Marcar OT como Tercerizada</AlertDialogTitle>
             <AlertDialogDescription>
-                Esta acción bloqueará las tareas actualmente seleccionadas en la OT, indicando que serán realizadas por un proveedor externo. ¿Desea continuar?
+                Esta acción creará registros de tareas finalizadas para todas las tareas pendientes, indicando que serán realizadas por un proveedor externo. ¿Desea continuar?
             </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -733,7 +737,7 @@ export default function OTsPage() {
   );
   
   const OtTaskTooltipContent = ({ ot }: { ot: OT }) => {
-    const otTasks = allTasks.filter(t => ot.tasks?.includes(t.uniqueId));
+    const otTasks = allTasksByOtId.get(ot.id) || [];
 
     return (
       <div className="p-1 space-y-1 text-sm">

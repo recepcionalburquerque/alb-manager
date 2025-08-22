@@ -53,7 +53,6 @@ const otFormSchema = z.object({
         description: z.string(),
         autoSelectTask: z.boolean(),
     })).optional(),
-    outsourcedTasks: z.array(z.string()).optional(), // Add outsourcedTasks to the schema
 }).refine(data => {
     if (data.rpm === 'Otras') {
         return !!data.customRpm && !isNaN(parseInt(data.customRpm, 10));
@@ -113,7 +112,6 @@ const defaultFormValues: Partial<OtFormData> = {
     fallaAparente: '',
     observaciones: '',
     clientSpecifications: [],
-    outsourcedTasks: [],
 };
 
 const BRAND_CATALOG_KEY = 'brand_catalog_data';
@@ -498,18 +496,16 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-2 rounded-lg border p-4">
                             {availableTasks.map(task => {
                                 const existingTask = otTasks.find(t => t.details.task === task.id);
-                                const isLockedByProgress = !!existingTask && existingTask.status !== 'Pendiente';
-                                const isLockedByOutsource = !!initialData?.outsourcedTasks?.includes(task.id);
-                                const isDisabled = isLockedByProgress || isLockedByOutsource;
+                                const isLocked = !!existingTask && existingTask.status !== 'Pendiente';
 
                                 return (
                                 <div key={task.id} className="flex items-center space-x-2">
                                     <Checkbox 
                                         id={`task-${task.id}`}
                                         checked={field.value?.includes(task.id) || false}
-                                        disabled={isDisabled}
+                                        disabled={isLocked}
                                         onCheckedChange={(checked) => {
-                                            if (isDisabled) return;
+                                            if (isLocked) return;
                                             const currentTasks = field.value || [];
                                             const newTasks = checked
                                                 ? [...currentTasks, task.id]
@@ -517,9 +513,9 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                                             field.onChange(newTasks);
                                         }}
                                     />
-                                    <Label htmlFor={`task-${task.id}`} className={cn("text-sm font-normal flex items-center gap-2", isDisabled && "text-muted-foreground cursor-not-allowed")}>
+                                    <Label htmlFor={`task-${task.id}`} className={cn("text-sm font-normal flex items-center gap-2", isLocked && "text-muted-foreground cursor-not-allowed")}>
                                       {task.label}
-                                      {isLockedByOutsource && <Handshake className="h-4 w-4 text-primary" />}
+                                      {isLocked && existingTask?.origin === 'outsourced' && <Handshake className="h-4 w-4 text-primary" />}
                                     </Label>
                                 </div>
                             )})}
