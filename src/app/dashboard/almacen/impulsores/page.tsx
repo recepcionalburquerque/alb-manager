@@ -112,7 +112,7 @@ export default function ImpulsoresPage() {
                     <div className="relative">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input 
-                            placeholder="Buscar por código, modelo compatible o marca..." 
+                            placeholder="Buscar por modelo, compatibilidad o marca..." 
                             className="pl-8 sm:w-[350px]" 
                             value={searchQuery}
                             onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
@@ -126,7 +126,7 @@ export default function ImpulsoresPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Código / Modelo Ppal.</TableHead>
+                                <TableHead>Modelo Principal</TableHead>
                                 <TableHead>Modelos Compatibles</TableHead>
                                 <TableHead>Ø Ext. (mm)</TableHead>
                                 <TableHead>Material</TableHead>

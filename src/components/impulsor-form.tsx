@@ -15,7 +15,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 import { Textarea } from './ui/textarea';
 
 const impulsorSchema = z.object({
-    codigoInterno: z.string().min(1, "El código/modelo principal es requerido.").toUpperCase(),
+    codigoInterno: z.string().min(1, "El modelo principal es requerido.").toUpperCase(),
     modelosCompatibles: z.string().optional(),
     diametroExterior: z.coerce.number().positive("El Ø exterior debe ser un número positivo."),
     material: z.enum(['Noryl', 'Bronce'], { required_error: "Debe seleccionar un material." }),
@@ -54,7 +54,7 @@ export const ImpulsorForm = ({ impulsor, onSave }: ImpulsorFormProps) => {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                    <Label htmlFor="codigoInterno">Código Interno / Modelo Principal</Label>
+                    <Label htmlFor="codigoInterno">Modelo Principal</Label>
                     <Input id="codigoInterno" {...register('codigoInterno')} placeholder="Ej: Z6 o 60-45-200-1" />
                     {errors.codigoInterno && <p className="text-sm text-destructive">{errors.codigoInterno.message}</p>}
                 </div>
