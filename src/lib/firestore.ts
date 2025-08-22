@@ -602,16 +602,47 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
     });
 }
 
-export async function markOtAsOutsourced(otId: string, outsourcedTasks: string[]): Promise<void> {
+export async function processOutsourcedOt(ot: OT, tasksToOutsource: string[], idealTimes: IdealTime[]): Promise<void> {
     await waitForAuth();
-    if (!otId || !outsourcedTasks || outsourcedTasks.length === 0) {
-        throw new Error("Se requiere OT ID y una lista de tareas.");
-    }
-    const otRef = doc(OTsCollection, otId);
-    await updateDoc(otRef, {
-        outsourcedTasks: outsourcedTasks
+    const batch = writeBatch(db);
+    const now = Date.now();
+    const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));
+
+    tasksToOutsource.forEach(taskId => {
+        const taskDef = availableTasks.find(t => t.id === taskId);
+        if (!taskDef) return;
+
+        const newCompletedTaskRef = doc(TasksCollection);
+        const idealTimeId = `${ot.power}-${taskId}`;
+        const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
+
+        const completedTask: CompletedTask = {
+            uniqueId: newCompletedTaskRef.id,
+            otId: ot.id,
+            details: { ...ot, task: taskId } as OTDetails,
+            taskName: taskDef.label,
+            suggestedTime: suggestedTime,
+            userId: 'tercerizado', // Special user ID
+            status: 'Finalizada',
+            startTime: now,
+            lastStartTime: null,
+            accumulatedTime: 0,
+            actualTime: 0,
+            date: new Date().toLocaleDateString('es-AR'),
+            completionTimestamp: now,
+            origin: 'outsourced',
+        };
+        batch.set(newCompletedTaskRef, completedTask);
     });
+
+    const otRef = doc(OTsCollection, ot.id);
+    batch.update(otRef, { isOutsourced: true });
+    
+    await batch.commit();
+
+    await reEvaluateOtStatus(ot.id);
 }
+
 
 
 // --- Task Management ---
@@ -1631,6 +1662,12 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         }
         
         const otData = otSnap.data() as OT;
+
+        if (otData.isOutsourced) {
+            // Do not automatically change the status of outsourced OTs
+            return;
+        }
+
         const totalAssignedTasks = otData.tasks?.length || 0;
         
         if (totalAssignedTasks === 0 && otData.workType !== 'external_service') {
