@@ -42,7 +42,8 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
     const [otSearch, setOtSearch] = useState('');
     const [selectedOt, setSelectedOt] = useState<OT | null>(null);
     const [selectedAislanteId, setSelectedAislanteId] = useState('');
-    const [consumoKg, setConsumoKg] = useState('');
+    const [pesoInicial, setPesoInicial] = useState('');
+    const [pesoFinal, setPesoFinal] = useState('');
     const [fecha, setFecha] = useState<Date | undefined>(new Date());
     const [notas, setNotas] = useState('');
     const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
@@ -58,6 +59,15 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
             fetchOts();
         }
     }, [isOpen]);
+    
+    const consumoCalculado = useMemo(() => {
+        const inicial = parseFloat(pesoInicial);
+        const final = parseFloat(pesoFinal);
+        if (!isNaN(inicial) && !isNaN(final) && inicial >= final) {
+            return inicial - final;
+        }
+        return 0;
+    }, [pesoInicial, pesoFinal]);
 
     const otFiltered = useMemo(() => {
         if (!otSearch) return [];
@@ -74,7 +84,8 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
         setOtSearch('');
         setSelectedOt(null);
         setSelectedAislanteId('');
-        setConsumoKg('');
+        setPesoInicial('');
+        setPesoFinal('');
         setFecha(new Date());
         setNotas('');
     };
@@ -84,8 +95,8 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
             toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive" });
             return;
         }
-        const consumoNum = parseFloat(consumoKg);
-        if (!selectedOt || !selectedAislanteId || isNaN(consumoNum) || consumoNum <= 0) {
+        
+        if (!selectedOt || !selectedAislanteId || consumoCalculado <= 0) {
             toast({ title: "Datos incompletos", description: "Por favor, complete todos los campos requeridos.", variant: "destructive" });
             return;
         }
@@ -95,14 +106,14 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
             await registerAislanteConsumption({
                 otId: selectedOt.id,
                 aislanteId: selectedAislanteId,
-                consumoKg: consumoNum,
+                consumoKg: consumoCalculado,
                 fecha: fecha?.getTime() || Date.now(),
                 notas,
             }, user);
             
             toast({
                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Consumo Registrado</span></div>,
-                description: `Se descontaron ${consumoNum.toFixed(3)} Kg de aislante.`,
+                description: `Se descontaron ${consumoCalculado.toFixed(3)} Kg de aislante.`,
             });
             resetForm();
             onOpenChange(false);
@@ -120,7 +131,7 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
                 <DialogHeader>
                     <DialogTitle>Registrar Consumo de Aislante</DialogTitle>
                     <DialogDescription>
-                        Seleccione la OT, el tipo de aislante y el peso para registrar el consumo.
+                        Seleccione la OT, el tipo de aislante y los pesos para registrar el consumo.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-4 overflow-y-auto px-1">
@@ -176,9 +187,20 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
                         </Select>
                     </div>
                     
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="peso-inicial">Peso Inicial Carretel (Kg)</Label>
+                            <Input id="peso-inicial" type="number" placeholder="Ej: 10.5" value={pesoInicial} onChange={(e) => setPesoInicial(e.target.value)} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="peso-final">Peso Final Carretel (Kg)</Label>
+                            <Input id="peso-final" type="number" placeholder="Ej: 9.8" value={pesoFinal} onChange={(e) => setPesoFinal(e.target.value)} />
+                        </div>
+                    </div>
+
                     <div className="space-y-1.5">
-                        <Label htmlFor="consumo-kg">Consumo (Kg)</Label>
-                        <Input id="consumo-kg" type="number" placeholder="Ej: 0.5" value={consumoKg} onChange={(e) => setConsumoKg(e.target.value)} />
+                        <Label>Consumo Calculado (Kg)</Label>
+                        <Input value={consumoCalculado > 0 ? consumoCalculado.toFixed(3) : '0.000'} readOnly disabled className="font-bold text-lg" />
                     </div>
 
                     <div className="space-y-1.5">
@@ -202,7 +224,7 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
                     </div>
                 </div>
                 <div className="pt-4 mt-auto">
-                    <Button onClick={handleSubmit} disabled={isSaving || !selectedOt || !selectedAislanteId || !consumoKg} className="w-full">
+                    <Button onClick={handleSubmit} disabled={isSaving || !selectedOt || !selectedAislanteId || consumoCalculado <= 0} className="w-full">
                         {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
                         Guardar Consumo
                     </Button>
