@@ -57,15 +57,17 @@ type TimeFilter = 'today' | 'yesterday' | 'last7' | 'all';
 
 const getDateRange = (filter: TimeFilter): { from: Date, to: Date } | undefined => {
     const today = startOfToday();
-    const rangeMap = {
-        today: { from: startOfDay(new Date()), to: endOfDay(new Date()) },
-        yesterday: { from: startOfYesterday(), to: endOfYesterday() },
-        last7: { from: subDays(today, 6), to: endOfDay(new Date()) },
-    };
-    if (filter in rangeMap) {
-        return rangeMap[filter as keyof typeof rangeMap];
+    switch (filter) {
+        case 'today':
+            return { from: startOfDay(new Date()), to: endOfDay(new Date()) };
+        case 'yesterday':
+            return { from: startOfYesterday(), to: endOfYesterday() };
+        case 'last7':
+            // Correctly calculate the start of 7 days ago, including today.
+            return { from: startOfDay(subDays(today, 6)), to: endOfDay(new Date()) };
+        default:
+            return undefined;
     }
-    return undefined;
 };
 
 
@@ -146,8 +148,12 @@ export default function UserProfilePage() {
 
     const filteredTasks = useMemo(() => {
         const range = getDateRange(timeFilter);
+        
         const tasksInPeriod = range
-            ? allUserTasks.filter(task => isWithinInterval(new Date(task.completionTimestamp), {start: range.from!, end: range.to!}))
+            ? allUserTasks.filter(task => {
+                // Ensure completionTimestamp exists and is a valid number before creating a Date
+                return task.completionTimestamp && isWithinInterval(new Date(task.completionTimestamp), { start: range.from, end: range.to });
+            })
             : allUserTasks;
 
         const tasksSearched = taskSearchQuery
@@ -157,6 +163,7 @@ export default function UserProfilePage() {
         return tasksSearched.sort((a, b) => b.completionTimestamp - a.completionTimestamp);
 
     }, [allUserTasks, timeFilter, taskSearchQuery]);
+
 
     const totalPages = Math.ceil(filteredTasks.length / TASKS_PER_PAGE);
     const paginatedTasks = useMemo(() => {
@@ -482,5 +489,4 @@ export default function UserProfilePage() {
 
         </div>
     );
-
-    
+}
