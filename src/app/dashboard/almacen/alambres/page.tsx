@@ -32,6 +32,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { registerAlambreConsumption } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
+import { SpoolIcon } from '@/components/icons/spool-icon';
 
 
 const alambreSchema = z.object({
@@ -188,7 +189,7 @@ export default function AlambresPage() {
         <div className="p-4 md:p-8 space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-headline font-bold">Gestión de Alambre de Cobre</h1>
+                    <h1 className="text-3xl font-headline font-bold flex items-center gap-2"><SpoolIcon /> Gestión de Alambre de Cobre</h1>
                     <p className="text-muted-foreground">Inventario de alambre de cobre por diámetro y proveedor.</p>
                 </div>
                 <div className="flex gap-2">
