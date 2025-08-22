@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -29,7 +30,7 @@ import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/
 import type { Client, ClientWithId, Specification } from '@/components/client-form';
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
-import { startOfDay, endOfDay } from 'date-fns';
+import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
 import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten, SparePartItem } from './types';
 
 
@@ -86,6 +87,16 @@ export interface TaskHistoryDetail {
     startTime: number;
     endTime: number;
     duration: number; // in seconds
+}
+
+export interface AggregatedActivity {
+    totalTasks: number;
+    operativeTimeHours: number;
+    pausedTimeHours: number;
+    lunchTimeHours: number;
+    deadTimeHours: number;
+    avgPerformance: 'Eficiente' | 'Normal' | 'Lento' | 'N/A';
+    pausesByReason: Record<string, number>;
 }
 
 
@@ -614,18 +625,16 @@ export async function processOutsourcedOt(ot: OT, tasksToOutsource: string[]): P
     );
     const pendingTasksSnapshot = await getDocs(tasksQuery);
 
-    const tasksToUpdate = pendingTasksSnapshot.docs.filter(doc => {
-        const task = doc.data() as CurrentTaskInfo;
-        return tasksToOutsource.includes(task.details.task);
-    });
+    const tasksToUpdateRefs = pendingTasksSnapshot.docs
+        .filter(doc => tasksToOutsource.includes(doc.data().details.task))
+        .map(doc => doc.ref);
 
-    if (tasksToUpdate.length === 0) {
+    if (tasksToUpdateRefs.length === 0) {
         throw new Error("No hay tareas pendientes que coincidan con la selección para tercerizar.");
     }
     
-    tasksToUpdate.forEach(taskDoc => {
-        const taskRef = taskDoc.ref;
-        const updates: Partial<CompletedTask> = {
+    tasksToUpdateRefs.forEach(taskRef => {
+        const updates = {
             status: 'Finalizada',
             userId: 'tercerizado',
             startTime: now,
@@ -949,6 +958,105 @@ export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHi
         return []; // Return empty array on error
     }
 }
+
+// --- NEW AGGREGATED ACTIVITY FUNCTION ---
+export async function getAggregatedActivityForUser(userId: string, dateRange?: { from: Date, to: Date }): Promise<AggregatedActivity> {
+    await waitForAuth();
+    
+    // 1. Fetch all completed tasks for the user
+    const tasksQuery = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Finalizada"));
+    const tasksSnapshot = await getDocs(tasksQuery);
+    const allUserTasks = tasksSnapshot.docs.map(doc => doc.data() as CompletedTask);
+
+    // 2. Fetch all daily activity logs for the user (pauses, lunches, etc.)
+    let activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
+    if (dateRange) {
+        activityQuery = query(activityQuery, 
+            where("timestamp", ">=", dateRange.from.getTime()),
+            where("timestamp", "<=", dateRange.to.getTime())
+        );
+    }
+    const activitySnapshot = await getDocs(activityQuery);
+    const activityLogs = activitySnapshot.docs.map(doc => doc.data() as DailyActivity);
+
+    // 3. Initialize metrics
+    let totalTasks = 0;
+    let operativeTimeSeconds = 0;
+    let pausedTimeSeconds = 0;
+    let lunchTimeSeconds = 0;
+    const performanceRatios: number[] = [];
+    const pausesByReason: Record<string, number> = {};
+
+    // 4. Calculate operative time from task history
+    for (const task of allUserTasks) {
+        const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
+        const historySnapshot = await getDocs(historyCollectionRef);
+        let taskCompletedInPeriod = false;
+
+        historySnapshot.docs.forEach(doc => {
+            const session = doc.data() as TaskHistoryDetail;
+            if (!dateRange || isWithinInterval(new Date(session.startTime), dateRange)) {
+                operativeTimeSeconds += session.duration;
+                taskCompletedInPeriod = true;
+            }
+        });
+        
+        if (taskCompletedInPeriod) {
+            totalTasks++;
+            const { suggestedTime, actualTime } = task;
+            if (suggestedTime && actualTime) {
+                performanceRatios.push(actualTime / (suggestedTime * 3600));
+            }
+        }
+    }
+
+    // 5. Calculate pause and lunch times from activity logs
+    let totalWorkDaysInPeriod = 0;
+    if (dateRange) {
+        const uniqueDays = new Set<string>();
+        activityLogs.forEach(log => uniqueDays.add(log.date));
+        // Simple approximation: count unique work days. Doesn't account for weekends if no activity.
+        totalWorkDaysInPeriod = uniqueDays.size;
+    }
+
+
+    activityLogs.forEach(log => {
+        if (log.type === 'pause' && log.duration) {
+            pausedTimeSeconds += log.duration;
+            if (log.reason) {
+                pausesByReason[log.reason] = (pausesByReason[log.reason] || 0) + log.duration;
+            }
+        }
+        if (log.type === 'lunch' && log.duration) {
+            lunchTimeSeconds += log.duration;
+        }
+    });
+
+    // 6. Calculate dead time
+    const totalAccountedTimeSeconds = operativeTimeSeconds + pausedTimeSeconds + lunchTimeSeconds;
+    const theoreticalWorkSeconds = totalWorkDaysInPeriod * 9 * 3600; // 9 hours per day
+    const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - totalAccountedTimeSeconds);
+
+    // 7. Calculate average performance
+    const avgRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : null;
+    let avgPerformance: AggregatedActivity['avgPerformance'] = 'N/A';
+    if (avgRatio !== null) {
+        if (avgRatio < 0.9) avgPerformance = 'Eficiente';
+        else if (avgRatio <= 1.1) avgPerformance = 'Normal';
+        else avgPerformance = 'Lento';
+    }
+
+    return {
+        totalTasks,
+        operativeTimeHours: operativeTimeSeconds / 3600,
+        pausedTimeHours: pausedTimeSeconds / 3600,
+        lunchTimeHours: lunchTimeSeconds / 3600,
+        deadTimeHours: deadTimeSeconds / 3600,
+        avgPerformance,
+        pausesByReason,
+    };
+}
+
 
 
 export async function deleteAllIdealTimes(): Promise<void> {
@@ -1702,47 +1810,4 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
             transaction.update(otRef, { status: newStatus });
         }
     });
-}
-
-export async function markOtAsOutsourced(ot: OT, tasksToOutsource: string[]): Promise<void> {
-  await waitForAuth();
-  const now = Date.now();
-  const batch = writeBatch(db);
-
-  const tasksQuery = query(
-    TasksCollection,
-    where('otId', '==', ot.id),
-    where('status', '==', 'Pendiente')
-  );
-  const pendingTasksSnapshot = await getDocs(tasksQuery);
-
-  const tasksToUpdate = pendingTasksSnapshot.docs.filter(doc => {
-    const task = doc.data() as CurrentTaskInfo;
-    return tasksToOutsource.includes(task.details.task);
-  });
-
-  if (tasksToUpdate.length === 0) {
-    throw new Error("No hay tareas pendientes que coincidan con la selección para tercerizar.");
-  }
-  
-  tasksToUpdate.forEach(taskDoc => {
-    const taskRef = taskDoc.ref;
-    const updates: Partial<CompletedTask> = {
-      status: 'Finalizada',
-      userId: 'tercerizado',
-      startTime: now,
-      accumulatedTime: 0,
-      actualTime: 0,
-      date: new Date().toLocaleDateString('es-AR'),
-      completionTimestamp: now,
-      origin: 'outsourced',
-    };
-    batch.update(taskRef, updates);
-  });
-  
-  const otRef = doc(OTsCollection, ot.id);
-  batch.update(otRef, { isOutsourced: true });
-  
-  await batch.commit();
-  await reEvaluateOtStatus(ot.id);
 }
