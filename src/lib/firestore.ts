@@ -602,6 +602,17 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
     });
 }
 
+export async function markOtAsOutsourced(otId: string, outsourcedTasks: string[]): Promise<void> {
+    await waitForAuth();
+    if (!otId || !outsourcedTasks || outsourcedTasks.length === 0) {
+        throw new Error("Se requiere OT ID y una lista de tareas.");
+    }
+    const otRef = doc(OTsCollection, otId);
+    await updateDoc(otRef, {
+        outsourcedTasks: outsourcedTasks
+    });
+}
+
 
 // --- Task Management ---
 
