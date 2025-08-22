@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -616,41 +615,41 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
 export async function processOutsourcedOt(ot: OT, tasksToOutsource: string[]): Promise<void> {
     await waitForAuth();
     const now = Date.now();
-    const batch = writeBatch(db);
-
-    const tasksQuery = query(
-        TasksCollection,
-        where('otId', '==', ot.id),
-        where('status', '==', 'Pendiente')
-    );
-    const pendingTasksSnapshot = await getDocs(tasksQuery);
-
-    const tasksToUpdateRefs = pendingTasksSnapshot.docs
-        .filter(doc => tasksToOutsource.includes(doc.data().details.task))
-        .map(doc => doc.ref);
-
-    if (tasksToUpdateRefs.length === 0) {
-        throw new Error("No hay tareas pendientes que coincidan con la selección para tercerizar.");
-    }
     
-    tasksToUpdateRefs.forEach(taskRef => {
-        const updates = {
-            status: 'Finalizada',
-            userId: 'tercerizado',
-            startTime: now,
-            accumulatedTime: 0,
-            actualTime: 0,
-            date: new Date().toLocaleDateString('es-AR'),
-            completionTimestamp: now,
-            origin: 'outsourced',
-        };
-        batch.update(taskRef, updates);
+    await runTransaction(db, async (transaction) => {
+        const tasksQuery = query(
+            TasksCollection,
+            where('otId', '==', ot.id),
+            where('status', '==', 'Pendiente')
+        );
+        const pendingTasksSnapshot = await getDocs(tasksQuery); // Non-transactional read inside a transaction is okay for this use case
+
+        const tasksToUpdateRefs = pendingTasksSnapshot.docs
+            .filter(doc => tasksToOutsource.includes(doc.data().details.task))
+            .map(doc => doc.ref);
+
+        if (tasksToUpdateRefs.length === 0) {
+            throw new Error("No hay tareas pendientes que coincidan con la selección para tercerizar.");
+        }
+        
+        tasksToUpdateRefs.forEach(taskRef => {
+            const updates = {
+                status: 'Finalizada' as const,
+                userId: 'tercerizado',
+                startTime: now,
+                accumulatedTime: 0,
+                actualTime: 0,
+                date: new Date().toLocaleDateString('es-AR'),
+                completionTimestamp: now,
+                origin: 'outsourced',
+            };
+            transaction.update(taskRef, updates);
+        });
+        
+        const otRef = doc(OTsCollection, ot.id);
+        transaction.update(otRef, { isOutsourced: true });
     });
     
-    const otRef = doc(OTsCollection, ot.id);
-    batch.update(otRef, { isOutsourced: true });
-    
-    await batch.commit();
     await reEvaluateOtStatus(ot.id);
 }
 
@@ -963,23 +962,18 @@ export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHi
 export async function getAggregatedActivityForUser(userId: string, dateRange?: { from: Date, to: Date }): Promise<AggregatedActivity> {
     await waitForAuth();
     
-    // 1. Fetch all completed tasks for the user
     const tasksQuery = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Finalizada"));
     const tasksSnapshot = await getDocs(tasksQuery);
     const allUserTasks = tasksSnapshot.docs.map(doc => doc.data() as CompletedTask);
 
-    // 2. Fetch all daily activity logs for the user (pauses, lunches, etc.)
-    let activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
-    if (dateRange) {
-        activityQuery = query(activityQuery, 
-            where("timestamp", ">=", dateRange.from.getTime()),
-            where("timestamp", "<=", dateRange.to.getTime())
-        );
-    }
+    const activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
     const activitySnapshot = await getDocs(activityQuery);
-    const activityLogs = activitySnapshot.docs.map(doc => doc.data() as DailyActivity);
+    const allActivityLogs = activitySnapshot.docs.map(doc => doc.data() as DailyActivity);
+    
+    const activityLogs = dateRange 
+        ? allActivityLogs.filter(log => isWithinInterval(new Date(log.timestamp), dateRange))
+        : allActivityLogs;
 
-    // 3. Initialize metrics
     let totalTasks = 0;
     let operativeTimeSeconds = 0;
     let pausedTimeSeconds = 0;
@@ -987,7 +981,6 @@ export async function getAggregatedActivityForUser(userId: string, dateRange?: {
     const performanceRatios: number[] = [];
     const pausesByReason: Record<string, number> = {};
 
-    // 4. Calculate operative time from task history
     for (const task of allUserTasks) {
         const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
         const historySnapshot = await getDocs(historyCollectionRef);
@@ -1010,15 +1003,12 @@ export async function getAggregatedActivityForUser(userId: string, dateRange?: {
         }
     }
 
-    // 5. Calculate pause and lunch times from activity logs
     let totalWorkDaysInPeriod = 0;
     if (dateRange) {
         const uniqueDays = new Set<string>();
         activityLogs.forEach(log => uniqueDays.add(log.date));
-        // Simple approximation: count unique work days. Doesn't account for weekends if no activity.
         totalWorkDaysInPeriod = uniqueDays.size;
     }
-
 
     activityLogs.forEach(log => {
         if (log.type === 'pause' && log.duration) {
@@ -1032,12 +1022,10 @@ export async function getAggregatedActivityForUser(userId: string, dateRange?: {
         }
     });
 
-    // 6. Calculate dead time
     const totalAccountedTimeSeconds = operativeTimeSeconds + pausedTimeSeconds + lunchTimeSeconds;
-    const theoreticalWorkSeconds = totalWorkDaysInPeriod * 9 * 3600; // 9 hours per day
+    const theoreticalWorkSeconds = totalWorkDaysInPeriod * 9 * 3600;
     const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - totalAccountedTimeSeconds);
 
-    // 7. Calculate average performance
     const avgRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : null;
     let avgPerformance: AggregatedActivity['avgPerformance'] = 'N/A';
     if (avgRatio !== null) {
@@ -1811,3 +1799,4 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         }
     });
 }
+    
