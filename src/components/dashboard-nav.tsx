@@ -1,10 +1,9 @@
-
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarContent } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -95,6 +94,7 @@ const navItems = {
         { href: '/dashboard/admin/responsive-mockup', label: 'Responsive', icon: Tablet },
         { href: '/dashboard/admin/calendar-mockup', label: 'Calendario', icon: Calendar },
         { href: '/dashboard/admin/crm-mockup', label: 'CRM de Pedidos', icon: FileText },
+        { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
       ]
     },
   ],
@@ -192,8 +192,8 @@ export function DashboardNav() {
                             <Link href={subItem.href} onClick={handleLinkClick}>
                               <SidebarMenuButton
                                   isActive={pathname === subItem.href}
-                                  className={cn("w-full justify-start", subItem.disabled && "text-muted-foreground/70 cursor-not-allowed")}
-                                  disabled={subItem.disabled}
+                                  className={cn("w-full justify-start", (subItem as any).disabled && "text-muted-foreground/70 cursor-not-allowed")}
+                                  disabled={(subItem as any).disabled}
                                 >
                                   {SubIcon && <SubIcon className="h-5 w-5 mr-3" />}
                                   <span>{subItem.label}</span>

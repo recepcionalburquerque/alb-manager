@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -19,16 +18,17 @@ import type { CompletedTask } from '../../../tasks/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import type { DailyActivity, IdealTime, TaskHistoryDetail } from '@/lib/firestore';
+import type { DailyActivity, IdealTime, TaskHistoryDetail, AggregatedActivity } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, getDocs, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { getTaskHistoryDetails } from '@/lib/firestore'; // Importar la nueva función
+import { getTaskHistoryDetails, getAggregatedActivityForUser } from '@/lib/firestore';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { es } from 'date-fns/locale';
+import type { DateRange } from 'react-day-picker';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const NOTIFICATION_SETTINGS_KEY = 'user_notification_settings';
@@ -63,8 +63,6 @@ export default function UserProfilePage() {
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
     const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]); // All tasks for the user from DB
-    const [allUserSuspendedTasks, setAllUserSuspendedTasks] = useState<CompletedTask[]>([]);
-    const [allDailyActivity, setAllDailyActivity] = useState<DailyActivity[]>([]);
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [avatar, setAvatar] = useState<string | null>(null);
     const [timeFilter, setTimeFilter] = useState<TimeFilter>('today');
@@ -76,6 +74,8 @@ export default function UserProfilePage() {
     const [selectedTaskForHistory, setSelectedTaskForHistory] = useState<CompletedTask | null>(null);
     const [taskHistoryDetails, setTaskHistoryDetails] = useState<TaskHistoryDetail[]>([]);
     const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+    const [performanceMetrics, setPerformanceMetrics] = useState<AggregatedActivity | null>(null);
+
 
     const handleShowHistory = async (task: CompletedTask) => {
         setSelectedTaskForHistory(task);
@@ -92,14 +92,15 @@ export default function UserProfilePage() {
         }
     };
 
-    const getDateRange = (filter: TimeFilter) => {
-        if (filter === 'all') return null;
+    const getDateRange = (filter: TimeFilter): DateRange | undefined => {
+        if (filter === 'all') return undefined; // No date range for all time
         const today = startOfToday();
-        return {
-            today: { start: startOfDay(new Date()), end: endOfDay(new Date()) },
-            yesterday: { start: startOfYesterday(), end: endOfYesterday() },
-            last7: { start: subDays(today, 6), end: endOfDay(new Date()) },
-        }[filter];
+        const rangeMap = {
+            today: { from: startOfDay(new Date()), to: endOfDay(new Date()) },
+            yesterday: { from: startOfYesterday(), to: endOfYesterday() },
+            last7: { from: subDays(today, 6), to: endOfDay(new Date()) },
+        };
+        return rangeMap[filter];
     };
 
     useEffect(() => {
@@ -108,59 +109,54 @@ export default function UserProfilePage() {
             return;
         }
     
-        setIsLoading(true);
-        
-        let q = query(
-            collection(db, 'tasks'),
-            where('userId', '==', userId),
-            where('status', '==', 'Finalizada')
-        );
-        
-        const tasksUnsubscribe = onSnapshot(q, (snapshot) => {
+        const tasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Finalizada'));
+        const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
             const tasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
             setAllUserTasks(tasks);
-            setIsLoading(false);
         }, (error) => {
             console.error('Failed to listen to user tasks:', error);
             toast({ title: "Error de Base de Datos", description: "No se pudo cargar el historial de tareas.", variant: "destructive" });
-            setIsLoading(false);
         });
         
-        const suspendedTasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Suspendida'));
-        const suspendedUnsubscribe = onSnapshot(suspendedTasksQuery, (snapshot) => {
-             setAllUserSuspendedTasks(snapshot.docs.map((doc) => doc.data() as CompletedTask));
-        });
-
-        const activityQuery = query(collection(db, 'daily_activity'), where('userId', '==', userId));
-        const activityUnsubscribe = onSnapshot(activityQuery, (snapshot) => {
-            setAllDailyActivity(snapshot.docs.map((doc) => doc.data() as DailyActivity));
-        });
-
         const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
             setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
         });
 
         return () => {
             tasksUnsubscribe();
-            suspendedUnsubscribe();
-            activityUnsubscribe();
             idealTimesUnsubscribe();
         };
     }, [userId, toast]);
+    
+    useEffect(() => {
+        const dateRange = getDateRange(timeFilter);
+        if (userId && dateRange) {
+            setIsLoading(true);
+            startTransition(async () => {
+                const metrics = await getAggregatedActivityForUser(userId, dateRange);
+                setPerformanceMetrics(metrics);
+                setIsLoading(false);
+            });
+        } else if (userId) { // Handle "all" time filter
+            setIsLoading(true);
+            startTransition(async () => {
+                 const metrics = await getAggregatedActivityForUser(userId, undefined);
+                 setPerformanceMetrics(metrics);
+                 setIsLoading(false);
+            });
+        }
+    }, [timeFilter, userId]);
 
     const filteredTasks = useMemo(() => {
-        // 1. Filter by date range
         const range = getDateRange(timeFilter);
         const tasksInPeriod = range
-            ? allUserTasks.filter(task => isWithinInterval(new Date(task.completionTimestamp), range))
+            ? allUserTasks.filter(task => isWithinInterval(new Date(task.completionTimestamp), {start: range.from!, end: range.to!}))
             : allUserTasks;
 
-        // 2. Filter by search query
         const tasksSearched = taskSearchQuery
             ? tasksInPeriod.filter(task => task.otId.toLowerCase().includes(taskSearchQuery.toLowerCase()))
             : tasksInPeriod;
         
-        // 3. Sort the final list
         return tasksSearched.sort((a, b) => b.completionTimestamp - a.completionTimestamp);
 
     }, [allUserTasks, timeFilter, taskSearchQuery]);
@@ -181,23 +177,6 @@ export default function UserProfilePage() {
         return map;
     }, [idealTimes]);
 
-    const filteredSuspendedTasks = useMemo(() => {
-        const range = getDateRange(timeFilter);
-        if (!range) return allUserSuspendedTasks;
-        return allUserSuspendedTasks.filter(task => {
-            if (!task.suspensionTimestamp) return false;
-            return isWithinInterval(new Date(task.suspensionTimestamp), range);
-        });
-    }, [allUserSuspendedTasks, timeFilter]);
-
-    const filteredActivity = useMemo(() => {
-        const range = getDateRange(timeFilter);
-        if (!range) return allDailyActivity;
-        return allDailyActivity.filter(activity => {
-            if (!activity.timestamp) return false;
-            return isWithinInterval(new Date(activity.timestamp), range);
-        });
-    }, [allDailyActivity, timeFilter]);
 
     useEffect(() => {
         const foundUser = userDatabase.users.find(u => u.id === userId);
@@ -218,60 +197,6 @@ export default function UserProfilePage() {
         loadUser();
     }, [userId, loadUser]);
 
-    const performanceMetrics = useMemo(() => {
-        const range = getDateRange(timeFilter);
-        const tasksInPeriod = range
-            ? allUserTasks.filter(task => isWithinInterval(new Date(task.completionTimestamp), range))
-            : allUserTasks;
-        
-        const totalProductiveSeconds =
-            tasksInPeriod.reduce((acc, task) => acc + (task.actualTime || 0), 0) +
-            filteredSuspendedTasks.reduce((acc, task) => acc + (task.elapsedTime || 0), 0);
-
-        const validActivities = filteredActivity.filter(p => typeof p.duration === 'number' && p.duration > 0);
-        
-        const pauses = validActivities.filter(p => p.type === 'pause');
-        const pausesSeconds = pauses.reduce((acc, p) => acc + (p.duration || 0), 0);
-        const pausesByReason = pauses.reduce((acc, p) => {
-            const reason = p.reason || 'Otro';
-            acc[reason] = (acc[reason] || 0) + (p.duration || 0);
-            return acc;
-        }, {} as Record<string, number>);
-    
-        const lunchSeconds = validActivities.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
-    
-        const workDaysInPeriod = new Set();
-        [...tasksInPeriod, ...filteredSuspendedTasks, ...filteredActivity].forEach(item => {
-            const timestamp = (item as CompletedTask).completionTimestamp || (item as any).suspensionTimestamp || item.timestamp;
-            if (timestamp) {
-                workDaysInPeriod.add(format(new Date(timestamp), 'yyyy-MM-dd'));
-            }
-        });
-        
-        const totalWorkSecondsTheoric = workDaysInPeriod.size * WORKDAY_HOURS * 3600;
-        
-        const totalAccountedTime = totalProductiveSeconds + pausesSeconds + lunchSeconds;
-        const deadTimeSeconds = Math.max(0, totalWorkSecondsTheoric - totalAccountedTime);
-    
-        const allTasksForPerf = [...tasksInPeriod, ...filteredSuspendedTasks];
-        const performanceRatios = allTasksForPerf
-            .map(t => (t.suggestedTime ? ((t.actualTime || t.elapsedTime || 0) / 3600) / t.suggestedTime : null))
-            .filter((r): r is number => r !== null);
-    
-        const avgPerformanceRatio = performanceRatios.length > 0 ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length : 1;
-        const avgPerformance = getPerformanceFromTimes(1, avgPerformanceRatio);
-    
-        return {
-            operativeTimeHours: totalProductiveSeconds / 3600,
-            extraTimeHours: 0,
-            pausedTimeHours: pausesSeconds / 3600,
-            pausesByReason,
-            lunchTimeHours: lunchSeconds / 3600,
-            deadTimeHours: deadTimeSeconds / 3600,
-            totalTasks: tasksInPeriod.length,
-            avgPerformance,
-        };
-    }, [allUserTasks, filteredSuspendedTasks, filteredActivity, timeFilter]);
 
     if (!user) {
         return (
@@ -283,7 +208,7 @@ export default function UserProfilePage() {
 
     const isAdminViewing = loggedInUser?.role === 'Administrador';
     
-    const metricCards = [
+    const metricCards = performanceMetrics ? [
         { icon: CheckCircle, label: "Tareas Completadas", value: performanceMetrics.totalTasks, iconColor: "text-primary" },
         { icon: Timer, label: "T. Operativo", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
           popoverContent: ( <div><p>Tiempo productivo total registrado en tareas.</p></div> )
@@ -303,13 +228,10 @@ export default function UserProfilePage() {
             )
         },
         { icon: Utensils, label: "T. de Almuerzo", value: formatHoursAndMinutes(performanceMetrics.lunchTimeHours), iconColor: "text-indigo-500" },
-        ...(isAdminViewing ? [{ icon: PlusCircle, label: "T. Extra", value: formatHoursAndMinutes(performanceMetrics.extraTimeHours), iconColor: "text-blue-600",
-            popoverContent: ( <div><p>Tiempo productivo registrado fuera de la jornada laboral estándar.</p></div> )
-        }] : []),
         { icon: Skull, label: "T. Muerto", value: formatHoursAndMinutes(performanceMetrics.deadTimeHours), iconColor: "text-red-600",
             popoverContent: ( <div><p>Tiempo dentro de la jornada no justificado por tareas, pausas o almuerzo.</p></div> )
         },
-    ];
+    ] : [];
 
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
@@ -341,7 +263,7 @@ export default function UserProfilePage() {
                                     <CardDescription>{user.role}</CardDescription>
                                 </div>
                                 {user.role === 'Operario' && (
-                                    <Select value={timeFilter} onValueChange={(value) => startTransition(() => setTimeFilter(value as TimeFilter))}>
+                                    <Select value={timeFilter} onValueChange={(value) => setTimeFilter(value as TimeFilter)}>
                                         <SelectTrigger className="w-full md:w-[180px]">
                                             <SelectValue placeholder="Filtrar período" />
                                         </SelectTrigger>
@@ -357,7 +279,7 @@ export default function UserProfilePage() {
                         </CardHeader>
                         {user.role === 'Operario' && (
                             <CardContent className="space-y-4">
-                               { (isPending || isLoading) ? (
+                               { (isPending || isLoading || !performanceMetrics) ? (
                                     <div className="flex justify-center items-center h-40">
                                         <Loader2 className="h-8 w-8 animate-spin" />
                                     </div>

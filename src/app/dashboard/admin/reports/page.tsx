@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
@@ -26,7 +25,7 @@ import { availableTasks } from '@/lib/constants';
 import { Input } from '@/components/ui/input';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, getDocs, Timestamp } from 'firebase/firestore';
-import type { DailyActivity } from '@/lib/firestore';
+import { getAggregatedActivityForUser, AggregatedActivity, DailyActivity } from '@/lib/firestore';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const WORKDAY_HOURS = 9;
@@ -118,8 +117,7 @@ export default function ReportsPage() {
 
     // State for data fetched based on date ranges
     const [kpiTasks, setKpiTasks] = useState<CompletedTask[]>([]);
-    const [operatorTasks, setOperatorTasks] = useState<CompletedTask[]>([]);
-    const [operatorActivity, setOperatorActivity] = useState<DailyActivity[]>([]);
+    const [operatorActivityData, setOperatorActivityData] = useState<Record<string, AggregatedActivity>>({});
     const [otHighlightsTasks, setOtHighlightsTasks] = useState<CompletedTask[]>([]);
     
     // **NEW** State for Cost Analysis
@@ -166,28 +164,6 @@ export default function ReportsPage() {
         };
     }, []);
 
-    const createDateRangeQuery = (
-        collectionName: string,
-        dateRange: DateRange | undefined,
-        setData: React.Dispatch<React.SetStateAction<any[]>>
-    ) => {
-        if (!dateRange?.from) return () => {};
-
-        const from = startOfDay(dateRange.from);
-        const to = endOfDay(dateRange.to || dateRange.from);
-        
-        const q = query(collection(db, collectionName), 
-            where('timestamp', '>=', from),
-            where('timestamp', '<=', to)
-        );
-
-        return onSnapshot(q, (snapshot) => {
-            setData(snapshot.docs.map(doc => doc.data()));
-        }, (error) => {
-            console.error(`Error fetching ${collectionName}:`, error);
-        });
-    };
-
     const createTasksDateRangeQuery = (
         dateRange: DateRange | undefined,
         setData: React.Dispatch<React.SetStateAction<any[]>>
@@ -216,14 +192,21 @@ export default function ReportsPage() {
         const unsub = createTasksDateRangeQuery(kpiDateRange, setKpiTasks);
         return () => unsub();
     }, [kpiDateRange]);
-
+    
     useEffect(() => {
-        const unsubTasks = createTasksDateRangeQuery(operatorDateRange, setOperatorTasks);
-        const unsubActivity = createDateRangeQuery('daily_activity', operatorDateRange, setOperatorActivity);
-        return () => {
-            unsubTasks();
-            unsubActivity();
-        };
+        if (!operatorDateRange?.from) return;
+        
+        startTransition(async () => {
+            const operatorIds = operators.map(op => op.id);
+            const promises = operatorIds.map(id => getAggregatedActivityForUser(id, operatorDateRange));
+            const results = await Promise.all(promises);
+            const activityMap: Record<string, AggregatedActivity> = {};
+            results.forEach((res, index) => {
+                activityMap[operatorIds[index]] = res;
+            });
+            setOperatorActivityData(activityMap);
+        });
+
     }, [operatorDateRange]);
 
     useEffect(() => {
@@ -321,43 +304,20 @@ export default function ReportsPage() {
 
     const operatorPerformance = useMemo(() => {
         const performanceByOperator = operators.map(user => {
-            const userTasks = operatorTasks.filter(t => t.userId === user.id);
-            const userActivity = operatorActivity.filter(a => a.userId === user.id);
-
-            if (userTasks.length === 0) {
+            const activity = operatorActivityData[user.id];
+            if (!activity) {
                 return { id: user.id, name: user.name, tasksCompleted: 0, avgPerformance: 'N/A', operativeTimeHours: 0, pausedTimeHours: 0, deadTimeHours: 0 };
-            }
-
-            const operativeTimeSeconds = userTasks.reduce((acc, task) => acc + task.actualTime, 0);
-            const pausedTimeSeconds = userActivity.filter(p => p.type === 'pause').reduce((acc, p) => acc + (p.duration || 0), 0);
-            const lunchTimeSeconds = userActivity.filter(p => p.type === 'lunch').reduce((acc, p) => acc + (p.duration || 0), 0);
-            
-            const workDays = new Set(userTasks.map(t => new Date(t.completionTimestamp).toDateString())).size;
-
-            const totalWorkSeconds = workDays * WORKDAY_HOURS * 3600;
-            const totalAccountedTime = operativeTimeSeconds + pausedTimeSeconds + lunchTimeSeconds;
-            const deadTimeSeconds = Math.max(0, totalWorkSeconds - totalAccountedTime);
-            
-            const performanceScores: number[] = userTasks.map(task => getPerformanceRatio(task.suggestedTime, task.actualTime / 3600))
-                .filter((r): r is number => r !== null);
-            
-            let avgPerformance = 'N/A';
-            if (performanceScores.length > 0) {
-                const avgRatio = performanceScores.reduce((acc, r) => acc + r, 0) / performanceScores.length;
-                if (avgRatio < 0.90) avgPerformance = 'Eficiente';
-                else if (avgRatio <= 1.10) avgPerformance = 'Normal';
-                else avgPerformance = 'Lento';
             }
 
             return { 
                 id: user.id, 
                 name: user.name, 
                 avatarUrl: user.avatarUrl, 
-                tasksCompleted: userTasks.length, 
-                avgPerformance, 
-                operativeTimeHours: operativeTimeSeconds / 3600, 
-                pausedTimeHours: (pausedTimeSeconds + lunchTimeSeconds) / 3600, 
-                deadTimeHours: deadTimeSeconds / 3600 
+                tasksCompleted: activity.totalTasks, 
+                avgPerformance: activity.avgPerformance, 
+                operativeTimeHours: activity.operativeTimeHours, 
+                pausedTimeHours: activity.pausedTimeHours, 
+                deadTimeHours: activity.deadTimeHours 
             };
         });
 
@@ -381,7 +341,7 @@ export default function ReportsPage() {
             return op.avgPerformance === performanceFilter;
         });
 
-    }, [operatorTasks, operatorActivity, performanceFilter, sortConfig]);
+    }, [operatorActivityData, performanceFilter, sortConfig]);
 
      const handleSort = (key: SortableColumn) => {
         startTransition(() => {
@@ -412,6 +372,7 @@ export default function ReportsPage() {
                 op.name,
                 op.tasksCompleted,
                 formatHoursAndMinutes(op.operativeTimeHours),
+                formatHoursAndMinutes(op.pausedTimeHours),
                 formatHoursAndMinutes(op.pausedTimeHours),
                 formatHoursAndMinutes(op.deadTimeHours),
                 op.avgPerformance
@@ -639,7 +600,7 @@ export default function ReportsPage() {
                                     <SelectItem value="Lento">Lento</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <DateRangePicker dateRange={operatorDateRange} onDateRangeChange={(range) => startTransition(() => setOperatorDateRange(range))} />
+                            <DateRangePicker dateRange={operatorDateRange} onDateRangeChange={(range) => setOperatorDateRange(range)} />
                             <Button variant="outline" size="sm" onClick={handleExportPDF} className="h-10">
                                 <FileDown className="mr-2 h-4 w-4" />
                                 Exportar
