@@ -151,9 +151,16 @@ export interface Ventilador extends StockItem {
 }
 
 export interface Impulsor extends StockItem {
-  codigoInterno: string;
-  modelosCompatibles: string;
+  id: string;
+  codigoInterno: string; // The user-facing "main model" e.g., "Z6" or "60-45-200-1"
+  modelosCompatibles?: string; // Comma-separated list of other models
   diametroExterior: number;
   material: 'Noryl' | 'Bronce';
   marca?: string;
+}
+
+export interface Cable extends StockItem {
+  seccion: string; // E.g., "2.5mm²"
+  aplicacion?: 'Bobinados' | 'Soldadura' | 'Otra';
+  // la cantidad en StockItem ya representa los metros
 }
