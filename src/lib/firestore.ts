@@ -612,7 +612,7 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
     });
 }
 
-export async function processOutsourcedOt(ot: OT, tasksToOutsource: string[]): Promise<void> {
+export async function markOtAsOutsourced(ot: OT, tasksToOutsource: string[]): Promise<void> {
     await waitForAuth();
     const now = Date.now();
     
@@ -923,23 +923,6 @@ export async function logDailyActivity(activity: DailyActivity): Promise<void> {
     }
 }
 
-export async function getDailyActivityForUser(userId: string, startDate: Date, endDate: Date): Promise<DailyActivity[]> {
-    try {
-        await waitForAuth();
-        const q = query(
-            DailyActivityCollection,
-            where("userId", "==", userId),
-            where("timestamp", ">=", Timestamp.fromDate(startDate)),
-            where("timestamp", "<=", Timestamp.fromDate(endDate))
-        );
-        const snapshot = await getDocs(q);
-        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as DailyActivity));
-    } catch (error) {
-        console.error("Error fetching daily activity:", error);
-        return [];
-    }
-}
-
 export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHistoryDetail[]> {
     await waitForAuth();
     
@@ -958,35 +941,29 @@ export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHi
     }
 }
 
-// --- NEW AGGREGATED ACTIVITY FUNCTION ---
+
 export async function getAggregatedActivityForUser(userId: string, dateRange?: { from: Date; to: Date }): Promise<AggregatedActivity> {
     await waitForAuth();
   
-    // Fetch all tasks for the user, regardless of completion date.
+    // Fetch all tasks for the user.
     const tasksQuery = query(TasksCollection, where("userId", "==", userId));
     const tasksSnapshot = await getDocs(tasksQuery);
     const allUserTasks = tasksSnapshot.docs.map(doc => doc.data() as CompletedTask);
   
-    // Fetch activity logs for the user within the date range.
-    const activityQuery = query(
-      DailyActivityCollection,
-      where("userId", "==", userId)
-    );
+    // Fetch activity logs for the user.
+    const activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
     const activitySnapshot = await getDocs(activityQuery);
     const allActivityLogs = activitySnapshot.docs.map(doc => doc.data() as DailyActivity);
   
-    const activityLogs = dateRange
+    const activityLogsInPeriod = dateRange
       ? allActivityLogs.filter(log => isWithinInterval(new Date(log.timestamp), dateRange))
       : allActivityLogs;
   
     let operativeTimeSeconds = 0;
-    let pausedTimeSeconds = 0;
-    let lunchTimeSeconds = 0;
     const performanceRatios: number[] = [];
-    const pausesByReason: Record<string, number> = {};
     const completedTasksInPeriod = new Set<string>();
   
-    // 1. Calculate operative time by analyzing history subcollections
+    // 1. Calculate operative time by analyzing the history subcollection of every task.
     for (const task of allUserTasks) {
       if (!task.uniqueId) continue;
       const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
@@ -996,17 +973,20 @@ export async function getAggregatedActivityForUser(userId: string, dateRange?: {
         const session = doc.data() as TaskHistoryDetail;
         if (!dateRange || isWithinInterval(new Date(session.startTime), dateRange)) {
           operativeTimeSeconds += session.duration;
-  
-          // If the task was also completed in the period, add it to performance calculation
-          if (task.status === 'Finalizada' && task.completionTimestamp && (!dateRange || isWithinInterval(new Date(task.completionTimestamp), dateRange))) {
-              completedTasksInPeriod.add(task.uniqueId);
-          }
         }
       });
+
+      // Also check if the task itself was completed in the period to count it for performance.
+      if (task.status === 'Finalizada' && task.completionTimestamp && (!dateRange || isWithinInterval(new Date(task.completionTimestamp), dateRange))) {
+        completedTasksInPeriod.add(task.uniqueId);
+      }
     }
     
-    // 2. Process daily activity logs for pauses and lunch
-    activityLogs.forEach(log => {
+    // 2. Process daily activity logs for pauses and lunch within the period.
+    let pausedTimeSeconds = 0;
+    let lunchTimeSeconds = 0;
+    const pausesByReason: Record<string, number> = {};
+    activityLogsInPeriod.forEach(log => {
         if (log.type === 'pause' && log.duration) {
             pausedTimeSeconds += log.duration;
             if (log.reason) {
@@ -1018,7 +998,7 @@ export async function getAggregatedActivityForUser(userId: string, dateRange?: {
         }
     });
 
-    // 3. Calculate performance based on tasks completed in the period
+    // 3. Calculate performance based ONLY on tasks completed in the period.
     allUserTasks.forEach(task => {
         if (completedTasksInPeriod.has(task.uniqueId)) {
             const { suggestedTime, actualTime } = task;
@@ -1034,8 +1014,7 @@ export async function getAggregatedActivityForUser(userId: string, dateRange?: {
     // 4. Calculate dead time
     let totalWorkDaysInPeriod = 0;
     if (dateRange) {
-        const uniqueDays = new Set<string>();
-        activityLogs.forEach(log => uniqueDays.add(log.date));
+        const uniqueDays = new Set<string>(activityLogsInPeriod.map(log => log.date));
         totalWorkDaysInPeriod = uniqueDays.size;
     }
   
