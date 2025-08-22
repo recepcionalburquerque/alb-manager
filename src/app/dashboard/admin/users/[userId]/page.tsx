@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -54,6 +55,20 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
 
 type TimeFilter = 'today' | 'yesterday' | 'last7' | 'all';
 
+const getDateRange = (filter: TimeFilter): { from: Date, to: Date } | undefined => {
+    const today = startOfToday();
+    const rangeMap = {
+        today: { from: startOfDay(new Date()), to: endOfDay(new Date()) },
+        yesterday: { from: startOfYesterday(), to: endOfYesterday() },
+        last7: { from: subDays(today, 6), to: endOfDay(new Date()) },
+    };
+    if (filter in rangeMap) {
+        return rangeMap[filter as keyof typeof rangeMap];
+    }
+    return undefined;
+};
+
+
 export default function UserProfilePage() {
     const params = useParams();
     const router = useRouter();
@@ -92,17 +107,6 @@ export default function UserProfilePage() {
         }
     };
 
-    const getDateRange = (filter: TimeFilter): DateRange | undefined => {
-        if (filter === 'all') return undefined; // No date range for all time
-        const today = startOfToday();
-        const rangeMap = {
-            today: { from: startOfDay(new Date()), to: endOfDay(new Date()) },
-            yesterday: { from: startOfYesterday(), to: endOfYesterday() },
-            last7: { from: subDays(today, 6), to: endOfDay(new Date()) },
-        };
-        return rangeMap[filter];
-    };
-
     useEffect(() => {
         if (!userId) {
             setIsLoading(false);
@@ -130,19 +134,12 @@ export default function UserProfilePage() {
     
     useEffect(() => {
         const dateRange = getDateRange(timeFilter);
-        if (userId && dateRange) {
+        if (userId) {
             setIsLoading(true);
             startTransition(async () => {
                 const metrics = await getAggregatedActivityForUser(userId, dateRange);
                 setPerformanceMetrics(metrics);
                 setIsLoading(false);
-            });
-        } else if (userId) { // Handle "all" time filter
-            setIsLoading(true);
-            startTransition(async () => {
-                 const metrics = await getAggregatedActivityForUser(userId, undefined);
-                 setPerformanceMetrics(metrics);
-                 setIsLoading(false);
             });
         }
     }, [timeFilter, userId]);
@@ -485,4 +482,5 @@ export default function UserProfilePage() {
 
         </div>
     );
-}
+
+    
