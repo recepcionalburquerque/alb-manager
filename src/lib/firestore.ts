@@ -602,44 +602,46 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
     });
 }
 
-export async function processOutsourcedOt(ot: OT, tasksToOutsource: string[], idealTimes: IdealTime[]): Promise<void> {
+export async function processOutsourcedOt(ot: OT, tasksToOutsource: string[]): Promise<void> {
     await waitForAuth();
-    const batch = writeBatch(db);
     const now = Date.now();
-    const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));
+    const batch = writeBatch(db);
 
-    tasksToOutsource.forEach(taskId => {
-        const taskDef = availableTasks.find(t => t.id === taskId);
-        if (!taskDef) return;
+    const tasksQuery = query(
+        TasksCollection,
+        where('otId', '==', ot.id),
+        where('status', '==', 'Pendiente')
+    );
+    const pendingTasksSnapshot = await getDocs(tasksQuery);
 
-        const newCompletedTaskRef = doc(TasksCollection);
-        const idealTimeId = `${ot.power}-${taskId}`;
-        const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
+    const tasksToUpdate = pendingTasksSnapshot.docs.filter(doc => {
+        const task = doc.data() as CurrentTaskInfo;
+        return tasksToOutsource.includes(task.details.task);
+    });
 
-        const completedTask: CompletedTask = {
-            uniqueId: newCompletedTaskRef.id,
-            otId: ot.id,
-            details: { ...ot, task: taskId } as OTDetails,
-            taskName: taskDef.label,
-            suggestedTime: suggestedTime,
-            userId: 'tercerizado', // Special user ID
+    if (tasksToUpdate.length === 0) {
+        throw new Error("No hay tareas pendientes que coincidan con la selección para tercerizar.");
+    }
+    
+    tasksToUpdate.forEach(taskDoc => {
+        const taskRef = taskDoc.ref;
+        const updates: Partial<CompletedTask> = {
             status: 'Finalizada',
+            userId: 'tercerizado',
             startTime: now,
-            lastStartTime: null,
             accumulatedTime: 0,
             actualTime: 0,
             date: new Date().toLocaleDateString('es-AR'),
             completionTimestamp: now,
             origin: 'outsourced',
         };
-        batch.set(newCompletedTaskRef, completedTask);
+        batch.update(taskRef, updates);
     });
-
+    
     const otRef = doc(OTsCollection, ot.id);
     batch.update(otRef, { isOutsourced: true });
     
     await batch.commit();
-
     await reEvaluateOtStatus(ot.id);
 }
 
@@ -1700,4 +1702,47 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
             transaction.update(otRef, { status: newStatus });
         }
     });
+}
+
+export async function markOtAsOutsourced(ot: OT, tasksToOutsource: string[]): Promise<void> {
+  await waitForAuth();
+  const now = Date.now();
+  const batch = writeBatch(db);
+
+  const tasksQuery = query(
+    TasksCollection,
+    where('otId', '==', ot.id),
+    where('status', '==', 'Pendiente')
+  );
+  const pendingTasksSnapshot = await getDocs(tasksQuery);
+
+  const tasksToUpdate = pendingTasksSnapshot.docs.filter(doc => {
+    const task = doc.data() as CurrentTaskInfo;
+    return tasksToOutsource.includes(task.details.task);
+  });
+
+  if (tasksToUpdate.length === 0) {
+    throw new Error("No hay tareas pendientes que coincidan con la selección para tercerizar.");
+  }
+  
+  tasksToUpdate.forEach(taskDoc => {
+    const taskRef = taskDoc.ref;
+    const updates: Partial<CompletedTask> = {
+      status: 'Finalizada',
+      userId: 'tercerizado',
+      startTime: now,
+      accumulatedTime: 0,
+      actualTime: 0,
+      date: new Date().toLocaleDateString('es-AR'),
+      completionTimestamp: now,
+      origin: 'outsourced',
+    };
+    batch.update(taskRef, updates);
+  });
+  
+  const otRef = doc(OTsCollection, ot.id);
+  batch.update(otRef, { isOutsourced: true });
+  
+  await batch.commit();
+  await reEvaluateOtStatus(ot.id);
 }
