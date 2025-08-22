@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock } from "lucide-react";
+import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, IdealTime, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -65,6 +65,7 @@ export interface OT {
     justification: string;
     timestamp: number;
   }[];
+  outsourcedTasks?: string[]; // Array of task IDs that are outsourced
 }
 
 const OTS_PER_PAGE = 10;
@@ -537,6 +538,30 @@ export default function OTsPage() {
     });
   };
 
+  const handleMarkAsOutsourced = (ot: OT) => {
+    startTransition(async () => {
+        if (!ot.tasks || ot.tasks.length === 0) {
+            toast({ title: "Sin Tareas", description: "Debe seleccionar al menos una tarea en 'Editar' antes de marcarla como tercerizada.", variant: "destructive" });
+            return;
+        }
+        try {
+            await markOtAsOutsourced(ot.id, ot.tasks);
+            toast({
+                title: (
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="font-semibold">OT Marcada como Tercerizada</span>
+                    </div>
+                ),
+                description: `Las tareas seleccionadas para la OT ${ot.id} han sido bloqueadas.`,
+            });
+        } catch (error) {
+            console.error("Error marking OT as outsourced:", error);
+            toast({ title: "Error", description: "No se pudo actualizar la OT.", variant: "destructive" });
+        }
+    });
+  };
+
   const getDisplayRpm = (ot: OT) => {
     if (ot.rpm === 'Otras' && ot.customRpm) {
       return `${ot.customRpm} RPM`;
@@ -619,8 +644,17 @@ export default function OTsPage() {
         <Wrench className={cn("h-4 w-4", isComplete ? 'text-primary' : 'text-muted-foreground opacity-50')} />
     );
   };
+  
+  const OutsourcedIcon = ({ ot }: { ot: OT }) => {
+    if (!ot.outsourcedTasks || ot.outsourcedTasks.length === 0) return null;
+    
+    return (
+        <Handshake className="h-4 w-4 text-primary" />
+    );
+  };
 
   const OtActionsMenu = ({ ot }: { ot: OT }) => (
+    <AlertDialog>
      <DropdownMenu>
         <DropdownMenuTrigger asChild>
         <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isProcessing}>
@@ -637,6 +671,12 @@ export default function OTsPage() {
             <FileEdit className="mr-2 h-4 w-4" />
             Editar
         </DropdownMenuItem>
+        <AlertDialogTrigger asChild>
+          <DropdownMenuItem onSelect={(e) => { e.preventDefault() }}>
+            <Handshake className="mr-2 h-4 w-4" />
+            Tercerizado
+          </DropdownMenuItem>
+        </AlertDialogTrigger>
         {user?.role === 'Administrador' && (
             <>
             <DropdownMenuItem onSelect={(e) => { e.preventDefault(); handleReworkClick(ot); }}>
@@ -677,6 +717,19 @@ export default function OTsPage() {
         </AlertDialog>
         </DropdownMenuContent>
     </DropdownMenu>
+     <AlertDialogContent>
+        <AlertDialogHeader>
+            <AlertDialogTitle>Marcar OT como Tercerizada</AlertDialogTitle>
+            <AlertDialogDescription>
+                Esta acción bloqueará las tareas actualmente seleccionadas en la OT, indicando que serán realizadas por un proveedor externo. ¿Desea continuar?
+            </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => handleMarkAsOutsourced(ot)}>Sí, marcar como tercerizado</AlertDialogAction>
+        </AlertDialogFooter>
+    </AlertDialogContent>
+    </AlertDialog>
   );
   
   const OtTaskTooltipContent = ({ ot }: { ot: OT }) => {
@@ -838,6 +891,7 @@ export default function OTsPage() {
                             <div className="flex items-center gap-2">
                                 <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
                                 <SparePartStatusIcon otId={ot.id} />
+                                <OutsourcedIcon ot={ot} />
                             </div>
                         </TableCell>
                         <TableCell className="text-right">
@@ -899,6 +953,7 @@ export default function OTsPage() {
                                 <div className="flex items-center gap-2">
                                     <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
                                     <SparePartStatusIcon otId={ot.id} />
+                                    <OutsourcedIcon ot={ot} />
                                 </div>
                                 <OtActionsMenu ot={ot} />
                              </div>
