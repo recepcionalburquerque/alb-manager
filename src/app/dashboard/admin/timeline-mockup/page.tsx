@@ -168,7 +168,7 @@ const Timeline = ({ data }: { data: any[] }) => {
                                 <div className="text-sm space-y-1">
                                     <p className="font-bold">{info.label}</p>
                                     <p><strong>Hora:</strong> {item.time}</p>
-                                    {item.ot && <p><strong>OT:</strong> {item.ot}</p>}
+                                    {item.ot && <p><strong>Tarea:</strong> {item.task} ({item.ot})</p>}
                                 </div>
                             </TooltipContent>
                         </Tooltip>
@@ -193,14 +193,13 @@ export default function TimelineMockupPage() {
     
     // Generate an array of dates from the selected range
     const datesInRange: Date[] = [];
-    if (dateRange?.from && dateRange.to) {
+    if (dateRange?.from) {
         let currentDate = new Date(dateRange.from);
-        while (currentDate <= dateRange.to) {
+        const endDate = dateRange.to || dateRange.from;
+        while (currentDate <= endDate) {
             datesInRange.push(new Date(currentDate));
             currentDate = addDays(currentDate, 1);
         }
-    } else if (dateRange?.from) {
-        datesInRange.push(new Date(dateRange.from));
     }
 
 
