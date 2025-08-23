@@ -3,33 +3,43 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
 import { Label } from "@/components/ui/label";
-import { Calendar as CalendarIcon, Activity, Clock, Coffee, Utensils, AlertTriangle, Play, Pause, FileDown } from "lucide-react";
-import { format } from "date-fns";
+import { Calendar as CalendarIcon, Activity, Play, Pause, Utensils, AlertTriangle, FileDown, Clock } from "lucide-react";
+import { format, addDays, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import { userDatabase } from '@/lib/mock-data';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { DateRange } from 'react-day-picker';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
-// Mock data para la línea de tiempo - AHORA MÁS REALISTA
-const mockTimelineData = [
-    { type: 'productivo', start: '08:00', end: '10:30', duration: '2h 30min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
-    { type: 'pausa', start: '10:30', end: '10:45', duration: '15min' },
-    { type: 'productivo', start: '10:45', end: '12:30', duration: '1h 45min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
-    { type: 'almuerzo', start: '12:30', end: '13:30', duration: '1h 0min' },
-    { type: 'productivo', start: '13:30', end: '16:00', duration: '2h 30min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
-    { type: 'suspension', time: '16:00', reason: 'Falta de material/repuesto', ot: 'OT-24001', task: 'Bobinado' }, // Hito
-    { type: 'muerto', start: '16:00', end: '16:15', duration: '15min' },
-    { type: 'productivo', start: '16:15', end: '18:00', duration: '1h 45min', ot: 'OT-24002', task: 'Mecanizado', cliente: 'Loma Negra' },
-];
+// Mock data for multiple days
+const mockTimelineDataMultiDay = {
+    '2024-08-21': [
+        { type: 'productivo', start: '08:00', end: '10:30', duration: '2h 30min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
+        { type: 'pausa', start: '10:30', end: '10:45', duration: '15min' },
+        { type: 'productivo', start: '10:45', end: '12:30', duration: '1h 45min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
+        { type: 'almuerzo', start: '12:30', end: '13:30', duration: '1h 0min' },
+        { type: 'productivo', start: '13:30', end: '16:00', duration: '2h 30min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
+        { type: 'suspension', time: '16:00', reason: 'Falta de material/repuesto', ot: 'OT-24001', task: 'Bobinado' },
+        { type: 'muerto', start: '16:00', end: '16:15', duration: '15min' },
+        { type: 'productivo', start: '16:15', end: '18:00', duration: '1h 45min', ot: 'OT-24002', task: 'Mecanizado', cliente: 'Loma Negra' },
+    ],
+    '2024-08-22': [
+        { type: 'productivo', start: '08:00', end: '12:30', duration: '4h 30min', ot: 'OT-24002', task: 'Mecanizado', cliente: 'Loma Negra' },
+        { type: 'almuerzo', start: '12:30', end: '13:30', duration: '1h 0min' },
+        { type: 'productivo', start: '13:30', end: '18:00', duration: '4h 30min', ot: 'OT-24003', task: 'Armado', cliente: 'Arcor' },
+    ],
+    '2024-08-23': [], // Day with no activity
+};
+
 
 const totalDurationMinutes = 10 * 60; // 8:00 a 18:00
 
@@ -56,23 +66,145 @@ const getBlockInfo = (item: any) => {
     switch(item.type) {
         case 'productivo': return { color: 'bg-blue-500', icon: Play, label: `Productivo: ${item.task}` };
         case 'pausa': return { color: 'bg-orange-500', icon: Pause, label: `Pausa` };
-        case 'almuerzo': return { color: 'bg-gray-500', icon: Utensils, label: 'Almuerzo' };
-        case 'muerto': return { color: 'bg-red-500', icon: Clock, label: 'Tiempo Muerto' };
+        case 'almuerzo': return { color: 'bg-yellow-400 text-black border border-yellow-500', icon: Utensils, label: 'Almuerzo' };
+        case 'muerto': return { color: 'bg-red-200 text-red-900 border border-red-400', icon: Clock, label: 'Tiempo Muerto' };
         case 'suspension': return { color: 'text-purple-600', icon: AlertTriangle, label: `Suspendido: ${item.reason}` };
         default: return { color: 'bg-gray-300', icon: Clock, label: 'Desconocido' };
     }
 }
 
+const DateRangePicker = ({ date, onDateChange }: { date: DateRange | undefined, onDateChange: (range: DateRange | undefined) => void }) => {
+    return (
+        <Popover>
+            <PopoverTrigger asChild>
+                <Button
+                    id="date"
+                    variant={"outline"}
+                    className={cn(
+                        "w-full sm:w-[300px] justify-start text-left font-normal",
+                        !date && "text-muted-foreground"
+                    )}
+                >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {date?.from ? (
+                        date.to ? (
+                            <>
+                                {format(date.from, "LLL dd, y", { locale: es })} -{" "}
+                                {format(date.to, "LLL dd, y", { locale: es })}
+                            </>
+                        ) : (
+                            format(date.from, "LLL dd, y", { locale: es })
+                        )
+                    ) : (
+                        <span>Seleccione un rango</span>
+                    )}
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                    initialFocus
+                    mode="range"
+                    defaultMonth={date?.from}
+                    selected={date}
+                    onSelect={onDateChange}
+                    numberOfMonths={2}
+                    locale={es}
+                />
+            </PopoverContent>
+        </Popover>
+    )
+}
+
+const Timeline = ({ data }: { data: any[] }) => {
+     if (data.length === 0) {
+        return <div className="text-center text-muted-foreground py-4">Sin actividad registrada para este día.</div>;
+    }
+
+    return (
+        <div className="relative w-full h-12 bg-muted rounded-lg">
+            <TooltipProvider delayDuration={0}>
+                {/* Time Blocks */}
+                {data.filter(i => i.type !== 'suspension').map((item, index) => {
+                    const style = getBlockStyle(item);
+                    const info = getBlockInfo(item);
+                    const Icon = info.icon;
+                    return (
+                        <Tooltip key={index}>
+                            <TooltipTrigger asChild>
+                                <div 
+                                    className={cn("absolute h-full rounded-md transition-all duration-300 flex items-center justify-center text-white text-xs px-2 overflow-hidden", info.color)}
+                                    style={style}
+                                >
+                                   <Icon className="h-4 w-4 mr-1 shrink-0" />
+                                   <span className="truncate">{info.label}</span>
+                                </div>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <div className="text-sm space-y-1">
+                                    <p className="font-bold">{info.label}</p>
+                                    <p><strong>Hora:</strong> {item.start} - {item.end} ({item.duration})</p>
+                                    {item.ot && <p><strong>OT:</strong> {item.ot} ({item.cliente})</p>}
+                                </div>
+                            </TooltipContent>
+                        </Tooltip>
+                    )
+                })}
+                {/* Milestone Markers */}
+                 {data.filter(i => i.type === 'suspension').map((item, index) => {
+                    const style = getMilestoneStyle(item);
+                    const info = getBlockInfo(item);
+                    const Icon = info.icon;
+                    return (
+                        <Tooltip key={`milestone-${index}`}>
+                            <TooltipTrigger asChild>
+                                <div 
+                                    className="absolute -top-1 h-14 w-1 flex items-center justify-center"
+                                    style={{...style, transform: 'translateX(-50%)'}}
+                                >
+                                   <Icon className={cn("h-5 w-5 drop-shadow-lg", info.color)} />
+                                </div>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <div className="text-sm space-y-1">
+                                    <p className="font-bold">{info.label}</p>
+                                    <p><strong>Hora:</strong> {item.time}</p>
+                                    {item.ot && <p><strong>OT:</strong> {item.ot}</p>}
+                                </div>
+                            </TooltipContent>
+                        </Tooltip>
+                    )
+                })}
+            </TooltipProvider>
+        </div>
+    )
+}
+
 export default function TimelineMockupPage() {
-    const [selectedDate, setSelectedDate] = useState<Date>(new Date());
     const [selectedOperator, setSelectedOperator] = useState<string>(operators[0].id);
+    const [dateRange, setDateRange] = useState<DateRange | undefined>({
+        from: startOfDay(new Date('2024-08-21')),
+        to: startOfDay(new Date('2024-08-23')),
+    });
+    
+    // Generate an array of dates from the selected range
+    const datesInRange: Date[] = [];
+    if (dateRange?.from && dateRange.to) {
+        let currentDate = new Date(dateRange.from);
+        while (currentDate <= dateRange.to) {
+            datesInRange.push(new Date(currentDate));
+            currentDate = addDays(currentDate, 1);
+        }
+    } else if (dateRange?.from) {
+        datesInRange.push(new Date(dateRange.from));
+    }
+
 
     return (
     <div className="p-4 md:p-8 space-y-8 flex flex-col items-center">
        <div className="text-center max-w-3xl mb-4">
             <h1 className="text-3xl font-headline font-bold flex items-center justify-center gap-2"><Activity /> Simulación: Línea de Tiempo de Actividad</h1>
             <p className="text-muted-foreground mt-2">
-                Esta es una propuesta visual para una nueva herramienta de análisis. Permitiría a los coordinadores ver la jornada laboral completa de un operario de forma gráfica. Nada aquí es funcional.
+                Esta es una propuesta visual para una nueva herramienta de análisis. Permitiría a los coordinadores ver la jornada laboral completa de un operario de forma gráfica y multi-día. Nada aquí es funcional.
             </p>
         </div>
         
@@ -97,94 +229,33 @@ export default function TimelineMockupPage() {
                         </Select>
                     </div>
                      <div className="grid gap-2">
-                        <Label>Seleccionar Rango</Label>
-                        <Select defaultValue="today">
-                            <SelectTrigger className="w-full sm:w-[200px]">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="today">Hoy</SelectItem>
-                                <SelectItem value="yesterday">Ayer</SelectItem>
-                                <SelectItem value="last7">Últimos 7 días</SelectItem>
-                                <SelectItem value="month">Este mes</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <Label>Seleccionar Rango de Fechas</Label>
+                        <DateRangePicker date={dateRange} onDateChange={setDateRange} />
                     </div>
                 </div>
             </CardHeader>
-            <CardContent>
-                <div className="space-y-6">
-                    {/* Timeline Bar */}
-                    <div className="relative w-full h-12 bg-muted rounded-lg">
-                        <TooltipProvider delayDuration={0}>
-                            {/* Time Blocks */}
-                            {mockTimelineData.filter(i => i.type !== 'suspension').map((item, index) => {
-                                const style = getBlockStyle(item);
-                                const info = getBlockInfo(item);
-                                const Icon = info.icon;
-                                return (
-                                <Tooltip key={index}>
-                                    <TooltipTrigger asChild>
-                                        <div 
-                                            className={cn("absolute h-full rounded-md transition-all duration-300 flex items-center justify-center text-white text-xs px-2 overflow-hidden", info.color)}
-                                            style={style}
-                                        >
-                                           <Icon className="h-4 w-4 mr-1 shrink-0" />
-                                           <span className="truncate">{info.label}</span>
-                                        </div>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <div className="text-sm space-y-1">
-                                            <p className="font-bold">{info.label}</p>
-                                            <p><strong>Hora:</strong> {item.start} - {item.end} ({item.duration})</p>
-                                            {item.ot && <p><strong>OT:</strong> {item.ot} ({item.cliente})</p>}
-                                        </div>
-                                    </TooltipContent>
-                                </Tooltip>
-                                )
-                            })}
-                            {/* Milestone Markers */}
-                             {mockTimelineData.filter(i => i.type === 'suspension').map((item, index) => {
-                                const style = getMilestoneStyle(item);
-                                const info = getBlockInfo(item);
-                                const Icon = info.icon;
-                                return (
-                                <Tooltip key={`milestone-${index}`}>
-                                    <TooltipTrigger asChild>
-                                        <div 
-                                            className="absolute -top-1 h-14 w-1 flex items-center justify-center"
-                                            style={{...style, transform: 'translateX(-50%)'}}
-                                        >
-                                           <Icon className={cn("h-5 w-5 drop-shadow-lg", info.color)} />
-                                        </div>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <div className="text-sm space-y-1">
-                                            <p className="font-bold">{info.label}</p>
-                                            <p><strong>Hora:</strong> {item.time}</p>
-                                            {item.ot && <p><strong>OT:</strong> {item.ot}</p>}
-                                        </div>
-                                    </TooltipContent>
-                                </Tooltip>
-                                )
-                            })}
-                        </TooltipProvider>
-                    </div>
-                    {/* Time Scale */}
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>08:00</span>
-                        <span>09:00</span>
-                        <span>10:00</span>
-                        <span>11:00</span>
-                        <span>12:00</span>
-                        <span>13:00</span>
-                        <span>14:00</span>
-                        <span>15:00</span>
-                        <span>16:00</span>
-                        <span>17:00</span>
-                        <span>18:00</span>
-                    </div>
-                </div>
+            <CardContent className="space-y-8">
+                {datesInRange.map(date => {
+                    const dateKey = format(date, 'yyyy-MM-dd');
+                    const dataForDay = (mockTimelineDataMultiDay as any)[dateKey] || [];
+                    return (
+                        <div key={dateKey} className="space-y-4">
+                            <h3 className="font-semibold capitalize">{format(date, "eeee, dd 'de' LLLL", { locale: es })}</h3>
+                            <div className="space-y-2">
+                                <Timeline data={dataForDay} />
+                                {/* Time Scale */}
+                                <div className="flex justify-between text-xs text-muted-foreground">
+                                    <span>08:00</span>
+                                    <span>10:00</span>
+                                    <span>12:00</span>
+                                    <span>14:00</span>
+                                    <span>16:00</span>
+                                    <span>18:00</span>
+                                </div>
+                            </div>
+                        </div>
+                    )
+                })}
             </CardContent>
         </Card>
     </div>
