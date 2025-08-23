@@ -116,7 +116,7 @@ const DateRangePicker = ({ date, onDateChange }: { date: DateRange | undefined, 
 }
 
 const Timeline = ({ data }: { data: any[] }) => {
-     if (data.length === 0) {
+     if (!data || data.length === 0) {
         return <div className="text-center text-muted-foreground py-4">Sin actividad registrada para este día.</div>;
     }
 
@@ -158,7 +158,7 @@ const Timeline = ({ data }: { data: any[] }) => {
                         <Tooltip key={`milestone-${index}`}>
                             <TooltipTrigger asChild>
                                 <div 
-                                    className="absolute -top-1 h-14 w-1 flex items-center justify-center"
+                                    className="absolute -top-1 h-14 w-1 flex items-center justify-center z-10"
                                     style={{...style, transform: 'translateX(-50%)'}}
                                 >
                                    <Icon className={cn("h-5 w-5 drop-shadow-lg", info.color)} />
@@ -241,7 +241,7 @@ export default function TimelineMockupPage() {
             <CardContent className="space-y-8">
                 {datesInRange.map(date => {
                     const dateKey = format(date, 'yyyy-MM-dd');
-                    const dataForDay = (mockTimelineDataMultiDay as any)[dateKey] || [];
+                    const dataForDay = (mockTimelineDataMultiDay as any)[dateKey];
                     return (
                         <div key={dateKey} className="space-y-4">
                             <h3 className="font-semibold capitalize">{format(date, "eeee, dd 'de' LLLL", { locale: es })}</h3>
