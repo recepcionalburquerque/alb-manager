@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Label } from "@/components/ui/label";
-import { Calendar as CalendarIcon, User, Activity, Clock, Coffee, Utensils, AlertTriangle, Play, Pause } from "lucide-react";
+import { Calendar as CalendarIcon, Activity, Clock, Coffee, Utensils, AlertTriangle, Play, Pause, FileDown } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { userDatabase } from '@/lib/mock-data';
@@ -19,15 +19,16 @@ import { cn } from '@/lib/utils';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
-// Mock data para la línea de tiempo
+// Mock data para la línea de tiempo - AHORA MÁS REALISTA
 const mockTimelineData = [
     { type: 'productivo', start: '08:00', end: '10:30', duration: '2h 30min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
-    { type: 'pausa', start: '10:30', end: '10:45', duration: '15min', reason: 'Falta de Herramienta' },
-    { type: 'muerto', start: '10:45', end: '11:00', duration: '15min' },
-    { type: 'productivo', start: '11:00', end: '12:30', duration: '1h 30min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
+    { type: 'pausa', start: '10:30', end: '10:45', duration: '15min' },
+    { type: 'productivo', start: '10:45', end: '12:30', duration: '1h 45min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
     { type: 'almuerzo', start: '12:30', end: '13:30', duration: '1h 0min' },
-    { type: 'productivo', start: '13:30', end: '16:00', duration: '2h 30min', ot: 'OT-24002', task: 'Mecanizado', cliente: 'Loma Negra' },
-    { type: 'suspension', start: '16:00', end: '18:00', duration: '2h 0min', ot: 'OT-24002', task: 'Mecanizado', reason: 'Falta de material/repuesto' },
+    { type: 'productivo', start: '13:30', end: '16:00', duration: '2h 30min', ot: 'OT-24001', task: 'Bobinado', cliente: 'Acindar' },
+    { type: 'suspension', time: '16:00', reason: 'Falta de material/repuesto', ot: 'OT-24001', task: 'Bobinado' }, // Hito
+    { type: 'muerto', start: '16:00', end: '16:15', duration: '15min' },
+    { type: 'productivo', start: '16:15', end: '18:00', duration: '1h 45min', ot: 'OT-24002', task: 'Mecanizado', cliente: 'Loma Negra' },
 ];
 
 const totalDurationMinutes = 10 * 60; // 8:00 a 18:00
@@ -45,13 +46,19 @@ const getBlockStyle = (item: any) => {
     return { left: `${left}%`, width: `${width}%` };
 };
 
+const getMilestoneStyle = (item: any) => {
+    const minutes = timeToMinutes(item.time) - timeToMinutes('08:00');
+    const left = (minutes / totalDurationMinutes) * 100;
+    return { left: `${left}%` };
+};
+
 const getBlockInfo = (item: any) => {
     switch(item.type) {
         case 'productivo': return { color: 'bg-blue-500', icon: Play, label: `Productivo: ${item.task}` };
-        case 'pausa': return { color: 'bg-orange-500', icon: Pause, label: `Pausa: ${item.reason}` };
+        case 'pausa': return { color: 'bg-orange-500', icon: Pause, label: `Pausa` };
         case 'almuerzo': return { color: 'bg-gray-500', icon: Utensils, label: 'Almuerzo' };
-        case 'muerto': return { color: 'bg-red-200 border border-dashed border-red-400', icon: Clock, label: 'Tiempo Muerto' };
-        case 'suspension': return { color: 'bg-purple-500', icon: AlertTriangle, label: `Suspendido: ${item.reason}` };
+        case 'muerto': return { color: 'bg-red-500', icon: Clock, label: 'Tiempo Muerto' };
+        case 'suspension': return { color: 'text-purple-600', icon: AlertTriangle, label: `Suspendido: ${item.reason}` };
         default: return { color: 'bg-gray-300', icon: Clock, label: 'Desconocido' };
     }
 }
@@ -71,7 +78,12 @@ export default function TimelineMockupPage() {
         
         <Card className="w-full max-w-5xl">
             <CardHeader>
-                <CardTitle>Filtros de Visualización</CardTitle>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <CardTitle>Filtros de Visualización</CardTitle>
+                    <Button variant="outline" size="sm">
+                        <FileDown className="mr-2 h-4 w-4" /> Exportar PDF
+                    </Button>
+                </div>
                 <div className="flex flex-col sm:flex-row gap-4 pt-4">
                     <div className="grid gap-2">
                         <Label>Seleccionar Operario</Label>
@@ -85,18 +97,18 @@ export default function TimelineMockupPage() {
                         </Select>
                     </div>
                      <div className="grid gap-2">
-                        <Label>Seleccionar Fecha</Label>
-                        <Popover>
-                            <PopoverTrigger asChild>
-                                <Button variant="outline" className="w-full sm:w-[240px] justify-start text-left font-normal">
-                                    <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {format(selectedDate, "PPP", { locale: es })}
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0">
-                                <Calendar mode="single" selected={selectedDate} onSelect={(date) => date && setSelectedDate(date)} initialFocus />
-                            </PopoverContent>
-                        </Popover>
+                        <Label>Seleccionar Rango</Label>
+                        <Select defaultValue="today">
+                            <SelectTrigger className="w-full sm:w-[200px]">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="today">Hoy</SelectItem>
+                                <SelectItem value="yesterday">Ayer</SelectItem>
+                                <SelectItem value="last7">Últimos 7 días</SelectItem>
+                                <SelectItem value="month">Este mes</SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
             </CardHeader>
@@ -105,7 +117,8 @@ export default function TimelineMockupPage() {
                     {/* Timeline Bar */}
                     <div className="relative w-full h-12 bg-muted rounded-lg">
                         <TooltipProvider delayDuration={0}>
-                            {mockTimelineData.map((item, index) => {
+                            {/* Time Blocks */}
+                            {mockTimelineData.filter(i => i.type !== 'suspension').map((item, index) => {
                                 const style = getBlockStyle(item);
                                 const info = getBlockInfo(item);
                                 const Icon = info.icon;
@@ -125,6 +138,31 @@ export default function TimelineMockupPage() {
                                             <p className="font-bold">{info.label}</p>
                                             <p><strong>Hora:</strong> {item.start} - {item.end} ({item.duration})</p>
                                             {item.ot && <p><strong>OT:</strong> {item.ot} ({item.cliente})</p>}
+                                        </div>
+                                    </TooltipContent>
+                                </Tooltip>
+                                )
+                            })}
+                            {/* Milestone Markers */}
+                             {mockTimelineData.filter(i => i.type === 'suspension').map((item, index) => {
+                                const style = getMilestoneStyle(item);
+                                const info = getBlockInfo(item);
+                                const Icon = info.icon;
+                                return (
+                                <Tooltip key={`milestone-${index}`}>
+                                    <TooltipTrigger asChild>
+                                        <div 
+                                            className="absolute -top-1 h-14 w-1 flex items-center justify-center"
+                                            style={{...style, transform: 'translateX(-50%)'}}
+                                        >
+                                           <Icon className={cn("h-5 w-5 drop-shadow-lg", info.color)} />
+                                        </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <div className="text-sm space-y-1">
+                                            <p className="font-bold">{info.label}</p>
+                                            <p><strong>Hora:</strong> {item.time}</p>
+                                            {item.ot && <p><strong>OT:</strong> {item.ot}</p>}
                                         </div>
                                     </TooltipContent>
                                 </Tooltip>
