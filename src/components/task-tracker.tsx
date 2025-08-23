@@ -158,12 +158,14 @@ export function TaskTracker({
 
   const handleResume = useCallback((fromLunch = false) => {
      if (fromLunch && taskInfo.status === 'En Almuerzo' && taskInfo.lastStartTime && user) {
-        const lunchDuration = Math.min(LUNCH_DURATION_SECONDS, Math.floor((Date.now() - taskInfo.lastStartTime) / 1000));
+        const startTime = taskInfo.lastStartTime;
+        const endTime = Date.now();
         logDailyActivity({
             userId: user.id,
             date: new Date().toISOString().split('T')[0],
-            duration: lunchDuration,
-            timestamp: Date.now(),
+            startTime,
+            endTime,
+            duration: Math.min(LUNCH_DURATION_SECONDS, Math.floor((endTime - startTime) / 1000)),
             type: 'lunch'
         });
      }
@@ -229,12 +231,14 @@ export function TaskTracker({
       } else {
           // **BUG FIX:** Check if task is paused and log pause time before finishing.
           if (taskInfo.status === 'Pausada' && taskInfo.lastPauseStartTime && user) {
-              const pauseDuration = Math.floor((Date.now() - taskInfo.lastPauseStartTime) / 1000);
+              const startTime = taskInfo.lastPauseStartTime;
+              const endTime = Date.now();
               await logDailyActivity({
                   userId: user.id,
                   date: new Date().toISOString().split('T')[0],
-                  duration: pauseDuration,
-                  timestamp: Date.now(),
+                  startTime,
+                  endTime,
+                  duration: Math.floor((endTime - startTime) / 1000),
                   type: 'pause',
                   reason: 'Finalizada durante pausa',
               });
@@ -465,7 +469,7 @@ export function TaskTracker({
                             <AlertDialogHeader>
                                 <AlertDialogTitle>Motivo de la Pausa</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                    Por favor seleccione el motivo para un mejor registro.
+                                    Por favor seleccione el motivo para un mejor registro. El tiempo de pausa fue: {formatTime(currentPauseTime)}
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <div className="py-2">
@@ -539,7 +543,7 @@ export function TaskTracker({
         <div className="mt-4">
             <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
                 <AlertDialogTrigger asChild>
-                    <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada'}>
+                    <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo'}>
                         <AlertTriangle className="mr-2"/> Suspender Tarea
                     </Button>
                 </AlertDialogTrigger>

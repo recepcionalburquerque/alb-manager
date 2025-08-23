@@ -164,3 +164,14 @@ export interface Cable extends StockItem {
   aplicacion?: 'Bobinados' | 'Soldadura' | 'Otra';
   // la cantidad en StockItem ya representa los metros
 }
+
+export interface DailyActivity {
+    id?: string;
+    userId: string;
+    date: string; // YYYY-MM-DD format
+    type: 'pause' | 'lunch' | 'start_workday' | 'end_workday';
+    startTime: number; // Timestamp
+    endTime: number; // Timestamp
+    duration: number; // in seconds
+    reason?: string;
+}
