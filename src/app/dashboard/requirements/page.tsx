@@ -78,6 +78,7 @@ export default function RequirementsPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingRequirement, setEditingRequirement] = useState<Requirement | null>(null);
+    const [isClient, setIsClient] = useState(false);
 
     // New state for internal task assignment
     const [internalTaskDialogOpen, setInternalTaskDialogOpen] = useState(false);
@@ -91,6 +92,10 @@ export default function RequirementsPage() {
     const [filterStatus, setFilterStatus] = useState<'all' | Requirement['status']>('all');
     const [filterPriority, setFilterPriority] = useState<'all' | Priority>('all');
     const [currentPage, setCurrentPage] = useState(1);
+
+    useEffect(() => {
+        setIsClient(true);
+    }, []);
 
     const canCreate = user?.role === 'Administrador' || user?.role === 'Coordinador';
     const canEdit = user?.role === 'Comprador' || user?.role === 'Administrador';
@@ -264,19 +269,21 @@ export default function RequirementsPage() {
                     Listado centralizado de cotizaciones y adquisiciones de materiales y servicios.
                 </p>
             </div>
-            <div className="flex items-center gap-2">
-              {canAssignPickup && (
-                  <Button variant="outline" onClick={() => setInternalTaskDialogOpen(true)}>
-                      <Truck className="mr-2 h-4 w-4" /> Asignar Retiro
-                  </Button>
-              )}
-              {canCreate && (
-              <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={openNewDialog}>
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  Añadir Requerimiento
-              </Button>
-              )}
-            </div>
+            {isClient && (
+                <div className="flex items-center gap-2">
+                {canAssignPickup && (
+                    <Button variant="outline" onClick={() => setInternalTaskDialogOpen(true)}>
+                        <Truck className="mr-2 h-4 w-4" /> Asignar Retiro
+                    </Button>
+                )}
+                {canCreate && (
+                <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={openNewDialog}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Añadir Requerimiento
+                </Button>
+                )}
+                </div>
+            )}
         </div>
       
         <Card>
