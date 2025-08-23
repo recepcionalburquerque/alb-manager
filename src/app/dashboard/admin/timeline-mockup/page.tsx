@@ -181,10 +181,15 @@ const Timeline = ({ data }: { data: any[] }) => {
 
 export default function TimelineMockupPage() {
     const [selectedOperator, setSelectedOperator] = useState<string>(operators[0].id);
-    const [dateRange, setDateRange] = useState<DateRange | undefined>({
-        from: startOfDay(new Date('2024-08-21')),
-        to: startOfDay(new Date('2024-08-23')),
-    });
+    const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+
+    useEffect(() => {
+        // Initialize date range on client-side to avoid hydration mismatch
+        setDateRange({
+            from: startOfDay(new Date('2024-08-21')),
+            to: startOfDay(new Date('2024-08-23')),
+        });
+    }, []);
     
     // Generate an array of dates from the selected range
     const datesInRange: Date[] = [];
