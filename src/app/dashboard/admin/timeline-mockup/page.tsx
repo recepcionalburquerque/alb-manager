@@ -45,9 +45,10 @@ const mockTimelineDataMultiDay = {
 
 const getBlockStyle = (type: string) => {
     switch (type) {
-        case 'Productivo': return "bg-blue-50 border-blue-200 text-blue-800";
-        case 'Almuerzo': return "bg-yellow-50 border-yellow-200 text-yellow-800";
-        case 'Pausa': return "bg-orange-50 border-orange-200 text-orange-800";
+        case 'Productivo': return "bg-blue-100/60 border-blue-200 text-blue-800";
+        case 'Almuerzo': return "bg-yellow-100/60 border-yellow-200 text-yellow-800";
+        case 'Pausa': return "bg-orange-100/60 border-orange-200 text-orange-800";
+        case 'Tiempo Muerto': return "bg-red-100/60 border-red-200 text-red-800";
         default: return "bg-gray-100";
     }
 };
@@ -58,11 +59,6 @@ const getEventIconStyle = (type: string) => {
             return {
                 icon: <ClockAlert className="h-4 w-4 text-purple-800" />,
                 style: "bg-purple-100 border border-purple-300",
-            };
-        case 'Tiempo Muerto':
-             return {
-                icon: <Skull className="h-4 w-4 text-red-800" />,
-                style: "bg-red-100 border border-red-300",
             };
         default:
             return { icon: null, style: "" };
@@ -77,10 +73,12 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
 
     let tooltipContent;
     let Icon;
+    let text = block.type;
 
     switch (block.type) {
         case 'Productivo':
             Icon = Play;
+            text = `Productivo: ${block.task}`
             tooltipContent = (
                 <TooltipContent>
                     <p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p>
@@ -104,11 +102,16 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
                 {block.motivo && <p><strong>Motivo:</strong> {block.motivo}</p>}
                 </TooltipContent>;
             break;
+        case 'Tiempo Muerto':
+            Icon = Skull;
+            tooltipContent = <TooltipContent>
+                 <p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p>
+                 <p><strong>Duración:</strong> {formatHoursAndMinutes(block.duration / 60)}</p>
+            </TooltipContent>;
+            break;
         default:
             tooltipContent = null;
     }
-
-    const text = block.type === 'Productivo' ? `Productivo: ${block.task}` : block.type;
 
     return (
         <Tooltip>
@@ -127,15 +130,14 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
 };
 
 const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number }) => {
-    const timeToMinutes = (time: string) => {
-        if (!time || typeof time !== 'string') return 0;
-        const parts = time.split(':');
+    const timeToMinutes = (timeStr: string) => {
+        if (!timeStr || typeof timeStr !== 'string') return 0;
+        const parts = timeStr.split(':');
         if (parts.length !== 2) return 0;
         return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
     };
     
-    // Correctly handle events that have a `time` property (Suspension) vs a `start` property (Tiempo Muerto)
-    const eventTime = event.time || event.start;
+    const eventTime = event.time;
     if (!eventTime) return null;
 
     const startOffsetMinutes = timeToMinutes(eventTime) - (8 * 60); // 8:00 is the start of the timeline
@@ -149,9 +151,6 @@ const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number
         case 'Suspension':
             tooltipContent = <TooltipContent><p><strong>Tarea Suspendida:</strong> {event.time}</p><p><strong>Motivo:</strong> {event.motivo}</p></TooltipContent>;
             break;
-        case 'Tiempo Muerto':
-             tooltipContent = <TooltipContent><p><strong>Tiempo Muerto Registrado</strong></p><p><strong>Inicio:</strong> {event.start} - <strong>Fin:</strong> {event.end}</p></TooltipContent>;
-             break;
         default:
             return null;
     }
@@ -171,8 +170,10 @@ const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number
 
 const Timeline = ({ data }: { data: any[] }) => {
     const jornadaDurationMinutes = 10 * 60; // 8:00 to 18:00
+    
+    // Separate blocks (with duration) from punctual events (without duration)
     const timeBlocks = data.filter(d => d.duration && d.duration > 0);
-    const eventIcons = data.filter(d => d.type === 'Suspension' || (d.type === 'Tiempo Muerto' && d.duration > 0));
+    const eventIcons = data.filter(d => d.type === 'Suspension' && !d.duration);
 
 
     if (timeBlocks.length === 0 && eventIcons.length === 0) {
