@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Calendar as CalendarIcon, Activity, Play, Pause, Utensils, AlertTriangle, FileDown, Clock } from "lucide-react";
+import { Calendar as CalendarIcon, Activity, Play, Pause, Utensils, FileDown, Clock } from "lucide-react";
 import { format, addDays, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import { userDatabase } from '@/lib/mock-data';
@@ -37,7 +37,7 @@ const mockTimelineDataMultiDay = {
         { type: 'almuerzo', start: '12:30', end: '13:30', duration: '1h 0min' },
         { type: 'productivo', start: '13:30', end: '18:00', duration: '4h 30min', ot: 'OT-24003', task: 'Armado', cliente: 'Arcor' },
     ],
-    '2024-08-23': [], // Day with no activity
+    '2024-08-20': [], // Day with no activity
 };
 
 
@@ -65,10 +65,10 @@ const getMilestoneStyle = (item: any) => {
 const getBlockInfo = (item: any) => {
     switch(item.type) {
         case 'productivo': return { color: 'bg-blue-500', icon: Play, label: `Productivo: ${item.task}` };
-        case 'pausa': return { color: 'bg-orange-500', icon: Pause, label: `Pausa` };
+        case 'pausa': return { color: 'bg-orange-400', icon: Pause, label: `Pausa` };
         case 'almuerzo': return { color: 'bg-yellow-400 text-black border border-yellow-500', icon: Utensils, label: 'Almuerzo' };
-        case 'muerto': return { color: 'bg-red-200 text-red-900 border border-red-400', icon: Clock, label: 'Tiempo Muerto' };
-        case 'suspension': return { color: 'text-purple-600', icon: AlertTriangle, label: `Suspendido: ${item.reason}` };
+        case 'muerto': return { color: 'bg-red-300 text-red-900 border border-red-400', icon: Clock, label: 'Tiempo Muerto' };
+        case 'suspension': return { color: 'bg-red-200 text-red-800', icon: Clock, label: `Suspendido: ${item.reason}` };
         default: return { color: 'bg-gray-300', icon: Clock, label: 'Desconocido' };
     }
 }
@@ -121,7 +121,7 @@ const Timeline = ({ data }: { data: any[] }) => {
     }
 
     return (
-        <div className="relative w-full h-12 bg-muted rounded-lg">
+        <div className="relative w-full h-8 bg-muted rounded-lg">
             <TooltipProvider delayDuration={0}>
                 {/* Time Blocks */}
                 {data.filter(i => i.type !== 'suspension').map((item, index) => {
@@ -158,10 +158,12 @@ const Timeline = ({ data }: { data: any[] }) => {
                         <Tooltip key={`milestone-${index}`}>
                             <TooltipTrigger asChild>
                                 <div 
-                                    className="absolute -top-1 h-14 w-1 flex items-center justify-center z-10"
-                                    style={{...style, transform: 'translateX(-50%)'}}
+                                    className="absolute top-1/2 -translate-y-1/2 h-6 w-6 rounded-full flex items-center justify-center z-10 border-2 border-white"
+                                    style={{...style, transform: 'translateX(-50%) translateY(-50%)'}}
                                 >
-                                   <Icon className={cn("h-5 w-5 drop-shadow-lg", info.color)} />
+                                   <div className={cn("h-full w-full rounded-full flex items-center justify-center", info.color)}>
+                                       <Icon className="h-4 w-4" />
+                                   </div>
                                 </div>
                             </TooltipTrigger>
                             <TooltipContent>
@@ -186,8 +188,8 @@ export default function TimelineMockupPage() {
     useEffect(() => {
         // Initialize date range on client-side to avoid hydration mismatch
         setDateRange({
-            from: startOfDay(new Date('2024-08-21')),
-            to: startOfDay(new Date('2024-08-23')),
+            from: startOfDay(new Date('2024-08-20')),
+            to: startOfDay(new Date('2024-08-22')),
         });
     }, []);
     
