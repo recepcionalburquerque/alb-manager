@@ -122,7 +122,7 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
                             width: `${widthPercentage}%`,
                         }}
                     >
-                        {Icon && <Icon className="h-4 w-4 text-white/80" />}
+                        {Icon && <Icon className="h-5 w-5 text-white/90" />}
                     </div>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -136,13 +136,13 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
 
 const Timeline = ({ data }: { data: any[] }) => {
     const jornada = data.find(b => b.type === 'Jornada');
-    if (!jornada) return <div className="text-center text-muted-foreground py-4">Sin datos de jornada para este día.</div>;
+    if (!jornada) return <div className="text-center text-muted-foreground py-4">Sin actividad registrada para este día.</div>;
 
     const totalDuration = jornada.duration;
     const blocks = data.filter(b => b.type !== 'Jornada');
 
     return (
-        <div className="relative w-full h-8 bg-muted/50 rounded-lg">
+        <div className="relative w-full h-8 bg-muted/30 rounded-lg">
             {blocks.map((block, index) => (
                 <TimeBlock key={index} block={block} totalDuration={totalDuration} />
             ))}
@@ -156,6 +156,7 @@ export default function TimelineMockupPage() {
     const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
 
     useEffect(() => {
+        // Set the date only on the client side after hydration to avoid mismatch
         const from = new Date(2025, 7, 21);
         const to = new Date(2025, 7, 23);
         setDateRange({ from, to });
