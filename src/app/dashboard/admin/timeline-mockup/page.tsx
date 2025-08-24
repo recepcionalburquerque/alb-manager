@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Activity, Calendar as CalendarIcon, FileDown, AlertTriangle, Utensils, ClockFading, AlarmClockOff, Play } from "lucide-react";
+import { Activity, Calendar as CalendarIcon, FileDown, AlertTriangle, Utensils, Clock, Play } from "lucide-react";
 import { format, addDays, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import { userDatabase } from '@/lib/mock-data';
@@ -16,8 +16,18 @@ import { cn } from '@/lib/utils';
 import { DateRange } from 'react-day-picker';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
+
+// --- Iconos Personalizados ---
+const ClockFading = (props: React.SVGProps<SVGSVGElement>) => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"/><path d="M12 7v5l2.5 1.5"/><path d="M19 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
+);
+const AlarmClockOff = (props: React.SVGProps<SVGSVGElement>) => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><path d="m22 2-4 4"/><path d="M18 6 22 6 22 2"/><path d="M6 12h2"/><path d="M12 6v1"/><path d="m16.5 8.5-1-1"/><path d="M18 22 2 6"/></svg>
+);
+
 
 const mockTimelineDataMultiDay = {
     'user01': { // PAEZ ALBERTO
@@ -42,12 +52,12 @@ const mockTimelineDataMultiDay = {
 
 const getBlockInfo = (block: any) => {
     switch (block.type) {
-        case 'Productivo': return { style: 'bg-green-500 border-green-600 text-white', icon: Play, label: `Productivo: ${block.task}` };
-        case 'Pausa': return { style: 'bg-yellow-500 border-yellow-600 text-white', icon: ClockFading, label: `Pausa: ${block.motivo}` };
-        case 'Almuerzo': return { style: 'bg-indigo-500 border-indigo-600 text-white', icon: Utensils, label: 'Almuerzo' };
-        case 'Tiempo Muerto': return { style: 'bg-red-500 border-red-600 text-white', icon: AlarmClockOff, label: 'Tiempo Muerto' };
-        case 'Suspension': return { style: 'bg-purple-600 border-purple-700 text-white', icon: AlertTriangle, label: `Suspendido: ${block.motivo}` };
-        default: return { style: 'bg-gray-200', icon: null, label: 'Desconocido' };
+        case 'Productivo': return { style: 'bg-green-500 text-white', icon: Play, tooltip: `Productivo: ${block.task} (OT: ${block.ot} - ${block.cliente}) | ${block.start} - ${block.end}` };
+        case 'Pausa': return { style: 'bg-yellow-500 text-white', icon: ClockFading, tooltip: `Pausa: ${block.motivo} | ${block.start} - ${block.end}` };
+        case 'Almuerzo': return { style: 'bg-indigo-500 text-white', icon: Utensils, tooltip: `Almuerzo | ${block.start} - ${block.end}` };
+        case 'Tiempo Muerto': return { style: 'bg-red-500 text-white', icon: AlarmClockOff, tooltip: `Tiempo Muerto | ${block.start} - ${block.end}` };
+        case 'Suspension': return { style: 'bg-purple-600 text-white', icon: AlertTriangle, tooltip: `Suspendido: ${block.motivo}` };
+        default: return { style: 'bg-gray-200', icon: null, tooltip: 'Desconocido' };
     }
 };
 
@@ -56,24 +66,33 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
     if (block.duration === 0) return null; // No renderizar bloques sin duración
     
     const widthPercentage = (block.duration / totalDuration) * 100;
-    const { style, icon: Icon, label } = getBlockInfo(block);
+    const { style, icon: Icon, tooltip } = getBlockInfo(block);
 
     return (
-        <div
-            className={cn("h-8 border rounded-md flex items-center justify-center p-2", style)}
-            style={{ width: `${widthPercentage}%` }}
-        >
-            {Icon && <Icon className="h-4 w-4 text-white" />}
-        </div>
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <div
+                        className={cn("h-8 border-l first:border-l-0 border-background rounded-md flex items-center justify-center p-2", style)}
+                        style={{ width: `${widthPercentage}%` }}
+                    >
+                        {Icon && <Icon className="h-4 w-4 text-white" />}
+                    </div>
+                </TooltipTrigger>
+                <TooltipContent>
+                    <p>{tooltip}</p>
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
     );
 };
 
 const Timeline = ({ data }: { data: any[] }) => {
     const jornadaDuration = 10 * 60; // 8:00 to 18:00
 
-    if (data.length === 0) {
+    if (!data || data.length === 0) {
         return (
-            <div className="text-center text-muted-foreground pt-4 h-20 flex items-center justify-center">
+            <div className="text-center text-muted-foreground pt-4 h-20 flex items-center justify-center bg-muted/50 rounded-md">
                 Sin actividad registrada para este día.
             </div>
         );
@@ -97,7 +116,7 @@ const Timeline = ({ data }: { data: any[] }) => {
 
     return (
         <div className="w-full">
-            <div className="relative w-full h-10 flex items-center bg-white rounded-md p-1 gap-px">
+            <div className="relative w-full h-8 flex items-center bg-muted/50 rounded-md">
                 {blocksWithGaps.map((block, index) => {
                     return <TimeBlock key={index} block={block} totalDuration={jornadaDuration} />;
                 })}
@@ -130,11 +149,11 @@ const DateRangePicker = ({ date, onDateChange }: { date: DateRange | undefined, 
                     {date?.from ? (
                         date.to ? (
                             <>
-                                {format(date.from, "LLL dd, y", { locale: es })} -{" "}
-                                {format(date.to, "LLL dd, y", { locale: es })}
+                                {format(date.from, "dd 'de' LLL, y", { locale: es })} -{" "}
+                                {format(date.to, "dd 'de' LLLL, y", { locale: es })}
                             </>
                         ) : (
-                            format(date.from, "LLL dd, y", { locale: es })
+                            format(date.from, "dd 'de' LLL, y", { locale: es })
                         )
                     ) : (
                         <span>Seleccione un rango</span>
