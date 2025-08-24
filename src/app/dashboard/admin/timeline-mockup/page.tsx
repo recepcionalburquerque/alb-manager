@@ -16,32 +16,154 @@ import { cn } from '@/lib/utils';
 import { DateRange } from 'react-day-picker';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
 const mockTimelineDataMultiDay = {
     'user01': { // PAEZ ALBERTO
-        '2025-08-21': [
-            { type: 'Jornada', start: '08:00', end: '18:00', duration: 10 * 60 },
-            { type: 'Productivo', ot: '25-001', task: 'Bobinado', start: '08:00', end: '10:30', duration: 2.5 * 60 },
-            { type: 'Pausa', start: '10:30', end: '10:45', duration: 15 },
-            { type: 'Productivo', ot: '25-001', task: 'Bobinado', start: '10:45', end: '12:30', duration: 1.75 * 60 },
+        '2024-08-20': [],
+        '2024-08-21': [
+            { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '08:00', end: '10:30', duration: 2.5 * 60 },
+            { type: 'Pausa', motivo: 'Falta de Herramienta', start: '10:30', end: '10:45', duration: 15 },
+            { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '10:45', end: '12:30', duration: 1.75 * 60 },
             { type: 'Almuerzo', start: '12:30', end: '13:30', duration: 1 * 60 },
-            { type: 'Productivo', ot: '25-002', task: 'Desarmado', start: '13:30', end: '16:00', duration: 2.5 * 60 },
-            { type: 'Muerto', start: '16:00', end: '16:30', duration: 30 },
-            { type: 'Productivo', ot: '25-002', task: 'Desarmado', start: '16:30', end: '18:00', duration: 1.5 * 60 },
+            { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '13:30', end: '16:00', duration: 2.5 * 60 },
+            { type: 'Tiempo Muerto', start: '16:00', end: '16:15', duration: 15 },
+            { type: 'Suspension', motivo: 'Falta de repuestos', start: '16:15', end: '16:15', duration: 0 },
+            { type: 'Productivo', ot: '25-002', cliente: 'Loma Negra', task: 'Mecanizado', start: '16:15', end: '18:00', duration: 1.75 * 60 },
         ],
-        '2025-08-22': [
-            { type: 'Jornada', start: '08:00', end: '18:00', duration: 10 * 60 },
-            { type: 'Productivo', ot: '25-003', task: 'Mecanizado', start: '08:00', end: '12:30', duration: 4.5 * 60 },
+        '2024-08-22': [
+            { type: 'Productivo', ot: '25-003', cliente: 'Arcor', task: 'Mecanizado', start: '08:00', end: '12:30', duration: 4.5 * 60 },
             { type: 'Almuerzo', start: '12:30', end: '13:30', duration: 1 * 60 },
-            { type: 'Suspension', reason: 'Falta de repuestos', start: '13:30', end: '14:30', duration: 1 * 60 },
-            { type: 'Productivo', ot: '25-004', task: 'Armado', start: '14:30', end: '18:00', duration: 3.5 * 60 },
+            { type: 'Productivo', ot: '25-004', cliente: 'Siderar', task: 'Armado', start: '13:30', end: '18:00', duration: 4.5 * 60 },
         ],
-        '2025-08-23': [],
     }
 };
 
+const getBlockStyle = (block: any) => {
+    switch (block.type) {
+        case 'Productivo': return 'bg-blue-200 border-blue-400 text-blue-800';
+        case 'Pausa': return 'bg-orange-300 border-orange-500 text-orange-800';
+        case 'Almuerzo': return 'bg-yellow-300 border-yellow-500 text-yellow-800';
+        case 'Tiempo Muerto': return 'bg-red-300 border-red-500 text-red-800';
+        case 'Suspension': return 'bg-purple-300 border-purple-500 text-purple-800';
+        default: return 'bg-gray-200';
+    }
+};
+
+const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number }) => {
+    if (block.duration === 0) return null; // No renderizar bloques sin duración
+    
+    const widthPercentage = (block.duration / totalDuration) * 100;
+
+    return (
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <div
+                        className={cn("h-8 border rounded-md flex items-center justify-center", getBlockStyle(block))}
+                        style={{ width: `${widthPercentage}%` }}
+                    />
+                </TooltipTrigger>
+                <TooltipContent>
+                    {block.type === 'Productivo' && <p>{block.start} - {block.end} | {block.ot} ({block.cliente}) - {block.task}</p>}
+                    {block.type === 'Pausa' && <p>{block.start} - {block.end} | Pausa: {block.motivo}</p>}
+                    {block.type === 'Almuerzo' && <p>{block.start} - {block.end} | Almuerzo</p>}
+                    {block.type === 'Tiempo Muerto' && <p>{block.start} - {block.end} | Tiempo Muerto</p>}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+};
+
+const Indicator = ({ block }: { block: any }) => {
+     let indicatorContent;
+     let tooltipContent;
+     let className;
+
+    switch (block.type) {
+        case 'Pausa':
+            indicatorContent = 'P';
+            className = 'bg-orange-400 text-white font-bold text-xs';
+            tooltipContent = `Pausa: ${block.motivo} (${block.start} - ${block.end})`;
+            break;
+        case 'Tiempo Muerto':
+            indicatorContent = 'T';
+            className = 'bg-red-400 text-white font-bold text-xs';
+            tooltipContent = `Tiempo Muerto (${block.start} - ${block.end})`;
+            break;
+        case 'Suspension':
+            indicatorContent = <AlertTriangle className="h-4 w-4" />;
+            className = 'bg-purple-500 text-white';
+            tooltipContent = `Suspendido: ${block.motivo} (a las ${block.start})`;
+            break;
+        default:
+            return null;
+    }
+    
+    return (
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <div className={cn("h-8 w-6 rounded-sm flex items-center justify-center mx-px", className)}>
+                        {indicatorContent}
+                    </div>
+                </TooltipTrigger>
+                <TooltipContent>
+                    <p>{tooltipContent}</p>
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+}
+
+const Timeline = ({ data }: { data: any[] }) => {
+    const jornadaDuration = 10 * 60; // 8:00 to 18:00
+
+    if (data.length === 0) {
+        return (
+            <div className="text-center text-muted-foreground pt-4 h-20 flex items-center justify-center">
+                Sin actividad registrada para este día.
+            </div>
+        );
+    }
+    
+    const blocksWithIndicators = data.reduce((acc, current, index, array) => {
+        acc.push(current);
+        const next = array[index + 1];
+        if (next && current.end !== next.start) {
+            // This is a gap, indicating "Tiempo Muerto"
+            const gapDuration = (parseInt(next.start.split(':')[0]) * 60 + parseInt(next.start.split(':')[1])) - (parseInt(current.end.split(':')[0]) * 60 + parseInt(current.end.split(':')[1]));
+            if (gapDuration > 0) {
+                 acc.push({ type: 'Tiempo Muerto', start: current.end, end: next.start, duration: gapDuration });
+            }
+        }
+        return acc;
+    }, [] as any[]);
+
+
+    return (
+        <div className="w-full">
+            <div className="relative w-full h-10 flex items-center">
+                {blocksWithIndicators.map((block, index) => {
+                    if (block.duration > 0) {
+                        return <TimeBlock key={index} block={block} totalDuration={jornadaDuration} />;
+                    }
+                    return <Indicator key={index} block={block} />;
+                })}
+            </div>
+            <div className="flex justify-between text-xs text-muted-foreground mt-1 px-1">
+                <span>08:00</span>
+                <span>10:00</span>
+                <span>12:00</span>
+                <span>14:00</span>
+                <span>16:00</span>
+                <span>18:00</span>
+            </div>
+        </div>
+    );
+};
 
 const DateRangePicker = ({ date, onDateChange }: { date: DateRange | undefined, onDateChange: (range: DateRange | undefined) => void }) => {
     return (
@@ -85,97 +207,13 @@ const DateRangePicker = ({ date, onDateChange }: { date: DateRange | undefined, 
     )
 }
 
-const getBlockInfo = (block: any) => {
-    switch (block.type) {
-        case 'Productivo': return { 
-            bg: 'bg-blue-200 border-blue-400', 
-            text: 'text-blue-800', 
-            icon: Play, 
-            label: `Productivo: ${block.task}` 
-        };
-        case 'Pausa': return { 
-            bg: 'bg-yellow-300 border-yellow-500', 
-            text: 'text-yellow-800', 
-            icon: ClockFading, 
-            label: 'Pausa' 
-        };
-        case 'Almuerzo': return { 
-            bg: 'bg-yellow-300 border-yellow-500', 
-            text: 'text-yellow-800',
-            icon: Utensils, 
-            label: 'Almuerzo' 
-        };
-        case 'Muerto': return { 
-            bg: 'bg-red-300 border-red-500', 
-            text: 'text-red-800',
-            icon: AlarmClockOff, 
-            label: 'Tiempo Muerto' 
-        };
-        case 'Suspension': return { 
-            bg: 'bg-purple-300 border-purple-500', 
-            text: 'text-purple-800',
-            icon: AlertTriangle, 
-            label: `Suspendido` 
-        };
-        default: return { bg: 'bg-gray-200', text: 'text-gray-800', icon: null, label: '' };
-    }
-};
-
-const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number }) => {
-    const { bg, text, icon: Icon, label } = getBlockInfo(block);
-    const widthPercentage = (block.duration / totalDuration) * 100;
-
-    return (
-        <div
-            className={cn("h-10 border rounded-md flex items-center justify-center p-2", bg, text)}
-            style={{ width: `${widthPercentage}%` }}
-        >
-            {Icon && <Icon className="h-4 w-4 mr-2 flex-shrink-0" />}
-            <span className="text-xs font-medium truncate">{label}</span>
-        </div>
-    );
-};
-
-const Timeline = ({ data }: { data: any[] }) => {
-    const jornada = data.find(b => b.type === 'Jornada');
-    if (!jornada) {
-        return (
-            <div className="text-center text-muted-foreground py-4 h-20 flex items-center justify-center">
-                Sin actividad registrada para este día.
-            </div>
-        );
-    }
-
-    const totalDuration = jornada.duration;
-    const blocks = data.filter(b => b.type !== 'Jornada');
-
-    return (
-        <div className="w-full">
-            <div className="relative w-full h-10 flex items-center gap-1">
-                {blocks.map((block, index) => (
-                    <TimeBlock key={index} block={block} totalDuration={totalDuration} />
-                ))}
-            </div>
-            <div className="flex justify-between text-xs text-muted-foreground mt-1 px-1">
-                <span>08:00</span>
-                <span>10:00</span>
-                <span>12:00</span>
-                <span>14:00</span>
-                <span>16:00</span>
-                <span>18:00</span>
-            </div>
-        </div>
-    );
-};
-
-
 export default function TimelineMockupPage() {
     const [selectedOperator, setSelectedOperator] = useState<string>(operators[0].id);
     const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
 
     useEffect(() => {
-        const from = new Date(2025, 7, 21);
-        const to = new Date(2025, 7, 23);
+        const from = new Date(2024, 7, 20); // August is month 7
+        const to = new Date(2024, 7, 22);
         setDateRange({ from, to });
     }, []);
 
