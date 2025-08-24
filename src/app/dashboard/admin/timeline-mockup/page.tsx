@@ -1,5 +1,5 @@
 // src/app/dashboard/admin/timeline-mockup/page.tsx
-// ESTE ARCHIVO ES UNA SIMULACIÓN VISUAL TEMPORAL Y NO ES FUNCIONAL
+// ESTE ARCHIVO ES UNA SIMULACIÓN VISUAL DETALLADA Y NO ES FUNCIONAL
 
 'use client';
 
@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Activity, Calendar as CalendarIcon, FileDown, AlertTriangle, Utensils, Clock, Play } from "lucide-react";
+import { Calendar as CalendarIcon, FileDown, CirclePause, Skull, ClockAlert } from "lucide-react";
 import { format, addDays, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import { userDatabase } from '@/lib/mock-data';
@@ -16,112 +16,162 @@ import { cn } from '@/lib/utils';
 import { DateRange } from 'react-day-picker';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
-// --- Iconos Personalizados ---
-const ClockFading = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"/><path d="M12 7v5l2.5 1.5"/><path d="M19 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
-);
-const AlarmClockOff = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><path d="m22 2-4 4"/><path d="M18 6 22 6 22 2"/><path d="M6 12h2"/><path d="M12 6v1"/><path d="m16.5 8.5-1-1"/><path d="M18 22 2 6"/></svg>
-);
-
-
+// --- Mock Data ---
 const mockTimelineDataMultiDay = {
     'user01': { // PAEZ ALBERTO
         '2024-08-20': [],
         '2024-08-21': [
-            { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '08:00', end: '12:30', duration: 4.5 * 60 },
-            { type: 'Almuerzo', start: '12:30', end: '13:30', duration: 1 * 60 },
-            { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '13:30', end: '16:00', duration: 2.5 * 60 },
-            { type: 'Suspension', motivo: 'Falta de repuestos', start: '16:00', end: '16:00', duration: 0 },
-            { type: 'Productivo', ot: '25-002', cliente: 'Loma Negra', task: 'Mecanizado', start: '16:00', end: '18:00', duration: 2 * 60 },
+            { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '08:00', end: '12:30', duration: 270 },
+            { type: 'Almuerzo', start: '12:30', end: '13:30', duration: 60 },
+            { type: 'Suspension', motivo: 'Falta de repuestos', time: '16:00' },
+            { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '13:30', end: '16:00', duration: 150 },
+            { type: 'Productivo', ot: '25-002', cliente: 'Loma Negra', task: 'Mecanizado', start: '16:00', end: '18:00', duration: 120 },
         ],
         '2024-08-22': [
-            { type: 'Productivo', ot: '25-003', cliente: 'Arcor', task: 'Mecanizado', start: '08:00', end: '10:30', duration: 2.5 * 60 },
-            { type: 'Pausa', motivo: 'Falta de Herramienta', start: '10:30', end: '10:45', duration: 15 },
-            { type: 'Productivo', ot: '25-003', cliente: 'Arcor', task: 'Mecanizado', start: '10:45', end: '12:30', duration: 1.75 * 60 },
-            { type: 'Almuerzo', start: '12:30', end: '13:30', duration: 1 * 60 },
+            { type: 'Productivo', ot: '25-003', cliente: 'Arcor', task: 'Mecanizado', start: '08:00', end: '10:30', duration: 150 },
+            { type: 'Pausa', start: '10:30', end: '10:45', duration: 15 },
+            { type: 'Productivo', ot: '25-003', cliente: 'Arcor', task: 'Mecanizado', start: '10:45', end: '12:30', duration: 105 },
+            { type: 'Almuerzo', start: '12:30', end: '13:30', duration: 60 },
             { type: 'Tiempo Muerto', start: '13:30', end: '14:00', duration: 30 },
-            { type: 'Productivo', ot: '25-004', cliente: 'Siderar', task: 'Armado', start: '14:00', end: '18:00', duration: 4 * 60 },
+            { type: 'Productivo', ot: '25-004', cliente: 'Siderar', task: 'Armado', start: '14:00', end: '18:00', duration: 240 },
         ],
     }
 };
 
-const getBlockInfo = (block: any) => {
-    switch (block.type) {
-        case 'Productivo': return { style: 'bg-green-500 text-white', icon: Play, text: `Productivo: ${block.task}` };
-        case 'Pausa': return { style: 'bg-yellow-500 text-white', icon: ClockFading, text: 'Pausa' };
-        case 'Almuerzo': return { style: 'bg-indigo-500 text-white', icon: Utensils, text: 'Almuerzo' };
-        case 'Tiempo Muerto': return { style: 'bg-red-500 text-white', icon: AlarmClockOff, text: 'Tiempo Muerto' };
-        case 'Suspension': return { style: 'bg-purple-600 text-white', icon: AlertTriangle, text: 'Suspendido' };
-        default: return { style: 'bg-gray-200', icon: null, text: 'Desconocido' };
+const getBlockStyle = (type: string) => {
+    switch (type) {
+        case 'Productivo': return "bg-blue-100 border-blue-300 text-blue-800";
+        case 'Almuerzo': return "bg-yellow-200 border-yellow-400 text-yellow-800";
+        case 'Pausa': return "bg-orange-200 border-orange-400 text-orange-800";
+        default: return "bg-gray-200";
     }
 };
-
 
 const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number }) => {
     if (block.duration === 0) return null;
     
     const widthPercentage = (block.duration / totalDuration) * 100;
-    const { style, icon: Icon, text } = getBlockInfo(block);
+    const style = getBlockStyle(block.type);
+
+    let content;
+    switch (block.type) {
+        case 'Productivo':
+            content = (
+                <TooltipContent>
+                    <p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p>
+                    <p><strong>OT:</strong> {block.ot} ({block.cliente})</p>
+                </TooltipContent>
+            );
+            break;
+        case 'Almuerzo':
+            content = <TooltipContent><p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p></TooltipContent>;
+            break;
+        case 'Pausa':
+            content = <TooltipContent><p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p></TooltipContent>;
+            break;
+        default:
+            content = null;
+    }
+
+    const Icon = block.type === 'Pausa' ? CirclePause : null;
 
     return (
-        <div
-            className={cn("h-10 border border-background rounded-md flex items-center justify-center p-2 text-xs font-medium", style)}
-            style={{ width: `${widthPercentage}%` }}
-        >
-            {Icon && <Icon className="h-4 w-4 mr-1.5 flex-shrink-0" />}
-            <span className="truncate">{text}</span>
-        </div>
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <div
+                    className={cn("h-10 border rounded-md flex items-center justify-center p-2 text-xs font-medium", style)}
+                    style={{ width: `${widthPercentage}%` }}
+                >
+                    {Icon && <Icon className="h-4 w-4 mr-1.5 flex-shrink-0" />}
+                    <span className="truncate">{block.type === 'Productivo' ? `Productivo: ${block.task}` : block.type}</span>
+                </div>
+            </TooltipTrigger>
+            {content}
+        </Tooltip>
     );
 };
 
-const Timeline = ({ data }: { data: any[] }) => {
-    const jornadaDuration = 10 * 60; // 8:00 to 18:00
+const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number }) => {
+    const timeToMinutes = (time: string) => parseInt(time.split(':')[0]) * 60 + parseInt(time.split(':')[1]);
+    const startOffsetMinutes = timeToMinutes(event.time) - (8 * 60);
+    const leftPercentage = (startOffsetMinutes / totalDuration) * 100;
 
-    if (!data || data.length === 0) {
+    let content, icon;
+    switch (event.type) {
+        case 'Suspension':
+            content = <TooltipContent><p><strong>Tarea Suspendida:</strong> {event.time}</p><p><strong>Motivo:</strong> {event.motivo}</p></TooltipContent>;
+            icon = (
+                <div className="h-6 w-6 rounded-full bg-purple-200 border border-purple-400 flex items-center justify-center">
+                    <ClockAlert className="h-4 w-4 text-purple-800" />
+                </div>
+            );
+            break;
+        case 'Tiempo Muerto':
+             content = <TooltipContent><p><strong>Tiempo Muerto Registrado</strong></p><p><strong>Inicio:</strong> {event.start} - <strong>Fin:</strong> {event.end}</p></TooltipContent>;
+             icon = (
+                <div className="h-6 w-6 rounded-md bg-red-200 border border-red-400 flex items-center justify-center">
+                    <Skull className="h-4 w-4 text-red-800" />
+                </div>
+            );
+            break;
+        default:
+            return null;
+    }
+
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-10" style={{ left: `${leftPercentage}%` }}>
+                    {icon}
+                </div>
+            </TooltipTrigger>
+            {content}
+        </Tooltip>
+    );
+};
+
+
+const Timeline = ({ data }: { data: any[] }) => {
+    const jornadaDurationMinutes = 10 * 60; // 8:00 to 18:00
+    const timeBlocks = data.filter(d => d.duration > 0);
+    const eventIcons = data.filter(d => d.duration === 0 || d.type === 'Tiempo Muerto');
+
+    if (timeBlocks.length === 0) {
         return (
-            <div className="text-center text-muted-foreground pt-4 h-20 flex items-center justify-center bg-muted/50 rounded-md">
+            <div className="text-center text-muted-foreground pt-4 h-20 flex items-center justify-center bg-gray-100 rounded-md">
                 Sin actividad registrada para este día.
             </div>
         );
     }
     
-    const blocksWithGaps = data.reduce((acc, current, index, array) => {
-        acc.push(current);
-        const next = array[index + 1];
-        if (next && current.end !== next.start) {
-            const gapStartMinutes = parseInt(current.end.split(':')[0]) * 60 + parseInt(current.end.split(':')[1]);
-            const gapEndMinutes = parseInt(next.start.split(':')[0]) * 60 + parseInt(next.start.split(':')[1]);
-            const gapDuration = gapEndMinutes - gapStartMinutes;
-            if (gapDuration > 0) {
-                 acc.push({ type: 'Tiempo Muerto', start: current.end, end: next.start, duration: gapDuration });
-            }
-        }
-        return acc;
-    }, [] as any[]);
-
-
     return (
         <div className="w-full">
-            <div className="relative w-full h-10 flex items-center bg-muted/50 rounded-md">
-                {blocksWithGaps.map((block, index) => {
-                    return <TimeBlock key={index} block={block} totalDuration={jornadaDuration} />;
-                })}
+            <div className="relative w-full h-10 flex items-center rounded-md">
+                {timeBlocks.map((block, index) => (
+                    <TimeBlock key={index} block={block} totalDuration={jornadaDurationMinutes} />
+                ))}
+                {eventIcons.map((event, index) => (
+                    <EventIcon key={index} event={event} totalDuration={jornadaDurationMinutes} />
+                ))}
             </div>
-            <div className="flex justify-between text-xs text-muted-foreground mt-1 px-1">
-                <span>08:00</span>
-                <span>10:00</span>
-                <span>12:00</span>
-                <span>14:00</span>
-                <span>16:00</span>
-                <span>18:00</span>
+            <div className="relative w-full h-4 mt-1">
+                {Array.from({ length: 11 }).map((_, i) => (
+                    <div key={`hour-${i}`} className="absolute top-0 text-xs text-muted-foreground" style={{ left: `${i * 10}%`, transform: 'translateX(-50%)' }}>
+                        {String(i + 8).padStart(2, '0')}:00
+                    </div>
+                ))}
+                {Array.from({ length: 20 }).map((_, i) => (
+                     <div key={`tick-${i}`} className="absolute top-0 h-1 bg-gray-200" style={{ left: `${i * 5}%`, width: '1px' }}/>
+                ))}
             </div>
         </div>
     );
 };
+
 
 const DateRangePicker = ({ date, onDateChange }: { date: DateRange | undefined, onDateChange: (range: DateRange | undefined) => void }) => {
     return (
@@ -130,10 +180,7 @@ const DateRangePicker = ({ date, onDateChange }: { date: DateRange | undefined, 
                 <Button
                     id="date"
                     variant={"outline"}
-                    className={cn(
-                        "w-full sm:w-[300px] justify-start text-left font-normal",
-                        !date && "text-muted-foreground"
-                    )}
+                    className={cn("w-full sm:w-[300px] justify-start text-left font-normal bg-white")}
                 >
                     <CalendarIcon className="mr-2 h-4 w-4" />
                     {date?.from ? (
@@ -188,15 +235,15 @@ export default function TimelineMockupPage() {
     const timelineData = mockTimelineDataMultiDay[selectedOperator as keyof typeof mockTimelineDataMultiDay] || {};
 
     return (
-    <div className="p-4 md:p-8 space-y-8 flex flex-col items-center">
-       <div className="text-center max-w-3xl mb-4">
+    <div className="p-4 md:p-8 space-y-8 bg-gray-50 min-h-screen">
+       <div className="text-center max-w-3xl mx-auto mb-4">
             <h1 className="text-3xl font-headline font-bold">Simulación: Línea de Tiempo de Actividad</h1>
             <p className="text-muted-foreground mt-2">
                 Esta es una simulación visual para una nueva herramienta de análisis de la jornada laboral de un operario. Nada aquí es funcional.
             </p>
         </div>
         
-        <Card className="w-full max-w-5xl">
+        <Card className="w-full max-w-5xl mx-auto">
             <CardHeader>
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <CardTitle>Filtros de Visualización</CardTitle>
@@ -206,9 +253,9 @@ export default function TimelineMockupPage() {
                 </div>
                 <div className="flex flex-col sm:flex-row gap-4 pt-4">
                     <div className="grid gap-2">
-                        <Label>Seleccionar Operario</Label>
+                        <Label className="font-medium text-gray-800">Seleccionar Operario</Label>
                         <Select value={selectedOperator} onValueChange={setSelectedOperator}>
-                            <SelectTrigger className="w-full sm:w-[250px]">
+                            <SelectTrigger className="w-full sm:w-[250px] bg-white">
                                 <SelectValue placeholder="Seleccione un operario" />
                             </SelectTrigger>
                             <SelectContent>
@@ -217,23 +264,25 @@ export default function TimelineMockupPage() {
                         </Select>
                     </div>
                      <div className="grid gap-2">
-                        <Label>Seleccionar Rango de Fechas</Label>
+                        <Label className="font-medium text-gray-800">Seleccionar Rango de Fechas</Label>
                         <DateRangePicker date={dateRange} onDateChange={setDateRange} />
                     </div>
                 </div>
             </CardHeader>
             <CardContent className="space-y-8">
+             <TooltipProvider>
                 {datesInRange.map(date => {
                     const dateKey = format(date, 'yyyy-MM-dd');
                     const dayData = timelineData[dateKey as keyof typeof timelineData] || [];
 
                     return (
-                        <div key={dateKey} className="space-y-3 p-4 rounded-lg bg-muted/30">
-                            <h3 className="font-semibold capitalize">{format(date, "eeee, dd 'de' LLLL", { locale: es })}</h3>
+                        <div key={dateKey} className="space-y-3 p-4 rounded-lg bg-white border">
+                            <h3 className="font-bold text-lg capitalize text-gray-800">{format(date, "eeee, dd 'de' LLLL", { locale: es })}</h3>
                             <Timeline data={dayData} />
                         </div>
                     )
                 })}
+              </TooltipProvider>
             </CardContent>
         </Card>
     </div>
