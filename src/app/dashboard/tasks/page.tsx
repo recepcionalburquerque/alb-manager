@@ -1,4 +1,3 @@
-
 // src/app/dashboard/tasks/page.tsx
 'use client';
 
@@ -23,7 +22,7 @@ import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
 import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc, updateOt, getTasksForOt } from '@/lib/firestore';
-import { getDocs, query, where, or, onSnapshot } from 'firebase/firestore';
+import { getDocs, query, where, or, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -239,7 +238,8 @@ export default function TasksPage() {
             await startTask({ ...newTaskInfo, uniqueId });
 
             if (foundOt.status === 'Ingresado') {
-                await updateOt(foundOt, { ...foundOt, status: 'En Proceso' }, []);
+                const otRef = doc(db, 'ots', foundOt.id);
+                await updateDoc(otRef, { status: 'En Proceso' });
             }
             
             router.push('/dashboard/tasks/current');
@@ -304,7 +304,7 @@ export default function TasksPage() {
         await setDoc(sessionTaskRef, sessionTaskInfo);
         router.push('/dashboard/tasks/current/varnish-session');
       } catch (error) {
-        console.error("Failed to create varnish session:", error);
+        console.error("Error creating varnish session:", error);
         toast({ title: "Error", description: "No se pudo iniciar la sesión de barnizado.", variant: "destructive" });
       }
     });
