@@ -895,7 +895,7 @@ export async function startActivity(activity: Omit<DailyActivity, 'id' | 'status
     return newActivityRef.id;
 }
 
-export async function endActivity(activityId: string, endTime: number): Promise<void> {
+export async function endActivity(activityId: string, endTime: number, reason?: string): Promise<void> {
     await waitForAuth();
     const activityRef = doc(DailyActivityCollection, activityId);
     const docSnap = await getDoc(activityRef);
@@ -905,11 +905,15 @@ export async function endActivity(activityId: string, endTime: number): Promise<
         if (activity.status === 'completed') return; // Avoid double completion
 
         const duration = Math.floor((endTime - activity.startTime) / 1000);
-        await updateDoc(activityRef, {
+        const updates: Partial<DailyActivity> = {
             endTime: endTime,
             duration: duration,
             status: 'completed',
-        });
+        };
+        if (reason) {
+            updates.reason = reason;
+        }
+        await updateDoc(activityRef, updates);
     }
 }
 
@@ -982,7 +986,11 @@ export async function getAggregatedActivityForUser(
   }
 
   // 2. Fetch pause and lunch activity logs for the period
-  let activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
+  let activityQuery = query(
+    DailyActivityCollection,
+    where("userId", "==", userId),
+    orderBy("startTime")
+  );
   if (dateRange) {
       activityQuery = query(activityQuery, where('startTime', '>=', dateRange.from.getTime()), where('startTime', '<=', dateRange.to.getTime()));
   }
@@ -1815,6 +1823,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
     });
 }
     
+
 
 
 
