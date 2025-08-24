@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Calendar as CalendarIcon, FileDown, CirclePause, Skull, ClockAlert } from "lucide-react";
+import { Calendar as CalendarIcon, FileDown, CirclePause, Skull, ClockAlert, Play, Utensils } from "lucide-react";
 import { format, addDays, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import { userDatabase } from '@/lib/mock-data';
@@ -17,6 +17,7 @@ import { DateRange } from 'react-day-picker';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { formatHoursAndMinutes } from '@/lib/utils';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
@@ -27,13 +28,13 @@ const mockTimelineDataMultiDay = {
         '2024-08-21': [
             { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '08:00', end: '12:30', duration: 270 },
             { type: 'Almuerzo', start: '12:30', end: '13:30', duration: 60 },
-            { type: 'Suspension', motivo: 'Falta de repuestos', time: '16:00', duration: 0 },
+            { type: 'Suspension', motivo: 'Falta de repuestos', time: '16:00' },
             { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '13:30', end: '16:00', duration: 150 },
             { type: 'Productivo', ot: '25-002', cliente: 'Loma Negra', task: 'Mecanizado', start: '16:00', end: '18:00', duration: 120 },
         ],
         '2024-08-22': [
             { type: 'Productivo', ot: '25-003', cliente: 'Arcor', task: 'Mecanizado', start: '08:00', end: '10:30', duration: 150 },
-            { type: 'Pausa', start: '10:30', end: '10:45', duration: 15 },
+            { type: 'Pausa', start: '10:30', end: '10:45', duration: 15, motivo: 'Pausa Personal' },
             { type: 'Productivo', ot: '25-003', cliente: 'Arcor', task: 'Mecanizado', start: '10:45', end: '12:30', duration: 105 },
             { type: 'Almuerzo', start: '12:30', end: '13:30', duration: 60 },
             { type: 'Tiempo Muerto', start: '13:30', end: '14:00', duration: 30 },
@@ -44,41 +45,69 @@ const mockTimelineDataMultiDay = {
 
 const getBlockStyle = (type: string) => {
     switch (type) {
-        case 'Productivo': return "bg-blue-200 border-blue-400 text-blue-800";
-        case 'Almuerzo': return "bg-yellow-300 border-yellow-500 text-yellow-800";
-        case 'Pausa': return "bg-orange-300 border-orange-500 text-orange-800";
-        case 'Tiempo Muerto': return "bg-red-300 border-red-500 text-red-800";
-        default: return "bg-gray-200";
+        case 'Productivo': return "bg-blue-100 border-blue-300 text-blue-800";
+        case 'Almuerzo': return "bg-yellow-100 border-yellow-300 text-yellow-800";
+        case 'Pausa': return "bg-orange-100 border-orange-300 text-orange-800";
+        default: return "bg-gray-100";
     }
 };
 
+const getEventIconStyle = (type: string) => {
+    switch (type) {
+        case 'Suspension':
+            return {
+                icon: <ClockAlert className="h-4 w-4 text-purple-800" />,
+                style: "bg-purple-100 border border-purple-300",
+            };
+        case 'Tiempo Muerto':
+             return {
+                icon: <Skull className="h-4 w-4 text-red-800" />,
+                style: "bg-red-100 border border-red-300",
+            };
+        default:
+            return { icon: null, style: "" };
+    }
+}
+
 const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number }) => {
-    if (block.duration === 0) return null;
+    if (!block.duration || block.duration === 0) return null;
     
     const widthPercentage = (block.duration / totalDuration) * 100;
     const style = getBlockStyle(block.type);
 
     let tooltipContent;
+    let Icon;
+
     switch (block.type) {
         case 'Productivo':
+            Icon = Play;
             tooltipContent = (
                 <TooltipContent>
                     <p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p>
                     <p><strong>OT:</strong> {block.ot} ({block.cliente})</p>
+                    <p><strong>Duración:</strong> {formatHoursAndMinutes(block.duration / 60)}</p>
                 </TooltipContent>
             );
             break;
         case 'Almuerzo':
-            tooltipContent = <TooltipContent><p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p></TooltipContent>;
+            Icon = Utensils;
+            tooltipContent = <TooltipContent>
+                 <p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p>
+                 <p><strong>Duración:</strong> {formatHoursAndMinutes(block.duration / 60)}</p>
+            </TooltipContent>;
             break;
         case 'Pausa':
-            tooltipContent = <TooltipContent><p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p></TooltipContent>;
+            Icon = CirclePause;
+            tooltipContent = <TooltipContent>
+                <p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p>
+                <p><strong>Duración:</strong> {formatHoursAndMinutes(block.duration / 60)}</p>
+                {block.motivo && <p><strong>Motivo:</strong> {block.motivo}</p>}
+                </TooltipContent>;
             break;
         default:
             tooltipContent = null;
     }
 
-    const Icon = block.type === 'Pausa' ? CirclePause : null;
     const text = block.type === 'Productivo' ? `${block.type}: ${block.task}` : block.type;
 
     return (
@@ -112,24 +141,17 @@ const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number
     const startOffsetMinutes = timeToMinutes(eventTime) - (8 * 60); // 8:00 is the start of the timeline
     const leftPercentage = (startOffsetMinutes / totalDuration) * 100;
 
-    let tooltipContent, icon;
+    const { icon, style } = getEventIconStyle(event.type);
+    if (!icon) return null;
+    
+    let tooltipContent;
     switch (event.type) {
         case 'Suspension':
             tooltipContent = <TooltipContent><p><strong>Tarea Suspendida:</strong> {event.time}</p><p><strong>Motivo:</strong> {event.motivo}</p></TooltipContent>;
-            icon = (
-                <div className="h-6 w-6 rounded-full bg-purple-200 border border-purple-400 flex items-center justify-center">
-                    <ClockAlert className="h-4 w-4 text-purple-800" />
-                </div>
-            );
             break;
         case 'Tiempo Muerto':
              tooltipContent = <TooltipContent><p><strong>Tiempo Muerto Registrado</strong></p><p><strong>Inicio:</strong> {event.start} - <strong>Fin:</strong> {event.end}</p></TooltipContent>;
-             icon = (
-                <div className="h-6 w-6 rounded-md bg-red-200 border border-red-400 flex items-center justify-center">
-                    <Skull className="h-4 w-4 text-red-800" />
-                </div>
-            );
-            break;
+             break;
         default:
             return null;
     }
@@ -137,7 +159,7 @@ const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number
     return (
         <Tooltip>
             <TooltipTrigger asChild>
-                <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-10" style={{ left: `${leftPercentage}%` }}>
+                <div className={cn("absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-10 h-6 w-6 rounded-full flex items-center justify-center", style)} style={{ left: `${leftPercentage}%` }}>
                     {icon}
                 </div>
             </TooltipTrigger>
@@ -149,8 +171,9 @@ const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number
 
 const Timeline = ({ data }: { data: any[] }) => {
     const jornadaDurationMinutes = 10 * 60; // 8:00 to 18:00
-    const timeBlocks = data.filter(d => d.duration > 0 || d.type === 'Tiempo Muerto');
-    const eventIcons = data.filter(d => d.duration === 0 && d.type === 'Suspension');
+    const timeBlocks = data.filter(d => d.duration && d.duration > 0);
+    const eventIcons = data.filter(d => (!d.duration || d.duration === 0) && (d.type === 'Suspension' || d.type === 'Tiempo Muerto'));
+
 
     if (timeBlocks.length === 0 && eventIcons.length === 0) {
         return (
@@ -162,7 +185,7 @@ const Timeline = ({ data }: { data: any[] }) => {
     
     return (
         <div className="w-full">
-            <div className="relative w-full h-10 flex items-center rounded-md">
+            <div className="relative w-full h-10 flex items-center rounded-md bg-gray-100">
                 {timeBlocks.map((block, index) => (
                     <TimeBlock key={index} block={block} totalDuration={jornadaDurationMinutes} />
                 ))}
