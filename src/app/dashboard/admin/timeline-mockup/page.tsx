@@ -45,9 +45,9 @@ const mockTimelineDataMultiDay = {
 
 const getBlockStyle = (type: string) => {
     switch (type) {
-        case 'Productivo': return "bg-blue-100 border-blue-300 text-blue-800";
-        case 'Almuerzo': return "bg-yellow-100 border-yellow-300 text-yellow-800";
-        case 'Pausa': return "bg-orange-100 border-orange-300 text-orange-800";
+        case 'Productivo': return "bg-blue-50 border-blue-200 text-blue-800";
+        case 'Almuerzo': return "bg-yellow-50 border-yellow-200 text-yellow-800";
+        case 'Pausa': return "bg-orange-50 border-orange-200 text-orange-800";
         default: return "bg-gray-100";
     }
 };
@@ -108,7 +108,7 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
             tooltipContent = null;
     }
 
-    const text = block.type === 'Productivo' ? `${block.type}: ${block.task}` : block.type;
+    const text = block.type === 'Productivo' ? `Productivo: ${block.task}` : block.type;
 
     return (
         <Tooltip>
@@ -172,7 +172,7 @@ const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number
 const Timeline = ({ data }: { data: any[] }) => {
     const jornadaDurationMinutes = 10 * 60; // 8:00 to 18:00
     const timeBlocks = data.filter(d => d.duration && d.duration > 0);
-    const eventIcons = data.filter(d => (!d.duration || d.duration === 0) && (d.type === 'Suspension' || d.type === 'Tiempo Muerto'));
+    const eventIcons = data.filter(d => d.type === 'Suspension' || (d.type === 'Tiempo Muerto' && d.duration > 0));
 
 
     if (timeBlocks.length === 0 && eventIcons.length === 0) {
@@ -282,7 +282,7 @@ export default function TimelineMockupPage() {
             <CardHeader>
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <CardTitle>Filtros de Visualización</CardTitle>
-                    <Button variant="outline" size="sm" disabled>
+                    <Button variant="outline" size="sm">
                         <FileDown className="mr-2 h-4 w-4" /> Exportar PDF
                     </Button>
                 </div>
