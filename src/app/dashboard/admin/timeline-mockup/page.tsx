@@ -64,11 +64,11 @@ const getMilestoneStyle = (item: any) => {
 
 const getBlockInfo = (item: any) => {
     switch(item.type) {
-        case 'productivo': return { style: 'border-blue-500 bg-blue-100/80 text-blue-800', icon: Play, label: `Productivo: ${item.task}` };
-        case 'pausa': return { style: 'border-orange-500 bg-orange-100/80 text-orange-800', icon: Pause, label: `Pausa` };
-        case 'almuerzo': return { style: 'border-yellow-500 bg-yellow-100/80 text-yellow-800', icon: Utensils, label: 'Almuerzo' };
-        case 'muerto': return { style: 'border-red-500 bg-red-100/80 text-red-800', icon: Clock, label: 'Tiempo Muerto' };
-        case 'suspension': return { style: 'bg-red-200 text-red-800', icon: Clock, label: `Suspendido: ${item.reason}` };
+        case 'productivo': return { style: 'border-blue-500 bg-blue-500/20 text-blue-800', icon: Play, label: `Productivo: ${item.task}` };
+        case 'pausa': return { style: 'border-orange-400 bg-orange-400/20 text-orange-800', icon: Pause, label: `Pausa` };
+        case 'almuerzo': return { style: 'border-yellow-400 bg-yellow-400/30 text-yellow-900', icon: Utensils, label: 'Almuerzo' };
+        case 'muerto': return { style: 'border-red-400 bg-red-400/20 text-red-800', icon: Clock, label: 'Tiempo Muerto' };
+        case 'suspension': return { style: 'text-red-600', icon: AlertTriangle, label: `Suspendido: ${item.reason}` };
         default: return { style: 'border-gray-400 bg-gray-100/80 text-gray-800', icon: Clock, label: 'Desconocido' };
     }
 }
@@ -121,9 +121,9 @@ const Timeline = ({ data }: { data: any[] }) => {
     }
 
     return (
-        <div className="relative w-full h-10 flex items-center">
+        <div className="relative w-full h-12 flex items-center">
             {/* Background bar */}
-            <div className="absolute top-1/2 -translate-y-1/2 w-full h-6 bg-muted rounded-lg"></div>
+            <div className="absolute top-1/2 -translate-y-1/2 w-full h-8 bg-muted rounded-lg"></div>
 
             <TooltipProvider delayDuration={0}>
                 {/* Time Blocks */}
@@ -135,11 +135,11 @@ const Timeline = ({ data }: { data: any[] }) => {
                         <Tooltip key={index}>
                             <TooltipTrigger asChild>
                                 <div 
-                                    className={cn("absolute h-6 top-1/2 -translate-y-1/2 rounded-md transition-all duration-300 flex items-center justify-center text-xs px-2 overflow-hidden border-2", info.style)}
+                                    className={cn("absolute h-8 top-1/2 -translate-y-1/2 rounded-md transition-all duration-300 flex items-center justify-center text-xs px-2 overflow-hidden border", info.style)}
                                     style={style}
                                 >
                                    <Icon className="h-4 w-4 mr-1 shrink-0" />
-                                   <span className="truncate">{info.label}</span>
+                                   <span className="truncate font-medium">{info.label}</span>
                                 </div>
                             </TooltipTrigger>
                             <TooltipContent>
@@ -161,11 +161,11 @@ const Timeline = ({ data }: { data: any[] }) => {
                         <Tooltip key={`milestone-${index}`}>
                             <TooltipTrigger asChild>
                                 <div 
-                                    className="absolute top-1/2 -translate-y-1/2 h-7 w-7 rounded-full flex items-center justify-center z-10 border-2 border-white cursor-pointer"
+                                    className="absolute top-0 -translate-y-1/2 h-7 w-7 flex items-center justify-center z-10 cursor-pointer"
                                     style={{...style, transform: 'translateX(-50%) translateY(-50%)'}}
                                 >
-                                   <div className={cn("h-full w-full rounded-full flex items-center justify-center", info.style)}>
-                                       <Icon className="h-5 w-5" />
+                                   <div className={cn("h-6 w-6 rounded-full flex items-center justify-center bg-red-200", info.style)}>
+                                       <Icon className="h-4 w-4" />
                                    </div>
                                 </div>
                             </TooltipTrigger>
