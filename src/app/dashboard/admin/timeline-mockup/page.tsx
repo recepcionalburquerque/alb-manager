@@ -16,7 +16,6 @@ import { cn } from '@/lib/utils';
 import { DateRange } from 'react-day-picker';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
@@ -52,38 +51,30 @@ const mockTimelineDataMultiDay = {
 
 const getBlockInfo = (block: any) => {
     switch (block.type) {
-        case 'Productivo': return { style: 'bg-green-500 text-white', icon: Play, tooltip: `Productivo: ${block.task} (OT: ${block.ot} - ${block.cliente}) | ${block.start} - ${block.end}` };
-        case 'Pausa': return { style: 'bg-yellow-500 text-white', icon: ClockFading, tooltip: `Pausa: ${block.motivo} | ${block.start} - ${block.end}` };
-        case 'Almuerzo': return { style: 'bg-indigo-500 text-white', icon: Utensils, tooltip: `Almuerzo | ${block.start} - ${block.end}` };
-        case 'Tiempo Muerto': return { style: 'bg-red-500 text-white', icon: AlarmClockOff, tooltip: `Tiempo Muerto | ${block.start} - ${block.end}` };
-        case 'Suspension': return { style: 'bg-purple-600 text-white', icon: AlertTriangle, tooltip: `Suspendido: ${block.motivo}` };
-        default: return { style: 'bg-gray-200', icon: null, tooltip: 'Desconocido' };
+        case 'Productivo': return { style: 'bg-green-500 text-white', icon: Play, text: `Productivo: ${block.task}` };
+        case 'Pausa': return { style: 'bg-yellow-500 text-white', icon: ClockFading, text: 'Pausa' };
+        case 'Almuerzo': return { style: 'bg-indigo-500 text-white', icon: Utensils, text: 'Almuerzo' };
+        case 'Tiempo Muerto': return { style: 'bg-red-500 text-white', icon: AlarmClockOff, text: 'Tiempo Muerto' };
+        case 'Suspension': return { style: 'bg-purple-600 text-white', icon: AlertTriangle, text: 'Suspendido' };
+        default: return { style: 'bg-gray-200', icon: null, text: 'Desconocido' };
     }
 };
 
 
 const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number }) => {
-    if (block.duration === 0) return null; // No renderizar bloques sin duración
+    if (block.duration === 0) return null;
     
     const widthPercentage = (block.duration / totalDuration) * 100;
-    const { style, icon: Icon, tooltip } = getBlockInfo(block);
+    const { style, icon: Icon, text } = getBlockInfo(block);
 
     return (
-        <TooltipProvider>
-            <Tooltip>
-                <TooltipTrigger asChild>
-                    <div
-                        className={cn("h-8 border-l first:border-l-0 border-background rounded-md flex items-center justify-center p-2", style)}
-                        style={{ width: `${widthPercentage}%` }}
-                    >
-                        {Icon && <Icon className="h-4 w-4 text-white" />}
-                    </div>
-                </TooltipTrigger>
-                <TooltipContent>
-                    <p>{tooltip}</p>
-                </TooltipContent>
-            </Tooltip>
-        </TooltipProvider>
+        <div
+            className={cn("h-10 border border-background rounded-md flex items-center justify-center p-2 text-xs font-medium", style)}
+            style={{ width: `${widthPercentage}%` }}
+        >
+            {Icon && <Icon className="h-4 w-4 mr-1.5 flex-shrink-0" />}
+            <span className="truncate">{text}</span>
+        </div>
     );
 };
 
@@ -98,7 +89,6 @@ const Timeline = ({ data }: { data: any[] }) => {
         );
     }
     
-    // This logic ensures gaps are filled with "Tiempo Muerto" blocks
     const blocksWithGaps = data.reduce((acc, current, index, array) => {
         acc.push(current);
         const next = array[index + 1];
@@ -116,7 +106,7 @@ const Timeline = ({ data }: { data: any[] }) => {
 
     return (
         <div className="w-full">
-            <div className="relative w-full h-8 flex items-center bg-muted/50 rounded-md">
+            <div className="relative w-full h-10 flex items-center bg-muted/50 rounded-md">
                 {blocksWithGaps.map((block, index) => {
                     return <TimeBlock key={index} block={block} totalDuration={jornadaDuration} />;
                 })}
