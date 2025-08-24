@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
 import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
-import { logDailyActivity, requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
+import { startActivity, endActivity, requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { userDatabase } from "@/lib/mock-data";
 import { useToast } from "@/hooks/use-toast";
@@ -87,6 +87,9 @@ export function TaskTracker({
   const activeCollaboratorsCount = taskInfo.collaborationInfo?.collaborators?.filter(c => c.status !== 'Finalizada').length || 0;
   const canRequestMoreCollaborators = activeCollaboratorsCount < MAX_COLLABORATORS;
 
+  const activePauseActivityIdRef = useRef<string | null>(null);
+  const activeLunchActivityIdRef = useRef<string | null>(null);
+
 
   const calculateCurrentPause = useCallback(() => {
     if (taskInfo.status !== 'Pausada' || !taskInfo.lastPauseStartTime) {
@@ -156,21 +159,17 @@ export function TaskTracker({
   }, [taskInfo.activeTabId, tabId, taskInfo.status]);
 
 
-  const handleResume = useCallback((fromLunch = false) => {
-     if (fromLunch && taskInfo.status === 'En Almuerzo' && taskInfo.lastStartTime && user) {
-        const startTime = taskInfo.lastStartTime;
-        const endTime = Date.now();
-        logDailyActivity({
-            userId: user.id,
-            date: new Date().toISOString().split('T')[0],
-            startTime,
-            endTime,
-            duration: Math.min(LUNCH_DURATION_SECONDS, Math.floor((endTime - startTime) / 1000)),
-            type: 'lunch'
-        });
-     }
-     onAction('resume');
-  }, [onAction, taskInfo, user]);
+  const handleResume = useCallback(async (fromLunch = false, reason?: string) => {
+    if (fromLunch && activeLunchActivityIdRef.current) {
+        await endActivity(activeLunchActivityIdRef.current, Date.now());
+        activeLunchActivityIdRef.current = null;
+    } else if (!fromLunch && activePauseActivityIdRef.current) {
+        await endActivity(activePauseActivityIdRef.current, Date.now(), reason);
+        activePauseActivityIdRef.current = null;
+    }
+    onAction('resume', { reason });
+  }, [onAction]);
+
 
   useEffect(() => {
     let lunchInterval: NodeJS.Timeout | null = null;
@@ -203,13 +202,19 @@ export function TaskTracker({
   }, [taskInfo.status, taskInfo.lastStartTime, handleResume]);
 
 
-  const handlePause = () => {
+  const handlePause = async () => {
+      if (!user) return;
+      activePauseActivityIdRef.current = await startActivity({
+          userId: user.id,
+          date: new Date().toISOString().split('T')[0],
+          startTime: Date.now(),
+          type: 'pause'
+      });
       onAction('pause');
   };
   
-  const handleStartLunch = () => {
+  const handleStartLunch = async () => {
     if (!user) return;
-      
       try {
         const today = new Date().toISOString().split('T')[0];
         const key = `${DAILY_LUNCH_KEY}_${today}`;
@@ -222,6 +227,12 @@ export function TaskTracker({
         }
       } catch(e) { console.error(e); }
 
+      activeLunchActivityIdRef.current = await startActivity({
+          userId: user.id,
+          date: new Date().toISOString().split('T')[0],
+          startTime: Date.now(),
+          type: 'lunch'
+      });
       onAction('lunch');
   }
   const handleFinish = async () => {
@@ -229,19 +240,9 @@ export function TaskTracker({
           await endCollaboration(taskInfo);
           toast({ title: "Colaboración Finalizada", description: "Has dejado la tarea y estás disponible." });
       } else {
-          // **BUG FIX:** Check if task is paused and log pause time before finishing.
-          if (taskInfo.status === 'Pausada' && taskInfo.lastPauseStartTime && user) {
-              const startTime = taskInfo.lastPauseStartTime;
-              const endTime = Date.now();
-              await logDailyActivity({
-                  userId: user.id,
-                  date: new Date().toISOString().split('T')[0],
-                  startTime,
-                  endTime,
-                  duration: Math.floor((endTime - startTime) / 1000),
-                  type: 'pause',
-                  reason: 'Finalizada durante pausa',
-              });
+          if (taskInfo.status === 'Pausada' && activePauseActivityIdRef.current) {
+              await endActivity(activePauseActivityIdRef.current, Date.now(), 'Finalizada durante pausa');
+              activePauseActivityIdRef.current = null;
           }
           onAction('finish', { notes });
       }
@@ -249,9 +250,9 @@ export function TaskTracker({
 
   const handleSuspend = async () => {
     if (suspensionReason && user) {
-        if (taskInfo.status === 'Pausada') {
-             // Do nothing special here, the pause will just end up not having a duration.
-             // The reporting logic must handle this.
+        if (taskInfo.status === 'Pausada' && activePauseActivityIdRef.current) {
+             await endActivity(activePauseActivityIdRef.current, Date.now(), 'Suspendida durante pausa');
+             activePauseActivityIdRef.current = null;
         }
         
         if(suspensionReason === 'reasignacion de tarea') {
@@ -493,7 +494,7 @@ export function TaskTracker({
                             <AlertDialogFooter>
                                 <AlertDialogAction onClick={() => {
                                     const reason = selectedPauseReason === 'otro' ? otherPauseReason : pauseReasons.find(r => r.id === selectedPauseReason)?.label;
-                                    onAction('resume', { reason });
+                                    handleResume(false, reason);
                                     setSelectedPauseReason('');
                                     setOtherPauseReason('');
                                 }}>

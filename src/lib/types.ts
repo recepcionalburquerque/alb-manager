@@ -171,7 +171,8 @@ export interface DailyActivity {
     date: string; // YYYY-MM-DD format
     type: 'pause' | 'lunch' | 'start_workday' | 'end_workday';
     startTime: number; // Timestamp
-    endTime: number; // Timestamp
-    duration: number; // in seconds
+    endTime?: number; // Timestamp
+    duration?: number; // in seconds
     reason?: string;
+    status: 'active' | 'completed';
 }

@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -21,7 +20,8 @@ import {
   runTransaction,
   onSnapshot, // Import onSnapshot
   orderBy,
-  getCountFromServer
+  getCountFromServer,
+  limit
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority, WorkType } from '@/app/dashboard/ots/page';
@@ -888,31 +888,31 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
 }
 
 // --- Daily Activity Logging ---
+export async function startActivity(activity: Omit<DailyActivity, 'id' | 'status' | 'endTime' | 'duration'>): Promise<string> {
+    await waitForAuth();
+    const newActivityRef = doc(DailyActivityCollection);
+    await setDoc(newActivityRef, { ...activity, status: 'active', id: newActivityRef.id });
+    return newActivityRef.id;
+}
 
-export async function logDailyActivity(activity: Omit<DailyActivity, 'id'>): Promise<void> {
-    try {
-        await waitForAuth();
-        
-        // If it's a start_workday event, check if one already exists for the user today
-        if (activity.type === 'start_workday') {
-            const q = query(
-                DailyActivityCollection,
-                where("userId", "==", activity.userId),
-                where("date", "==", activity.date),
-                where("type", "==", "start_workday")
-            );
-            const snapshot = await getDocs(q);
-            if (!snapshot.empty) {
-                // A start_workday event already exists for this user today, so do nothing.
-                return;
-            }
-        }
-        
-        await addDoc(DailyActivityCollection, activity);
-    } catch (error) {
-        console.error("Error logging daily activity:", error);
+export async function endActivity(activityId: string, endTime: number): Promise<void> {
+    await waitForAuth();
+    const activityRef = doc(DailyActivityCollection, activityId);
+    const docSnap = await getDoc(activityRef);
+
+    if (docSnap.exists()) {
+        const activity = docSnap.data() as DailyActivity;
+        if (activity.status === 'completed') return; // Avoid double completion
+
+        const duration = Math.floor((endTime - activity.startTime) / 1000);
+        await updateDoc(activityRef, {
+            endTime: endTime,
+            duration: duration,
+            status: 'completed',
+        });
     }
 }
+
 
 export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHistoryDetail[]> {
     await waitForAuth();
@@ -982,14 +982,14 @@ export async function getAggregatedActivityForUser(
   }
 
   // 2. Fetch pause and lunch activity logs for the period
-  const activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
+  let activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
+  if (dateRange) {
+      activityQuery = query(activityQuery, where('startTime', '>=', dateRange.from.getTime()), where('startTime', '<=', dateRange.to.getTime()));
+  }
+
   const activitySnapshot = await getDocs(activityQuery);
   const activityLogsInPeriod = activitySnapshot.docs
-    .map((doc) => doc.data() as DailyActivity)
-    .filter(
-      (log) =>
-        !dateRange || isWithinInterval(new Date(log.startTime), dateRange)
-    );
+    .map((doc) => doc.data() as DailyActivity);
 
   let pausedTimeSeconds = 0;
   let lunchTimeSeconds = 0;
@@ -1815,5 +1815,6 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
     });
 }
     
+
 
 
