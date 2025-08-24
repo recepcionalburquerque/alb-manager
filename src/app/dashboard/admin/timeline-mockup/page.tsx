@@ -27,7 +27,7 @@ const mockTimelineDataMultiDay = {
         '2024-08-21': [
             { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '08:00', end: '12:30', duration: 270 },
             { type: 'Almuerzo', start: '12:30', end: '13:30', duration: 60 },
-            { type: 'Suspension', motivo: 'Falta de repuestos', time: '16:00' },
+            { type: 'Suspension', motivo: 'Falta de repuestos', time: '16:00', duration: 0 },
             { type: 'Productivo', ot: '25-001', cliente: 'Acindar', task: 'Bobinado', start: '13:30', end: '16:00', duration: 150 },
             { type: 'Productivo', ot: '25-002', cliente: 'Loma Negra', task: 'Mecanizado', start: '16:00', end: '18:00', duration: 120 },
         ],
@@ -44,9 +44,10 @@ const mockTimelineDataMultiDay = {
 
 const getBlockStyle = (type: string) => {
     switch (type) {
-        case 'Productivo': return "bg-blue-100 border-blue-300 text-blue-800";
-        case 'Almuerzo': return "bg-yellow-200 border-yellow-400 text-yellow-800";
-        case 'Pausa': return "bg-orange-200 border-orange-400 text-orange-800";
+        case 'Productivo': return "bg-blue-200 border-blue-400 text-blue-800";
+        case 'Almuerzo': return "bg-yellow-300 border-yellow-500 text-yellow-800";
+        case 'Pausa': return "bg-orange-300 border-orange-500 text-orange-800";
+        case 'Tiempo Muerto': return "bg-red-300 border-red-500 text-red-800";
         default: return "bg-gray-200";
     }
 };
@@ -57,10 +58,10 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
     const widthPercentage = (block.duration / totalDuration) * 100;
     const style = getBlockStyle(block.type);
 
-    let content;
+    let tooltipContent;
     switch (block.type) {
         case 'Productivo':
-            content = (
+            tooltipContent = (
                 <TooltipContent>
                     <p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p>
                     <p><strong>OT:</strong> {block.ot} ({block.cliente})</p>
@@ -68,16 +69,17 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
             );
             break;
         case 'Almuerzo':
-            content = <TooltipContent><p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p></TooltipContent>;
+            tooltipContent = <TooltipContent><p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p></TooltipContent>;
             break;
         case 'Pausa':
-            content = <TooltipContent><p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p></TooltipContent>;
+            tooltipContent = <TooltipContent><p><strong>Inicio:</strong> {block.start} - <strong>Fin:</strong> {block.end}</p></TooltipContent>;
             break;
         default:
-            content = null;
+            tooltipContent = null;
     }
 
     const Icon = block.type === 'Pausa' ? CirclePause : null;
+    const text = block.type === 'Productivo' ? `${block.type}: ${block.task}` : block.type;
 
     return (
         <Tooltip>
@@ -87,23 +89,33 @@ const TimeBlock = ({ block, totalDuration }: { block: any, totalDuration: number
                     style={{ width: `${widthPercentage}%` }}
                 >
                     {Icon && <Icon className="h-4 w-4 mr-1.5 flex-shrink-0" />}
-                    <span className="truncate">{block.type === 'Productivo' ? `Productivo: ${block.task}` : block.type}</span>
+                    <span className="truncate">{text}</span>
                 </div>
             </TooltipTrigger>
-            {content}
+            {tooltipContent}
         </Tooltip>
     );
 };
 
 const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number }) => {
-    const timeToMinutes = (time: string) => parseInt(time.split(':')[0]) * 60 + parseInt(time.split(':')[1]);
-    const startOffsetMinutes = timeToMinutes(event.time) - (8 * 60);
+    const timeToMinutes = (time: string) => {
+        if (!time || typeof time !== 'string') return 0;
+        const parts = time.split(':');
+        if (parts.length !== 2) return 0;
+        return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+    };
+    
+    // Correctly handle events that have a `time` property (Suspension) vs a `start` property (Tiempo Muerto)
+    const eventTime = event.time || event.start;
+    if (!eventTime) return null;
+
+    const startOffsetMinutes = timeToMinutes(eventTime) - (8 * 60); // 8:00 is the start of the timeline
     const leftPercentage = (startOffsetMinutes / totalDuration) * 100;
 
-    let content, icon;
+    let tooltipContent, icon;
     switch (event.type) {
         case 'Suspension':
-            content = <TooltipContent><p><strong>Tarea Suspendida:</strong> {event.time}</p><p><strong>Motivo:</strong> {event.motivo}</p></TooltipContent>;
+            tooltipContent = <TooltipContent><p><strong>Tarea Suspendida:</strong> {event.time}</p><p><strong>Motivo:</strong> {event.motivo}</p></TooltipContent>;
             icon = (
                 <div className="h-6 w-6 rounded-full bg-purple-200 border border-purple-400 flex items-center justify-center">
                     <ClockAlert className="h-4 w-4 text-purple-800" />
@@ -111,7 +123,7 @@ const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number
             );
             break;
         case 'Tiempo Muerto':
-             content = <TooltipContent><p><strong>Tiempo Muerto Registrado</strong></p><p><strong>Inicio:</strong> {event.start} - <strong>Fin:</strong> {event.end}</p></TooltipContent>;
+             tooltipContent = <TooltipContent><p><strong>Tiempo Muerto Registrado</strong></p><p><strong>Inicio:</strong> {event.start} - <strong>Fin:</strong> {event.end}</p></TooltipContent>;
              icon = (
                 <div className="h-6 w-6 rounded-md bg-red-200 border border-red-400 flex items-center justify-center">
                     <Skull className="h-4 w-4 text-red-800" />
@@ -129,7 +141,7 @@ const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number
                     {icon}
                 </div>
             </TooltipTrigger>
-            {content}
+            {tooltipContent}
         </Tooltip>
     );
 };
@@ -137,10 +149,10 @@ const EventIcon = ({ event, totalDuration }: { event: any, totalDuration: number
 
 const Timeline = ({ data }: { data: any[] }) => {
     const jornadaDurationMinutes = 10 * 60; // 8:00 to 18:00
-    const timeBlocks = data.filter(d => d.duration > 0);
-    const eventIcons = data.filter(d => d.duration === 0 || d.type === 'Tiempo Muerto');
+    const timeBlocks = data.filter(d => d.duration > 0 || d.type === 'Tiempo Muerto');
+    const eventIcons = data.filter(d => d.duration === 0 && d.type === 'Suspension');
 
-    if (timeBlocks.length === 0) {
+    if (timeBlocks.length === 0 && eventIcons.length === 0) {
         return (
             <div className="text-center text-muted-foreground pt-4 h-20 flex items-center justify-center bg-gray-100 rounded-md">
                 Sin actividad registrada para este día.
