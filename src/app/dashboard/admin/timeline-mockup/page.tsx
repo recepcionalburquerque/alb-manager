@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Calendar as CalendarIcon, Activity, Play, Pause, Utensils, FileDown, Clock } from "lucide-react";
+import { Calendar as CalendarIcon, Activity, Play, Pause, Utensils, FileDown, Clock, AlertTriangle } from "lucide-react";
 import { format, addDays, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import { userDatabase } from '@/lib/mock-data';
@@ -64,12 +64,12 @@ const getMilestoneStyle = (item: any) => {
 
 const getBlockInfo = (item: any) => {
     switch(item.type) {
-        case 'productivo': return { color: 'bg-blue-500', icon: Play, label: `Productivo: ${item.task}` };
-        case 'pausa': return { color: 'bg-orange-400', icon: Pause, label: `Pausa` };
-        case 'almuerzo': return { color: 'bg-yellow-400 text-black border border-yellow-500', icon: Utensils, label: 'Almuerzo' };
-        case 'muerto': return { color: 'bg-red-300 text-red-900 border border-red-400', icon: Clock, label: 'Tiempo Muerto' };
-        case 'suspension': return { color: 'bg-red-200 text-red-800', icon: Clock, label: `Suspendido: ${item.reason}` };
-        default: return { color: 'bg-gray-300', icon: Clock, label: 'Desconocido' };
+        case 'productivo': return { style: 'border-blue-500 bg-blue-100/80 text-blue-800', icon: Play, label: `Productivo: ${item.task}` };
+        case 'pausa': return { style: 'border-orange-500 bg-orange-100/80 text-orange-800', icon: Pause, label: `Pausa` };
+        case 'almuerzo': return { style: 'border-yellow-500 bg-yellow-100/80 text-yellow-800', icon: Utensils, label: 'Almuerzo' };
+        case 'muerto': return { style: 'border-red-500 bg-red-100/80 text-red-800', icon: Clock, label: 'Tiempo Muerto' };
+        case 'suspension': return { style: 'bg-red-200 text-red-800', icon: Clock, label: `Suspendido: ${item.reason}` };
+        default: return { style: 'border-gray-400 bg-gray-100/80 text-gray-800', icon: Clock, label: 'Desconocido' };
     }
 }
 
@@ -121,7 +121,10 @@ const Timeline = ({ data }: { data: any[] }) => {
     }
 
     return (
-        <div className="relative w-full h-8 bg-muted rounded-lg">
+        <div className="relative w-full h-10 flex items-center">
+            {/* Background bar */}
+            <div className="absolute top-1/2 -translate-y-1/2 w-full h-6 bg-muted rounded-lg"></div>
+
             <TooltipProvider delayDuration={0}>
                 {/* Time Blocks */}
                 {data.filter(i => i.type !== 'suspension').map((item, index) => {
@@ -132,7 +135,7 @@ const Timeline = ({ data }: { data: any[] }) => {
                         <Tooltip key={index}>
                             <TooltipTrigger asChild>
                                 <div 
-                                    className={cn("absolute h-full rounded-md transition-all duration-300 flex items-center justify-center text-white text-xs px-2 overflow-hidden", info.color)}
+                                    className={cn("absolute h-6 top-1/2 -translate-y-1/2 rounded-md transition-all duration-300 flex items-center justify-center text-xs px-2 overflow-hidden border-2", info.style)}
                                     style={style}
                                 >
                                    <Icon className="h-4 w-4 mr-1 shrink-0" />
@@ -158,11 +161,11 @@ const Timeline = ({ data }: { data: any[] }) => {
                         <Tooltip key={`milestone-${index}`}>
                             <TooltipTrigger asChild>
                                 <div 
-                                    className="absolute top-1/2 -translate-y-1/2 h-6 w-6 rounded-full flex items-center justify-center z-10 border-2 border-white"
+                                    className="absolute top-1/2 -translate-y-1/2 h-7 w-7 rounded-full flex items-center justify-center z-10 border-2 border-white cursor-pointer"
                                     style={{...style, transform: 'translateX(-50%) translateY(-50%)'}}
                                 >
-                                   <div className={cn("h-full w-full rounded-full flex items-center justify-center", info.color)}>
-                                       <Icon className="h-4 w-4" />
+                                   <div className={cn("h-full w-full rounded-full flex items-center justify-center", info.style)}>
+                                       <Icon className="h-5 w-5" />
                                    </div>
                                 </div>
                             </TooltipTrigger>
@@ -187,10 +190,11 @@ export default function TimelineMockupPage() {
 
     useEffect(() => {
         // Initialize date range on client-side to avoid hydration mismatch
-        setDateRange({
-            from: startOfDay(new Date('2024-08-20')),
-            to: startOfDay(new Date('2024-08-22')),
-        });
+        const today = new Date();
+        const from = startOfDay(addDays(today, -2)); // Start 2 days ago
+        const to = startOfDay(today); // End today
+        
+        setDateRange({ from, to });
     }, []);
     
     // Generate an array of dates from the selected range
