@@ -160,15 +160,21 @@ export function TaskTracker({
 
 
   const handleResume = useCallback(async (fromLunch = false, reason?: string) => {
-    if (fromLunch && activeLunchActivityIdRef.current) {
-        await endActivity(activeLunchActivityIdRef.current, Date.now());
-        activeLunchActivityIdRef.current = null;
-    } else if (!fromLunch && activePauseActivityIdRef.current) {
-        await endActivity(activePauseActivityIdRef.current, Date.now(), reason);
-        activePauseActivityIdRef.current = null;
+    if (!user) return;
+
+    if (fromLunch) {
+        if(activeLunchActivityIdRef.current) {
+            await endActivity(activeLunchActivityIdRef.current, Date.now());
+            activeLunchActivityIdRef.current = null;
+        }
+    } else {
+        if(activePauseActivityIdRef.current) {
+            await endActivity(activePauseActivityIdRef.current, Date.now(), reason);
+            activePauseActivityIdRef.current = null;
+        }
     }
     onAction('resume', { reason });
-  }, [onAction]);
+  }, [onAction, user]);
 
 
   useEffect(() => {
