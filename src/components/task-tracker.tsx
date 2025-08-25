@@ -550,7 +550,7 @@ export function TaskTracker({
         <div className="mt-4">
             <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
                 <AlertDialogTrigger asChild>
-                    <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo'}>
+                    <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada'}>
                         <AlertTriangle className="mr-2"/> Suspender Tarea
                     </Button>
                 </AlertDialogTrigger>
