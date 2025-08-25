@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -955,40 +954,45 @@ export async function getAggregatedActivityForUser(
 ): Promise<AggregatedActivity> {
     await waitForAuth();
 
-    // 1. Fetch all tasks and activity logs for the user.
-    const tasksQuery = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Finalizada"));
+    const tasksBaseQuery = query(collection(db, 'tasks'), where("userId", "==", userId));
     const activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
     
     const [tasksSnapshot, activitySnapshot] = await Promise.all([
-        getDocs(tasksQuery),
+        getDocs(tasksBaseQuery),
         getDocs(activityQuery),
     ]);
 
-    const allUserTasks = tasksSnapshot.docs.map((doc) => doc.data() as CompletedTask);
+    const allUserTasks = tasksSnapshot.docs.map((doc) => doc.data() as CompletedTask | CurrentTaskInfo);
     const allUserActivities = activitySnapshot.docs.map((doc) => doc.data() as DailyActivity);
 
-    // 2. Filter both lists in memory based on the provided date range.
-    const tasksInPeriod = allUserTasks.filter(task => 
-        task.completionTimestamp && (!dateRange || isWithinInterval(new Date(task.completionTimestamp), { start: dateRange.from, end: dateRange.to }))
-    );
+    // Filter tasks based on the date range
+    const tasksInPeriod = allUserTasks.filter(task => {
+        const taskTimestamp = task.status === 'Finalizada' ? (task as CompletedTask).completionTimestamp : Date.now();
+        return taskTimestamp && (!dateRange || isWithinInterval(new Date(taskTimestamp), { start: dateRange.from, end: dateRange.to }));
+    });
     
     const activitiesInPeriod = allUserActivities.filter(log => 
         log.startTime && (!dateRange || isWithinInterval(new Date(log.startTime), { start: dateRange.from, end: dateRange.to }))
     );
 
-    // 3. Process the filtered data.
     let operativeTimeSeconds = 0;
     const performanceRatios: number[] = [];
     
-    for (const task of tasksInPeriod) {
-        operativeTimeSeconds += task.actualTime || 0;
-        if (task.suggestedTime && task.actualTime) {
-            const ratio = task.actualTime / (task.suggestedTime * 3600);
-            if (!isNaN(ratio)) {
-                performanceRatios.push(ratio);
+    tasksInPeriod.forEach(task => {
+        if (task.status === 'Finalizada') {
+            const completedTask = task as CompletedTask;
+            operativeTimeSeconds += completedTask.actualTime || 0;
+            if (completedTask.suggestedTime && completedTask.actualTime) {
+                const ratio = completedTask.actualTime / (completedTask.suggestedTime * 3600);
+                if (!isNaN(ratio)) {
+                    performanceRatios.push(ratio);
+                }
             }
+        } else {
+            // For active tasks, sum their already accumulated time.
+            operativeTimeSeconds += task.accumulatedTime || 0;
         }
-    }
+    });
 
     let pausedTimeSeconds = 0;
     let lunchTimeSeconds = 0;
@@ -1006,12 +1010,12 @@ export async function getAggregatedActivityForUser(
         }
     });
 
-    // 4. Calculate dead time.
     const uniqueDaysInPeriod = new Set<string>();
     activitiesInPeriod.forEach(log => uniqueDaysInPeriod.add(log.date));
     tasksInPeriod.forEach(task => {
-        if (task.completionTimestamp) {
-            uniqueDaysInPeriod.add(new Date(task.completionTimestamp).toISOString().split('T')[0]);
+        const taskTimestamp = task.status === 'Finalizada' ? (task as CompletedTask).completionTimestamp : Date.now();
+        if (taskTimestamp) {
+            uniqueDaysInPeriod.add(new Date(taskTimestamp).toISOString().split('T')[0]);
         }
     });
 
@@ -1020,7 +1024,6 @@ export async function getAggregatedActivityForUser(
     const theoreticalWorkSeconds = totalWorkDaysInPeriod * 9 * 3600;
     const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - totalAccountedTimeSeconds);
 
-    // 5. Calculate average performance.
     const avgRatio = performanceRatios.length > 0
         ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length
         : null;
@@ -1032,7 +1035,7 @@ export async function getAggregatedActivityForUser(
     }
 
     return {
-        totalTasks: tasksInPeriod.length,
+        totalTasks: tasksInPeriod.filter(t => t.status === 'Finalizada').length,
         operativeTimeHours: operativeTimeSeconds / 3600,
         pausedTimeHours: pausedTimeSeconds / 3600,
         lunchTimeHours: lunchTimeSeconds / 3600,
