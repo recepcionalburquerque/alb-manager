@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -954,7 +955,7 @@ export async function getAggregatedActivityForUser(
 ): Promise<AggregatedActivity> {
     await waitForAuth();
 
-    // 1. Fetch all tasks and activity logs for the user, without date filters.
+    // 1. Fetch all tasks and activity logs for the user.
     const tasksQuery = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Finalizada"));
     const activityQuery = query(DailyActivityCollection, where("userId", "==", userId));
     
@@ -967,16 +968,12 @@ export async function getAggregatedActivityForUser(
     const allUserActivities = activitySnapshot.docs.map((doc) => doc.data() as DailyActivity);
 
     // 2. Filter both lists in memory based on the provided date range.
-    const filterByRange = (timestamp: number) => {
-        return !dateRange || isWithinInterval(new Date(timestamp), dateRange);
-    };
-
     const tasksInPeriod = allUserTasks.filter(task => 
-        task.completionTimestamp && filterByRange(task.completionTimestamp)
+        task.completionTimestamp && (!dateRange || isWithinInterval(new Date(task.completionTimestamp), { start: dateRange.from, end: dateRange.to }))
     );
     
     const activitiesInPeriod = allUserActivities.filter(log => 
-        log.startTime && filterByRange(log.startTime)
+        log.startTime && (!dateRange || isWithinInterval(new Date(log.startTime), { start: dateRange.from, end: dateRange.to }))
     );
 
     // 3. Process the filtered data.
@@ -1800,13 +1797,4 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         }
     });
 }
-    
-
-
-
-
-
-
-
-
     
