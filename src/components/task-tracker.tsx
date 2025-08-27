@@ -163,8 +163,9 @@ export function TaskTracker({
     let lunchInterval: NodeJS.Timeout | null = null;
     if (taskInfo.status === 'En Almuerzo') {
         let remainingTime = LUNCH_DURATION_SECONDS;
-        if (taskInfo.activeLunchId) { // Check against start time of lunch activity
-            // This needs to be fetched from the activity document itself
+        if (taskInfo.lastStartTime) { 
+            const elapsed = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
+            remainingTime -= elapsed;
         }
         setLunchCountdown(remainingTime > 0 ? remainingTime : 0);
         
@@ -186,7 +187,7 @@ export function TaskTracker({
     return () => {
         if(lunchInterval) clearInterval(lunchInterval);
     };
-  }, [taskInfo.status, taskInfo.activeLunchId, handleResume]);
+  }, [taskInfo.status, taskInfo.lastStartTime, handleResume]);
 
 
   const handlePause = () => {
@@ -508,7 +509,7 @@ export function TaskTracker({
         <div className="mt-4">
             <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
                 <AlertDialogTrigger asChild>
-                    <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo'}>
+                    <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada'}>
                         <AlertTriangle className="mr-2"/> Suspender Tarea
                     </Button>
                 </AlertDialogTrigger>
