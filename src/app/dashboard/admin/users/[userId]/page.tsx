@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -153,11 +154,11 @@ export default function UserProfilePage() {
         
         const tasksInPeriod = range
             ? allUserTasks.filter(task => {
-                 if (task.status !== 'Finalizada') return false;
+                if (task.status !== 'Finalizada' || task.completionStatus === 'Transferida') return false;
                 // Ensure completionTimestamp exists and is a valid number before creating a Date
                 return task.completionTimestamp && isWithinInterval(new Date(task.completionTimestamp), { start: range.from, end: range.to });
             })
-            : allUserTasks.filter(task => task.status === 'Finalizada');
+            : allUserTasks.filter(task => task.status === 'Finalizada' && task.completionStatus !== 'Transferida');
 
         const tasksSearched = taskSearchQuery
             ? tasksInPeriod.filter(task => task.otId.toLowerCase().includes(taskSearchQuery.toLowerCase()))

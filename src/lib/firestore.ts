@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -843,16 +844,17 @@ export async function rejectSuspension(request: AuthorizationRequest, coordinato
 export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Promise<void> {
     await waitForAuth();
     const batch = writeBatch(db);
+    const now = Date.now();
 
-    // 1. Complete the original task segment
+    // 1. Mark the original task segment as 'Transferida'
     const originalTaskCompletion: CompletedTask = {
         ...(task as CompletedTask),
-        actualTime: task.elapsedTime || task.accumulatedTime,
         status: 'Finalizada',
         completionStatus: 'Transferida',
-        completionTimestamp: Date.now(),
-        date: new Date().toLocaleDateString('es-AR'),
-        transferId: task.transferId || `${task.uniqueId}-transfer-${Date.now()}`,
+        actualTime: task.elapsedTime || task.accumulatedTime,
+        completionTimestamp: now,
+        date: new Date(now).toLocaleDateString('es-AR'),
+        transferId: task.transferId || `${task.uniqueId}-transfer-${now}`,
         transferInfo: {
             ...task.transferInfo,
             toUserId: newUserId,
@@ -862,33 +864,27 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     batch.set(oldTaskRef, originalTaskCompletion);
     
     // 2. Create a new task for the new user, marking it as 'Recibida'
-    const now = Date.now();
     const newTaskId = `${task.otId}-${task.details.task}-${newUserId}-${now}`;
-
     const newTask: CurrentTaskInfo = {
-        otId: task.otId,
-        details: task.details,
-        taskName: task.taskName,
-        suggestedTime: task.suggestedTime,
-        originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime, // Preserve original estimate
+        ...task,
+        uniqueId: newTaskId,
         userId: newUserId,
         status: 'Pendiente',
         startTime: now,
         lastStartTime: null,
-        accumulatedTime: 0,
-        uniqueId: newTaskId,
+        accumulatedTime: 0, // IMPORTANT: Start timer at 0 for the new user
         completionStatus: 'Recibida',
         transferId: originalTaskCompletion.transferId,
-        transferInfo: {
-            fromUserId: task.userId,
-        },
-        elapsedTime: task.elapsedTime || task.accumulatedTime, // Carry over the time from the previous user
+        transferInfo: { fromUserId: task.userId },
+        elapsedTime: task.elapsedTime || task.accumulatedTime, // Informational: time worked by previous user
+        originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
     };
     const newTaskRef = doc(TasksCollection, newTaskId);
     batch.set(newTaskRef, newTask);
 
     await batch.commit();
 }
+
 
 // --- Daily Activity Logging ---
 export async function startActivity(activity: Omit<DailyActivity, 'id' | 'status' | 'endTime' | 'duration'>): Promise<string> {

@@ -1,3 +1,4 @@
+
 // src/app/dashboard/tasks/current/page.tsx
 'use client';
 
@@ -36,7 +37,7 @@ export interface OTDetails extends OT {
   clientSpecifications?: Specification[];
 }
 
-export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida';
+export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
 
 export interface CurrentTaskInfo {
   otId: string;
@@ -118,17 +119,6 @@ export default function CurrentTaskPage() {
     const [isSyncPaused, setIsSyncPaused] = useState(false);
     const appSettings = useAppSettings(); // Obtener configuración global
 
-    const calculateElapsedTime = useCallback(() => {
-        if (!currentTaskInfo) return 0;
-        const { accumulatedTime = 0, lastStartTime, status } = currentTaskInfo;
-        if (status !== 'En Proceso' || !lastStartTime) {
-            return accumulatedTime;
-        }
-        const now = Date.now();
-        const activeDuration = Math.floor((now - lastStartTime) / 1000);
-        return accumulatedTime + activeDuration;
-    }, [currentTaskInfo]);
-
     const handleFinishTask = useCallback(async (finalTime: number, notes: string) => {
         if (!currentTaskInfo || !currentUser) return;
         
@@ -165,11 +155,30 @@ export default function CurrentTaskPage() {
         
         setCurrentTaskInfo(null);
     }, [currentTaskInfo, currentUser]);
+    
+    const calculateElapsedTime = useCallback(() => {
+        if (!currentTaskInfo) return 0;
+        const { accumulatedTime = 0, lastStartTime, status, elapsedTime = 0 } = currentTaskInfo;
+
+        // If it's a received task, the base time is the previous operator's time.
+        const baseTime = currentTaskInfo.completionStatus === 'Recibida' ? elapsedTime : 0;
+        
+        if (status !== 'En Proceso' || !lastStartTime) {
+            return baseTime + accumulatedTime;
+        }
+        const now = Date.now();
+        const activeDuration = Math.floor((now - lastStartTime) / 1000);
+        return baseTime + accumulatedTime + activeDuration;
+    }, [currentTaskInfo]);
 
     const onAction = useCallback(async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!currentTaskInfo || !currentUser) return;
     
-        const operativeTime = calculateElapsedTime();
+        const operativeTime = (currentTaskInfo.accumulatedTime || 0) + 
+            (currentTaskInfo.lastStartTime && currentTaskInfo.status === 'En Proceso' 
+                ? Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) 
+                : 0);
+
         let newStatus: TaskStatus = currentTaskInfo.status;
         let updates: Partial<CurrentTaskInfo> = {};
     
@@ -206,7 +215,7 @@ export default function CurrentTaskPage() {
             case 'lunch':
                 newStatus = 'En Almuerzo';
                 updates.accumulatedTime = operativeTime;
-                updates.lastStartTime = Date.now(); // CORRECTED: Set start time for countdown
+                updates.lastStartTime = Date.now();
                 updates.activeLunchId = await startActivity({
                     userId: currentUser.id,
                     date: new Date().toISOString().split('T')[0],
@@ -251,7 +260,7 @@ export default function CurrentTaskPage() {
         if (action === 'suspend') {
              toast({ title: "Tarea Suspendida", description: "La tarea ha sido movida a la lista de tareas suspendidas." });
         }
-    }, [currentTaskInfo, currentUser, calculateElapsedTime, handleFinishTask, toast]);
+    }, [currentTaskInfo, currentUser, handleFinishTask, toast]);
 
 
     useEffect(() => {
@@ -259,7 +268,7 @@ export default function CurrentTaskPage() {
             setCurrentTime(calculateElapsedTime()); // Set initial time immediately
             intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
         } else if (currentTaskInfo) {
-            setCurrentTime(currentTaskInfo.accumulatedTime || 0);
+            setCurrentTime(calculateElapsedTime());
         } else {
             if (intervalRef.current) clearInterval(intervalRef.current);
         }
@@ -580,6 +589,9 @@ export default function CurrentTaskPage() {
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onAction={onAction}
+                finishButtonText = 'Finalizar Tarea'
+                isBatchTask={false}
+                batchTaskCount={0}
                 currentTime={currentTime}
                 suspensionCountdown={suspensionCountdown}
             />
