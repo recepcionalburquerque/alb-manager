@@ -75,6 +75,10 @@ export interface CurrentTaskInfo {
   // Sync fields
   lastHeartbeat?: number;
   activeTabId?: string;
+
+  // Tracking active non-work activities
+  activePauseId?: string | null;
+  activeLunchId?: string | null;
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -148,6 +152,94 @@ export default function CurrentTaskPage() {
     }, [currentTaskInfo]);
 
 
+    const onAction = useCallback(async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
+        if (!currentTaskInfo || !currentUser) return;
+    
+        const operativeTime = calculateElapsedTime();
+        let newStatus: TaskStatus = currentTaskInfo.status;
+        let updates: Partial<CurrentTaskInfo> = {};
+    
+        const historyRef = collection(db, 'tasks', currentTaskInfo.uniqueId, 'history');
+
+        switch (action) {
+            case 'pause':
+                newStatus = 'Pausada';
+                updates.accumulatedTime = operativeTime;
+                updates.lastStartTime = null;
+                updates.activePauseId = await startActivity({
+                    userId: currentUser.id,
+                    date: new Date().toISOString().split('T')[0],
+                    startTime: Date.now(),
+                    type: 'pause'
+                });
+                if (currentTaskInfo.lastStartTime) {
+                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
+                }
+                break;
+
+            case 'resume':
+                newStatus = 'En Proceso';
+                if (payload?.fromLunch && currentTaskInfo.activeLunchId) {
+                    await endActivity(currentTaskInfo.activeLunchId, Date.now());
+                    updates.activeLunchId = null;
+                } else if (currentTaskInfo.activePauseId) {
+                    await endActivity(currentTaskInfo.activePauseId, Date.now(), payload?.reason);
+                    updates.activePauseId = null;
+                }
+                updates.lastStartTime = Date.now();
+                break;
+
+            case 'lunch':
+                newStatus = 'En Almuerzo';
+                updates.accumulatedTime = operativeTime;
+                updates.lastStartTime = null; // No active work session during lunch
+                updates.activeLunchId = await startActivity({
+                    userId: currentUser.id,
+                    date: new Date().toISOString().split('T')[0],
+                    startTime: Date.now(),
+                    type: 'lunch'
+                });
+                 if (currentTaskInfo.lastStartTime) {
+                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
+                }
+                break;
+
+            case 'finish':
+                await handleFinishTask(operativeTime, payload.notes);
+                return; 
+
+            case 'suspend':
+                newStatus = 'Suspendida';
+                const suspensionTimestamp = Date.now();
+                updates = { status: newStatus, suspensionReason: payload.reason, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: suspensionTimestamp };
+                 if (currentTaskInfo.lastStartTime) {
+                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: suspensionTimestamp, duration: Math.floor((suspensionTimestamp - currentTaskInfo.lastStartTime) / 1000) });
+                }
+                break;
+
+            case 'request_suspend':
+                newStatus = 'Esperando Autorización';
+                const requestTime = Date.now();
+                updates = { status: newStatus, accumulatedTime: operativeTime, lastStartTime: null, requestTime };
+                if (currentTaskInfo.lastStartTime) {
+                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: requestTime, duration: Math.floor((requestTime - currentTaskInfo.lastStartTime) / 1000) });
+                }
+                await createAuthorizationRequest({ ...currentTaskInfo, ...updates, elapsedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason });
+                toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
+                break;
+        }
+        
+        await updateTask(currentTaskInfo.uniqueId, { 
+            status: newStatus, 
+            ...updates 
+        });
+
+        if (action === 'suspend') {
+             toast({ title: "Tarea Suspendida", description: "La tarea ha sido movida a la lista de tareas suspendidas." });
+        }
+    }, [currentTaskInfo, currentUser, calculateElapsedTime, handleFinishTask, toast]);
+
+
     useEffect(() => {
         if (!currentUser?.id || !tabId) {
             setIsLoading(false);
@@ -176,12 +268,10 @@ export default function CurrentTaskPage() {
 
             const taskFromDb = querySnapshot.docs[0].data() as CurrentTaskInfo;
             
-            // Heartbeat takeover logic
             const isDifferentTab = taskFromDb.activeTabId && taskFromDb.activeTabId !== tabId;
             const isStale = !taskFromDb.lastHeartbeat || (Date.now() - taskFromDb.lastHeartbeat > HEARTBEAT_THRESHOLD);
 
             if (isDifferentTab && isStale) {
-                // This tab takes over the task
                 updateTask(taskFromDb.uniqueId, { activeTabId: tabId, lastHeartbeat: Date.now() });
                 setIsSyncPaused(false);
             } else if (isDifferentTab && !isStale) {
@@ -196,11 +286,9 @@ export default function CurrentTaskPage() {
             }
 
             if (prevStatusRef.current === 'Esperando Autorización' && taskFromDb.status !== 'Esperando Autorización') {
-                 // The request was processed (rejected). Store the task and start the countdown.
                 setCurrentTaskInfo(taskFromDb);
                 setRejectionCountdown(10);
             } else {
-                 // Normal update
                 setCurrentTaskInfo(taskFromDb);
             }
         }, (error) => {
@@ -209,10 +297,8 @@ export default function CurrentTaskPage() {
         });
 
         return () => unsubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentUser?.id, tabId, router]);
+    }, [currentUser?.id, tabId, router, toast]);
     
-    // Heartbeat effect
     useEffect(() => {
         let heartbeatInterval: NodeJS.Timeout | null = null;
         if (currentTaskInfo?.status === 'En Proceso' && tabId && currentTaskInfo.activeTabId === tabId) {
@@ -224,14 +310,6 @@ export default function CurrentTaskPage() {
             if (heartbeatInterval) clearInterval(heartbeatInterval);
         };
     }, [currentTaskInfo, tabId]);
-
-    const handleResume = useCallback(async (fromLunch = false) => {
-        if (!currentUser || !currentTaskInfo) return;
-
-        // The logic to end the 'lunch' activity is now inside the handleResume function of the TaskTracker
-        // This keeps the logic self-contained in the parent, which is better.
-        onAction('resume');
-   }, [currentUser, currentTaskInfo, onAction]);
 
     useEffect(() => {
         if (rejectionCountdown !== null && rejectionCountdown > 0) {
@@ -249,93 +327,7 @@ export default function CurrentTaskPage() {
         };
     }, [rejectionCountdown, onAction]);
     
-    const updateCurrentTaskStatus = (updatedTask: CurrentTaskInfo) => {
-        if (currentUser && currentTaskInfo) {
-          setCurrentTaskInfo(updatedTask);
-          updateTask(updatedTask.uniqueId, updatedTask);
-        }
-    };
-
-    const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
-        if (!currentTaskInfo || !currentUser) return;
-    
-        const operativeTime = calculateElapsedTime();
-        let newStatus: TaskStatus = currentTaskInfo.status;
-        let updates: Partial<CurrentTaskInfo> = {};
-    
-        const historyRef = collection(db, 'tasks', currentTaskInfo.uniqueId, 'history');
-
-        switch (action) {
-            case 'pause':
-                newStatus = 'Pausada';
-                updates.accumulatedTime = operativeTime;
-                updates.lastStartTime = null;
-                updates.lastPauseStartTime = Date.now();
-                if (currentTaskInfo.lastStartTime) {
-                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: updates.lastPauseStartTime, duration: Math.floor((updates.lastPauseStartTime - currentTaskInfo.lastStartTime) / 1000) });
-                }
-                break;
-            case 'resume':
-                newStatus = 'En Proceso';
-                if (currentTaskInfo.lastPauseStartTime) {
-                    const pauseDuration = Math.floor((Date.now() - currentTaskInfo.lastPauseStartTime) / 1000);
-                    updates.accumulatedPauseTime = (currentTaskInfo.accumulatedPauseTime || 0) + pauseDuration;
-                }
-                updates.lastStartTime = Date.now();
-                updates.lastPauseStartTime = null;
-                break;
-            case 'lunch':
-                newStatus = 'En Almuerzo';
-                updates.accumulatedTime = operativeTime;
-                updates.lastStartTime = Date.now(); // Special start time for lunch itself
-                updates.lastPauseStartTime = null;
-                 if (currentTaskInfo.lastStartTime) {
-                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: updates.lastStartTime, duration: Math.floor((updates.lastStartTime - currentTaskInfo.lastStartTime) / 1000) });
-                }
-                break;
-            case 'finish':
-                await handleFinishTask(operativeTime, payload.notes);
-                return; // Return early as it navigates away
-            case 'suspend':
-                 if (payload.reason === 'final de jornada') {
-                    // This log is now handled by the automatic suspension logic
-                }
-                newStatus = 'Suspendida';
-                const suspensionTimestamp = Date.now();
-                updates = { status: newStatus, suspensionReason: payload.reason, elapsedTime: operativeTime, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: suspensionTimestamp };
-                 if (currentTaskInfo.lastStartTime) {
-                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: suspensionTimestamp, duration: Math.floor((suspensionTimestamp - currentTaskInfo.lastStartTime) / 1000) });
-                }
-                break;
-            case 'request_suspend':
-                newStatus = 'Esperando Autorización';
-                const requestTime = Date.now();
-                updates = { status: newStatus, accumulatedTime: operativeTime, lastStartTime: null, requestTime };
-                if (currentTaskInfo.lastStartTime) {
-                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: requestTime, duration: Math.floor((requestTime - currentTaskInfo.lastStartTime) / 1000) });
-                }
-                await createAuthorizationRequest({ ...currentTaskInfo, ...updates, elapsedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason });
-                toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
-                break;
-        }
-    
-        const updatedTask: CurrentTaskInfo = {
-            ...currentTaskInfo,
-            ...updates
-        };
-        
-        await updateTask(currentTaskInfo.uniqueId, { 
-            status: newStatus, 
-            ...updates 
-        });
-
-        if (action === 'suspend') {
-             toast({ title: "Tarea Suspendida", description: "La tarea ha sido movida a la lista de tareas suspendidas." });
-        }
-    };
-
-
-    const handleFinishTask = async (finalTime: number, notes: string) => {
+    const handleFinishTask = useCallback(async (finalTime: number, notes: string) => {
         if (!currentTaskInfo || !currentUser) return;
         
         if (currentTaskInfo.lastStartTime) {
@@ -343,7 +335,6 @@ export default function CurrentTaskPage() {
             await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
         }
 
-        // Check if this is a leader of a collaboration
         const isLeader = !currentTaskInfo.collaborationInfo?.isCollaborator && currentTaskInfo.collaborationInfo?.collaborators;
         if (isLeader) {
             await finishCollaborativeTask(currentTaskInfo, notes);
@@ -363,7 +354,6 @@ export default function CurrentTaskPage() {
             await completeTask(newCompletedTask);
         }
         
-        // Check if all tasks for the OT are completed
         const allOts = await getOts();
         const ot = allOts.find(o => o.id === currentTaskInfo.otId);
         
@@ -372,9 +362,8 @@ export default function CurrentTaskPage() {
         }
         
         setCurrentTaskInfo(null);
-    };
+    }, [currentTaskInfo, currentUser]);
 
-    // --- Automatic Suspension Logic ---
     const handleAutomaticSuspension = useCallback(async () => {
         if (!currentTaskInfo || !currentUser || currentTaskInfo.details.task === VARNISH_SESSION_TASK_ID) return;
     
@@ -392,23 +381,16 @@ export default function CurrentTaskPage() {
         if (status === 'En Proceso') {
             setSuspensionCountdown(10);
         } else if (status === 'Pausada') {
-            const reasonForPauseLog = "final de jornada automático";
-             if (currentTaskInfo.lastPauseStartTime) {
-                const activePauseId = await startActivity({
-                  userId: currentUser.id,
-                  date: todayStr,
-                  startTime: currentTaskInfo.lastPauseStartTime,
-                  type: 'pause'
-                });
-                await endActivity(activePauseId, Date.now(), reasonForPauseLog);
+            if (currentTaskInfo.activePauseId) {
+                await endActivity(currentTaskInfo.activePauseId, Date.now(), 'final de jornada automático');
             }
             if (isInternalTask) {
-                handleTaskAction('finish', { notes: 'Finalizada automáticamente por fin de jornada.' });
+                onAction('finish', { notes: 'Finalizada automáticamente por fin de jornada.' });
             } else {
-                handleTaskAction('suspend', { reason });
+                onAction('suspend', { reason });
             }
         }
-    }, [currentTaskInfo, currentUser, handleTaskAction]);
+    }, [currentTaskInfo, currentUser, onAction]);
     
     
     useEffect(() => {
@@ -432,10 +414,8 @@ export default function CurrentTaskPage() {
             }
         };
 
-        // Check immediately on load/change
         checkTimeAndAct();
 
-        // And check on an interval
         const checkInterval = setInterval(checkTimeAndAct, 5000);
     
         return () => clearInterval(checkInterval);
@@ -453,9 +433,9 @@ export default function CurrentTaskPage() {
             if (currentTaskInfo) {
                 const isInternalTask = currentTaskInfo.otId === 'TAREA-INTERNA';
                 if (isInternalTask) {
-                    handleTaskAction('finish', { notes: 'Finalizada automáticamente por fin de jornada.' });
+                    onAction('finish', { notes: 'Finalizada automáticamente por fin de jornada.' });
                 } else {
-                    handleTaskAction('suspend', { reason: 'final de jornada automático' });
+                    onAction('suspend', { reason: 'final de jornada automático' });
                 }
             }
             setSuspensionCountdown(null);
@@ -464,7 +444,7 @@ export default function CurrentTaskPage() {
         return () => {
             if (countdownIntervalRef.current) clearTimeout(countdownIntervalRef.current);
         };
-    }, [suspensionCountdown, currentTaskInfo, handleTaskAction]);
+    }, [suspensionCountdown, currentTaskInfo, onAction]);
 
 
     const getDisplayRpm = (details: Partial<OTDetails>) => {
@@ -599,7 +579,7 @@ export default function CurrentTaskPage() {
                 taskInfo={currentTaskInfo}
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
-                onAction={handleTaskAction}
+                onAction={onAction}
                 currentTime={currentTime}
                 suspensionCountdown={suspensionCountdown}
             />

@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
 import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
-import { startActivity, endActivity, requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
+import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { userDatabase } from "@/lib/mock-data";
 import { useToast } from "@/hooks/use-toast";
@@ -87,10 +87,6 @@ export function TaskTracker({
   const activeCollaboratorsCount = taskInfo.collaborationInfo?.collaborators?.filter(c => c.status !== 'Finalizada').length || 0;
   const canRequestMoreCollaborators = activeCollaboratorsCount < MAX_COLLABORATORS;
 
-  const activePauseActivityIdRef = useRef<string | null>(null);
-  const activeLunchActivityIdRef = useRef<string | null>(null);
-
-
   const calculateCurrentPause = useCallback(() => {
     if (taskInfo.status !== 'Pausada' || !taskInfo.lastPauseStartTime) {
         return 0;
@@ -121,7 +117,6 @@ export function TaskTracker({
                 description: "El coordinador ha rechazado la solicitud de colaboración.",
                 variant: "destructive"
             });
-            // Clean up the status in Firestore
             updateTask(taskInfo.uniqueId, { 'collaborationInfo.status': deleteField() });
         }
     }, [collaborationStatus, toast, taskInfo.uniqueId]);
@@ -159,15 +154,8 @@ export function TaskTracker({
   }, [taskInfo.activeTabId, tabId, taskInfo.status]);
 
 
-  const handleResume = useCallback(async (fromLunch = false, reason?: string) => {
-    if (fromLunch && activeLunchActivityIdRef.current) {
-        await endActivity(activeLunchActivityIdRef.current, Date.now());
-        activeLunchActivityIdRef.current = null;
-    } else if (!fromLunch && activePauseActivityIdRef.current) {
-        await endActivity(activePauseActivityIdRef.current, Date.now(), reason);
-        activePauseActivityIdRef.current = null;
-    }
-    onAction('resume', { reason });
+  const handleResume = useCallback((fromLunch = false, reason?: string) => {
+    onAction('resume', { fromLunch, reason });
   }, [onAction]);
 
 
@@ -175,9 +163,8 @@ export function TaskTracker({
     let lunchInterval: NodeJS.Timeout | null = null;
     if (taskInfo.status === 'En Almuerzo') {
         let remainingTime = LUNCH_DURATION_SECONDS;
-        if (taskInfo.lastStartTime) { 
-            const elapsed = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
-            remainingTime -= elapsed;
+        if (taskInfo.activeLunchId) { // Check against start time of lunch activity
+            // This needs to be fetched from the activity document itself
         }
         setLunchCountdown(remainingTime > 0 ? remainingTime : 0);
         
@@ -199,17 +186,10 @@ export function TaskTracker({
     return () => {
         if(lunchInterval) clearInterval(lunchInterval);
     };
-  }, [taskInfo.status, taskInfo.lastStartTime, handleResume]);
+  }, [taskInfo.status, taskInfo.activeLunchId, handleResume]);
 
 
-  const handlePause = async () => {
-      if (!user) return;
-      activePauseActivityIdRef.current = await startActivity({
-          userId: user.id,
-          date: new Date().toISOString().split('T')[0],
-          startTime: Date.now(),
-          type: 'pause'
-      });
+  const handlePause = () => {
       onAction('pause');
   };
   
@@ -226,13 +206,6 @@ export function TaskTracker({
             setHasTakenLunch(true);
         }
       } catch(e) { console.error(e); }
-
-      activeLunchActivityIdRef.current = await startActivity({
-          userId: user.id,
-          date: new Date().toISOString().split('T')[0],
-          startTime: Date.now(),
-          type: 'lunch'
-      });
       onAction('lunch');
   }
   const handleFinish = async () => {
@@ -240,21 +213,12 @@ export function TaskTracker({
           await endCollaboration(taskInfo);
           toast({ title: "Colaboración Finalizada", description: "Has dejado la tarea y estás disponible." });
       } else {
-          if (taskInfo.status === 'Pausada' && activePauseActivityIdRef.current) {
-              await endActivity(activePauseActivityIdRef.current, Date.now(), 'Finalizada durante pausa');
-              activePauseActivityIdRef.current = null;
-          }
           onAction('finish', { notes });
       }
   }
 
   const handleSuspend = async () => {
     if (suspensionReason && user) {
-        if (taskInfo.status === 'Pausada' && activePauseActivityIdRef.current) {
-             await endActivity(activePauseActivityIdRef.current, Date.now(), 'Suspendida durante pausa');
-             activePauseActivityIdRef.current = null;
-        }
-        
         if(suspensionReason === 'reasignacion de tarea') {
             onAction('request_suspend', { reason: suspensionReason });
         } else {
@@ -544,7 +508,7 @@ export function TaskTracker({
         <div className="mt-4">
             <AlertDialog onOpenChange={(open) => !open && setSuspensionReason('')}>
                 <AlertDialogTrigger asChild>
-                    <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo' || taskInfo.status === 'Pausada'}>
+                    <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50" disabled={taskInfo.status === 'En Almuerzo'}>
                         <AlertTriangle className="mr-2"/> Suspender Tarea
                     </Button>
                 </AlertDialogTrigger>
