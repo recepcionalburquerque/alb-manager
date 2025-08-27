@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -79,7 +78,7 @@ export default function UserProfilePage() {
     const { user: loggedInUser, loadUser } = useTabSession();
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
-    const [allUserTasks, setAllUserTasks] = useState<CompletedTask[]>([]); // All tasks for the user from DB
+    const [allUserTasks, setAllUserTasks] = useState<(CompletedTask)[]>([]); // All tasks for the user from DB
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [avatar, setAvatar] = useState<string | null>(null);
     const [timeFilter, setTimeFilter] = useState<TimeFilter>('today');
@@ -115,7 +114,10 @@ export default function UserProfilePage() {
             return;
         }
     
-        const tasksQuery = query(collection(db, 'tasks'), where('userId', '==', userId), where('status', '==', 'Finalizada'));
+        const tasksQuery = query(
+            collection(db, 'tasks'), 
+            where('userId', '==', userId), 
+        );
         const tasksUnsubscribe = onSnapshot(tasksQuery, (snapshot) => {
             const tasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
             setAllUserTasks(tasks);
@@ -151,10 +153,11 @@ export default function UserProfilePage() {
         
         const tasksInPeriod = range
             ? allUserTasks.filter(task => {
+                 if (task.status !== 'Finalizada') return false;
                 // Ensure completionTimestamp exists and is a valid number before creating a Date
                 return task.completionTimestamp && isWithinInterval(new Date(task.completionTimestamp), { start: range.from, end: range.to });
             })
-            : allUserTasks;
+            : allUserTasks.filter(task => task.status === 'Finalizada');
 
         const tasksSearched = taskSearchQuery
             ? tasksInPeriod.filter(task => task.otId.toLowerCase().includes(taskSearchQuery.toLowerCase()))
