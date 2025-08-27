@@ -206,14 +206,14 @@ export default function CurrentTaskPage() {
             case 'lunch':
                 newStatus = 'En Almuerzo';
                 updates.accumulatedTime = operativeTime;
-                updates.lastStartTime = null; // No active work session during lunch
+                updates.lastStartTime = Date.now(); // CORRECTED: Set start time for countdown
                 updates.activeLunchId = await startActivity({
                     userId: currentUser.id,
                     date: new Date().toISOString().split('T')[0],
                     startTime: Date.now(),
                     type: 'lunch'
                 });
-                 if (currentTaskInfo.lastStartTime) {
+                 if (currentTaskInfo.lastStartTime && currentTaskInfo.status === 'En Proceso') {
                     await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
                 }
                 break;
