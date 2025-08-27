@@ -21,7 +21,7 @@ import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, logDailyActivity, IdealTime, addDoc, collection, doc, setDoc, updateOt, getTasksForOt } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, startActivity, IdealTime, addDoc, collection, doc, setDoc, updateOt, getTasksForOt } from '@/lib/firestore';
 import { getDocs, query, where, or, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Client, ClientWithId, Specification } from '@/components/client-form';
@@ -213,10 +213,10 @@ export default function TasksPage() {
         }
 
         const now = new Date();
-        await logDailyActivity({
+        await startActivity({
             userId: currentUser.id,
             date: now.toISOString().split('T')[0],
-            timestamp: now.getTime(),
+            startTime: now.getTime(),
             type: 'start_workday',
         });
 
@@ -273,10 +273,10 @@ export default function TasksPage() {
       }
   
       const now = new Date();
-      await logDailyActivity({
+      await startActivity({
         userId: currentUser.id,
         date: now.toISOString().split('T')[0],
-        timestamp: now.getTime(),
+        startTime: now.getTime(),
         type: 'start_workday',
       });
   
