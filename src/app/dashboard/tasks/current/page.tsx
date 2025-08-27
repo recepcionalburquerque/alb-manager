@@ -17,8 +17,8 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, logDailyActivity, finishCollaborativeTask, reEvaluateOtStatus, updateOt } from '@/lib/firestore';
-import { onSnapshot, doc, collection, query, where, getDocs, addDoc } from 'firebase/firestore';
+import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, finishCollaborativeTask, reEvaluateOtStatus, updateOt, endActivity, addDoc, collection, getTasksForOt, startActivity } from '@/lib/firestore';
+import { onSnapshot, doc, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Specification } from '@/components/client-form';
 import { useAppSettings } from '../../layout'; // Importar el hook
@@ -228,23 +228,10 @@ export default function CurrentTaskPage() {
     const handleResume = useCallback(async (fromLunch = false) => {
         if (!currentUser || !currentTaskInfo) return;
 
-        if (fromLunch && currentTaskInfo.status === 'En Almuerzo' && currentTaskInfo.lastStartTime) {
-            const lunchDuration = Math.min(3600, Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000));
-             logDailyActivity({
-                userId: currentUser.id,
-                date: new Date().toISOString().split('T')[0],
-                duration: lunchDuration,
-                timestamp: Date.now(),
-                type: 'lunch'
-            });
-         }
-        const updates = {
-            status: 'En Proceso' as TaskStatus,
-            lastStartTime: Date.now(),
-        };
-        await updateTask(currentTaskInfo.uniqueId, updates);
-        // Let onSnapshot handle the state update
-   }, [currentUser, currentTaskInfo]);
+        // The logic to end the 'lunch' activity is now inside the handleResume function of the TaskTracker
+        // This keeps the logic self-contained in the parent, which is better.
+        onAction('resume');
+   }, [currentUser, currentTaskInfo, onAction]);
 
     useEffect(() => {
         if (rejectionCountdown !== null && rejectionCountdown > 0) {
@@ -254,13 +241,13 @@ export default function CurrentTaskPage() {
         } else if (rejectionCountdown === 0) {
             if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
             setRejectionCountdown(null);
-            handleResume();
+            onAction('resume');
         }
 
         return () => {
             if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
         };
-    }, [rejectionCountdown, handleResume]);
+    }, [rejectionCountdown, onAction]);
     
     const updateCurrentTaskStatus = (updatedTask: CurrentTaskInfo) => {
         if (currentUser && currentTaskInfo) {
@@ -293,7 +280,6 @@ export default function CurrentTaskPage() {
                 if (currentTaskInfo.lastPauseStartTime) {
                     const pauseDuration = Math.floor((Date.now() - currentTaskInfo.lastPauseStartTime) / 1000);
                     updates.accumulatedPauseTime = (currentTaskInfo.accumulatedPauseTime || 0) + pauseDuration;
-                     logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: pauseDuration, timestamp: Date.now(), type: 'pause', reason: payload.reason });
                 }
                 updates.lastStartTime = Date.now();
                 updates.lastPauseStartTime = null;
@@ -312,7 +298,7 @@ export default function CurrentTaskPage() {
                 return; // Return early as it navigates away
             case 'suspend':
                  if (payload.reason === 'final de jornada') {
-                    await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], timestamp: Date.now(), type: 'end_workday' });
+                    // This log is now handled by the automatic suspension logic
                 }
                 newStatus = 'Suspendida';
                 const suspensionTimestamp = Date.now();
@@ -408,15 +394,13 @@ export default function CurrentTaskPage() {
         } else if (status === 'Pausada') {
             const reasonForPauseLog = "final de jornada automático";
              if (currentTaskInfo.lastPauseStartTime) {
-                const pauseDuration = Math.floor((Date.now() - currentTaskInfo.lastPauseStartTime) / 1000);
-                await logDailyActivity({ 
-                    userId: currentUser.id, 
-                    date: todayStr, 
-                    duration: pauseDuration, 
-                    timestamp: Date.now(), 
-                    type: 'pause', 
-                    reason: reasonForPauseLog
+                const activePauseId = await startActivity({
+                  userId: currentUser.id,
+                  date: todayStr,
+                  startTime: currentTaskInfo.lastPauseStartTime,
+                  type: 'pause'
                 });
+                await endActivity(activePauseId, Date.now(), reasonForPauseLog);
             }
             if (isInternalTask) {
                 handleTaskAction('finish', { notes: 'Finalizada automáticamente por fin de jornada.' });
