@@ -129,28 +129,42 @@ export default function CurrentTaskPage() {
         return accumulatedTime + activeDuration;
     }, [currentTaskInfo]);
 
-    useEffect(() => {
-        if (currentTaskInfo?.status === 'En Proceso') {
-            setCurrentTime(calculateElapsedTime()); // Set initial time immediately
-            intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
-        } else if (currentTaskInfo) {
-            setCurrentTime(currentTaskInfo.accumulatedTime || 0);
+    const handleFinishTask = useCallback(async (finalTime: number, notes: string) => {
+        if (!currentTaskInfo || !currentUser) return;
+        
+        if (currentTaskInfo.lastStartTime) {
+            const historyRef = collection(db, 'tasks', currentTaskInfo.uniqueId, 'history');
+            await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
+        }
+
+        const isLeader = !currentTaskInfo.collaborationInfo?.isCollaborator && currentTaskInfo.collaborationInfo?.collaborators;
+        if (isLeader) {
+            await finishCollaborativeTask(currentTaskInfo, notes);
         } else {
-            if (intervalRef.current) clearInterval(intervalRef.current);
+            const newCompletedTask: CompletedTask = {
+                ...currentTaskInfo,
+                status: 'Finalizada',
+                actualTime: finalTime,
+                date: new Date().toLocaleDateString('es-AR'),
+                userId: currentUser.id,
+                taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
+                completionStatus: currentTaskInfo.completionStatus || 'Finalizada',
+                completionTimestamp: Date.now(),
+                notes,
+            };
+            
+            await completeTask(newCompletedTask);
         }
-
-        return () => {
-            if (intervalRef.current) clearInterval(intervalRef.current);
-        };
-    }, [currentTaskInfo, calculateElapsedTime]);
-
-
-    useEffect(() => {
-        if (currentTaskInfo) {
-            prevStatusRef.current = currentTaskInfo.status;
+        
+        const allOts = await getOts();
+        const ot = allOts.find(o => o.id === currentTaskInfo.otId);
+        
+        if (ot && ot.tasks) {
+            await reEvaluateOtStatus(ot.id);
         }
-    }, [currentTaskInfo]);
-
+        
+        setCurrentTaskInfo(null);
+    }, [currentTaskInfo, currentUser]);
 
     const onAction = useCallback(async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!currentTaskInfo || !currentUser) return;
@@ -241,6 +255,29 @@ export default function CurrentTaskPage() {
 
 
     useEffect(() => {
+        if (currentTaskInfo?.status === 'En Proceso') {
+            setCurrentTime(calculateElapsedTime()); // Set initial time immediately
+            intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
+        } else if (currentTaskInfo) {
+            setCurrentTime(currentTaskInfo.accumulatedTime || 0);
+        } else {
+            if (intervalRef.current) clearInterval(intervalRef.current);
+        }
+
+        return () => {
+            if (intervalRef.current) clearInterval(intervalRef.current);
+        };
+    }, [currentTaskInfo, calculateElapsedTime]);
+
+
+    useEffect(() => {
+        if (currentTaskInfo) {
+            prevStatusRef.current = currentTaskInfo.status;
+        }
+    }, [currentTaskInfo]);
+
+
+    useEffect(() => {
         if (!currentUser?.id || !tabId) {
             setIsLoading(false);
             return;
@@ -327,43 +364,6 @@ export default function CurrentTaskPage() {
         };
     }, [rejectionCountdown, onAction]);
     
-    const handleFinishTask = useCallback(async (finalTime: number, notes: string) => {
-        if (!currentTaskInfo || !currentUser) return;
-        
-        if (currentTaskInfo.lastStartTime) {
-            const historyRef = collection(db, 'tasks', currentTaskInfo.uniqueId, 'history');
-            await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
-        }
-
-        const isLeader = !currentTaskInfo.collaborationInfo?.isCollaborator && currentTaskInfo.collaborationInfo?.collaborators;
-        if (isLeader) {
-            await finishCollaborativeTask(currentTaskInfo, notes);
-        } else {
-            const newCompletedTask: CompletedTask = {
-                ...currentTaskInfo,
-                status: 'Finalizada',
-                actualTime: finalTime,
-                date: new Date().toLocaleDateString('es-AR'),
-                userId: currentUser.id,
-                taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
-                completionStatus: currentTaskInfo.completionStatus || 'Finalizada',
-                completionTimestamp: Date.now(),
-                notes,
-            };
-            
-            await completeTask(newCompletedTask);
-        }
-        
-        const allOts = await getOts();
-        const ot = allOts.find(o => o.id === currentTaskInfo.otId);
-        
-        if (ot && ot.tasks) {
-            await reEvaluateOtStatus(ot.id);
-        }
-        
-        setCurrentTaskInfo(null);
-    }, [currentTaskInfo, currentUser]);
-
     const handleAutomaticSuspension = useCallback(async () => {
         if (!currentTaskInfo || !currentUser || currentTaskInfo.details.task === VARNISH_SESSION_TASK_ID) return;
     
