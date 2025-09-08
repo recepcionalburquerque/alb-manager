@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -1796,4 +1795,24 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
             transaction.update(otRef, { status: newStatus });
         }
     });
+}
+
+
+export async function getOtForEditor(otId: string): Promise<OT | null> {
+    await waitForAuth();
+    try {
+        const otRef = doc(db, 'ots', otId);
+        const docSnap = await getDoc(otRef);
+
+        if (docSnap.exists()) {
+            const otData = docSnap.data() as OT;
+            if (otData.status === 'En Proceso' || otData.status === 'Finalizado') {
+                return otData;
+            }
+        }
+        return null; // Not found or status is 'Ingresado'
+    } catch (error) {
+        console.error("Error fetching OT for editor: ", error);
+        throw new Error("Could not fetch OT from Firestore.");
+    }
 }
