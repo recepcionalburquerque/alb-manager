@@ -76,7 +76,6 @@ const SessionDetails = ({ task }: { task: CompletedTask }) => {
                 <Table size="sm">
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Fecha</TableHead>
                             <TableHead>Inicio</TableHead>
                             <TableHead>Fin</TableHead>
                             <TableHead>Duración</TableHead>
@@ -85,9 +84,8 @@ const SessionDetails = ({ task }: { task: CompletedTask }) => {
                     <TableBody>
                         {sessions.map((session, index) => (
                             <TableRow key={index}>
-                                <TableCell>{format(new Date(session.startTime), 'dd/MM/yyyy')}</TableCell>
-                                <TableCell>{format(new Date(session.startTime), 'HH:mm:ss', { locale: es })}</TableCell>
-                                <TableCell>{format(new Date(session.endTime), 'HH:mm:ss', { locale: es })}</TableCell>
+                                <TableCell>{format(new Date(session.startTime), 'dd/MM/yy HH:mm:ss', { locale: es })}</TableCell>
+                                <TableCell>{format(new Date(session.endTime), 'dd/MM/yy HH:mm:ss', { locale: es })}</TableCell>
                                 <TableCell>{formatHoursAndMinutes(session.duration / 3600)}</TableCell>
                             </TableRow>
                         ))}
