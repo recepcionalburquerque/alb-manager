@@ -73,6 +73,7 @@ export interface AppSettings {
 }
 
 export interface TaskHistoryDetail {
+    id: string; // Firestore document ID for the history record
     type: 'session'; // Simplified to only show work sessions
     startTime: number;
     endTime: number;
@@ -915,10 +916,10 @@ export async function endActivity(activityId: string, endTime: number, reason?: 
     }
 }
 
-export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHistoryDetail[]> {
+export async function getTaskHistoryDetails(taskUniqueId: string): Promise<TaskHistoryDetail[]> {
     await waitForAuth();
     
-    const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
+    const historyCollectionRef = collection(db, 'tasks', taskUniqueId, 'history');
     const q = query(historyCollectionRef, orderBy('startTime', 'asc'));
     
     try {
@@ -926,7 +927,7 @@ export async function getTaskHistoryDetails(task: CompletedTask): Promise<TaskHi
         if (snapshot.empty) {
             return [];
         }
-        return snapshot.docs.map(doc => doc.data() as TaskHistoryDetail);
+        return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as TaskHistoryDetail));
     } catch (error) {
         console.error("Error fetching task history:", error);
         return []; // Return empty array on error
@@ -1035,8 +1036,8 @@ export async function getAggregatedActivityForUser(
         totalTasks: tasksCompletedInPeriod.size,
         operativeTimeHours: operativeTimeSeconds / 3600,
         pausedTimeHours: pausedTimeSeconds / 3600,
-        lunchTimeHours: lunchTimeSeconds / 3600,
-        deadTimeHours: deadTimeSeconds / 3600,
+        lunchTimeHours: lunchTimeHours / 3600,
+        deadTimeHours: deadTimeHours / 3600,
         avgPerformance,
         pausesByReason,
     };
@@ -1831,18 +1832,71 @@ export async function getTasksForOtEditor(otId: string): Promise<CompletedTask[]
 
 
 // New function to fetch session details for a specific task
-export async function getTaskSessionDetails(taskId: string): Promise<TaskHistoryDetail[]> {
+export async function getTaskSessionDetails(taskUniqueId: string): Promise<TaskHistoryDetail[]> {
     await waitForAuth();
     try {
-        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
+        const historyCollectionRef = collection(db, 'tasks', taskUniqueId, 'history');
         const q = query(historyCollectionRef, orderBy('startTime', 'asc'));
         const snapshot = await getDocs(q);
         if (snapshot.empty) {
             return [];
         }
-        return snapshot.docs.map(doc => doc.data() as TaskHistoryDetail);
+        return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as TaskHistoryDetail));
     } catch (error) {
         console.error("Error fetching task session details:", error);
         throw new Error("Could not fetch task session details from Firestore.");
+    }
+}
+
+
+export async function updateTaskSession(taskUniqueId: string, sessionId: string, newStartTime: number, newEndTime: number): Promise<void> {
+    await waitForAuth();
+
+    await runTransaction(db, async (transaction) => {
+        const taskRef = doc(TasksCollection, taskUniqueId);
+        const sessionRef = doc(collection(db, 'tasks', taskUniqueId, 'history'), sessionId);
+        
+        // 1. Reads
+        const taskDoc = await transaction.get(taskRef);
+        const sessionDoc = await transaction.get(sessionRef);
+
+        if (!taskDoc.exists() || !sessionDoc.exists()) {
+            throw new Error("Task or session record not found.");
+        }
+
+        // 2. Logic and Validation
+        const newDuration = Math.floor((newEndTime - newStartTime) / 1000);
+        if (newDuration < 0) {
+            throw new Error("La fecha de fin no puede ser anterior a la fecha de inicio.");
+        }
+
+        // 3. Writes
+        // Update the specific session
+        transaction.update(sessionRef, {
+            startTime: newStartTime,
+            endTime: newEndTime,
+            duration: newDuration,
+        });
+
+        // Recalculate the total actualTime for the parent task
+        const historyCollectionRef = collection(db, 'tasks', taskUniqueId, 'history');
+        const allSessionsSnap = await getDocs(query(historyCollectionRef)); // Non-transactional read is ok here
+        
+        let totalActualTimeSeconds = 0;
+        allSessionsSnap.forEach(doc => {
+            if (doc.id === sessionId) {
+                totalActualTimeSeconds += newDuration;
+            } else {
+                totalActualTimeSeconds += (doc.data() as TaskHistoryDetail).duration;
+            }
+        });
+
+        transaction.update(taskRef, { actualTime: totalActualTimeSeconds });
+    });
+
+    // Re-evaluate the parent OT's status in a separate transaction
+    const taskDoc = await getDoc(doc(TasksCollection, taskUniqueId));
+    if (taskDoc.exists()) {
+        await reEvaluateOtStatus(taskDoc.data().otId);
     }
 }
