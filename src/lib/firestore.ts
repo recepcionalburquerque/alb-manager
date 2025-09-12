@@ -1828,3 +1828,21 @@ export async function getTasksForOtEditor(otId: string): Promise<CompletedTask[]
         throw new Error("Could not fetch tasks from Firestore.");
     }
 }
+
+
+// New function to fetch session details for a specific task
+export async function getTaskSessionDetails(taskId: string): Promise<TaskHistoryDetail[]> {
+    await waitForAuth();
+    try {
+        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
+        const q = query(historyCollectionRef, orderBy('startTime', 'asc'));
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) {
+            return [];
+        }
+        return snapshot.docs.map(doc => doc.data() as TaskHistoryDetail);
+    } catch (error) {
+        console.error("Error fetching task session details:", error);
+        throw new Error("Could not fetch task session details from Firestore.");
+    }
+}

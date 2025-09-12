@@ -1,19 +1,22 @@
 // src/app/dashboard/admin/records-editor/page.tsx
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { FileClock, Search, Loader2, ServerCrash, Wrench, User, Clock } from 'lucide-react';
-import { getOtForEditor, getTasksForOtEditor } from '@/lib/firestore';
+import { FileClock, Search, Loader2, ServerCrash, User, Clock, MoreVertical, ChevronsUpDown } from 'lucide-react';
+import { getOtForEditor, getTasksForOtEditor, getTaskSessionDetails, TaskHistoryDetail } from '@/lib/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
 import type { CompletedTask } from '@/app/dashboard/tasks/current/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { userDatabase } from '@/lib/mock-data';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 const getStatusColor = (status: string) => {
     switch (status) {
@@ -50,6 +53,56 @@ const getPerformanceColor = (performance: string) => {
     }
 };
 
+// New component for session details
+const SessionDetails = ({ task }: { task: CompletedTask }) => {
+    const [sessions, setSessions] = useState<TaskHistoryDetail[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        setIsLoading(true);
+        getTaskSessionDetails(task.uniqueId)
+            .then(setSessions)
+            .catch(console.error)
+            .finally(() => setIsLoading(false));
+    }, [task.uniqueId]);
+
+    return (
+        <div className="p-4 bg-muted/50">
+            {isLoading ? (
+                <div className="flex items-center justify-center p-4">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                </div>
+            ) : sessions.length > 0 ? (
+                <Table size="sm">
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Fecha</TableHead>
+                            <TableHead>Inicio</TableHead>
+                            <TableHead>Fin</TableHead>
+                            <TableHead>Duración</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {sessions.map((session, index) => (
+                            <TableRow key={index}>
+                                <TableCell>{format(new Date(session.startTime), 'dd/MM/yyyy')}</TableCell>
+                                <TableCell>{format(new Date(session.startTime), 'HH:mm:ss', { locale: es })}</TableCell>
+                                <TableCell>{format(new Date(session.endTime), 'HH:mm:ss', { locale: es })}</TableCell>
+                                <TableCell>{formatHoursAndMinutes(session.duration / 3600)}</TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            ) : (
+                <p className="text-center text-sm text-muted-foreground p-4">
+                    No hay desglose de sesiones disponible. Esta tarea puede ser anterior al registro detallado.
+                </p>
+            )}
+        </div>
+    );
+};
+
+
 export default function RecordsEditorPage() {
     const [otId, setOtId] = useState('');
     const [foundOt, setFoundOt] = useState<OT | null>(null);
@@ -72,6 +125,14 @@ export default function RecordsEditorPage() {
             if (resultOt) {
                 setFoundOt(resultOt);
                 const tasks = await getTasksForOtEditor(resultOt.id);
+                // Sort tasks by taskName and then by completionTimestamp
+                tasks.sort((a, b) => {
+                    const nameA = a.taskName || '';
+                    const nameB = b.taskName || '';
+                    if (nameA < nameB) return -1;
+                    if (nameA > nameB) return 1;
+                    return (a.completionTimestamp || 0) - (b.completionTimestamp || 0);
+                });
                 setOtTasks(tasks);
             } else {
                 setSearchError("OT no encontrada o su estado no es 'En Proceso' o 'Finalizado'.");
@@ -98,7 +159,6 @@ export default function RecordsEditorPage() {
             .reduce((sum, task) => sum + (task.actualTime || 0), 0) / 3600;
 
         const ideal = otTasks
-            .filter(t => t.status === 'Finalizada' || t.status === 'Pendiente')
             .reduce((sum, task) => sum + (task.suggestedTime || 0), 0);
 
         return {
@@ -183,39 +243,34 @@ export default function RecordsEditorPage() {
                             </div>
                         </div>
                         <div>
-                             <h4 className="text-lg font-semibold my-4">Desglose de Tareas</h4>
-                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Tarea</TableHead>
-                                        <TableHead>Operario</TableHead>
-                                        <TableHead>Tiempo Real</TableHead>
-                                        <TableHead>Estado</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {otTasks.length > 0 ? (
-                                        otTasks.map(task => (
-                                            <TableRow key={task.uniqueId}>
-                                                <TableCell className="font-medium">{task.taskName}</TableCell>
-                                                <TableCell>{getUserName(task.userId)}</TableCell>
-                                                <TableCell>{formatHoursAndMinutes((task.actualTime || 0) / 3600)}</TableCell>
-                                                <TableCell>
-                                                    <Badge className={`${getTaskStatusColor(task.completionStatus || task.status)} text-white`}>
-                                                        {task.completionStatus || task.status}
-                                                    </Badge>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    ) : (
-                                        <TableRow>
-                                            <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                                                No se encontraron registros de tareas para esta OT.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
+                             <h4 className="text-lg font-semibold my-4">Desglose de Tareas y Sesiones</h4>
+                              <Accordion type="multiple" className="w-full">
+                                {otTasks.length > 0 ? (
+                                    otTasks.map(task => (
+                                        <AccordionItem value={task.uniqueId} key={task.uniqueId} className="border-b">
+                                            <AccordionTrigger className="hover:no-underline">
+                                                <div className="grid grid-cols-4 w-full text-left items-center">
+                                                    <span className="font-medium col-span-2">{task.taskName}</span>
+                                                    <span>{getUserName(task.userId)}</span>
+                                                    <div className="flex items-center justify-between">
+                                                        <span>{formatHoursAndMinutes((task.actualTime || 0) / 3600)}</span>
+                                                        <Badge className={`${getTaskStatusColor(task.completionStatus || task.status)} text-white`}>
+                                                            {task.completionStatus || task.status}
+                                                        </Badge>
+                                                    </div>
+                                                </div>
+                                            </AccordionTrigger>
+                                            <AccordionContent>
+                                                <SessionDetails task={task} />
+                                            </AccordionContent>
+                                        </AccordionItem>
+                                    ))
+                                ) : (
+                                    <div className="h-24 text-center text-muted-foreground flex items-center justify-center">
+                                        No se encontraron registros de tareas para esta OT.
+                                    </div>
+                                )}
+                            </Accordion>
                         </div>
                     </CardContent>
                 </Card>
