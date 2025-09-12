@@ -7,10 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { FileClock, Search, Loader2, ServerCrash } from 'lucide-react';
-import { getOtForEditor } from '@/lib/firestore';
+import { FileClock, Search, Loader2, ServerCrash, Wrench, User, Clock } from 'lucide-react';
+import { getOtForEditor, getTasksForOtEditor } from '@/lib/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
+import type { CompletedTask } from '@/app/dashboard/tasks/current/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { userDatabase } from '@/lib/mock-data';
 
 const getStatusColor = (status: string) => {
     switch (status) {
@@ -20,9 +23,37 @@ const getStatusColor = (status: string) => {
     }
 };
 
+const getTaskStatusColor = (status: string) => {
+    switch (status) {
+        case 'Finalizada': return "bg-green-600";
+        case 'Transferida': return "bg-blue-500";
+        case 'En Proceso': return "bg-yellow-500 text-black";
+        case 'Pendiente': return "bg-gray-400";
+        default: return "bg-gray-700";
+    }
+}
+
+const getPerformance = (ideal: number | null, real: number) => {
+    if (ideal === null || ideal === 0) return 'N/A';
+    const ratio = real / ideal;
+    if (ratio < 0.9) return 'Eficiente';
+    if (ratio <= 1.1) return 'Normal';
+    return 'Lento';
+};
+
+const getPerformanceColor = (performance: string) => {
+    switch (performance) {
+        case 'Eficiente': return "bg-green-500 hover:bg-green-500 text-white";
+        case 'Normal': return "bg-yellow-500 hover:bg-yellow-500 text-white";
+        case 'Lento': return "bg-red-500 hover:bg-red-500 text-white";
+        default: "bg-gray-400";
+    }
+};
+
 export default function RecordsEditorPage() {
     const [otId, setOtId] = useState('');
     const [foundOt, setFoundOt] = useState<OT | null>(null);
+    const [otTasks, setOtTasks] = useState<CompletedTask[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [searchError, setSearchError] = useState<string | null>(null);
 
@@ -34,11 +65,14 @@ export default function RecordsEditorPage() {
         setIsLoading(true);
         setSearchError(null);
         setFoundOt(null);
+        setOtTasks([]);
 
         try {
-            const result = await getOtForEditor(otId.trim().toUpperCase());
-            if (result) {
-                setFoundOt(result);
+            const resultOt = await getOtForEditor(otId.trim().toUpperCase());
+            if (resultOt) {
+                setFoundOt(resultOt);
+                const tasks = await getTasksForOtEditor(resultOt.id);
+                setOtTasks(tasks);
             } else {
                 setSearchError("OT no encontrada o su estado no es 'En Proceso' o 'Finalizado'.");
             }
@@ -55,6 +89,26 @@ export default function RecordsEditorPage() {
         if (ot.rpm === 'N/A') return 'N/A';
         return `${ot.rpm} RPM`;
     };
+
+    const timeSummary = useMemo(() => {
+        if (!foundOt || otTasks.length === 0) return { real: 0, ideal: 0, performance: 'N/A' };
+        
+        const real = otTasks
+            .filter(t => t.status === 'Finalizada')
+            .reduce((sum, task) => sum + (task.actualTime || 0), 0) / 3600;
+
+        const ideal = otTasks
+            .filter(t => t.status === 'Finalizada' || t.status === 'Pendiente')
+            .reduce((sum, task) => sum + (task.suggestedTime || 0), 0);
+
+        return {
+            real,
+            ideal,
+            performance: getPerformance(ideal, real),
+        };
+    }, [foundOt, otTasks]);
+    
+    const getUserName = (userId: string) => userDatabase.users.find(u => u.id === userId)?.name || 'N/A';
 
     return (
         <div className="p-4 md:p-8 space-y-8">
@@ -117,19 +171,51 @@ export default function RecordsEditorPage() {
                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
                             <div className="p-3 border rounded-lg">
                                 <p className="text-sm text-muted-foreground">Tiempo Real</p>
-                                <p className="text-xl font-bold font-mono">{formatHoursAndMinutes(10.5)}</p>
+                                <p className="text-xl font-bold font-mono">{formatHoursAndMinutes(timeSummary.real)}</p>
                             </div>
                              <div className="p-3 border rounded-lg">
                                 <p className="text-sm text-muted-foreground">Tiempo Ideal</p>
-                                <p className="text-xl font-bold font-mono">{formatHoursAndMinutes(9)}</p>
+                                <p className="text-xl font-bold font-mono">{formatHoursAndMinutes(timeSummary.ideal)}</p>
                             </div>
                              <div className="p-3 border rounded-lg">
                                 <p className="text-sm text-muted-foreground">Calificación</p>
-                                <Badge className="bg-red-500 hover:bg-red-500 text-white text-base">Lento</Badge>
+                                <Badge className={`${getPerformanceColor(timeSummary.performance)} text-base`}>{timeSummary.performance}</Badge>
                             </div>
                         </div>
-                        <div className="text-center text-muted-foreground pt-4">
-                            <p>(Los datos de tiempo son de ejemplo. La tabla de edición de tareas aparecerá aquí en la siguiente etapa).</p>
+                        <div>
+                             <h4 className="text-lg font-semibold my-4">Desglose de Tareas</h4>
+                             <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Tarea</TableHead>
+                                        <TableHead>Operario</TableHead>
+                                        <TableHead>Tiempo Real</TableHead>
+                                        <TableHead>Estado</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {otTasks.length > 0 ? (
+                                        otTasks.map(task => (
+                                            <TableRow key={task.uniqueId}>
+                                                <TableCell className="font-medium">{task.taskName}</TableCell>
+                                                <TableCell>{getUserName(task.userId)}</TableCell>
+                                                <TableCell>{formatHoursAndMinutes((task.actualTime || 0) / 3600)}</TableCell>
+                                                <TableCell>
+                                                    <Badge className={`${getTaskStatusColor(task.completionStatus || task.status)} text-white`}>
+                                                        {task.completionStatus || task.status}
+                                                    </Badge>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                                                No se encontraron registros de tareas para esta OT.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
                         </div>
                     </CardContent>
                 </Card>

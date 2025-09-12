@@ -871,7 +871,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         status: 'Pendiente',
         startTime: now,
         lastStartTime: null,
-        accumulatedTime: 0, // IMPORTANT: Start timer at 0 for the new user
+        accumulatedTime: 0,
         completionStatus: 'Recibida',
         transferId: originalTaskCompletion.transferId,
         transferInfo: { fromUserId: task.userId },
@@ -1814,5 +1814,17 @@ export async function getOtForEditor(otId: string): Promise<OT | null> {
     } catch (error) {
         console.error("Error fetching OT for editor: ", error);
         throw new Error("Could not fetch OT from Firestore.");
+    }
+}
+
+export async function getTasksForOtEditor(otId: string): Promise<CompletedTask[]> {
+    await waitForAuth();
+    try {
+        const q = query(TasksCollection, where("otId", "==", otId));
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => doc.data() as CompletedTask);
+    } catch (error) {
+        console.error("Error fetching tasks for OT editor: ", error);
+        throw new Error("Could not fetch tasks from Firestore.");
     }
 }
