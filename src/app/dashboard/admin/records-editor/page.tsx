@@ -1,7 +1,7 @@
 // src/app/dashboard/admin/records-editor/page.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +46,7 @@ const getPerformanceColor = (performance: string) => {
         case 'Eficiente': return "bg-green-500 hover:bg-green-500 text-white";
         case 'Normal': return "bg-yellow-500 hover:bg-yellow-500 text-white";
         case 'Lento': return "bg-red-500 hover:bg-red-500 text-white";
-        default: "bg-gray-400";
+        default: return "bg-gray-400";
     }
 };
 
