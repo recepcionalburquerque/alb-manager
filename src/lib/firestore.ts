@@ -1947,3 +1947,71 @@ export async function deleteTaskSession(taskUniqueId: string, sessionId: string)
         await reEvaluateOtStatus(taskDoc.data().otId);
     }
 }
+
+export async function addTaskSession(taskUniqueId: string, newStartTime: number, newEndTime: number, userId?: string): Promise<void> {
+    await waitForAuth();
+    
+    await runTransaction(db, async (transaction) => {
+        const taskRef = doc(TasksCollection, taskUniqueId);
+        const taskDoc = await transaction.get(taskRef);
+        if (!taskDoc.exists()) {
+            throw new Error("Task record not found.");
+        }
+        const taskData = taskDoc.data() as CurrentTaskInfo;
+        const operatorId = userId || taskData.userId;
+        if (!operatorId) {
+            throw new Error("Operator ID is missing for this task.");
+        }
+
+        // 1. Overlap validation for the specific operator
+        const startOfNewSessionDay = startOfDay(new Date(newStartTime));
+        const endOfNewSessionDay = endOfDay(new Date(newStartTime));
+        
+        const q = query(TasksCollection, where("userId", "==", operatorId));
+        const userTasksSnap = await getDocs(q); // Non-transactional read is ok
+
+        for (const userTaskDoc of userTasksSnap.docs) {
+            const historyRef = collection(db, 'tasks', userTaskDoc.id, 'history');
+            const historySnap = await getDocs(query(historyRef));
+            historySnap.forEach(sessionDoc => {
+                const session = sessionDoc.data() as TaskHistoryDetail;
+                const existingStart = session.startTime;
+                const existingEnd = session.endTime;
+                if ((newStartTime < existingEnd) && (newEndTime > existingStart)) {
+                    throw new Error(`El horario se solapa con la tarea ${userTaskDoc.data().otId} - ${userTaskDoc.data().taskName}.`);
+                }
+            });
+        }
+        
+        // 2. Add the new session
+        const newSessionRef = doc(collection(db, 'tasks', taskUniqueId, 'history'));
+        const newDuration = Math.floor((newEndTime - newStartTime) / 1000);
+        transaction.set(newSessionRef, {
+            startTime: newStartTime,
+            endTime: newEndTime,
+            duration: newDuration,
+            type: 'session'
+        });
+
+        // 3. Recalculate total time
+        const historyCollectionRef = collection(db, 'tasks', taskUniqueId, 'history');
+        const allSessionsSnap = await getDocs(query(historyCollectionRef)); // Non-transactional read is ok
+        let totalActualTimeSeconds = newDuration;
+        allSessionsSnap.forEach(doc => {
+            totalActualTimeSeconds += (doc.data() as TaskHistoryDetail).duration;
+        });
+
+        // 4. Update the main task document
+        const updates: Partial<CurrentTaskInfo> = { actualTime: totalActualTimeSeconds };
+        if (userId && taskData.status === 'Pendiente') {
+            updates.userId = userId;
+        }
+        transaction.update(taskRef, updates);
+    });
+
+    // 5. Re-evaluate OT status in a separate transaction
+    const taskDoc = await getDoc(doc(TasksCollection, taskUniqueId));
+    if (taskDoc.exists()) {
+        await reEvaluateOtStatus(taskDoc.data().otId);
+    }
+}
