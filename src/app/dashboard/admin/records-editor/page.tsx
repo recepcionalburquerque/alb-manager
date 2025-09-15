@@ -504,8 +504,8 @@ export default function RecordsEditorPage() {
                                 {otTasks.length > 0 ? (
                                     otTasks.map(task => (
                                         <AccordionItem value={task.uniqueId} key={task.uniqueId} className="border-b">
-                                            <div className="flex items-center pr-4">
-                                                <AccordionTrigger className="hover:no-underline flex-1">
+                                            <div className="grid grid-cols-[1fr_auto] items-center">
+                                                <AccordionTrigger className="hover:no-underline p-2">
                                                     <div className="grid grid-cols-3 sm:grid-cols-4 w-full text-left items-center gap-2">
                                                         <span className="font-medium col-span-2 sm:col-span-1">{task.taskName}</span>
                                                         <span className="hidden sm:inline">{getUserName(task.userId)}</span>
@@ -517,9 +517,11 @@ export default function RecordsEditorPage() {
                                                         </div>
                                                     </div>
                                                 </AccordionTrigger>
-                                                {(task.status === 'Finalizada' || task.status === 'Pendiente') && (
-                                                    <AddSessionDialog task={task} onSessionAdded={handleSearch} />
-                                                )}
+                                                <div className="pr-4">
+                                                    {(task.status === 'Finalizada' || task.status === 'Pendiente') && (
+                                                        <AddSessionDialog task={task} onSessionAdded={handleSearch} />
+                                                    )}
+                                                </div>
                                             </div>
                                             <AccordionContent>
                                                 <SessionDetails task={task} onDataChange={handleSearch} />
