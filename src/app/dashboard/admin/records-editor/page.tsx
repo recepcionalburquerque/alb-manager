@@ -504,21 +504,23 @@ export default function RecordsEditorPage() {
                                 {otTasks.length > 0 ? (
                                     otTasks.map(task => (
                                         <AccordionItem value={task.uniqueId} key={task.uniqueId} className="border-b">
-                                            <AccordionTrigger className="hover:no-underline">
-                                                <div className="grid grid-cols-4 w-full text-left items-center gap-2">
-                                                    <div className="font-medium col-span-2 flex items-center gap-2">
-                                                        <span>{task.taskName}</span>
-                                                        {(task.status === 'Finalizada' || task.status === 'Pendiente') && <AddSessionDialog task={task} onSessionAdded={handleSearch} />}
+                                            <div className="flex items-center pr-4">
+                                                <AccordionTrigger className="hover:no-underline flex-1">
+                                                    <div className="grid grid-cols-3 sm:grid-cols-4 w-full text-left items-center gap-2">
+                                                        <span className="font-medium col-span-2 sm:col-span-1">{task.taskName}</span>
+                                                        <span className="hidden sm:inline">{getUserName(task.userId)}</span>
+                                                        <span className="hidden sm:inline">{formatHoursAndMinutes((task.actualTime || 0) / 3600)}</span>
+                                                        <div className="flex items-center justify-end sm:justify-start">
+                                                            <Badge className={`${getTaskStatusColor(task.completionStatus || task.status)} text-white`}>
+                                                                {task.completionStatus || task.status}
+                                                            </Badge>
+                                                        </div>
                                                     </div>
-                                                    <span>{getUserName(task.userId)}</span>
-                                                    <div className="flex items-center justify-between">
-                                                        <span>{formatHoursAndMinutes((task.actualTime || 0) / 3600)}</span>
-                                                        <Badge className={`${getTaskStatusColor(task.completionStatus || task.status)} text-white`}>
-                                                            {task.completionStatus || task.status}
-                                                        </Badge>
-                                                    </div>
-                                                </div>
-                                            </AccordionTrigger>
+                                                </AccordionTrigger>
+                                                {(task.status === 'Finalizada' || task.status === 'Pendiente') && (
+                                                    <AddSessionDialog task={task} onSessionAdded={handleSearch} />
+                                                )}
+                                            </div>
                                             <AccordionContent>
                                                 <SessionDetails task={task} onDataChange={handleSearch} />
                                             </AccordionContent>
