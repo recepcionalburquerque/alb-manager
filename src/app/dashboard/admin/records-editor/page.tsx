@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { FileClock, Search, Loader2, ServerCrash, User, Clock, MoreVertical, ChevronsUpDown, Edit, Save, X, Trash2 } from 'lucide-react';
-import { getOtForEditor, getTasksForOtEditor, getTaskSessionDetails, TaskHistoryDetail, updateTaskSession } from '@/lib/firestore';
+import { getOtForEditor, getTasksForOtEditor, getTaskSessionDetails, TaskHistoryDetail, updateTaskSession, deleteTaskSession } from '@/lib/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
 import type { CompletedTask } from '@/app/dashboard/tasks/current/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -18,7 +18,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 const getStatusColor = (status: string) => {
     switch (status) {
@@ -65,7 +65,7 @@ const formatForInput = (timestamp: number) => {
 
 
 // New component for session details
-const SessionDetails = ({ task }: { task: CompletedTask }) => {
+const SessionDetails = ({ task, onDataChange }: { task: CompletedTask, onDataChange: () => void }) => {
     const { toast } = useToast();
     const [sessions, setSessions] = useState<TaskHistoryDetail[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -75,7 +75,9 @@ const SessionDetails = ({ task }: { task: CompletedTask }) => {
     const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
     const [editedSession, setEditedSession] = useState<{ startTime: string, endTime: string } | null>(null);
     const [originalSessionForConfirm, setOriginalSessionForConfirm] = useState<TaskHistoryDetail | null>(null);
+    const [sessionToDelete, setSessionToDelete] = useState<TaskHistoryDetail | null>(null);
     const [isConfirmAlertOpen, setIsConfirmAlertOpen] = useState(false);
+    const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
 
 
     useEffect(() => {
@@ -119,15 +121,11 @@ const SessionDetails = ({ task }: { task: CompletedTask }) => {
                 
                 await updateTaskSession(task.uniqueId, editingSessionId, newStartTime, newEndTime);
                 
-                // Refresh data
-                const updatedSessions = await getTaskSessionDetails(task.uniqueId);
-                const sortedData = updatedSessions.sort((a, b) => a.startTime - b.startTime);
-                setSessions(sortedData);
-                
                 toast({
                     title: "Sesión Actualizada",
                     description: "El registro de tiempo ha sido modificado y los totales recalculados.",
                 });
+                onDataChange(); // Notify parent to refresh data
             } catch (error) {
                 const errorMessage = error instanceof Error ? error.message : "No se pudo guardar la sesión.";
                 toast({ title: "Error al Guardar", description: errorMessage, variant: "destructive" });
@@ -136,6 +134,34 @@ const SessionDetails = ({ task }: { task: CompletedTask }) => {
                 setEditingSessionId(null);
                 setEditedSession(null);
                 setOriginalSessionForConfirm(null);
+            }
+        });
+    };
+    
+    const handleDeleteSession = (session: TaskHistoryDetail) => {
+        setSessionToDelete(session);
+        setIsDeleteAlertOpen(true);
+    };
+
+    const handleConfirmDelete = () => {
+        if (!sessionToDelete || !task.uniqueId) return;
+
+        startTransition(async () => {
+            try {
+                await deleteTaskSession(task.uniqueId, sessionToDelete.id);
+                toast({
+                    title: "Sesión Eliminada",
+                    description: "El registro de tiempo ha sido eliminado permanentemente.",
+                });
+                onDataChange();
+            } catch (error) {
+                 const errorMessage = error instanceof Error ? error.message : "No se pudo eliminar la sesión.";
+                toast({ title: "Error al Eliminar", description: errorMessage, variant: "destructive" });
+            } finally {
+                setIsDeleteAlertOpen(false);
+                setSessionToDelete(null);
+                 setEditingSessionId(null);
+                setEditedSession(null);
             }
         });
     };
@@ -167,15 +193,16 @@ const SessionDetails = ({ task }: { task: CompletedTask }) => {
                                         <Input type="datetime-local" value={editedSession?.endTime} onChange={(e) => setEditedSession(prev => ({...prev!, endTime: e.target.value}))} />
                                     </TableCell>
                                     <TableCell>—</TableCell>
-                                    <TableCell className="text-right space-x-2">
-                                        <Button size="icon" variant="ghost" onClick={handleCancelEdit}><X className="h-4 w-4" /></Button>
-                                        <Button size="icon" variant="default" onClick={handleOpenConfirmDialog}><Save className="h-4 w-4" /></Button>
+                                    <TableCell className="text-right space-x-1">
+                                         <Button size="icon" variant="destructive" onClick={() => handleDeleteSession(session)}><Trash2 className="h-4 w-4" /></Button>
+                                         <Button size="icon" variant="ghost" onClick={handleCancelEdit}><X className="h-4 w-4" /></Button>
+                                         <Button size="icon" variant="default" onClick={handleOpenConfirmDialog}><Save className="h-4 w-4" /></Button>
                                     </TableCell>
                                 </TableRow>
                             ) : (
                             <TableRow key={session.id}>
-                                <TableCell>{format(new Date(session.startTime), 'EEE dd/MM, HH:mm', { locale: es })}</TableCell>
-                                <TableCell>{format(new Date(session.endTime), 'EEE dd/MM, HH:mm', { locale: es })}</TableCell>
+                                <TableCell>{format(new Date(session.startTime), 'EEE dd/MM/yy, HH:mm', { locale: es })}</TableCell>
+                                <TableCell>{format(new Date(session.endTime), 'EEE dd/MM/yy, HH:mm', { locale: es })}</TableCell>
                                 <TableCell>{formatHoursAndMinutes(session.duration / 3600)}</TableCell>
                                 <TableCell className="text-right">
                                     <Button size="sm" variant="outline" onClick={() => handleEditClick(session)}>
@@ -220,6 +247,24 @@ const SessionDetails = ({ task }: { task: CompletedTask }) => {
                         <AlertDialogAction onClick={handleConfirmSave} disabled={isProcessing}>
                             {isProcessing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Sí, guardar cambios
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            
+             <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Está seguro de eliminar esta sesión?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                           Esta acción no se puede deshacer. Se eliminará permanentemente la sesión de trabajo de <strong>{formatHoursAndMinutes((sessionToDelete?.duration || 0) / 3600)}</strong>. Esto afectará el tiempo total de la tarea.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleConfirmDelete} disabled={isProcessing} className="bg-destructive hover:bg-destructive/90">
+                            {isProcessing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Sí, eliminar
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -391,7 +436,7 @@ export default function RecordsEditorPage() {
                                                 </div>
                                             </AccordionTrigger>
                                             <AccordionContent>
-                                                <SessionDetails task={task} />
+                                                <SessionDetails task={task} onDataChange={handleSearch} />
                                             </AccordionContent>
                                         </AccordionItem>
                                     ))

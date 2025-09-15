@@ -1036,7 +1036,7 @@ export async function getAggregatedActivityForUser(
         totalTasks: tasksCompletedInPeriod.size,
         operativeTimeHours: operativeTimeSeconds / 3600,
         pausedTimeHours: pausedTimeSeconds / 3600,
-        lunchTimeHours: lunchTimeHours / 3600,
+        lunchTimeHours: lunchTimeSeconds / 3600,
         deadTimeHours: deadTimeSeconds / 3600,
         avgPerformance,
         pausesByReason,
@@ -1897,6 +1897,43 @@ export async function updateTaskSession(taskUniqueId: string, sessionId: string,
             if (doc.id === sessionId) {
                 totalActualTimeSeconds += newDuration;
             } else {
+                totalActualTimeSeconds += (doc.data() as TaskHistoryDetail).duration;
+            }
+        });
+
+        transaction.update(taskRef, { actualTime: totalActualTimeSeconds });
+    });
+
+    // Re-evaluate the parent OT's status in a separate transaction
+    const taskDoc = await getDoc(doc(TasksCollection, taskUniqueId));
+    if (taskDoc.exists()) {
+        await reEvaluateOtStatus(taskDoc.data().otId);
+    }
+}
+
+export async function deleteTaskSession(taskUniqueId: string, sessionId: string): Promise<void> {
+    await waitForAuth();
+
+    await runTransaction(db, async (transaction) => {
+        const taskRef = doc(TasksCollection, taskUniqueId);
+        const sessionRef = doc(collection(db, 'tasks', taskUniqueId, 'history'), sessionId);
+        
+        // 1. Reads
+        const taskDoc = await transaction.get(taskRef);
+        if (!taskDoc.exists()) {
+            throw new Error("Task record not found.");
+        }
+
+        // 2. Delete the session
+        transaction.delete(sessionRef);
+
+        // 3. Recalculate total time
+        const historyCollectionRef = collection(db, 'tasks', taskUniqueId, 'history');
+        const allSessionsSnap = await getDocs(query(historyCollectionRef)); // Non-transactional read is ok
+        
+        let totalActualTimeSeconds = 0;
+        allSessionsSnap.forEach(doc => {
+            if (doc.id !== sessionId) {
                 totalActualTimeSeconds += (doc.data() as TaskHistoryDetail).duration;
             }
         });
