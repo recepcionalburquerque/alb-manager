@@ -7,18 +7,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { FileClock, Search, Loader2, ServerCrash, User, Clock, MoreVertical, ChevronsUpDown, Edit, Save, X, Trash2 } from 'lucide-react';
-import { getOtForEditor, getTasksForOtEditor, getTaskSessionDetails, TaskHistoryDetail, updateTaskSession, deleteTaskSession } from '@/lib/firestore';
+import { FileClock, Search, Loader2, ServerCrash, User, Clock, MoreVertical, ChevronsUpDown, Edit, Save, X, Trash2, PlusCircle } from 'lucide-react';
+import { getOtForEditor, getTasksForOtEditor, getTaskSessionDetails, TaskHistoryDetail, updateTaskSession, deleteTaskSession, addTaskSession } from '@/lib/firestore';
 import type { OT } from '@/app/dashboard/ots/page';
 import type { CompletedTask } from '@/app/dashboard/tasks/current/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { userDatabase } from '@/lib/mock-data';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
 const getStatusColor = (status: string) => {
     switch (status) {
@@ -216,7 +220,7 @@ const SessionDetails = ({ task, onDataChange }: { task: CompletedTask, onDataCha
                 </Table>
             ) : (
                 <p className="text-center text-sm text-muted-foreground p-4">
-                    No hay desglose de sesiones disponible. Esta tarea puede ser anterior al registro detallado.
+                    No hay desglose de sesiones disponible. Puede añadir una manualmente.
                 </p>
             )}
             
@@ -270,6 +274,83 @@ const SessionDetails = ({ task, onDataChange }: { task: CompletedTask, onDataCha
                 </AlertDialogContent>
             </AlertDialog>
         </div>
+    );
+};
+
+// New Component for Adding a Session
+const AddSessionDialog = ({ task, onSessionAdded }: { task: CompletedTask, onSessionAdded: () => void }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const [startTime, setStartTime] = useState('');
+    const [endTime, setEndTime] = useState('');
+    const [selectedUserId, setSelectedUserId] = useState<string>(task.userId || '');
+    const [isProcessing, startTransition] = useTransition();
+    const { toast } = useToast();
+
+    const isFormValid = startTime && endTime && new Date(endTime) > new Date(startTime) && (task.status === 'Finalizada' || selectedUserId);
+
+    const handleSubmit = () => {
+        startTransition(async () => {
+            try {
+                await addTaskSession(task.uniqueId, new Date(startTime).getTime(), new Date(endTime).getTime(), selectedUserId);
+                toast({
+                    title: "Sesión Añadida",
+                    description: "Se ha registrado la nueva sesión y recalculado los totales.",
+                });
+                onSessionAdded();
+                setIsOpen(false);
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : "No se pudo añadir la sesión.";
+                toast({ title: "Error", description: errorMessage, variant: "destructive" });
+            }
+        });
+    };
+    
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button size="sm" variant="outline"><PlusCircle className="mr-2 h-4 w-4" /> Añadir Sesión</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Añadir Sesión Manual a: {task.taskName}</DialogTitle>
+                    <DialogDescription>
+                        Esta herramienta es para registrar trabajo que no fue cronometrado. Asegúrese de que el horario no se solape con otros registros.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    {task.status === 'Pendiente' ? (
+                        <div className="grid gap-2">
+                            <Label htmlFor="session-operator">Operario</Label>
+                            <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+                                <SelectTrigger id="session-operator"><SelectValue placeholder="Seleccione un operario" /></SelectTrigger>
+                                <SelectContent>
+                                    {operators.map(op => <SelectItem key={op.id} value={op.id}>{op.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    ) : (
+                        <div className="grid gap-2">
+                            <Label>Operario</Label>
+                            <Input value={userDatabase.users.find(u => u.id === task.userId)?.name || 'N/A'} readOnly disabled />
+                        </div>
+                    )}
+                    <div className="grid gap-2">
+                        <Label htmlFor="start-time">Fecha y Hora de Inicio</Label>
+                        <Input id="start-time" type="datetime-local" value={startTime} onChange={e => setStartTime(e.target.value)} />
+                    </div>
+                     <div className="grid gap-2">
+                        <Label htmlFor="end-time">Fecha y Hora de Fin</Label>
+                        <Input id="end-time" type="datetime-local" value={endTime} onChange={e => setEndTime(e.target.value)} />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button onClick={handleSubmit} disabled={!isFormValid || isProcessing}>
+                        {isProcessing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Guardar Sesión
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 };
 
@@ -424,8 +505,11 @@ export default function RecordsEditorPage() {
                                     otTasks.map(task => (
                                         <AccordionItem value={task.uniqueId} key={task.uniqueId} className="border-b">
                                             <AccordionTrigger className="hover:no-underline">
-                                                <div className="grid grid-cols-4 w-full text-left items-center">
-                                                    <span className="font-medium col-span-2">{task.taskName}</span>
+                                                <div className="grid grid-cols-4 w-full text-left items-center gap-2">
+                                                    <div className="font-medium col-span-2 flex items-center gap-2">
+                                                        <span>{task.taskName}</span>
+                                                        {(task.status === 'Finalizada' || task.status === 'Pendiente') && <AddSessionDialog task={task} onSessionAdded={handleSearch} />}
+                                                    </div>
                                                     <span>{getUserName(task.userId)}</span>
                                                     <div className="flex items-center justify-between">
                                                         <span>{formatHoursAndMinutes((task.actualTime || 0) / 3600)}</span>
