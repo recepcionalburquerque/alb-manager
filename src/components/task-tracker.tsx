@@ -371,14 +371,17 @@ export function TaskTracker({
                                             </SelectTrigger>
                                             <SelectContent>
                                                 <ScrollArea className="h-[200px]">
-                                                {operators.map(op => (
-                                                    <SelectItem key={op.id} value={op.id} disabled={op.id === user?.id || taskInfo.collaborationInfo?.collaborators?.some(c => c.userId === op.id)}>
-                                                        <div className="flex items-center justify-between w-full">
-                                                            <span>{op.name}</span>
-                                                            {busyOperators.includes(op.id) && <Badge variant="destructive">Ocupado</Badge>}
-                                                        </div>
-                                                    </SelectItem>
-                                                ))}
+                                                {operators.map(op => {
+                                                    const isAlreadyCollaborator = taskInfo.collaborationInfo?.collaborators?.some(c => c.userId === op.id && c.status !== 'Finalizada');
+                                                    return (
+                                                        <SelectItem key={op.id} value={op.id} disabled={op.id === user?.id || isAlreadyCollaborator}>
+                                                            <div className="flex items-center justify-between w-full">
+                                                                <span>{op.name}</span>
+                                                                {busyOperators.includes(op.id) && <Badge variant="destructive">Ocupado</Badge>}
+                                                            </div>
+                                                        </SelectItem>
+                                                    )
+                                                })}
                                                 </ScrollArea>
                                             </SelectContent>
                                         </Select>
