@@ -1037,7 +1037,7 @@ export async function getAggregatedActivityForUser(
         operativeTimeHours: operativeTimeSeconds / 3600,
         pausedTimeHours: pausedTimeSeconds / 3600,
         lunchTimeHours: lunchTimeHours / 3600,
-        deadTimeHours: deadTimeHours / 3600,
+        deadTimeHours: deadTimeSeconds / 3600,
         avgPerformance,
         pausesByReason,
     };
@@ -1154,12 +1154,21 @@ export async function rejectCollaboration(request: CollaborationRequest, coordin
     await batch.commit();
 }
 
+/**
+ * Handles a collaborator finishing their part of a task.
+ * Records their individual time contribution.
+ */
 export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
     await waitForAuth();
     if (!collaboratorTask.collaborationInfo?.leaderTaskId) return;
 
-    const finalTime = (collaboratorTask.accumulatedTime || 0) + (collaboratorTask.lastStartTime ? Math.floor((Date.now() - collaboratorTask.lastStartTime) / 1000) : 0);
+    // Calculate the individual time worked by this collaborator.
+    const finalTime = (collaboratorTask.accumulatedTime || 0) + 
+        (collaboratorTask.lastStartTime && collaboratorTask.status === 'En Proceso' 
+            ? Math.floor((Date.now() - collaboratorTask.lastStartTime) / 1000) 
+            : 0);
 
+    // Create the final, completed record for this collaborator.
     const completedCollaboratorTask: CompletedTask = {
         ...(collaboratorTask as CompletedTask),
         status: 'Finalizada',
@@ -1174,72 +1183,73 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
 
         if (leaderTaskSnap.exists()) {
             const leaderTaskData = leaderTaskSnap.data() as CurrentTaskInfo;
+            // Update the leader's list of collaborators to mark this one as finished.
             const updatedCollaborators = (leaderTaskData.collaborationInfo?.collaborators || []).map(c => 
                 c.taskId === collaboratorTask.uniqueId ? { ...c, status: 'Finalizada' } : c
             );
             
-            const allCollaboratorsFinished = updatedCollaborators.every(c => c.status === 'Finalizada');
-
-            const updates: { [key: string]: any } = {
+            transaction.update(leaderTaskRef, {
                 'collaborationInfo.collaborators': updatedCollaborators,
-            };
-
-            if (allCollaboratorsFinished) {
-                updates['collaborationInfo.status'] = firestoreDeleteField();
-            }
-
-            transaction.update(leaderTaskRef, updates);
+            });
         }
         
+        // Save the collaborator's completed task record.
         transaction.set(doc(TasksCollection, collaboratorTask.uniqueId), completedCollaboratorTask);
     });
 }
 
+/**
+ * Handles the leader finishing a collaborative task.
+ * This finalizes their own time and any remaining active collaborators.
+ */
 export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes: string): Promise<void> {
     await waitForAuth();
     const batch = writeBatch(db);
-
-    const collaboratorTasks: CurrentTaskInfo[] = [];
-    if (leaderTask.collaborationInfo?.collaborators?.length) {
-        for (const c of leaderTask.collaborationInfo.collaborators) {
-            if (c.status !== 'Finalizada') {
-                const taskSnap = await getDoc(doc(TasksCollection, c.taskId));
-                if (taskSnap.exists()) {
-                    collaboratorTasks.push(taskSnap.data() as CurrentTaskInfo);
-                }
-            }
-        }
-    }
-
     const now = Date.now();
-    let totalTime = (leaderTask.accumulatedTime || 0) + (leaderTask.lastStartTime ? Math.floor((now - leaderTask.lastStartTime) / 1000) : 0);
 
-    // End any active collaborator tasks and sum their times
-    collaboratorTasks.forEach(cTask => {
-        const cFinalTime = (cTask.accumulatedTime || 0) + (cTask.lastStartTime && cTask.status === 'En Proceso' ? Math.floor((now - cTask.lastStartTime) / 1000) : 0);
-        totalTime += cFinalTime;
+    // 1. Finalize the leader's individual time
+    const leaderFinalTime = (leaderTask.accumulatedTime || 0) + 
+        (leaderTask.lastStartTime && leaderTask.status === 'En Proceso' 
+            ? Math.floor((now - leaderTask.lastStartTime) / 1000) 
+            : 0);
 
-        const completedCollaboratorTask: CompletedTask = {
-            ...(cTask as CompletedTask),
-            status: 'Finalizada',
-            actualTime: cFinalTime,
-            date: new Date().toLocaleDateString('es-AR'),
-            completionTimestamp: now,
-        };
-        batch.set(doc(TasksCollection, cTask.uniqueId), completedCollaboratorTask);
-    });
-
-    // Create the final completed task record for the leader
-    const finalCompletedTask: CompletedTask = {
+    const finalLeaderTask: CompletedTask = {
         ...(leaderTask as CompletedTask),
         status: 'Finalizada',
-        actualTime: totalTime,
+        actualTime: leaderFinalTime,
         date: new Date().toLocaleDateString('es-AR'),
         completionTimestamp: now,
         notes: notes,
     };
     const leaderTaskRef = doc(TasksCollection, leaderTask.uniqueId);
-    batch.set(leaderTaskRef, finalCompletedTask);
+    batch.set(leaderTaskRef, finalLeaderTask);
+
+    // 2. Finalize any collaborators who are still active
+    if (leaderTask.collaborationInfo?.collaborators?.length) {
+        for (const c of leaderTask.collaborationInfo.collaborators) {
+            // Only finalize collaborators who haven't already finished.
+            if (c.status !== 'Finalizada') {
+                const collaboratorTaskSnap = await getDoc(doc(TasksCollection, c.taskId));
+                if (collaboratorTaskSnap.exists()) {
+                    const cTask = collaboratorTaskSnap.data() as CurrentTaskInfo;
+                    
+                    const cFinalTime = (cTask.accumulatedTime || 0) + 
+                        (cTask.lastStartTime && cTask.status === 'En Proceso' 
+                            ? Math.floor((now - cTask.lastStartTime) / 1000) 
+                            : 0);
+
+                    const completedCollaboratorTask: CompletedTask = {
+                        ...(cTask as CompletedTask),
+                        status: 'Finalizada',
+                        actualTime: cFinalTime,
+                        date: new Date().toLocaleDateString('es-AR'),
+                        completionTimestamp: now,
+                    };
+                    batch.set(doc(TasksCollection, cTask.uniqueId), completedCollaboratorTask);
+                }
+            }
+        }
+    }
 
     await batch.commit();
 }
