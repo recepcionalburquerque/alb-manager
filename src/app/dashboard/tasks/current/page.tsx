@@ -134,8 +134,10 @@ export default function CurrentTaskPage() {
             const newCompletedTask: CompletedTask = {
                 ...currentTaskInfo,
                 status: 'Finalizada',
-                // This will now correctly use the accumulatedTime for the individual's contribution.
-                actualTime: finalTime,
+                // This is the key fix: Use the final calculated time for the `accumulatedTime` field
+                // before passing it to the `completeTask` function, which uses this field to set `actualTime`.
+                accumulatedTime: finalTime,
+                actualTime: finalTime, // Also set actualTime directly for clarity, though completeTask will overwrite it.
                 date: new Date().toLocaleDateString('es-AR'),
                 userId: currentUser.id,
                 taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
