@@ -714,7 +714,6 @@ export async function completeTask(completedTaskData: CompletedTask): Promise<vo
         const taskRef = doc(TasksCollection, completedTaskData.uniqueId);
 
         // For KPI accuracy, the actualTime should only be the final accumulatedTime of this specific user.
-        // The total task time (including inherited time) will be calculated in reports by summing segments.
         const finalTaskRecord = {
             ...completedTaskData,
             actualTime: completedTaskData.accumulatedTime || 0
@@ -877,11 +876,11 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         status: 'Pendiente',
         startTime: now,
         lastStartTime: null,
-        accumulatedTime: 0, // CRITICAL FIX: Start the new user's clock at 0
+        accumulatedTime: 0, 
         completionStatus: 'Recibida',
         transferId: transferId,
         transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
-        elapsedTime: timeWorkedByPreviousUser, // Informational: time worked by previous user
+        elapsedTime: timeWorkedByPreviousUser,
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
     };
     const newTaskRef = doc(TasksCollection, newTaskId);
