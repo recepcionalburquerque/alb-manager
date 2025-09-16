@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -93,9 +94,7 @@ const navItems = {
       icon: TestTube2,
       isGroup: true,
       subItems: [
-        { href: '/dashboard/admin/responsive-mockup', label: 'Responsive', icon: Tablet },
         { href: '/dashboard/admin/calendar-mockup', label: 'Calendario', icon: Calendar },
-        { href: '/dashboard/admin/crm-mockup', label: 'CRM de Pedidos', icon: FileText },
         { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
       ]
     },
