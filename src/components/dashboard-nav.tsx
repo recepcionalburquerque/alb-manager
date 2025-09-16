@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -84,7 +83,8 @@ const navItems = {
         { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
         { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
         { href: '/dashboard/admin/ideal-times', label: 'Tiempos Ideales', icon: Clock },
-        { href: '/dashboard/admin/records-editor', label: 'Editor de Registros', icon: FileClock },
+        { href: '/dashboard/admin/records-editor', label: 'Registros de OT', icon: FileClock },
+        { href: '#', label: 'Registros de Operarios', icon: Users, disabled: true },
         { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
       ]
     },
@@ -191,7 +191,7 @@ export function DashboardNav() {
                         const SubIcon = subItem.icon;
                         return (
                         <SidebarMenuItem key={subItem.label}>
-                            <Link href={subItem.href} onClick={handleLinkClick}>
+                            <Link href={subItem.href || '#'} onClick={handleLinkClick}>
                               <SidebarMenuButton
                                   isActive={pathname === subItem.href}
                                   className={cn("w-full justify-start", (subItem as any).disabled && "text-muted-foreground/70 cursor-not-allowed")}
@@ -213,7 +213,7 @@ export function DashboardNav() {
 
             return (
               <SidebarMenuItem key={item.href}>
-                <Link href={item.href} onClick={handleLinkClick}>
+                <Link href={item.href || '#'} onClick={handleLinkClick}>
                   <SidebarMenuButton
                     isActive={pathname === item.href}
                     className={cn(
