@@ -1,3 +1,4 @@
+
 // src/app/dashboard/tasks/assigned/page.tsx
 'use client';
 
@@ -79,9 +80,9 @@ export default function AssignedTasksPage() {
             const updates = {
                 status: 'En Proceso',
                 lastStartTime: now,
-                // Si es una tarea reasignada, empezamos desde el tiempo del operario anterior.
-                // Si es una colaboración, empezamos de cero para este operario.
-                accumulatedTime: taskToResume.completionStatus === 'Recibida' ? (taskToResume.elapsedTime || 0) : 0,
+                // **CORRECCIÓN:** Usar el `accumulatedTime` que ya trae la tarea (que es 0 para transferencias)
+                // en lugar de copiar el `elapsedTime`. Esto evita el doble cómputo.
+                accumulatedTime: taskToResume.accumulatedTime || 0,
                 activeTabId: tabId,
                 lastHeartbeat: now,
                 suspensionReason: deleteField(),
