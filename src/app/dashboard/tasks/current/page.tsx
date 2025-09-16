@@ -160,14 +160,18 @@ export default function CurrentTaskPage() {
         if (!currentTaskInfo) return 0;
         const { accumulatedTime = 0, lastStartTime, status, elapsedTime = 0 } = currentTaskInfo;
 
-        // If it's a received task, the base time is the previous operator's time.
+        // For a received task, add the previous operator's time for display purposes.
         const baseTime = currentTaskInfo.completionStatus === 'Recibida' ? elapsedTime : 0;
         
         if (status !== 'En Proceso' || !lastStartTime) {
+            // If not running, the total is the base time plus what this user has already accumulated.
             return baseTime + accumulatedTime;
         }
+        
         const now = Date.now();
         const activeDuration = Math.floor((now - lastStartTime) / 1000);
+        
+        // The total is the base time, plus this user's accumulated time, plus the current active session.
         return baseTime + accumulatedTime + activeDuration;
     }, [currentTaskInfo]);
 

@@ -845,13 +845,14 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     await waitForAuth();
     const batch = writeBatch(db);
     const now = Date.now();
+    const timeWorkedByPreviousUser = task.elapsedTime || task.accumulatedTime;
 
     // 1. Mark the original task segment as 'Transferida'
     const originalTaskCompletion: CompletedTask = {
         ...(task as CompletedTask),
         status: 'Finalizada',
         completionStatus: 'Transferida',
-        actualTime: task.elapsedTime || task.accumulatedTime,
+        actualTime: timeWorkedByPreviousUser, // Correctly store the time worked by this user
         completionTimestamp: now,
         date: new Date(now).toLocaleDateString('es-AR'),
         transferId: task.transferId || `${task.uniqueId}-transfer-${now}`,
@@ -872,11 +873,11 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         status: 'Pendiente',
         startTime: now,
         lastStartTime: null,
-        accumulatedTime: 0,
+        accumulatedTime: 0, // IMPORTANT: Start the new user's clock at 0
         completionStatus: 'Recibida',
         transferId: originalTaskCompletion.transferId,
         transferInfo: { fromUserId: task.userId },
-        elapsedTime: task.elapsedTime || task.accumulatedTime, // Informational: time worked by previous user
+        elapsedTime: timeWorkedByPreviousUser, // Informational: time worked by previous user
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
     };
     const newTaskRef = doc(TasksCollection, newTaskId);
