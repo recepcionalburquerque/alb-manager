@@ -46,7 +46,7 @@ export default function CalendarPage() {
 
     const [filters, setFilters] = useState<Record<StatusFilter, boolean>>({
         'En Proceso': true,
-        'Finalizado': true,
+        'Finalizado': false, // Changed default to false
         'Ingresado': true,
     });
 
@@ -163,7 +163,9 @@ export default function CalendarPage() {
                         {days.map(day => {
                             const otsForDay = filteredOts.filter(ot => ot.deliveryDate && isSameDay(new Date(ot.deliveryDate), day));
                             const isOverdueAndNotFinished = (ot: OT) => isBefore(new Date(ot.deliveryDate!), startOfDay(new Date())) && ot.status !== 'Finalizado';
-                            
+                            const otsToShow = otsForDay.slice(0, 2);
+                            const remainingOts = otsForDay.length - otsToShow.length;
+
                             return (
                             <Dialog key={day.toString()}>
                                 <DialogTrigger asChild>
@@ -181,7 +183,7 @@ export default function CalendarPage() {
                                             {format(day, "d")}
                                         </time>
                                         <div className="flex-1 overflow-y-auto space-y-1.5 mt-1 text-left text-xs">
-                                            {otsForDay.map(ot => {
+                                            {otsToShow.map(ot => {
                                                 const isOverdue = isOverdueAndNotFinished(ot);
                                                 return (
                                                 <div key={ot.id} className={cn("p-1.5 rounded-md text-white shadow", getStatusColor(ot.status, isOverdue))}>
@@ -192,6 +194,11 @@ export default function CalendarPage() {
                                                     <p className="truncate text-white/90">{ot.cliente}</p>
                                                 </div>
                                             )})}
+                                            {remainingOts > 0 && (
+                                                <p className="text-center font-bold text-muted-foreground mt-2 text-xs">
+                                                    +{remainingOts} OT(s) más
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
                                 </DialogTrigger>
