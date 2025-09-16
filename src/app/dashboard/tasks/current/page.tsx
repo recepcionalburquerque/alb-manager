@@ -1,4 +1,3 @@
-
 // src/app/dashboard/tasks/current/page.tsx
 'use client';
 
@@ -61,6 +60,7 @@ export interface CurrentTaskInfo {
   transferInfo?: {
     fromUserId?: string;
     toUserId?: string;
+    fromTaskId?: string;
   }
   elapsedTime?: number; 
   originalSuggestedTime?: number | null; 
@@ -134,6 +134,7 @@ export default function CurrentTaskPage() {
             const newCompletedTask: CompletedTask = {
                 ...currentTaskInfo,
                 status: 'Finalizada',
+                // This will now correctly use the accumulatedTime for the individual's contribution.
                 actualTime: finalTime,
                 date: new Date().toLocaleDateString('es-AR'),
                 userId: currentUser.id,
@@ -175,7 +176,7 @@ export default function CurrentTaskPage() {
         return baseTime + accumulatedTime + activeDuration;
     }, [currentTaskInfo]);
 
-    const onAction = useCallback(async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
+    const onAction = useCallback(async (action: 'pause' | 'resume' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!currentTaskInfo || !currentUser) return;
     
         const operativeTime = (currentTaskInfo.accumulatedTime || 0) + 

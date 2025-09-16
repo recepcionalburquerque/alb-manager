@@ -709,20 +709,23 @@ export async function updateTask(taskId: string, updates: Record<string, any>): 
     await updateDoc(taskRef, updates);
 }
 
-export async function completeTask(completedTask: CompletedTask): Promise<void> {
+export async function completeTask(completedTaskData: CompletedTask): Promise<void> {
     await runTransaction(db, async (transaction) => {
-        const taskRef = doc(TasksCollection, completedTask.uniqueId);
-        
-        // This is now the ONLY write in this phase for this specific function call.
-        transaction.set(taskRef, completedTask, { merge: true });
+        const taskRef = doc(TasksCollection, completedTaskData.uniqueId);
 
-        // Delegate the complex OT status evaluation to its own transaction.
-        // This decouples the logic and prevents transaction errors.
+        // For KPI accuracy, the actualTime should only be the final accumulatedTime of this specific user.
+        // The total task time (including inherited time) will be calculated in reports by summing segments.
+        const finalTaskRecord = {
+            ...completedTaskData,
+            actualTime: completedTaskData.accumulatedTime || 0
+        };
+        
+        transaction.set(taskRef, finalTaskRecord, { merge: true });
+
     });
     
     // Run the OT status evaluation in a separate, new transaction.
-    // This is safe because it happens after the first one is committed.
-    await reEvaluateOtStatus(completedTask.otId);
+    await reEvaluateOtStatus(completedTaskData.otId);
 }
 
 
@@ -846,16 +849,17 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     const batch = writeBatch(db);
     const now = Date.now();
     const timeWorkedByPreviousUser = task.elapsedTime || task.accumulatedTime;
+    const transferId = task.transferId || `${task.uniqueId}-transfer-${now}`;
 
     // 1. Mark the original task segment as 'Transferida'
     const originalTaskCompletion: CompletedTask = {
         ...(task as CompletedTask),
         status: 'Finalizada',
         completionStatus: 'Transferida',
-        actualTime: timeWorkedByPreviousUser, // Correctly store the time worked by this user
+        actualTime: timeWorkedByPreviousUser,
         completionTimestamp: now,
         date: new Date(now).toLocaleDateString('es-AR'),
-        transferId: task.transferId || `${task.uniqueId}-transfer-${now}`,
+        transferId: transferId,
         transferInfo: {
             ...task.transferInfo,
             toUserId: newUserId,
@@ -873,10 +877,10 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         status: 'Pendiente',
         startTime: now,
         lastStartTime: null,
-        accumulatedTime: 0, // IMPORTANT: Start the new user's clock at 0
+        accumulatedTime: 0, // CRITICAL FIX: Start the new user's clock at 0
         completionStatus: 'Recibida',
-        transferId: originalTaskCompletion.transferId,
-        transferInfo: { fromUserId: task.userId },
+        transferId: transferId,
+        transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
         elapsedTime: timeWorkedByPreviousUser, // Informational: time worked by previous user
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
     };
@@ -885,6 +889,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
 
     await batch.commit();
 }
+
 
 
 // --- Daily Activity Logging ---
