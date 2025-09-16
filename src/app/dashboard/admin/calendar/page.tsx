@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Filter, X, SlidersHorizontal, Loader2 } from "lucide-react";
-import { format, startOfMonth, addMonths, subMonths, eachDayOfInterval, startOfWeek, endOfWeek, isSameMonth, isSameDay, isToday, isBefore } from "date-fns";
+import { format, startOfMonth, addMonths, subMonths, eachDayOfInterval, startOfWeek, endOfWeek, isSameMonth, isSameDay, isToday, isBefore, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from '@/lib/utils';
 import { PriorityIcon } from '@/components/priority-icon';
