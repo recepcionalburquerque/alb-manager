@@ -52,6 +52,7 @@ const navItems = {
   admin: [
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
+    { href: '/dashboard/admin/calendar', label: 'Calendario', icon: Calendar },
     { href: '/dashboard/admin/crm', label: 'CRM', icon: FileText },
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
     { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
@@ -94,7 +95,7 @@ const navItems = {
       icon: TestTube2,
       isGroup: true,
       subItems: [
-        { href: '/dashboard/admin/calendar-mockup', label: 'Calendario', icon: Calendar },
+        { href: '/dashboard/admin/calendar-mockup', label: 'Calendario (Mockup)', icon: Calendar },
         { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
       ]
     },
