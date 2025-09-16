@@ -82,7 +82,7 @@ export default function SuspendedTasksPage() {
             const updates = {
                 status: 'En Proceso',
                 lastStartTime: now,
-                accumulatedTime: taskToResume.elapsedTime,
+                accumulatedTime: taskToResume.elapsedTime || 0, // Fallback to 0 if elapsedTime is undefined
                 activeTabId: tabId,
                 lastHeartbeat: now,
                 suspensionReason: deleteField(), 
