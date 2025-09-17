@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -2033,9 +2034,14 @@ export async function saveCalendarEvent(event: Omit<CalendarEvent, 'id' | 'creat
 
     const eventData: CalendarEvent = {
         id: eventRef.id,
-        ...event,
+        title: event.title,
+        description: event.description,
+        eventDate: event.eventDate,
+        startTime: event.startTime,
+        endTime: event.endTime,
+        type: event.type,
         createdBy: user.uid,
-        createdAt: Date.now(),
+        createdAt: eventId ? (await getDoc(eventRef)).data()?.createdAt : Date.now(),
     };
     
     await setDoc(eventRef, eventData, { merge: true });
