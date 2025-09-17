@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock, Camera } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarContent } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -98,6 +98,7 @@ const navItems = {
       subItems: [
         { href: '/dashboard/admin/calendar-mockup', label: 'Calendario (Mockup)', icon: Calendar },
         { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
+        { href: '/dashboard/admin/image-upload-mockup', label: 'Carga de Imágenes', icon: Camera },
       ]
     },
   ],
