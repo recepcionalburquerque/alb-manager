@@ -20,8 +20,8 @@ interface Photo {
   progress: number;
 }
 
-const PhotoUploader = ({ title, description }: { title: string, description: string }) => {
-  const [photos, setPhotos] = useState<Photo[]>([]);
+const PhotoUploader = ({ title, description, initialPhotos = [] }: { title: string, description: string, initialPhotos?: Photo[] }) => {
+  const [photos, setPhotos] = useState<Photo[]>(initialPhotos);
 
   useEffect(() => {
     const uploadingPhotos = photos.filter(p => p.status === 'uploading');
@@ -152,6 +152,11 @@ const MockTaskTracker = () => {
 
 
 export default function TaskWithImagesMockupPage() {
+  const examplePhotos: Photo[] = [
+    { id: 101, src: 'https://picsum.photos/seed/101/200/200', status: 'success', progress: 100 },
+    { id: 102, src: 'https://picsum.photos/seed/102/200/200', status: 'success', progress: 100 },
+  ];
+
   return (
     <div className="p-4 md:p-8 space-y-8 flex flex-col items-center">
         <div className="text-center max-w-3xl mb-4">
@@ -166,6 +171,7 @@ export default function TaskWithImagesMockupPage() {
             <PhotoUploader 
                 title="Registro Fotográfico (Antes)"
                 description="Suba fotos que muestren el estado inicial del equipo."
+                initialPhotos={examplePhotos}
             />
         </div>
     </div>
