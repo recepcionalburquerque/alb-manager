@@ -1,7 +1,7 @@
 // src/components/task-tracker.tsx
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2, Users, Send, Camera, PlusCircle, CheckCircle, X } from "lucide-react";
@@ -12,7 +12,7 @@ import { Badge } from "./ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
-import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
+import type { CurrentTaskInfo, TaskWithImages } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField, uploadTaskImage, deleteTaskImage } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
@@ -68,7 +68,7 @@ interface Photo {
 }
 
 // PhotoUploader Component integrated inside TaskTracker
-const PhotoUploader = ({ taskInfo }: { taskInfo: CurrentTaskInfo }) => {
+const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInfo, taskName: string }) => {
     const [photos, setPhotos] = useState<Photo[]>([]);
     const { toast } = useToast();
     const [imageUrls, setImageUrls] = useState<string[]>(taskInfo.imageUrls || []);
@@ -94,7 +94,7 @@ const PhotoUploader = ({ taskInfo }: { taskInfo: CurrentTaskInfo }) => {
                 taskInfo.otId,
                 taskInfo.uniqueId,
                 taskInfo.details.cliente || 'SIN-CLIENTE',
-                taskInfo.taskName || 'TAREA',
+                taskName,
                 (progress) => { // onProgress
                     setPhotos(current => current.map(p => p.id === photo.id ? { ...p, progress } : p));
                 },
@@ -720,7 +720,7 @@ export function TaskTracker({
             </div>
         </CardContent>
         </Card>
-        {showImageUploader && <PhotoUploader taskInfo={taskInfo} />}
+        {showImageUploader && <PhotoUploader taskInfo={taskInfo} taskName={taskName} />}
     </div>
   );
 }
