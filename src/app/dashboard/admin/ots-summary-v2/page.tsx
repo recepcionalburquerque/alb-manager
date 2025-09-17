@@ -4,15 +4,17 @@
 'use client';
 
 import React from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Users, Wrench, Link as LinkIcon, Info } from 'lucide-react';
+import { Clock, Users, Wrench, Link as LinkIcon, Info, Camera, Download } from 'lucide-react';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PriorityIcon } from '@/components/priority-icon';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import Image from 'next/image';
 
 // --- Helper Functions ---
 const getPerformanceColor = (performance: string) => {
@@ -48,6 +50,7 @@ const mockWorkOrders = [
     totalRealTime: 12.5,
     performance: 'Eficiente',
     interventions: ['PAEZ ALBERTO', 'SANCHEZ GONZALO'],
+    hasImages: true,
     tasks: [
       {
         taskLabel: 'Desarmado y presupuesto',
@@ -85,6 +88,7 @@ const mockWorkOrders = [
     totalRealTime: 9.5,
     performance: 'Lento',
     interventions: ['OSCARI LUIS'],
+    hasImages: false,
     tasks: [
         {
         taskLabel: 'Mecanizado y tornería',
@@ -98,18 +102,73 @@ const mockWorkOrders = [
   },
 ];
 
+const mockBeforeImages = [
+    { id: 1, src: 'https://picsum.photos/seed/before1/300/300', alt: 'Equipo antes 1' },
+    { id: 2, src: 'https://picsum.photos/seed/before2/300/300', alt: 'Equipo antes 2' },
+    { id: 3, src: 'https://picsum.photos/seed/before3/300/300', alt: 'Equipo antes 3' },
+];
+
+const mockAfterImages = [
+    { id: 4, src: 'https://picsum.photos/seed/after1/300/300', alt: 'Equipo después 1' },
+    { id: 5, src: 'https://picsum.photos/seed/after2/300/300', alt: 'Equipo después 2' },
+];
+
+const OtImageGalleryDialog = ({ ot }: { ot: (typeof mockWorkOrders)[0] }) => (
+    <Dialog>
+        <DialogTrigger asChild>
+            <Button variant="outline" size="icon" className="h-8 w-8">
+                <Camera className="h-4 w-4" />
+            </Button>
+        </DialogTrigger>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
+            <DialogHeader>
+                <DialogTitle>Registro Fotográfico: {ot.id}</DialogTitle>
+                <DialogDescription>Cliente: {ot.cliente}</DialogDescription>
+            </DialogHeader>
+            <div className="grid md:grid-cols-2 gap-6 overflow-y-auto pr-4">
+                {/* Before Images */}
+                <div className="space-y-3">
+                    <h3 className="font-semibold text-lg">Antes (Desarmado y Presupuesto)</h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                        {mockBeforeImages.map(img => (
+                             <div key={img.id} className="aspect-square relative rounded-md overflow-hidden">
+                                <Image src={img.src} alt={img.alt} fill className="object-cover" data-ai-hint="equipment before" />
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                {/* After Images */}
+                <div className="space-y-3">
+                    <h3 className="font-semibold text-lg">Después (Armado / Ensayos)</h3>
+                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                        {mockAfterImages.map(img => (
+                            <div key={img.id} className="aspect-square relative rounded-md overflow-hidden">
+                                <Image src={img.src} alt={img.alt} fill className="object-cover" data-ai-hint="equipment after" />
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+             <DialogFooter>
+                <Button><Download className="mr-2 h-4 w-4" /> Descargar Todo (.zip)</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+)
+
+
 export default function OtSummaryV2Page() {
     return (
         <div className="p-4 md:p-8 space-y-8 flex flex-col items-center">
             <div className="text-center max-w-3xl mb-4">
-                <h1 className="text-3xl font-headline font-bold">Simulación: Resumen de OTs (Diseño V2)</h1>
+                <h1 className="text-3xl font-headline font-bold">Simulación: Galería de Imágenes de OT</h1>
                 <p className="text-muted-foreground mt-2">
-                    Esta es una simulación visual para una vista de resumen de OTs más detallada. La idea es poder expandir cada OT para ver el desglose de tareas y rendimientos. Nada aquí es funcional.
+                    Esta es una simulación de cómo los coordinadores y administradores verían las imágenes cargadas. Haga clic en el ícono de la cámara en la primera OT para ver la galería. Nada aquí es funcional.
                 </p>
             </div>
         
             <div className="w-full max-w-6xl">
-                 <Accordion type="single" collapsible className="w-full space-y-3">
+                 <Accordion type="single" collapsible className="w-full space-y-3" defaultValue="OT-24001">
                     {mockWorkOrders.map(ot => (
                         <AccordionItem value={ot.id} key={ot.id} className="border-none">
                             <Card className="shadow-md hover:shadow-lg transition-shadow">
@@ -124,6 +183,7 @@ export default function OtSummaryV2Page() {
                                                 <div className="flex items-center gap-2">
                                                     <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status}</Badge>
                                                     <PriorityIcon priority={ot.prioridad as any} />
+                                                    {ot.hasImages && <OtImageGalleryDialog ot={ot} />}
                                                 </div>
                                             </div>
                                             <div className="text-sm text-muted-foreground capitalize">
