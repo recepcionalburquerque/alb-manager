@@ -20,7 +20,7 @@ export default function DashboardRedirect() {
                 router.replace('/dashboard/admin');
                 break;
             case 'Coordinador':
-                router.replace('/dashboard/overview');
+                router.replace('/dashboard/admin/calendar');
                 break;
             case 'Comprador':
                 router.replace('/dashboard/ots');

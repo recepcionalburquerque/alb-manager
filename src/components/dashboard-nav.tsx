@@ -22,6 +22,7 @@ const navItems = {
     { href: '/dashboard/tasks/assigned', label: 'Tareas Asignadas', icon: CheckCircle, id: 'assigned' },
   ],
   coordinador: [
+    { href: '/dashboard/admin/calendar', label: 'Calendario', icon: Calendar },
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
     { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
