@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -32,7 +33,7 @@ export default function LoginPage() {
                 router.replace('/dashboard/admin');
                 break;
             case 'Coordinador':
-                router.replace('/dashboard/ots');
+                router.replace('/dashboard/admin/calendar');
                 break;
             case 'Comprador':
                 router.replace('/dashboard/ots');
@@ -59,7 +60,7 @@ export default function LoginPage() {
           router.push('/dashboard/admin');
           break;
         case 'Coordinador':
-          router.push('/dashboard/ots');
+          router.push('/dashboard/admin/calendar');
           break;
         case 'Comprador':
           router.push('/dashboard/ots');
