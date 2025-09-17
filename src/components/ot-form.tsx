@@ -42,7 +42,10 @@ const otFormSchema = z.object({
     customRpm: z.string().optional(),
     tension: z.string().min(1, 'La tensión es requerida.'),
     prioridad: z.enum(['Normal', 'Alto', 'Urgente']).default('Normal'),
-    deliveryDate: z.date().optional().nullable(),
+    deliveryDate: z.date({
+        required_error: "La fecha de entrega es obligatoria.",
+        invalid_type_error: "Debe seleccionar una fecha válida.",
+    }),
     fallaAparente: z.string().optional(),
     observaciones: z.string().optional(),
     tasks: z.array(z.string()).optional(),
@@ -103,7 +106,7 @@ const defaultFormValues: Partial<OtFormData> = {
     customRpm: '',
     tension: '',
     prioridad: 'Normal',
-    deliveryDate: null,
+    deliveryDate: undefined,
     tasks: [],
     mecanizadoSubTasks: [],
     mecanizadoOtros: '',
@@ -211,7 +214,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 reset({ 
                     ...initialData, 
                     tasks: taskTypes, // Set the tasks for the checkboxes
-                    deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : null 
+                    deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : undefined
                 });
                 setClientSearch(initialData.cliente || '');
             } else {
@@ -429,7 +432,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                     {errors.prioridad && <p className="text-sm text-destructive">{errors.prioridad.message}</p>}
                 </div>
                 <div className="grid gap-2">
-                    <Label htmlFor="delivery-date">Fecha de Entrega (Opcional)</Label>
+                    <Label htmlFor="delivery-date">Fecha de Entrega</Label>
                     <Controller
                         name="deliveryDate"
                         control={control}
@@ -459,7 +462,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                                         />
                                     </PopoverContent>
                                 </Popover>
-                                {field.value && (
+                                {field.value && !initialData && (
                                     <Button
                                         variant="ghost"
                                         size="icon"
