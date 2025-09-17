@@ -226,15 +226,13 @@ export default function CalendarPage() {
                                         </div>
                                     </div>
                                 </DialogTrigger>
-                                {itemsForDay.length > 0 && (
-                                    <DayDetailsDialog 
-                                        day={day} 
-                                        items={itemsForDay} 
-                                        onReprogram={(ot) => { setReprogramOt(ot); setNewDeliveryDate(ot.deliveryDate ? new Date(ot.deliveryDate) : undefined); setIsReprogramDialogOpen(true); }}
-                                        onEditEvent={(event) => { setEditingEvent(event); setDateForNewEvent(new Date(event.eventDate)); setIsEventDialogOpen(true); }}
-                                        onNewEvent={(date) => { setDateForNewEvent(date); setEditingEvent(null); setIsEventDialogOpen(true); }}
-                                    />
-                                )}
+                                <DayDetailsDialog 
+                                    day={day} 
+                                    items={itemsForDay} 
+                                    onReprogram={(ot) => { setReprogramOt(ot); setNewDeliveryDate(ot.deliveryDate ? new Date(ot.deliveryDate) : undefined); setIsReprogramDialogOpen(true); }}
+                                    onEditEvent={(event) => { setEditingEvent(event); setDateForNewEvent(new Date(event.eventDate)); setIsEventDialogOpen(true); }}
+                                    onNewEvent={(date) => { setDateForNewEvent(date); setEditingEvent(null); setIsEventDialogOpen(true); }}
+                                />
                             </Dialog>
                             );
                         })}
@@ -324,7 +322,9 @@ const DayDetailsDialog = ({ day, items, onReprogram, onEditEvent, onNewEvent }: 
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>Eventos del {format(day, "dd 'de' LLLL", { locale: es })}</DialogTitle>
-                 <DialogDescription>Listado de entregas y eventos programados.</DialogDescription>
+                 <DialogDescription>
+                    {items.length > 0 ? "Listado de entregas y eventos programados." : "Este día está libre. Puede añadir un nuevo evento."}
+                 </DialogDescription>
             </DialogHeader>
             <ul className="space-y-3 max-h-[60vh] overflow-y-auto pr-2">
                 {items.map((item, index) => 
@@ -467,7 +467,7 @@ const EventFormDialog = ({ isOpen, onOpenChange, event, selectedDate }: {
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Calendar mode="single" selected={date} onSelect={setDate} initialFocus />
+                                <Calendar mode="single" selected={date} onSelect={setDate} initialFocus locale={es} />
                             </PopoverContent>
                         </Popover>
                     </div>
