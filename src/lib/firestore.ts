@@ -31,7 +31,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent } from './types';
 
 
 export interface IdealTime {
@@ -131,6 +131,7 @@ const SettingsCollection = collection(db, 'settings'); // New
 const PedidosCollection = collection(db, 'pedidos'); // CRM Collection
 const ValesRepuestosCollection = collection(db, 'valesRepuestos'); // Spare Parts Collection
 const AlmacenAlambresCollection = collection(db, 'almacen_alambres');
+const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 
 
 // --- App Settings Management ---
@@ -2019,4 +2020,29 @@ export async function addTaskSession(taskUniqueId: string, newStartTime: number,
     if (taskDoc.exists()) {
         await reEvaluateOtStatus(taskDoc.data().otId);
     }
+}
+
+// --- NEW Calendar Event Management ---
+
+export async function saveCalendarEvent(event: Omit<CalendarEvent, 'id' | 'createdAt' | 'createdBy'>, eventId?: string): Promise<void> {
+    await waitForAuth();
+    const user = auth.currentUser;
+    if (!user) throw new Error("User not authenticated.");
+
+    const eventRef = eventId ? doc(CalendarEventsCollection, eventId) : doc(CalendarEventsCollection);
+
+    const eventData: CalendarEvent = {
+        id: eventRef.id,
+        ...event,
+        createdBy: user.uid,
+        createdAt: Date.now(),
+    };
+    
+    await setDoc(eventRef, eventData, { merge: true });
+}
+
+export async function deleteCalendarEvent(eventId: string): Promise<void> {
+    await waitForAuth();
+    const eventRef = doc(CalendarEventsCollection, eventId);
+    await deleteDoc(eventRef);
 }

@@ -176,3 +176,18 @@ export interface DailyActivity {
     reason?: string;
     status: 'active' | 'completed';
 }
+
+// --- NEW CALENDAR EVENT TYPES ---
+export type EventType = "Reunion" | "Material/Equipos" | "Mantenimiento" | "Destacado";
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  description?: string;
+  eventDate: number; // Timestamp for the day
+  startTime?: string; // "HH:mm" format
+  endTime?: string; // "HH:mm" format
+  type: EventType;
+  createdBy: string; // User ID
+  createdAt: number; // Timestamp
+}
