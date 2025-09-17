@@ -9,6 +9,7 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 
 const MAX_PHOTOS = 10;
 
@@ -68,48 +69,62 @@ const PhotoUploader = ({ title, description, initialPhotos = [] }: { title: stri
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-          {photos.map(photo => (
-            <div key={photo.id} className="relative aspect-square group">
-              <Image
-                src={photo.src}
-                alt={`Placeholder ${photo.id}`}
-                fill
-                className={cn("rounded-md object-cover", photo.status === 'uploading' && 'opacity-40')}
-                data-ai-hint="equipment photo"
-              />
-              {photo.status === 'uploading' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30 rounded-md p-2">
-                    <Loader2 className="h-8 w-8 animate-spin text-white" />
-                    <Progress value={photo.progress} className="w-11/12 h-1.5 mt-2" />
+        <Carousel
+          opts={{
+            align: "start",
+            dragFree: true,
+          }}
+          className="w-full"
+        >
+          <CarouselContent className="-ml-2">
+            {photos.map(photo => (
+              <CarouselItem key={photo.id} className="basis-1/2 sm:basis-1/3 md:basis-1/5 pl-2">
+                <div className="relative aspect-square group">
+                  <Image
+                    src={photo.src}
+                    alt={`Placeholder ${photo.id}`}
+                    fill
+                    className={cn("rounded-md object-cover", photo.status === 'uploading' && 'opacity-40')}
+                    data-ai-hint="equipment photo"
+                  />
+                  {photo.status === 'uploading' && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30 rounded-md p-2">
+                        <Loader2 className="h-8 w-8 animate-spin text-white" />
+                        <Progress value={photo.progress} className="w-11/12 h-1.5 mt-2" />
+                    </div>
+                  )}
+                  {photo.status === 'success' && (
+                     <div className="absolute top-1 right-1 bg-green-500 text-white rounded-full p-0.5">
+                        <CheckCircle className="h-4 w-4" />
+                    </div>
+                  )}
+                   <Button 
+                        variant="destructive" 
+                        size="icon" 
+                        className="absolute bottom-1 right-1 h-6 w-6 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => handleRemovePhoto(photo.id)}
+                    >
+                        <X className="h-4 w-4" />
+                    </Button>
                 </div>
-              )}
-              {photo.status === 'success' && (
-                 <div className="absolute top-1 right-1 bg-green-500 text-white rounded-full p-0.5">
-                    <CheckCircle className="h-4 w-4" />
-                </div>
-              )}
-               <Button 
-                    variant="destructive" 
-                    size="icon" 
-                    className="absolute bottom-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                    onClick={() => handleRemovePhoto(photo.id)}
-                >
-                    <X className="h-4 w-4" />
-                </Button>
-            </div>
-          ))}
-           {photos.length < MAX_PHOTOS && (
-                <Button 
-                    variant="outline" 
-                    className="aspect-square flex-col gap-2 h-full w-full border-dashed"
-                    onClick={handleAddPhoto}
-                >
-                    <PlusCircle className="h-8 w-8 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground text-center">Añadir Foto ({photos.length}/{MAX_PHOTOS})</span>
-                </Button>
-           )}
-        </div>
+              </CarouselItem>
+            ))}
+            {photos.length < MAX_PHOTOS && (
+              <CarouselItem className="basis-1/2 sm:basis-1/3 md:basis-1/5 pl-2">
+                  <Button 
+                      variant="outline" 
+                      className="aspect-square flex-col gap-2 h-full w-full border-dashed"
+                      onClick={handleAddPhoto}
+                  >
+                      <PlusCircle className="h-8 w-8 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground text-center">Añadir Foto ({photos.length}/{MAX_PHOTOS})</span>
+                  </Button>
+              </CarouselItem>
+            )}
+          </CarouselContent>
+          <CarouselPrevious className="hidden md:flex" />
+          <CarouselNext className="hidden md:flex" />
+        </Carousel>
       </CardContent>
     </Card>
   );
