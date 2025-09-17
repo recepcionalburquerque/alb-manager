@@ -24,6 +24,7 @@ import {
   getCountFromServer,
   limit
 } from 'firebase/firestore';
+import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
 import type { OT, Priority, WorkType } from '@/app/dashboard/ots/page';
 import type { CurrentTaskInfo, CompletedTask, OTDetails } from '@/app/dashboard/tasks/current/page';
@@ -32,7 +33,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages } from './types';
 
 
 export interface IdealTime {
@@ -2051,4 +2052,71 @@ export async function deleteCalendarEvent(eventId: string): Promise<void> {
     await waitForAuth();
     const eventRef = doc(CalendarEventsCollection, eventId);
     await deleteDoc(eventRef);
+}
+
+// --- Task Image Management ---
+
+export function uploadTaskImage(
+  file: File,
+  otId: string,
+  taskId: string,
+  clientName: string,
+  taskName: string,
+  onProgress: (progress: number) => void,
+  onComplete: (downloadURL: string) => void,
+  onError: (error: Error) => void
+) {
+  const storage = getStorage();
+  const sanitizedClient = clientName.replace(/[^a-zA-Z0-9]/g, '_');
+  const sanitizedTask = taskName.replace(/[^a-zA-Z0-9]/g, '_');
+  const timestamp = new Date().toISOString();
+  const fileName = `${otId}_${sanitizedClient}_${sanitizedTask}_${timestamp}_${file.name}`;
+  const storageRef = ref(storage, `task_images/${otId}/${taskId}/${fileName}`);
+
+  const uploadTask = uploadBytesResumable(storageRef, file);
+
+  uploadTask.on(
+    'state_changed',
+    (snapshot) => {
+      const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+      onProgress(progress);
+    },
+    (error) => {
+      console.error("Firebase Storage Error:", error);
+      onError(new Error("Failed to upload file to Firebase Storage."));
+    },
+    async () => {
+      try {
+        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+        
+        // Update Firestore
+        const taskRef = doc(db, 'tasks', taskId);
+        await updateDoc(taskRef, {
+          imageUrls: arrayUnion(downloadURL)
+        });
+
+        onComplete(downloadURL);
+      } catch (error) {
+        console.error("Firestore update error:", error);
+        onError(new Error("Failed to update Firestore with image URL."));
+      }
+    }
+  );
+}
+
+export async function deleteTaskImage(imageUrl: string, taskId: string): Promise<void> {
+  const storage = getStorage();
+  const imageRef = ref(storage, imageUrl);
+
+  // 1. Delete from Storage
+  await deleteObject(imageRef);
+
+  // 2. Delete from Firestore
+  const taskRef = doc(db, 'tasks', taskId);
+  const taskSnap = await getDoc(taskRef);
+  if (taskSnap.exists()) {
+    const taskData = taskSnap.data() as TaskWithImages;
+    const updatedUrls = (taskData.imageUrls || []).filter(url => url !== imageUrl);
+    await updateDoc(taskRef, { imageUrls: updatedUrls });
+  }
 }
