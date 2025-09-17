@@ -99,6 +99,7 @@ const navItems = {
         { href: '/dashboard/admin/calendar-mockup', label: 'Calendario (Mockup)', icon: Calendar },
         { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
         { href: '/dashboard/admin/task-with-images-mockup', label: 'Carga de Imágenes', icon: Camera },
+        { href: '/dashboard/admin/ots-summary-v2', label: 'Resumen de OT v2 (Imágenes)', icon: FileText },
       ]
     },
   ],
