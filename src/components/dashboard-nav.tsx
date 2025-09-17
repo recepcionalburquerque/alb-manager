@@ -98,7 +98,7 @@ const navItems = {
       subItems: [
         { href: '/dashboard/admin/calendar-mockup', label: 'Calendario (Mockup)', icon: Calendar },
         { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
-        { href: '/dashboard/admin/image-upload-mockup', label: 'Carga de Imágenes', icon: Camera },
+        { href: '/dashboard/admin/task-with-images-mockup', label: 'Carga de Imágenes', icon: Camera },
       ]
     },
   ],

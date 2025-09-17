@@ -1,13 +1,14 @@
-// src/app/dashboard/admin/image-upload-mockup/page.tsx
+// src/app/dashboard/admin/task-with-images-mockup/page.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, CheckCircle, X, Camera } from 'lucide-react';
+import { PlusCircle, Loader2, CheckCircle, X, Camera, Clock, SkipForward, Pause, Utensils, AlertTriangle } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/ui/badge';
 
 const MAX_PHOTOS = 10;
 
@@ -63,7 +64,7 @@ const PhotoUploader = ({ title, description }: { title: string, description: str
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle className="flex items-center gap-2"><Camera /> {title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -73,7 +74,7 @@ const PhotoUploader = ({ title, description }: { title: string, description: str
               <Image
                 src={photo.src}
                 alt={`Placeholder ${photo.id}`}
-                layout="fill"
+                fill
                 className={cn("rounded-md object-cover", photo.status === 'uploading' && 'opacity-40')}
                 data-ai-hint="equipment photo"
               />
@@ -114,25 +115,57 @@ const PhotoUploader = ({ title, description }: { title: string, description: str
   );
 };
 
+const MockTaskTracker = () => {
+    return (
+        <Card>
+            <CardHeader>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle className="font-headline text-xl">Desarmado y presupuesto</CardTitle>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                            <Clock className="h-4 w-4" />
+                            <span>Tiempo Sugerido: 3h 0min</span>
+                        </div>
+                    </div>
+                    <Badge variant="default" className="bg-blue-500">En Proceso</Badge>
+                </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div className="border bg-background rounded-lg p-4 flex flex-col items-center justify-center gap-4">
+                    <div className="text-center">
+                        <span className="text-5xl font-mono font-semibold text-primary">01:23:45</span>
+                        <p className="text-sm font-medium text-muted-foreground">Tiempo de Ejecución</p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                        <Button variant="outline"><Pause className="mr-2"/>Pausar Tarea</Button>
+                        <Button variant="secondary"><Utensils className="mr-2"/>Almuerzo</Button>
+                        <Button variant="destructive"><SkipForward className="mr-2"/>Finalizar Tarea</Button>
+                    </div>
+                </div>
+                <Button variant="outline" className="w-full bg-yellow-400/20 hover:bg-yellow-400/30 text-yellow-800 border-yellow-500/50">
+                    <AlertTriangle className="mr-2"/> Suspender Tarea
+                </Button>
+            </CardContent>
+        </Card>
+    )
+}
 
-export default function ImageUploadMockupPage() {
+
+export default function TaskWithImagesMockupPage() {
   return (
     <div className="p-4 md:p-8 space-y-8 flex flex-col items-center">
         <div className="text-center max-w-3xl mb-4">
-            <h1 className="text-3xl font-headline font-bold flex items-center justify-center gap-2"><Camera /> Simulación: Carga de Imágenes en Tarea</h1>
+            <h1 className="text-3xl font-headline font-bold">Simulación: Tarea con Carga de Imágenes</h1>
             <p className="text-muted-foreground mt-2">
-                Esta es una simulación de la vista que tendrá el operario para subir fotos del "antes" y "después" en las tareas correspondientes. Nada aquí es funcional, es solo para validar el diseño y la experiencia.
+                Esta simulación muestra cómo el operario vería la opción de cargar imágenes directamente en su pantalla de tarea en curso. Solo sería visible para tareas como "Desarmado" o "Armado".
             </p>
         </div>
         
         <div className="w-full max-w-4xl space-y-8">
+            <MockTaskTracker />
             <PhotoUploader 
-                title="Antes (Desarmado y presupuesto)"
-                description="Suba fotos que muestren el estado inicial del equipo al momento del desarmado."
-            />
-            <PhotoUploader 
-                title="Después (Armado / ensayos)"
-                description="Suba fotos del equipo ya reparado, armado y listo para los ensayos finales."
+                title="Registro Fotográfico (Antes)"
+                description="Suba fotos que muestren el estado inicial del equipo."
             />
         </div>
     </div>
