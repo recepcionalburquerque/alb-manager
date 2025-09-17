@@ -191,3 +191,8 @@ export interface CalendarEvent {
   createdBy: string; // User ID
   createdAt: number; // Timestamp
 }
+
+// --- Task Images ---
+export interface TaskWithImages {
+    imageUrls?: string[];
+}
