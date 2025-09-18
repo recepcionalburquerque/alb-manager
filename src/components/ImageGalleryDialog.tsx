@@ -4,13 +4,15 @@
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Camera, Download, Loader2 } from 'lucide-react';
+import { Camera, Download, Loader2, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import Image from 'next/image';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import type { CurrentTaskInfo, TaskWithImages } from '@/app/dashboard/tasks/current/page';
 import type { OT } from '@/app/dashboard/ots/page';
 import { availableTasks } from '@/lib/constants';
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from './ui/carousel';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface ImageGalleryDialogProps {
   ot: OT;
@@ -22,10 +24,18 @@ interface ImageData {
   after: string[];
 }
 
+interface SelectedImage {
+  src: string;
+  index: number;
+  section: 'before' | 'after';
+}
+
 export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [images, setImages] = useState<ImageData>({ before: [], after: [] });
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<SelectedImage | null>(null);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (isOpen) {
@@ -58,6 +68,52 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
     }
   }, [isOpen, ot.id]);
 
+  const handleImageClick = (src: string, index: number, section: 'before' | 'after') => {
+    setSelectedImage({ src, index, section });
+  };
+
+  const navigateImages = (direction: 'next' | 'prev') => {
+    if (!selectedImage) return;
+
+    const currentSectionImages = images[selectedImage.section];
+    let newIndex = selectedImage.index + (direction === 'next' ? 1 : -1);
+
+    if (newIndex >= currentSectionImages.length) newIndex = 0;
+    if (newIndex < 0) newIndex = currentSectionImages.length - 1;
+
+    setSelectedImage({
+      src: currentSectionImages[newIndex],
+      index: newIndex,
+      section: selectedImage.section,
+    });
+  };
+
+  const renderImageGrid = (imageList: string[], section: 'before' | 'after') => (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      {imageList.map((src, index) => (
+        <button key={index} className="aspect-square relative rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageClick(src, index, section)}>
+          <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover" data-ai-hint="equipment photo" />
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderImageCarousel = (imageList: string[], section: 'before' | 'after') => (
+    <Carousel opts={{ align: "start" }} className="w-full">
+      <CarouselContent className="-ml-2">
+        {imageList.map((src, index) => (
+          <CarouselItem key={index} className="basis-1/2 pl-2">
+            <button className="aspect-square relative w-full rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-1" onClick={() => handleImageClick(src, index, section)}>
+              <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover" data-ai-hint="equipment photo" />
+            </button>
+          </CarouselItem>
+        ))}
+      </CarouselContent>
+      <CarouselPrevious className="ml-12" />
+      <CarouselNext className="mr-12" />
+    </Carousel>
+  );
+
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
@@ -67,44 +123,45 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
           <DialogDescription>Cliente: {ot.cliente}</DialogDescription>
         </DialogHeader>
         {isLoading ? (
-            <div className="flex-grow flex items-center justify-center">
-                <Loader2 className="h-10 w-10 animate-spin text-primary" />
-            </div>
+          <div className="flex-grow flex items-center justify-center">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          </div>
         ) : (
-            <div className="grid md:grid-cols-2 gap-6 overflow-y-auto pr-4 flex-grow">
-                <div className="space-y-3">
-                    <h3 className="font-semibold text-lg">Antes (Desarmado y Presupuesto)</h3>
-                    {images.before.length > 0 ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                            {images.before.map((src, index) => (
-                                <div key={index} className="aspect-square relative rounded-md overflow-hidden">
-                                    <Image src={src} alt={`Imagen de antes ${index + 1}`} fill className="object-cover" data-ai-hint="equipment before" />
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">No hay imágenes de "Antes".</p>
-                    )}
-                </div>
-                <div className="space-y-3">
-                    <h3 className="font-semibold text-lg">Después (Armado / Ensayos)</h3>
-                    {images.after.length > 0 ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                            {images.after.map((src, index) => (
-                                <div key={index} className="aspect-square relative rounded-md overflow-hidden">
-                                    <Image src={src} alt={`Imagen de después ${index + 1}`} fill className="object-cover" data-ai-hint="equipment after" />
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">No hay imágenes de "Después".</p>
-                    )}
-                </div>
+          <div className="flex-grow overflow-y-auto pr-4 space-y-6">
+            <div className="space-y-3">
+              <h3 className="font-semibold text-lg">Antes (Desarmado y Presupuesto)</h3>
+              {images.before.length > 0 ? (
+                isMobile ? renderImageCarousel(images.before, 'before') : renderImageGrid(images.before, 'before')
+              ) : (
+                <p className="text-sm text-muted-foreground">No hay imágenes de "Antes".</p>
+              )}
             </div>
+            <div className="space-y-3">
+              <h3 className="font-semibold text-lg">Después (Armado / Ensayos)</h3>
+              {images.after.length > 0 ? (
+                isMobile ? renderImageCarousel(images.after, 'after') : renderImageGrid(images.after, 'after')
+              ) : (
+                <p className="text-sm text-muted-foreground">No hay imágenes de "Después".</p>
+              )}
+            </div>
+          </div>
         )}
         <DialogFooter>
-            <Button disabled><Download className="mr-2 h-4 w-4" /> Descargar Todo (.zip)</Button>
+          <Button disabled><Download className="mr-2 h-4 w-4" /> Descargar Todo (.zip)</Button>
         </DialogFooter>
+
+        {selectedImage && (
+          <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
+            <DialogContent className="max-w-4xl w-auto h-auto max-h-[90vh] bg-transparent border-none shadow-none flex items-center justify-center p-0">
+              <div className="relative w-full h-full max-w-[90vw] max-h-[85vh]">
+                <Image src={selectedImage.src} alt="Vista ampliada" layout="fill" objectFit="contain" />
+                <Button variant="ghost" size="icon" className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => setSelectedImage(null)}><X /></Button>
+                <Button variant="ghost" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => navigateImages('prev')}><ChevronLeft /></Button>
+                <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => navigateImages('next')}><ChevronRight /></Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </DialogContent>
     </Dialog>
   );
