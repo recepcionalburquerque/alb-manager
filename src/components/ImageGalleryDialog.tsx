@@ -153,17 +153,17 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
 
         {selectedImage && (
           <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
-            <DialogContent className="max-w-4xl w-auto p-2 sm:p-4">
-               <DialogHeader className="sr-only">
+            <DialogContent className="max-w-[90vw] max-h-[90vh] w-auto h-auto flex items-center justify-center p-2 sm:p-4 bg-transparent border-none shadow-none">
+                <DialogHeader className="sr-only">
                   <DialogTitle>Vista Ampliada de Imagen</DialogTitle>
                   <DialogDescription>Imagen del registro fotográfico en tamaño completo.</DialogDescription>
                 </DialogHeader>
-              <div className="relative h-[80vh] w-[80vw] max-w-[90vw] max-h-[85vh]">
-                <Image src={selectedImage.src} alt="Vista ampliada" layout="fill" objectFit="contain" />
-                <Button variant="ghost" size="icon" className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => setSelectedImage(null)}><X /></Button>
-                <Button variant="ghost" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => navigateImages('prev')}><ChevronLeft /></Button>
-                <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => navigateImages('next')}><ChevronRight /></Button>
-              </div>
+                <div className="relative w-full h-full max-w-full max-h-full aspect-auto">
+                    <Image src={selectedImage.src} alt="Vista ampliada" layout="fill" objectFit="contain" />
+                    <Button variant="ghost" size="icon" className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => setSelectedImage(null)}><X /></Button>
+                    <Button variant="ghost" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => navigateImages('prev')}><ChevronLeft /></Button>
+                    <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => navigateImages('next')}><ChevronRight /></Button>
+                </div>
             </DialogContent>
           </Dialog>
         )}
