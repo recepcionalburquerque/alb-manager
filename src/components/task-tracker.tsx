@@ -26,6 +26,7 @@ import Image from "next/image";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "./ui/carousel";
 import { Progress } from "./ui/progress";
 import { useDropzone } from "react-dropzone";
+import imageCompression from 'browser-image-compression';
 
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
@@ -73,43 +74,60 @@ const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInfo, task
     const { toast } = useToast();
     const [imageUrls, setImageUrls] = useState<string[]>(taskInfo.imageUrls || []);
 
-    const onDrop = useCallback((acceptedFiles: File[]) => {
+    const onDrop = useCallback(async (acceptedFiles: File[]) => {
         if ((photos.length + acceptedFiles.length) > MAX_PHOTOS) {
             toast({ title: "Límite de fotos alcanzado", description: `No puede subir más de ${MAX_PHOTOS} fotos.`, variant: "destructive" });
             return;
         }
 
-        const newPhotos: Photo[] = acceptedFiles.map(file => ({
-            id: `${file.name}-${Date.now()}`,
-            file,
-            preview: URL.createObjectURL(file),
-            status: 'uploading',
-            progress: 0,
-        }));
-        setPhotos(prev => [...prev, ...newPhotos]);
+        for (const file of acceptedFiles) {
+            const photoId = `${file.name}-${Date.now()}`;
+            const newPhoto: Photo = {
+                id: photoId,
+                file,
+                preview: URL.createObjectURL(file),
+                status: 'uploading',
+                progress: 0,
+            };
+            setPhotos(prev => [...prev, newPhoto]);
 
-        newPhotos.forEach(photo => {
-            uploadTaskImage(
-                photo.file,
-                taskInfo.otId,
-                taskInfo.uniqueId,
-                taskInfo.details.cliente || 'SIN-CLIENTE',
-                taskName,
-                (progress) => { // onProgress
-                    setPhotos(current => current.map(p => p.id === photo.id ? { ...p, progress } : p));
-                },
-                (downloadURL) => { // onComplete
-                    setPhotos(current => current.map(p => p.id === photo.id ? { ...p, status: 'success' } : p));
-                    setImageUrls(prev => [...prev, downloadURL]);
-                },
-                (error) => { // onError
-                    console.error("Upload failed:", error);
-                    toast({ title: "Error de Subida", description: `No se pudo subir ${photo.file.name}.`, variant: "destructive" });
-                    setPhotos(current => current.filter(p => p.id !== photo.id));
-                }
-            );
-        });
+            try {
+                const options = {
+                    maxSizeMB: 1.5,
+                    maxWidthOrHeight: 1920,
+                    useWebWorker: true,
+                };
+                console.log(`Comprimiendo imagen: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`);
+                const compressedFile = await imageCompression(file, options);
+                console.log(`Imagen comprimida: ${compressedFile.name} (${(compressedFile.size / 1024 / 1024).toFixed(2)} MB)`);
+
+                uploadTaskImage(
+                    compressedFile,
+                    taskInfo.otId,
+                    taskInfo.uniqueId,
+                    taskInfo.details.cliente || 'SIN-CLIENTE',
+                    taskName,
+                    (progress) => { // onProgress
+                        setPhotos(current => current.map(p => p.id === photoId ? { ...p, progress } : p));
+                    },
+                    (downloadURL) => { // onComplete
+                        setPhotos(current => current.map(p => p.id === photoId ? { ...p, status: 'success' } : p));
+                        setImageUrls(prev => [...prev, downloadURL]);
+                    },
+                    (error) => { // onError
+                        console.error("Upload failed:", error);
+                        toast({ title: "Error de Subida", description: `No se pudo subir ${file.name}.`, variant: "destructive" });
+                        setPhotos(current => current.filter(p => p.id !== photoId));
+                    }
+                );
+            } catch (error) {
+                console.error("Error comprimiendo imagen:", error);
+                toast({ title: "Error de Compresión", description: `No se pudo comprimir la imagen ${file.name}.`, variant: "destructive" });
+                setPhotos(current => current.filter(p => p.id !== photoId));
+            }
+        }
     }, [photos.length, taskInfo, toast, taskName]);
+
 
     const { getRootProps, getInputProps, isDragActive } = useDropzone({
         onDrop,
