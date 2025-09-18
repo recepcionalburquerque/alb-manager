@@ -78,11 +78,19 @@ export default function SuspendedTasksPage() {
                 }
             }
 
+            // *** INICIO DE LA CORRECCIÓN ***
+            // Lógica condicional para determinar el tiempo base correcto
+            const timeToCarryOver = taskToResume.completionStatus === 'Recibida'
+                ? taskToResume.elapsedTime || 0
+                : taskToResume.accumulatedTime || 0;
+            // *** FIN DE LA CORRECCIÓN ***
+
             const now = Date.now();
             const updates = {
                 status: 'En Proceso',
                 lastStartTime: now,
-                accumulatedTime: taskToResume.elapsedTime || 0, // Fallback to 0 if elapsedTime is undefined
+                // Se utiliza la nueva variable con el tiempo correcto
+                accumulatedTime: timeToCarryOver,
                 activeTabId: tabId,
                 lastHeartbeat: now,
                 suspensionReason: deleteField(), 
