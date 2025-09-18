@@ -153,6 +153,10 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
         {selectedImage && (
           <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
             <DialogContent className="max-w-4xl w-auto h-auto max-h-[90vh] bg-transparent border-none shadow-none flex items-center justify-center p-0">
+               <DialogHeader className="sr-only">
+                  <DialogTitle>Vista Ampliada de Imagen</DialogTitle>
+                  <DialogDescription>Imagen del registro fotográfico en tamaño completo.</DialogDescription>
+                </DialogHeader>
               <div className="relative w-full h-full max-w-[90vw] max-h-[85vh]">
                 <Image src={selectedImage.src} alt="Vista ampliada" layout="fill" objectFit="contain" />
                 <Button variant="ghost" size="icon" className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => setSelectedImage(null)}><X /></Button>
