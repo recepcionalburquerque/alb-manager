@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake } from "lucide-react";
+import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { Badge } from "@/components/ui/badge";
@@ -29,12 +29,13 @@ import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
 import { ServiceForm } from '@/components/service-form';
-import type { CurrentTaskInfo } from '../tasks/current/page';
+import type { CurrentTaskInfo, TaskWithImages } from '../tasks/current/page';
 import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
 import { SparePartsForm } from '@/components/spare-parts-form';
 import type { SparePartsVoucher } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { ImageGalleryDialog } from '@/components/ImageGalleryDialog';
 
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -128,7 +129,7 @@ function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNe
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
-  const [allTasks, setAllTasks] = useState<CurrentTaskInfo[]>([]);
+  const [allTasks, setAllTasks] = useState<(CurrentTaskInfo & TaskWithImages)[]>([]);
   const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, startTransition] = useTransition();
@@ -218,7 +219,7 @@ export default function OTsPage() {
     getIdealTimes().then(setIdealTimes);
     
     const tasksUnsubscribe = onSnapshot(query(collection(db, 'tasks')), (snapshot) => {
-        const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+        const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo & TaskWithImages);
         setAllTasks(tasks);
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
     });
@@ -234,7 +235,7 @@ export default function OTsPage() {
   }, []);
 
   const allTasksByOtId = useMemo(() => {
-      const map = new Map<string, CurrentTaskInfo[]>();
+      const map = new Map<string, (CurrentTaskInfo & TaskWithImages)[]>();
       allTasks.forEach(task => {
           if (!map.has(task.otId)) {
               map.set(task.otId, []);
@@ -242,6 +243,16 @@ export default function OTsPage() {
           map.get(task.otId)!.push(task);
       });
       return map;
+  }, [allTasks]);
+
+  const otsWithImages = useMemo(() => {
+    const otIds = new Set<string>();
+    allTasks.forEach(task => {
+        if (task.imageUrls && task.imageUrls.length > 0) {
+            otIds.add(task.otId);
+        }
+    });
+    return otIds;
   }, [allTasks]);
 
 
@@ -896,6 +907,13 @@ export default function OTsPage() {
                                 <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
                                 <SparePartStatusIcon otId={ot.id} />
                                 <OutsourcedIcon ot={ot} />
+                                {otsWithImages.has(ot.id) && (
+                                    <ImageGalleryDialog ot={ot} trigger={
+                                        <Button variant="ghost" size="icon" className="h-6 w-6">
+                                            <Camera className="h-4 w-4 text-muted-foreground" />
+                                        </Button>
+                                    }/>
+                                )}
                             </div>
                         </TableCell>
                         <TableCell className="text-right">
@@ -958,6 +976,13 @@ export default function OTsPage() {
                                     <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
                                     <SparePartStatusIcon otId={ot.id} />
                                     <OutsourcedIcon ot={ot} />
+                                    {otsWithImages.has(ot.id) && (
+                                        <ImageGalleryDialog ot={ot} trigger={
+                                            <Button variant="ghost" size="icon" className="h-6 w-6">
+                                                <Camera className="h-4 w-4 text-muted-foreground" />
+                                            </Button>
+                                        }/>
+                                    )}
                                 </div>
                                 <OtActionsMenu ot={ot} />
                              </div>
