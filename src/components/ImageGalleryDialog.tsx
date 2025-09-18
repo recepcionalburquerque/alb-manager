@@ -13,6 +13,7 @@ import type { OT } from '@/app/dashboard/ots/page';
 import { availableTasks } from '@/lib/constants';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from './ui/carousel';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
 
 interface ImageGalleryDialogProps {
   ot: OT;
@@ -89,10 +90,10 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   };
 
   const renderImageGrid = (imageList: string[], section: 'before' | 'after') => (
-    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
       {imageList.map((src, index) => (
         <button key={index} className="aspect-square relative rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageClick(src, index, section)}>
-          <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover" data-ai-hint="equipment photo" />
+          <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
         </button>
       ))}
     </div>
@@ -152,12 +153,12 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
 
         {selectedImage && (
           <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
-            <DialogContent className="max-w-4xl w-auto h-auto max-h-[90vh] flex items-center justify-center p-2 sm:p-4">
+            <DialogContent className="max-w-4xl w-auto p-2 sm:p-4">
                <DialogHeader className="sr-only">
                   <DialogTitle>Vista Ampliada de Imagen</DialogTitle>
                   <DialogDescription>Imagen del registro fotográfico en tamaño completo.</DialogDescription>
                 </DialogHeader>
-              <div className="relative w-full h-full max-w-[90vw] max-h-[85vh]">
+              <div className="relative h-[80vh] w-[80vw] max-w-[90vw] max-h-[85vh]">
                 <Image src={selectedImage.src} alt="Vista ampliada" layout="fill" objectFit="contain" />
                 <Button variant="ghost" size="icon" className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => setSelectedImage(null)}><X /></Button>
                 <Button variant="ghost" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => navigateImages('prev')}><ChevronLeft /></Button>
