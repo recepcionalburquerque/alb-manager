@@ -334,7 +334,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     const formRef = useRef<HTMLDivElement>(null);
     const [isLoading, setIsLoading] = useState(false);
 
-    const originalItems = useMemo(() => JSON.parse(JSON.stringify(voucher.items)), [voucher.items]);
+    const originalItems = useMemo(() => JSON.parse(JSON.stringify(voucher.items)) as SparePartItem[], [voucher.items]);
 
     const handleItemChange = (itemId: string, field: keyof SparePartItem, value: any) => {
         setEditableItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, [field]: value } : item));
