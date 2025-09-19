@@ -63,7 +63,7 @@ export default function VentiladoresPage() {
             const docRef = doc(db, 'almacen_ventiladores', data.id);
             await setDoc(docRef, data, { merge: true });
              toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
+                title: "Guardado",
                 description: `El ventilador ${data.diametroEje}x${data.diametroExterior} - ${data.marca} ha sido guardado.`,
             });
             setIsFormOpen(false);
@@ -76,7 +76,7 @@ export default function VentiladoresPage() {
         try {
             await deleteDoc(doc(db, 'almacen_ventiladores', item.id));
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
+                title: "Eliminado",
                 description: `El ventilador ${item.diametroEje}x${item.diametroExterior} - ${item.marca} fue eliminado.`,
             });
         } catch (error) {

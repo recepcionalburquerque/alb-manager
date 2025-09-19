@@ -63,7 +63,7 @@ export default function BornerasPage() {
             const docRef = doc(db, 'almacen_borneras', data.id);
             await setDoc(docRef, data, { merge: true });
              toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
+                title: "Guardado",
                 description: `La bornera ${data.modelo} - ${data.marca} ha sido guardada.`,
             });
             setIsFormOpen(false);
@@ -76,7 +76,7 @@ export default function BornerasPage() {
         try {
             await deleteDoc(doc(db, 'almacen_borneras', item.id));
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminada</span></div>,
+                title: "Eliminada",
                 description: `La bornera ${item.modelo} - ${item.marca} fue eliminada.`,
             });
         } catch (error) {

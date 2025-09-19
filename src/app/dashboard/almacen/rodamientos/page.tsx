@@ -131,7 +131,7 @@ export default function RodamientosPage() {
             const docRef = doc(db, 'almacen_rodamientos', data.id);
             await setDoc(docRef, data, { merge: true });
              toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
+                title: "Guardado",
                 description: `El rodamiento ${data.numeracion} ha sido guardado exitosamente.`,
             });
             setIsFormOpen(false);
@@ -144,7 +144,7 @@ export default function RodamientosPage() {
         try {
             await deleteDoc(doc(db, 'almacen_rodamientos', item.id));
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
+                title: "Eliminado",
                 description: `El rodamiento ${item.numeracion} fue eliminado.`,
             });
         } catch (error) {

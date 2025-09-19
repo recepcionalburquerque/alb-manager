@@ -65,7 +65,7 @@ export default function CablesPage() {
             const docRef = doc(db, 'almacen_cables', data.id);
             await setDoc(docRef, data, { merge: true });
              toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
+                title: "Guardado",
                 description: `El cable de sección ${data.seccion} ha sido guardado.`,
             });
             setIsFormOpen(false);
@@ -78,7 +78,7 @@ export default function CablesPage() {
         try {
             await deleteDoc(doc(db, 'almacen_cables', item.id));
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
+                title: "Eliminado",
                 description: `El cable de sección ${item.seccion} fue eliminado.`,
             });
         } catch (error) {

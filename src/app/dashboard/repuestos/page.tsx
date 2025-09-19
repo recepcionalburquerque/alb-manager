@@ -118,7 +118,7 @@ export default function RepuestosPage() {
         try {
             await updateSparePartsVoucher(originalVoucher, updatedItems);
             toast({
-                 title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale Guardado</span></div>,
+                 title: "Vale Guardado",
                 description: `Los cambios en el vale para la OT ${originalVoucher.otId} han sido guardados.`
             });
             setIsFormOpen(false);
@@ -133,7 +133,7 @@ export default function RepuestosPage() {
         try {
             await deleteSparePartsVoucher(voucherId);
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale Eliminado</span></div>,
+                title: "Vale Eliminado",
                 description: `El vale de repuestos ha sido eliminado.`
             });
         } catch (error) {
@@ -417,7 +417,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                 ));
 
                 toast({
-                    title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Stock Reservado</span></div>,
+                    title: "Stock Reservado",
                     description: `Se ha descontado una unidad de "${item.entregado_value}" del inventario.`
                 });
             } else {
@@ -426,7 +426,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                     i.id === itemId ? { ...i, reservado: true } : i
                 ));
                  toast({
-                    title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Ítem Confirmado</span></div>,
+                    title: "Ítem Confirmado",
                     description: `El ítem "${item.entregado_value}" ha sido marcado como gestionado.`
                 });
             }
@@ -447,7 +447,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
             if (item.entregado_stockId) { // Only return to stock if it has a stock ID
                 await returnStockItem(item.entregado_stockId);
                 toast({
-                    title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Stock Devuelto</span></div>,
+                    title: "Stock Devuelto",
                     description: `Se ha devuelto una unidad de "${item.entregado_value}" al inventario.`
                 });
             }

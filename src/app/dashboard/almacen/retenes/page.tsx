@@ -190,7 +190,7 @@ export default function RetenesPage() {
             const docRef = doc(db, 'almacen_retenes', data.id);
             await setDoc(docRef, data, { merge: true });
              toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
+                title: "Guardado",
                 description: `El sello ${data.medidas} ha sido guardado exitosamente.`,
             });
             setIsFormOpen(false);
@@ -203,7 +203,7 @@ export default function RetenesPage() {
         try {
             await deleteDoc(doc(db, 'almacen_retenes', item.id));
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
+                title: "Eliminado",
                 description: `El sello ${item.medidas} fue eliminado.`,
             });
         } catch (error) {
