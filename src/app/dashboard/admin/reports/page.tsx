@@ -17,7 +17,7 @@ import type { DateRange } from "react-day-picker";
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
 import type { OT } from '../../ots/page';
-import type { CompletedTask } from '../tasks/current/page';
+import type { CompletedTask } from '../../tasks/current/page';
 import Link from 'next/link';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
