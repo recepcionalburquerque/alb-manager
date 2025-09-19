@@ -84,7 +84,7 @@ export default function DebugToolsPage() {
     }, []);
 
     useEffect(() => {
-        // Load non-Firestore data initially
+        // Load localStorage data safely inside useEffect
         try {
             const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
             if (storedAvatars) setAvatars(JSON.parse(storedAvatars));
