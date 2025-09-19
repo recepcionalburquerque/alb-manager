@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
-import type { CompletedTask } from '../../../tasks/page';
+import type { CompletedTask } from '../../tasks/current/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -99,7 +99,7 @@ export default function UserProfilePage() {
         setIsHistoryDetailOpen(true);
         setIsHistoryLoading(true);
         try {
-            const details = await getTaskHistoryDetails(task);
+            const details = await getTaskHistoryDetails(task.uniqueId);
             setTaskHistoryDetails(details);
         } catch (error) {
             console.error("Error fetching task history details:", error);
