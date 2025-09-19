@@ -92,12 +92,7 @@ export default function AssignedTasksPage() {
             await updateTask(taskToResume.uniqueId, updates);
             
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Tarea Iniciada</span>
-                    </div>
-                ),
+                title: "Tarea Iniciada",
                 description: `Has iniciado la tarea ${taskToResume.taskName || taskToResume.otId}.`,
             });
             
