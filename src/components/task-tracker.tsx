@@ -23,6 +23,14 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { availableTasks } from "@/lib/constants";
 import { PhotoUploader } from '@/components/photo-uploader';
+import dynamic from 'next/dynamic';
+
+// Dynamically import the component that uses browser-image-compression
+const DynamicPhotoUploader = dynamic(() => import('@/components/photo-uploader').then(mod => mod.PhotoUploader), {
+  ssr: false,
+  loading: () => <div className="flex items-center justify-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+});
+
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
 
@@ -557,7 +565,7 @@ export function TaskTracker({
             </div>
         </CardContent>
         </Card>
-        {showImageUploader && <PhotoUploader taskInfo={taskInfo as TaskWithImages} taskName={taskName} />}
+        {showImageUploader && <DynamicPhotoUploader taskInfo={taskInfo as TaskWithImages} taskName={taskName} />}
     </div>
   );
 }

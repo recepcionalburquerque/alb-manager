@@ -1,7 +1,7 @@
 // src/app/dashboard/tasks/current/varnish-session/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -219,7 +219,7 @@ export default function VarnishSessionPage() {
             case 'pause':
                 newStatus = 'Pausada';
                  if (sessionInfo.lastStartTime) {
-                    logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: finalTime - sessionInfo.accumulatedTime, timestamp: Date.now(), type: 'pause' });
+                    logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: finalTime - sessionInfo.accumulatedTime, startTime: Date.now(), type: 'pause' });
                 }
                 break;
             case 'resume':
@@ -229,7 +229,7 @@ export default function VarnishSessionPage() {
             case 'lunch':
                 newStatus = 'En Almuerzo';
                 if (sessionInfo.lastStartTime) {
-                     logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: finalTime - sessionInfo.accumulatedTime, timestamp: Date.now(), type: 'pause' });
+                     logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: finalTime - sessionInfo.accumulatedTime, startTime: Date.now(), type: 'pause' });
                 }
                 updates.lastStartTime = Date.now();
                 break;
@@ -238,7 +238,7 @@ export default function VarnishSessionPage() {
                 return;
             case 'suspend':
                 if (payload.reason === 'final de jornada') {
-                    await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], timestamp: Date.now(), type: 'end_workday' });
+                    await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], startTime: Date.now(), type: 'end_workday' });
                 }
                 newStatus = 'Suspendida';
                 updates = { suspensionReason: payload.reason, elapsedTime: finalTime, accumulatedTime: finalTime, lastStartTime: null, suspensionTimestamp: Date.now() };
