@@ -56,7 +56,7 @@ const saveSession = (tabId: string, user: User | null) => {
 
 export function useTabSession() {
   const [tabId] = useState(getTabId);
-  const [user, setUser] = useState<User | null>(() => getSession(tabId));
+  const [user, setUser] = useState<User | null>(null);
   const router = useRouter();
 
   const loadUser = useCallback(() => {
@@ -67,6 +67,9 @@ export function useTabSession() {
   }, [tabId]);
   
   useEffect(() => {
+    // Load the user from session storage only on the client side after mount
+    loadUser();
+    
     const auth = getAuth(app);
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
