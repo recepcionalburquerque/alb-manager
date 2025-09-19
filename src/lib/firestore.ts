@@ -33,7 +33,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante } from './types';
 
 
 export interface IdealTime {
@@ -133,6 +133,7 @@ const SettingsCollection = collection(db, 'settings'); // New
 const PedidosCollection = collection(db, 'pedidos'); // CRM Collection
 const ValesRepuestosCollection = collection(db, 'valesRepuestos'); // Spare Parts Collection
 const AlmacenAlambresCollection = collection(db, 'almacen_alambres');
+const AlmacenAislantesCollection = collection(db, 'almacen_aislantes');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 
 
@@ -895,6 +896,10 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
 
 
 // --- Daily Activity Logging ---
+export async function logDailyActivity(activity: Partial<DailyActivity>): Promise<void> {
+    await addDoc(DailyActivityCollection, activity);
+}
+
 export async function startActivity(activity: Omit<DailyActivity, 'id' | 'status' | 'endTime' | 'duration'>): Promise<string> {
     await waitForAuth();
     const newActivityRef = doc(DailyActivityCollection);
@@ -1759,6 +1764,37 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
     });
 }
 
+
+// --- Almacen: Aislante Management ---
+interface AislanteConsumptionData {
+    otId: string;
+    aislanteId: string;
+    consumoKg: number;
+    fecha: number; // timestamp
+    notas: string;
+}
+
+export async function registerAislanteConsumption(data: AislanteConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+
+    const aislanteRef = doc(AlmacenAislantesCollection, data.aislanteId);
+
+    await runTransaction(db, async (transaction) => {
+        const aislanteDoc = await transaction.get(aislanteRef);
+        if (!aislanteDoc.exists()) {
+            throw new Error("El tipo de aislante no existe.");
+        }
+        const currentStock = aislanteDoc.data().cantidad as number;
+        if (currentStock < data.consumoKg) {
+            throw new Error(`Stock insuficiente. Stock actual: ${currentStock.toFixed(2)} Kg.`);
+        }
+        const newStock = currentStock - data.consumoKg;
+        transaction.update(aislanteRef, { 
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        });
+    });
+}
 
 
 export const deleteField = firestoreDeleteField;

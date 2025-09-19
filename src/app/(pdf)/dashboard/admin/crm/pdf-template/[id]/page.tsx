@@ -1,7 +1,7 @@
 
 'use client';
 // src/app/(pdf)/dashboard/admin/crm/pdf-template/[id]/page.tsx
-import { useState, useEffect, use } from 'react';
+import { useState, useEffect } from 'react';
 import { Logo } from '@/components/logo';
 import { WegLogo2 } from '@/components/weg-logo-2';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,9 +12,14 @@ import type { Pedido } from '@/lib/types';
 import type { ClientWithId } from '@/components/client-form';
 import { Loader2 } from 'lucide-react';
 
-export default function CrmPdfTemplate({ params }: { params: { id: string } }) {
-    // This hook is used to resolve the params promise, as recommended by the latest Next.js version.
-    const { id } = use(params);
+interface CrmPdfTemplateProps {
+  params: {
+    id: string;
+  };
+}
+
+export default function CrmPdfTemplate({ params }: CrmPdfTemplateProps) {
+    const { id } = params;
     const [order, setOrder] = useState<Pedido | null>(null);
     const [client, setClient] = useState<ClientWithId | null>(null);
     const [loading, setLoading] = useState(true);
