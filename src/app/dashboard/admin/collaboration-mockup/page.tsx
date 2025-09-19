@@ -68,7 +68,7 @@ const MockCollaborationCard = ({ defaultOpen = false }) => {
                             </Avatar>
                             <div className="flex-1">
                                 <p className="font-medium text-sm">PAEZ ALBERTO <span className="text-xs text-muted-foreground">(Líder)</span></p>
-                                <Badge variant="default" size="sm" className="text-xs bg-blue-500 hover:bg-blue-500">En Proceso</Badge>
+                                <Badge variant="default" className="text-xs bg-blue-500 hover:bg-blue-500">En Proceso</Badge>
                             </div>
                             <div className="font-mono text-sm">01:30:15</div>
                         </div>
@@ -80,7 +80,7 @@ const MockCollaborationCard = ({ defaultOpen = false }) => {
                             </Avatar>
                             <div className="flex-1">
                                 <p className="font-medium text-sm">PAEZ GABRIEL</p>
-                                <Badge variant="default" size="sm" className="text-xs bg-orange-500 hover:bg-orange-500">Pausada</Badge>
+                                <Badge variant="default" className="text-xs bg-orange-500 hover:bg-orange-500">Pausada</Badge>
                             </div>
                             <div className="font-mono text-sm text-red-500">01:15:18</div>
                         </div>
