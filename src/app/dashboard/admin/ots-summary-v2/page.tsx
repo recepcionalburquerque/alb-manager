@@ -58,6 +58,8 @@ const mockWorkOrders = [
         suggestedTime: 3.0,
         performance: 'Eficiente',
         participants: [{ userName: 'PAEZ ALBERTO', actualTime: 2.5 }],
+        isCollaboration: false,
+        isMecanizado: false,
       },
       {
         taskLabel: 'Bobinado',
@@ -65,6 +67,8 @@ const mockWorkOrders = [
         suggestedTime: 8.0,
         performance: 'Normal',
         participants: [{ userName: 'SANCHEZ GONZALO', actualTime: 8.0 }],
+        isCollaboration: false,
+        isMecanizado: false,
       },
        {
         taskLabel: 'Armado / ensayos',
@@ -73,6 +77,7 @@ const mockWorkOrders = [
         performance: 'Eficiente',
         participants: [{ userName: 'PAEZ ALBERTO', actualTime: 2.0 }],
         isCollaboration: true,
+        isMecanizado: false,
       },
     ]
   },
@@ -96,6 +101,7 @@ const mockWorkOrders = [
         suggestedTime: 8.5,
         performance: 'Lento',
         participants: [{ userName: 'OSCARI LUIS', actualTime: 9.5 }],
+        isCollaboration: false,
         isMecanizado: true
       },
     ]
