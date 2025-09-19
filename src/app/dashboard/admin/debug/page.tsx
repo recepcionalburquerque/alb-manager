@@ -26,7 +26,7 @@ import { es } from 'date-fns/locale';
 interface User {
   id: string;
   name: string;
-  role: 'Administrador' | 'Operario' | 'Coordinador';
+  role: 'Administrador' | 'Operario' | 'Coordinador' | 'Comprador';
   avatarUrl?: string;
 }
 
@@ -124,7 +124,7 @@ export default function DebugToolsPage() {
         try {
             const userTask = liveTasks[selectedUser.id];
             if (!userTask || !userTask.uniqueId) {
-                toast({ title: "Sin Tareas Activas", description: `${selectedUser.name} no tenía una tarea activa para limpiar.`, variant: "default" });
+                toast({ title: "Sin Tareas Activas", description: `${selectedUser.name} no tenía una tarea activa para limpiar.` });
                 setIsClearTaskAlertOpen(false);
                 return;
             }
@@ -156,7 +156,7 @@ export default function DebugToolsPage() {
             const result = await syncSuggestedTimesInTasks();
             toast({
                 title: "Sincronización Completa",
-                description: `${result.updatedCount} de ${result.scannedCount} tareas fueron actualizadas al nuevo tiempo sugerido.`,
+                description: `${result.updatedCount} de ${result.scannedCount} tareas fueron actualizadas.`,
             });
         } catch (error) {
             console.error("Error syncing suggested times:", error);
@@ -174,7 +174,7 @@ export default function DebugToolsPage() {
             await deleteAllIdealTimes();
             toast({
                 title: "Tiempos Reiniciados",
-                description: `Se han borrado todos los Tiempos Ideales. Puede importarlos nuevamente.`,
+                description: `Se han borrado todos los Tiempos Ideales.`,
             });
         } catch (error) {
             console.error("Error resetting ideal times:", error);
@@ -192,7 +192,7 @@ export default function DebugToolsPage() {
             const result = await runHistoricalAverageMigration();
             toast({
                 title: "Migración Completa",
-                description: `Se procesaron ${result.processed} tareas y se migraron los promedios de ${result.migrated} tareas válidas (OTs "25-").`,
+                description: `Se procesaron ${result.processed} tareas y se migraron los promedios de ${result.migrated} tareas.`,
             });
         } catch (error) {
             console.error("Error migrating averages:", error);
@@ -215,12 +215,12 @@ export default function DebugToolsPage() {
             if (removedCount > 0) {
                  toast({
                     title: "Corrección Aplicada",
-                    description: `Se encontraron y eliminaron ${removedCount} registro(s) de pausa anómalos para el día seleccionado.`,
+                    description: `Se encontraron y eliminaron ${removedCount} pausas anómalas.`,
                 });
             } else {
                  toast({
                     title: "Sin Cambios",
-                    description: `No se encontraron pausas anómalas (mayores a 30 min) para ${operators.find(o => o.id === correctionUserId)?.name} en la fecha seleccionada.`,
+                    description: `No se encontraron pausas anómalas para el día seleccionado.`,
                 });
             }
         } catch (error) {
@@ -249,7 +249,7 @@ export default function DebugToolsPage() {
             await saveAppSettings(appSettings);
             toast({
                 title: "Configuración Guardada",
-                description: "La hora de suspensión automática ha sido actualizada para toda la planta.",
+                description: "La hora de suspensión automática ha sido actualizada.",
             });
         } catch (error) {
             toast({
@@ -474,7 +474,7 @@ export default function DebugToolsPage() {
                                         <TableCell className="text-right">
                                             <Button 
                                                 variant="destructive" 
-                                                onClick={() => handleOpenClearTaskAlert(user)}
+                                                onClick={() => handleOpenClearTaskAlert(user as User)}
                                                 disabled={!isActive}
                                             >
                                                 Forzar Limpieza de Estado
