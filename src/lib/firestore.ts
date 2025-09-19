@@ -32,7 +32,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher, Alambre } from './types';
 
 
 export interface IdealTime {
@@ -1049,7 +1049,7 @@ export async function getAggregatedActivityForUser(
         operativeTimeHours: operativeTimeSeconds / 3600,
         pausedTimeHours: pausedTimeSeconds / 3600,
         lunchTimeHours: lunchTimeSeconds / 3600,
-        deadTimeHours: deadTimeHours / 3600,
+        deadTimeHours: deadTimeSeconds / 3600,
         avgPerformance,
         pausesByReason,
     };

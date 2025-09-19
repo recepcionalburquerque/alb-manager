@@ -26,7 +26,8 @@ import { availableTasks } from '@/lib/constants';
 import { Input } from '@/components/ui/input';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, getDocs, Timestamp } from 'firebase/firestore';
-import { getAggregatedActivityForUser, AggregatedActivity, DailyActivity } from '@/lib/firestore';
+import { getAggregatedActivityForUser, AggregatedActivity } from '@/lib/firestore';
+import type { DailyActivity } from '@/lib/types';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const WORKDAY_HOURS = 9;
