@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
@@ -494,8 +495,10 @@ export default function OTsPage() {
       };
 
       if (internalTaskData.task === 'retiro_materiales_equipos') {
-        taskData.details.destination = internalTaskData.destination;
-        taskData.taskName = `${taskDef.label}: ${internalTaskData.destination}`;
+        if (taskData.details) { // Check if details is defined
+            (taskData.details as any).destination = internalTaskData.destination;
+            taskData.taskName = `${taskDef.label}: ${internalTaskData.destination}`;
+        }
       }
 
       try {
