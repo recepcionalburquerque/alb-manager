@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from '@/hooks/use-toast';
-import { Trash2, PlusCircle, CheckCircle, Building, User, Phone, Mail, Wallet } from 'lucide-react';
+import { Trash2, PlusCircle, Building, User, Phone, Mail, Wallet } from 'lucide-react';
 import { doc, setDoc, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Separator } from './ui/separator';
@@ -27,7 +27,9 @@ const specificationSchema = z.object({
     autoSelectTask: z.boolean().default(false),
 });
 
+// Unify the schema to be the source of truth
 const clientFormSchema = z.object({
+    name: z.string(), // Keep for data consistency, will be synced with tradeName
     tradeName: z.string().min(1, 'El nombre de fantasía es requerido.'),
     businessName: z.string().optional(),
     cuit: z.string().optional(),
@@ -37,7 +39,10 @@ const clientFormSchema = z.object({
 
 export type Contact = z.infer<typeof contactSchema>;
 export type Specification = z.infer<typeof specificationSchema>;
-export type Client = z.infer<typeof clientFormSchema> & { name: string; specifications?: Specification[] };
+// The Client type now derives from the schema and adds non-form properties
+export type Client = z.infer<typeof clientFormSchema> & {
+    specifications?: Specification[];
+};
 export interface ClientWithId extends Client {
     id: string;
 }
@@ -48,6 +53,7 @@ interface ClientFormProps {
 }
 
 const defaultValues: Partial<Client> = {
+    name: '',
     tradeName: '',
     businessName: '',
     cuit: '',
@@ -67,8 +73,8 @@ export function ClientForm({ initialData, onFormSubmit }: ClientFormProps) {
         name: "contacts",
     });
 
-    const handleFormSubmit = async (data: any) => {
-        // Ensure name is synced with tradeName if it was the old primary identifier
+    const handleFormSubmit = async (data: Client) => {
+        // Ensure name is always synced with tradeName upon submission
         const finalData = { ...data, name: data.tradeName };
         
         try {
