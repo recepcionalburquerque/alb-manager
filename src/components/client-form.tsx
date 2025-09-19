@@ -21,6 +21,12 @@ const contactSchema = z.object({
     email: z.string().email("Debe ser un email válido.").optional().or(z.literal('')),
 });
 
+const specificationSchema = z.object({
+    tasks: z.array(z.string()).min(1, "Debe seleccionar al menos una tarea."),
+    description: z.string().min(1, "La descripción es requerida."),
+    autoSelectTask: z.boolean().default(false),
+});
+
 const clientFormSchema = z.object({
     tradeName: z.string().min(1, 'El nombre de fantasía es requerido.'),
     businessName: z.string().optional(),
@@ -30,7 +36,8 @@ const clientFormSchema = z.object({
 });
 
 export type Contact = z.infer<typeof contactSchema>;
-export type Client = Omit<z.infer<typeof clientFormSchema>, 'name'> & { name: string; businessName?: string; tradeName?: string; cuit?: string; paymentTerms?: string; contacts?: Contact[]; specifications?: any[] };
+export type Specification = z.infer<typeof specificationSchema>;
+export type Client = Omit<z.infer<typeof clientFormSchema>, 'name'> & { name: string; businessName?: string; tradeName?: string; cuit?: string; paymentTerms?: string; contacts?: Contact[]; specifications?: Specification[] };
 export interface ClientWithId extends Client {
     id: string;
 }

@@ -179,7 +179,7 @@ export default function CurrentTaskPage() {
         return baseTime + accumulatedTime + activeDuration;
     }, [currentTaskInfo]);
 
-    const onAction = useCallback(async (action: 'pause' | 'resume' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
+    const onAction = useCallback(async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!currentTaskInfo || !currentUser) return;
     
         const operativeTime = (currentTaskInfo.accumulatedTime || 0) + 
