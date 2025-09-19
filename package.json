@@ -48,7 +48,6 @@
     "firebase": "^12.0.0",
     "firebase-admin": "^12.2.0",
     "genkit": "^1.14.0",
-    "html5-qrcode": "^2.3.8",
     "jspdf": "^2.5.1",
     "jspdf-autotable": "^3.8.2",
     "lodash": "4.17.21",

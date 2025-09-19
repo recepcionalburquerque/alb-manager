@@ -9,10 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, ArrowLeft, QrCode, Edit, Activity, Search, X, AlertCircle, Loader2, AlertTriangle, Info, Clock, Calendar, Wrench } from 'lucide-react';
-import { QrScanner } from '@/components/qr-scanner';
+import { ArrowRight, ArrowLeft, Edit, Activity, Search, X, AlertCircle, Loader2, AlertTriangle, Info, Clock, Calendar, Wrench } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import type { QrCodeSuccessCallback } from 'html5-qrcode';
 import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID, internalTasks } from '@/lib/constants';
 import type { OT, Priority } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
@@ -38,7 +36,7 @@ export interface OTDetails extends OT {
 
 const HEARTBEAT_THRESHOLD = 30000; // 30 seconds
 
-type Mode = 'selection' | 'manual' | 'qr';
+type Mode = 'selection' | 'manual';
 
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
@@ -321,29 +319,6 @@ export default function TasksPage() {
     }
   };
   
-  const handleScanSuccess: QrCodeSuccessCallback = (decodedText, result) => {
-    toast({ title: "QR Escaneado", description: `OT: ${decodedText}` });
-    const ot = allOts.find(o => o.id.toLowerCase() === decodedText.toLowerCase());
-     if (ot) {
-          setFoundOt(ot);
-          setOtSearchQuery(ot.id);
-          const client = allClients.find(c => c.name.toLowerCase() === ot.cliente?.toLowerCase());
-          setSelectedClient(client || null);
-          setFormData({ 
-              id: ot.id, 
-              cliente: ot.cliente,
-              clientSpecifications: client?.specifications || [],
-          });
-          setMode('manual');
-      } else {
-          toast({ title: "OT no encontrada", description: "La OT del QR no existe en el sistema.", variant: 'destructive'});
-      }
-  };
-
-  const handleScanError = (errorMessage: string) => {
-    // console.error(errorMessage);
-  };
-  
   const getDisplayRpm = (details: Partial<OTDetails>) => {
     if (details.rpm === 'Otras' && details.customRpm) {
       return `${details.customRpm} RPM`;
@@ -610,29 +585,6 @@ export default function TasksPage() {
             </CardContent>
             </Card>
         );
-      case 'qr':
-        return (
-            <Card>
-                 <CardHeader>
-                    <div className="flex items-center gap-4">
-                        <Button variant="ghost" size="icon" onClick={() => setMode('selection')}>
-                            <ArrowLeft />
-                        </Button>
-                        <div>
-                            <CardTitle>Escanear Código QR</CardTitle>
-                            <CardDescription>
-                            Apunte la cámara al QR de la Orden de Trabajo para cargar los datos.
-                            </CardDescription>
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent className="flex flex-col items-center justify-center p-6">
-                    <div className="w-full max-w-sm border-2 border-dashed rounded-lg p-4">
-                        <QrScanner onScanSuccess={handleScanSuccess} onScanError={handleScanError} />
-                    </div>
-                </CardContent>
-            </Card>
-        );
       case 'selection':
       default:
         return (
@@ -655,26 +607,15 @@ export default function TasksPage() {
                     </CardContent>
                 </Card>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <Card className="hover:shadow-lg transition-shadow">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><Edit /> Ingreso Manual</CardTitle>
-                            <CardDescription>Busque una OT por su número y seleccione la tarea para iniciar el registro.</CardDescription>
-                        </CardHeader>
-                        <CardFooter>
-                            <Button className="w-full" onClick={() => setMode('manual')}>Iniciar Tarea Manualmente</Button>
-                        </CardFooter>
-                    </Card>
-                    <Card className="hover:shadow-lg transition-shadow">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-2"><QrCode /> Escanear QR</CardTitle>
-                            <CardDescription>Escanee el código QR de la OT para cargar los datos automáticamente.</CardDescription>
-                        </CardHeader>
-                        <CardFooter>
-                            <Button className="w-full" variant="outline" onClick={() => setMode('qr')}>Escanear Código QR</Button>
-                        </CardFooter>
-                    </Card>
-                </div>
+                <Card className="hover:shadow-lg transition-shadow">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Edit /> Ingreso Manual</CardTitle>
+                        <CardDescription>Busque una OT por su número y seleccione la tarea para iniciar el registro.</CardDescription>
+                    </CardHeader>
+                    <CardFooter>
+                        <Button className="w-full" onClick={() => setMode('manual')}>Iniciar Tarea Manualmente</Button>
+                    </CardFooter>
+                </Card>
             )}
             <Card>
                 <CardHeader>

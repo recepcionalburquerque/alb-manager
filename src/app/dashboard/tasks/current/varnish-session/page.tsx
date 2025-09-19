@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Search, PlusCircle, Trash2, QrCode, Loader2 } from 'lucide-react';
+import { Search, PlusCircle, Trash2, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID, suggestedTimes } from '@/lib/constants';
 import type { OT } from '../../../ots/page';
@@ -16,11 +16,9 @@ import { useRouter } from 'next/navigation';
 import { CurrentTaskInfo, CompletedTask, OTDetails } from '../page';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { QrScanner } from '@/components/qr-scanner';
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { TaskTracker, TaskStatus } from '@/components/task-tracker';
 import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, getTasksForOt } from '@/lib/firestore';
-import { onSnapshot, query, where, doc, deleteDoc, writeBatch, getDocs, updateDoc } from 'firebase/firestore';
+import { onSnapshot, query, where, doc, deleteDoc, writeBatch, getDocs, updateDoc as firestoreUpdateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 
@@ -31,7 +29,6 @@ export default function VarnishSessionPage() {
     const [allOts, setAllOts] = useState<OT[]>([]);
     const [allTasks, setAllTasks] = useState<CurrentTaskInfo[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
-    const [qrScannerOpen, setQrScannerOpen] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     
@@ -186,28 +183,6 @@ export default function VarnishSessionPage() {
         }
     };
 
-    const handleScanSuccess = (decodedText: string) => {
-        setQrScannerOpen(false);
-        const ot = allOts.find(o => o.id.toLowerCase() === decodedText.toLowerCase());
-        if (ot) {
-            const otTasks = tasksByOtId.get(ot.id) || [];
-            const hasVarnishTask = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
-            const hasVarnishTaskLegacy = ot.tasks?.includes(VARNISH_TASK_ID);
-
-            if (hasVarnishTask || hasVarnishTaskLegacy) {
-                if (!batchOts.some(batchOt => batchOt.id === ot.id)) {
-                    handleAddOt(ot);
-                } else {
-                    toast({ title: "OT ya en el lote", variant: "destructive" });
-                }
-            } else {
-                toast({ title: "Tarea de Barnizado no requerida para esta OT", variant: "destructive" });
-            }
-        } else {
-            toast({ title: "OT no encontrada", variant: "destructive" });
-        }
-    };
-
     const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!sessionInfo || !currentUser || !sessionInfo.uniqueId) return;
     
@@ -219,7 +194,7 @@ export default function VarnishSessionPage() {
             case 'pause':
                 newStatus = 'Pausada';
                  if (sessionInfo.lastStartTime) {
-                    logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: finalTime - sessionInfo.accumulatedTime, startTime: Date.now(), type: 'pause' });
+                    await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], startTime: Date.now(), type: 'pause' });
                 }
                 break;
             case 'resume':
@@ -229,7 +204,7 @@ export default function VarnishSessionPage() {
             case 'lunch':
                 newStatus = 'En Almuerzo';
                 if (sessionInfo.lastStartTime) {
-                     logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], duration: finalTime - sessionInfo.accumulatedTime, startTime: Date.now(), type: 'pause' });
+                     await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], startTime: Date.now(), type: 'pause' });
                 }
                 updates.lastStartTime = Date.now();
                 break;
@@ -363,7 +338,7 @@ export default function VarnishSessionPage() {
             <Card>
                 <CardHeader>
                      <CardTitle>Añadir OT al Lote</CardTitle>
-                     <CardDescription>Busque por número de OT o cliente, o escanee un código QR.</CardDescription>
+                     <CardDescription>Busque por número de OT o cliente.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="flex flex-col sm:flex-row gap-2">
@@ -377,16 +352,6 @@ export default function VarnishSessionPage() {
                                 className="pl-10"
                             />
                         </div>
-                         <Dialog open={qrScannerOpen} onOpenChange={setQrScannerOpen}>
-                            <DialogTrigger asChild>
-                                <Button variant="outline"><QrCode className="mr-2"/> Escanear QR</Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                                <div className="w-full max-w-sm mx-auto border-2 border-dashed rounded-lg p-4 mt-4">
-                                    <QrScanner onScanSuccess={handleScanSuccess} onScanError={(e) => console.error(e)} />
-                                </div>
-                            </DialogContent>
-                        </Dialog>
                     </div>
                     {searchResults.length > 0 && (
                         <div className="mt-2 border rounded-md">
