@@ -93,7 +93,7 @@ export default function IdealTimesPage() {
                 return newEdited;
             });
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Tiempo Guardado</span></div>,
+                title: "Tiempo Guardado",
                 description: `El tiempo para ${taskLabel} en ${power} fue actualizado.`
             });
         } catch (error) {
@@ -117,7 +117,7 @@ export default function IdealTimesPage() {
             await Promise.all(promises);
             setEditedTimes({});
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado Masivo Exitoso</span></div>,
+                title: "Guardado Masivo Exitoso",
                 description: `${promises.length} tiempos han sido actualizados.`
             });
         } catch (error) {

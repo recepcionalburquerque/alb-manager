@@ -140,7 +140,7 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
         try {
             await addPedido(data, user, createClientCheck && showNewClientOption);
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Pedido Creado</span></div>,
+                title: "Pedido Creado",
                 description: `El pedido para ${data.clienteName} ha sido registrado.`,
             });
             reset();
@@ -398,7 +398,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
         try {
             await updatePedido(order.id, data, user);
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Pedido Actualizado</span></div>,
+                title: "Pedido Actualizado",
                 description: `El pedido ${order.numeroPedido} ha sido actualizado correctamente.`,
             });
             onOpenChange(false);
@@ -638,7 +638,7 @@ export default function CrmPage() {
         try {
             await deletePedido(pedidoId);
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Pedido Eliminado</span></div>,
+                title: "Pedido Eliminado",
                 description: "El pedido ha sido eliminado correctamente.",
             });
         } catch (error) {
@@ -654,7 +654,7 @@ export default function CrmPage() {
         try {
             await convertPedidoToRequirement(pedido, user);
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Requerimiento Creado</span></div>,
+                title: "Requerimiento Creado",
                 description: `Se ha generado un nuevo requerimiento a partir del pedido ${pedido.numeroPedido}.`,
             });
         } catch (error) {
@@ -857,4 +857,3 @@ export default function CrmPage() {
     );
 }
     
-

@@ -91,12 +91,7 @@ export default function ClientsPage() {
         try {
             await deleteDoc(doc(db, 'clients', clientId));
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Cliente Eliminado</span>
-                    </div>
-                ),
+                title: "Cliente Eliminado",
                 description: `El cliente ${clientName} ha sido eliminado del catálogo.`,
             });
         } catch (error) {
@@ -114,12 +109,7 @@ export default function ClientsPage() {
             }
             setIsImportDialogOpen(false);
              toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Importación Exitosa</span>
-                    </div>
-                ),
+                title: "Importación Exitosa",
                 description: `${addedCount} nuevos clientes han sido añadidos.`,
             });
         } catch (e) {
