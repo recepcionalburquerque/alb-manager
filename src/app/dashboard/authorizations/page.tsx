@@ -131,12 +131,7 @@ export default function AuthorizationsPage() {
         try {
             await approveSuspension(requestToApprove, coordinator.id);
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Solicitud Aprobada</span>
-                    </div>
-                ),
+                title: "Solicitud Aprobada",
                 description: `La tarea de ${getUserName(requestToApprove.userId)} ha sido suspendida.`,
             });
         } catch (error) {
@@ -168,12 +163,7 @@ export default function AuthorizationsPage() {
         try {
             await approveCollaboration(request, coordinator.id);
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Colaboración Aprobada</span>
-                    </div>
-                ),
+                title: "Colaboración Aprobada",
                 description: `${getUserName(request.collaboratorUserId)} ahora puede unirse a la tarea de ${getUserName(request.leaderUserId)}.`,
             });
         } catch (error) {
