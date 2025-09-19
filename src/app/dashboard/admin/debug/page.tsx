@@ -155,12 +155,7 @@ export default function DebugToolsPage() {
         try {
             const result = await syncSuggestedTimesInTasks();
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Sincronización Completa</span>
-                    </div>
-                ),
+                title: "Sincronización Completa",
                 description: `${result.updatedCount} de ${result.scannedCount} tareas fueron actualizadas al nuevo tiempo sugerido.`,
             });
         } catch (error) {
@@ -178,12 +173,7 @@ export default function DebugToolsPage() {
         try {
             await deleteAllIdealTimes();
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Tiempos Reiniciados</span>
-                    </div>
-                ),
+                title: "Tiempos Reiniciados",
                 description: `Se han borrado todos los Tiempos Ideales. Puede importarlos nuevamente.`,
             });
         } catch (error) {
@@ -201,12 +191,7 @@ export default function DebugToolsPage() {
         try {
             const result = await runHistoricalAverageMigration();
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Migración Completa</span>
-                    </div>
-                ),
+                title: "Migración Completa",
                 description: `Se procesaron ${result.processed} tareas y se migraron los promedios de ${result.migrated} tareas válidas (OTs "25-").`,
             });
         } catch (error) {
@@ -229,12 +214,7 @@ export default function DebugToolsPage() {
             const removedCount = await findAndRemoveAnomalousPauses(correctionUserId, correctionDate);
             if (removedCount > 0) {
                  toast({
-                    title: (
-                        <div className="flex items-center gap-2">
-                          <CheckCircle className="h-5 w-5 text-green-600" />
-                          <span className="font-semibold">Corrección Aplicada</span>
-                        </div>
-                    ),
+                    title: "Corrección Aplicada",
                     description: `Se encontraron y eliminaron ${removedCount} registro(s) de pausa anómalos para el día seleccionado.`,
                 });
             } else {
