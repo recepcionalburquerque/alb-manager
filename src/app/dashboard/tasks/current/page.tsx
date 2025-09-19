@@ -473,11 +473,11 @@ export default function CurrentTaskPage() {
     const selectedTaskLabel = currentTaskInfo?.taskName || availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
 
     const fromUserName = currentTaskInfo?.transferInfo?.fromUserId 
-        ? userDatabase.users.find(u => u.id === currentTaskInfo.transferInfo.fromUserId)?.name || 'N/A'
+        ? userDatabase.users.find(u => u.id === currentTaskInfo.transferInfo?.fromUserId)?.name || 'N/A'
         : 'N/A';
 
     const relevantSpecifications = currentTaskInfo?.details.clientSpecifications?.filter(spec => 
-        spec.tasks.includes(currentTaskInfo.details.task)
+        currentTaskInfo?.details.task && spec.tasks.includes(currentTaskInfo.details.task)
     );
     
     if (isLoading) {
