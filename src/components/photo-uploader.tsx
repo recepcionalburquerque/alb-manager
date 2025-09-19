@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { useDropzone } from "react-dropzone";
-import imageCompression from 'browser-image-compression';
 import { useToast } from '@/hooks/use-toast';
 import type { TaskWithImages } from '@/app/dashboard/tasks/current/page';
 import { uploadTaskImage, deleteTaskImage } from '@/lib/firestore';
@@ -36,6 +35,9 @@ export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: TaskWithImages
             toast({ title: "Límite de fotos alcanzado", description: `No puede subir más de ${MAX_PHOTOS} fotos.`, variant: "destructive" });
             return;
         }
+
+        // Dynamically import the library only when needed
+        const imageCompression = (await import('browser-image-compression')).default;
 
         for (const file of acceptedFiles) {
             const photoId = `${file.name}-${Date.now()}`;

@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
 import type { CurrentTaskInfo, TaskWithImages } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
-import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField, uploadTaskImage, deleteTaskImage } from "@/lib/firestore";
+import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { userDatabase } from "@/lib/mock-data";
 import { useToast } from "@/hooks/use-toast";
@@ -22,18 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { availableTasks } from "@/lib/constants";
-import Image from "next/image";
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
-import { Progress } from "@/components/ui/progress";
-import { useDropzone } from "react-dropzone";
-import dynamic from 'next/dynamic';
-
-// Dynamically import the component that uses browser-image-compression
-const PhotoUploader = dynamic(() => import('@/components/photo-uploader').then(mod => mod.PhotoUploader), {
-  ssr: false,
-  loading: () => <div className="flex items-center justify-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
-});
-
+import { PhotoUploader } from '@/components/photo-uploader';
 
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
 
