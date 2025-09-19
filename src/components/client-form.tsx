@@ -37,7 +37,7 @@ const clientFormSchema = z.object({
 
 export type Contact = z.infer<typeof contactSchema>;
 export type Specification = z.infer<typeof specificationSchema>;
-export type Client = Omit<z.infer<typeof clientFormSchema>, 'name'> & { name: string; businessName?: string; tradeName?: string; cuit?: string; paymentTerms?: string; contacts?: Contact[]; specifications?: Specification[] };
+export type Client = z.infer<typeof clientFormSchema> & { name: string; specifications?: Specification[] };
 export interface ClientWithId extends Client {
     id: string;
 }
@@ -47,8 +47,7 @@ interface ClientFormProps {
     onFormSubmit: () => void;
 }
 
-const defaultValues: Client = {
-    name: '',
+const defaultValues: Partial<Client> = {
     tradeName: '',
     businessName: '',
     cuit: '',
