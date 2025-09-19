@@ -20,7 +20,7 @@ import { userDatabase } from '@/lib/mock-data';
 import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, finishCollaborativeTask, reEvaluateOtStatus, updateOt, endActivity, addDoc, collection, getTasksForOt, startActivity } from '@/lib/firestore';
 import { onSnapshot, doc, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Specification } from '@/components/client-form';
+import type { ClientWithId, Specification } from '@/components/client-form';
 import { useAppSettings } from '../../layout'; // Importar el hook
 import { toZonedTime, format as formatTz } from 'date-fns-tz';
 import type { TaskWithImages } from '@/lib/types';
@@ -81,6 +81,10 @@ export interface CurrentTaskInfo {
   // Tracking active non-work activities
   activePauseId?: string | null;
   activeLunchId?: string | null;
+
+  // Suspension fields
+  suspensionReason?: string;
+  suspensionTimestamp?: number;
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
@@ -308,12 +312,7 @@ export default function CurrentTaskPage() {
             if (querySnapshot.empty) {
                 if (prevStatusRef.current === 'Esperando Autorización') {
                     toast({ 
-                        title: (
-                            <div className="flex items-center gap-2">
-                              <CheckCircle className="h-5 w-5 text-green-600" />
-                              <span className="font-semibold">Solicitud Aprobada</span>
-                            </div>
-                        ), 
+                        title: "Solicitud Aprobada", 
                         description: "Su tarea ha sido suspendida por el coordinador." });
                 }
                 setCurrentTaskInfo(null);
