@@ -495,6 +495,7 @@ const EditOrderDialog = ({ order, isOpen, onOpenChange, clients }: { order: Pedi
                                 <Controller name="condicionesPago" control={control} render={({ field }) => (
                                     <Textarea 
                                         {...field}
+                                        value={field.value || ''}
                                         placeholder="Condiciones de pago heredadas del cliente..."
                                         readOnly={!overrideConditions}
                                         disabled={!overrideConditions}
@@ -631,7 +632,11 @@ export default function CrmPage() {
     };
 
     const handleGeneratePdf = (order: Pedido) => {
-        window.open(`/dashboard/admin/crm/pdf-template/${order.id}`, '_blank');
+        toast({
+            title: "Función no disponible",
+            description: "La generación de PDF ha sido deshabilitada temporalmente.",
+            variant: "destructive",
+        });
     };
     
     const handleDeletePedido = async (pedidoId: string) => {
@@ -857,3 +862,4 @@ export default function CrmPage() {
     );
 }
     
+
