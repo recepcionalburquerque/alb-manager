@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
-import type { CompletedTask } from '../../tasks/current/page';
+import type { CompletedTask } from '../../../tasks/current/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
