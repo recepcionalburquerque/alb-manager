@@ -98,7 +98,7 @@ export function AlambreImporter({ onImport }: AlambreImporterProps) {
         await Promise.all(promises);
         
         toast({
-             title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Importación Exitosa</span></div>,
+            title: "Importación Exitosa",
             description: `${processedCount} registros de alambres han sido guardados.`,
         });
 

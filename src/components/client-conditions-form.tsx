@@ -52,12 +52,7 @@ export function ClientConditionsForm({ initialData, onFormSubmit }: ClientCondit
             const clientRef = doc(db, 'clients', initialData.id);
             await setDoc(clientRef, { specifications: data.specifications || [] }, { merge: true });
             toast({ 
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Condiciones Actualizadas</span>
-                    </div>
-                ), 
+                title: "Condiciones Actualizadas", 
                 description: `Las condiciones de tarea para ${initialData.name} han sido guardadas.` 
             });
             onFormSubmit();

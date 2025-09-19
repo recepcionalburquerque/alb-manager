@@ -38,6 +38,11 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<SelectedImage | null>(null);
   const isMobile = useIsMobile();
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -115,6 +120,38 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
       <CarouselNext className="mr-12" />
     </Carousel>
   );
+  
+  const renderContent = () => {
+    if (!isClient) {
+      // Render a placeholder or skeleton on the server
+      return (
+        <div className="flex-grow flex items-center justify-center">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex-grow overflow-y-auto pr-4 space-y-6">
+        <div className="space-y-3">
+          <h3 className="font-semibold text-lg">Antes (Desarmado y Presupuesto)</h3>
+          {images.before.length > 0 ? (
+            isMobile ? renderImageCarousel(images.before, 'before') : renderImageGrid(images.before, 'before')
+          ) : (
+            <p className="text-sm text-muted-foreground">No hay imágenes de "Antes".</p>
+          )}
+        </div>
+        <div className="space-y-3">
+          <h3 className="font-semibold text-lg">Después (Armado / Ensayos)</h3>
+          {images.after.length > 0 ? (
+            isMobile ? renderImageCarousel(images.after, 'after') : renderImageGrid(images.after, 'after')
+          ) : (
+            <p className="text-sm text-muted-foreground">No hay imágenes de "Después".</p>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -129,24 +166,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
           </div>
         ) : (
-          <div className="flex-grow overflow-y-auto pr-4 space-y-6">
-            <div className="space-y-3">
-              <h3 className="font-semibold text-lg">Antes (Desarmado y Presupuesto)</h3>
-              {images.before.length > 0 ? (
-                isMobile ? renderImageCarousel(images.before, 'before') : renderImageGrid(images.before, 'before')
-              ) : (
-                <p className="text-sm text-muted-foreground">No hay imágenes de "Antes".</p>
-              )}
-            </div>
-            <div className="space-y-3">
-              <h3 className="font-semibold text-lg">Después (Armado / Ensayos)</h3>
-              {images.after.length > 0 ? (
-                isMobile ? renderImageCarousel(images.after, 'after') : renderImageGrid(images.after, 'after')
-              ) : (
-                <p className="text-sm text-muted-foreground">No hay imágenes de "Después".</p>
-              )}
-            </div>
-          </div>
+          renderContent()
         )}
         <DialogFooter>
           <Button disabled><Download className="mr-2 h-4 w-4" /> Descargar Todo (.zip)</Button>

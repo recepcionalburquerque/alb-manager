@@ -78,23 +78,13 @@ export function ClientForm({ initialData, onFormSubmit }: ClientFormProps) {
                 const clientRef = doc(db, 'clients', initialData.id);
                 await setDoc(clientRef, finalData, { merge: true });
                 toast({ 
-                    title: (
-                        <div className="flex items-center gap-2">
-                          <CheckCircle className="h-5 w-5 text-green-600" />
-                          <span className="font-semibold">Cliente Actualizado</span>
-                        </div>
-                    ), 
+                    title: "Cliente Actualizado", 
                     description: `Los datos de ${finalData.tradeName} han sido actualizados.` });
             } else {
                 // Add new client
                 await addDoc(collection(db, 'clients'), finalData);
                 toast({ 
-                     title: (
-                        <div className="flex items-center gap-2">
-                          <CheckCircle className="h-5 w-5 text-green-600" />
-                          <span className="font-semibold">Cliente Creado</span>
-                        </div>
-                    ), 
+                    title: "Cliente Creado",
                     description: `El cliente ${finalData.tradeName} ha sido añadido al catálogo.` });
             }
             onFormSubmit();

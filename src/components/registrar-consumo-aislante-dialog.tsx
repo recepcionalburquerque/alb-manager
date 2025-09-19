@@ -112,7 +112,7 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
             }, user);
             
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Consumo Registrado</span></div>,
+                title: "Consumo Registrado",
                 description: `Se descontaron ${consumoCalculado.toFixed(3)} Kg de aislante.`,
             });
             resetForm();
