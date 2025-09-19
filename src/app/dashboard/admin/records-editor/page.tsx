@@ -177,7 +177,7 @@ const SessionDetails = ({ task, onDataChange }: { task: CompletedTask, onDataCha
                     <Loader2 className="h-5 w-5 animate-spin" />
                 </div>
             ) : sessions.length > 0 ? (
-                <Table size="sm">
+                <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead>Inicio</TableHead>
