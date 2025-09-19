@@ -228,6 +228,8 @@ export default function TasksPage() {
             startTime: timestamp,
             lastStartTime: timestamp,
             accumulatedTime: 0,
+            accumulatedPauseTime: 0,
+            lastPauseStartTime: null,
             activeTabId: tabId,
             lastHeartbeat: timestamp,
         };
@@ -292,6 +294,8 @@ export default function TasksPage() {
         startTime: timestamp,
         lastStartTime: timestamp,
         accumulatedTime: 0,
+        accumulatedPauseTime: 0,
+        lastPauseStartTime: null,
         uniqueId: sessionTaskId,
         activeTabId: tabId,
         lastHeartbeat: timestamp,
