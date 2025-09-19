@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable as CableIcon, ZapOff, SmartphoneCharging } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
@@ -105,7 +105,7 @@ export default function AlmacenDashboardPage() {
       { title: "Sellos", icon: Shell, href: "/dashboard/almacen/sellos", stats: stats.sellos },
       { title: "Ventiladores", icon: Fan, href: "/dashboard/almacen/ventiladores", stats: stats.ventiladores },
       { title: "Impulsores", icon: LoaderPinwheel, href: "/dashboard/almacen/impulsores", stats: stats.impulsores },
-      { title: "Cables", icon: Cable, href: "/dashboard/almacen/cables", stats: stats.cables },
+      { title: "Cables", icon: CableIcon, href: "/dashboard/almacen/cables", stats: stats.cables },
     ];
 
 
@@ -127,14 +127,14 @@ export default function AlmacenDashboardPage() {
             {almacenData.map((almacen) => {
               const Icon = almacen.icon;
               return (
-                <Card key={almacen.title} className={`flex flex-col ${almacen.disabled ? 'bg-muted/50' : ''}`}>
+                <Card key={almacen.title} className={`flex flex-col`}>
                   <CardHeader>
                     <div className="flex items-center justify-between">
-                      <CardTitle className={`flex items-center gap-3 text-xl ${almacen.disabled ? 'text-muted-foreground' : ''}`}>
-                        <Icon className={`h-6 w-6 ${almacen.disabled ? 'text-muted-foreground' : 'text-primary'}`} />
+                      <CardTitle className={`flex items-center gap-3 text-xl`}>
+                        <Icon className={`h-6 w-6 text-primary`} />
                         {almacen.title}
                       </CardTitle>
-                       <Button asChild variant="ghost" size="icon" disabled={almacen.disabled}>
+                       <Button asChild variant="ghost" size="icon">
                           <Link href={almacen.href}>
                             <ArrowRight className="h-5 w-5" />
                           </Link>
@@ -142,8 +142,8 @@ export default function AlmacenDashboardPage() {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4 flex-grow">
-                     <div className={`p-3 rounded-lg border ${almacen.stats.repedido > 0 ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-green-100/60 border-green-200 text-green-800'} ${almacen.disabled ? '!bg-muted !border-muted-foreground/20' : ''}`}>
-                      <div className={`flex items-center gap-3 ${almacen.disabled ? 'text-muted-foreground' : ''}`}>
+                     <div className={`p-3 rounded-lg border ${almacen.stats.repedido > 0 ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-green-100/60 border-green-200 text-green-800'}`}>
+                      <div className={`flex items-center gap-3`}>
                         <AlertTriangle className="h-6 w-6" />
                         <div>
                           <p className="font-bold">{almacen.stats.repedido > 0 ? `${almacen.stats.repedido} Ítem(s) en Punto de Repedido` : 'Stock Saludable'}</p>
@@ -160,11 +160,7 @@ export default function AlmacenDashboardPage() {
                     </div>
                   </CardContent>
                    <CardFooter className="text-sm text-muted-foreground">
-                     {almacen.disabled ? (
-                        <p>Esta sección estará disponible próximamente.</p>
-                     ) : (
-                        <p>{almacen.stats.totalItems} tipos de ítems en catálogo.</p>
-                     )}
+                     <p>{almacen.stats.totalItems} tipos de ítems en catálogo.</p>
                   </CardFooter>
                 </Card>
               );
