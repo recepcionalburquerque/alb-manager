@@ -4,17 +4,41 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock, Camera } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock, Camera, LucideProps } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarContent } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useNotificationCounts } from '@/hooks/use-notification-counts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, ForwardRefExoticComponent, RefAttributes, ElementType } from 'react';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 
+// Define explicit types for navigation items
+type NavIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> | ElementType;
 
-const navItems = {
+interface NavItem {
+  href: string;
+  label: string;
+  icon: NavIcon;
+  id?: string;
+  disabled?: boolean;
+}
+
+interface NavGroup {
+  label: string;
+  icon: NavIcon;
+  subItems: NavItem[];
+}
+
+type NavigationItem = NavItem | NavGroup;
+
+
+const navItems: {
+  operario: NavigationItem[];
+  coordinador: NavigationItem[];
+  comprador: NavigationItem[];
+  admin: NavigationItem[];
+} = {
   operario: [
     { href: '/dashboard/tasks', label: 'Nueva Tarea', icon: PlusCircle },
     { href: '/dashboard/tasks/current', label: 'Tarea en Curso', icon: ClipboardCheck },
@@ -38,7 +62,6 @@ const navItems = {
     { 
       label: 'Almacén', 
       icon: Warehouse,
-      isGroup: true,
       subItems: [
         { href: '/dashboard/almacen', label: 'Dashboard', icon: LayoutDashboard },
         { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: CircleDotDashed }, 
@@ -63,7 +86,6 @@ const navItems = {
     { 
       label: 'Almacén', 
       icon: Warehouse,
-      isGroup: true,
       subItems: [
         { href: '/dashboard/almacen', label: 'Dashboard', icon: LayoutDashboard },
         { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: CircleDotDashed }, 
@@ -81,7 +103,6 @@ const navItems = {
     { 
       label: 'Configuración', 
       icon: Settings,
-      isGroup: true,
       subItems: [
         { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
         { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
@@ -94,7 +115,6 @@ const navItems = {
     { 
       label: 'Simulaciones', 
       icon: TestTube2,
-      isGroup: true,
       subItems: [
         { href: '/dashboard/admin/calendar-mockup', label: 'Calendario (Mockup)', icon: Calendar },
         { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
@@ -170,11 +190,11 @@ export function DashboardNav() {
       
       <SidebarContent>
         <SidebarMenu className="p-2">
-          {isClient && items.map((item) => {
+          {isClient && items.map((item: NavigationItem) => {
             if (!item || !item.icon) return null;
             const Icon = item.icon; 
 
-            if (item.isGroup && item.subItems) {
+            if ('subItems' in item) {
               return (
                 <Collapsible key={item.label} className="w-full">
                   <CollapsibleTrigger asChild>
@@ -197,8 +217,8 @@ export function DashboardNav() {
                             <Link href={subItem.href || '#'} onClick={handleLinkClick}>
                               <SidebarMenuButton
                                   isActive={pathname === subItem.href}
-                                  className={cn("w-full justify-start", (subItem as any).disabled && "text-muted-foreground/70 cursor-not-allowed")}
-                                  disabled={(subItem as any).disabled}
+                                  className={cn("w-full justify-start", subItem.disabled && "text-muted-foreground/70 cursor-not-allowed")}
+                                  disabled={subItem.disabled}
                                 >
                                   {SubIcon && <SubIcon className="h-5 w-5 mr-3" />}
                                   <span>{subItem.label}</span>
