@@ -12,8 +12,8 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { useDropzone } from "react-dropzone";
 import imageCompression from 'browser-image-compression';
 import { useToast } from '@/hooks/use-toast';
-import type { TaskWithImages } from '@/app/dashboard/tasks/current/page';
 import { uploadTaskImage, deleteTaskImage } from '@/lib/firestore';
+import type { TaskWithImages } from '@/lib/types';
 
 const MAX_PHOTOS = 10;
 

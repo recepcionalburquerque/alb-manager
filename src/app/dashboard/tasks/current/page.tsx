@@ -1,7 +1,7 @@
 // src/app/dashboard/tasks/current/page.tsx
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TaskTracker } from "@/components/task-tracker";
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
@@ -23,6 +23,7 @@ import { db } from '@/lib/firebase';
 import type { Specification } from '@/components/client-form';
 import { useAppSettings } from '../../layout'; // Importar el hook
 import { toZonedTime, format as formatTz } from 'date-fns-tz';
+import type { TaskWithImages } from '@/lib/types';
 
 
 interface LoggedInUser {
