@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
@@ -293,12 +292,7 @@ export default function OTsPage() {
         await addOtToDb(newOt, idealTimes);
         setCreateDialogOpen(false);
         toast({ 
-            title: (
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600" />
-                  <span className="font-semibold">OT Creada</span>
-                </div>
-            ),
+            title: "OT Creada",
             description: `La OT ${newOt.id} ha sido creada exitosamente.` 
         });
         setCurrentPage(1);
@@ -326,12 +320,7 @@ export default function OTsPage() {
             await addExternalService(serviceData);
             setServiceDialogOpen(false);
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                        <CheckCircle className="h-5 w-5 text-green-600" />
-                        <span className="font-semibold">Servicio Externo Asignado</span>
-                    </div>
-                ),
+                title: "Servicio Externo Asignado",
                 description: `El servicio para la OT ${serviceData.id} ha sido registrado y asignado.`,
             });
              setCurrentPage(1);
@@ -351,12 +340,7 @@ export default function OTsPage() {
         setEditingOt(null);
         setEditDialogOpen(false);
         toast({
-            title: (
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600" />
-                  <span className="font-semibold">OT Actualizada</span>
-                </div>
-            ),
+            title: "OT Actualizada",
             description: `La orden de trabajo ${updatedOtData.id} ha sido modificada.`,
         });
       } catch (error) {
@@ -391,12 +375,7 @@ export default function OTsPage() {
             }
             setImportDialogOpen(false);
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Importación Exitosa</span>
-                    </div>
-                ),
+                title: "Importación Exitosa",
                 description: `${newOts.length} nuevas órdenes de trabajo han sido añadidas.`,
             });
             setCurrentPage(1);
@@ -411,12 +390,7 @@ export default function OTsPage() {
       try {
         await deleteOtWithTasks(otId);
         toast({
-          title: (
-            <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-green-600" />
-              <span className="font-semibold">OT Eliminada</span>
-            </div>
-          ),
+          title: "OT Eliminada",
           description: `La OT ${otId} y todas sus tareas asociadas han sido eliminadas.`,
         });
       } catch (error) {
@@ -444,12 +418,7 @@ export default function OTsPage() {
         setForceStatusDialogOpen(false);
         setSelectedOt(null);
         toast({
-          title: (
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600" />
-                  <span className="font-semibold">Estado Forzado</span>
-                </div>
-            ),
+          title: "Estado Forzado",
           description: `El estado de la OT ${selectedOt.id} ha sido cambiado a ${forceStatusData.newStatus}.`,
         });
       } catch (error) {
@@ -485,12 +454,7 @@ export default function OTsPage() {
         setReworkDialogOpen(false);
         setSelectedOt(null);
         toast({
-          title: (
-            <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-green-600" />
-              <span className="font-semibold">Re-trabajo Asignado</span>
-            </div>
-          ),
+          title: "Re-trabajo Asignado",
           description: `Se ha añadido una nueva tarea a la OT ${selectedOt.id}.`,
         });
       } catch (error) {
@@ -561,12 +525,7 @@ export default function OTsPage() {
         try {
             await markOtAsOutsourced(ot, tasksToOutsource);
             toast({
-                title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">OT Marcada como Tercerizada</span>
-                    </div>
-                ),
+                title: "OT Marcada como Tercerizada",
                 description: `Las tareas pendientes para la OT ${ot.id} han sido bloqueadas y marcadas como finalizadas.`,
             });
         } catch (error) {
@@ -627,12 +586,7 @@ export default function OTsPage() {
     XLSX.writeFile(wb, "export_ots.xlsx");
     
     toast({ 
-        title: (
-            <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5 text-green-600" />
-              <span className="font-semibold">Exportación Exitosa</span>
-            </div>
-        ),
+        title: "Exportación Exitosa",
         description: `${dataToExport.length} OTs han sido exportadas.` 
     });
   };

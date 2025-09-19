@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -33,7 +32,7 @@ import type { Client, ClientWithId, Specification } from '@/components/client-fo
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, SparePartsVoucher, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher } from './types';
 
 
 export interface IdealTime {
@@ -1050,7 +1049,7 @@ export async function getAggregatedActivityForUser(
         operativeTimeHours: operativeTimeSeconds / 3600,
         pausedTimeHours: pausedTimeSeconds / 3600,
         lunchTimeHours: lunchTimeSeconds / 3600,
-        deadTimeHours: deadTimeSeconds / 3600,
+        deadTimeHours: deadTimeHours / 3600,
         avgPerformance,
         pausesByReason,
     };
@@ -1369,8 +1368,7 @@ export async function findAndRemoveAnomalousPauses(userId: string, date: Date): 
     const startOfTargetDay = startOfDay(date);
     const endOfTargetDay = endOfDay(date);
 
-    const q = query(
-        DailyActivityCollection,
+    const q = query(DailyActivityCollection,
         where("userId", "==", userId),
         where("type", "==", "pause")
     );
