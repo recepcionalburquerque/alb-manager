@@ -78,7 +78,7 @@ export default function UsersPage() {
         userDatabase.users.push(newUser);
         setUsers([...userDatabase.users]);
         toast({
-            title: "Usuario Invitado",
+            title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Usuario Invitado</span></div>,
             description: `Se ha enviado una invitación a ${email}.`,
         });
         setDialogOpen(false);
