@@ -144,7 +144,7 @@ export default function AlambresPage() {
             const docRef = doc(db, 'almacen_alambres', data.id);
             await setDoc(docRef, data, { merge: true });
              toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
+                title: "Guardado",
                 description: `El alambre Ø ${data.diametro} ha sido guardado exitosamente.`,
             });
             setIsFormOpen(false);
@@ -157,7 +157,7 @@ export default function AlambresPage() {
         try {
             await deleteDoc(doc(db, 'almacen_alambres', item.id));
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
+                title: "Eliminado",
                 description: `El alambre Ø ${item.diametro} fue eliminado.`,
             });
         } catch (error) {
@@ -422,7 +422,7 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
             }, user);
             
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Consumo Registrado</span></div>,
+                title: "Consumo Registrado",
                 description: `Se descontaron ${consumoCalculado.toFixed(3)} Kg de alambre.`,
             });
             resetForm();

@@ -66,7 +66,7 @@ export default function AislantesPage() {
             const docRef = doc(db, 'almacen_aislantes', data.id);
             await setDoc(docRef, data, { merge: true });
              toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Guardado</span></div>,
+                title: "Guardado",
                 description: `El aislante ${data.tipo} de ${data.espesor}mm ha sido guardado.`,
             });
             setIsFormOpen(false);
@@ -79,7 +79,7 @@ export default function AislantesPage() {
         try {
             await deleteDoc(doc(db, 'almacen_aislantes', item.id));
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Eliminado</span></div>,
+                title: "Eliminado",
                 description: `El aislante ${item.tipo} de ${item.espesor}mm fue eliminado.`,
             });
         } catch (error) {
