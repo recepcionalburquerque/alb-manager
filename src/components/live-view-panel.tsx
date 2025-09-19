@@ -54,7 +54,6 @@ type CollaborationGroup = {
     leader: AggregatedTask;
     collaborators: AggregatedTask[];
     groupId: string; // Unique ID for the group, e.g., leader's task ID
-    isAnyParticipantActive: boolean;
 };
 
 type DisplayItem = AggregatedTask | CollaborationGroup;
@@ -103,15 +102,17 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
     const { leader, collaborators } = group;
     const allParticipants = [leader, ...collaborators];
     
-    // Correctly calculate the total time by summing up each participant's contribution.
-    const totalAccumulatedTime = allParticipants.reduce((sum, p) => {
-        // For each participant, calculate their elapsed time up to now.
-        const theirTime = (p.accumulatedTime || 0) + (p.status === 'En Proceso' && p.lastStartTime ? (Date.now() - p.lastStartTime) / 1000 : 0);
-        return sum + theirTime;
-    }, 0);
-
     // Any participant in "En Proceso" makes the whole group active for the timer.
     const isAnyParticipantActive = allParticipants.some(p => p.status === 'En Proceso');
+
+    // Correctly calculate the total time by summing up each participant's contribution.
+    const totalElapsedTime = useMemo(() => {
+        return allParticipants.reduce((sum, p) => {
+            const theirTime = (p.accumulatedTime || 0) + 
+                              (p.status === 'En Proceso' && p.lastStartTime ? (Date.now() - p.lastStartTime) / 1000 : 0);
+            return sum + theirTime;
+        }, 0);
+    }, [allParticipants]);
 
     const getAvatar = (user: AggregatedTask) => {
         const dbUser = userDatabase.users.find(u => u.id === user.userId);
@@ -153,13 +154,11 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                 <div className="flex items-center justify-between text-sm">
                                     <Badge variant="default" className={cn(getStatusColor(leader.status))}>{leader.status}</Badge>
                                     <div className="text-right">
-                                        <p className="font-mono text-sm">
-                                            <LiveTaskTimer task={{ 
-                                                status: isAnyParticipantActive ? 'En Proceso' : 'Pausada', 
-                                                accumulatedTime: totalAccumulatedTime,
-                                                lastStartTime: isAnyParticipantActive ? Date.now() : null 
-                                            }}/>
-                                        </p>
+                                        <LiveTaskTimer task={{ 
+                                            status: isAnyParticipantActive ? 'En Proceso' : 'Pausada', 
+                                            accumulatedTime: totalElapsedTime,
+                                            lastStartTime: isAnyParticipantActive ? Date.now() : null 
+                                        }}/>
                                         <p className="text-xs text-muted-foreground font-mono">Sugerido: {formatHoursAndMinutes(leader.suggestedTime)}</p>
                                     </div>
                                 </div>
@@ -181,7 +180,7 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                             {participant.userName} 
                                             {participant.uniqueId === leader.uniqueId && <span className="text-xs text-muted-foreground"> (Líder)</span>}
                                         </p>
-                                        <Badge variant="default" size="sm" className={cn("text-xs", getStatusColor(participant.status))}>
+                                        <Badge variant="default" className={cn("text-xs", getStatusColor(participant.status))}>
                                             {participant.status}
                                         </Badge>
                                     </div>
@@ -403,15 +402,11 @@ export function LiveViewPanel() {
 
             const collaborators = collaboratorsByLeader.get(task.uniqueId) || [];
             if (collaborators.length > 0) {
-                const allParticipants = [task, ...collaborators];
-                const isAnyParticipantActive = allParticipants.some(p => p.status === 'En Proceso');
-                
                 displayItems.push({
                     isGroup: true,
                     leader: task,
                     collaborators: collaborators,
                     groupId: task.uniqueId,
-                    isAnyParticipantActive,
                 });
             } else {
                 displayItems.push(task);
