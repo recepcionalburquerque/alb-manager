@@ -1,7 +1,7 @@
 // src/app/dashboard/requirements/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useTransition } from 'react';
+import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -132,12 +132,7 @@ export default function RequirementsPage() {
         try {
             await deleteRequirement(reqId);
             toast({
-                 title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Requerimiento Eliminado</span>
-                    </div>
-                ),
+                title: "Requerimiento Eliminado",
                 description: `El requerimiento "${reqDesc}" ha sido eliminado.`,
             });
         } catch (error) {
@@ -190,12 +185,7 @@ export default function RequirementsPage() {
             }
             await setDoc(reqRef, updates, { merge: true });
             toast({
-                 title: (
-                    <div className="flex items-center gap-2">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="font-semibold">Estado Actualizado</span>
-                    </div>
-                ),
+                title: "Estado Actualizado",
                 description: `El estado del requerimiento ha sido cambiado a "${newStatus}".`
             });
         } catch (error) {

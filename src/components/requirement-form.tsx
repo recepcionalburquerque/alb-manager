@@ -108,23 +108,13 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             if (initialData) {
                 await updateRequirement(initialData.id, data);
                  toast({
-                    title: (
-                        <div className="flex items-center gap-2">
-                            <CheckCircle className="h-5 w-5 text-green-600" />
-                            <span className="font-semibold">Requerimiento Actualizado</span>
-                        </div>
-                    ),
+                    title: "Requerimiento Actualizado",
                     description: `El requerimiento "${data.description}" ha sido actualizado.`,
                 });
             } else {
                 await addRequirement(data, user, selectedOt);
                 toast({
-                    title: (
-                        <div className="flex items-center gap-2">
-                            <CheckCircle className="h-5 w-5 text-green-600" />
-                            <span className="font-semibold">Requerimiento Creado</span>
-                        </div>
-                    ),
+                    title: "Requerimiento Creado",
                     description: `El requerimiento "${data.description}" ha sido añadido a la lista.`,
                 });
             }
