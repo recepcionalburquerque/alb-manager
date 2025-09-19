@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -261,7 +262,7 @@ function PaginatedOtSummary() {
         return map;
     }, [idealTimes]);
     
-    const getDisplayRpm = (ot: OT) => {
+    const getDisplayRpm = (ot: { rpm?: string, customRpm?: string }) => {
         if (ot.rpm === 'Otras' && ot.customRpm) return `${ot.customRpm} RPM`;
         if (ot.rpm === 'N/A') return 'N/A';
         return `${ot.rpm} RPM`;
