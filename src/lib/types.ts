@@ -352,3 +352,21 @@ export interface AggregatedActivity {
 export type TaskWithImages = CurrentTaskInfo & {
   imageUrls?: string[];
 };
+
+export interface Requirement {
+  id: string;
+  type: 'Adquisición' | 'Cotización';
+  description: string;
+  status: 'Solicitado' | 'En Cotización' | 'Cotizado' | 'Pedido' | 'Recibido';
+  requesterId: string;
+  requesterName: string;
+  createdAt: number; // timestamp
+  otId: string | null;
+  otCliente: string | null;
+  otDeliveryDate: number | null; // timestamp
+  priority: Priority;
+  purchaseProvider?: string;
+  purchaseCost?: number;
+  purchaseNotes?: string;
+  receivedAt?: number; // timestamp
+}
