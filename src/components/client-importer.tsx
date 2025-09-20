@@ -8,7 +8,7 @@ import { Button } from './ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { UploadCloud, FileText, CheckCircle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import type { Client } from './client-form';
+import type { Client } from '@/lib/types';
 
 interface ClientImporterProps {
   onImport: (data: Omit<Client, 'id'>[]) => void;
