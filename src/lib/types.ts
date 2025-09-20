@@ -98,6 +98,13 @@ export interface CompletedTask extends CurrentTaskInfo {
     completionTimestamp: number;
 }
 
+export interface TaskHistoryDetail {
+  id: string;
+  type: 'session' | 'pause' | 'lunch';
+  startTime: number;
+  endTime: number;
+  duration: number;
+}
 
 export interface Specification {
   tasks: string[];
@@ -330,14 +337,6 @@ export interface TaskAverage {
   totalTime: number; // in seconds
   taskCount: number;
   averageTime: number; // in seconds
-}
-
-export interface TaskHistoryDetail {
-  id: string;
-  type: 'session' | 'pause' | 'lunch';
-  startTime: number;
-  endTime: number;
-  duration: number;
 }
 
 export interface AggregatedActivity {
