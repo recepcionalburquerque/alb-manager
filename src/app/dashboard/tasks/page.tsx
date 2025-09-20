@@ -33,7 +33,7 @@ type Mode = 'selection' | 'manual';
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
   const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
-  const [formData, setFormData] = useState<Partial<OT & {task: string, suggestedTime: number | null, uniqueTaskId: string}>>({});
+  const [formData, setFormData] = useState<Partial<OT & {task: string, suggestedTime: number | null, uniqueTaskId: string, clientSpecifications: Specification[]}>>({});
   
   const [otSearchQuery, setOtSearchQuery] = useState('');
   const [foundOt, setFoundOt] = useState<OT | null>(null);

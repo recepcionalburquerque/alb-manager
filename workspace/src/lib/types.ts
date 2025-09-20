@@ -1,0 +1,372 @@
+// src/lib/types.ts
+import type { Timestamp } from 'firebase/firestore';
+
+export type Priority = 'Normal' | 'Alto' | 'Urgente';
+export type WorkType = 'standard' | 'external_service';
+
+export interface OT {
+  id: string;
+  type: string;
+  power: string;
+  rpm: string;
+  tension: string;
+  status: 'Ingresado' | 'En Proceso' | 'Finalizado';
+  workType?: WorkType;
+  serviceDescription?: string;
+  tasks?: string[]; // Now stores unique task IDs
+  mecanizadoSubTasks?: string[];
+  mecanizadoOtros?: string;
+  customRpm?: string;
+  cliente?: string;
+  marca?: string;
+  observaciones?: string;
+  fallaAparente?: string;
+  prioridad?: Priority;
+  deliveryDate?: number; // Timestamp
+  history?: {
+    adminId: string;
+    newStatus: string;
+    justification: string;
+    timestamp: number;
+  }[];
+  isOutsourced?: boolean;
+}
+
+export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización' | 'Cancelada';
+export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
+
+export interface OTDetails extends OT {
+  task: string;
+  clientSpecifications?: Specification[];
+};
+
+export interface CurrentTaskInfo {
+  otId: string;
+  details: OTDetails;
+  suggestedTime: number | null; // in hours
+  userId: string;
+  status: TaskStatus;
+  taskName?: string; // Added for internal tasks
+  
+  // New timestamp-based fields
+  startTime: number; // The very first time the task was started
+  lastStartTime: number | null; // Timestamp of the last resume action
+  accumulatedTime: number; // Total time in seconds accrued during 'En Proceso' states
+  accumulatedPauseTime: number; // Total time in seconds accrued during 'Pausada' state
+  lastPauseStartTime: number | null; // Timestamp of the last pause action
+
+  uniqueId: string; 
+  requestTime?: number; 
+  completionStatus?: CompletedTaskStatus;
+  transferId?: string;
+  transferInfo?: {
+    fromUserId?: string;
+    toUserId?: string;
+    fromTaskId?: string;
+  }
+  elapsedTime?: number; 
+  originalSuggestedTime?: number | null; 
+  notes?: string;
+  varnishBatchOtIds?: string[];
+  collaborationInfo?: {
+      isCollaborator?: boolean;
+      leaderTaskId?: string;
+      status?: 'pending' | 'active' | 'rejected';
+      collaborators?: { userId: string; taskId: string; status?: string }[];
+  };
+
+  // Sync fields
+  lastHeartbeat?: number;
+  activeTabId?: string;
+
+  // Tracking active non-work activities
+  activePauseId?: string | null;
+  activeLunchId?: string | null;
+
+  // Suspension fields
+  suspensionReason?: string;
+  suspensionTimestamp?: number;
+  origin?: 'rework' | 'outsourced';
+  imageUrls?: string[];
+}
+
+export interface CompletedTask extends CurrentTaskInfo {
+    actualTime: number; // in seconds
+    date: string;
+    userId: string;
+    taskName: string;
+    completionTimestamp: number;
+}
+
+export interface TaskWithImages extends CurrentTaskInfo {
+  imageUrls?: string[];
+}
+
+export interface TaskHistoryDetail {
+  id: string;
+  type: 'session' | 'pause' | 'lunch';
+  startTime: number;
+  endTime: number;
+  duration: number;
+}
+
+export interface Specification {
+  tasks: string[];
+  description: string;
+  autoSelectTask: boolean;
+}
+
+export interface Contact {
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface Client {
+  name: string;
+  tradeName: string;
+  businessName?: string;
+  cuit?: string;
+  paymentTerms?: string;
+  contacts?: Contact[];
+  specifications?: Specification[];
+}
+
+export interface ClientWithId extends Client {
+  id: string;
+}
+
+export interface IdealTime {
+    id: string; // Composite key: e.g., "10 HP-bobinado"
+    power: string;
+    task: string; // The human-readable task label
+    time: number | null;
+}
+
+export type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado' | 'Cancelado';
+export type OrderType = 'Servicio' | 'Venta';
+export type IvaType = '21' | '10.5' | '0';
+
+export interface ItemPedido {
+  id: string; // uuid for react keys
+  quantity: number;
+  description: string;
+  unitPrice?: number | null;
+  deliveryTime?: number | null; // e.g., 7 (days), 0 (immediate)
+  ivaType?: IvaType | null; // IVA per item
+}
+
+export interface Gestion {
+  userId: string;
+  userName: string;
+  timestamp: Timestamp;
+}
+
+export interface Pedido {
+  id: string; // Corresponds to Firestore document ID
+  numeroPedido: string; // Human-readable ID like PED-001
+  clienteId: string;
+  clienteName: string;
+  type: OrderType;
+  status: OrderStatus;
+  priority: Priority;
+  
+  creadoPor: Gestion;
+  ultimaGestion: Gestion;
+
+  fechaCreacion: Timestamp;
+  fechaLimiteCotizacion?: Timestamp | null;
+
+  items: ItemPedido[];
+  
+  condicionesPago?: string | null;
+
+  motivoRechazo?: {
+    razones: string[];
+    detalle?: string;
+  } | null;
+  
+  // Link to other documents
+  otGeneradaId?: string | null;
+  requerimientoGeneradoId?: string | null;
+}
+
+export interface SparePartItem {
+  id: string; // Unique ID for the item row (e.g., 'rodamiento_lm_1')
+  solicitado_label: string; // What the coordinator asked for (e.g., 'Rodamiento LM')
+  entregado_value: string; // What the buyer is providing (e.g., '6203 2RS SKF')
+  entregado_stockId: string | null; // The unique ID of the item in the stock collection (e.g., '6203-2RS-C3-SKF')
+  reservado: boolean; // Replaces 'completed'
+  notes?: string;
+}
+
+
+export interface SparePartsVoucher {
+  id: string;
+  otId: string;
+  otCliente: string;
+  otEquipo: string;
+  requesterId: string;
+  requesterName: string;
+  createdAt: number;
+  completedAt?: number;
+  status: 'Pendiente' | 'Parcial' | 'Completo';
+  items: SparePartItem[];
+}
+
+
+// --- Almacén (Warehouse/Inventory) Types ---
+
+export interface HistorialMovimiento {
+  id: string;
+  fecha: Timestamp;
+  tipo: 'Ingreso' | 'Salida' | 'Ajuste';
+  cantidad: number; // Positivo para ingresos, negativo para salidas/ajustes negativos
+  costoUnitario?: number;
+  otId?: string; // Para salidas
+  proveedor?: string; // Para ingresos
+  notas?: string;
+}
+
+export interface StockItem {
+  id: string; // Firestore document ID
+  cantidad: number;
+  costoUnitario: number;
+  stockMinimo: number;
+  ubicacion?: string;
+  ultimaActualizacion: Timestamp;
+}
+
+export interface Rodamiento extends StockItem {
+  numeracion: string;
+  marca: string;
+}
+
+export interface Reten extends StockItem {
+  medidas: string; // Formato "25-35-7" o "V-25"
+  tipo: 'Retén' | 'V-Ring';
+  diametroInterior: number;
+  diametroExterior: number;
+  espesor: number;
+}
+
+export interface Alambre extends StockItem {
+  diametro: number; // en mm
+  proveedor: string;
+  // la cantidad en StockItem ya representa el peso en Kg
+}
+
+export interface Condensador extends StockItem {
+    capacidad: string;
+    voltaje: string;
+    marca: string;
+    aplicacion: 'Arranque' | 'Trabajo';
+}
+
+export interface Aislante extends StockItem {
+  tipo: 'NPN' | 'DMD' | 'NOMEX';
+  espesor: number; // en mm
+  proveedor: string;
+  // la cantidad en StockItem ya representa el peso en Kg
+}
+
+export interface Bornera extends StockItem {
+  modelo: string;
+  marca: 'WEG' | 'Genérica';
+  alto: number;
+  largo: number;
+  ancho: number;
+  distanciaAnclaje: number;
+}
+
+export interface Sello extends StockItem {
+  diametroEje: number;
+  tipo: 'AF' | 'Cónico';
+  proveedorMarca?: string;
+}
+
+export interface Ventilador extends StockItem {
+  diametroEje: number;
+  diametroExterior: number;
+  marca: 'WEG' | 'Genérica';
+}
+
+export interface Impulsor extends StockItem {
+  id: string;
+  codigoInterno: string; // The user-facing "main model" e.g., "Z6" or "60-45-200-1"
+  modelosCompatibles?: string; // Comma-separated list of other models
+  diametroExterior: number;
+  material: 'Noryl' | 'Bronce';
+  marca?: string;
+}
+
+export interface Cable extends StockItem {
+  seccion: string; // E.g., "2.5mm²"
+  aplicacion?: 'Bobinados' | 'Soldadura' | 'Otra';
+  // la cantidad en StockItem ya representa los metros
+}
+
+export interface DailyActivity {
+    id?: string;
+    userId: string;
+    date: string; // YYYY-MM-DD format
+    type: 'pause' | 'lunch' | 'start_workday' | 'end_workday';
+    startTime: number; // Timestamp
+    endTime?: number; // Timestamp
+    duration?: number; // in seconds
+    reason?: string;
+    status: 'active' | 'completed';
+}
+
+export interface AppSettings {
+  horaDeSuspensionAutomatica: string;
+}
+
+export interface TaskAverage {
+  id: string; // Composite key: e.g., "10 HP-bobinado"
+  totalTime: number; // in seconds
+  taskCount: number;
+  averageTime: number; // in seconds
+}
+
+export interface AggregatedActivity {
+    totalTasks: number;
+    operativeTimeHours: number;
+    pausedTimeHours: number;
+    lunchTimeHours: number;
+    deadTimeHours: number;
+    avgPerformance: 'Eficiente' | 'Normal' | 'Lento' | 'N/A';
+    pausesByReason: Record<string, number>; // reason: totalSeconds
+}
+
+export type EventType = "Reunion" | "Material/Equipos" | "Mantenimiento" | "Destacado";
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  description?: string;
+  eventDate: number; // Timestamp for the day
+  startTime?: string; // "HH:mm" format
+  endTime?: string; // "HH:mm" format
+  type: EventType;
+  createdBy: string; // User ID
+  createdAt: number; // Timestamp
+}
+
+export interface Requirement {
+  id: string;
+  type: 'Adquisición' | 'Cotización';
+  description: string;
+  status: 'Solicitado' | 'En Cotización' | 'Cotizado' | 'Pedido' | 'Recibido';
+  requesterId: string;
+  requesterName: string;
+  createdAt: number; // timestamp
+  otId: string | null;
+  otCliente: string | null;
+  otDeliveryDate: number | null; // timestamp
+  priority: Priority;
+  purchaseProvider?: string;
+  purchaseCost?: number;
+  purchaseNotes?: string;
+  receivedAt?: number; // timestamp
+}
