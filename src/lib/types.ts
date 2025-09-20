@@ -1,5 +1,7 @@
 // src/lib/types.ts
 import type { Timestamp } from 'firebase/firestore';
+import type { OT } from '@/lib/types';
+import type { Specification } from '@/components/client-form';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 export type WorkType = 'standard' | 'external_service';
@@ -31,6 +33,12 @@ export interface OT {
   }[];
   isOutsourced?: boolean;
 }
+
+export type OTDetails = OT & {
+  task: string;
+  clientSpecifications?: Specification[];
+};
+
 
 export interface IdealTime {
     id: string; // Composite key: e.g., "10 HP-bobinado"
@@ -228,8 +236,4 @@ export interface CalendarEvent {
   type: EventType;
   createdBy: string; // User ID
   createdAt: number; // Timestamp
-}
-
-export interface TaskWithImages {
-  imageUrls?: string[];
 }

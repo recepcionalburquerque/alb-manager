@@ -7,7 +7,7 @@ import { TaskTracker } from "@/components/task-tracker";
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
 import type { TaskStatus } from '@/components/task-tracker';
-import type { OT, Priority } from '../../ots/page';
+import type { Priority, OT, OTDetails } from '@/lib/types';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
@@ -29,11 +29,6 @@ interface LoggedInUser {
     id: string;
     name: string;
     role: string;
-}
-
-export interface OTDetails extends OT {
-  task: string;
-  clientSpecifications?: Specification[];
 }
 
 export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
