@@ -1,6 +1,5 @@
 // src/lib/types.ts
 import type { Timestamp } from 'firebase/firestore';
-import type { Specification } from '@/components/client-form';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 export type WorkType = 'standard' | 'external_service';
@@ -33,14 +32,39 @@ export interface OT {
   isOutsourced?: boolean;
 }
 
-export type OTDetails = OT & {
+export interface Specification {
+  tasks: string[];
+  description: string;
+  autoSelectTask: boolean;
+}
+
+export interface Contact {
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface Client {
+  name: string;
+  tradeName: string;
+  businessName?: string;
+  cuit?: string;
+  paymentTerms?: string;
+  contacts?: Contact[];
+  specifications?: Specification[];
+}
+
+export interface ClientWithId extends Client {
+  id: string;
+}
+
+export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
+export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
+
+export interface OTDetails extends OT {
   task: string;
   clientSpecifications?: Specification[];
 };
-
-export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
-
-export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
 
 export interface CurrentTaskInfo {
   otId: string;

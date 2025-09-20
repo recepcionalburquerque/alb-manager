@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
-import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
+import type { CurrentTaskInfo, TaskStatus } from "@/lib/types";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -29,9 +29,6 @@ const PhotoUploader = dynamic(() => import('@/components/photo-uploader').then(m
   ssr: false,
   loading: () => <div className="flex items-center justify-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
 });
-
-
-export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
 
 const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data';
 const MAX_COLLABORATORS = 2;

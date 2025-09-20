@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { TaskTracker } from "@/components/task-tracker";
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
-import type { TaskStatus, CurrentTaskInfo, CompletedTask, OTDetails } from '@/lib/types';
+import type { TaskStatus, CurrentTaskInfo, CompletedTask, OTDetails, Specification } from '@/lib/types';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
@@ -19,7 +19,6 @@ import { userDatabase } from '@/lib/mock-data';
 import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, finishCollaborativeTask, reEvaluateOtStatus, updateOt, endActivity, addDoc, collection, getTasksForOt, startActivity } from '@/lib/firestore';
 import { onSnapshot, doc, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { ClientWithId, Specification } from '@/components/client-form';
 import { useAppSettings } from '../../layout'; // Importar el hook
 import { toZonedTime, format as formatTz } from 'date-fns-tz';
 

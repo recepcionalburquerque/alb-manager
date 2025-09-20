@@ -22,7 +22,7 @@ import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { addPedido, getClients, updatePedido, deletePedido, convertPedidoToRequirement } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
-import type { Pedido, OrderStatus, OrderType, ItemPedido, IvaType } from '@/lib/types';
+import type { Pedido, OrderStatus, OrderType, ItemPedido, IvaType, ClientWithId } from '@/lib/types';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -31,7 +31,6 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import type { ClientWithId } from '@/components/client-form';
 import { debounce } from 'lodash';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -861,5 +860,3 @@ export default function CrmPage() {
         </div>
     );
 }
-    
-
