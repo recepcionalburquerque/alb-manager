@@ -329,3 +329,10 @@ export interface CalendarEvent {
 export interface AppSettings {
   horaDeSuspensionAutomatica: string;
 }
+
+export interface TaskAverage {
+  id: string; // Composite key: e.g., "10 HP-bobinado"
+  totalTime: number; // in seconds
+  taskCount: number;
+  averageTime: number; // in seconds
+}
