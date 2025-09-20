@@ -1,4 +1,3 @@
-
 // src/app/dashboard/tasks/assigned/page.tsx
 'use client';
 
@@ -8,10 +7,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useRouter } from 'next/navigation';
-import type { CurrentTaskInfo } from '../current/page';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
-import type { Priority } from '../../ots/page';
+import type { CurrentTaskInfo, Priority } from '@/lib/types';
 import { getCurrentTaskForUser, updateTask, deleteField } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, and } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
