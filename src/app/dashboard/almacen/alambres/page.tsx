@@ -10,7 +10,7 @@ import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Alambre } from '@/lib/types';
+import { Alambre, OT } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp, query, where, getDocs } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
@@ -27,7 +27,6 @@ import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import type { OT } from '@/app/dashboard/ots/page';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { registerAlambreConsumption } from '@/lib/firestore';
