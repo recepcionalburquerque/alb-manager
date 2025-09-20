@@ -5,7 +5,8 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { SidebarProvider, Sidebar, SidebarInset } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { UserMenu } from '@/components/user-menu';
-import { onAppSettingsChange, AppSettings } from '@/lib/firestore';
+import { onAppSettingsChange } from '@/lib/firestore';
+import type { AppSettings } from '@/lib/types';
 import { useTabSession } from '@/hooks/use-tab-session';
 
 // 1. Create a context for the app settings
