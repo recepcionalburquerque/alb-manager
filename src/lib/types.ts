@@ -32,32 +32,6 @@ export interface OT {
   isOutsourced?: boolean;
 }
 
-export interface Specification {
-  tasks: string[];
-  description: string;
-  autoSelectTask: boolean;
-}
-
-export interface Contact {
-  name: string;
-  phone?: string;
-  email?: string;
-}
-
-export interface Client {
-  name: string;
-  tradeName: string;
-  businessName?: string;
-  cuit?: string;
-  paymentTerms?: string;
-  contacts?: Contact[];
-  specifications?: Specification[];
-}
-
-export interface ClientWithId extends Client {
-  id: string;
-}
-
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización' | 'Cancelada';
 export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
 
@@ -124,9 +98,32 @@ export interface CompletedTask extends CurrentTaskInfo {
     completionTimestamp: number;
 }
 
-export type TaskWithImages = CurrentTaskInfo & {
-  imageUrls?: string[];
-};
+
+export interface Specification {
+  tasks: string[];
+  description: string;
+  autoSelectTask: boolean;
+}
+
+export interface Contact {
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface Client {
+  name: string;
+  tradeName: string;
+  businessName?: string;
+  cuit?: string;
+  paymentTerms?: string;
+  contacts?: Contact[];
+  specifications?: Specification[];
+}
+
+export interface ClientWithId extends Client {
+  id: string;
+}
 
 export interface IdealTime {
     id: string; // Composite key: e.g., "10 HP-bobinado"
@@ -134,7 +131,6 @@ export interface IdealTime {
     task: string; // The human-readable task label
     time: number | null;
 }
-
 
 export type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado' | 'Cancelado';
 export type OrderType = 'Servicio' | 'Venta';
@@ -311,7 +307,6 @@ export interface DailyActivity {
     status: 'active' | 'completed';
 }
 
-// --- NEW CALENDAR EVENT TYPES ---
 export type EventType = "Reunion" | "Material/Equipos" | "Mantenimiento" | "Destacado";
 
 export interface CalendarEvent {
@@ -354,3 +349,7 @@ export interface AggregatedActivity {
     avgPerformance: 'Eficiente' | 'Normal' | 'Lento' | 'N/A';
     pausesByReason: Record<string, number>; // reason: totalSeconds
 }
+
+export type TaskWithImages = CurrentTaskInfo & {
+  imageUrls?: string[];
+};

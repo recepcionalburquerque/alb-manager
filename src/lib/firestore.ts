@@ -25,7 +25,7 @@ import {
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
-import type { CurrentTaskInfo, CompletedTask, OTDetails, AuthorizationRequest, AuthorizationRecord, Client, ClientWithId, Specification, Requirement, TaskHistoryDetail, AggregatedActivity, Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher, Alambre, OT, Priority, IdealTime, AppSettings, TaskAverage } from './types';
+import type { CurrentTaskInfo, CompletedTask, OTDetails, AuthorizationRequest, AuthorizationRecord, Client, ClientWithId, Specification, Requirement, TaskHistoryDetail, AggregatedActivity, Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, TaskWithImages, Aislante, SparePartsVoucher, Alambre, OT, Priority, IdealTime, AppSettings, TaskAverage, CalendarEvent } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
 
@@ -1820,4 +1820,227 @@ export async function getTasksForOtEditor(otId: string): Promise<CompletedTask[]
         console.error("Error fetching tasks for OT editor: ", error);
         throw new Error("Could not fetch tasks from Firestore.");
     }
+}
+
+
+export async function getTaskSessionDetails(taskId: string): Promise<TaskHistoryDetail[]> {
+    await waitForAuth();
+    try {
+        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
+        const q = query(historyCollectionRef, where('type', '==', 'session'));
+        const snapshot = await getDocs(q);
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as TaskHistoryDetail));
+    } catch (error) {
+        console.error("Error fetching task session details:", error);
+        throw new Error("Could not fetch task history.");
+    }
+}
+
+export async function updateTaskSession(taskId: string, sessionId: string, newStartTime: number, newEndTime: number): Promise<void> {
+    await waitForAuth();
+
+    await runTransaction(db, async (transaction) => {
+        const taskRef = doc(TasksCollection, taskId);
+        const sessionRef = doc(collection(db, 'tasks', taskId, 'history'), sessionId);
+        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
+
+        // 1. Update the specific session
+        const newDuration = Math.floor((newEndTime - newStartTime) / 1000);
+        if (newDuration < 0) throw new Error("La fecha de fin no puede ser anterior a la de inicio.");
+
+        transaction.update(sessionRef, {
+            startTime: newStartTime,
+            endTime: newEndTime,
+            duration: newDuration,
+        });
+
+        // 2. Recalculate the total accumulatedTime for the parent task
+        const allSessionsSnap = await getDocs(query(historyCollectionRef)); // Non-transactional read is ok here
+        
+        let totalAccumulatedTime = 0;
+        allSessionsSnap.forEach(doc => {
+            if (doc.id === sessionId) {
+                totalAccumulatedTime += newDuration;
+            } else {
+                totalAccumulatedTime += (doc.data() as TaskHistoryDetail).duration || 0;
+            }
+        });
+        
+        // 3. Update the parent task with the new total
+        transaction.update(taskRef, {
+            accumulatedTime: totalAccumulatedTime,
+            actualTime: totalAccumulatedTime,
+        });
+    });
+
+    await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
+}
+
+export async function deleteTaskSession(taskId: string, sessionId: string): Promise<void> {
+    await waitForAuth();
+    
+    await runTransaction(db, async (transaction) => {
+        const taskRef = doc(TasksCollection, taskId);
+        const sessionRef = doc(collection(db, 'tasks', taskId, 'history'), sessionId);
+        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
+
+        // 1. Delete the session
+        transaction.delete(sessionRef);
+
+        // 2. Recalculate total time
+        const allSessionsSnap = await getDocs(query(historyCollectionRef));
+        let totalAccumulatedTime = 0;
+        allSessionsSnap.forEach(doc => {
+            if (doc.id !== sessionId) {
+                 totalAccumulatedTime += (doc.data() as TaskHistoryDetail).duration || 0;
+            }
+        });
+
+        // 3. Update parent task
+        transaction.update(taskRef, {
+            accumulatedTime: totalAccumulatedTime,
+            actualTime: totalAccumulatedTime,
+        });
+    });
+
+    await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
+}
+
+export async function addTaskSession(taskId: string, startTime: number, endTime: number, userId: string): Promise<void> {
+    await waitForAuth();
+    
+    await runTransaction(db, async (transaction) => {
+        const taskRef = doc(TasksCollection, taskId);
+        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
+        const newSessionRef = doc(historyCollectionRef);
+        
+        const taskSnap = await transaction.get(taskRef);
+        if (!taskSnap.exists()) throw new Error("La tarea principal no existe.");
+        
+        // 1. Add the new session
+        const newDuration = Math.floor((endTime - startTime) / 1000);
+        if (newDuration < 0) throw new Error("La fecha de fin no puede ser anterior a la de inicio.");
+        
+        transaction.set(newSessionRef, {
+            type: 'session',
+            startTime,
+            endTime,
+            duration: newDuration,
+        });
+
+        // 2. Recalculate total time
+        const allSessionsSnap = await getDocs(query(historyCollectionRef)); // Non-transactional read OK
+        let totalAccumulatedTime = newDuration;
+        allSessionsSnap.forEach(doc => {
+            totalAccumulatedTime += (doc.data() as TaskHistoryDetail).duration || 0;
+        });
+
+        // 3. Update parent task
+        const updates: Partial<CompletedTask> = {
+            accumulatedTime: totalAccumulatedTime,
+            actualTime: totalAccumulatedTime,
+        };
+        
+        // If the task was 'Pendiente', we need to fill in more details
+        if (taskSnap.data().status === 'Pendiente') {
+            updates.userId = userId;
+            updates.status = 'Finalizada';
+            updates.completionStatus = 'Finalizada';
+            updates.completionTimestamp = endTime;
+            updates.startTime = startTime;
+            updates.date = new Date(endTime).toLocaleDateString('es-AR');
+        }
+
+        transaction.update(taskRef, updates);
+    });
+
+     await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
+}
+
+// --- Image Upload Management ---
+const storage = getStorage();
+
+export const uploadTaskImage = (
+    file: File,
+    otId: string,
+    taskId: string,
+    client: string,
+    taskName: string,
+    onProgress: (progress: number) => void,
+    onComplete: (downloadURL: string) => void,
+    onError: (error: Error) => void
+) => {
+    const filePath = `ots/${otId}/${taskId}/${file.name}_${Date.now()}`;
+    const storageRef = ref(storage, filePath);
+    const uploadTask = uploadBytesResumable(storageRef, file);
+
+    uploadTask.on('state_changed',
+        (snapshot) => {
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            onProgress(progress);
+        },
+        (error) => {
+            console.error("Upload failed:", error);
+            onError(error);
+        },
+        async () => {
+            const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+            
+            // Now, update the Firestore document with the new URL
+            const taskRef = doc(db, 'tasks', taskId);
+            await updateDoc(taskRef, {
+                imageUrls: arrayUnion(downloadURL)
+            });
+
+            onComplete(downloadURL);
+        }
+    );
+};
+
+export const deleteTaskImage = async (fileUrl: string, taskId: string) => {
+    await waitForAuth();
+    const storageRef = ref(storage, fileUrl);
+    
+    // 1. Delete from Storage
+    await deleteObject(storageRef);
+
+    // 2. Delete from Firestore array
+    const taskRef = doc(db, 'tasks', taskId);
+    const taskSnap = await getDoc(taskRef);
+    if (taskSnap.exists()) {
+        const taskData = taskSnap.data() as TaskWithImages;
+        const updatedUrls = (taskData.imageUrls || []).filter(url => url !== fileUrl);
+        await updateDoc(taskRef, { imageUrls: updatedUrls });
+    }
+};
+
+// --- Calendar Event Management ---
+export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'createdBy' | 'createdAt'>, eventId?: string): Promise<void> {
+    await waitForAuth();
+    const user = auth.currentUser;
+    if (!user) throw new Error("User not authenticated.");
+
+    const docRef = eventId ? doc(CalendarEventsCollection, eventId) : doc(CalendarEventsCollection);
+    
+    const baseData: CalendarEvent = {
+        id: docRef.id,
+        ...eventData,
+        createdBy: user.uid,
+        createdAt: Date.now(),
+    };
+    
+    if (eventId) {
+        const existingDoc = await getDoc(docRef);
+        if (existingDoc.exists()) {
+            baseData.createdAt = existingDoc.data().createdAt;
+        }
+    }
+
+    await setDoc(docRef, baseData, { merge: true });
+}
+
+export async function deleteCalendarEvent(eventId: string): Promise<void> {
+    await waitForAuth();
+    const eventRef = doc(CalendarEventsCollection, eventId);
+    await deleteDoc(eventRef);
 }
