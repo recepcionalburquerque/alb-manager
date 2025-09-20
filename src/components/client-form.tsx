@@ -14,17 +14,12 @@ import { doc, setDoc, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Separator } from './ui/separator';
 import { Card, CardHeader, CardTitle, CardContent } from './ui/card';
+import type { Client, ClientWithId } from '@/lib/types';
 
 const contactSchema = z.object({
     name: z.string().min(1, "El nombre es requerido."),
     phone: z.string().optional(),
     email: z.string().email("Debe ser un email válido.").optional().or(z.literal('')),
-});
-
-const specificationSchema = z.object({
-    tasks: z.array(z.string()).min(1, "Debe seleccionar al menos una tarea."),
-    description: z.string().min(1, "La descripción es requerida."),
-    autoSelectTask: z.boolean().default(false),
 });
 
 // Unify the schema to be the source of truth
@@ -37,15 +32,6 @@ const clientFormSchema = z.object({
     contacts: z.array(contactSchema).optional(),
 });
 
-export type Contact = z.infer<typeof contactSchema>;
-export type Specification = z.infer<typeof specificationSchema>;
-// The Client type now derives from the schema and adds non-form properties
-export type Client = z.infer<typeof clientFormSchema> & {
-    specifications?: Specification[];
-};
-export interface ClientWithId extends Client {
-    id: string;
-}
 
 interface ClientFormProps {
     initialData?: ClientWithId | null;

@@ -15,7 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { CurrentTaskInfo } from '../../tasks/current/page';
+import type { CurrentTaskInfo } from '@/lib/types';
 import { format, toZonedTime } from 'date-fns-tz';
 import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration, findAndRemoveAnomalousPauses, getAppSettings, saveAppSettings, AppSettings } from '@/lib/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';

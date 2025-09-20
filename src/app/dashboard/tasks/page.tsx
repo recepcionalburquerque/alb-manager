@@ -12,27 +12,19 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowRight, ArrowLeft, Edit, Activity, Search, X, AlertCircle, Loader2, AlertTriangle, Info, Clock, Calendar, Wrench } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID, internalTasks } from '@/lib/constants';
-import type { OT, Priority } from '../ots/page';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
-import { CurrentTaskInfo, CompletedTask } from './current/page';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, startActivity, IdealTime, addDoc, collection, doc, setDoc, updateOt, getTasksForOt } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, startActivity, addDoc, collection, doc, setDoc, updateOt, getTasksForOt } from '@/lib/firestore';
 import { getDocs, query, where, or, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { Client, ClientWithId, Specification } from '@/components/client-form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
-import type { SparePartsVoucher } from '@/lib/types';
+import type { OT, Priority, ClientWithId, Specification, CurrentTaskInfo, CompletedTask, IdealTime, SparePartsVoucher } from '@/lib/types';
 
-
-export interface OTDetails extends OT {
-  task: string;
-  clientSpecifications?: Specification[];
-}
 
 const HEARTBEAT_THRESHOLD = 30000; // 30 seconds
 
@@ -41,7 +33,7 @@ type Mode = 'selection' | 'manual';
 export default function TasksPage() {
   const [mode, setMode] = useState<Mode>('selection');
   const [completedTasks, setCompletedTasks] = useState<CompletedTask[]>([]);
-  const [formData, setFormData] = useState<Partial<OTDetails & {suggestedTime: number | null, uniqueTaskId: string}>>({});
+  const [formData, setFormData] = useState<Partial<OT & {task: string, suggestedTime: number | null, uniqueTaskId: string}>>({});
   
   const [otSearchQuery, setOtSearchQuery] = useState('');
   const [foundOt, setFoundOt] = useState<OT | null>(null);
@@ -313,7 +305,7 @@ export default function TasksPage() {
   };
 
 
-  const handleFormChange = (field: keyof OTDetails | 'uniqueTaskId', value: string) => {
+  const handleFormChange = (field: keyof (OT & {task: string, uniqueTaskId: string}), value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
      if(field === 'uniqueTaskId') {
         const selectedTask = tasksForSelectedOt.find(t => t.uniqueId === value);
@@ -323,7 +315,7 @@ export default function TasksPage() {
     }
   };
   
-  const getDisplayRpm = (details: Partial<OTDetails>) => {
+  const getDisplayRpm = (details: Partial<OT>) => {
     if (details.rpm === 'Otras' && details.customRpm) {
       return `${details.customRpm} RPM`;
     }
@@ -413,11 +405,11 @@ export default function TasksPage() {
                     <AlertCircle className="mx-auto h-12 w-12 text-yellow-600" />
                     <CardTitle className="text-yellow-800">Ya tienes una tarea en curso</CardTitle>
                     <CardDescription className="text-yellow-700">
-                        Debes finalizar o suspender tu tarea actual antes de poder iniciar una nueva.
+                         Debes finalizar o suspender tu tarea actual antes de poder iniciar una nueva.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="text-center">
-                     <Button asChild>
+                 <CardContent className="text-center">
+                    <Button asChild>
                         <Link href="/dashboard/tasks/current">
                             Ir a la Tarea en Curso <ArrowRight className="ml-2 h-4 w-4" />
                         </Link>

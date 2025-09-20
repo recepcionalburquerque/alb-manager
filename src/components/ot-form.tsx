@@ -15,17 +15,15 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
-import type { OT, Priority } from '@/app/dashboard/ots/page';
 import { Checkbox } from './ui/checkbox';
 import { getClients, getIdealTimes, getTasksForOt } from '@/lib/firestore';
-import type { ClientWithId, Specification } from './client-form';
 import { debounce } from 'lodash';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
+import type { OT, Priority, ClientWithId, Specification, CurrentTaskInfo, IdealTime } from '@/lib/types';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
