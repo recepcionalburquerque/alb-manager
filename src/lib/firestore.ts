@@ -25,7 +25,7 @@ import {
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
-import type { CurrentTaskInfo, CompletedTask, OTDetails, AuthorizationRequest, AuthorizationRecord, Client, ClientWithId, Specification, Requirement, TaskAverage, AppSettings, TaskHistoryDetail, AggregatedActivity, Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher, Alambre, OT, Priority, IdealTime } from './types';
+import type { CurrentTaskInfo, CompletedTask, OTDetails, AuthorizationRequest, AuthorizationRecord, Client, ClientWithId, Specification, Requirement, TaskAverage, TaskHistoryDetail, AggregatedActivity, Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher, Alambre, OT, Priority, IdealTime, AppSettings } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
 

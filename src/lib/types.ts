@@ -58,7 +58,7 @@ export interface ClientWithId extends Client {
   id: string;
 }
 
-export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
+export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización' | 'Cancelada';
 export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
 
 export interface OTDetails extends OT {
@@ -324,4 +324,8 @@ export interface CalendarEvent {
   type: EventType;
   createdBy: string; // User ID
   createdAt: number; // Timestamp
+}
+
+export interface AppSettings {
+  horaDeSuspensionAutomatica: string;
 }
