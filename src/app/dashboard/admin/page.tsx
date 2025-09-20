@@ -12,7 +12,6 @@ import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
-import type { OT, Priority } from '../ots/page';
 import { userDatabase } from '@/lib/mock-data';
 import type { CompletedTask, CurrentTaskInfo } from '../tasks/current/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
@@ -22,7 +21,7 @@ import { AiAgentChat } from '@/components/ai-agent-chat';
 import { onSnapshot, collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { IdealTime } from '@/lib/firestore';
-import type { SparePartsVoucher } from '@/lib/types';
+import type { SparePartsVoucher, OT, Priority } from '@/lib/types';
 import { PriorityIcon } from '@/components/priority-icon';
 import { cn } from '@/lib/utils';
 
