@@ -13,9 +13,7 @@ import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
-import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
 import { LiveTaskTimer } from '@/components/live-task-timer';
-import type { OT } from '@/app/dashboard/ots/page';
 import { PriorityIcon } from '@/components/priority-icon';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
@@ -24,6 +22,7 @@ import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { FuelCanIcon } from './icons/fuel-can-icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
+import type { CurrentTaskInfo, OT } from '@/lib/types';
 
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
