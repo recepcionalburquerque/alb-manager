@@ -85,6 +85,7 @@ export interface CurrentTaskInfo {
   // Suspension fields
   suspensionReason?: string;
   suspensionTimestamp?: number;
+  origin?: 'rework' | 'outsourced';
 }
 
 export interface CompletedTask extends CurrentTaskInfo {
