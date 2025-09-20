@@ -6,14 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { User, Shuffle, BrainCircuit, CheckCircle } from "lucide-react";
-import type { CurrentTaskInfo } from '../tasks/current/page';
+import type { CurrentTaskInfo, Priority } from '@/lib/types';
 import { userDatabase } from '@/lib/mock-data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
-import type { Priority } from '../ots/page';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { getSuspendedTasks, reassignTask } from '@/lib/firestore';
 import { onSnapshot, collection, query, where } from 'firebase/firestore';
