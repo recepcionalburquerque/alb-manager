@@ -25,13 +25,9 @@ import {
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
-import type { CurrentTaskInfo, CompletedTask, OTDetails } from '@/app/dashboard/tasks/current/page';
-import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
-import type { Client, ClientWithId, Specification } from '@/components/client-form';
+import type { CurrentTaskInfo, CompletedTask, OTDetails, AuthorizationRequest, AuthorizationRecord, Client, ClientWithId, Specification, Requirement, TaskAverage, AppSettings, TaskHistoryDetail, AggregatedActivity, Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher, Alambre, OT, Priority, IdealTime } from './types';
 import { availableTasks } from './constants';
-import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher, Alambre, OT, Priority, IdealTime } from './types';
 
 
 // --- NEW COLLABORATION TYPES ---
@@ -52,35 +48,6 @@ export interface CollaborationRecord extends CollaborationRequest {
     status: 'Aprobada' | 'Rechazada';
     processedBy: string; // Coordinator User ID
     processedAt: number;
-}
-
-export interface TaskAverage {
-    id: string; // Composite key: e.g., "10 HP-bobinado"
-    totalTime: number; // in seconds
-    taskCount: number;
-    averageTime: number; // in seconds
-}
-
-export interface AppSettings {
-    horaDeSuspensionAutomatica: string; // e.g., "18:05"
-}
-
-export interface TaskHistoryDetail {
-    id: string; // Firestore document ID for the history record
-    type: 'session'; // Simplified to only show work sessions
-    startTime: number;
-    endTime: number;
-    duration: number; // in seconds
-}
-
-export interface AggregatedActivity {
-    totalTasks: number;
-    operativeTimeHours: number;
-    pausedTimeHours: number;
-    lunchTimeHours: number;
-    deadTimeHours: number;
-    avgPerformance: 'Eficiente' | 'Normal' | 'Lento' | 'N/A';
-    pausesByReason: Record<string, number>;
 }
 
 

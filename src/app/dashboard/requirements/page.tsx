@@ -27,9 +27,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { userDatabase } from '@/lib/mock-data';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { CurrentTaskInfo } from '../tasks/current/page';
 import { Separator } from '@/components/ui/separator';
-import type { OT, Priority } from '@/lib/types';
+import type { OT, Priority, CurrentTaskInfo } from '@/lib/types';
 
 export interface Requirement {
     id: string;
