@@ -1212,7 +1212,7 @@ interface User {
   id: string;
   name: string;
 }
-type RequirementFormData = Omit<Requirement, 'id' | 'status' | 'requesterId' | 'requesterName' | 'createdAt'>;
+type RequirementFormData = Omit<Requirement, 'id' | 'status' | 'requesterId' | 'requesterName' | 'createdAt' | 'otCliente' | 'otDeliveryDate'>;
 
 export async function addRequirement(data: RequirementFormData, user: User, ot: OT | null): Promise<void> {
     await waitForAuth();
@@ -1220,8 +1220,7 @@ export async function addRequirement(data: RequirementFormData, user: User, ot: 
     const newReqRef = doc(collection(db, 'requirements'));
 
     const newRequirement: Omit<Requirement, 'id'> = {
-        type: data.type,
-        description: data.description,
+        ...data,
         status: 'Solicitado',
         requesterId: user.id,
         requesterName: user.name,
