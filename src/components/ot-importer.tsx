@@ -7,7 +7,7 @@ import * as XLSX from 'xlsx';
 import { Button } from './ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { UploadCloud, FileText, CheckCircle } from 'lucide-react';
-import type { OT } from '@/app/dashboard/ots/page';
+import type { OT } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
 interface OtImporterProps {
