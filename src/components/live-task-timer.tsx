@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import type { TaskStatus } from "@/components/task-tracker";
+import type { TaskStatus } from "@/lib/types";
 
 interface LiveTaskTimerProps {
     task: {
