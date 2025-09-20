@@ -1,7 +1,7 @@
 // src/components/priority-icon.tsx
 'use client';
 
-import type { Priority } from '@/app/dashboard/ots/page';
+import type { Priority } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import React from 'react';
 
