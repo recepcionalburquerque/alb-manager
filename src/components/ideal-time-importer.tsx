@@ -10,7 +10,8 @@ import { UploadCloud, FileText, CheckCircle, Info } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks } from '@/lib/constants';
-import { upsertIdealTime, IdealTime } from '@/lib/firestore';
+import { upsertIdealTime } from '@/lib/firestore';
+import type { IdealTime } from '@/lib/types';
 
 interface ExcelRow {
     'Potencia': string;
