@@ -336,3 +336,11 @@ export interface TaskAverage {
   taskCount: number;
   averageTime: number; // in seconds
 }
+
+export interface TaskHistoryDetail {
+  id: string;
+  type: 'session' | 'pause' | 'lunch';
+  startTime: number;
+  endTime: number;
+  duration: number;
+}
