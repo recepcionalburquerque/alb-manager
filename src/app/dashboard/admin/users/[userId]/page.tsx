@@ -19,7 +19,7 @@ import type { CompletedTask } from '../../../tasks/current/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import type { IdealTime, TaskHistoryDetail, AggregatedActivity } from '@/lib/firestore';
+import type { TaskHistoryDetail, AggregatedActivity, IdealTime } from '@/lib/firestore';
 import type { DailyActivity } from '@/lib/types';
 import { onSnapshot, query, collection, where, getDocs, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';

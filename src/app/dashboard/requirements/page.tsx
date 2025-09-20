@@ -15,7 +15,6 @@ import { cn } from "@/lib/utils";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, setDoc, addDoc, collection as firestoreCollection } from 'firebase/firestore';
-import type { Priority, OT } from '../ots/page';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -30,6 +29,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { CurrentTaskInfo } from '../tasks/current/page';
 import { Separator } from '@/components/ui/separator';
+import type { OT, Priority } from '@/lib/types';
 
 export interface Requirement {
     id: string;
@@ -181,7 +181,7 @@ export default function RequirementsPage() {
             const reqRef = doc(db, 'requirements', reqId);
             const updates: Partial<Requirement> = { status: newStatus };
             if (newStatus === 'Recibido') {
-                updates.receivedAt = Date.now();
+                (updates as Partial<Requirement>).receivedAt = Date.now();
             }
             await setDoc(reqRef, updates, { merge: true });
             toast({

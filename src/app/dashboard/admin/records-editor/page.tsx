@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { FileClock, Search, Loader2, ServerCrash, User, Clock, MoreVertical, ChevronsUpDown, Edit, Save, X, Trash2, PlusCircle } from 'lucide-react';
 import { getOtForEditor, getTasksForOtEditor, getTaskSessionDetails, TaskHistoryDetail, updateTaskSession, deleteTaskSession, addTaskSession } from '@/lib/firestore';
-import type { OT } from '@/app/dashboard/ots/page';
+import type { OT } from '@/lib/types';
 import type { CompletedTask } from '@/app/dashboard/tasks/current/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';

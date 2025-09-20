@@ -1,7 +1,37 @@
 // src/lib/types.ts
 import type { Timestamp } from 'firebase/firestore';
-import type { Priority, WorkType } from '@/app/dashboard/ots/page';
-import type { OTDetails, TaskStatus } from '@/app/dashboard/tasks/current/page';
+
+export type Priority = 'Normal' | 'Alto' | 'Urgente';
+export type WorkType = 'standard' | 'external_service';
+
+export interface OT {
+  id: string;
+  type: string;
+  power: string;
+  rpm: string;
+  tension: string;
+  status: 'Ingresado' | 'En Proceso' | 'Finalizado';
+  workType?: WorkType;
+  serviceDescription?: string;
+  tasks?: string[]; // Now stores unique task IDs
+  mecanizadoSubTasks?: string[];
+  mecanizadoOtros?: string;
+  customRpm?: string;
+  cliente?: string;
+  marca?: string;
+  observaciones?: string;
+  fallaAparente?: string;
+  prioridad?: Priority;
+  deliveryDate?: number; // Timestamp
+  history?: {
+    adminId: string;
+    newStatus: string;
+    justification: string;
+    timestamp: number;
+  }[];
+  isOutsourced?: boolean;
+}
+
 
 export type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado' | 'Cancelado';
 export type OrderType = 'Servicio' | 'Venta';
@@ -193,5 +223,6 @@ export interface CalendarEvent {
   createdAt: number; // Timestamp
 }
 
-// THIS TYPE IS NOW DEPRECATED AND WILL BE REMOVED. Use CurrentTaskInfo directly.
-export type TaskWithImages = {}
+export interface TaskWithImages {
+  imageUrls?: string[];
+}

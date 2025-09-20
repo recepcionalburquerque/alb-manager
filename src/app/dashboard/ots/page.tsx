@@ -32,42 +32,12 @@ import { ServiceForm } from '@/components/service-form';
 import type { CurrentTaskInfo } from '../tasks/current/page';
 import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
 import { SparePartsForm } from '@/components/spare-parts-form';
-import type { SparePartsVoucher, TaskWithImages } from '@/lib/types';
+import type { SparePartsVoucher } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ImageGalleryDialog } from '@/components/ImageGalleryDialog';
+import type { OT, Priority } from '@/lib/types';
 
-
-export type Priority = 'Normal' | 'Alto' | 'Urgente';
-export type WorkType = 'standard' | 'external_service';
-
-export interface OT {
-  id: string;
-  type: string;
-  power: string;
-  rpm: string;
-  tension: string;
-  status: 'Ingresado' | 'En Proceso' | 'Finalizado';
-  workType?: WorkType;
-  serviceDescription?: string;
-  tasks?: string[]; // Now stores unique task IDs
-  mecanizadoSubTasks?: string[];
-  mecanizadoOtros?: string;
-  customRpm?: string;
-  cliente?: string;
-  marca?: string;
-  observaciones?: string;
-  fallaAparente?: string;
-  prioridad?: Priority;
-  deliveryDate?: number; // Timestamp
-  history?: {
-    adminId: string;
-    newStatus: string;
-    justification: string;
-    timestamp: number;
-  }[];
-  isOutsourced?: boolean;
-}
 
 const OTS_PER_PAGE = 10;
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -129,7 +99,7 @@ function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNe
 export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
-  const [allTasks, setAllTasks] = useState<(CurrentTaskInfo & TaskWithImages)[]>([]);
+  const [allTasks, setAllTasks] = useState<(CurrentTaskInfo)[]>([]);
   const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, startTransition] = useTransition();
@@ -219,7 +189,7 @@ export default function OTsPage() {
     getIdealTimes().then(setIdealTimes);
     
     const tasksUnsubscribe = onSnapshot(query(collection(db, 'tasks')), (snapshot) => {
-        const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo & TaskWithImages);
+        const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
         setAllTasks(tasks);
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
     });
@@ -235,7 +205,7 @@ export default function OTsPage() {
   }, []);
 
   const allTasksByOtId = useMemo(() => {
-      const map = new Map<string, (CurrentTaskInfo & TaskWithImages)[]>();
+      const map = new Map<string, (CurrentTaskInfo)[]>();
       allTasks.forEach(task => {
           if (!map.has(task.otId)) {
               map.set(task.otId, []);

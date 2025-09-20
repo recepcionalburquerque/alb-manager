@@ -11,13 +11,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from '@/hooks/use-toast';
-import { type OT, type Priority } from '@/app/dashboard/ots/page';
 import { type Requirement } from '@/app/dashboard/requirements/page';
 import { addRequirement, updateRequirement, getOts } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { CheckCircle, Search, X } from 'lucide-react';
 import { debounce } from 'lodash';
 import { Separator } from './ui/separator';
+import type { OT, Priority } from '@/lib/types';
 
 const requirementFormSchema = z.object({
     // Creator fields
