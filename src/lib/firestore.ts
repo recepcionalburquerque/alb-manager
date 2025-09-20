@@ -1823,7 +1823,7 @@ export async function getTasksForOtEditor(otId: string): Promise<CompletedTask[]
 }
 
 
-export async function getTaskSessionDetails(taskId: string): Promise<TaskHistoryDetail[]> {
+export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistoryDetail[]> {
     await waitForAuth();
     try {
         const historyCollectionRef = collection(db, 'tasks', taskId, 'history');

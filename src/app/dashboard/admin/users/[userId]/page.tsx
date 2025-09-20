@@ -18,10 +18,9 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import type { DailyActivity, IdealTime, OTDetails, CompletedTask, CurrentTaskInfo, TaskHistoryDetail, AggregatedActivity } from '@/lib/types';
+import { getTaskHistoryDetails, getAggregatedActivityForUser } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, getDocs, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { getTaskHistoryDetails, getAggregatedActivityForUser } from '@/lib/firestore';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Switch } from '@/components/ui/switch';
@@ -29,6 +28,9 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { es } from 'date-fns/locale';
 import type { DateRange } from 'react-day-picker';
+import type { DailyActivity, IdealTime, OTDetails, CompletedTask, CurrentTaskInfo, AggregatedActivity, TaskHistoryDetail } from '@/lib/types';
+import Link from 'next/link';
+
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const NOTIFICATION_SETTINGS_KEY = 'user_notification_settings';

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { FileClock, Search, Loader2, ServerCrash, User, Clock, MoreVertical, ChevronsUpDown, Edit, Save, X, Trash2, PlusCircle } from 'lucide-react';
-import { getOtForEditor, getTasksForOtEditor, getTaskSessionDetails, updateTaskSession, deleteTaskSession, addTaskSession } from '@/lib/firestore';
+import { getOtForEditor, getTasksForOtEditor, getTaskHistoryDetails, updateTaskSession, deleteTaskSession, addTaskSession } from '@/lib/firestore';
 import type { OT, CompletedTask, TaskHistoryDetail } from '@/lib/types';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -85,7 +85,7 @@ const SessionDetails = ({ task, onDataChange }: { task: CompletedTask, onDataCha
 
     useEffect(() => {
         setIsLoading(true);
-        getTaskSessionDetails(task.uniqueId)
+        getTaskHistoryDetails(task.uniqueId)
             .then(data => {
                 // Sort sessions by start time before setting them
                 const sortedData = data.sort((a, b) => a.startTime - b.startTime);

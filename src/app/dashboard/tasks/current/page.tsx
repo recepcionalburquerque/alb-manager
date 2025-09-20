@@ -6,9 +6,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { TaskTracker } from "@/components/task-tracker";
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
-import type { TaskStatus, CurrentTaskInfo, CompletedTask, OTDetails, Specification } from '@/lib/types';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertCircle, Timer, Loader2, CheckCircle, ClipboardList, AlertTriangle } from 'lucide-react';
@@ -21,13 +18,9 @@ import { onSnapshot, doc, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAppSettings } from '../../layout'; // Importar el hook
 import { toZonedTime, format as formatTz } from 'date-fns-tz';
-
-
-interface LoggedInUser {
-    id: string;
-    name: string;
-    role: string;
-}
+import type { CurrentTaskInfo, CompletedTask, OTDetails, Specification, Priority } from '@/lib/types';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 
 const getPriorityColor = (priority?: 'Normal' | 'Alto' | 'Urgente') => {
     switch (priority) {
@@ -51,7 +44,7 @@ export default function CurrentTaskPage() {
     const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
     const [suspensionCountdown, setSuspensionCountdown] = useState<number | null>(null);
     const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
-    const prevStatusRef = useRef<TaskStatus | undefined>();
+    const prevStatusRef = useRef<CurrentTaskInfo['status'] | undefined>();
     const [isLoading, setIsLoading] = useState(true);
     const [currentTime, setCurrentTime] = useState(0);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -125,7 +118,7 @@ export default function CurrentTaskPage() {
                 ? Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) 
                 : 0);
 
-        let newStatus: TaskStatus = currentTaskInfo.status;
+        let newStatus: CurrentTaskInfo['status'] = currentTaskInfo.status;
         let updates: Partial<CurrentTaskInfo> = {};
     
         const historyRef = collection(db, 'tasks', currentTaskInfo.uniqueId, 'history');

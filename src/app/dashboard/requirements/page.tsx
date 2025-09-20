@@ -28,27 +28,8 @@ import { userDatabase } from '@/lib/mock-data';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import type { OT, Priority, CurrentTaskInfo } from '@/lib/types';
+import type { OT, Priority, CurrentTaskInfo, Requirement } from '@/lib/types';
 
-export interface Requirement {
-    id: string;
-    type: 'Adquisición' | 'Cotización';
-    status: 'Solicitado' | 'En Cotización' | 'Cotizado' | 'Pedido' | 'Recibido';
-    description: string;
-    requesterId: string;
-    requesterName: string;
-    createdAt: number;
-    
-    otId?: string | null;
-    otCliente?: string | null;
-    otDeliveryDate?: number | null;
-    priority: Priority;
-
-    purchaseProvider?: string;
-    purchaseCost?: number;
-    purchaseNotes?: string;
-    receivedAt?: number;
-}
 
 const REQUIREMENTS_PER_PAGE = 10;
 const operators = userDatabase.users.filter(u => u.role === 'Operario');

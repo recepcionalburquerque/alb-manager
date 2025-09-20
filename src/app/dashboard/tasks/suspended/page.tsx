@@ -6,16 +6,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Play } from "lucide-react";
-import type { CurrentTaskInfo } from '../current/page';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
-import type { Priority } from '../../ots/page';
 import { Badge } from '@/components/ui/badge';
 import { getCurrentTaskForUser, updateTask, deleteField } from '@/lib/firestore';
 import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { availableTasks } from '@/lib/constants';
+import type { CurrentTaskInfo, Priority } from '@/lib/types';
 
 interface SuspendedTask extends CurrentTaskInfo {
     suspensionReason: string;
