@@ -13,14 +13,13 @@ import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
-import type { CompletedTask, CurrentTaskInfo } from '../tasks/current/page';
 import { LiveViewPanel } from '@/components/live-view-panel';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AiAgentChat } from '@/components/ai-agent-chat';
 import { onSnapshot, collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { SparePartsVoucher, OT, Priority, IdealTime } from '@/lib/types';
+import type { SparePartsVoucher, OT, Priority, CompletedTask, CurrentTaskInfo, IdealTime } from '@/lib/types';
 import { PriorityIcon } from '@/components/priority-icon';
 import { cn } from '@/lib/utils';
 

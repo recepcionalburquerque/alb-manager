@@ -16,7 +16,6 @@ import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import type { CompletedTask, CurrentTaskInfo } from '../../tasks/current/page';
 import Link from 'next/link';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -26,7 +25,7 @@ import { Input } from '@/components/ui/input';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, getDocs, Timestamp } from 'firebase/firestore';
 import { getAggregatedActivityForUser, AggregatedActivity } from '@/lib/firestore';
-import type { DailyActivity, SparePartsVoucher, OT, IdealTime } from '@/lib/types';
+import type { DailyActivity, SparePartsVoucher, OT, IdealTime, CompletedTask, CurrentTaskInfo } from '@/lib/types';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const WORKDAY_HOURS = 9;

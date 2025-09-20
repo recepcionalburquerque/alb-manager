@@ -1,6 +1,5 @@
 // src/lib/types.ts
 import type { Timestamp } from 'firebase/firestore';
-import type { OT } from '@/lib/types';
 import type { Specification } from '@/components/client-form';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
@@ -39,6 +38,71 @@ export type OTDetails = OT & {
   clientSpecifications?: Specification[];
 };
 
+export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización';
+
+export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
+
+export interface CurrentTaskInfo {
+  otId: string;
+  details: OTDetails;
+  suggestedTime: number | null; // in hours
+  userId: string;
+  status: TaskStatus;
+  taskName?: string; // Added for internal tasks
+  
+  // New timestamp-based fields
+  startTime: number; // The very first time the task was started
+  lastStartTime: number | null; // Timestamp of the last resume action
+  accumulatedTime: number; // Total time in seconds accrued during 'En Proceso' states
+  accumulatedPauseTime: number; // Total time in seconds accrued during 'Pausada' state
+  lastPauseStartTime: number | null; // Timestamp of the last pause action
+
+  uniqueId: string; 
+  requestTime?: number; 
+  completionStatus?: CompletedTaskStatus;
+  transferId?: string;
+  transferInfo?: {
+    fromUserId?: string;
+    toUserId?: string;
+    fromTaskId?: string;
+  }
+  elapsedTime?: number; 
+  originalSuggestedTime?: number | null; 
+  notes?: string;
+  varnishBatchOtIds?: string[];
+  collaborationInfo?: {
+      isCollaborator?: boolean;
+      leaderTaskId?: string;
+      status?: 'pending' | 'active' | 'rejected';
+      collaborators?: { userId: string; taskId: string; status?: string }[];
+  };
+
+  // Sync fields
+  lastHeartbeat?: number;
+  activeTabId?: string;
+
+  // Tracking active non-work activities
+  activePauseId?: string | null;
+  activeLunchId?: string | null;
+
+  // Suspension fields
+  suspensionReason?: string;
+  suspensionTimestamp?: number;
+  origin?: 'rework' | 'outsourced';
+  imageUrls?: string[];
+}
+
+export interface CompletedTask extends CurrentTaskInfo {
+    actualTime: number; // in seconds
+    date: string;
+    userId: string;
+    taskName: string;
+    completionTimestamp: number;
+}
+
+export type TaskWithImages = CurrentTaskInfo & {
+  imageUrls?: string[];
+};
 
 export interface IdealTime {
     id: string; // Composite key: e.g., "10 HP-bobinado"

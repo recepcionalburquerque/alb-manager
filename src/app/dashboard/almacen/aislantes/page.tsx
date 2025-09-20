@@ -10,7 +10,7 @@ import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Aislante } from '@/lib/types';
+import { Aislante, OT } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, getDocs, query, where } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
@@ -19,7 +19,6 @@ import { AislanteImporter } from '@/components/aislante-importer';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { RegistrarConsumoAislanteDialog } from '@/components/registrar-consumo-aislante-dialog';
-import type { OT } from '@/app/dashboard/ots/page';
 
 const ITEMS_PER_PAGE = 10;
 

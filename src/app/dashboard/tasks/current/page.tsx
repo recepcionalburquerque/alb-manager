@@ -6,8 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { TaskTracker } from "@/components/task-tracker";
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
-import type { TaskStatus } from '@/components/task-tracker';
-import type { Priority, OT, OTDetails } from '@/lib/types';
+import type { TaskStatus, CurrentTaskInfo, CompletedTask, OTDetails } from '@/lib/types';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
@@ -31,67 +30,7 @@ interface LoggedInUser {
     role: string;
 }
 
-export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
-
-export interface CurrentTaskInfo {
-  otId: string;
-  details: OTDetails;
-  suggestedTime: number | null; // in hours
-  userId: string;
-  status: TaskStatus;
-  taskName?: string; // Added for internal tasks
-  
-  // New timestamp-based fields
-  startTime: number; // The very first time the task was started
-  lastStartTime: number | null; // Timestamp of the last resume action
-  accumulatedTime: number; // Total time in seconds accrued during 'En Proceso' states
-  accumulatedPauseTime: number; // Total time in seconds accrued during 'Pausada' state
-  lastPauseStartTime: number | null; // Timestamp of the last pause action
-
-  uniqueId: string; 
-  requestTime?: number; 
-  completionStatus?: CompletedTaskStatus;
-  transferId?: string;
-  transferInfo?: {
-    fromUserId?: string;
-    toUserId?: string;
-    fromTaskId?: string;
-  }
-  elapsedTime?: number; 
-  originalSuggestedTime?: number | null; 
-  notes?: string;
-  varnishBatchOtIds?: string[];
-  collaborationInfo?: {
-      isCollaborator?: boolean;
-      leaderTaskId?: string;
-      status?: 'pending' | 'active' | 'rejected';
-      collaborators?: { userId: string; taskId: string; status?: string }[];
-  };
-
-  // Sync fields
-  lastHeartbeat?: number;
-  activeTabId?: string;
-
-  // Tracking active non-work activities
-  activePauseId?: string | null;
-  activeLunchId?: string | null;
-
-  // Suspension fields
-  suspensionReason?: string;
-  suspensionTimestamp?: number;
-  origin?: 'rework' | 'outsourced';
-  imageUrls?: string[];
-}
-
-export interface CompletedTask extends CurrentTaskInfo {
-    actualTime: number; // in seconds
-    date: string;
-    userId: string;
-    taskName: string;
-    completionTimestamp: number;
-}
-
-const getPriorityColor = (priority?: Priority) => {
+const getPriorityColor = (priority?: 'Normal' | 'Alto' | 'Urgente') => {
     switch (priority) {
         case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
         case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";

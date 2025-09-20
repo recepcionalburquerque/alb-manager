@@ -18,7 +18,7 @@ import {
 } from '@/lib/firestore';
 import { onSnapshot, collection, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { CurrentTaskInfo } from '../tasks/current/page';
+import type { CurrentTaskInfo } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
