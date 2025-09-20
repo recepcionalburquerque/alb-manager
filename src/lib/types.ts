@@ -344,3 +344,13 @@ export interface TaskHistoryDetail {
   endTime: number;
   duration: number;
 }
+
+export interface AggregatedActivity {
+    totalTasks: number;
+    operativeTimeHours: number;
+    pausedTimeHours: number;
+    lunchTimeHours: number;
+    deadTimeHours: number;
+    avgPerformance: 'Eficiente' | 'Normal' | 'Lento' | 'N/A';
+    pausesByReason: Record<string, number>; // reason: totalSeconds
+}
