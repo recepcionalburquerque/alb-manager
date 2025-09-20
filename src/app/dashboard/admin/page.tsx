@@ -20,8 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AiAgentChat } from '@/components/ai-agent-chat';
 import { onSnapshot, collection, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { IdealTime } from '@/lib/firestore';
-import type { SparePartsVoucher, OT, Priority } from '@/lib/types';
+import type { SparePartsVoucher, OT, Priority, IdealTime } from '@/lib/types';
 import { PriorityIcon } from '@/components/priority-icon';
 import { cn } from '@/lib/utils';
 
