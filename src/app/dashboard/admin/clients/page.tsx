@@ -11,7 +11,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ClientForm, type Client, type ClientWithId } from '@/components/client-form';
+import { ClientForm } from '@/components/client-form';
+import type { Client, ClientWithId } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, deleteDoc, doc, getDocs, where, query, addDoc } from 'firebase/firestore';
 import { ClientConditionsForm } from '@/components/client-conditions-form';
