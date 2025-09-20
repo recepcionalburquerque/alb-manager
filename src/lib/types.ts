@@ -193,10 +193,5 @@ export interface CalendarEvent {
   createdAt: number; // Timestamp
 }
 
-// --- Task Images ---
-export interface TaskWithImages {
-    otId: string;
-    uniqueId: string;
-    details: OTDetails;
-    imageUrls?: string[];
-}
+// THIS TYPE IS NOW DEPRECATED AND WILL BE REMOVED. Use CurrentTaskInfo directly.
+export type TaskWithImages = {}

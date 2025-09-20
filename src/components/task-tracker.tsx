@@ -22,12 +22,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { availableTasks } from "@/lib/constants";
-import { PhotoUploader } from '@/components/photo-uploader';
 import dynamic from 'next/dynamic';
-import type { TaskWithImages } from "@/lib/types";
 
 // Dynamically import the component that uses browser-image-compression
-const DynamicPhotoUploader = dynamic(() => import('@/components/photo-uploader').then(mod => mod.PhotoUploader), {
+const PhotoUploader = dynamic(() => import('@/components/photo-uploader').then(mod => mod.PhotoUploader), {
   ssr: false,
   loading: () => <div className="flex items-center justify-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
 });
@@ -566,7 +564,7 @@ export function TaskTracker({
             </div>
         </CardContent>
         </Card>
-        {showImageUploader && <DynamicPhotoUploader taskInfo={taskInfo as TaskWithImages} taskName={taskName} />}
+        {showImageUploader && <PhotoUploader taskInfo={taskInfo} taskName={taskName} />}
     </div>
   );
 }

@@ -23,7 +23,6 @@ import { db } from '@/lib/firebase';
 import type { ClientWithId, Specification } from '@/components/client-form';
 import { useAppSettings } from '../../layout'; // Importar el hook
 import { toZonedTime, format as formatTz } from 'date-fns-tz';
-import type { TaskWithImages } from '@/lib/types';
 
 
 interface LoggedInUser {
@@ -86,6 +85,7 @@ export interface CurrentTaskInfo {
   suspensionReason?: string;
   suspensionTimestamp?: number;
   origin?: 'rework' | 'outsourced';
+  imageUrls?: string[];
 }
 
 export interface CompletedTask extends CurrentTaskInfo {

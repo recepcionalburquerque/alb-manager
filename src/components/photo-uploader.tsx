@@ -13,7 +13,7 @@ import { useDropzone } from "react-dropzone";
 import imageCompression from 'browser-image-compression';
 import { useToast } from '@/hooks/use-toast';
 import { uploadTaskImage, deleteTaskImage } from '@/lib/firestore';
-import type { TaskWithImages } from '@/lib/types';
+import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
 
 const MAX_PHOTOS = 10;
 
@@ -26,7 +26,7 @@ interface Photo {
   progress: number;
 }
 
-export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: TaskWithImages, taskName: string }) => {
+export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInfo, taskName: string }) => {
     const [photos, setPhotos] = useState<Photo[]>([]);
     const { toast } = useToast();
     const [imageUrls, setImageUrls] = useState<string[]>(taskInfo.imageUrls || []);
