@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
-import type { CurrentTaskInfo, TaskWithImages } from "@/app/dashboard/tasks/current/page";
+import type { CurrentTaskInfo } from "@/app/dashboard/tasks/current/page";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { availableTasks } from "@/lib/constants";
 import { PhotoUploader } from '@/components/photo-uploader';
 import dynamic from 'next/dynamic';
+import type { TaskWithImages } from "@/lib/types";
 
 // Dynamically import the component that uses browser-image-compression
 const DynamicPhotoUploader = dynamic(() => import('@/components/photo-uploader').then(mod => mod.PhotoUploader), {

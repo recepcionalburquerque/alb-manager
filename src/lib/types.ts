@@ -1,6 +1,7 @@
 // src/lib/types.ts
 import type { Timestamp } from 'firebase/firestore';
-import type { Priority } from '@/app/dashboard/ots/page';
+import type { Priority, WorkType } from '@/app/dashboard/ots/page';
+import type { OTDetails, TaskStatus } from '@/app/dashboard/tasks/current/page';
 
 export type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado' | 'Cancelado';
 export type OrderType = 'Servicio' | 'Venta';
@@ -194,5 +195,8 @@ export interface CalendarEvent {
 
 // --- Task Images ---
 export interface TaskWithImages {
+    otId: string;
+    uniqueId: string;
+    details: OTDetails;
     imageUrls?: string[];
 }
