@@ -16,8 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { IdealTime, TaskAverage } from '@/lib/firestore';
+import type { TaskAverage } from '@/lib/firestore';
 import { upsertIdealTime } from '@/lib/firestore';
+import type { IdealTime } from '@/lib/types';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/hooks/use-toast';
 
