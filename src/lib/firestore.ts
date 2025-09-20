@@ -25,22 +25,14 @@ import {
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
-import type { OT, Priority, WorkType } from '@/app/dashboard/ots/page';
 import type { CurrentTaskInfo, CompletedTask, OTDetails } from '@/app/dashboard/tasks/current/page';
 import type { AuthorizationRequest, AuthorizationRecord } from '@/app/dashboard/authorizations/page';
 import type { Client, ClientWithId, Specification } from '@/components/client-form';
 import { availableTasks } from './constants';
 import type { Requirement } from '@/app/dashboard/requirements/page';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
-import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher, Alambre } from './types';
+import type { Pedido as PedidoType, ItemPedido, OrderType, OrderStatus, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, CalendarEvent, TaskWithImages, Aislante, SparePartsVoucher, Alambre, OT, Priority, IdealTime } from './types';
 
-
-export interface IdealTime {
-    id: string; // Composite key: e.g., "10 HP-bobinado"
-    power: string;
-    task: string; // The human-readable task label
-    time: number | null;
-}
 
 // --- NEW COLLABORATION TYPES ---
 export interface CollaborationRequest {

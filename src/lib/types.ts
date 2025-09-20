@@ -32,6 +32,13 @@ export interface OT {
   isOutsourced?: boolean;
 }
 
+export interface IdealTime {
+    id: string; // Composite key: e.g., "10 HP-bobinado"
+    power: string;
+    task: string; // The human-readable task label
+    time: number | null;
+}
+
 
 export type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado' | 'Cancelado';
 export type OrderType = 'Servicio' | 'Venta';
