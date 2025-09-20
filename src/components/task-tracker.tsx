@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
-import type { CurrentTaskInfo, TaskStatus } from "@/lib/types";
+import type { CurrentTaskInfo, TaskStatus, TaskWithImages } from "@/lib/types";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -561,7 +561,7 @@ export function TaskTracker({
             </div>
         </CardContent>
         </Card>
-        {showImageUploader && <PhotoUploader taskInfo={taskInfo} taskName={taskName} />}
+        {showImageUploader && <PhotoUploader taskInfo={taskInfo as TaskWithImages} taskName={taskName} />}
     </div>
   );
 }

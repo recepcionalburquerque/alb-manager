@@ -98,6 +98,10 @@ export interface CompletedTask extends CurrentTaskInfo {
     completionTimestamp: number;
 }
 
+export interface TaskWithImages extends CurrentTaskInfo {
+  imageUrls?: string[];
+}
+
 export interface TaskHistoryDetail {
   id: string;
   type: 'session' | 'pause' | 'lunch';
@@ -314,20 +318,6 @@ export interface DailyActivity {
     status: 'active' | 'completed';
 }
 
-export type EventType = "Reunion" | "Material/Equipos" | "Mantenimiento" | "Destacado";
-
-export interface CalendarEvent {
-  id: string;
-  title: string;
-  description?: string;
-  eventDate: number; // Timestamp for the day
-  startTime?: string; // "HH:mm" format
-  endTime?: string; // "HH:mm" format
-  type: EventType;
-  createdBy: string; // User ID
-  createdAt: number; // Timestamp
-}
-
 export interface AppSettings {
   horaDeSuspensionAutomatica: string;
 }
@@ -349,9 +339,19 @@ export interface AggregatedActivity {
     pausesByReason: Record<string, number>; // reason: totalSeconds
 }
 
-export type TaskWithImages = CurrentTaskInfo & {
-  imageUrls?: string[];
-};
+export type EventType = "Reunion" | "Material/Equipos" | "Mantenimiento" | "Destacado";
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  description?: string;
+  eventDate: number; // Timestamp for the day
+  startTime?: string; // "HH:mm" format
+  endTime?: string; // "HH:mm" format
+  type: EventType;
+  createdBy: string; // User ID
+  createdAt: number; // Timestamp
+}
 
 export interface Requirement {
   id: string;

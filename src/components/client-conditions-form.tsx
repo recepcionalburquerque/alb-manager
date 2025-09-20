@@ -15,7 +15,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Separator } from './ui/separator';
 import { Textarea } from './ui/textarea';
-import type { ClientWithId } from './client-form';
+import type { ClientWithId } from '@/lib/types';
 
 const specificationSchema = z.object({
     tasks: z.array(z.string()).min(1, "Debe seleccionar al menos una tarea."),
