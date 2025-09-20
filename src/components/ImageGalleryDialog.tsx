@@ -8,9 +8,7 @@ import { Camera, Download, Loader2, X, ChevronLeft, ChevronRight } from 'lucide-
 import Image from 'next/image';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import type { CurrentTaskInfo } from '@/app/dashboard/tasks/current/page';
-import type { TaskWithImages } from '@/lib/types';
-import type { OT } from '@/app/dashboard/ots/page';
+import type { OT, CurrentTaskInfo, TaskWithImages } from '@/lib/types';
 import { availableTasks } from '@/lib/constants';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from './ui/carousel';
 import { useIsMobile } from '@/hooks/use-mobile';
