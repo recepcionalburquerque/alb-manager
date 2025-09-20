@@ -10,17 +10,16 @@ import { Badge } from "@/components/ui/badge";
 import { Search, PlusCircle, Trash2, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, VARNISH_TASK_ID, VARNISH_SESSION_TASK_ID, suggestedTimes } from '@/lib/constants';
-import type { OT } from '../../../ots/page';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
-import { CurrentTaskInfo, CompletedTask, OTDetails } from '../page';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { TaskTracker, TaskStatus } from '@/components/task-tracker';
+import { TaskTracker } from '@/components/task-tracker';
 import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, getTasksForOt } from '@/lib/firestore';
 import { onSnapshot, query, where, doc, deleteDoc, writeBatch, getDocs, updateDoc as firestoreUpdateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
+import type { OT, CurrentTaskInfo, CompletedTask, OTDetails, TaskStatus } from '@/lib/types';
 
 
 export default function VarnishSessionPage() {
