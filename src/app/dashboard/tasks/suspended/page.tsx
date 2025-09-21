@@ -78,10 +78,9 @@ export default function SuspendedTasksPage() {
             }
 
             // *** INICIO DE LA CORRECCIÓN ***
-            // Lógica condicional para determinar el tiempo base correcto
-            const timeToCarryOver = taskToResume.completionStatus === 'Recibida'
-                ? taskToResume.elapsedTime || 0
-                : taskToResume.accumulatedTime || 0;
+            // La lógica ahora usa el `accumulatedTime` que ya incluye el tiempo del operario anterior,
+            // evitando así la doble suma del `elapsedTime`.
+            const timeToCarryOver = taskToResume.accumulatedTime || 0;
             // *** FIN DE LA CORRECCIÓN ***
 
             const now = Date.now();
