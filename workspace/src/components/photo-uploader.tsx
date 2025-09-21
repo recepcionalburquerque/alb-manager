@@ -1,192 +1,81 @@
-// src/components/photo-uploader.tsx
-'use client';
-
-import { useState, useEffect, useMemo, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, CheckCircle, X, Camera } from 'lucide-react';
-import Image from 'next/image';
-import { cn } from '@/lib/utils';
-import { Progress } from '@/components/ui/progress';
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
-import { useDropzone } from "react-dropzone";
-import imageCompression from 'browser-image-compression';
-import { useToast } from '@/hooks/use-toast';
-import { uploadTaskImage, deleteTaskImage } from '@/lib/firestore';
-import type { CurrentTaskInfo, TaskWithImages } from '@/lib/types';
-
-const MAX_PHOTOS = 10;
-
-type PhotoStatus = 'uploading' | 'success';
-interface Photo {
-  id: string; // Use file name or a UUID
-  file: File;
-  preview: string;
-  status: PhotoStatus;
-  progress: number;
+{
+  "name": "nextn",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "genkit:dev": "genkit start -- tsx src/ai/dev.ts",
+    "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@genkit-ai/firebase": "^1.14.0",
+    "@genkit-ai/googleai": "^1.14.0",
+    "@hookform/resolvers": "^4.1.3",
+    "@radix-ui/react-accordion": "^1.2.3",
+    "@radix-ui/react-alert-dialog": "^1.1.6",
+    "@radix-ui/react-avatar": "^1.1.3",
+    "@radix-ui/react-checkbox": "^1.1.4",
+    "@radix-ui/react-collapsible": "^1.1.0",
+    "@radix-ui/react-dialog": "^1.1.6",
+    "@radix-ui/react-dropdown-menu": "^2.1.6",
+    "@radix-ui/react-label": "^2.1.2",
+    "@radix-ui/react-menubar": "^1.1.6",
+    "@radix-ui/react-popover": "^1.1.6",
+    "@radix-ui/react-progress": "^1.1.2",
+    "@radix-ui/react-radio-group": "^1.2.3",
+    "@radix-ui/react-scroll-area": "^1.2.3",
+    "@radix-ui/react-select": "^2.1.6",
+    "@radix-ui/react-separator": "^1.1.2",
+    "@radix-ui/react-slider": "^1.2.3",
+    "@radix-ui/react-slot": "^1.2.3",
+    "@radix-ui/react-switch": "^1.1.3",
+    "@radix-ui/react-tabs": "^1.1.3",
+    "@radix-ui/react-toast": "^1.2.6",
+    "@radix-ui/react-tooltip": "^1.1.8",
+    "browser-image-compression": "^2.0.2",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "date-fns": "^3.6.0",
+    "date-fns-tz": "^3.1.3",
+    "dotenv": "^16.5.0",
+    "embla-carousel-react": "^8.6.0",
+    "firebase": "^12.0.0",
+    "firebase-admin": "^12.2.0",
+    "genkit": "^1.14.0",
+    "html5-qrcode": "^2.3.8",
+    "jspdf": "^2.5.1",
+    "jspdf-autotable": "^3.8.2",
+    "lodash": "4.17.21",
+    "lucide-react": "^0.475.0",
+    "next": "14.2.5",
+    "qrcode.react": "^3.1.0",
+    "react": "^18.3.1",
+    "react-day-picker": "8.10.1",
+    "react-dom": "^18.3.1",
+    "react-dropzone": "^14.2.3",
+    "react-hook-form": "^7.54.2",
+    "recharts": "^2.12.7",
+    "tailwind-merge": "^3.0.1",
+    "tailwindcss-animate": "^1.0.7",
+    "xlsx": "^0.18.5",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/jspdf": "^2.0.0",
+    "@types/lodash": "^4.17.6",
+    "@types/node": "^20",
+    "@types/qrcode.react": "^1.0.5",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "@types/react-dropzone": "^5.1.0",
+    "@types/xlsx": "^0.0.36",
+    "genkit-cli": "^1.14.0",
+    "postcss": "^8",
+    "tailwindcss": "^3.4.1",
+    "typescript": "^5"
+  }
 }
-
-export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInfo, taskName: string }) => {
-    const [photos, setPhotos] = useState<Photo[]>([]);
-    const { toast } = useToast();
-    const [imageUrls, setImageUrls] = useState<string[]>(taskInfo.imageUrls || []);
-
-    const onDrop = useCallback(async (acceptedFiles: File[]) => {
-        if ((photos.length + acceptedFiles.length) > MAX_PHOTOS) {
-            toast({ title: "Límite de fotos alcanzado", description: `No puede subir más de ${MAX_PHOTOS} fotos.`, variant: "destructive" });
-            return;
-        }
-
-        for (const file of acceptedFiles) {
-            const photoId = `${file.name}-${Date.now()}`;
-            const newPhoto: Photo = {
-                id: photoId,
-                file,
-                preview: URL.createObjectURL(file),
-                status: 'uploading',
-                progress: 0,
-            };
-            setPhotos(prev => [...prev, newPhoto]);
-
-            try {
-                const options = {
-                    maxSizeMB: 1.5,
-                    maxWidthOrHeight: 1920,
-                    useWebWorker: true,
-                };
-                console.log(`Comprimiendo imagen: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`);
-                const compressedFile = await imageCompression(file, options);
-                console.log(`Imagen comprimida: ${compressedFile.name} (${(compressedFile.size / 1024 / 1024).toFixed(2)} MB)`);
-
-                uploadTaskImage(
-                    compressedFile,
-                    taskInfo.otId,
-                    taskInfo.uniqueId,
-                    taskInfo.details.cliente || 'SIN-CLIENTE',
-                    taskName,
-                    (progress) => { // onProgress
-                        setPhotos(current => current.map(p => p.id === photoId ? { ...p, progress } : p));
-                    },
-                    (downloadURL) => { // onComplete
-                        setPhotos(current => current.map(p => p.id === photoId ? { ...p, status: 'success' } : p));
-                        setImageUrls(prev => [...prev, downloadURL]);
-                    },
-                    (error) => { // onError
-                        console.error("Upload failed:", error);
-                        toast({ title: "Error de Subida", description: `No se pudo subir ${file.name}.`, variant: "destructive" });
-                        setPhotos(current => current.filter(p => p.id !== photoId));
-                    }
-                );
-            } catch (error) {
-                console.error("Error comprimiendo imagen:", error);
-                toast({ title: "Error de Compresión", description: `No se pudo comprimir la imagen ${file.name}.`, variant: "destructive" });
-                setPhotos(current => current.filter(p => p.id !== photoId));
-            }
-        }
-    }, [photos.length, taskInfo, toast, taskName]);
-
-
-    const { getRootProps, getInputProps, isDragActive } = useDropzone({
-        onDrop,
-        accept: { 'image/*': ['.jpeg', '.png', '.jpg'] },
-        noClick: true,
-        noKeyboard: true,
-    });
-
-    const handleRemovePhoto = async (urlToRemove: string, photoId?: string) => {
-        try {
-            await deleteTaskImage(urlToRemove, taskInfo.uniqueId);
-            setImageUrls(currentUrls => currentUrls.filter(url => url !== urlToRemove));
-            if(photoId) {
-                setPhotos(currentPhotos => currentPhotos.filter(p => p.id !== photoId));
-            }
-            toast({ title: "Imagen eliminada", description: "El registro fotográfico ha sido actualizado." });
-        } catch (error) {
-            console.error("Failed to delete image:", error);
-            toast({ title: "Error", description: "No se pudo eliminar la imagen.", variant: "destructive" });
-        }
-    };
-    
-    const combinedPhotos = useMemo(() => {
-        const uploaded = imageUrls.map(url => ({
-            id: url,
-            preview: url,
-            status: 'success' as const,
-        }));
-        
-        const uploading = photos
-            .filter(p => p.status === 'uploading')
-            .map(p => ({
-                id: p.id,
-                preview: p.preview,
-                status: 'uploading' as const,
-                progress: p.progress
-            }));
-        
-        return [...uploaded, ...uploading];
-
-    }, [imageUrls, photos]);
-    
-
-    return (
-        <Card {...getRootProps()}>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Camera /> Registro Fotográfico</CardTitle>
-                <CardDescription>Añada fotos del estado del equipo. Arrastre imágenes aquí o use el botón.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                 <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
-                    <CarouselContent className="-ml-2">
-                        {combinedPhotos.map(photo => (
-                             <CarouselItem key={photo.id} className="basis-1/2 sm:basis-1/3 md:basis-1/5 pl-2">
-                                <div className="relative aspect-square group">
-                                    <Image
-                                        src={photo.preview}
-                                        alt={`Registro fotográfico`}
-                                        fill
-                                        className={cn("rounded-md object-cover", photo.status === 'uploading' && 'opacity-40')}
-                                        data-ai-hint="equipment photo"
-                                    />
-                                    {photo.status === 'uploading' && (
-                                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30 rounded-md p-2">
-                                            <Loader2 className="h-8 w-8 animate-spin text-white" />
-                                            {'progress' in photo && <Progress value={photo.progress} className="w-11/12 h-1.5 mt-2" />}
-                                        </div>
-                                    )}
-                                    {photo.status === 'success' && (
-                                        <div className="absolute top-1 right-1 bg-green-500 text-white rounded-full p-0.5">
-                                            <CheckCircle className="h-4 w-4" />
-                                        </div>
-                                    )}
-                                    {photo.status === 'success' && (
-                                        <Button 
-                                            variant="destructive" 
-                                            size="icon" 
-                                            className="absolute bottom-1 right-1 h-6 w-6 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity"
-                                            onClick={() => handleRemovePhoto(photo.id)}
-                                        >
-                                            <X className="h-4 w-4" />
-                                        </Button>
-                                    )}
-                                </div>
-                             </CarouselItem>
-                        ))}
-                         {combinedPhotos.length < MAX_PHOTOS && (
-                            <CarouselItem className="basis-1/2 sm:basis-1/3 md:basis-1/5 pl-2">
-                                <label htmlFor="file-upload" className="h-full w-full">
-                                    <div className="aspect-square flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
-                                        <PlusCircle className="h-8 w-8 text-muted-foreground" />
-                                        <span className="text-xs text-muted-foreground text-center">Añadir Foto ({combinedPhotos.length}/{MAX_PHOTOS})</span>
-                                    </div>
-                                    <input {...getInputProps()} id="file-upload" className="sr-only" />
-                                </label>
-                            </CarouselItem>
-                        )}
-                    </CarouselContent>
-                     <CarouselPrevious className="hidden md:flex" />
-                    <CarouselNext className="hidden md:flex" />
-                 </Carousel>
-            </CardContent>
-        </Card>
-    );
-};
