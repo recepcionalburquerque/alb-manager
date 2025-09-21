@@ -123,13 +123,13 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   const renderImageGrid = (imageList: string[], section: 'before' | 'after') => (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
       {imageList.map((src, index) => (
-        <div key={src} className="group relative aspect-square">
-            <button className="aspect-square w-full relative rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageClick(src, index, section)}>
+        <div key={src} className="group relative aspect-square rounded-md overflow-hidden">
+            <button className="aspect-square w-full relative focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2 rounded-md" onClick={() => handleImageClick(src, index, section)}>
                 <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
             </button>
             <AlertDialog>
                 <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="icon" className="absolute bottom-1 right-1 h-7 w-7 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button variant="destructive" size="icon" className="absolute bottom-2 right-2 h-7 w-7 md:opacity-0 group-hover:opacity-100 transition-opacity">
                         <Trash2 className="h-4 w-4" />
                     </Button>
                 </AlertDialogTrigger>
@@ -154,13 +154,13 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
       <CarouselContent className="-ml-2">
         {imageList.map((src, index) => (
           <CarouselItem key={src} className="basis-1/2 pl-2">
-            <div className="group relative aspect-square">
-                <button className="aspect-square w-full relative rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-1" onClick={() => handleImageClick(src, index, section)}>
+            <div className="group relative aspect-square rounded-md overflow-hidden">
+                <button className="aspect-square w-full relative focus:outline-none focus:ring-2 focus:ring-ring ring-offset-1 rounded-md" onClick={() => handleImageClick(src, index, section)}>
                     <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover" data-ai-hint="equipment photo" />
                 </button>
                  <AlertDialog>
                     <AlertDialogTrigger asChild>
-                        <Button variant="destructive" size="icon" className="absolute bottom-1 right-1 h-7 w-7">
+                        <Button variant="destructive" size="icon" className="absolute bottom-2 right-2 h-7 w-7">
                             <Trash2 className="h-4 w-4" />
                         </Button>
                     </AlertDialogTrigger>
