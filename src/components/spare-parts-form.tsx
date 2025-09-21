@@ -32,9 +32,8 @@ const sparePartFields = [
     { id: 'otros', label: 'Otros' },
 ];
 
-const formSchema = z.object({
-  ...Object.fromEntries(sparePartFields.map(field => [field.id, z.string().optional()])),
-});
+// CORRECTED: Use z.record to ensure all dynamic keys are treated as strings.
+const formSchema = z.record(z.string().optional());
 
 type SparePartsFormData = z.infer<typeof formSchema>;
 
