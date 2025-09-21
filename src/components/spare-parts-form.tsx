@@ -66,7 +66,8 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
         const values = newShortcut.split(';');
         sparePartFields.forEach((field, index) => {
             const value = values[index]?.trim() || '';
-            setValue(field.id as keyof SparePartsFormData, value === '0' ? '' : value);
+            const finalValue = value === '0' ? '' : value;
+            setValue(field.id as keyof SparePartsFormData, String(finalValue));
         });
     };
     
