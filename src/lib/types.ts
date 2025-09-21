@@ -1,5 +1,6 @@
 // src/lib/types.ts
 import type { Timestamp } from 'firebase/firestore';
+import { z } from 'zod';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 export type WorkType = 'standard' | 'external_service';
@@ -370,3 +371,17 @@ export interface Requirement {
   purchaseNotes?: string;
   receivedAt?: number; // timestamp
 }
+
+// Zod schema for form validation, now centralized here
+export const requirementFormSchema = z.object({
+    type: z.enum(['Adquisición', 'Cotización']),
+    description: z.string().min(3, "La descripción es requerida."),
+    otId: z.string().nullable().optional(),
+    priority: z.enum(['Normal', 'Alto', 'Urgente']),
+    status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
+    purchaseProvider: z.string().optional(),
+    purchaseCost: z.coerce.number().optional(),
+    purchaseNotes: z.string().optional(),
+});
+
+export type RequirementFormData = z.infer<typeof requirementFormSchema>;

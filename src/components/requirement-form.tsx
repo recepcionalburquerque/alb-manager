@@ -16,24 +16,8 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { CheckCircle, Search, X } from 'lucide-react';
 import { debounce } from 'lodash';
 import { Separator } from './ui/separator';
-import type { OT, Priority, Requirement } from '@/lib/types';
+import type { OT, Priority, Requirement, RequirementFormData } from '@/lib/types';
 
-
-const requirementFormSchema = z.object({
-    // Creator fields
-    type: z.enum(['Adquisición', 'Cotización'], { required_error: "Debe seleccionar un tipo." }),
-    description: z.string().min(3, "La descripción es requerida."),
-    otId: z.string().nullable().optional(),
-    priority: z.enum(['Normal', 'Alto', 'Urgente']),
-    
-    // Buyer fields
-    status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
-    purchaseProvider: z.string().optional(),
-    purchaseCost: z.coerce.number().optional(),
-    purchaseNotes: z.string().optional(),
-});
-
-export type RequirementFormData = z.infer<typeof requirementFormSchema>;
 
 interface RequirementFormProps {
     initialData?: Requirement | null;
@@ -44,7 +28,16 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     const { user } = useTabSession();
     const { toast } = useToast();
     const { register, handleSubmit, control, watch, setValue, formState: { errors } } = useForm<RequirementFormData>({
-        resolver: zodResolver(requirementFormSchema),
+        resolver: zodResolver(z.object({ // Use zod directly here
+            type: z.enum(['Adquisición', 'Cotización']),
+            description: z.string().min(3, "La descripción es requerida."),
+            otId: z.string().nullable().optional(),
+            priority: z.enum(['Normal', 'Alto', 'Urgente']),
+            status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
+            purchaseProvider: z.string().optional(),
+            purchaseCost: z.coerce.number().optional(),
+            purchaseNotes: z.string().optional(),
+        })),
         defaultValues: initialData || { type: 'Adquisición', description: '', priority: 'Normal', otId: null },
     });
 

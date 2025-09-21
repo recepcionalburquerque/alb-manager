@@ -25,10 +25,41 @@ import {
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
-import type { CurrentTaskInfo, CompletedTask, OTDetails, AuthorizationRequest, AuthorizationRecord, Client, ClientWithId, Specification, Requirement, AggregatedActivity, Pedido as PedidoType, ItemPedido, OrderType, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, TaskWithImages, Aislante, SparePartsVoucher, Alambre, OT, Priority, IdealTime, AppSettings, TaskAverage, CalendarEvent, TaskHistoryDetail } from './types';
+import type {
+    CurrentTaskInfo,
+    CompletedTask,
+    OTDetails,
+    AuthorizationRequest,
+    AuthorizationRecord,
+    Client,
+    ClientWithId,
+    Specification,
+    Requirement,
+    AggregatedActivity,
+    Pedido as PedidoType,
+    ItemPedido,
+    OrderType,
+    IvaType,
+    StockItem,
+    Rodamiento,
+    Reten,
+    SparePartItem,
+    DailyActivity,
+    TaskWithImages,
+    Aislante,
+    SparePartsVoucher,
+    Alambre,
+    OT,
+    Priority,
+    IdealTime,
+    AppSettings,
+    TaskAverage,
+    CalendarEvent,
+    TaskHistoryDetail,
+    RequirementFormData
+} from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
-import type { RequirementFormData } from '@/components/requirement-form';
 
 
 // --- NEW COLLABORATION TYPES ---
