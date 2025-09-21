@@ -9,11 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
 import { CheckCircle, Loader2 } from 'lucide-react';
-import type { OT } from '@/app/dashboard/ots/page';
 import { addSparePartsVoucher } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useState, useEffect } from 'react';
-import type { SparePartItem } from '@/lib/types';
+import type { OT, SparePartItem } from '@/lib/types';
 
 const sparePartFields = [
     { id: 'bornera', label: 'Cambio de Bornera' },
