@@ -16,6 +16,7 @@ import {
   collection as firestoreCollection,
   deleteField as firestoreDeleteField,
   or,
+  and,
   arrayUnion,
   runTransaction,
   onSnapshot, // Import onSnapshot
@@ -742,10 +743,12 @@ export async function getSuspendedTasksForUser(userId: string): Promise<CurrentT
 export async function getAssignedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
     await waitForAuth();
     const q = query(TasksCollection, 
-        where("status", "==", "Pendiente"),
-        or(
-            where("userId", "==", userId),
-            where("userId", "==", null)
+        and(
+            where("status", "==", "Pendiente"),
+            or(
+                where("userId", "==", userId),
+                where("userId", "==", null)
+            )
         )
     );
     const snapshot = await getDocs(q);
