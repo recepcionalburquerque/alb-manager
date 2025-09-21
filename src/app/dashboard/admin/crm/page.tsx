@@ -26,7 +26,6 @@ import type { Pedido, OrderStatus, OrderType, ItemPedido, IvaType, ClientWithId 
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { v4 as uuidv4 } from 'uuid';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
@@ -93,7 +92,7 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
         mode: 'onChange',
         defaultValues: {
             priority: 'Normal',
-            items: [{ id: uuidv4(), quantity: 1, description: '' }],
+            items: [{ id: crypto.randomUUID(), quantity: 1, description: '' }],
         }
     });
 
@@ -301,7 +300,7 @@ const NewOrderDialog = ({ clients }: { clients: ClientWithId[] }) => {
                                 ))}
                             </div>
                         </div>
-                        <Button type="button" variant="outline" onClick={() => append({ id: uuidv4(), quantity: 1, description: '' })}><PlusCircle className="mr-2 h-4 w-4" /> Añadir Ítem</Button>
+                        <Button type="button" variant="outline" onClick={() => append({ id: crypto.randomUUID(), quantity: 1, description: '' })}><PlusCircle className="mr-2 h-4 w-4" /> Añadir Ítem</Button>
                 <DialogFooter className="pt-4 mt-auto">
                     <Button type="submit" className="w-full" disabled={isSaving || !isValid}>
                          {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
