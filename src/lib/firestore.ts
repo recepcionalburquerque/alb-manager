@@ -2085,3 +2085,5 @@ export async function deleteCalendarEvent(eventId: string): Promise<void> {
     const eventRef = doc(CalendarEventsCollection, eventId);
     await deleteDoc(eventRef);
 }
+
+    
