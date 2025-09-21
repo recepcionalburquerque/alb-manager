@@ -32,8 +32,7 @@ const sparePartFields = [
     { id: 'otros', label: 'Otros' },
 ];
 
-// CORRECTED: Use z.record to ensure all dynamic keys are treated as strings.
-const formSchema = z.record(z.string().optional());
+const formSchema = z.record(z.string());
 
 type SparePartsFormData = z.infer<typeof formSchema>;
 
@@ -66,7 +65,7 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
         sparePartFields.forEach((field, index) => {
             const value = values[index]?.trim() || '';
             const finalValue = value === '0' ? '' : value;
-            setValue(field.id as keyof SparePartsFormData, finalValue);
+            setValue(field.id, finalValue);
         });
     };
     
@@ -96,7 +95,7 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
         try {
             await addSparePartsVoucher(ot, items, user);
             toast({
-                title: <div className="flex items-center gap-2"><CheckCircle className="h-5 w-5 text-green-600" /><span>Vale de Repuestos Creado</span></div>,
+                title: "Vale de Repuestos Creado",
                 description: `Se ha enviado la solicitud para la OT ${ot.id}.`,
             });
             onFormSubmit();
@@ -121,7 +120,7 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
                 {sparePartFields.map((field, index) => (
                     <div key={field.id} className="grid gap-1.5">
                         <Label htmlFor={field.id}>{`${index + 1}. ${field.label}`}</Label>
-                        <Input id={field.id} {...register(field.id as keyof SparePartsFormData)} />
+                        <Input id={field.id} {...register(field.id)} />
                     </div>
                 ))}
             </div>
