@@ -33,7 +33,7 @@ const requirementFormSchema = z.object({
     purchaseNotes: z.string().optional(),
 });
 
-type RequirementFormData = z.infer<typeof requirementFormSchema>;
+export type RequirementFormData = z.infer<typeof requirementFormSchema>;
 
 interface RequirementFormProps {
     initialData?: Requirement | null;

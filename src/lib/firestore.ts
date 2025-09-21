@@ -28,6 +28,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import type { CurrentTaskInfo, CompletedTask, OTDetails, AuthorizationRequest, AuthorizationRecord, Client, ClientWithId, Specification, Requirement, AggregatedActivity, Pedido as PedidoType, ItemPedido, OrderType, IvaType, StockItem, Rodamiento, Reten, SparePartItem, DailyActivity, TaskWithImages, Aislante, SparePartsVoucher, Alambre, OT, Priority, IdealTime, AppSettings, TaskAverage, CalendarEvent, TaskHistoryDetail } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
+import type { RequirementFormData } from '@/components/requirement-form';
 
 
 // --- NEW COLLABORATION TYPES ---
@@ -1213,17 +1214,14 @@ interface User {
   name: string;
 }
 
-type RequirementFormData = Omit<Requirement, 'id' | 'status' | 'requesterId' | 'requesterName' | 'createdAt' | 'otCliente' | 'otDeliveryDate'> & {
-    otId?: string | null;
-};
-
 export async function addRequirement(data: RequirementFormData, user: User, ot: OT | null): Promise<void> {
     await waitForAuth();
     
     const newReqRef = doc(collection(db, 'requirements'));
 
     const newRequirement: Omit<Requirement, 'id'> = {
-        ...data,
+        type: data.type,
+        description: data.description,
         status: 'Solicitado',
         requesterId: user.id,
         requesterName: user.name,
@@ -1232,6 +1230,9 @@ export async function addRequirement(data: RequirementFormData, user: User, ot: 
         otCliente: ot?.cliente || null,
         otDeliveryDate: ot?.deliveryDate || null,
         priority: ot?.prioridad || data.priority,
+        purchaseProvider: data.purchaseProvider,
+        purchaseCost: data.purchaseCost,
+        purchaseNotes: data.purchaseNotes,
     };
 
     await setDoc(newReqRef, { ...newRequirement, id: newReqRef.id });
