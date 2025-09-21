@@ -1,7 +1,6 @@
 // This file contains shared mock data for the application.
 
-import type { OT } from '@/app/dashboard/ots/page';
-import type { CompletedTask } from '@/app/dashboard/tasks/page';
+import type { OT, CompletedTask } from '@/lib/types';
 
 interface User {
   id: string;
