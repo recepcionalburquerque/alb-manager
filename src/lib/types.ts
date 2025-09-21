@@ -33,6 +33,7 @@ export interface OT {
   isOutsourced?: boolean;
 }
 
+
 export type TaskStatus = 'Pendiente' | 'En Proceso' | 'Pausada' | 'En Almuerzo' | 'Finalizada' | 'Suspendida' | 'Esperando Autorización' | 'Cancelada';
 export type CompletedTaskStatus = 'Finalizada' | 'Transferida' | 'Recibida' | 'Colaborador';
 
@@ -90,6 +91,15 @@ export interface CurrentTaskInfo {
   origin?: 'rework' | 'outsourced';
   imageUrls?: string[];
 }
+
+export interface AuthorizationRequest extends CurrentTaskInfo {
+    taskName: string;
+    uniqueId: string;
+    requestTime: number;
+    suspensionReason?: string;
+    elapsedTime: number;
+}
+
 
 export interface CompletedTask extends CurrentTaskInfo {
     actualTime: number; // in seconds
@@ -372,7 +382,6 @@ export interface Requirement {
   receivedAt?: number; // timestamp
 }
 
-// Zod schema for form validation, now centralized here
 export const requirementFormSchema = z.object({
     type: z.enum(['Adquisición', 'Cotización']),
     description: z.string().min(3, "La descripción es requerida."),

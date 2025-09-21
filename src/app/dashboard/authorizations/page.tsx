@@ -18,17 +18,9 @@ import {
 } from '@/lib/firestore';
 import { onSnapshot, collection, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { CurrentTaskInfo } from '@/lib/types';
+import type { CurrentTaskInfo, AuthorizationRequest } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-
-export interface AuthorizationRequest extends CurrentTaskInfo {
-    taskName: string;
-    uniqueId: string;
-    requestTime: number;
-    suspensionReason?: string;
-    elapsedTime: number;
-}
 
 // FIX: Decoupled AuthorizationRecord from AuthorizationRequest to resolve status type conflict.
 export interface AuthorizationRecord {
