@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -796,15 +797,21 @@ export async function approveSuspension(request: AuthorizationRequest, coordinat
     batch.delete(authRef);
 
     // 3. Create a history record
-    const historyRef = doc(AuthorizationHistoryCollection); // Auto-generates a unique ID
-    const { id, ...requestData } = request as AuthorizationRecord; // Exclude id if it exists
-    const historyRecord = {
-        ...requestData,
+    const historyRef = doc(AuthorizationHistoryCollection);
+    const historyRecord: Omit<AuthorizationRecord, 'id'> = {
         status: 'Aprobada' as const,
         processedBy: coordinatorId,
         processedAt: Date.now(),
+        // Copy relevant fields from the request
+        uniqueId: request.uniqueId,
+        userId: request.userId,
+        otId: request.otId,
+        taskName: request.taskName,
+        requestTime: request.requestTime,
+        suspensionReason: request.suspensionReason,
     };
     batch.set(historyRef, historyRecord);
+
 
     await batch.commit();
 }
@@ -826,12 +833,17 @@ export async function rejectSuspension(request: AuthorizationRequest, coordinato
 
     // 3. Create a history record
     const historyRef = doc(AuthorizationHistoryCollection); // Auto-generates a unique ID
-    const { id, ...requestData } = request as AuthorizationRecord; // Exclude id if it exists
-    const historyRecord = {
-        ...requestData,
+    const historyRecord: Omit<AuthorizationRecord, 'id'> = {
         status: 'Rechazada' as const,
         processedBy: coordinatorId,
         processedAt: Date.now(),
+        // Copy relevant fields from the request
+        uniqueId: request.uniqueId,
+        userId: request.userId,
+        otId: request.otId,
+        taskName: request.taskName,
+        requestTime: request.requestTime,
+        suspensionReason: request.suspensionReason,
     };
     batch.set(historyRef, historyRecord);
 
