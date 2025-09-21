@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Camera, Download, Loader2, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Camera, Download, Loader2, X, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -13,6 +13,10 @@ import { availableTasks } from '@/lib/constants';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from './ui/carousel';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
+import { deleteTaskImage } from '@/lib/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+
 
 interface ImageGalleryDialogProps {
   ot: OT;
@@ -33,45 +37,68 @@ interface SelectedImage {
 export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [images, setImages] = useState<ImageData>({ before: [], after: [] });
+  const [tasksWithImages, setTasksWithImages] = useState<TaskWithImages[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<SelectedImage | null>(null);
   const isMobile = useIsMobile();
   const [isClient, setIsClient] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     setIsClient(true);
   }, []);
 
-  useEffect(() => {
-    if (isOpen) {
-      const fetchImages = async () => {
-        setIsLoading(true);
-        try {
-          const tasksQuery = query(collection(db, 'tasks'), where('otId', '==', ot.id));
-          const snapshot = await getDocs(tasksQuery);
-          const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo & TaskWithImages);
-          
-          const beforeTaskName = availableTasks.find(t => t.id === 'desarmado_presupuesto')?.label;
-          const afterTaskName = availableTasks.find(t => t.id === 'armado_ensayos')?.label;
+  const fetchImages = async () => {
+    if (!isOpen) return;
+    setIsLoading(true);
+    try {
+      const tasksQuery = query(collection(db, 'tasks'), where('otId', '==', ot.id));
+      const snapshot = await getDocs(tasksQuery);
+      const tasks = snapshot.docs.map(doc => doc.data() as TaskWithImages);
+      setTasksWithImages(tasks);
+      
+      const beforeTaskName = availableTasks.find(t => t.id === 'desarmado_presupuesto')?.label;
+      const afterTaskName = availableTasks.find(t => t.id === 'armado_ensayos')?.label;
 
-          const beforeImages = tasks
-            .filter(t => t.taskName === beforeTaskName && t.imageUrls)
-            .flatMap(t => t.imageUrls!);
-            
-          const afterImages = tasks
-            .filter(t => t.taskName === afterTaskName && t.imageUrls)
-            .flatMap(t => t.imageUrls!);
+      const beforeImages = tasks
+        .filter(t => t.taskName === beforeTaskName && t.imageUrls)
+        .flatMap(t => t.imageUrls!);
+        
+      const afterImages = tasks
+        .filter(t => t.taskName === afterTaskName && t.imageUrls)
+        .flatMap(t => t.imageUrls!);
 
-          setImages({ before: beforeImages, after: afterImages });
-        } catch (error) {
-          console.error("Error fetching task images:", error);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-      fetchImages();
+      setImages({ before: beforeImages, after: afterImages });
+    } catch (error) {
+      console.error("Error fetching task images:", error);
+    } finally {
+      setIsLoading(false);
     }
+  };
+
+  useEffect(() => {
+    fetchImages();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, ot.id]);
+
+  const handleRemovePhoto = async (urlToRemove: string) => {
+    const taskContainingImage = tasksWithImages.find(t => t.imageUrls?.includes(urlToRemove));
+    if (!taskContainingImage) {
+        toast({ title: "Error", description: "No se encontró la tarea asociada a la imagen.", variant: "destructive" });
+        return;
+    }
+
+    try {
+        await deleteTaskImage(urlToRemove, taskContainingImage.uniqueId);
+        toast({ title: "Imagen Eliminada", description: "El registro fotográfico ha sido actualizado." });
+        // Refresh images after deletion
+        await fetchImages();
+    } catch (error) {
+        console.error("Failed to delete image:", error);
+        toast({ title: "Error", description: "No se pudo eliminar la imagen.", variant: "destructive" });
+    }
+  };
+
 
   const handleImageClick = (src: string, index: number, section: 'before' | 'after') => {
     setSelectedImage({ src, index, section });
@@ -96,9 +123,28 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   const renderImageGrid = (imageList: string[], section: 'before' | 'after') => (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
       {imageList.map((src, index) => (
-        <button key={index} className="aspect-square relative rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageClick(src, index, section)}>
-          <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
-        </button>
+        <div key={src} className="group relative aspect-square">
+            <button className="aspect-square w-full relative rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageClick(src, index, section)}>
+                <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
+            </button>
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="icon" className="absolute bottom-1 right-1 h-7 w-7 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Trash2 className="h-4 w-4" />
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
+                        <AlertDialogDescription>Esta acción no se puede deshacer. Se eliminará permanentemente la imagen del registro.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleRemovePhoto(src)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
       ))}
     </div>
   );
@@ -107,10 +153,29 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
     <Carousel opts={{ align: "start" }} className="w-full">
       <CarouselContent className="-ml-2">
         {imageList.map((src, index) => (
-          <CarouselItem key={index} className="basis-1/2 pl-2">
-            <button className="aspect-square relative w-full rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-1" onClick={() => handleImageClick(src, index, section)}>
-              <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover" data-ai-hint="equipment photo" />
-            </button>
+          <CarouselItem key={src} className="basis-1/2 pl-2">
+            <div className="group relative aspect-square">
+                <button className="aspect-square w-full relative rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-1" onClick={() => handleImageClick(src, index, section)}>
+                    <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover" data-ai-hint="equipment photo" />
+                </button>
+                 <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button variant="destructive" size="icon" className="absolute bottom-1 right-1 h-7 w-7">
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
+                            <AlertDialogDescription>Esta acción no se puede deshacer. Se eliminará permanentemente la imagen del registro.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleRemovePhoto(src)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </div>
           </CarouselItem>
         ))}
       </CarouselContent>
