@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, Unsubscribe, DocumentChange } from 'firebase/firestore';
-import type { OT } from '@/app/dashboard/ots/page';
+import type { OT } from '@/lib/types';
 
 const NOTIFICATION_SETTINGS_KEY = 'user_notification_settings';
 
