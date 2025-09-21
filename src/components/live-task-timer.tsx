@@ -2,14 +2,10 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import type { TaskStatus } from "@/lib/types";
+import type { CurrentTaskInfo } from "@/lib/types";
 
 interface LiveTaskTimerProps {
-    task: {
-      accumulatedTime: number;
-      lastStartTime: number | null;
-      status: TaskStatus;
-    };
+    task: CurrentTaskInfo;
 }
 
 const formatTime = (seconds: number) => {
@@ -25,13 +21,21 @@ export function LiveTaskTimer({ task }: LiveTaskTimerProps) {
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
     const calculateElapsedTime = useCallback(() => {
-        const { accumulatedTime, lastStartTime, status } = task;
+        const { accumulatedTime = 0, lastStartTime, status, elapsedTime = 0, completionStatus } = task;
+
+        // For a received task, add the previous operator's time for display purposes.
+        const baseTime = completionStatus === 'Recibida' ? elapsedTime : 0;
+        
         if (status !== 'En Proceso' || !lastStartTime) {
-            return accumulatedTime;
+            // If not running, the total is the base time plus what this user has already accumulated.
+            return baseTime + accumulatedTime;
         }
+        
         const now = Date.now();
         const activeDuration = Math.floor((now - lastStartTime) / 1000);
-        return accumulatedTime + activeDuration;
+        
+        // The total is the base time, plus this user's accumulated time, plus the current active session.
+        return baseTime + accumulatedTime + activeDuration;
     }, [task]);
 
     useEffect(() => {
@@ -47,7 +51,8 @@ export function LiveTaskTimer({ task }: LiveTaskTimerProps) {
             if (intervalRef.current) {
                 clearInterval(intervalRef.current);
             }
-            setTime(task.accumulatedTime || 0);
+            // Use the same logic to calculate the final, static time
+            setTime(calculateElapsedTime());
         }
 
         return () => {
@@ -55,7 +60,7 @@ export function LiveTaskTimer({ task }: LiveTaskTimerProps) {
                 clearInterval(intervalRef.current);
             }
         };
-    }, [task.status, task.accumulatedTime, task.lastStartTime, calculateElapsedTime]);
+    }, [task.status, task.accumulatedTime, task.lastStartTime, task.elapsedTime, task.completionStatus, calculateElapsedTime]);
 
 
     return (
