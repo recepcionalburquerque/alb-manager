@@ -35,7 +35,6 @@ export default function UsersPage() {
     const { user: loggedInUser } = useTabSession();
     const [users, setUsers] = useState<User[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
-    // const [dialogOpen, setDialogOpen] = useState(false); // Desactivado temporalmente
     const [editUser, setEditUser] = useState<User | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const { toast } = useToast();
@@ -61,32 +60,6 @@ export default function UsersPage() {
         return () => window.removeEventListener('storage', loadAvatars);
     }, []);
 
-    /*
-    // --- FUNCIONALIDAD DE INVITACIÓN DESACTIVADA TEMPORALMENTE ---
-    const handleInviteUser = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const formData = new FormData(event.currentTarget);
-        const email = formData.get('email') as string;
-        const role = formData.get('role') as User['role'];
-
-        const newUser: User = {
-            id: `user${String(users.length + 1).padStart(2, '0')}`,
-            name: `Nuevo Usuario (${email.split('@')[0]})`,
-            email,
-            role,
-            ratePerHour: 0
-        };
-
-        userDatabase.users.push(newUser);
-        setUsers([...userDatabase.users]);
-        toast({
-            title: "Usuario Invitado",
-            description: `Se ha enviado una invitación a ${email}.`,
-        });
-        setDialogOpen(false);
-    };
-    */
-    
     const handleEditUser = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
          if (!editUser) return;
@@ -186,45 +159,6 @@ export default function UsersPage() {
                     <h1 className="text-3xl font-headline font-bold">Gestión de Usuarios</h1>
                     <p className="text-muted-foreground">Invita, edita y gestiona los roles de los usuarios de la plataforma.</p>
                 </div>
-                {/* --- BOTÓN DE INVITACIÓN DESACTIVADO ---
-                <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                    <DialogTrigger asChild>
-                        <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            Invitar Nuevo Usuario
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[425px]">
-                        <DialogHeader>
-                            <DialogTitle>Invitar Nuevo Usuario</DialogTitle>
-                            <DialogDescription>
-                                Ingresa el email y asigna un rol. El usuario recibirá una invitación para unirse.
-                            </DialogDescription>
-                        </DialogHeader>
-                         <form onSubmit={handleInviteUser} className="grid gap-4 py-4">
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="email" className="text-right">Email</Label>
-                                <Input id="email" name="email" type="email" required className="col-span-3" />
-                            </div>
-                            <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="role" className="text-right">Rol</Label>
-                                <Select name="role" defaultValue="Operario">
-                                    <SelectTrigger className="col-span-3">
-                                        <SelectValue placeholder="Selecciona un rol" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="Operario">Operario</SelectItem>
-                                        <SelectItem value="Coordinador">Coordinador</SelectItem>
-                                        <SelectItem value="Comprador">Comprador</SelectItem>
-                                        <SelectItem value="Administrador">Administrador</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <Button type="submit" className="w-full mt-4">Enviar Invitación</Button>
-                        </form>
-                    </DialogContent>
-                </Dialog>
-                */}
             </div>
             
             <Card>
