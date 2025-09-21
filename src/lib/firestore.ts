@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -743,7 +742,7 @@ export async function getSuspendedTasksForUser(userId: string): Promise<CurrentT
 
 export async function getAssignedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
     await waitForAuth();
-    const q = query(TasksCollection, 
+    const q = query(TasksCollection,
         and(
             where("status", "==", "Pendiente"),
             or(
@@ -965,13 +964,14 @@ export async function getAggregatedActivityForUser(
 
     // A. Sum time from tasks completed within the period
     allUserTasks.forEach(task => {
-        if (task.status === 'Finalizada' && task.completionTimestamp && filterByRange(task.completionTimestamp)) {
-            tasksCompletedInPeriod.add(task.uniqueId);
-            operativeTimeSeconds += task.actualTime || 0;
-            uniqueDaysInPeriod.add(new Date(task.completionTimestamp).toISOString().split('T')[0]);
+        if (task.status === 'Finalizada' && 'completionTimestamp' in task && task.completionTimestamp && filterByRange(task.completionTimestamp)) {
+            const completedTask = task as CompletedTask;
+            tasksCompletedInPeriod.add(completedTask.uniqueId);
+            operativeTimeSeconds += completedTask.actualTime || 0;
+            uniqueDaysInPeriod.add(new Date(completedTask.completionTimestamp).toISOString().split('T')[0]);
 
-            if (task.suggestedTime && task.actualTime) {
-                const ratio = task.actualTime / (task.suggestedTime * 3600);
+            if (completedTask.suggestedTime && completedTask.actualTime) {
+                const ratio = completedTask.actualTime / (completedTask.suggestedTime * 3600);
                 if (!isNaN(ratio)) performanceRatios.push(ratio);
             }
         }
