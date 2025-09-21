@@ -18,24 +18,9 @@ import {
 } from '@/lib/firestore';
 import { onSnapshot, collection, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { CurrentTaskInfo, AuthorizationRequest } from '@/lib/types';
+import type { CurrentTaskInfo, AuthorizationRequest, AuthorizationRecord } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-
-// FIX: Decoupled AuthorizationRecord from AuthorizationRequest to resolve status type conflict.
-export interface AuthorizationRecord {
-    id: string; // Unique ID for the history record itself
-    status: 'Aprobada' | 'Rechazada';
-    processedBy: string; // User ID of the coordinator
-    processedAt: number; // Timestamp
-    // Copied data from the original request:
-    uniqueId: string;
-    userId: string;
-    otId: string;
-    taskName: string;
-    requestTime: number;
-    suspensionReason?: string;
-}
 
 
 type UnifiedHistoryRecord = (AuthorizationRecord & { type: 'suspension' }) | (CollaborationRecord & { type: 'collaboration' });
