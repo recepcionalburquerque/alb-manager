@@ -1469,7 +1469,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
 
     const updates: Partial<Omit<PedidoType, 'motivoRechazo'>> & { 
         ultimaGestion: any,
-        motivoRechazo?: PedidoType['motivoRechazo'] | ReturnType<typeof firestoreDeleteField> 
+        motivoRechazo?: PedidoType['motivoRechazo'] | null 
     } = {
         status: data.status,
         items: data.items,
@@ -1661,7 +1661,7 @@ export async function updateSparePartsVoucher(
 
     const reservedCount = updatedItems.filter(item => item.reservado).length;
     let newStatus: SparePartsVoucher['status'] = 'Pendiente';
-    let completedAt: number | typeof firestoreDeleteField = firestoreDeleteField();
+    let completedAt: number | undefined = undefined;
 
     if (reservedCount === updatedItems.length) {
         newStatus = 'Completo';
@@ -1671,11 +1671,18 @@ export async function updateSparePartsVoucher(
         newStatus = 'Parcial';
     }
 
-    await updateDoc(voucherRef, {
+    const updates: { [key: string]: any } = {
         items: updatedItems,
         status: newStatus,
-        completedAt: completedAt,
-    });
+    };
+
+    if (completedAt !== undefined) {
+        updates.completedAt = completedAt;
+    } else {
+        updates.completedAt = firestoreDeleteField();
+    }
+
+    await updateDoc(voucherRef, updates);
 }
 
 
