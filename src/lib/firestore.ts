@@ -745,7 +745,7 @@ export async function getSuspendedTasksForUser(userId: string): Promise<CurrentT
 
 export async function getAssignedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
     await waitForAuth();
-    const q = query(TasksCollection,
+    const q = query(TasksCollection, 
         and(
             where("status", "==", "Pendiente"),
             or(
@@ -1467,7 +1467,10 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     await waitForAuth();
     const pedidoRef = doc(PedidosCollection, pedidoId);
 
-    const updates: Partial<PedidoType> & { ultimaGestion: any } = {
+    const updates: Partial<Omit<PedidoType, 'motivoRechazo'>> & { 
+        ultimaGestion: any,
+        motivoRechazo?: PedidoType['motivoRechazo'] | ReturnType<typeof firestoreDeleteField> 
+    } = {
         status: data.status,
         items: data.items,
         condicionesPago: data.condicionesPago,
@@ -1481,7 +1484,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     if (data.status === 'Rechazado') {
         updates.motivoRechazo = data.motivoRechazo;
     } else {
-        updates.motivoRechazo = firestoreDeleteField();
+        updates.motivoRechazo = null;
     }
 
     await updateDoc(pedidoRef, updates);
