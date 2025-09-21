@@ -1,5 +1,6 @@
 // src/lib/types.ts
 import type { Timestamp } from 'firebase/firestore';
+import { z } from 'zod';
 
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 export type WorkType = 'standard' | 'external_service';
@@ -89,6 +90,29 @@ export interface CurrentTaskInfo {
   origin?: 'rework' | 'outsourced';
   imageUrls?: string[];
 }
+
+export interface AuthorizationRequest extends CurrentTaskInfo {
+    taskName: string;
+    uniqueId: string;
+    requestTime: number;
+    suspensionReason?: string;
+    elapsedTime: number;
+}
+
+export interface AuthorizationRecord {
+    id: string; // Unique ID for the history record itself
+    status: 'Aprobada' | 'Rechazada';
+    processedBy: string; // User ID of the coordinator
+    processedAt: number; // Timestamp
+    // Copied data from the original request:
+    uniqueId: string;
+    userId: string;
+    otId: string;
+    taskName: string;
+    requestTime: number;
+    suspensionReason?: string;
+}
+
 
 export interface CompletedTask extends CurrentTaskInfo {
     actualTime: number; // in seconds
@@ -369,4 +393,37 @@ export interface Requirement {
   purchaseCost?: number;
   purchaseNotes?: string;
   receivedAt?: number; // timestamp
+}
+
+export const requirementFormSchema = z.object({
+    type: z.enum(['Adquisición', 'Cotización']),
+    description: z.string().min(3, "La descripción es requerida."),
+    otId: z.string().nullable().optional(),
+    priority: z.enum(['Normal', 'Alto', 'Urgente']),
+    status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
+    purchaseProvider: z.string().optional(),
+    purchaseCost: z.coerce.number().optional(),
+    purchaseNotes: z.string().optional(),
+});
+
+export type RequirementFormData = z.infer<typeof requirementFormSchema>;
+
+// CRM (Pedidos) Form Data Types
+export interface NuevoPedidoData {
+    clienteId?: string;
+    clienteName: string;
+    type: OrderType;
+    priority: Priority;
+    fechaLimiteCotizacion?: Date | null;
+    items: ItemPedido[];
+}
+
+export interface EditarPedidoData {
+    status: OrderStatus;
+    items: ItemPedido[];
+    condicionesPago?: string | null;
+    motivoRechazo?: {
+        razones: string[];
+        detalle?: string;
+    } | null;
 }

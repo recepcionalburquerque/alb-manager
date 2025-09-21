@@ -57,7 +57,10 @@ import type {
     TaskAverage,
     CalendarEvent,
     TaskHistoryDetail,
-    RequirementFormData
+    RequirementFormData,
+    NuevoPedidoData,
+    EditarPedidoData,
+    OrderStatus
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
@@ -964,13 +967,14 @@ export async function getAggregatedActivityForUser(
 
     // A. Sum time from tasks completed within the period
     allUserTasks.forEach(task => {
-        if (task.status === 'Finalizada' && task.completionTimestamp && filterByRange(task.completionTimestamp)) {
-            tasksCompletedInPeriod.add(task.uniqueId);
-            operativeTimeSeconds += task.actualTime || 0;
-            uniqueDaysInPeriod.add(new Date(task.completionTimestamp).toISOString().split('T')[0]);
+        if (task.status === 'Finalizada' && 'completionTimestamp' in task && task.completionTimestamp && filterByRange(task.completionTimestamp)) {
+            const completedTask = task as CompletedTask;
+            tasksCompletedInPeriod.add(completedTask.uniqueId);
+            operativeTimeSeconds += completedTask.actualTime || 0;
+            uniqueDaysInPeriod.add(new Date(completedTask.completionTimestamp).toISOString().split('T')[0]);
 
-            if (task.suggestedTime && task.actualTime) {
-                const ratio = task.actualTime / (task.suggestedTime * 3600);
+            if (completedTask.suggestedTime && completedTask.actualTime) {
+                const ratio = completedTask.actualTime / (completedTask.suggestedTime * 3600);
                 if (!isNaN(ratio)) performanceRatios.push(ratio);
             }
         }
@@ -1397,27 +1401,6 @@ interface UserInfo {
   name: string;
 }
 
-interface NuevoPedidoData {
-    clienteId?: string;
-    clienteName: string;
-    type: OrderType;
-    priority: Priority;
-    fechaLimiteCotizacion?: Date | null;
-    items: ItemPedido[];
-}
-
-export interface EditarPedidoData {
-    status: OrderStatus;
-    items: ItemPedido[];
-    condicionesPago?: string | null;
-    ivaType?: IvaType | null;
-    motivoRechazo?: {
-        razones: string[];
-        detalle?: string;
-    } | null;
-}
-
-
 async function getNextPedidoNumber(): Promise<string> {
     const snapshot = await getCountFromServer(PedidosCollection);
     const count = snapshot.data().count;
@@ -1484,7 +1467,10 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     await waitForAuth();
     const pedidoRef = doc(PedidosCollection, pedidoId);
 
-    const updates: Partial<PedidoType> & { ultimaGestion: any } = {
+    const updates: Partial<Omit<PedidoType, 'motivoRechazo'>> & { 
+        ultimaGestion: any,
+        motivoRechazo?: PedidoType['motivoRechazo'] | null 
+    } = {
         status: data.status,
         items: data.items,
         condicionesPago: data.condicionesPago,
@@ -1498,7 +1484,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     if (data.status === 'Rechazado') {
         updates.motivoRechazo = data.motivoRechazo;
     } else {
-        updates.motivoRechazo = firestoreDeleteField();
+        updates.motivoRechazo = null;
     }
 
     await updateDoc(pedidoRef, updates);
@@ -1675,21 +1661,27 @@ export async function updateSparePartsVoucher(
 
     const reservedCount = updatedItems.filter(item => item.reservado).length;
     let newStatus: SparePartsVoucher['status'] = 'Pendiente';
-    let completedAt: number | typeof firestoreDeleteField = firestoreDeleteField();
+    let completedAt: number | undefined = undefined;
 
     if (reservedCount === updatedItems.length) {
         newStatus = 'Completo';
-        // Only set completedAt if it wasn't already set
         completedAt = originalVoucher.completedAt || Date.now();
     } else if (reservedCount > 0) {
         newStatus = 'Parcial';
     }
 
-    await updateDoc(voucherRef, {
+    const updates: { [key: string]: any } = {
         items: updatedItems,
         status: newStatus,
-        completedAt: completedAt,
-    });
+    };
+
+    if (completedAt !== undefined) {
+        updates.completedAt = completedAt;
+    } else {
+        updates.completedAt = firestoreDeleteField();
+    }
+
+    await updateDoc(voucherRef, updates);
 }
 
 
