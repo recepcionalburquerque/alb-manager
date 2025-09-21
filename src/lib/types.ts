@@ -408,3 +408,23 @@ export const requirementFormSchema = z.object({
 });
 
 export type RequirementFormData = z.infer<typeof requirementFormSchema>;
+
+// CRM (Pedidos) Form Data Types
+export interface NuevoPedidoData {
+    clienteId?: string;
+    clienteName: string;
+    type: OrderType;
+    priority: Priority;
+    fechaLimiteCotizacion?: Date | null;
+    items: ItemPedido[];
+}
+
+export interface EditarPedidoData {
+    status: OrderStatus;
+    items: ItemPedido[];
+    condicionesPago?: string | null;
+    motivoRechazo?: {
+        razones: string[];
+        detalle?: string;
+    } | null;
+}

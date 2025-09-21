@@ -57,7 +57,10 @@ import type {
     TaskAverage,
     CalendarEvent,
     TaskHistoryDetail,
-    RequirementFormData
+    RequirementFormData,
+    NuevoPedidoData,
+    EditarPedidoData,
+    OrderStatus
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
@@ -1397,27 +1400,6 @@ interface UserInfo {
   id: string;
   name: string;
 }
-
-interface NuevoPedidoData {
-    clienteId?: string;
-    clienteName: string;
-    type: OrderType;
-    priority: Priority;
-    fechaLimiteCotizacion?: Date | null;
-    items: ItemPedido[];
-}
-
-export interface EditarPedidoData {
-    status: OrderStatus;
-    items: ItemPedido[];
-    condicionesPago?: string | null;
-    ivaType?: IvaType | null;
-    motivoRechazo?: {
-        razones: string[];
-        detalle?: string;
-    } | null;
-}
-
 
 async function getNextPedidoNumber(): Promise<string> {
     const snapshot = await getCountFromServer(PedidosCollection);
