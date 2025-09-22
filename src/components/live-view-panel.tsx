@@ -153,7 +153,8 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                 <div className="flex items-center justify-between text-sm">
                                     <Badge variant="default" className={cn(getStatusColor(leader.status))}>{leader.status}</Badge>
                                     <div className="text-right">
-                                        <LiveTaskTimer task={{ 
+                                        <LiveTaskTimer task={{
+                                            ...leader, // Pass all properties from leader to satisfy TypeScript
                                             status: isAnyParticipantActive ? 'En Proceso' : 'Pausada', 
                                             accumulatedTime: totalElapsedTime,
                                             lastStartTime: isAnyParticipantActive ? Date.now() : null 
