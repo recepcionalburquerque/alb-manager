@@ -1269,7 +1269,8 @@ export async function addRequirement(data: RequirementFormData, user: User, ot: 
     
     const newReqRef = doc(collection(db, 'requirements'));
 
-    const newRequirement: Omit<Requirement, 'id'> = {
+    const newRequirement: Partial<Requirement> = {
+        id: newReqRef.id,
         type: data.type,
         description: data.description,
         status: 'Solicitado',
@@ -1280,12 +1281,20 @@ export async function addRequirement(data: RequirementFormData, user: User, ot: 
         otCliente: ot?.cliente || null,
         otDeliveryDate: ot?.deliveryDate || null,
         priority: ot?.prioridad || data.priority,
-        purchaseProvider: data.purchaseProvider || null,
-        purchaseCost: data.purchaseCost || null,
-        purchaseNotes: data.purchaseNotes || null,
+        purchaseProvider: data.purchaseProvider,
+        purchaseCost: data.purchaseCost,
+        purchaseNotes: data.purchaseNotes,
     };
+    
+    // Remove undefined fields before sending to Firestore
+    Object.keys(newRequirement).forEach(key => {
+        const typedKey = key as keyof typeof newRequirement;
+        if (newRequirement[typedKey] === undefined) {
+            delete newRequirement[typedKey];
+        }
+    });
 
-    await setDoc(newReqRef, { ...newRequirement, id: newReqRef.id });
+    await setDoc(newReqRef, newRequirement);
 }
 
 export async function updateRequirement(id: string, data: Partial<RequirementFormData>): Promise<void> {
