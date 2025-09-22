@@ -1,23 +1,17 @@
 
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { SidebarProvider, Sidebar, SidebarInset } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { UserMenu } from '@/components/user-menu';
 import { onAppSettingsChange } from '@/lib/firestore';
 import type { AppSettings } from '@/lib/types';
 import { useTabSession } from '@/hooks/use-tab-session';
+import { AppSettingsContext } from '@/hooks/use-app-settings';
 
-// 1. Create a context for the app settings
-const AppSettingsContext = createContext<AppSettings | null>(null);
 
-// 2. Create a custom hook to easily access the context
-export const useAppSettings = () => {
-  return useContext(AppSettingsContext);
-};
-
-// 3. Create a provider component that will fetch and provide the settings
+// This provider component fetches and provides the global settings.
 function AppSettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const { user } = useTabSession();

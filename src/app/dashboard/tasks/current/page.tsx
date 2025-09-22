@@ -16,7 +16,7 @@ import { userDatabase } from '@/lib/mock-data';
 import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, finishCollaborativeTask, reEvaluateOtStatus, updateOt, endActivity, addDoc, collection, getTasksForOt, startActivity } from '@/lib/firestore';
 import { onSnapshot, doc, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { useAppSettings } from '../../layout'; // Importar el hook
+import { useAppSettings } from '@/hooks/use-app-settings';
 import { toZonedTime, format as formatTz } from 'date-fns-tz';
 import type { CurrentTaskInfo, CompletedTask, OTDetails, Specification, Priority } from '@/lib/types';
 import Link from 'next/link';
