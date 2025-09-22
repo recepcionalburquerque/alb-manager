@@ -164,7 +164,7 @@ export default function CurrentTaskPage() {
                 if (currentTaskInfo.lastStartTime) {
                     await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: requestTime, duration: Math.floor((requestTime - currentTaskInfo.lastStartTime) / 1000) });
                 }
-                await createAuthorizationRequest({ ...currentTaskInfo, ...updates, accumulatedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason });
+                await createAuthorizationRequest({ ...currentTaskInfo, ...updates, accumulatedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason, elapsedTime: currentTaskInfo.elapsedTime || 0 });
                 toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
                 break;
         }
