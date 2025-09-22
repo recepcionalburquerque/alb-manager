@@ -788,8 +788,7 @@ export async function approveSuspension(request: AuthorizationRequest, coordinat
     batch.update(taskRef, {
         status: 'Suspendida',
         suspensionReason: request.suspensionReason,
-        elapsedTime: request.elapsedTime,
-        accumulatedTime: request.elapsedTime,
+        accumulatedTime: request.accumulatedTime, // Use the already calculated time
         lastStartTime: null,
         suspensionTimestamp: Date.now(),
     });
@@ -858,7 +857,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     await waitForAuth();
     const batch = writeBatch(db);
     const now = Date.now();
-    const timeWorkedByPreviousUser = task.elapsedTime || task.accumulatedTime;
+    const timeWorkedByPreviousUser = task.accumulatedTime || 0;
     const transferId = task.transferId || `${task.uniqueId}-transfer-${now}`;
 
     // 1. Mark the original task segment as 'Transferida'
@@ -866,7 +865,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         ...(task as CompletedTask),
         status: 'Finalizada',
         completionStatus: 'Transferida',
-        actualTime: timeWorkedByPreviousUser,
+        actualTime: timeWorkedByPreviousUser, // This segment's contribution
         completionTimestamp: now,
         date: new Date(now).toLocaleDateString('es-AR'),
         transferId: transferId,
@@ -887,11 +886,11 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         status: 'Pendiente',
         startTime: now,
         lastStartTime: null,
-        accumulatedTime: 0, 
+        accumulatedTime: timeWorkedByPreviousUser, // **CORRECTION**: Carry over the total time
         completionStatus: 'Recibida',
         transferId: transferId,
         transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
-        elapsedTime: timeWorkedByPreviousUser,
+        elapsedTime: timeWorkedByPreviousUser, // Kept for historical context if needed, but not for calculation
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
     };
     const newTaskRef = doc(TasksCollection, newTaskId);
@@ -2085,5 +2084,3 @@ export async function deleteCalendarEvent(eventId: string): Promise<void> {
     const eventRef = doc(CalendarEventsCollection, eventId);
     await deleteDoc(eventRef);
 }
-
-    

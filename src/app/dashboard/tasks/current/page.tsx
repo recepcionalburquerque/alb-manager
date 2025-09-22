@@ -11,7 +11,7 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertCircle, Timer, Loader2, CheckCircle, ClipboardList, AlertTriangle } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from '@/components/ui/badge';
-import { formatHoursAndMinutes } from '@/lib/utils';
+import { formatHoursAndMinutes, calculateEffectiveTime } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
 import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, finishCollaborativeTask, reEvaluateOtStatus, updateOt, endActivity, addDoc, collection, getTasksForOt, startActivity } from '@/lib/firestore';
 import { onSnapshot, doc, query, where, getDocs } from 'firebase/firestore';
@@ -91,32 +91,10 @@ export default function CurrentTaskPage() {
         setCurrentTaskInfo(null);
     }, [currentTaskInfo, currentUser]);
     
-    const calculateElapsedTime = useCallback(() => {
-        if (!currentTaskInfo) return 0;
-        const { accumulatedTime = 0, lastStartTime, status, elapsedTime = 0 } = currentTaskInfo;
-
-        // For a received task, add the previous operator's time for display purposes.
-        const baseTime = currentTaskInfo.completionStatus === 'Recibida' ? elapsedTime : 0;
-        
-        if (status !== 'En Proceso' || !lastStartTime) {
-            // If not running, the total is the base time plus what this user has already accumulated.
-            return baseTime + accumulatedTime;
-        }
-        
-        const now = Date.now();
-        const activeDuration = Math.floor((now - lastStartTime) / 1000);
-        
-        // The total is the base time, plus this user's accumulated time, plus the current active session.
-        return baseTime + accumulatedTime + activeDuration;
-    }, [currentTaskInfo]);
-
     const onAction = useCallback(async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!currentTaskInfo || !currentUser) return;
     
-        const operativeTime = (currentTaskInfo.accumulatedTime || 0) + 
-            (currentTaskInfo.lastStartTime && currentTaskInfo.status === 'En Proceso' 
-                ? Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) 
-                : 0);
+        const operativeTime = calculateEffectiveTime(currentTaskInfo);
 
         let newStatus: CurrentTaskInfo['status'] = currentTaskInfo.status;
         let updates: Partial<CurrentTaskInfo> = {};
@@ -186,7 +164,7 @@ export default function CurrentTaskPage() {
                 if (currentTaskInfo.lastStartTime) {
                     await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: requestTime, duration: Math.floor((requestTime - currentTaskInfo.lastStartTime) / 1000) });
                 }
-                await createAuthorizationRequest({ ...currentTaskInfo, ...updates, elapsedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason });
+                await createAuthorizationRequest({ ...currentTaskInfo, ...updates, accumulatedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason });
                 toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
                 break;
         }
@@ -202,12 +180,18 @@ export default function CurrentTaskPage() {
     }, [currentTaskInfo, currentUser, handleFinishTask, toast]);
 
 
+    const updateTimer = useCallback(() => {
+        if (currentTaskInfo) {
+            setCurrentTime(calculateEffectiveTime(currentTaskInfo));
+        }
+    }, [currentTaskInfo]);
+
     useEffect(() => {
+        // Set initial time immediately
+        updateTimer();
+
         if (currentTaskInfo?.status === 'En Proceso') {
-            setCurrentTime(calculateElapsedTime()); // Set initial time immediately
-            intervalRef.current = setInterval(() => setCurrentTime(calculateElapsedTime()), 1000);
-        } else if (currentTaskInfo) {
-            setCurrentTime(calculateElapsedTime());
+            intervalRef.current = setInterval(updateTimer, 1000);
         } else {
             if (intervalRef.current) clearInterval(intervalRef.current);
         }
@@ -215,7 +199,7 @@ export default function CurrentTaskPage() {
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
-    }, [currentTaskInfo, calculateElapsedTime]);
+    }, [currentTaskInfo, updateTimer]);
 
 
     useEffect(() => {
@@ -492,9 +476,9 @@ export default function CurrentTaskPage() {
                         <div>
                             <CardTitle>Detalles de la OT: {currentTaskInfo.otId} - {currentTaskInfo.details.cliente}</CardTitle>
                             <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
-                             {currentTaskInfo.completionStatus === 'Recibida' && currentTaskInfo.elapsedTime && (
+                             {currentTaskInfo.completionStatus === 'Recibida' && (
                                 <p className="text-sm text-blue-600 mt-2">
-                                    (-{formatHoursAndMinutes(currentTaskInfo.elapsedTime / 3600)} de {fromUserName})
+                                    Tarea transferida de {fromUserName}.
                                 </p>
                             )}
                         </div>

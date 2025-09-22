@@ -18,7 +18,7 @@ const formatTime = (seconds: number) => {
 };
 
 export function LiveTaskTimer({ task }: LiveTaskTimerProps) {
-    const [time, setTime] = useState(0);
+    const [time, setTime] = useState(() => calculateEffectiveTime(task));
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
     const updateTimer = useCallback(() => {
@@ -26,18 +26,16 @@ export function LiveTaskTimer({ task }: LiveTaskTimerProps) {
     }, [task]);
 
     useEffect(() => {
+        // Set initial time immediately
+        updateTimer();
+        
         if (task.status === 'En Proceso') {
-            // Set initial time immediately
-            updateTimer();
-
-            // Then update every second
+            // Then update every second if the task is active
             intervalRef.current = setInterval(updateTimer, 1000);
         } else {
-            if (intervalRef.current) {
+             if (intervalRef.current) {
                 clearInterval(intervalRef.current);
             }
-            // Use the same logic to calculate the final, static time
-            updateTimer();
         }
 
         return () => {

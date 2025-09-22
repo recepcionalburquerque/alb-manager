@@ -1,4 +1,4 @@
-
+// src/app/dashboard/tasks/suspended/page.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -77,17 +77,14 @@ export default function SuspendedTasksPage() {
                 }
             }
 
-            // *** INICIO DE LA CORRECCIÓN ***
-            // La lógica ahora usa el `accumulatedTime` que ya incluye el tiempo del operario anterior,
-            // evitando así la doble suma del `elapsedTime`.
+            // The accumulatedTime already contains the total time (including any inherited time).
+            // We use this as the single source of truth for the time to carry over.
             const timeToCarryOver = taskToResume.accumulatedTime || 0;
-            // *** FIN DE LA CORRECCIÓN ***
-
+            
             const now = Date.now();
             const updates = {
                 status: 'En Proceso',
                 lastStartTime: now,
-                // Se utiliza la nueva variable con el tiempo correcto
                 accumulatedTime: timeToCarryOver,
                 activeTabId: tabId,
                 lastHeartbeat: now,
