@@ -86,7 +86,7 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                     <div className="flex items-center justify-between text-sm">
                         <Badge variant="default" className={cn(getStatusColor(task.status), "whitespace-nowrap")}>{task.status}</Badge>
                         <div className="text-right">
-                           <LiveTaskTimer task={{ status: task.status, accumulatedTime: task.accumulatedTime, lastStartTime: task.lastStartTime }}/>
+                           <LiveTaskTimer task={task}/>
                            <div className="text-xs text-muted-foreground font-mono min-h-[16px]">
                                { !task.isVarnishSession && `Sugerido: ${formatHoursAndMinutes(task.suggestedTime)}` }
                            </div>
@@ -184,7 +184,7 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                         </Badge>
                                     </div>
                                     <div className="font-mono text-sm">
-                                        <LiveTaskTimer task={{ status: participant.status, accumulatedTime: participant.accumulatedTime, lastStartTime: participant.lastStartTime }}/>
+                                        <LiveTaskTimer task={participant}/>
                                     </div>
                                 </div>
                             ))}
