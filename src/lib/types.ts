@@ -390,9 +390,9 @@ export interface Requirement {
   otCliente: string | null;
   otDeliveryDate: number | null; // timestamp
   priority: Priority;
-  purchaseProvider?: string;
-  purchaseCost?: number;
-  purchaseNotes?: string;
+  purchaseProvider?: string | null;
+  purchaseCost?: number | null;
+  purchaseNotes?: string | null;
   receivedAt?: number; // timestamp
 }
 
@@ -428,3 +428,15 @@ export interface EditarPedidoData {
         detalle?: string;
     } | null;
 }
+
+// Editor de Registros (Operario) Type
+export type TimelineEvent = {
+  id: string;
+  startTime: number;
+  endTime?: number | null;
+  duration?: number | null;
+} & (
+  | { type: 'task'; otId: string; taskName: string; taskId: string; }
+  | { type: 'pause'; status: 'active' | 'completed'; reason?: string; }
+  | { type: 'lunch'; status: 'active' | 'completed'; }
+);

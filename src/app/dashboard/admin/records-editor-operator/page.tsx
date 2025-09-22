@@ -2,30 +2,58 @@
 // src/app/dashboard/admin/records-editor-operator/page.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar as CalendarIcon, User } from "lucide-react";
+import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Construction, ServerCrash } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { userDatabase } from '@/lib/mock-data';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import type { DateRange } from 'react-day-picker';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { formatHoursAndMinutes } from '@/lib/utils';
+import { getOperatorDailyTimeline } from '@/lib/firestore';
+import type { TimelineEvent } from '@/lib/types';
 
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
+const EventIcon = ({ type }: { type: TimelineEvent['type'] }) => {
+    switch(type) {
+        case 'task': return <Construction className="h-5 w-5 text-blue-600" />;
+        case 'pause': return <Pause className="h-5 w-5 text-orange-500" />;
+        case 'lunch': return <Utensils className="h-5 w-5 text-yellow-600" />;
+        default: return null;
+    }
+}
+
 export default function RecordsEditorByOperatorPage() {
     const [selectedOperatorId, setSelectedOperatorId] = useState<string>('');
-    const [dateRange, setDateRange] = useState<DateRange | undefined>();
+    const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+    const [timelineData, setTimelineData] = useState<TimelineEvent[]>([]);
+    const [isPending, startTransition] = useTransition();
+    const [error, setError] = useState<string | null>(null);
 
     const handleSearch = () => {
-        // Logic to fetch and display data will be added in the next phase
-        console.log("Buscando registros para:", selectedOperatorId, dateRange);
+        if (!selectedOperatorId || !selectedDate) {
+            setTimelineData([]);
+            return;
+        }
+        startTransition(async () => {
+            setError(null);
+            try {
+                const data = await getOperatorDailyTimeline(selectedOperatorId, selectedDate);
+                setTimelineData(data);
+            } catch (err) {
+                console.error("Failed to fetch timeline:", err);
+                setError("No se pudo cargar la línea de tiempo. Intente de nuevo.");
+                setTimelineData([]);
+            }
+        });
     };
 
     return (
@@ -43,7 +71,7 @@ export default function RecordsEditorByOperatorPage() {
                 <CardHeader>
                     <CardTitle>Filtros de Búsqueda</CardTitle>
                     <CardDescription>
-                        Seleccione un operario y un rango de fechas para ver su actividad.
+                        Seleccione un operario y una fecha para ver su actividad.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col sm:flex-row items-end gap-4">
@@ -57,54 +85,80 @@ export default function RecordsEditorByOperatorPage() {
                         </Select>
                     </div>
                     <div className="grid gap-2 w-full sm:w-auto">
-                        <Label>Rango de Fechas</Label>
+                        <Label>Fecha</Label>
                         <Popover>
                             <PopoverTrigger asChild>
                                 <Button
                                     variant={"outline"}
-                                    className={cn("w-full sm:w-[300px] justify-start text-left font-normal")}
+                                    className={cn("w-full sm:w-[240px] justify-start text-left font-normal")}
                                 >
                                     <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {dateRange?.from ? (
-                                        dateRange.to ? (
-                                            <>
-                                                {format(dateRange.from, "dd 'de' LLL, y", { locale: es })} -{' '}
-                                                {format(dateRange.to, "dd 'de' LLL, y", { locale: es })}
-                                            </>
-                                        ) : (
-                                            format(dateRange.from, "dd 'de' LLL, y", { locale: es })
-                                        )
-                                    ) : (
-                                        <span>Seleccione un rango</span>
-                                    )}
+                                    {selectedDate ? format(selectedDate, "dd 'de' LLL, y", { locale: es }) : <span>Seleccione una fecha</span>}
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0" align="start">
                                 <Calendar
+                                    mode="single"
+                                    selected={selectedDate}
+                                    onSelect={setSelectedDate}
                                     initialFocus
-                                    mode="range"
-                                    defaultMonth={dateRange?.from}
-                                    selected={dateRange}
-                                    onSelect={setDateRange}
-                                    numberOfMonths={2}
                                     locale={es}
                                 />
                             </PopoverContent>
                         </Popover>
                     </div>
-                    <Button onClick={handleSearch} disabled={!selectedOperatorId || !dateRange?.from}>
+                    <Button onClick={handleSearch} disabled={!selectedOperatorId || !selectedDate || isPending}>
+                        {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                         Buscar Registros
                     </Button>
                 </CardContent>
             </Card>
 
-            {/* This section will be populated in the next phases */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Resultados</CardTitle>
+                    <CardTitle>Línea de Tiempo del Día</CardTitle>
+                    <CardDescription>
+                        {selectedDate ? `Mostrando actividad para el ${format(selectedDate, "dd 'de' LLLL 'de' yyyy", { locale: es })}` : "Seleccione un operario y una fecha para comenzar."}
+                    </CardDescription>
                 </CardHeader>
-                <CardContent className="h-48 flex items-center justify-center text-muted-foreground">
-                    <p>Seleccione un operario y un rango de fechas para comenzar.</p>
+                <CardContent>
+                    {isPending ? (
+                        <div className="h-48 flex items-center justify-center">
+                            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        </div>
+                    ) : error ? (
+                         <div className="h-48 flex flex-col items-center justify-center text-destructive bg-destructive/10 rounded-md">
+                             <ServerCrash className="h-8 w-8 mb-2" />
+                            <p className="font-semibold">{error}</p>
+                        </div>
+                    ) : timelineData.length > 0 ? (
+                        <div className="space-y-2">
+                             {timelineData.map((event) => (
+                                <div key={event.id} className="flex items-center gap-4 p-3 rounded-md border bg-card hover:bg-muted/50">
+                                    <EventIcon type={event.type} />
+                                    <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4 items-center text-sm">
+                                        <div>
+                                            <p className="font-semibold capitalize">{event.type === 'task' ? event.taskName : event.type}</p>
+                                            {event.type === 'task' && <p className="text-xs text-muted-foreground">{event.otId}</p>}
+                                             {event.type === 'pause' && event.reason && <p className="text-xs text-muted-foreground">{event.reason}</p>}
+                                        </div>
+                                         <div className="flex items-center gap-2 text-muted-foreground">
+                                            <Clock className="h-4 w-4" />
+                                            <span>{format(new Date(event.startTime), 'HH:mm')} - {event.endTime ? format(new Date(event.endTime), 'HH:mm') : 'En curso'}</span>
+                                        </div>
+                                        <div className="font-mono font-semibold">
+                                            {formatHoursAndMinutes((event.duration || 0) / 3600)}
+                                        </div>
+                                    </div>
+                                    <Button variant="outline" size="sm" disabled>Editar</Button>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="h-48 flex items-center justify-center text-muted-foreground">
+                            <p>No se encontró actividad para la fecha seleccionada.</p>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </div>

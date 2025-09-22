@@ -60,7 +60,8 @@ import type {
     RequirementFormData,
     NuevoPedidoData,
     EditarPedidoData,
-    OrderStatus
+    OrderStatus,
+    TimelineEvent
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval } from 'date-fns';
@@ -1281,19 +1282,12 @@ export async function addRequirement(data: RequirementFormData, user: User, ot: 
         otCliente: ot?.cliente || null,
         otDeliveryDate: ot?.deliveryDate || null,
         priority: ot?.prioridad || data.priority,
-        purchaseProvider: data.purchaseProvider,
-        purchaseCost: data.purchaseCost,
-        purchaseNotes: data.purchaseNotes,
     };
-    
-    // Remove undefined fields before sending to Firestore
-    Object.keys(newRequirement).forEach(key => {
-        const typedKey = key as keyof typeof newRequirement;
-        if (newRequirement[typedKey] === undefined) {
-            delete newRequirement[typedKey];
-        }
-    });
 
+    if (data.purchaseProvider) newRequirement.purchaseProvider = data.purchaseProvider;
+    if (data.purchaseCost) newRequirement.purchaseCost = data.purchaseCost;
+    if (data.purchaseNotes) newRequirement.purchaseNotes = data.purchaseNotes;
+    
     await setDoc(newReqRef, newRequirement);
 }
 
@@ -2094,4 +2088,69 @@ export async function deleteCalendarEvent(eventId: string): Promise<void> {
     await waitForAuth();
     const eventRef = doc(CalendarEventsCollection, eventId);
     await deleteDoc(eventRef);
+}
+
+// --- NEW Editor de Registros (Operario) ---
+export async function getOperatorDailyTimeline(userId: string, date: Date): Promise<TimelineEvent[]> {
+    await waitForAuth();
+
+    const start = startOfDay(date);
+    const end = endOfDay(date);
+
+    // 1. Fetch Pauses and Lunches
+    const dailyActivityQuery = query(
+        DailyActivityCollection,
+        where("userId", "==", userId),
+        where("startTime", ">=", start.getTime()),
+        where("startTime", "<=", end.getTime())
+    );
+    const activitySnapshot = await getDocs(dailyActivityQuery);
+    const activityEvents: TimelineEvent[] = activitySnapshot.docs.map(doc => {
+        const data = doc.data() as DailyActivity;
+        return {
+            id: data.id || doc.id,
+            type: data.type === 'pause' ? 'pause' : 'lunch',
+            startTime: data.startTime,
+            endTime: data.endTime,
+            duration: data.duration,
+            status: data.status,
+            reason: data.reason,
+        } as TimelineEvent;
+    });
+
+    // 2. Fetch Task Sessions
+    const tasksQuery = query(TasksCollection, where("userId", "==", userId));
+    const tasksSnapshot = await getDocs(tasksQuery);
+    const taskEvents: TimelineEvent[] = [];
+
+    for (const taskDoc of tasksSnapshot.docs) {
+        const taskData = taskDoc.data() as CompletedTask;
+        const historyCollectionRef = collection(db, 'tasks', taskDoc.id, 'history');
+        const historyQuery = query(historyCollectionRef, 
+            where("type", "==", "session"),
+            where("startTime", ">=", start.getTime()),
+            where("startTime", "<=", end.getTime())
+        );
+        const historySnapshot = await getDocs(historyQuery);
+        
+        historySnapshot.forEach(sessionDoc => {
+            const sessionData = sessionDoc.data() as TaskHistoryDetail;
+            taskEvents.push({
+                id: sessionDoc.id,
+                type: 'task',
+                startTime: sessionData.startTime,
+                endTime: sessionData.endTime,
+                duration: sessionData.duration,
+                otId: taskData.otId,
+                taskName: taskData.taskName,
+                taskId: taskDoc.id,
+            });
+        });
+    }
+
+    // 3. Merge and Sort
+    const allEvents = [...activityEvents, ...taskEvents];
+    allEvents.sort((a, b) => a.startTime - b.startTime);
+
+    return allEvents;
 }
