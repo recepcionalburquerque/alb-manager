@@ -107,8 +107,8 @@ const navItems: {
         { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
         { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
         { href: '/dashboard/admin/ideal-times', label: 'Tiempos Ideales', icon: Clock },
-        { href: '/dashboard/admin/records-editor', label: 'Registros de OT', icon: FileClock },
-        { href: '#', label: 'Registros de Operarios', icon: Users, disabled: true },
+        { href: '/dashboard/admin/records-editor-ot', label: 'Editor de Registros (OT)', icon: FileClock },
+        { href: '/dashboard/admin/records-editor-operator', label: 'Editor de Registros (Operario)', icon: FileClock },
         { href: '/dashboard/admin/debug', label: 'Soporte', icon: Bug },
       ]
     },
