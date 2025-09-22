@@ -508,7 +508,7 @@ export default function RecordsEditorPage() {
                                                     <div className="grid grid-cols-3 sm:grid-cols-4 w-full text-left items-center gap-2">
                                                         <span className="font-medium col-span-2 sm:col-span-1">{task.taskName}</span>
                                                         <span className="hidden sm:inline">{getUserName(task.userId)}</span>
-                                                        <span className="hidden sm:inline">{formatHoursAndMinutes((task.actualTime || 0) / 3600)}</span>
+                                                        <span className="hidden sm:inline">{formatHoursAndMinutes(task.actualTime / 3600)}</span>
                                                         <div className="flex items-center justify-end sm:justify-start">
                                                             <Badge className={`${getTaskStatusColor(task.completionStatus || task.status)} text-white`}>
                                                                 {task.completionStatus || task.status}

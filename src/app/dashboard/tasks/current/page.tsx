@@ -386,6 +386,8 @@ export default function CurrentTaskPage() {
     const fromUserName = currentTaskInfo?.transferInfo?.fromUserId 
         ? userDatabase.users.find(u => u.id === currentTaskInfo.transferInfo?.fromUserId)?.name || 'N/A'
         : 'N/A';
+    
+    const inheritedTime = currentTaskInfo?.elapsedTime || 0;
 
     const relevantSpecifications = currentTaskInfo?.details.clientSpecifications?.filter(spec => 
         currentTaskInfo?.details.task && spec.tasks.includes(currentTaskInfo.details.task)
@@ -477,8 +479,8 @@ export default function CurrentTaskPage() {
                             <CardTitle>Detalles de la OT: {currentTaskInfo.otId} - {currentTaskInfo.details.cliente}</CardTitle>
                             <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
                              {currentTaskInfo.completionStatus === 'Recibida' && (
-                                <p className="text-sm text-blue-600 mt-2">
-                                    Tarea transferida de {fromUserName}.
+                                <p className="text-sm text-blue-600 mt-2 font-medium">
+                                    Tarea transferida de {fromUserName} (Tiempo acumulado: {formatHoursAndMinutes(inheritedTime / 3600)}).
                                 </p>
                             )}
                         </div>

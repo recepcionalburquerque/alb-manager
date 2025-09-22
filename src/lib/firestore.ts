@@ -711,14 +711,16 @@ export async function completeTask(completedTaskData: CompletedTask): Promise<vo
     await runTransaction(db, async (transaction) => {
         const taskRef = doc(TasksCollection, completedTaskData.uniqueId);
 
-        // For KPI accuracy, the actualTime should only be the final accumulatedTime of this specific user.
+        // **CORRECTED LOGIC**: Calculate individual contribution.
+        // `actualTime` will now store only the time this user worked in this task segment.
+        const individualContribution = (completedTaskData.accumulatedTime || 0) - (completedTaskData.elapsedTime || 0);
+        
         const finalTaskRecord = {
             ...completedTaskData,
-            actualTime: completedTaskData.accumulatedTime || 0
+            actualTime: Math.max(0, individualContribution) // Ensure it's not negative
         };
         
         transaction.set(taskRef, finalTaskRecord, { merge: true });
-
     });
     
     // Run the OT status evaluation in a separate, new transaction.
@@ -886,11 +888,11 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         status: 'Pendiente',
         startTime: now,
         lastStartTime: null,
-        accumulatedTime: timeWorkedByPreviousUser, // **CORRECTION**: Carry over the total time
+        accumulatedTime: 0, // **CORRECTION**: The new user starts with 0 accumulated time.
         completionStatus: 'Recibida',
         transferId: transferId,
         transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
-        elapsedTime: timeWorkedByPreviousUser, // Kept for historical context if needed, but not for calculation
+        elapsedTime: timeWorkedByPreviousUser, // This is the inherited time.
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
     };
     const newTaskRef = doc(TasksCollection, newTaskId);
