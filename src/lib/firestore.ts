@@ -1280,9 +1280,9 @@ export async function addRequirement(data: RequirementFormData, user: User, ot: 
         otCliente: ot?.cliente || null,
         otDeliveryDate: ot?.deliveryDate || null,
         priority: ot?.prioridad || data.priority,
-        purchaseProvider: data.purchaseProvider,
-        purchaseCost: data.purchaseCost,
-        purchaseNotes: data.purchaseNotes,
+        purchaseProvider: data.purchaseProvider || null,
+        purchaseCost: data.purchaseCost || null,
+        purchaseNotes: data.purchaseNotes || null,
     };
 
     await setDoc(newReqRef, { ...newRequirement, id: newReqRef.id });
