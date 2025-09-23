@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Construction, ServerCrash, AlertTriangle } from "lucide-react";
+import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Bolt, ServerCrash, AlertTriangle } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { userDatabase } from '@/lib/mock-data';
@@ -22,7 +22,7 @@ const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
 const EventIcon = ({ type }: { type: TimelineEvent['type'] }) => {
     switch(type) {
-        case 'task': return <Construction className="h-5 w-5 text-blue-600" />;
+        case 'task': return <Bolt className="h-5 w-5 text-blue-600" />;
         case 'pause': return <Pause className="h-5 w-5 text-orange-500" />;
         case 'lunch': return <Utensils className="h-5 w-5 text-yellow-600" />;
         case 'suspension': return <AlertTriangle className="h-5 w-5 text-purple-600" />;
@@ -34,19 +34,18 @@ const EventIcon = ({ type }: { type: TimelineEvent['type'] }) => {
 const getEquipmentDetails = (event: TimelineEvent): string => {
     if (event.type !== 'task' && event.type !== 'suspension') return '';
     
-    // The details are now directly available on the event object from firestore.ts
     const details = (event as any).details as OT; 
     if (!details) return event.otId;
 
     const rpmDisplay = details.rpm === 'Otras' && details.customRpm ? details.customRpm : details.rpm;
 
-    return `${details.otId} - ${details.cliente} (${details.type} ${details.power} ${rpmDisplay} RPM)`;
+    return `${details.id} - ${details.cliente} (${details.type} ${details.power} ${rpmDisplay} RPM)`;
 };
 
 
 export default function RecordsEditorByOperatorPage() {
     const [selectedOperatorId, setSelectedOperatorId] = useState<string>('');
-    const [selectedDate, setSelectedDate] = useState<Date | undefined>();
+    const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
     const [timelineData, setTimelineData] = useState<TimelineEvent[]>([]);
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
@@ -65,7 +64,6 @@ export default function RecordsEditorByOperatorPage() {
             setError(null);
             try {
                 const data = await getOperatorDailyTimeline(selectedOperatorId, selectedDate);
-                // Filter out zero-duration events for a cleaner view
                 const filteredData = data.filter(event => event.duration === null || event.duration > 0);
                 setTimelineData(filteredData);
             } catch (err) {
@@ -75,6 +73,13 @@ export default function RecordsEditorByOperatorPage() {
             }
         });
     };
+
+    const getEventLabel = (event: TimelineEvent): string => {
+        if (event.type === 'task') return event.taskName || 'Tarea';
+        if (event.type === 'suspension') return 'Tarea Suspendida';
+        if (event.type === 'lunch') return 'Almuerzo';
+        return event.type.charAt(0).toUpperCase() + event.type.slice(1);
+    }
 
     return (
         <div className="p-4 md:p-8 space-y-8">
@@ -159,7 +164,7 @@ export default function RecordsEditorByOperatorPage() {
                                     <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4 items-center text-sm">
                                         <div>
                                             <p className="font-semibold capitalize">
-                                                {event.type === 'task' ? event.taskName : (event.type === 'suspension' ? 'Tarea Suspendida' : event.type)}
+                                                {getEventLabel(event)}
                                             </p>
                                             {(event.type === 'task' || event.type === 'suspension') && <p className="text-xs text-muted-foreground">{getEquipmentDetails(event)}</p>}
                                             {(event.type === 'pause' || event.type === 'suspension') && event.reason && <p className="text-xs text-muted-foreground capitalize">{event.reason}</p>}
