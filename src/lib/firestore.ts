@@ -2122,9 +2122,27 @@ export async function getOperatorDailyTimeline(userId: string, date: Date): Prom
     const tasksQuery = query(TasksCollection, where("userId", "==", userId));
     const tasksSnapshot = await getDocs(tasksQuery);
     const taskEvents: TimelineEvent[] = [];
+    const suspensionEvents: TimelineEvent[] = [];
 
     for (const taskDoc of tasksSnapshot.docs) {
-        const taskData = taskDoc.data() as CompletedTask;
+        const taskData = taskDoc.data() as CurrentTaskInfo;
+        
+        // 2a. Check for suspended tasks in the given day
+        if (taskData.status === 'Suspendida' && taskData.suspensionTimestamp && isWithinInterval(new Date(taskData.suspensionTimestamp), { start, end })) {
+            suspensionEvents.push({
+                id: taskData.uniqueId,
+                type: 'suspension',
+                startTime: taskData.suspensionTimestamp,
+                endTime: null,
+                duration: null,
+                otId: taskData.otId,
+                taskName: taskData.taskName || 'N/A',
+                taskId: taskDoc.id,
+                reason: taskData.suspensionReason,
+            });
+        }
+        
+        // 2b. Check for work sessions in the given day
         const historyCollectionRef = collection(db, 'tasks', taskDoc.id, 'history');
         const historyQuery = query(historyCollectionRef, 
             where("type", "==", "session"),
@@ -2142,14 +2160,14 @@ export async function getOperatorDailyTimeline(userId: string, date: Date): Prom
                 endTime: sessionData.endTime,
                 duration: sessionData.duration,
                 otId: taskData.otId,
-                taskName: taskData.taskName,
+                taskName: taskData.taskName || 'N/A',
                 taskId: taskDoc.id,
             });
         });
     }
 
     // 3. Merge and Sort
-    const allEvents = [...activityEvents, ...taskEvents];
+    const allEvents = [...activityEvents, ...taskEvents, ...suspensionEvents];
     allEvents.sort((a, b) => a.startTime - b.startTime);
 
     return allEvents;

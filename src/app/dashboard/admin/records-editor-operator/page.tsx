@@ -1,4 +1,3 @@
-
 // src/app/dashboard/admin/records-editor-operator/page.tsx
 'use client';
 
@@ -7,14 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Construction, ServerCrash } from "lucide-react";
+import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Construction, ServerCrash, AlertTriangle } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { userDatabase } from '@/lib/mock-data';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { getOperatorDailyTimeline } from '@/lib/firestore';
 import type { TimelineEvent } from '@/lib/types';
@@ -27,6 +25,7 @@ const EventIcon = ({ type }: { type: TimelineEvent['type'] }) => {
         case 'task': return <Construction className="h-5 w-5 text-blue-600" />;
         case 'pause': return <Pause className="h-5 w-5 text-orange-500" />;
         case 'lunch': return <Utensils className="h-5 w-5 text-yellow-600" />;
+        case 'suspension': return <AlertTriangle className="h-5 w-5 text-purple-600" />;
         default: return null;
     }
 }
@@ -143,9 +142,11 @@ export default function RecordsEditorByOperatorPage() {
                                     <EventIcon type={event.type} />
                                     <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4 items-center text-sm">
                                         <div>
-                                            <p className="font-semibold capitalize">{event.type === 'task' ? event.taskName : event.type}</p>
-                                            {event.type === 'task' && <p className="text-xs text-muted-foreground">{event.otId}</p>}
-                                             {event.type === 'pause' && event.reason && <p className="text-xs text-muted-foreground">{event.reason}</p>}
+                                            <p className="font-semibold capitalize">
+                                                {event.type === 'task' ? event.taskName : (event.type === 'suspension' ? 'Tarea Suspendida' : event.type)}
+                                            </p>
+                                            {(event.type === 'task' || event.type === 'suspension') && <p className="text-xs text-muted-foreground">{event.otId} - {event.taskName}</p>}
+                                            {(event.type === 'pause' || event.type === 'suspension') && event.reason && <p className="text-xs text-muted-foreground capitalize">{event.reason}</p>}
                                         </div>
                                          <div className="flex items-center gap-2 text-muted-foreground">
                                             <Clock className="h-4 w-4" />

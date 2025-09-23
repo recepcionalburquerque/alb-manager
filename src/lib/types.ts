@@ -439,4 +439,5 @@ export type TimelineEvent = {
   | { type: 'task'; otId: string; taskName: string; taskId: string; }
   | { type: 'pause'; status: 'active' | 'completed'; reason?: string; }
   | { type: 'lunch'; status: 'active' | 'completed'; }
+  | { type: 'suspension'; otId: string; taskName: string; taskId: string; reason?: string; }
 );
