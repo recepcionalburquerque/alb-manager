@@ -1,7 +1,7 @@
 // src/app/dashboard/admin/records-editor-operator/page.tsx
 'use client';
 
-import { useState, useEffect, useTransition } from 'react';
+import { useState, useEffect, useTransition, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -16,6 +16,9 @@ import { cn } from '@/lib/utils';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { getOperatorDailyTimeline } from '@/lib/firestore';
 import type { TimelineEvent, OT } from '@/lib/types';
+import { DateRange } from 'react-day-picker';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { groupBy } from 'lodash';
 
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -35,7 +38,7 @@ const getEquipmentDetails = (event: TimelineEvent): string => {
     if (event.type !== 'task' && event.type !== 'suspension') return '';
     
     const details = (event as any).details as OT; 
-    if (!details) return event.otId;
+    if (!details) return event.otId || '';
 
     const rpmDisplay = details.rpm === 'Otras' && details.customRpm ? details.customRpm : details.rpm;
 
@@ -45,26 +48,29 @@ const getEquipmentDetails = (event: TimelineEvent): string => {
 
 export default function RecordsEditorByOperatorPage() {
     const [selectedOperatorId, setSelectedOperatorId] = useState<string>('');
-    const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+    const [selectedDateRange, setSelectedDateRange] = useState<DateRange | undefined>(undefined);
     const [timelineData, setTimelineData] = useState<TimelineEvent[]>([]);
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
     
-    // Set initial date on client to avoid hydration mismatch
+    // Set initial date range on client to avoid hydration mismatch
     useEffect(() => {
-        setSelectedDate(new Date());
+        const today = new Date();
+        setSelectedDateRange({ from: today, to: today });
     }, []);
 
     const handleSearch = () => {
-        if (!selectedOperatorId || !selectedDate) {
+        if (!selectedOperatorId || !selectedDateRange?.from) {
             setTimelineData([]);
             return;
         }
         startTransition(async () => {
             setError(null);
             try {
-                const data = await getOperatorDailyTimeline(selectedOperatorId, selectedDate);
-                const filteredData = data.filter(event => event.duration === null || event.duration > 0);
+                // Ensure 'to' date is set for the range
+                const range = { from: selectedDateRange.from, to: selectedDateRange.to || selectedDateRange.from };
+                const data = await getOperatorDailyTimeline(selectedOperatorId, range);
+                const filteredData = data.filter(event => event.duration === null || (event.duration && event.duration > 0));
                 setTimelineData(filteredData);
             } catch (err) {
                 console.error("Failed to fetch timeline:", err);
@@ -73,6 +79,12 @@ export default function RecordsEditorByOperatorPage() {
             }
         });
     };
+
+    const groupedTimelineData = useMemo(() => {
+        const grouped = groupBy(timelineData, (event) => format(new Date(event.startTime), 'yyyy-MM-dd'));
+        // Sort the dates descending
+        return Object.entries(grouped).sort(([dateA], [dateB]) => new Date(dateB).getTime() - new Date(dateA).getTime());
+    }, [timelineData]);
 
     const getEventLabel = (event: TimelineEvent): string => {
         if (event.type === 'task') return event.taskName || 'Tarea';
@@ -96,7 +108,7 @@ export default function RecordsEditorByOperatorPage() {
                 <CardHeader>
                     <CardTitle>Filtros de Búsqueda</CardTitle>
                     <CardDescription>
-                        Seleccione un operario y una fecha para ver su actividad.
+                        Seleccione un operario y un rango de fechas para ver su actividad.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col sm:flex-row items-end gap-4">
@@ -110,29 +122,41 @@ export default function RecordsEditorByOperatorPage() {
                         </Select>
                     </div>
                     <div className="grid gap-2 w-full sm:w-auto">
-                        <Label>Fecha</Label>
+                        <Label>Rango de Fechas</Label>
                         <Popover>
                             <PopoverTrigger asChild>
                                 <Button
                                     variant={"outline"}
-                                    className={cn("w-full sm:w-[240px] justify-start text-left font-normal")}
+                                    className={cn("w-full sm:w-[280px] justify-start text-left font-normal")}
                                 >
                                     <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {selectedDate ? format(selectedDate, "dd 'de' LLL, y", { locale: es }) : <span>Seleccione una fecha</span>}
+                                    {selectedDateRange?.from ? (
+                                        selectedDateRange.to ? (
+                                            <>
+                                                {format(selectedDateRange.from, "dd 'de' LLL, y", { locale: es })} -{' '}
+                                                {format(selectedDateRange.to, "dd 'de' LLL, y", { locale: es })}
+                                            </>
+                                        ) : (
+                                            format(selectedDateRange.from, "dd 'de' LLL, y", { locale: es })
+                                        )
+                                    ) : (
+                                        <span>Seleccione un rango</span>
+                                    )}
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0" align="start">
                                 <Calendar
-                                    mode="single"
-                                    selected={selectedDate}
-                                    onSelect={setSelectedDate}
+                                    mode="range"
+                                    selected={selectedDateRange}
+                                    onSelect={setSelectedDateRange}
                                     initialFocus
                                     locale={es}
+                                    numberOfMonths={2}
                                 />
                             </PopoverContent>
                         </Popover>
                     </div>
-                    <Button onClick={handleSearch} disabled={!selectedOperatorId || !selectedDate || isPending}>
+                    <Button onClick={handleSearch} disabled={!selectedOperatorId || !selectedDateRange?.from || isPending}>
                         {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                         Buscar Registros
                     </Button>
@@ -141,9 +165,9 @@ export default function RecordsEditorByOperatorPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Línea de Tiempo del Día</CardTitle>
-                    <CardDescription>
-                        {selectedDate ? `Mostrando actividad para el ${format(selectedDate, "dd 'de' LLLL 'de' yyyy", { locale: es })}` : "Seleccione un operario y una fecha para comenzar."}
+                    <CardTitle>Línea de Tiempo del Período</CardTitle>
+                     <CardDescription>
+                        {selectedDateRange?.from ? `Mostrando actividad para el período seleccionado.` : "Seleccione un operario y un rango de fechas para comenzar."}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -157,33 +181,44 @@ export default function RecordsEditorByOperatorPage() {
                             <p className="font-semibold">{error}</p>
                         </div>
                     ) : timelineData.length > 0 ? (
-                        <div className="space-y-2">
-                             {timelineData.map((event) => (
-                                <div key={event.id} className="flex items-center gap-4 p-3 rounded-md border bg-card hover:bg-muted/50">
-                                    <EventIcon type={event.type} />
-                                    <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4 items-center text-sm">
-                                        <div>
-                                            <p className="font-semibold capitalize">
-                                                {getEventLabel(event)}
-                                            </p>
-                                            {(event.type === 'task' || event.type === 'suspension') && <p className="text-xs text-muted-foreground">{getEquipmentDetails(event)}</p>}
-                                            {(event.type === 'pause' || event.type === 'suspension') && event.reason && <p className="text-xs text-muted-foreground capitalize">{event.reason}</p>}
+                        <Accordion type="single" collapsible className="w-full" defaultValue={groupedTimelineData[0]?.[0]}>
+                           {groupedTimelineData.map(([date, events]) => (
+                               <AccordionItem value={date} key={date}>
+                                   <AccordionTrigger className="text-lg font-semibold capitalize">
+                                        {format(new Date(date), "EEEE, dd 'de' MMMM", { locale: es })}
+                                   </AccordionTrigger>
+                                   <AccordionContent>
+                                        <div className="space-y-2 pt-2">
+                                            {events.map((event) => (
+                                                <div key={event.id} className="flex items-center gap-4 p-3 rounded-md border bg-card hover:bg-muted/50">
+                                                    <EventIcon type={event.type} />
+                                                    <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4 items-center text-sm">
+                                                        <div>
+                                                            <p className="font-semibold capitalize">
+                                                                {getEventLabel(event)}
+                                                            </p>
+                                                            <p className="text-xs text-muted-foreground">{getEquipmentDetails(event)}</p>
+                                                            {(event.type === 'pause' || event.type === 'suspension') && event.reason && <p className="text-xs text-muted-foreground capitalize">{event.reason}</p>}
+                                                        </div>
+                                                        <div className="flex items-center gap-2 text-muted-foreground">
+                                                            <Clock className="h-4 w-4" />
+                                                            <span>{format(new Date(event.startTime), 'HH:mm')} - {event.endTime ? format(new Date(event.endTime), 'HH:mm') : 'En curso'}</span>
+                                                        </div>
+                                                        <div className="font-mono font-semibold">
+                                                            {formatHoursAndMinutes((event.duration || 0) / 3600)}
+                                                        </div>
+                                                    </div>
+                                                    <Button variant="outline" size="sm" disabled>Editar</Button>
+                                                </div>
+                                            ))}
                                         </div>
-                                         <div className="flex items-center gap-2 text-muted-foreground">
-                                            <Clock className="h-4 w-4" />
-                                            <span>{format(new Date(event.startTime), 'HH:mm')} - {event.endTime ? format(new Date(event.endTime), 'HH:mm') : 'En curso'}</span>
-                                        </div>
-                                        <div className="font-mono font-semibold">
-                                            {formatHoursAndMinutes((event.duration || 0) / 3600)}
-                                        </div>
-                                    </div>
-                                    <Button variant="outline" size="sm" disabled>Editar</Button>
-                                </div>
-                            ))}
-                        </div>
+                                   </AccordionContent>
+                               </AccordionItem>
+                           ))}
+                        </Accordion>
                     ) : (
                         <div className="h-48 flex items-center justify-center text-muted-foreground">
-                            <p>No se encontró actividad para la fecha seleccionada.</p>
+                            <p>No se encontró actividad para el período seleccionado.</p>
                         </div>
                     )}
                 </CardContent>
