@@ -2097,10 +2097,11 @@ export async function getOperatorDailyTimeline(userId: string, date: Date): Prom
     const start = startOfDay(date);
     const end = endOfDay(date);
 
-    // 1. Fetch Pauses and Lunches
+    // 1. Fetch COMPLETED Pauses and Lunches
     const dailyActivityQuery = query(
         DailyActivityCollection,
         where("userId", "==", userId),
+        where("status", "==", "completed"),
         where("startTime", ">=", start.getTime()),
         where("startTime", "<=", end.getTime())
     );
@@ -2113,12 +2114,11 @@ export async function getOperatorDailyTimeline(userId: string, date: Date): Prom
             startTime: data.startTime,
             endTime: data.endTime,
             duration: data.duration,
-            status: data.status,
             reason: data.reason,
         } as TimelineEvent;
     });
 
-    // 2. Fetch Task Sessions
+    // 2. Fetch Task Sessions and Suspensions
     const tasksQuery = query(TasksCollection, where("userId", "==", userId));
     const tasksSnapshot = await getDocs(tasksQuery);
     const taskEvents: TimelineEvent[] = [];
@@ -2139,6 +2139,7 @@ export async function getOperatorDailyTimeline(userId: string, date: Date): Prom
                 taskName: taskData.taskName || 'N/A',
                 taskId: taskDoc.id,
                 reason: taskData.suspensionReason,
+                details: taskData.details, // Pass full details for context
             });
         }
         
@@ -2162,6 +2163,7 @@ export async function getOperatorDailyTimeline(userId: string, date: Date): Prom
                 otId: taskData.otId,
                 taskName: taskData.taskName || 'N/A',
                 taskId: taskDoc.id,
+                details: taskData.details, // Pass full details for context
             });
         });
     }

@@ -15,7 +15,7 @@ import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { getOperatorDailyTimeline } from '@/lib/firestore';
-import type { TimelineEvent } from '@/lib/types';
+import type { TimelineEvent, OT } from '@/lib/types';
 
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -29,6 +29,20 @@ const EventIcon = ({ type }: { type: TimelineEvent['type'] }) => {
         default: return null;
     }
 }
+
+// Helper to get equipment details from a task event
+const getEquipmentDetails = (event: TimelineEvent): string => {
+    if (event.type !== 'task' && event.type !== 'suspension') return '';
+    
+    // The details are now directly available on the event object from firestore.ts
+    const details = (event as any).details as OT; 
+    if (!details) return event.otId;
+
+    const rpmDisplay = details.rpm === 'Otras' && details.customRpm ? details.customRpm : details.rpm;
+
+    return `${details.otId} - ${details.cliente} (${details.type} ${details.power} ${rpmDisplay} RPM)`;
+};
+
 
 export default function RecordsEditorByOperatorPage() {
     const [selectedOperatorId, setSelectedOperatorId] = useState<string>('');
@@ -51,7 +65,9 @@ export default function RecordsEditorByOperatorPage() {
             setError(null);
             try {
                 const data = await getOperatorDailyTimeline(selectedOperatorId, selectedDate);
-                setTimelineData(data);
+                // Filter out zero-duration events for a cleaner view
+                const filteredData = data.filter(event => event.duration === null || event.duration > 0);
+                setTimelineData(filteredData);
             } catch (err) {
                 console.error("Failed to fetch timeline:", err);
                 setError("No se pudo cargar la línea de tiempo. Intente de nuevo.");
@@ -145,7 +161,7 @@ export default function RecordsEditorByOperatorPage() {
                                             <p className="font-semibold capitalize">
                                                 {event.type === 'task' ? event.taskName : (event.type === 'suspension' ? 'Tarea Suspendida' : event.type)}
                                             </p>
-                                            {(event.type === 'task' || event.type === 'suspension') && <p className="text-xs text-muted-foreground">{event.otId} - {event.taskName}</p>}
+                                            {(event.type === 'task' || event.type === 'suspension') && <p className="text-xs text-muted-foreground">{getEquipmentDetails(event)}</p>}
                                             {(event.type === 'pause' || event.type === 'suspension') && event.reason && <p className="text-xs text-muted-foreground capitalize">{event.reason}</p>}
                                         </div>
                                          <div className="flex items-center gap-2 text-muted-foreground">

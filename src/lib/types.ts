@@ -436,8 +436,8 @@ export type TimelineEvent = {
   endTime?: number | null;
   duration?: number | null;
 } & (
-  | { type: 'task'; otId: string; taskName: string; taskId: string; }
-  | { type: 'pause'; status: 'active' | 'completed'; reason?: string; }
-  | { type: 'lunch'; status: 'active' | 'completed'; }
-  | { type: 'suspension'; otId: string; taskName: string; taskId: string; reason?: string; }
+  | { type: 'task'; otId: string; taskName: string; taskId: string; details?: OTDetails; }
+  | { type: 'pause'; reason?: string; }
+  | { type: 'lunch'; }
+  | { type: 'suspension'; otId: string; taskName: string; taskId: string; reason?: string; details?: OTDetails; }
 );
