@@ -33,10 +33,15 @@ const EventIcon = ({ type }: { type: TimelineEvent['type'] }) => {
 
 export default function RecordsEditorByOperatorPage() {
     const [selectedOperatorId, setSelectedOperatorId] = useState<string>('');
-    const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+    const [selectedDate, setSelectedDate] = useState<Date | undefined>();
     const [timelineData, setTimelineData] = useState<TimelineEvent[]>([]);
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
+    
+    // Set initial date on client to avoid hydration mismatch
+    useEffect(() => {
+        setSelectedDate(new Date());
+    }, []);
 
     const handleSearch = () => {
         if (!selectedOperatorId || !selectedDate) {
