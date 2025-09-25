@@ -67,10 +67,10 @@ export default function RecordsEditorByOperatorPage() {
         startTransition(async () => {
             setError(null);
             try {
-                // CORRECCIÓN: Ajustar la fecha de fin para que incluya el día completo.
+                // The range is passed directly as selected. The backend will handle timezone and end-of-day logic.
                 const range = { 
                     from: selectedDateRange.from, 
-                    to: selectedDateRange.to ? endOfDay(selectedDateRange.to) : endOfDay(selectedDateRange.from)
+                    to: selectedDateRange.to || selectedDateRange.from
                 };
                 const data = await getOperatorDailyTimeline(selectedOperatorId, range);
                 const filteredData = data.filter(event => event.duration === null || (event.duration && event.duration > 0));
@@ -188,7 +188,7 @@ export default function RecordsEditorByOperatorPage() {
                            {groupedTimelineData.map(([date, events]) => (
                                <AccordionItem value={date} key={date}>
                                    <AccordionTrigger className="text-lg font-semibold capitalize">
-                                        {format(new Date(date), "EEEE, dd 'de' MMMM", { locale: es })}
+                                        {format(new Date(`${date}T00:00:00`), "EEEE, dd 'de' MMMM", { locale: es })}
                                    </AccordionTrigger>
                                    <AccordionContent>
                                         <div className="space-y-2 pt-2">
