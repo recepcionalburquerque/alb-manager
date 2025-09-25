@@ -48,7 +48,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             purchaseCost: initialData.purchaseCost ?? undefined,
             purchaseNotes: initialData.purchaseNotes ?? undefined,
           }
-        : { type: 'Adquisición', description: '', priority: 'Normal' as Priority, otId: null };
+        : { type: 'Adquisición' as const, description: '', priority: 'Normal' as Priority, otId: undefined };
 
     const { register, handleSubmit, control, watch, setValue, formState: { errors } } = useForm<RequirementFormData>({
         resolver: zodResolver(requirementFormSchema),
@@ -72,7 +72,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         debounce((query: string) => {
             if (!query) {
                 setSelectedOt(null);
-                setValue('otId', null);
+                setValue('otId', undefined);
                 setSearchMessage(null);
                 if (!initialData) setValue('priority', 'Normal');
                 return;
@@ -86,7 +86,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 setSearchMessage(null);
             } else {
                 setSelectedOt(null);
-                setValue('otId', null);
+                setValue('otId', undefined);
                 if (!initialData) setValue('priority', 'Normal');
                 setSearchMessage(results.length > 1 ? `${results.length} coincidencias. Sea más específico.` : 'OT no encontrada.');
             }
