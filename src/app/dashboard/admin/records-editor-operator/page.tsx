@@ -387,7 +387,7 @@ export default function RecordsEditorByOperatorPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>¿Está seguro de eliminar esta sesión?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Esta acción no se puede deshacer. Se eliminará permanentemente la sesión de <strong>{getEventLabel(eventToDelete!)}</strong> de <strong>{formatHoursAndMinutes((eventToDelete?.duration || 0) / 3600)}</strong>. Esto afectará el tiempo total de la tarea principal si corresponde.
+                            Esta acción no se puede deshacer. Se eliminará permanentemente la sesión de <strong>{eventToDelete ? getEventLabel(eventToDelete) : ''}</strong> de <strong>{formatHoursAndMinutes((eventToDelete?.duration || 0) / 3600)}</strong>. Esto afectará el tiempo total de la tarea principal si corresponde.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
