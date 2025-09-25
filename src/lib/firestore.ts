@@ -64,7 +64,7 @@ import type {
     TimelineEvent
 } from './types';
 import { availableTasks } from './constants';
-import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format } from 'date-fns';
+import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
 
@@ -2098,7 +2098,6 @@ const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 export async function getOperatorDailyTimeline(userId: string, dateRange: { from: Date; to: Date }): Promise<TimelineEvent[]> {
     await waitForAuth();
     
-    // Ensure the date range covers the full days selected, regardless of time.
     const start = startOfDay(dateRange.from);
     const end = endOfDay(dateRange.to || dateRange.from);
 
@@ -2199,11 +2198,18 @@ export async function updateTimelineEvent(
         
         // Check for overlaps
         for (const existingEvent of allUserEventsForDay) {
-            // Exclude the event being edited from the check
             if (existingEvent.id === event.id) continue;
             if (!existingEvent.endTime) continue;
             
-            const overlaps = (newStartTime < existingEvent.endTime) && (newEndTime > existingEvent.startTime);
+            // Normalize times to the start of the minute to allow contiguous events
+            const normNewStart = startOfMinute(new Date(newStartTime)).getTime();
+            const normNewEnd = startOfMinute(new Date(newEndTime)).getTime();
+            const normExistingStart = startOfMinute(new Date(existingEvent.startTime)).getTime();
+            const normExistingEnd = startOfMinute(new Date(existingEvent.endTime)).getTime();
+
+            // Check if intervals overlap, allowing them to touch at the edges
+            const overlaps = normNewStart < normExistingEnd && normNewEnd > normExistingStart;
+
             if (overlaps) {
                 const eventName = (existingEvent.type === 'task' ? existingEvent.taskName : existingEvent.type) || 'actividad';
                 const startTimeStr = format(new Date(existingEvent.startTime), 'HH:mm', { locale: es });
