@@ -2098,7 +2098,9 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
     await waitForAuth();
     
     const allEvents: TimelineEvent[] = [];
-    const days = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
+    const zonedStart = toZonedTime(dateRange.from, TIME_ZONE);
+    const zonedEnd = toZonedTime(dateRange.to, TIME_ZONE);
+    const days = eachDayOfInterval({ start: zonedStart, end: zonedEnd });
 
     for (const day of days) {
         const zonedDay = toZonedTime(day, TIME_ZONE);

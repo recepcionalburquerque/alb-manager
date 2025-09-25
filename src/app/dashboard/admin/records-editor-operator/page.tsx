@@ -82,8 +82,8 @@ export default function RecordsEditorByOperatorPage() {
 
     const groupedTimelineData = useMemo(() => {
         const grouped = groupBy(timelineData, (event) => format(new Date(event.startTime), 'yyyy-MM-dd'));
-        // Sort the dates descending
-        return Object.entries(grouped).sort(([dateA], [dateB]) => new Date(dateB).getTime() - new Date(dateA).getTime());
+        // Sort the dates ascending
+        return Object.entries(grouped).sort(([dateA], [dateB]) => new Date(dateA).getTime() - new Date(dateB).getTime());
     }, [timelineData]);
 
     const getEventLabel = (event: TimelineEvent): string => {
