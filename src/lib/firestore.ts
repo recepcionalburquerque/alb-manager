@@ -2103,9 +2103,8 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
     const days = eachDayOfInterval({ start: zonedStart, end: zonedEnd });
 
     for (const day of days) {
-        const zonedDay = toZonedTime(day, TIME_ZONE);
-        const start = startOfDay(zonedDay);
-        const end = endOfDay(zonedDay);
+        const start = startOfDay(day);
+        const end = endOfDay(day);
         
         // 1. Fetch COMPLETED Pauses and Lunches for the day
         const dailyActivityQuery = query(
