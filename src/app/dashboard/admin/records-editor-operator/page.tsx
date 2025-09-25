@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Bolt, ServerCrash, AlertTriangle, Edit, Save, X, Trash2 } from "lucide-react";
+import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Bolt, ServerCrash, AlertTriangle, Edit, Save, X, Trash2, PlusCircle } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { userDatabase } from '@/lib/mock-data';
@@ -14,8 +14,8 @@ import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { getOperatorDailyTimeline, updateTimelineEvent, deleteTimelineEvent } from '@/lib/firestore';
-import type { TimelineEvent, OT } from '@/lib/types';
+import { getOperatorDailyTimeline, updateTimelineEvent, deleteTimelineEvent, addTaskSession, getTasksForOtEditor } from '@/lib/firestore';
+import type { TimelineEvent, OT, CompletedTask } from '@/lib/types';
 import { DateRange } from 'react-day-picker';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { groupBy } from 'lodash';
@@ -76,6 +76,10 @@ export default function RecordsEditorByOperatorPage() {
     // State for deleting
     const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
     const [eventToDelete, setEventToDelete] = useState<TimelineEvent | null>(null);
+
+    // State for adding a new session
+    const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+    const [dateForNewSession, setDateForNewSession] = useState<Date | null>(null);
     
     // Set initial date range on client to avoid hydration mismatch
     useEffect(() => {
@@ -176,7 +180,8 @@ export default function RecordsEditorByOperatorPage() {
         return Object.entries(grouped).sort(([dateA], [dateB]) => new Date(dateA).getTime() - new Date(dateB).getTime());
     }, [timelineData]);
 
-    const getEventLabel = (event: TimelineEvent): string => {
+    const getEventLabel = (event: TimelineEvent | null): string => {
+        if (!event) return '';
         if (event.type === 'task') return event.taskName || 'Tarea';
         if (event.type === 'suspension') return 'Tarea Suspendida';
         if (event.type === 'lunch') return 'Almuerzo';
@@ -274,8 +279,8 @@ export default function RecordsEditorByOperatorPage() {
                         <Accordion type="single" collapsible className="w-full" defaultValue={groupedTimelineData[0]?.[0]}>
                            {groupedTimelineData.map(([date, events]) => (
                                <AccordionItem value={date} key={date}>
-                                   <AccordionTrigger className="text-lg font-semibold capitalize">
-                                        {format(new Date(`${date}T00:00:00`), "EEEE, dd 'de' MMMM", { locale: es })}
+                                   <AccordionTrigger className="text-lg font-semibold capitalize flex justify-between w-full">
+                                        <span>{format(new Date(`${date}T00:00:00`), "EEEE, dd 'de' MMMM", { locale: es })}</span>
                                    </AccordionTrigger>
                                    <AccordionContent>
                                         <div className="space-y-2 pt-2">
@@ -303,6 +308,11 @@ export default function RecordsEditorByOperatorPage() {
                                                     </Button>
                                                 </div>
                                             ))}
+                                             <div className="pt-4">
+                                                <Button variant="outline" size="sm" onClick={() => { setDateForNewSession(new Date(`${date}T12:00:00`)); setIsAddDialogOpen(true); }}>
+                                                    <PlusCircle className="mr-2 h-4 w-4" /> Añadir Sesión a este día
+                                                </Button>
+                                            </div>
                                         </div>
                                    </AccordionContent>
                                </AccordionItem>
@@ -387,7 +397,7 @@ export default function RecordsEditorByOperatorPage() {
                     <AlertDialogHeader>
                         <AlertDialogTitle>¿Está seguro de eliminar esta sesión?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Esta acción no se puede deshacer. Se eliminará permanentemente la sesión de <strong>{eventToDelete ? getEventLabel(eventToDelete) : ''}</strong> de <strong>{formatHoursAndMinutes((eventToDelete?.duration || 0) / 3600)}</strong>. Esto afectará el tiempo total de la tarea principal si corresponde.
+                            Esta acción no se puede deshacer. Se eliminará permanentemente la sesión de <strong>{getEventLabel(eventToDelete)}</strong> de <strong>{formatHoursAndMinutes((eventToDelete?.duration || 0) / 3600)}</strong>. Esto afectará el tiempo total de la tarea principal si corresponde.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -399,6 +409,166 @@ export default function RecordsEditorByOperatorPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+            
+            <AddSessionDialog 
+                isOpen={isAddDialogOpen}
+                onOpenChange={setIsAddDialogOpen}
+                userId={selectedOperatorId}
+                selectedDate={dateForNewSession}
+                onSessionAdded={() => {
+                    setIsAddDialogOpen(false);
+                    handleSearch(); // Refresh data
+                }}
+            />
+
         </div>
     );
 }
+
+
+// New Component for Adding a Session
+const AddSessionDialog = ({ isOpen, onOpenChange, userId, selectedDate, onSessionAdded }: { 
+    isOpen: boolean; 
+    onOpenChange: (open: boolean) => void;
+    userId: string;
+    selectedDate: Date | null;
+    onSessionAdded: () => void;
+}) => {
+    const { toast } = useToast();
+    const [isProcessing, startTransition] = useTransition();
+    const [sessionType, setSessionType] = useState<'task' | 'pause' | 'lunch'>('task');
+    const [startTime, setStartTime] = useState('');
+    const [endTime, setEndTime] = useState('');
+    const [otSearch, setOtSearch] = useState('');
+    const [otSearchResults, setOtSearchResults] = useState<OT[]>([]);
+    const [selectedOt, setSelectedOt] = useState<OT | null>(null);
+    const [tasksForOt, setTasksForOt] = useState<CompletedTask[]>([]);
+    const [selectedTaskId, setSelectedTaskId] = useState('');
+
+    useEffect(() => {
+        if (selectedDate) {
+            const dateStr = format(selectedDate, 'yyyy-MM-dd');
+            setStartTime(`${dateStr}T08:00`);
+            setEndTime(`${dateStr}T09:00`);
+        }
+    }, [selectedDate]);
+
+    useEffect(() => {
+        const fetchOts = async () => {
+            if (otSearch.length > 2) {
+                const q = query(
+                    collection(db, 'ots'),
+                    where('id', '>=', otSearch.toUpperCase()),
+                    where('id', '<=', otSearch.toUpperCase() + '\uf8ff')
+                );
+                const snapshot = await getDocs(q);
+                setOtSearchResults(snapshot.docs.map(doc => doc.data() as OT));
+            } else {
+                setOtSearchResults([]);
+            }
+        };
+        fetchOts();
+    }, [otSearch]);
+
+     useEffect(() => {
+        const fetchTasks = async () => {
+            if (selectedOt) {
+                const tasks = await getTasksForOtEditor(selectedOt.id);
+                setTasksForOt(tasks);
+            } else {
+                setTasksForOt([]);
+            }
+        };
+        fetchTasks();
+    }, [selectedOt]);
+
+
+    const isFormValid = startTime && endTime && new Date(endTime) > new Date(startTime);
+
+    const handleSubmit = () => {
+        startTransition(async () => {
+            try {
+                if (sessionType === 'task' && (!selectedOt || !selectedTaskId)) {
+                    throw new Error("Para una tarea, debe seleccionar una OT y una tarea específica.");
+                }
+                
+                await addTaskSession({
+                    userId,
+                    type: sessionType,
+                    startTime: new Date(startTime).getTime(),
+                    endTime: new Date(endTime).getTime(),
+                    otId: selectedOt?.id || null,
+                    taskId: selectedTaskId || null,
+                });
+                toast({ title: "Sesión Añadida", description: "Se ha registrado la nueva sesión." });
+                onSessionAdded();
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : "No se pudo añadir la sesión.";
+                toast({ title: "Error", description: errorMessage, variant: "destructive" });
+            }
+        });
+    };
+    
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Añadir Nueva Sesión de Tiempo</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="grid gap-2">
+                        <Label>Tipo de Sesión</Label>
+                        <Select value={sessionType} onValueChange={(v) => setSessionType(v as any)}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="task">Tarea Productiva</SelectItem>
+                                <SelectItem value="pause">Pausa</SelectItem>
+                                <SelectItem value="lunch">Almuerzo</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    {sessionType === 'task' && (
+                        <div className="space-y-4 p-3 border rounded-md">
+                            <div className="grid gap-2">
+                                <Label htmlFor="ot-search">Buscar OT</Label>
+                                <Input id="ot-search" value={otSearch} onChange={e => setOtSearch(e.target.value)} placeholder="Buscar por ID..." />
+                                {otSearchResults.length > 0 && (
+                                    <div className="rounded-md border max-h-32 overflow-y-auto">
+                                        {otSearchResults.map(ot => <div key={ot.id} className="p-2 text-sm hover:bg-muted cursor-pointer" onClick={() => { setSelectedOt(ot); setOtSearch(ot.id); setOtSearchResults([]); }}>{ot.id} - {ot.cliente}</div>)}
+                                    </div>
+                                )}
+                            </div>
+                            {selectedOt && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="task-select">Seleccionar Tarea</Label>
+                                    <Select value={selectedTaskId} onValueChange={setSelectedTaskId}>
+                                        <SelectTrigger id="task-select"><SelectValue placeholder="Seleccione la tarea..." /></SelectTrigger>
+                                        <SelectContent>
+                                            {tasksForOt.map(task => <SelectItem key={task.uniqueId} value={task.uniqueId}>{task.taskName}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                     <div className="grid grid-cols-2 gap-4">
+                         <div className="grid gap-2">
+                            <Label htmlFor="start-time-add">Inicio</Label>
+                            <Input id="start-time-add" type="datetime-local" value={startTime} onChange={e => setStartTime(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="end-time-add">Fin</Label>
+                            <Input id="end-time-add" type="datetime-local" value={endTime} onChange={e => setEndTime(e.target.value)} />
+                        </div>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button onClick={handleSubmit} disabled={!isFormValid || isProcessing}>
+                        {isProcessing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Guardar Sesión
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+};
