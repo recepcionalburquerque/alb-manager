@@ -1949,7 +1949,7 @@ export async function deleteTaskSession(taskId: string, sessionId: string): Prom
         });
     });
 
-    await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
+     await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
 }
 
 export async function addTaskSession(taskId: string, startTime: number, endTime: number, userId: string): Promise<void> {
@@ -2096,22 +2096,25 @@ const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 export async function getOperatorDailyTimeline(userId: string, dateRange: { from: Date; to: Date }): Promise<TimelineEvent[]> {
     await waitForAuth();
+
+    const start = startOfDay(dateRange.from);
+    const end = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from);
     
     const allEvents: TimelineEvent[] = [];
     
-    const days = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
+    const days = eachDayOfInterval({ start, end });
 
     for (const day of days) {
-        const start = startOfDay(day);
-        const end = endOfDay(day);
+        const startOfLoopDay = startOfDay(day);
+        const endOfLoopDay = endOfDay(day);
         
         // 1. Fetch COMPLETED Pauses and Lunches for the day
         const dailyActivityQuery = query(
             DailyActivityCollection,
             where("userId", "==", userId),
             where("status", "==", "completed"),
-            where("startTime", ">=", start.getTime()),
-            where("startTime", "<=", end.getTime())
+            where("startTime", ">=", startOfLoopDay.getTime()),
+            where("startTime", "<=", endOfLoopDay.getTime())
         );
         const activitySnapshot = await getDocs(dailyActivityQuery);
         activitySnapshot.docs.forEach(doc => {
@@ -2133,7 +2136,7 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
         for (const taskDoc of tasksSnapshot.docs) {
             const taskData = taskDoc.data() as CurrentTaskInfo;
             
-            if (taskData.status === 'Suspendida' && taskData.suspensionTimestamp && isWithinInterval(new Date(taskData.suspensionTimestamp), { start, end })) {
+            if (taskData.status === 'Suspendida' && taskData.suspensionTimestamp && isWithinInterval(new Date(taskData.suspensionTimestamp), { start: startOfLoopDay, end: endOfLoopDay })) {
                 allEvents.push({
                     id: taskData.uniqueId,
                     type: 'suspension',
@@ -2151,8 +2154,8 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
             const historyCollectionRef = collection(db, 'tasks', taskDoc.id, 'history');
             const historyQuery = query(historyCollectionRef, 
                 where("type", "==", "session"),
-                where("startTime", ">=", start.getTime()),
-                where("startTime", "<=", end.getTime())
+                where("startTime", ">=", startOfLoopDay.getTime()),
+                where("startTime", "<=", endOfLoopDay.getTime())
             );
             const historySnapshot = await getDocs(historyQuery);
             
@@ -2194,8 +2197,8 @@ export async function updateTimelineEvent(
         
         // Check for overlaps
         for (const existingEvent of allUserEventsForDay) {
-            if (existingEvent.id === event.id) continue; // Don't check against itself
-            if (!existingEvent.endTime) continue; // Cannot check overlap with an open-ended event
+            if (existingEvent.startTime === event.startTime) continue;
+            if (!existingEvent.endTime) continue;
             
             const overlaps = (newStartTime < existingEvent.endTime) && (newEndTime > existingEvent.startTime);
             if (overlaps) {
