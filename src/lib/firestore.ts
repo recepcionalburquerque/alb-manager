@@ -1450,6 +1450,7 @@ export async function addPedido(data: NuevoPedidoData, user: UserInfo, crearNuev
         type: data.type,
         status: 'Nuevo',
         priority: data.priority,
+        
         creadoPor: {
             userId: user.id,
             userName: user.name,
@@ -1883,46 +1884,6 @@ export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistory
     }
 }
 
-export async function updateTaskSession(taskId: string, sessionId: string, newStartTime: number, newEndTime: number): Promise<void> {
-    await waitForAuth();
-
-    await runTransaction(db, async (transaction) => {
-        const taskRef = doc(TasksCollection, taskId);
-        const sessionRef = doc(collection(db, 'tasks', taskId, 'history'), sessionId);
-        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
-
-        // 1. Update the specific session
-        const newDuration = Math.floor((newEndTime - newStartTime) / 1000);
-        if (newDuration < 0) throw new Error("La fecha de fin no puede ser anterior a la de inicio.");
-
-        transaction.update(sessionRef, {
-            startTime: newStartTime,
-            endTime: newEndTime,
-            duration: newDuration,
-        });
-
-        // 2. Recalculate the total accumulatedTime for the parent task
-        const allSessionsSnap = await getDocs(query(historyCollectionRef)); // Non-transactional read is ok here
-        
-        let totalAccumulatedTime = 0;
-        allSessionsSnap.forEach(doc => {
-            if (doc.id === sessionId) {
-                totalAccumulatedTime += newDuration;
-            } else {
-                totalAccumulatedTime += (doc.data() as TaskHistoryDetail).duration || 0;
-            }
-        });
-        
-        // 3. Update the parent task with the new total
-        transaction.update(taskRef, {
-            accumulatedTime: totalAccumulatedTime,
-            actualTime: totalAccumulatedTime,
-        });
-    });
-
-    await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
-}
-
 export async function deleteTaskSession(taskId: string, sessionId: string): Promise<void> {
     await waitForAuth();
     
@@ -2207,7 +2168,6 @@ export async function updateTimelineEvent(
             const normExistingStart = startOfMinute(new Date(existingEvent.startTime)).getTime();
             const normExistingEnd = startOfMinute(new Date(existingEvent.endTime)).getTime();
 
-            // Check if intervals overlap, allowing them to touch at the edges
             const overlaps = normNewStart < normExistingEnd && normNewEnd > normExistingStart;
 
             if (overlaps) {
@@ -2256,6 +2216,26 @@ export async function updateTimelineEvent(
     });
 
     // After transaction, re-evaluate parent OT status if it was a task event
+    if (event.type === 'task' && event.otId) {
+        await reEvaluateOtStatus(event.otId);
+    }
+}
+
+
+export async function deleteTimelineEvent(event: TimelineEvent): Promise<void> {
+    await waitForAuth();
+
+    if (event.type === 'task' && event.taskId) {
+        // This reuses the robust logic from deleteTaskSession
+        await deleteTaskSession(event.taskId, event.id);
+    } else if (event.type === 'pause' || event.type === 'lunch') {
+        // This is new logic for daily_activity
+        const activityRef = doc(DailyActivityCollection, event.id);
+        await deleteDoc(activityRef);
+    } else {
+        throw new Error("Tipo de evento no válido o datos insuficientes para eliminar.");
+    }
+
     if (event.type === 'task' && event.otId) {
         await reEvaluateOtStatus(event.otId);
     }

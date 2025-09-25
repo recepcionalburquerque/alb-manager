@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Bolt, ServerCrash, AlertTriangle, Edit, Save, X } from "lucide-react";
+import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Bolt, ServerCrash, AlertTriangle, Edit, Save, X, Trash2 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { userDatabase } from '@/lib/mock-data';
@@ -14,7 +14,7 @@ import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { getOperatorDailyTimeline, updateTimelineEvent } from '@/lib/firestore';
+import { getOperatorDailyTimeline, updateTimelineEvent, deleteTimelineEvent } from '@/lib/firestore';
 import type { TimelineEvent, OT } from '@/lib/types';
 import { DateRange } from 'react-day-picker';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -72,6 +72,10 @@ export default function RecordsEditorByOperatorPage() {
     const [editingEvent, setEditingEvent] = useState<TimelineEvent | null>(null);
     const [editedTimes, setEditedTimes] = useState<{ startTime: string, endTime: string }>({ startTime: '', endTime: '' });
     const [isConfirmAlertOpen, setIsConfirmAlertOpen] = useState(false);
+    
+    // State for deleting
+    const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
+    const [eventToDelete, setEventToDelete] = useState<TimelineEvent | null>(null);
     
     // Set initial date range on client to avoid hydration mismatch
     useEffect(() => {
@@ -135,6 +139,33 @@ export default function RecordsEditorByOperatorPage() {
             } finally {
                 setIsConfirmAlertOpen(false);
                 setIsEditDialogOpen(false);
+            }
+        });
+    };
+    
+    const handleDeleteClick = (event: TimelineEvent) => {
+        setEventToDelete(event);
+        setIsDeleteAlertOpen(true);
+    };
+
+    const handleConfirmDelete = () => {
+        if (!eventToDelete) return;
+        
+        startTransition(async () => {
+            try {
+                await deleteTimelineEvent(eventToDelete);
+                toast({
+                    title: "Sesión Eliminada",
+                    description: "El registro de tiempo ha sido eliminado permanentemente."
+                });
+                handleSearch(); // Refresh data
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : "No se pudo eliminar la sesión.";
+                toast({ title: "Error al Eliminar", description: errorMessage, variant: "destructive" });
+            } finally {
+                setIsDeleteAlertOpen(false);
+                setEventToDelete(null);
+                setIsEditDialogOpen(false); // Close the edit dialog as well
             }
         });
     };
@@ -303,12 +334,18 @@ export default function RecordsEditorByOperatorPage() {
                             <Input id="end-time" type="datetime-local" value={editedTimes.endTime} onChange={e => setEditedTimes(prev => ({ ...prev, endTime: e.target.value }))} disabled={!editingEvent?.endTime} />
                         </div>
                     </div>
-                    <DialogFooter>
-                         <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancelar</Button>
-                        <Button onClick={() => setIsConfirmAlertOpen(true)} disabled={isPending}>
-                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Guardar Cambios
+                    <DialogFooter className="justify-between">
+                        <Button variant="destructive" onClick={() => handleDeleteClick(editingEvent!)} disabled={isPending}>
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Eliminar Sesión
                         </Button>
+                        <div className="flex gap-2">
+                            <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancelar</Button>
+                            <Button onClick={() => setIsConfirmAlertOpen(true)} disabled={isPending}>
+                                {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Guardar Cambios
+                            </Button>
+                        </div>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -340,6 +377,24 @@ export default function RecordsEditorByOperatorPage() {
                         <AlertDialogAction onClick={handleSaveChanges} disabled={isPending}>
                             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Sí, guardar
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            
+             <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Está seguro de eliminar esta sesión?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción no se puede deshacer. Se eliminará permanentemente la sesión de <strong>{getEventLabel(eventToDelete!)}</strong> de <strong>{formatHoursAndMinutes((eventToDelete?.duration || 0) / 3600)}</strong>. Esto afectará el tiempo total de la tarea principal si corresponde.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleConfirmDelete} disabled={isPending} className="bg-destructive hover:bg-destructive/90">
+                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Sí, eliminar
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
