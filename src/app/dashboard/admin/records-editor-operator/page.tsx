@@ -10,7 +10,7 @@ import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { userDatabase } from '@/lib/mock-data';
-import { format } from 'date-fns';
+import { format, endOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -67,8 +67,11 @@ export default function RecordsEditorByOperatorPage() {
         startTransition(async () => {
             setError(null);
             try {
-                // Ensure 'to' date is set for the range
-                const range = { from: selectedDateRange.from, to: selectedDateRange.to || selectedDateRange.from };
+                // CORRECCIÓN: Ajustar la fecha de fin para que incluya el día completo.
+                const range = { 
+                    from: selectedDateRange.from, 
+                    to: selectedDateRange.to ? endOfDay(selectedDateRange.to) : endOfDay(selectedDateRange.from)
+                };
                 const data = await getOperatorDailyTimeline(selectedOperatorId, range);
                 const filteredData = data.filter(event => event.duration === null || (event.duration && event.duration > 0));
                 setTimelineData(filteredData);
