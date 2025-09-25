@@ -2099,14 +2099,9 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
     
     const allEvents: TimelineEvent[] = [];
     
-    // Correctly create the interval to include the last day fully.
-    const rangeEnd = addDays(dateRange.to, 1);
-    const days = eachDayOfInterval({ start: dateRange.from, end: rangeEnd });
-    
-    // We only need to iterate up to the original 'to' date.
-    const relevantDays = days.filter(day => day <= dateRange.to);
+    const days = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
 
-    for (const day of relevantDays) {
+    for (const day of days) {
         const start = startOfDay(day);
         const end = endOfDay(day);
         
