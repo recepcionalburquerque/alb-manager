@@ -300,7 +300,14 @@ const AddSessionDialog = ({ task, onSessionAdded }: { task: CompletedTask, onSes
     const handleSubmit = () => {
         startTransition(async () => {
             try {
-                await addTaskSession(task.uniqueId, new Date(startTime).getTime(), new Date(endTime).getTime(), selectedUserId);
+                await addTaskSession({
+                    userId: selectedUserId,
+                    type: 'task',
+                    startTime: new Date(startTime).getTime(),
+                    endTime: new Date(endTime).getTime(),
+                    otId: task.otId,
+                    taskId: task.uniqueId,
+                });
                 toast({
                     title: "Sesión Añadida",
                     description: "Se ha registrado la nueva sesión y recalculado los totales.",
