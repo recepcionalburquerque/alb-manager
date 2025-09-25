@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { FileClock, Search, Loader2, ServerCrash, User, Clock, MoreVertical, ChevronsUpDown, Edit, Save, X, Trash2, PlusCircle } from 'lucide-react';
-import { getOtForEditor, getTasksForOtEditor, getTaskHistoryDetails, updateTaskSession, deleteTaskSession, addTaskSession } from '@/lib/firestore';
-import type { OT, CompletedTask, TaskHistoryDetail } from '@/lib/types';
+import { getOtForEditor, getTasksForOtEditor, getTaskHistoryDetails, updateTimelineEvent, deleteTaskSession, addTaskSession } from '@/lib/firestore';
+import type { OT, CompletedTask, TaskHistoryDetail, TimelineEvent } from '@/lib/types';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { userDatabase } from '@/lib/mock-data';
@@ -116,14 +116,23 @@ const SessionDetails = ({ task, onDataChange }: { task: CompletedTask, onDataCha
     };
 
     const handleConfirmSave = () => {
-        if (!editedSession || !editingSessionId || !task.uniqueId) return;
+        if (!editedSession || !editingSessionId || !task.uniqueId || !originalSessionForConfirm) return;
 
         startTransition(async () => {
             try {
                 const newStartTime = new Date(editedSession.startTime).getTime();
                 const newEndTime = new Date(editedSession.endTime).getTime();
                 
-                await updateTaskSession(task.uniqueId, editingSessionId, newStartTime, newEndTime);
+                const eventToUpdate: TimelineEvent = {
+                    ...originalSessionForConfirm,
+                    type: 'task',
+                    taskId: task.uniqueId,
+                    taskName: task.taskName,
+                    otId: task.otId,
+                    details: task.details,
+                };
+
+                await updateTimelineEvent(task.userId, eventToUpdate, newStartTime, newEndTime);
                 
                 toast({
                     title: "Sesión Actualizada",
