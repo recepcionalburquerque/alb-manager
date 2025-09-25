@@ -64,8 +64,9 @@ import type {
     TimelineEvent
 } from './types';
 import { availableTasks } from './constants';
-import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays } from 'date-fns';
+import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
+import { es } from 'date-fns/locale';
 
 
 // --- NEW COLLABORATION TYPES ---
@@ -2096,10 +2097,11 @@ const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 export async function getOperatorDailyTimeline(userId: string, dateRange: { from: Date; to: Date }): Promise<TimelineEvent[]> {
     await waitForAuth();
-
-    const start = startOfDay(dateRange.from);
-    const end = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from);
     
+    // Ensure the date range covers the full days selected, regardless of time.
+    const start = startOfDay(dateRange.from);
+    const end = endOfDay(dateRange.to || dateRange.from);
+
     const allEvents: TimelineEvent[] = [];
     
     const days = eachDayOfInterval({ start, end });
@@ -2197,12 +2199,16 @@ export async function updateTimelineEvent(
         
         // Check for overlaps
         for (const existingEvent of allUserEventsForDay) {
-            if (existingEvent.startTime === event.startTime) continue;
+            // Exclude the event being edited from the check
+            if (existingEvent.id === event.id) continue;
             if (!existingEvent.endTime) continue;
             
             const overlaps = (newStartTime < existingEvent.endTime) && (newEndTime > existingEvent.startTime);
             if (overlaps) {
-                throw new Error("El nuevo horario se solapa con otra actividad existente.");
+                const eventName = (existingEvent.type === 'task' ? existingEvent.taskName : existingEvent.type) || 'actividad';
+                const startTimeStr = format(new Date(existingEvent.startTime), 'HH:mm', { locale: es });
+                const endTimeStr = format(new Date(existingEvent.endTime), 'HH:mm', { locale: es });
+                throw new Error(`El nuevo horario se solapa con "${eventName}" (${startTimeStr} - ${endTimeStr}).`);
             }
         }
 
