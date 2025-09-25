@@ -65,6 +65,7 @@ import type {
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval } from 'date-fns';
+import { toZonedTime } from 'date-fns-tz';
 
 
 // --- NEW COLLABORATION TYPES ---
@@ -2091,6 +2092,8 @@ export async function deleteCalendarEvent(eventId: string): Promise<void> {
 }
 
 // --- NEW Editor de Registros (Operario) ---
+const TIME_ZONE = 'America/Argentina/Buenos_Aires';
+
 export async function getOperatorDailyTimeline(userId: string, dateRange: { from: Date; to: Date }): Promise<TimelineEvent[]> {
     await waitForAuth();
     
@@ -2098,8 +2101,9 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
     const days = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
 
     for (const day of days) {
-        const start = startOfDay(day);
-        const end = endOfDay(day);
+        const zonedDay = toZonedTime(day, TIME_ZONE);
+        const start = startOfDay(zonedDay);
+        const end = endOfDay(zonedDay);
         
         // 1. Fetch COMPLETED Pauses and Lunches for the day
         const dailyActivityQuery = query(
