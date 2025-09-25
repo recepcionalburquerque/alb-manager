@@ -24,21 +24,35 @@ interface RequirementFormProps {
     onFormSubmit: () => void;
 }
 
+const requirementFormSchema = z.object({
+    type: z.enum(['Adquisición', 'Cotización']),
+    description: z.string().min(3, "La descripción es requerida."),
+    otId: z.string().nullable().optional(),
+    priority: z.enum(['Normal', 'Alto', 'Urgente']),
+    status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
+    purchaseProvider: z.string().optional(),
+    purchaseCost: z.coerce.number().optional(),
+    purchaseNotes: z.string().optional(),
+});
+
+
 export function RequirementForm({ initialData, onFormSubmit }: RequirementFormProps) {
     const { user } = useTabSession();
     const { toast } = useToast();
+
+    const formDefaultValues = initialData
+        ? {
+            ...initialData,
+            otId: initialData.otId ?? undefined,
+            purchaseProvider: initialData.purchaseProvider ?? undefined,
+            purchaseCost: initialData.purchaseCost ?? undefined,
+            purchaseNotes: initialData.purchaseNotes ?? undefined,
+          }
+        : { type: 'Adquisición', description: '', priority: 'Normal' as Priority, otId: null };
+
     const { register, handleSubmit, control, watch, setValue, formState: { errors } } = useForm<RequirementFormData>({
-        resolver: zodResolver(z.object({ // Use zod directly here
-            type: z.enum(['Adquisición', 'Cotización']),
-            description: z.string().min(3, "La descripción es requerida."),
-            otId: z.string().nullable().optional(),
-            priority: z.enum(['Normal', 'Alto', 'Urgente']),
-            status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
-            purchaseProvider: z.string().optional(),
-            purchaseCost: z.coerce.number().optional(),
-            purchaseNotes: z.string().optional(),
-        })),
-        defaultValues: initialData || { type: 'Adquisición', description: '', priority: 'Normal', otId: null },
+        resolver: zodResolver(requirementFormSchema),
+        defaultValues: formDefaultValues,
     });
 
     const [allOts, setAllOts] = useState<OT[]>([]);
