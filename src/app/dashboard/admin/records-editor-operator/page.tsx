@@ -98,8 +98,8 @@ export default function RecordsEditorByOperatorPage() {
             setError(null);
             try {
                 const range = { 
-                    from: selectedDateRange.from, 
-                    to: selectedDateRange.to || selectedDateRange.from
+                    from: selectedDateRange.from!, 
+                    to: selectedDateRange.to || selectedDateRange.from!
                 };
                 const data = await getOperatorDailyTimeline(selectedOperatorId, range);
                 const filteredData = data.filter(event => event.duration === null || (event.duration && event.duration > 0));
