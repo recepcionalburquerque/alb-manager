@@ -10,7 +10,7 @@ import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { userDatabase } from '@/lib/mock-data';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO, startOfMinute } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -23,6 +23,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');

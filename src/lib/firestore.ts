@@ -1884,87 +1884,6 @@ export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistory
     }
 }
 
-export async function deleteTaskSession(taskId: string, sessionId: string): Promise<void> {
-    await waitForAuth();
-    
-    await runTransaction(db, async (transaction) => {
-        const taskRef = doc(TasksCollection, taskId);
-        const sessionRef = doc(collection(db, 'tasks', taskId, 'history'), sessionId);
-        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
-
-        // 1. Delete the session
-        transaction.delete(sessionRef);
-
-        // 2. Recalculate total time
-        const allSessionsSnap = await getDocs(query(historyCollectionRef));
-        let totalAccumulatedTime = 0;
-        allSessionsSnap.forEach(doc => {
-            if (doc.id !== sessionId) {
-                 totalAccumulatedTime += (doc.data() as TaskHistoryDetail).duration || 0;
-            }
-        });
-
-        // 3. Update parent task
-        transaction.update(taskRef, {
-            accumulatedTime: totalAccumulatedTime,
-            actualTime: totalAccumulatedTime,
-        });
-    });
-
-     await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
-}
-
-export async function addTaskSession(taskId: string, startTime: number, endTime: number, userId: string): Promise<void> {
-    await waitForAuth();
-    
-    await runTransaction(db, async (transaction) => {
-        const taskRef = doc(TasksCollection, taskId);
-        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
-        const newSessionRef = doc(historyCollectionRef);
-        
-        const taskSnap = await transaction.get(taskRef);
-        if (!taskSnap.exists()) throw new Error("La tarea principal no existe.");
-        
-        // 1. Add the new session
-        const newDuration = Math.floor((endTime - startTime) / 1000);
-        if (newDuration < 0) throw new Error("La fecha de fin no puede ser anterior a la de inicio.");
-        
-        transaction.set(newSessionRef, {
-            type: 'session',
-            startTime,
-            endTime,
-            duration: newDuration,
-        });
-
-        // 2. Recalculate total time
-        const allSessionsSnap = await getDocs(query(historyCollectionRef)); // Non-transactional read OK
-        let totalAccumulatedTime = newDuration;
-        allSessionsSnap.forEach(doc => {
-            totalAccumulatedTime += (doc.data() as TaskHistoryDetail).duration || 0;
-        });
-
-        // 3. Update parent task
-        const updates: Partial<CompletedTask> = {
-            accumulatedTime: totalAccumulatedTime,
-            actualTime: totalAccumulatedTime,
-        };
-        
-        // If the task was 'Pendiente', we need to fill in more details
-        if (taskSnap.data().status === 'Pendiente') {
-            updates.userId = userId;
-            updates.status = 'Finalizada';
-            updates.completionStatus = 'Finalizada';
-            updates.completionTimestamp = endTime;
-            updates.startTime = startTime;
-            updates.date = new Date(endTime).toLocaleDateString('es-AR');
-        }
-
-        transaction.update(taskRef, updates);
-    });
-
-     await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
-}
-
 // --- Image Upload Management ---
 const storage = getStorage();
 
@@ -2221,7 +2140,6 @@ export async function updateTimelineEvent(
     }
 }
 
-
 export async function deleteTimelineEvent(event: TimelineEvent): Promise<void> {
     await waitForAuth();
 
@@ -2238,5 +2156,120 @@ export async function deleteTimelineEvent(event: TimelineEvent): Promise<void> {
 
     if (event.type === 'task' && event.otId) {
         await reEvaluateOtStatus(event.otId);
+    }
+}
+
+export async function deleteTaskSession(taskId: string, sessionId: string): Promise<void> {
+    await waitForAuth();
+    
+    await runTransaction(db, async (transaction) => {
+        const taskRef = doc(TasksCollection, taskId);
+        const sessionRef = doc(collection(db, 'tasks', taskId, 'history'), sessionId);
+        const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
+
+        // 1. Delete the session
+        transaction.delete(sessionRef);
+
+        // 2. Recalculate total time
+        const allSessionsSnap = await getDocs(query(historyCollectionRef));
+        let totalAccumulatedTime = 0;
+        allSessionsSnap.forEach(doc => {
+            if (doc.id !== sessionId) {
+                 totalAccumulatedTime += (doc.data() as TaskHistoryDetail).duration || 0;
+            }
+        });
+
+        // 3. Update parent task
+        transaction.update(taskRef, {
+            accumulatedTime: totalAccumulatedTime,
+            actualTime: totalAccumulatedTime,
+        });
+    });
+
+     await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
+}
+
+export async function addTaskSession(data: {
+    userId: string;
+    type: 'task' | 'pause' | 'lunch';
+    startTime: number;
+    endTime: number;
+    otId: string | null;
+    taskId: string | null;
+}): Promise<void> {
+    await waitForAuth();
+    
+    const { userId, type, startTime, endTime, otId, taskId } = data;
+
+    await runTransaction(db, async (transaction) => {
+        const eventDay = startOfDay(new Date(startTime));
+        const allUserEventsForDay = await getOperatorDailyTimeline(userId, { from: eventDay, to: eventDay });
+        
+        // Check for overlaps
+        for (const existingEvent of allUserEventsForDay) {
+            if (!existingEvent.endTime) continue;
+            
+            const normNewStart = startOfMinute(new Date(startTime)).getTime();
+            const normNewEnd = startOfMinute(new Date(endTime)).getTime();
+            const normExistingStart = startOfMinute(new Date(existingEvent.startTime)).getTime();
+            const normExistingEnd = startOfMinute(new Date(existingEvent.endTime)).getTime();
+
+            const overlaps = normNewStart < normExistingEnd && normNewEnd > normExistingStart;
+
+            if (overlaps) {
+                const eventName = (existingEvent.type === 'task' ? existingEvent.taskName : existingEvent.type) || 'actividad';
+                const startTimeStr = format(new Date(existingEvent.startTime), 'HH:mm', { locale: es });
+                const endTimeStr = format(new Date(existingEvent.endTime), 'HH:mm', { locale: es });
+                throw new Error(`El nuevo horario se solapa con "${eventName}" (${startTimeStr} - ${endTimeStr}).`);
+            }
+        }
+        
+        const newDuration = Math.floor((endTime - startTime) / 1000);
+        if (newDuration < 0) throw new Error("La fecha de fin no puede ser anterior a la de inicio.");
+
+        if (type === 'task') {
+            if (!taskId) throw new Error("Se requiere un ID de tarea para la sesión de tarea.");
+            const taskRef = doc(TasksCollection, taskId);
+            const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
+            const newSessionRef = doc(historyCollectionRef);
+            
+            const taskSnap = await transaction.get(taskRef);
+            if (!taskSnap.exists()) throw new Error("La tarea principal no existe.");
+            
+            transaction.set(newSessionRef, { type: 'session', startTime, endTime, duration: newDuration });
+
+            const allSessionsSnap = await getDocs(query(historyCollectionRef));
+            let totalAccumulatedTime = newDuration + allSessionsSnap.docs.reduce((acc, doc) => acc + (doc.data().duration || 0), 0);
+
+            const updates: Partial<CompletedTask> = {
+                accumulatedTime: totalAccumulatedTime,
+                actualTime: totalAccumulatedTime,
+            };
+            if (taskSnap.data().status === 'Pendiente') {
+                updates.userId = userId;
+                updates.status = 'Finalizada';
+                updates.completionStatus = 'Finalizada';
+                updates.completionTimestamp = endTime;
+                updates.startTime = startTime;
+                updates.date = new Date(endTime).toLocaleDateString('es-AR');
+            }
+            transaction.update(taskRef, updates);
+        } else { // pause or lunch
+            const newActivityRef = doc(DailyActivityCollection);
+            transaction.set(newActivityRef, {
+                id: newActivityRef.id,
+                userId,
+                date: new Date(startTime).toISOString().split('T')[0],
+                type,
+                startTime,
+                endTime,
+                duration: newDuration,
+                status: 'completed',
+            });
+        }
+    });
+
+    if (type === 'task' && otId) {
+        await reEvaluateOtStatus(otId);
     }
 }
