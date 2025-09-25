@@ -6,19 +6,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Bolt, ServerCrash, AlertTriangle } from "lucide-react";
+import { Calendar as CalendarIcon, User, Search, Loader2, Clock, Pause, Utensils, Bolt, ServerCrash, AlertTriangle, Edit, Save, X } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { userDatabase } from '@/lib/mock-data';
-import { format, endOfDay } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { getOperatorDailyTimeline } from '@/lib/firestore';
+import { getOperatorDailyTimeline, updateTimelineEvent } from '@/lib/firestore';
 import type { TimelineEvent, OT } from '@/lib/types';
 import { DateRange } from 'react-day-picker';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { groupBy } from 'lodash';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -46,12 +50,28 @@ const getEquipmentDetails = (event: TimelineEvent): string => {
 };
 
 
+const formatForInput = (timestamp: number) => {
+    const date = new Date(timestamp);
+    // Adjust for local timezone offset before formatting
+    const offset = date.getTimezoneOffset() * 60000;
+    const localDate = new Date(date.getTime() - offset);
+    return localDate.toISOString().slice(0, 16);
+};
+
+
 export default function RecordsEditorByOperatorPage() {
     const [selectedOperatorId, setSelectedOperatorId] = useState<string>('');
     const [selectedDateRange, setSelectedDateRange] = useState<DateRange | undefined>(undefined);
     const [timelineData, setTimelineData] = useState<TimelineEvent[]>([]);
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
+    const { toast } = useToast();
+
+    // State for editing dialog
+    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+    const [editingEvent, setEditingEvent] = useState<TimelineEvent | null>(null);
+    const [editedTimes, setEditedTimes] = useState<{ startTime: string, endTime: string }>({ startTime: '', endTime: '' });
+    const [isConfirmAlertOpen, setIsConfirmAlertOpen] = useState(false);
     
     // Set initial date range on client to avoid hydration mismatch
     useEffect(() => {
@@ -67,7 +87,6 @@ export default function RecordsEditorByOperatorPage() {
         startTransition(async () => {
             setError(null);
             try {
-                // The range is passed directly as selected. The backend will handle timezone and end-of-day logic.
                 const range = { 
                     from: selectedDateRange.from, 
                     to: selectedDateRange.to || selectedDateRange.from
@@ -79,6 +98,43 @@ export default function RecordsEditorByOperatorPage() {
                 console.error("Failed to fetch timeline:", err);
                 setError("No se pudo cargar la línea de tiempo. Intente de nuevo.");
                 setTimelineData([]);
+            }
+        });
+    };
+    
+    const handleEditClick = (event: TimelineEvent) => {
+        setEditingEvent(event);
+        setEditedTimes({
+            startTime: formatForInput(event.startTime),
+            endTime: event.endTime ? formatForInput(event.endTime) : '',
+        });
+        setIsEditDialogOpen(true);
+    };
+
+    const handleSaveChanges = () => {
+        if (!editingEvent || !selectedOperatorId) return;
+
+        startTransition(async () => {
+            try {
+                const newStartTime = new Date(editedTimes.startTime).getTime();
+                const newEndTime = new Date(editedTimes.endTime).getTime();
+
+                await updateTimelineEvent(selectedOperatorId, editingEvent, newStartTime, newEndTime);
+                
+                toast({
+                    title: "Sesión Actualizada",
+                    description: "El registro de tiempo ha sido modificado y los totales recalculados.",
+                });
+
+                // Refresh data
+                handleSearch();
+                
+            } catch (error) {
+                 const errorMessage = error instanceof Error ? error.message : "No se pudo guardar la sesión.";
+                toast({ title: "Error al Guardar", description: errorMessage, variant: "destructive" });
+            } finally {
+                setIsConfirmAlertOpen(false);
+                setIsEditDialogOpen(false);
             }
         });
     };
@@ -211,7 +267,9 @@ export default function RecordsEditorByOperatorPage() {
                                                             {formatHoursAndMinutes((event.duration || 0) / 3600)}
                                                         </div>
                                                     </div>
-                                                    <Button variant="outline" size="sm" disabled>Editar</Button>
+                                                    <Button variant="outline" size="sm" onClick={() => handleEditClick(event)}>
+                                                        <Edit className="mr-2 h-4 w-4" /> Editar
+                                                    </Button>
                                                 </div>
                                             ))}
                                         </div>
@@ -226,6 +284,66 @@ export default function RecordsEditorByOperatorPage() {
                     )}
                 </CardContent>
             </Card>
+
+             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Editar Sesión de Tiempo</DialogTitle>
+                        <DialogDescription>
+                            Ajuste las horas de inicio y fin. El sistema validará que no haya solapamientos.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="start-time">Fecha y Hora de Inicio</Label>
+                            <Input id="start-time" type="datetime-local" value={editedTimes.startTime} onChange={e => setEditedTimes(prev => ({ ...prev, startTime: e.target.value }))} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="end-time">Fecha y Hora de Fin</Label>
+                            <Input id="end-time" type="datetime-local" value={editedTimes.endTime} onChange={e => setEditedTimes(prev => ({ ...prev, endTime: e.target.value }))} disabled={!editingEvent?.endTime} />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                         <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancelar</Button>
+                        <Button onClick={() => setIsConfirmAlertOpen(true)} disabled={isPending}>
+                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Guardar Cambios
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+            
+            <AlertDialog open={isConfirmAlertOpen} onOpenChange={setIsConfirmAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Confirmar Cambios</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Está a punto de modificar este registro de tiempo. Esta acción recalculará los totales. ¿Desea continuar?
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                     {editingEvent && (
+                        <div className="my-4 text-sm space-y-2">
+                            <div>
+                                <p className="font-semibold">Inicio:</p>
+                                <p>Anterior: <span className="font-mono">{format(new Date(editingEvent.startTime), 'dd/MM/yy HH:mm', { locale: es })}</span></p>
+                                <p>Nuevo: <span className="font-mono">{format(parseISO(editedTimes.startTime), 'dd/MM/yy HH:mm', { locale: es })}</span></p>
+                            </div>
+                            <div>
+                                <p className="font-semibold">Fin:</p>
+                                <p>Anterior: <span className="font-mono">{editingEvent.endTime ? format(new Date(editingEvent.endTime), 'dd/MM/yy HH:mm', { locale: es }) : 'N/A'}</span></p>
+                                <p>Nuevo: <span className="font-mono">{editedTimes.endTime ? format(parseISO(editedTimes.endTime), 'dd/MM/yy HH:mm', { locale: es }) : 'N/A'}</span></p>
+                            </div>
+                        </div>
+                    )}
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleSaveChanges} disabled={isPending}>
+                            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Sí, guardar
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }

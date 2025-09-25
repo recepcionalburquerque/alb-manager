@@ -64,7 +64,7 @@ import type {
     TimelineEvent
 } from './types';
 import { availableTasks } from './constants';
-import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval } from 'date-fns';
+import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 
 
@@ -2099,10 +2099,14 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
     
     const allEvents: TimelineEvent[] = [];
     
-    // The range now correctly includes the last day.
-    const days = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
+    // Correctly create the interval to include the last day fully.
+    const rangeEnd = addDays(dateRange.to, 1);
+    const days = eachDayOfInterval({ start: dateRange.from, end: rangeEnd });
+    
+    // We only need to iterate up to the original 'to' date.
+    const relevantDays = days.filter(day => day <= dateRange.to);
 
-    for (const day of days) {
+    for (const day of relevantDays) {
         const start = startOfDay(day);
         const end = endOfDay(day);
         
@@ -2177,4 +2181,72 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
     // 3. Sort all collected events
     allEvents.sort((a, b) => a.startTime - b.startTime);
     return allEvents;
+}
+
+
+// --- NEW Timeline Event Editing ---
+export async function updateTimelineEvent(
+    userId: string,
+    event: TimelineEvent,
+    newStartTime: number,
+    newEndTime: number
+): Promise<void> {
+    await waitForAuth();
+
+    await runTransaction(db, async (transaction) => {
+        const eventDay = startOfDay(new Date(newStartTime));
+        const allUserEventsForDay = await getOperatorDailyTimeline(userId, { from: eventDay, to: eventDay });
+        
+        // Check for overlaps
+        for (const existingEvent of allUserEventsForDay) {
+            if (existingEvent.id === event.id) continue; // Don't check against itself
+            if (!existingEvent.endTime) continue; // Cannot check overlap with an open-ended event
+            
+            const overlaps = (newStartTime < existingEvent.endTime) && (newEndTime > existingEvent.startTime);
+            if (overlaps) {
+                throw new Error("El nuevo horario se solapa con otra actividad existente.");
+            }
+        }
+
+        const newDuration = Math.floor((newEndTime - newStartTime) / 1000);
+        if (newDuration < 0) throw new Error("La fecha de fin no puede ser anterior a la de inicio.");
+        
+        if (event.type === 'task') {
+            const sessionRef = doc(collection(db, 'tasks', event.taskId!, 'history'), event.id);
+            transaction.update(sessionRef, {
+                startTime: newStartTime,
+                endTime: newEndTime,
+                duration: newDuration,
+            });
+
+            // Recalculate total task time
+            const taskRef = doc(TasksCollection, event.taskId!);
+            const historyCollectionRef = collection(db, 'tasks', event.taskId!, 'history');
+            const allSessionsSnap = await getDocs(query(historyCollectionRef)); // Non-transactional read is ok here
+        
+            let totalAccumulatedTime = 0;
+            allSessionsSnap.forEach(doc => {
+                totalAccumulatedTime += (doc.id === event.id) 
+                    ? newDuration 
+                    : (doc.data() as TaskHistoryDetail).duration || 0;
+            });
+            
+            transaction.update(taskRef, {
+                accumulatedTime: totalAccumulatedTime,
+                actualTime: totalAccumulatedTime,
+            });
+        } else if (event.type === 'pause' || event.type === 'lunch') {
+            const activityRef = doc(DailyActivityCollection, event.id);
+            transaction.update(activityRef, {
+                startTime: newStartTime,
+                endTime: newEndTime,
+                duration: newDuration,
+            });
+        }
+    });
+
+    // After transaction, re-evaluate parent OT status if it was a task event
+    if (event.type === 'task' && event.otId) {
+        await reEvaluateOtStatus(event.otId);
+    }
 }
