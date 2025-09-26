@@ -26,10 +26,11 @@ interface Photo {
 }
 
 interface PhotoUploaderProps {
-  documentId: string;
+  documentId: string | null;
   collectionName: 'tasks' | 'requirements';
   storagePath: string;
   existingImageUrls: string[];
+  onFilesSelect: (files: File[]) => void;
   onUploadComplete: (url: string) => void;
   onDeleteComplete: (url: string) => void;
   maxFiles?: number;
@@ -40,6 +41,7 @@ export const PhotoUploader = ({
     collectionName,
     storagePath,
     existingImageUrls,
+    onFilesSelect,
     onUploadComplete,
     onDeleteComplete,
     maxFiles = MAX_PHOTOS 
@@ -48,6 +50,13 @@ export const PhotoUploader = ({
     const { toast } = useToast();
 
     const onDrop = useCallback(async (acceptedFiles: File[]) => {
+        if (!documentId) {
+            // Creation flow: just notify the parent form.
+            onFilesSelect(acceptedFiles);
+            return;
+        }
+
+        // Editing flow (documentId exists): proceed with direct upload.
         if ((existingImageUrls.length + photos.length + acceptedFiles.length) > maxFiles) {
             toast({ title: `Límite de ${maxFiles} fotos alcanzado`, description: `No puede subir más fotos.`, variant: "destructive" });
             return;
@@ -70,9 +79,7 @@ export const PhotoUploader = ({
                     maxWidthOrHeight: 1920,
                     useWebWorker: true,
                 };
-                console.log(`Comprimiendo imagen: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`);
                 const compressedFile = await imageCompression(file, options);
-                console.log(`Imagen comprimida: ${compressedFile.name} (${(compressedFile.size / 1024 / 1024).toFixed(2)} MB)`);
 
                 uploadImageAndUpdateDoc(
                     compressedFile,
@@ -98,7 +105,7 @@ export const PhotoUploader = ({
                 setPhotos(current => current.filter(p => p.id !== photoId));
             }
         }
-    }, [existingImageUrls.length, photos.length, maxFiles, storagePath, collectionName, documentId, onUploadComplete, toast]);
+    }, [documentId, existingImageUrls.length, photos.length, maxFiles, storagePath, collectionName, onUploadComplete, toast, onFilesSelect]);
 
 
     const { getRootProps, getInputProps } = useDropzone({
@@ -109,6 +116,10 @@ export const PhotoUploader = ({
     });
 
     const handleRemovePhoto = async (urlToRemove: string, photoId?: string) => {
+        if (!documentId) {
+            toast({ title: "Error", description: "No se puede eliminar la imagen sin un ID de documento.", variant: "destructive"});
+            return;
+        }
         try {
             await deleteImageAndUpdateDoc(urlToRemove, collectionName, documentId);
             onDeleteComplete(urlToRemove);

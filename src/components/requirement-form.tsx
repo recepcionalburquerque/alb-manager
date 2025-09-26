@@ -140,8 +140,9 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             toast({ title: "Error de Subida", description: "Algunas imágenes no se pudieron subir.", variant: "destructive" });
         } finally {
             setIsUploading(false);
+            onFormSubmit(); // Close form after uploads are done
         }
-    }, [toast]);
+    }, [toast, onFormSubmit]);
     
     useEffect(() => {
         if (createdRequirementId && pendingFiles.length > 0) {
@@ -159,21 +160,24 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         try {
             if (initialData) {
                 await updateRequirement(initialData.id, data);
+                // Handle uploads for existing documents if files were selected
+                if (pendingFiles.length > 0) {
+                   await startUploads(initialData.id, pendingFiles);
+                } else {
+                   onFormSubmit();
+                }
                 toast({
                     title: "Requerimiento Actualizado",
                     description: `El requerimiento "${data.description}" ha sido actualizado.`,
                 });
-                onFormSubmit();
             } else {
                 const newId = await addRequirement(data, user, selectedOt);
-                setCreatedRequirementId(newId); // This will trigger the useEffect for uploads
+                setCreatedRequirementId(newId);
                 toast({
                     title: "Requerimiento Creado",
                     description: `Guardado. Si adjuntó imágenes, se están subiendo ahora.`,
                 });
                 
-                // If there are no files, we can close the form immediately.
-                // Otherwise, the upload useEffect will handle its business.
                 if (pendingFiles.length === 0) {
                     onFormSubmit();
                 }
