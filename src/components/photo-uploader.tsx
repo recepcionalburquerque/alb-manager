@@ -1,7 +1,7 @@
 // src/components/photo-uploader.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PlusCircle, Loader2, CheckCircle, X, Camera } from 'lucide-react';
@@ -12,8 +12,7 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { useDropzone } from "react-dropzone";
 import imageCompression from 'browser-image-compression';
 import { useToast } from '@/hooks/use-toast';
-import { uploadTaskImage, deleteTaskImage } from '@/lib/firestore';
-import type { CurrentTaskInfo, TaskWithImages } from '@/lib/types';
+import { uploadImageAndUpdateDoc, deleteImageAndUpdateDoc } from '@/lib/firestore';
 
 const MAX_PHOTOS = 10;
 
@@ -26,14 +25,31 @@ interface Photo {
   progress: number;
 }
 
-export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInfo, taskName: string }) => {
+interface PhotoUploaderProps {
+  documentId: string;
+  collectionName: 'tasks' | 'requirements';
+  storagePath: string;
+  existingImageUrls: string[];
+  onUploadComplete: (url: string) => void;
+  onDeleteComplete: (url: string) => void;
+  maxFiles?: number;
+}
+
+export const PhotoUploader = ({ 
+    documentId, 
+    collectionName,
+    storagePath,
+    existingImageUrls,
+    onUploadComplete,
+    onDeleteComplete,
+    maxFiles = MAX_PHOTOS 
+}: PhotoUploaderProps) => {
     const [photos, setPhotos] = useState<Photo[]>([]);
     const { toast } = useToast();
-    const [imageUrls, setImageUrls] = useState<string[]>(taskInfo.imageUrls || []);
 
     const onDrop = useCallback(async (acceptedFiles: File[]) => {
-        if ((photos.length + acceptedFiles.length) > MAX_PHOTOS) {
-            toast({ title: "Límite de fotos alcanzado", description: `No puede subir más de ${MAX_PHOTOS} fotos.`, variant: "destructive" });
+        if ((existingImageUrls.length + photos.length + acceptedFiles.length) > maxFiles) {
+            toast({ title: `Límite de ${maxFiles} fotos alcanzado`, description: `No puede subir más fotos.`, variant: "destructive" });
             return;
         }
 
@@ -58,18 +74,17 @@ export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInf
                 const compressedFile = await imageCompression(file, options);
                 console.log(`Imagen comprimida: ${compressedFile.name} (${(compressedFile.size / 1024 / 1024).toFixed(2)} MB)`);
 
-                uploadTaskImage(
+                uploadImageAndUpdateDoc(
                     compressedFile,
-                    taskInfo.otId,
-                    taskInfo.uniqueId,
-                    taskInfo.details.cliente || 'SIN-CLIENTE',
-                    taskName,
+                    storagePath,
+                    collectionName,
+                    documentId,
                     (progress) => { // onProgress
                         setPhotos(current => current.map(p => p.id === photoId ? { ...p, progress } : p));
                     },
                     (downloadURL) => { // onComplete
                         setPhotos(current => current.map(p => p.id === photoId ? { ...p, status: 'success' } : p));
-                        setImageUrls(prev => [...prev, downloadURL]);
+                        onUploadComplete(downloadURL);
                     },
                     (error) => { // onError
                         console.error("Upload failed:", error);
@@ -83,10 +98,10 @@ export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInf
                 setPhotos(current => current.filter(p => p.id !== photoId));
             }
         }
-    }, [photos.length, taskInfo, toast, taskName]);
+    }, [existingImageUrls.length, photos.length, maxFiles, storagePath, collectionName, documentId, onUploadComplete, toast]);
 
 
-    const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    const { getRootProps, getInputProps } = useDropzone({
         onDrop,
         accept: { 'image/*': ['.jpeg', '.png', '.jpg'] },
         noClick: true,
@@ -95,8 +110,8 @@ export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInf
 
     const handleRemovePhoto = async (urlToRemove: string, photoId?: string) => {
         try {
-            await deleteTaskImage(urlToRemove, taskInfo.uniqueId);
-            setImageUrls(currentUrls => currentUrls.filter(url => url !== urlToRemove));
+            await deleteImageAndUpdateDoc(urlToRemove, collectionName, documentId);
+            onDeleteComplete(urlToRemove);
             if(photoId) {
                 setPhotos(currentPhotos => currentPhotos.filter(p => p.id !== photoId));
             }
@@ -108,7 +123,7 @@ export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInf
     };
     
     const combinedPhotos = useMemo(() => {
-        const uploaded = imageUrls.map(url => ({
+        const uploaded = existingImageUrls.map(url => ({
             id: url,
             preview: url,
             status: 'success' as const,
@@ -125,14 +140,14 @@ export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInf
         
         return [...uploaded, ...uploading];
 
-    }, [imageUrls, photos]);
+    }, [existingImageUrls, photos]);
     
 
     return (
         <Card {...getRootProps()}>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Camera /> Registro Fotográfico</CardTitle>
-                <CardDescription>Añada fotos del estado del equipo. Arrastre imágenes aquí o use el botón.</CardDescription>
+                <CardDescription>Añada fotos. Arrastre imágenes aquí o use el botón.</CardDescription>
             </CardHeader>
             <CardContent>
                  <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
@@ -171,12 +186,12 @@ export const PhotoUploader = ({ taskInfo, taskName }: { taskInfo: CurrentTaskInf
                                 </div>
                              </CarouselItem>
                         ))}
-                         {combinedPhotos.length < MAX_PHOTOS && (
+                         {combinedPhotos.length < maxFiles && (
                             <CarouselItem className="basis-1/2 sm:basis-1/3 md:basis-1/5 pl-2">
                                 <label htmlFor="file-upload" className="h-full w-full">
                                     <div className="aspect-square flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
                                         <PlusCircle className="h-8 w-8 text-muted-foreground" />
-                                        <span className="text-xs text-muted-foreground text-center">Añadir Foto ({combinedPhotos.length}/{MAX_PHOTOS})</span>
+                                        <span className="text-xs text-muted-foreground text-center">Añadir Foto ({combinedPhotos.length}/{maxFiles})</span>
                                     </div>
                                     <input {...getInputProps()} id="file-upload" className="sr-only" />
                                 </label>

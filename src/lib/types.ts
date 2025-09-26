@@ -394,6 +394,7 @@ export interface Requirement {
   purchaseCost?: number | null;
   purchaseNotes?: string | null;
   receivedAt?: number; // timestamp
+  imageUrls?: string[];
 }
 
 export const requirementFormSchema = z.object({
