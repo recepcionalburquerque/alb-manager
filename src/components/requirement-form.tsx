@@ -118,10 +118,8 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         }
         setIsSubmitting(true);
         try {
-            if (initialData || createdRequirementId) { // Check for either initialData (editing) or createdRequirementId (newly created)
-                const idToUpdate = initialData?.id || createdRequirementId;
-                if(!idToUpdate) throw new Error("No requirement ID found for update.");
-                await updateRequirement(idToUpdate, data);
+            if (initialData) {
+                await updateRequirement(initialData.id, data);
                  toast({
                     title: "Requerimiento Actualizado",
                     description: `El requerimiento "${data.description}" ha sido actualizado.`,
@@ -129,7 +127,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 onFormSubmit();
             } else {
                 const newId = await addRequirement(data, user, selectedOt);
-                setCreatedRequirementId(newId);
+                setCreatedRequirementId(newId); // This will trigger the PhotoUploader to become active
                 toast({
                     title: "Requerimiento Creado",
                     description: `El requerimiento "${data.description}" ha sido añadido. Ahora puede adjuntar imágenes.`,
@@ -139,6 +137,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             console.error("Error saving requirement:", error);
             toast({ title: "Error", description: "No se pudo guardar el requerimiento.", variant: "destructive" });
         } finally {
+            // Only stop submitting spinner for edits. For creations, the button changes.
             if (initialData) {
                 setIsSubmitting(false);
             }
@@ -236,17 +235,17 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 </>
             )}
 
-            {(createdRequirementId && !isBuyerEditing) && (
-                 <PhotoUploader
-                    documentId={createdRequirementId}
-                    collectionName="requirements"
-                    storagePath={`requirements/${createdRequirementId}`}
-                    existingImageUrls={initialData?.imageUrls || []}
-                    onUploadComplete={() => { /* State is handled via onSnapshot */ }}
-                    onDeleteComplete={() => { /* State is handled via onSnapshot */ }}
-                    maxFiles={3}
-                />
-            )}
+            
+            <PhotoUploader
+                documentId={createdRequirementId}
+                collectionName="requirements"
+                storagePath={`requirements/${createdRequirementId}`}
+                existingImageUrls={initialData?.imageUrls || []}
+                onUploadComplete={() => {}}
+                onDeleteComplete={() => {}}
+                maxFiles={3}
+            />
+            
 
             {isBuyerEditing && (
                 <div className="space-y-4 pt-2">
