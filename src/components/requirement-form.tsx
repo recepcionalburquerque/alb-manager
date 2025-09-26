@@ -17,6 +17,8 @@ import { CheckCircle, Search, X } from 'lucide-react';
 import { debounce } from 'lodash';
 import { Separator } from './ui/separator';
 import type { OT, Priority, Requirement, RequirementFormData } from '@/lib/types';
+import { PhotoUploader } from './photo-uploader';
+import Image from 'next/image';
 
 
 interface RequirementFormProps {
@@ -39,6 +41,11 @@ const requirementFormSchema = z.object({
 export function RequirementForm({ initialData, onFormSubmit }: RequirementFormProps) {
     const { user } = useTabSession();
     const { toast } = useToast();
+    
+    // State for the new image upload flow
+    const [createdRequirementId, setCreatedRequirementId] = useState<string | null>(initialData?.id || null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
 
     const formDefaultValues = initialData
         ? {
@@ -110,7 +117,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive" });
             return;
         }
-
+        setIsSubmitting(true);
         try {
             if (initialData) {
                 await updateRequirement(initialData.id, data);
@@ -118,17 +125,23 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                     title: "Requerimiento Actualizado",
                     description: `El requerimiento "${data.description}" ha sido actualizado.`,
                 });
+                onFormSubmit(); // Close dialog after successful update
             } else {
-                await addRequirement(data, user, selectedOt);
+                const newId = await addRequirement(data, user, selectedOt);
+                setCreatedRequirementId(newId); // This will enable the PhotoUploader
                 toast({
                     title: "Requerimiento Creado",
-                    description: `El requerimiento "${data.description}" ha sido añadido a la lista.`,
+                    description: `El requerimiento "${data.description}" ha sido añadido. Ahora puede adjuntar imágenes.`,
                 });
+                // We don't close the form here to allow image uploads
             }
-            onFormSubmit();
         } catch (error) {
             console.error("Error saving requirement:", error);
             toast({ title: "Error", description: "No se pudo guardar el requerimiento.", variant: "destructive" });
+        } finally {
+            if (initialData) { // Only stop submitting state if it was an update.
+                setIsSubmitting(false);
+            }
         }
     };
     
@@ -147,6 +160,18 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                         <div><span className="text-muted-foreground">Asociado a:</span> {initialData?.otId ? `${initialData.otId} (${initialData.otCliente})` : 'Taller / Stock'}</div>
                         <div><span className="text-muted-foreground">Solicitante:</span> {initialData?.requesterName}</div>
                     </div>
+                    {initialData?.imageUrls && initialData.imageUrls.length > 0 && (
+                        <div className="pt-2">
+                             <Label className="text-xs">Imágenes Adjuntas:</Label>
+                             <div className="flex gap-2 mt-1.5 flex-wrap">
+                                {initialData.imageUrls.map(url => (
+                                    <div key={url} className="relative h-16 w-16 rounded-md overflow-hidden border">
+                                        <Image src={url} alt="Imagen de requerimiento" fill className="object-cover" data-ai-hint="part drawing" />
+                                    </div>
+                                ))}
+                             </div>
+                        </div>
+                    )}
                 </div>
             ) : (
                 <>
@@ -154,7 +179,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                         <div className="space-y-1.5">
                             <Label>Tipo de Requerimiento</Label>
                             <Controller name="type" control={control} render={({ field }) => (
-                                <Select onValueChange={field.onChange} value={field.value}>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={!!createdRequirementId}>
                                     <SelectTrigger><SelectValue /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="Adquisición">Adquisición</SelectItem>
@@ -168,9 +193,9 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                             <Label>Asociar a OT (Opcional)</Label>
                             <div className="relative">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input value={otSearchQuery} onChange={(e) => setOtSearchQuery(e.target.value)} placeholder="Buscar OT..." className="pl-10" />
+                                <Input value={otSearchQuery} onChange={(e) => setOtSearchQuery(e.target.value)} placeholder="Buscar OT..." className="pl-10" disabled={!!createdRequirementId} />
                                 {isOtAssociated && (
-                                    <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6" onClick={handleClearOt}>
+                                    <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6" onClick={handleClearOt} disabled={!!createdRequirementId}>
                                         <X className="h-4 w-4" />
                                     </Button>
                                 )}
@@ -192,7 +217,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                     <div className="space-y-1.5">
                         <Label>Prioridad</Label>
                         <Controller name="priority" control={control} render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} disabled={isOtAssociated}>
+                            <Select onValueChange={field.onChange} value={field.value} disabled={isOtAssociated || !!createdRequirementId}>
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Normal">Normal</SelectItem>
@@ -205,10 +230,22 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                     </div>
                     <div className="space-y-1.5">
                         <Label>Descripción del Material/Servicio</Label>
-                        <Textarea {...register('description')} placeholder="Ej: Rodamientos SKF 6203 (x4). Sea lo más específico posible (medida, material, etc.)" />
+                        <Textarea {...register('description')} placeholder="Ej: Rodamientos SKF 6203 (x4). Sea lo más específico posible (medida, material, etc.)" disabled={!!createdRequirementId} />
                         {errors.description && <p className="text-sm text-destructive">{errors.description.message}</p>}
                     </div>
                 </>
+            )}
+
+            {(createdRequirementId || isBuyerEditing) && !isBuyerEditing && (
+                 <PhotoUploader
+                    documentId={createdRequirementId!}
+                    collectionName="requirements"
+                    storagePath={`requirements/${createdRequirementId}`}
+                    existingImageUrls={initialData?.imageUrls || []}
+                    onUploadComplete={() => { /* State is handled via onSnapshot */ }}
+                    onDeleteComplete={() => { /* State is handled via onSnapshot */ }}
+                    maxFiles={3}
+                />
             )}
 
             {isBuyerEditing && (
@@ -245,9 +282,14 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                     </div>
                 </div>
             )}
-            <Button type="submit" className="w-full">
-                {initialData ? 'Guardar Cambios' : 'Crear Requerimiento'}
-            </Button>
+             {createdRequirementId ? (
+                <Button type="button" onClick={onFormSubmit} className="w-full">Finalizar</Button>
+            ) : (
+                <Button type="submit" className="w-full" disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {initialData ? 'Guardar Cambios' : 'Crear Requerimiento'}
+                </Button>
+            )}
         </form>
     );
 }

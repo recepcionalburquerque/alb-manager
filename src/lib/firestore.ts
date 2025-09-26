@@ -18,6 +18,7 @@ import {
   or,
   and,
   arrayUnion,
+  arrayRemove,
   runTransaction,
   onSnapshot, // Import onSnapshot
   orderBy,
@@ -1267,7 +1268,7 @@ interface User {
   name: string;
 }
 
-export async function addRequirement(data: RequirementFormData, user: User, ot: OT | null): Promise<void> {
+export async function addRequirement(data: RequirementFormData, user: User, ot: OT | null): Promise<string> {
     await waitForAuth();
     
     const newReqRef = doc(collection(db, 'requirements'));
@@ -1291,6 +1292,7 @@ export async function addRequirement(data: RequirementFormData, user: User, ot: 
     if (data.purchaseNotes) newRequirement.purchaseNotes = data.purchaseNotes;
     
     await setDoc(newReqRef, newRequirement);
+    return newReqRef.id;
 }
 
 export async function updateRequirement(id: string, data: Partial<RequirementFormData>): Promise<void> {
@@ -1931,12 +1933,7 @@ export const deleteImageAndUpdateDoc = async (fileUrl: string, collectionName: '
 
     // 2. Delete from Firestore array
     const docRef = doc(db, collectionName, documentId);
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-        const data = docSnap.data() as { imageUrls?: string[] };
-        const updatedUrls = (data.imageUrls || []).filter(url => url !== fileUrl);
-        await updateDoc(docRef, { imageUrls: updatedUrls });
-    }
+    await updateDoc(docRef, { imageUrls: arrayRemove(fileUrl) });
 };
 
 
