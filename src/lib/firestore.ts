@@ -1295,22 +1295,42 @@ export async function addRequirement(data: RequirementFormData, user: User, ot: 
     return newReqRef.id;
 }
 
-export async function updateRequirement(id: string, data: Partial<RequirementFormData>): Promise<void> {
+export async function updateRequirement(originalRequirement: Requirement, data: Partial<RequirementFormData>): Promise<void> {
     await waitForAuth();
-    const reqRef = doc(db, 'requirements', id);
-    
+    const reqRef = doc(db, 'requirements', originalRequirement.id);
+    const storage = getStorage();
+
     const updates: { [key: string]: any } = { ...data };
     
     // Sanitize otId to prevent saving 'undefined'
-    if (updates.otId === undefined) {
+    if ('otId' in updates && updates.otId === undefined) {
         updates.otId = null;
     }
 
     if (updates.status === 'Recibido') {
-        (updates as Partial<Requirement>).receivedAt = Date.now();
+        updates.receivedAt = Date.now();
     }
-
+    
     await updateDoc(reqRef, updates);
+
+    // Image deletion logic
+    const shouldDeleteImages = 
+        (originalRequirement.type === 'Adquisición' && updates.status === 'Recibido') ||
+        (originalRequirement.type === 'Cotización' && updates.status === 'Cotizado');
+
+    if (shouldDeleteImages && originalRequirement.imageUrls && originalRequirement.imageUrls.length > 0) {
+        for (const url of originalRequirement.imageUrls) {
+            try {
+                const imageRef = ref(storage, url);
+                await deleteObject(imageRef);
+            } catch (error) {
+                console.error(`Failed to delete image ${url} from storage:`, error);
+                // Continue even if one image fails to delete
+            }
+        }
+        // After deleting from storage, remove the field from Firestore
+        await updateDoc(reqRef, { imageUrls: firestoreDeleteField() });
+    }
 }
 
 export async function deleteRequirement(requirementId: string): Promise<void> {

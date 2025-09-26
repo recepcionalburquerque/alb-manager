@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from '@/hooks/use-toast';
-import { addRequirement, updateRequirement, getOts, uploadImageAndUpdateDoc } from '@/lib/firestore';
+import { addRequirement, updateRequirement, getOts } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { CheckCircle, Search, X, Loader2 } from 'lucide-react';
 import { debounce } from 'lodash';
@@ -158,7 +158,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         setIsSubmitting(true);
         try {
             if (initialData) {
-                await updateRequirement(initialData.id, data);
+                await updateRequirement(initialData, data);
                 // Handle uploads for existing documents if files were selected
                 if (pendingFiles.length > 0) {
                    await startUploads(initialData.id, pendingFiles);
@@ -171,7 +171,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 });
             } else {
                 const newId = await addRequirement(data, user, selectedOt);
-                toast({
+                 toast({
                     title: "Requerimiento Creado",
                     description: `El requerimiento ha sido guardado exitosamente.`,
                 });
