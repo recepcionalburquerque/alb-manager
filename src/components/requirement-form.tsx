@@ -145,11 +145,10 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     }, [toast, onFormSubmit]);
     
     useEffect(() => {
-        if (createdRequirementId && pendingFiles.length > 0) {
+        if (createdRequirementId && pendingFiles.length > 0 && !isUploading) {
             startUploads(createdRequirementId, pendingFiles);
         }
-    }, [createdRequirementId, pendingFiles, startUploads]);
-
+    }, [createdRequirementId, pendingFiles, startUploads, isUploading]);
 
     const handleFormSubmit = async (data: RequirementFormData) => {
         if (!user) {
@@ -172,7 +171,6 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 });
             } else {
                 const newId = await addRequirement(data, user, selectedOt);
-                setCreatedRequirementId(newId);
                 toast({
                     title: "Requerimiento Creado",
                     description: `Guardado. Si adjuntó imágenes, se están subiendo ahora.`,
@@ -180,13 +178,19 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 
                 if (pendingFiles.length === 0) {
                     onFormSubmit();
+                } else {
+                    // Trigger useEffect to start uploads with the new ID
+                    setCreatedRequirementId(newId);
                 }
             }
         } catch (error) {
             console.error("Error saving requirement:", error);
             toast({ title: "Error", description: "No se pudo guardar el requerimiento.", variant: "destructive" });
         } finally {
-            setIsSubmitting(false);
+            // Only set submitting to false if we are not waiting for uploads
+            if (pendingFiles.length === 0 || initialData) {
+                setIsSubmitting(false);
+            }
         }
     };
     
@@ -292,7 +296,9 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                             collectionName="requirements"
                             storagePath={`requirements/${createdRequirementId}`}
                             existingImageUrls={initialData?.imageUrls || []}
-                            onFilesSelect={setPendingFiles}
+                            pendingFiles={pendingFiles}
+                            onFilesSelect={(files) => setPendingFiles(prev => [...prev, ...files])}
+                            onPendingFileRemove={(fileName) => setPendingFiles(prev => prev.filter(f => f.name !== fileName))}
                             onUploadComplete={() => {}}
                             onDeleteComplete={() => {}}
                             maxFiles={3}

@@ -16,7 +16,7 @@ import { uploadImageAndUpdateDoc, deleteImageAndUpdateDoc } from '@/lib/firestor
 
 const MAX_PHOTOS = 10;
 
-type PhotoStatus = 'uploading' | 'success';
+type PhotoStatus = 'uploading' | 'success' | 'pending';
 interface Photo {
   id: string; // Use file name or a UUID
   file: File;
@@ -30,9 +30,11 @@ interface PhotoUploaderProps {
   collectionName: 'tasks' | 'requirements';
   storagePath: string;
   existingImageUrls: string[];
+  pendingFiles: File[];
   onFilesSelect: (files: File[]) => void;
   onUploadComplete: (url: string) => void;
   onDeleteComplete: (url: string) => void;
+  onPendingFileRemove: (fileName: string) => void;
   maxFiles?: number;
 }
 
@@ -41,72 +43,21 @@ export const PhotoUploader = ({
     collectionName,
     storagePath,
     existingImageUrls,
+    pendingFiles,
     onFilesSelect,
     onUploadComplete,
     onDeleteComplete,
+    onPendingFileRemove,
     maxFiles = MAX_PHOTOS 
 }: PhotoUploaderProps) => {
-    const [photos, setPhotos] = useState<Photo[]>([]);
+    const [uploadingPhotos, setUploadingPhotos] = useState<Photo[]>([]);
     const { toast } = useToast();
 
     const onDrop = useCallback(async (acceptedFiles: File[]) => {
-        if (!documentId) {
-            // Creation flow: just notify the parent form.
-            onFilesSelect(acceptedFiles);
-            return;
-        }
-
-        // Editing flow (documentId exists): proceed with direct upload.
-        if ((existingImageUrls.length + photos.length + acceptedFiles.length) > maxFiles) {
-            toast({ title: `Límite de ${maxFiles} fotos alcanzado`, description: `No puede subir más fotos.`, variant: "destructive" });
-            return;
-        }
-
-        for (const file of acceptedFiles) {
-            const photoId = `${file.name}-${Date.now()}`;
-            const newPhoto: Photo = {
-                id: photoId,
-                file,
-                preview: URL.createObjectURL(file),
-                status: 'uploading',
-                progress: 0,
-            };
-            setPhotos(prev => [...prev, newPhoto]);
-
-            try {
-                const options = {
-                    maxSizeMB: 1.5,
-                    maxWidthOrHeight: 1920,
-                    useWebWorker: true,
-                };
-                const compressedFile = await imageCompression(file, options);
-
-                uploadImageAndUpdateDoc(
-                    compressedFile,
-                    storagePath,
-                    collectionName,
-                    documentId,
-                    (progress) => { // onProgress
-                        setPhotos(current => current.map(p => p.id === photoId ? { ...p, progress } : p));
-                    },
-                    (downloadURL) => { // onComplete
-                        setPhotos(current => current.map(p => p.id === photoId ? { ...p, status: 'success' } : p));
-                        onUploadComplete(downloadURL);
-                    },
-                    (error) => { // onError
-                        console.error("Upload failed:", error);
-                        toast({ title: "Error de Subida", description: `No se pudo subir ${file.name}.`, variant: "destructive" });
-                        setPhotos(current => current.filter(p => p.id !== photoId));
-                    }
-                );
-            } catch (error) {
-                console.error("Error comprimiendo imagen:", error);
-                toast({ title: "Error de Compresión", description: `No se pudo comprimir la imagen ${file.name}.`, variant: "destructive" });
-                setPhotos(current => current.filter(p => p.id !== photoId));
-            }
-        }
-    }, [documentId, existingImageUrls.length, photos.length, maxFiles, storagePath, collectionName, onUploadComplete, toast, onFilesSelect]);
-
+        // Always pass selected files to the parent form.
+        // The parent will decide whether to hold them (creation flow) or trigger uploads (editing flow).
+        onFilesSelect(acceptedFiles);
+    }, [onFilesSelect]);
 
     const { getRootProps, getInputProps } = useDropzone({
         onDrop,
@@ -114,8 +65,8 @@ export const PhotoUploader = ({
         noClick: true,
         noKeyboard: true,
     });
-
-    const handleRemovePhoto = async (urlToRemove: string, photoId?: string) => {
+    
+    const handleRemoveExistingImage = async (urlToRemove: string) => {
         if (!documentId) {
             toast({ title: "Error", description: "No se puede eliminar la imagen sin un ID de documento.", variant: "destructive"});
             return;
@@ -123,9 +74,6 @@ export const PhotoUploader = ({
         try {
             await deleteImageAndUpdateDoc(urlToRemove, collectionName, documentId);
             onDeleteComplete(urlToRemove);
-            if(photoId) {
-                setPhotos(currentPhotos => currentPhotos.filter(p => p.id !== photoId));
-            }
             toast({ title: "Imagen eliminada", description: "El registro fotográfico ha sido actualizado." });
         } catch (error) {
             console.error("Failed to delete image:", error);
@@ -140,7 +88,13 @@ export const PhotoUploader = ({
             status: 'success' as const,
         }));
         
-        const uploading = photos
+        const pending = pendingFiles.map(file => ({
+             id: file.name,
+             preview: URL.createObjectURL(file),
+             status: 'pending' as const,
+        }));
+        
+        const uploading = uploadingPhotos
             .filter(p => p.status === 'uploading')
             .map(p => ({
                 id: p.id,
@@ -149,16 +103,16 @@ export const PhotoUploader = ({
                 progress: p.progress
             }));
         
-        return [...uploaded, ...uploading];
+        return [...uploaded, ...pending, ...uploading];
 
-    }, [existingImageUrls, photos]);
+    }, [existingImageUrls, pendingFiles, uploadingPhotos]);
     
 
     return (
         <Card {...getRootProps()}>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Camera /> Registro Fotográfico</CardTitle>
-                <CardDescription>Añada fotos. Arrastre imágenes aquí o use el botón.</CardDescription>
+                <CardDescription>Añada hasta {maxFiles} fotos. Arrastre imágenes aquí o use el botón.</CardDescription>
             </CardHeader>
             <CardContent>
                  <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
@@ -180,16 +134,26 @@ export const PhotoUploader = ({
                                         </div>
                                     )}
                                     {photo.status === 'success' && (
-                                        <div className="absolute top-1 right-1 bg-green-500 text-white rounded-full p-0.5">
-                                            <CheckCircle className="h-4 w-4" />
-                                        </div>
+                                        <>
+                                            <div className="absolute top-1 right-1 bg-green-500 text-white rounded-full p-0.5">
+                                                <CheckCircle className="h-4 w-4" />
+                                            </div>
+                                            <Button 
+                                                variant="destructive" 
+                                                size="icon" 
+                                                className="absolute bottom-1 right-1 h-6 w-6 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity"
+                                                onClick={() => handleRemoveExistingImage(photo.id)}
+                                            >
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </>
                                     )}
-                                    {photo.status === 'success' && (
+                                     {photo.status === 'pending' && (
                                         <Button 
                                             variant="destructive" 
                                             size="icon" 
-                                            className="absolute bottom-1 right-1 h-6 w-6 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity"
-                                            onClick={() => handleRemovePhoto(photo.id)}
+                                            className="absolute top-1 right-1 h-6 w-6"
+                                            onClick={() => onPendingFileRemove(photo.id)}
                                         >
                                             <X className="h-4 w-4" />
                                         </Button>
