@@ -44,6 +44,7 @@ interface TaskTrackerProps {
   batchTaskCount?: number;
   currentTime: number; // Controlled time from parent
   suspensionCountdown?: number | null;
+  onImageChange: () => void; // Callback to refresh parent state
 }
 
 const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
@@ -66,7 +67,8 @@ export function TaskTracker({
     isBatchTask = false,
     batchTaskCount = 0,
     currentTime,
-    suspensionCountdown
+    suspensionCountdown,
+    onImageChange
 }: TaskTrackerProps) {
   const [suspensionReason, setSuspensionReason] = useState('');
   const [selectedPauseReason, setSelectedPauseReason] = useState('');
@@ -561,7 +563,16 @@ export function TaskTracker({
             </div>
         </CardContent>
         </Card>
-        {showImageUploader && <PhotoUploader taskInfo={taskInfo as TaskWithImages} taskName={taskName} />}
+        {showImageUploader && 
+            <PhotoUploader
+                documentId={taskInfo.uniqueId}
+                collectionName="tasks"
+                storagePath={`ots/${taskInfo.otId}/${taskInfo.uniqueId}`}
+                existingImageUrls={taskInfo.imageUrls || []}
+                onUploadComplete={onImageChange}
+                onDeleteComplete={onImageChange}
+            />
+        }
     </div>
   );
 }
