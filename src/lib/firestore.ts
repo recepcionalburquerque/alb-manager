@@ -1298,10 +1298,18 @@ export async function addRequirement(data: RequirementFormData, user: User, ot: 
 export async function updateRequirement(id: string, data: Partial<RequirementFormData>): Promise<void> {
     await waitForAuth();
     const reqRef = doc(db, 'requirements', id);
-    const updates = { ...data };
+    
+    const updates: { [key: string]: any } = { ...data };
+    
+    // Sanitize otId to prevent saving 'undefined'
+    if (updates.otId === undefined) {
+        updates.otId = null;
+    }
+
     if (updates.status === 'Recibido') {
         (updates as Partial<Requirement>).receivedAt = Date.now();
     }
+
     await updateDoc(reqRef, updates);
 }
 
