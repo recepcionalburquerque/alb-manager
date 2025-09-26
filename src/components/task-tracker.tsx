@@ -23,12 +23,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { availableTasks } from "@/lib/constants";
 import dynamic from 'next/dynamic';
-
-// Dynamically import the component that uses browser-image-compression
-const PhotoUploader = dynamic(() => import('@/components/photo-uploader').then(mod => mod.PhotoUploader), {
-  ssr: false,
-  loading: () => <div className="flex items-center justify-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
-});
+import { PhotoUploader } from '@/components/photo-uploader';
 
 const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data';
 const MAX_COLLABORATORS = 2;
@@ -44,7 +39,7 @@ interface TaskTrackerProps {
   batchTaskCount?: number;
   currentTime: number; // Controlled time from parent
   suspensionCountdown?: number | null;
-  onImageChange: () => void; // Callback to refresh parent state
+  onImageChange?: () => void;
 }
 
 const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
@@ -68,7 +63,7 @@ export function TaskTracker({
     batchTaskCount = 0,
     currentTime,
     suspensionCountdown,
-    onImageChange
+    onImageChange = () => {}
 }: TaskTrackerProps) {
   const [suspensionReason, setSuspensionReason] = useState('');
   const [selectedPauseReason, setSelectedPauseReason] = useState('');
