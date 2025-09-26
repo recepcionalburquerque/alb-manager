@@ -140,6 +140,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             toast({ title: "Error de Subida", description: "Algunas imágenes no se pudieron subir.", variant: "destructive" });
         } finally {
             setIsUploading(false);
+            setPendingFiles([]); // Limpiar archivos pendientes después de la subida.
             onFormSubmit(); // Close form after uploads are done
         }
     }, [toast, onFormSubmit]);
@@ -173,7 +174,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 const newId = await addRequirement(data, user, selectedOt);
                  toast({
                     title: "Requerimiento Creado",
-                    description: `El requerimiento ha sido guardado exitosamente.`,
+                    description: `El requerimiento ha sido guardado.`,
                 });
                 
                 if (pendingFiles.length === 0) {
