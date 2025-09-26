@@ -173,7 +173,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 const newId = await addRequirement(data, user, selectedOt);
                 toast({
                     title: "Requerimiento Creado",
-                    description: `Guardado. Si adjuntó imágenes, se están subiendo ahora.`,
+                    description: `El requerimiento ha sido guardado exitosamente.`,
                 });
                 
                 if (pendingFiles.length === 0) {
