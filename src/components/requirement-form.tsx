@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from '@/hooks/use-toast';
 import { addRequirement, updateRequirement, getOts } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { CheckCircle, Search, X } from 'lucide-react';
+import { CheckCircle, Search, X, Loader2 } from 'lucide-react';
 import { debounce } from 'lodash';
 import { Separator } from './ui/separator';
 import type { OT, Priority, Requirement, RequirementFormData } from '@/lib/types';
@@ -42,12 +42,11 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     const { user } = useTabSession();
     const { toast } = useToast();
     
-    // State for the new image upload flow
     const [createdRequirementId, setCreatedRequirementId] = useState<string | null>(initialData?.id || null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
 
-    const formDefaultValues = initialData
+    const formDefaultValues: Partial<RequirementFormData> = initialData
         ? {
             ...initialData,
             otId: initialData.otId ?? undefined,
@@ -119,27 +118,28 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         }
         setIsSubmitting(true);
         try {
-            if (initialData) {
-                await updateRequirement(initialData.id, data);
+            if (initialData || createdRequirementId) { // Check for either initialData (editing) or createdRequirementId (newly created)
+                const idToUpdate = initialData?.id || createdRequirementId;
+                if(!idToUpdate) throw new Error("No requirement ID found for update.");
+                await updateRequirement(idToUpdate, data);
                  toast({
                     title: "Requerimiento Actualizado",
                     description: `El requerimiento "${data.description}" ha sido actualizado.`,
                 });
-                onFormSubmit(); // Close dialog after successful update
+                onFormSubmit();
             } else {
                 const newId = await addRequirement(data, user, selectedOt);
-                setCreatedRequirementId(newId); // This will enable the PhotoUploader
+                setCreatedRequirementId(newId);
                 toast({
                     title: "Requerimiento Creado",
                     description: `El requerimiento "${data.description}" ha sido añadido. Ahora puede adjuntar imágenes.`,
                 });
-                // We don't close the form here to allow image uploads
             }
         } catch (error) {
             console.error("Error saving requirement:", error);
             toast({ title: "Error", description: "No se pudo guardar el requerimiento.", variant: "destructive" });
         } finally {
-            if (initialData) { // Only stop submitting state if it was an update.
+            if (initialData) {
                 setIsSubmitting(false);
             }
         }
@@ -236,9 +236,9 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 </>
             )}
 
-            {(createdRequirementId || isBuyerEditing) && !isBuyerEditing && (
+            {(createdRequirementId && !isBuyerEditing) && (
                  <PhotoUploader
-                    documentId={createdRequirementId!}
+                    documentId={createdRequirementId}
                     collectionName="requirements"
                     storagePath={`requirements/${createdRequirementId}`}
                     existingImageUrls={initialData?.imageUrls || []}
