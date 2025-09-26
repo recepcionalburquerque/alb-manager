@@ -1887,17 +1887,16 @@ export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistory
 // --- Image Upload Management ---
 const storage = getStorage();
 
-export const uploadTaskImage = (
+export const uploadImageAndUpdateDoc = (
     file: File,
-    otId: string,
-    taskId: string,
-    client: string,
-    taskName: string,
+    storagePath: string,
+    collectionName: 'tasks' | 'requirements',
+    documentId: string,
     onProgress: (progress: number) => void,
     onComplete: (downloadURL: string) => void,
     onError: (error: Error) => void
 ) => {
-    const filePath = `ots/${otId}/${taskId}/${file.name}_${Date.now()}`;
+    const filePath = `${storagePath}/${file.name}_${Date.now()}`;
     const storageRef = ref(storage, filePath);
     const uploadTask = uploadBytesResumable(storageRef, file);
 
@@ -1913,9 +1912,8 @@ export const uploadTaskImage = (
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
             
-            // Now, update the Firestore document with the new URL
-            const taskRef = doc(db, 'tasks', taskId);
-            await updateDoc(taskRef, {
+            const docRef = doc(db, collectionName, documentId);
+            await updateDoc(docRef, {
                 imageUrls: arrayUnion(downloadURL)
             });
 
@@ -1924,7 +1922,7 @@ export const uploadTaskImage = (
     );
 };
 
-export const deleteTaskImage = async (fileUrl: string, taskId: string) => {
+export const deleteImageAndUpdateDoc = async (fileUrl: string, collectionName: 'tasks' | 'requirements', documentId: string) => {
     await waitForAuth();
     const storageRef = ref(storage, fileUrl);
     
@@ -1932,14 +1930,15 @@ export const deleteTaskImage = async (fileUrl: string, taskId: string) => {
     await deleteObject(storageRef);
 
     // 2. Delete from Firestore array
-    const taskRef = doc(db, 'tasks', taskId);
-    const taskSnap = await getDoc(taskRef);
-    if (taskSnap.exists()) {
-        const taskData = taskSnap.data() as TaskWithImages;
-        const updatedUrls = (taskData.imageUrls || []).filter(url => url !== fileUrl);
-        await updateDoc(taskRef, { imageUrls: updatedUrls });
+    const docRef = doc(db, collectionName, documentId);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+        const data = docSnap.data() as { imageUrls?: string[] };
+        const updatedUrls = (data.imageUrls || []).filter(url => url !== fileUrl);
+        await updateDoc(docRef, { imageUrls: updatedUrls });
     }
 };
+
 
 // --- Calendar Event Management ---
 export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'createdBy' | 'createdAt'>, eventId?: string): Promise<void> {
