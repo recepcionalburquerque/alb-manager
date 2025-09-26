@@ -1,7 +1,7 @@
 // src/components/requirement-form.tsx
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, useImperativeHandle, forwardRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,15 +11,139 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from '@/hooks/use-toast';
-import { addRequirement, updateRequirement, getOts } from '@/lib/firestore';
+import { addRequirement, updateRequirement, getOts, uploadImageAndUpdateDoc } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { CheckCircle, Search, X, Loader2 } from 'lucide-react';
+import { CheckCircle, Search, X, Loader2, PlusCircle, Trash2 } from 'lucide-react';
 import { debounce } from 'lodash';
 import { Separator } from './ui/separator';
 import type { OT, Priority, Requirement, RequirementFormData } from '@/lib/types';
-import { PhotoUploader } from './photo-uploader';
 import Image from 'next/image';
+import { useDropzone } from "react-dropzone";
+import imageCompression from 'browser-image-compression';
+import { Progress } from '@/components/ui/progress';
+import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel';
+import { cn } from '@/lib/utils';
 
+// --- PhotoUploader Component (kept inside for simplicity of this refactor) ---
+
+const MAX_PHOTOS = 3;
+
+type PhotoStatus = 'pending' | 'uploading' | 'success';
+interface Photo {
+  id: string;
+  file: File;
+  preview: string;
+  status: PhotoStatus;
+  progress: number;
+}
+
+interface PhotoUploaderProps {
+  documentId: string | null;
+  onFilesSelect: (files: File[]) => void;
+  onUploadStatusChange: (isUploading: boolean) => void;
+}
+
+const PhotoUploader = forwardRef(
+  ({ documentId, onFilesSelect, onUploadStatusChange }: PhotoUploaderProps, ref) => {
+    const [photos, setPhotos] = useState<Photo[]>([]);
+    const { toast } = useToast();
+
+    useImperativeHandle(ref, () => ({
+      startUploads: async (newDocumentId: string, filesToUpload: File[]) => {
+        onUploadStatusChange(true);
+        const uploadPromises = filesToUpload.map(file => {
+          const photoId = `${file.name}-${Date.now()}`;
+          const newPhoto: Photo = {
+            id: photoId,
+            file,
+            preview: URL.createObjectURL(file),
+            status: 'uploading',
+            progress: 0,
+          };
+          
+          setPhotos(prev => [...prev, newPhoto]);
+
+          return new Promise<void>(async (resolve, reject) => {
+            try {
+              const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+              const compressedFile = await imageCompression(file, options);
+
+              uploadImageAndUpdateDoc(
+                compressedFile,
+                `requirements/${newDocumentId}`,
+                'requirements',
+                newDocumentId,
+                (progress) => setPhotos(current => current.map(p => p.id === photoId ? { ...p, progress } : p)),
+                (downloadURL) => {
+                    setPhotos(current => current.map(p => p.id === photoId ? { ...p, status: 'success' } : p));
+                    resolve();
+                },
+                (error) => {
+                    toast({ title: "Error de Subida", description: `No se pudo subir ${file.name}.`, variant: "destructive" });
+                    setPhotos(current => current.filter(p => p.id !== photoId));
+                    reject(error);
+                }
+              );
+            } catch (error) {
+              toast({ title: "Error de Compresión", description: `No se pudo comprimir la imagen ${file.name}.`, variant: "destructive" });
+              setPhotos(current => current.filter(p => p.id !== photoId));
+              reject(error);
+            }
+          });
+        });
+
+        await Promise.all(uploadPromises);
+        onUploadStatusChange(false);
+      }
+    }));
+
+    const onDrop = useCallback((acceptedFiles: File[]) => {
+      onFilesSelect(acceptedFiles);
+      const newPhotos: Photo[] = acceptedFiles.map(file => ({
+        id: `${file.name}-${Date.now()}`,
+        file,
+        preview: URL.createObjectURL(file),
+        status: 'pending',
+        progress: 0,
+      }));
+      setPhotos(newPhotos);
+    }, [onFilesSelect]);
+
+    const { getRootProps, getInputProps } = useDropzone({
+      onDrop,
+      accept: { 'image/*': ['.jpeg', '.png', '.jpg'] },
+      maxFiles: MAX_PHOTOS,
+    });
+
+    if (!documentId) { // Only show dropzone when creating
+        return (
+            <div {...getRootProps()} className="p-4 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors hover:border-primary/50">
+                <input {...getInputProps()} />
+                {photos.length > 0 ? (
+                    <div className="grid grid-cols-3 gap-2">
+                        {photos.map(p => (
+                            <div key={p.id} className="relative aspect-square">
+                                <Image src={p.preview} alt="Vista previa" fill className="object-cover rounded-md" />
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                        <PlusCircle className="h-8 w-8" />
+                        <p className="text-sm">Añadir hasta {MAX_PHOTOS} imágenes (opcional)</p>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    return null; // Don't show anything after creation in this simplified flow
+  }
+);
+PhotoUploader.displayName = 'PhotoUploader';
+
+
+// --- RequirementForm Component ---
 
 interface RequirementFormProps {
     initialData?: Requirement | null;
@@ -37,25 +161,18 @@ const requirementFormSchema = z.object({
     purchaseNotes: z.string().optional(),
 });
 
-
 export function RequirementForm({ initialData, onFormSubmit }: RequirementFormProps) {
     const { user } = useTabSession();
     const { toast } = useToast();
     
-    const [createdRequirementId, setCreatedRequirementId] = useState<string | null>(initialData?.id || null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-    const [isUploading, setIsUploading] = useState(false);
+    const [createdRequirementId, setCreatedRequirementId] = useState<string | null>(initialData?.id || null);
 
+    const uploaderRef = useRef<{ startUploads: (docId: string, files: File[]) => Promise<void> }>(null);
 
     const formDefaultValues: Partial<RequirementFormData> = initialData
-        ? {
-            ...initialData,
-            otId: initialData.otId ?? undefined,
-            purchaseProvider: initialData.purchaseProvider ?? undefined,
-            purchaseCost: initialData.purchaseCost ?? undefined,
-            purchaseNotes: initialData.purchaseNotes ?? undefined,
-          }
+        ? { ...initialData, otId: initialData.otId ?? undefined }
         : { type: 'Adquisición' as const, description: '', priority: 'Normal' as Priority, otId: undefined };
 
     const { register, handleSubmit, control, watch, setValue, formState: { errors } } = useForm<RequirementFormData>({
@@ -70,7 +187,6 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
 
     const isOtAssociated = !!watch('otId');
     const isBuyerEditing = (user?.role === 'Comprador' || user?.role === 'Administrador') && !!initialData;
-
 
     useEffect(() => {
         getOts().then(ots => setAllOts(ots.filter(ot => ot.status !== 'Finalizado')));
@@ -96,7 +212,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 setSelectedOt(null);
                 setValue('otId', undefined);
                 if (!initialData) setValue('priority', 'Normal');
-                setSearchMessage(results.length > 1 ? `${results.length} coincidencias. Sea más específico.` : 'OT no encontrada.');
+                setSearchMessage(results.length > 1 ? `${results.length} coincidencias.` : 'OT no encontrada.');
             }
         }, 300),
         [allOts, setValue, initialData]
@@ -106,7 +222,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         debouncedSearch(otSearchQuery);
     }, [otSearchQuery, debouncedSearch]);
     
-     useEffect(() => {
+    useEffect(() => {
         if (initialData && initialData.otId) {
             const ot = allOts.find(o => o.id === initialData.otId);
             if (ot) setSelectedOt(ot);
@@ -120,28 +236,30 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         }
         setIsSubmitting(true);
         try {
-            if (initialData) { // EDITING
+            if (initialData) {
                 await updateRequirement(initialData.id, data);
-                 toast({
+                toast({
                     title: "Requerimiento Actualizado",
                     description: `El requerimiento "${data.description}" ha sido actualizado.`,
                 });
-                onFormSubmit();
-            } else { // CREATING
+                onFormSubmit(); // Close immediately on edit
+            } else {
                 const newId = await addRequirement(data, user, selectedOt);
                 setCreatedRequirementId(newId);
                 toast({
                     title: "Requerimiento Creado",
-                    description: `El requerimiento "${data.description}" ha sido añadido. Ahora puede adjuntar imágenes.`,
+                    description: `Guardado. Ahora subiendo imágenes...`,
                 });
+                if (pendingFiles.length > 0 && uploaderRef.current) {
+                    await uploaderRef.current.startUploads(newId, pendingFiles);
+                }
+                onFormSubmit(); // Close after everything
             }
         } catch (error) {
             console.error("Error saving requirement:", error);
             toast({ title: "Error", description: "No se pudo guardar el requerimiento.", variant: "destructive" });
         } finally {
-            if (initialData) {
-                setIsSubmitting(false);
-            }
+            setIsSubmitting(false);
         }
     };
     
@@ -149,21 +267,9 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         setOtSearchQuery('');
     };
     
-    const handleFinalize = () => {
-        if (isUploading) {
-            toast({
-                title: "Subida en progreso",
-                description: "Por favor espere a que terminen de subirse las imágenes.",
-                variant: "destructive"
-            });
-            return;
-        }
-        onFormSubmit();
-    }
-
     return (
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 pt-4">
-            {isBuyerEditing ? (
+             {isBuyerEditing ? (
                  <div className="p-4 rounded-lg bg-muted/70 space-y-3">
                     <h4 className="font-semibold text-sm">Detalles de la Solicitud (Solo Lectura)</h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
@@ -191,7 +297,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                         <div className="space-y-1.5">
                             <Label>Tipo de Requerimiento</Label>
                             <Controller name="type" control={control} render={({ field }) => (
-                                <Select onValueChange={field.onChange} value={field.value} disabled={!!createdRequirementId}>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting}>
                                     <SelectTrigger><SelectValue /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="Adquisición">Adquisición</SelectItem>
@@ -205,9 +311,9 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                             <Label>Asociar a OT (Opcional)</Label>
                             <div className="relative">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input value={otSearchQuery} onChange={(e) => setOtSearchQuery(e.target.value)} placeholder="Buscar OT..." className="pl-10" disabled={!!createdRequirementId} />
+                                <Input value={otSearchQuery} onChange={(e) => setOtSearchQuery(e.target.value)} placeholder="Buscar OT..." className="pl-10" disabled={isSubmitting} />
                                 {isOtAssociated && (
-                                    <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6" onClick={handleClearOt} disabled={!!createdRequirementId}>
+                                    <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6" onClick={handleClearOt} disabled={isSubmitting}>
                                         <X className="h-4 w-4" />
                                     </Button>
                                 )}
@@ -215,7 +321,6 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                             {searchMessage && <p className="text-xs text-muted-foreground pt-1">{searchMessage}</p>}
                         </div>
                     </div>
-
                     {selectedOt && (
                         <div className="p-3 rounded-md border bg-muted/50 flex items-center gap-3 animate-in fade-in-50">
                             <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
@@ -225,11 +330,10 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                             </div>
                         </div>
                     )}
-
                     <div className="space-y-1.5">
                         <Label>Prioridad</Label>
                         <Controller name="priority" control={control} render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} disabled={isOtAssociated || !!createdRequirementId}>
+                            <Select onValueChange={field.onChange} value={field.value} disabled={isOtAssociated || isSubmitting}>
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Normal">Normal</SelectItem>
@@ -238,26 +342,22 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                                 </SelectContent>
                             </Select>
                         )} />
-                        {isOtAssociated && (<p className="text-xs text-muted-foreground pt-1">La prioridad se hereda automáticamente de la OT asociada.</p>)}
+                        {isOtAssociated && (<p className="text-xs text-muted-foreground pt-1">La prioridad se hereda de la OT.</p>)}
                     </div>
                     <div className="space-y-1.5">
                         <Label>Descripción del Material/Servicio</Label>
-                        <Textarea {...register('description')} placeholder="Ej: Rodamientos SKF 6203 (x4). Sea lo más específico posible (medida, material, etc.)" disabled={!!createdRequirementId} />
+                        <Textarea {...register('description')} placeholder="Ej: Rodamientos SKF 6203 (x4)..." disabled={isSubmitting} />
                         {errors.description && <p className="text-sm text-destructive">{errors.description.message}</p>}
                     </div>
+
+                    <PhotoUploader
+                        ref={uploaderRef}
+                        documentId={null} // Null during creation
+                        onFilesSelect={setPendingFiles}
+                        onUploadStatusChange={() => {}}
+                    />
                 </>
             )}
-
-            
-            <PhotoUploader
-                documentId={createdRequirementId}
-                collectionName="requirements"
-                storagePath={`requirements/${createdRequirementId}`}
-                existingImageUrls={initialData?.imageUrls || []}
-                onUploadStatusChange={setIsUploading}
-                maxFiles={3}
-            />
-            
 
             {isBuyerEditing && (
                 <div className="space-y-4 pt-2">
@@ -289,18 +389,15 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                     </div>
                     <div className="space-y-1.5">
                         <Label>Notas de Compra</Label>
-                        <Textarea {...register('purchaseNotes')} placeholder="Añadir notas sobre la cotización, plazos de entrega, etc." />
+                        <Textarea {...register('purchaseNotes')} placeholder="Añadir notas sobre la cotización, plazos, etc." />
                     </div>
                 </div>
             )}
-             {createdRequirementId ? (
-                <Button type="button" onClick={handleFinalize} className="w-full">Finalizar</Button>
-            ) : (
-                <Button type="submit" className="w-full" disabled={isSubmitting}>
-                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {initialData ? 'Guardar Cambios' : 'Crear Requerimiento'}
-                </Button>
-            )}
+             
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {initialData ? 'Guardar Cambios' : 'Crear Requerimiento'}
+            </Button>
         </form>
     );
 }
