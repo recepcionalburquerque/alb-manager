@@ -44,6 +44,8 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     
     const [createdRequirementId, setCreatedRequirementId] = useState<string | null>(initialData?.id || null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+    const [isUploading, setIsUploading] = useState(false);
 
 
     const formDefaultValues: Partial<RequirementFormData> = initialData
@@ -118,16 +120,16 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         }
         setIsSubmitting(true);
         try {
-            if (initialData) {
+            if (initialData) { // EDITING
                 await updateRequirement(initialData.id, data);
                  toast({
                     title: "Requerimiento Actualizado",
                     description: `El requerimiento "${data.description}" ha sido actualizado.`,
                 });
                 onFormSubmit();
-            } else {
+            } else { // CREATING
                 const newId = await addRequirement(data, user, selectedOt);
-                setCreatedRequirementId(newId); // This will trigger the PhotoUploader to become active
+                setCreatedRequirementId(newId);
                 toast({
                     title: "Requerimiento Creado",
                     description: `El requerimiento "${data.description}" ha sido añadido. Ahora puede adjuntar imágenes.`,
@@ -137,7 +139,6 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             console.error("Error saving requirement:", error);
             toast({ title: "Error", description: "No se pudo guardar el requerimiento.", variant: "destructive" });
         } finally {
-            // Only stop submitting spinner for edits. For creations, the button changes.
             if (initialData) {
                 setIsSubmitting(false);
             }
@@ -147,6 +148,18 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     const handleClearOt = () => {
         setOtSearchQuery('');
     };
+    
+    const handleFinalize = () => {
+        if (isUploading) {
+            toast({
+                title: "Subida en progreso",
+                description: "Por favor espere a que terminen de subirse las imágenes.",
+                variant: "destructive"
+            });
+            return;
+        }
+        onFormSubmit();
+    }
 
     return (
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 pt-4">
@@ -241,8 +254,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 collectionName="requirements"
                 storagePath={`requirements/${createdRequirementId}`}
                 existingImageUrls={initialData?.imageUrls || []}
-                onUploadComplete={() => {}}
-                onDeleteComplete={() => {}}
+                onUploadStatusChange={setIsUploading}
                 maxFiles={3}
             />
             
@@ -282,7 +294,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 </div>
             )}
              {createdRequirementId ? (
-                <Button type="button" onClick={onFormSubmit} className="w-full">Finalizar</Button>
+                <Button type="button" onClick={handleFinalize} className="w-full">Finalizar</Button>
             ) : (
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
