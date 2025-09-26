@@ -1,7 +1,7 @@
 // src/components/requirement-form.tsx
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef, useImperativeHandle, forwardRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,135 +13,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from '@/hooks/use-toast';
 import { addRequirement, updateRequirement, getOts, uploadImageAndUpdateDoc } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { CheckCircle, Search, X, Loader2, PlusCircle, Trash2 } from 'lucide-react';
+import { CheckCircle, Search, X, Loader2 } from 'lucide-react';
 import { debounce } from 'lodash';
 import { Separator } from './ui/separator';
 import type { OT, Priority, Requirement, RequirementFormData } from '@/lib/types';
+import { PhotoUploader } from '@/components/photo-uploader';
 import Image from 'next/image';
-import { useDropzone } from "react-dropzone";
+import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import imageCompression from 'browser-image-compression';
-import { Progress } from '@/components/ui/progress';
-import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel';
-import { cn } from '@/lib/utils';
-
-// --- PhotoUploader Component (kept inside for simplicity of this refactor) ---
-
-const MAX_PHOTOS = 3;
-
-type PhotoStatus = 'pending' | 'uploading' | 'success';
-interface Photo {
-  id: string;
-  file: File;
-  preview: string;
-  status: PhotoStatus;
-  progress: number;
-}
-
-interface PhotoUploaderProps {
-  documentId: string | null;
-  onFilesSelect: (files: File[]) => void;
-  onUploadStatusChange: (isUploading: boolean) => void;
-}
-
-const PhotoUploader = forwardRef(
-  ({ documentId, onFilesSelect, onUploadStatusChange }: PhotoUploaderProps, ref) => {
-    const [photos, setPhotos] = useState<Photo[]>([]);
-    const { toast } = useToast();
-
-    useImperativeHandle(ref, () => ({
-      startUploads: async (newDocumentId: string, filesToUpload: File[]) => {
-        onUploadStatusChange(true);
-        const uploadPromises = filesToUpload.map(file => {
-          const photoId = `${file.name}-${Date.now()}`;
-          const newPhoto: Photo = {
-            id: photoId,
-            file,
-            preview: URL.createObjectURL(file),
-            status: 'uploading',
-            progress: 0,
-          };
-          
-          setPhotos(prev => [...prev, newPhoto]);
-
-          return new Promise<void>(async (resolve, reject) => {
-            try {
-              const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
-              const compressedFile = await imageCompression(file, options);
-
-              uploadImageAndUpdateDoc(
-                compressedFile,
-                `requirements/${newDocumentId}`,
-                'requirements',
-                newDocumentId,
-                (progress) => setPhotos(current => current.map(p => p.id === photoId ? { ...p, progress } : p)),
-                (downloadURL) => {
-                    setPhotos(current => current.map(p => p.id === photoId ? { ...p, status: 'success' } : p));
-                    resolve();
-                },
-                (error) => {
-                    toast({ title: "Error de Subida", description: `No se pudo subir ${file.name}.`, variant: "destructive" });
-                    setPhotos(current => current.filter(p => p.id !== photoId));
-                    reject(error);
-                }
-              );
-            } catch (error) {
-              toast({ title: "Error de Compresión", description: `No se pudo comprimir la imagen ${file.name}.`, variant: "destructive" });
-              setPhotos(current => current.filter(p => p.id !== photoId));
-              reject(error);
-            }
-          });
-        });
-
-        await Promise.all(uploadPromises);
-        onUploadStatusChange(false);
-      }
-    }));
-
-    const onDrop = useCallback((acceptedFiles: File[]) => {
-      onFilesSelect(acceptedFiles);
-      const newPhotos: Photo[] = acceptedFiles.map(file => ({
-        id: `${file.name}-${Date.now()}`,
-        file,
-        preview: URL.createObjectURL(file),
-        status: 'pending',
-        progress: 0,
-      }));
-      setPhotos(newPhotos);
-    }, [onFilesSelect]);
-
-    const { getRootProps, getInputProps } = useDropzone({
-      onDrop,
-      accept: { 'image/*': ['.jpeg', '.png', '.jpg'] },
-      maxFiles: MAX_PHOTOS,
-    });
-
-    if (!documentId) { // Only show dropzone when creating
-        return (
-            <div {...getRootProps()} className="p-4 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors hover:border-primary/50">
-                <input {...getInputProps()} />
-                {photos.length > 0 ? (
-                    <div className="grid grid-cols-3 gap-2">
-                        {photos.map(p => (
-                            <div key={p.id} className="relative aspect-square">
-                                <Image src={p.preview} alt="Vista previa" fill className="object-cover rounded-md" />
-                            </div>
-                        ))}
-                    </div>
-                ) : (
-                    <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                        <PlusCircle className="h-8 w-8" />
-                        <p className="text-sm">Añadir hasta {MAX_PHOTOS} imágenes (opcional)</p>
-                    </div>
-                )}
-            </div>
-        );
-    }
-
-    return null; // Don't show anything after creation in this simplified flow
-  }
-);
-PhotoUploader.displayName = 'PhotoUploader';
-
 
 // --- RequirementForm Component ---
 
@@ -167,9 +46,9 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+    const [isUploading, setIsUploading] = useState(false);
     const [createdRequirementId, setCreatedRequirementId] = useState<string | null>(initialData?.id || null);
-
-    const uploaderRef = useRef<{ startUploads: (docId: string, files: File[]) => Promise<void> }>(null);
+    const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
     const formDefaultValues: Partial<RequirementFormData> = initialData
         ? { ...initialData, otId: initialData.otId ?? undefined }
@@ -229,6 +108,48 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         }
     }, [initialData, allOts]);
 
+    const startUploads = useCallback(async (docId: string, filesToUpload: File[]) => {
+        if (filesToUpload.length === 0) return;
+        setIsUploading(true);
+        
+        const uploadPromises = filesToUpload.map(file => 
+            new Promise<void>(async (resolve, reject) => {
+                try {
+                    const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+                    const compressedFile = await imageCompression(file, options);
+                    
+                    uploadImageAndUpdateDoc(
+                        compressedFile,
+                        `requirements/${docId}`,
+                        'requirements',
+                        docId,
+                        () => {}, // onProgress - can be implemented if needed
+                        () => resolve(), // onComplete
+                        (err) => reject(err) // onError
+                    );
+                } catch (error) {
+                    reject(error);
+                }
+            })
+        );
+
+        try {
+            await Promise.all(uploadPromises);
+            toast({ title: "Imágenes Subidas", description: "Todas las imágenes se han adjuntado correctamente." });
+        } catch (error) {
+            toast({ title: "Error de Subida", description: "Algunas imágenes no se pudieron subir.", variant: "destructive" });
+        } finally {
+            setIsUploading(false);
+        }
+    }, [toast]);
+    
+    useEffect(() => {
+        if (createdRequirementId && pendingFiles.length > 0) {
+            startUploads(createdRequirementId, pendingFiles);
+        }
+    }, [createdRequirementId, pendingFiles, startUploads]);
+
+
     const handleFormSubmit = async (data: RequirementFormData) => {
         if (!user) {
             toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive" });
@@ -242,18 +163,20 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                     title: "Requerimiento Actualizado",
                     description: `El requerimiento "${data.description}" ha sido actualizado.`,
                 });
-                onFormSubmit(); // Close immediately on edit
+                onFormSubmit();
             } else {
                 const newId = await addRequirement(data, user, selectedOt);
-                setCreatedRequirementId(newId);
+                setCreatedRequirementId(newId); // This will trigger the useEffect for uploads
                 toast({
                     title: "Requerimiento Creado",
-                    description: `Guardado. Ahora subiendo imágenes...`,
+                    description: `Guardado. Si adjuntó imágenes, se están subiendo ahora.`,
                 });
-                if (pendingFiles.length > 0 && uploaderRef.current) {
-                    await uploaderRef.current.startUploads(newId, pendingFiles);
+                
+                // If there are no files, we can close the form immediately.
+                // Otherwise, the upload useEffect will handle its business.
+                if (pendingFiles.length === 0) {
+                    onFormSubmit();
                 }
-                onFormSubmit(); // Close after everything
             }
         } catch (error) {
             console.error("Error saving requirement:", error);
@@ -268,136 +191,153 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     };
     
     return (
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 pt-4">
-             {isBuyerEditing ? (
-                 <div className="p-4 rounded-lg bg-muted/70 space-y-3">
-                    <h4 className="font-semibold text-sm">Detalles de la Solicitud (Solo Lectura)</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                        <div><span className="text-muted-foreground">Requerimiento:</span> {initialData?.description}</div>
-                        <div><span className="text-muted-foreground">Tipo:</span> {initialData?.type}</div>
-                        <div><span className="text-muted-foreground">Asociado a:</span> {initialData?.otId ? `${initialData.otId} (${initialData.otCliente})` : 'Taller / Stock'}</div>
-                        <div><span className="text-muted-foreground">Solicitante:</span> {initialData?.requesterName}</div>
-                    </div>
-                    {initialData?.imageUrls && initialData.imageUrls.length > 0 && (
-                        <div className="pt-2">
-                             <Label className="text-xs">Imágenes Adjuntas:</Label>
-                             <div className="flex gap-2 mt-1.5 flex-wrap">
-                                {initialData.imageUrls.map(url => (
-                                    <div key={url} className="relative h-16 w-16 rounded-md overflow-hidden border">
-                                        <Image src={url} alt="Imagen de requerimiento" fill className="object-cover" data-ai-hint="part drawing" />
-                                    </div>
-                                ))}
-                             </div>
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="flex flex-col flex-grow overflow-hidden">
+             <div className="space-y-4 pt-4 overflow-y-auto px-1 pr-6 flex-grow">
+                {isBuyerEditing ? (
+                     <div className="p-4 rounded-lg bg-muted/70 space-y-3">
+                        <h4 className="font-semibold text-sm">Detalles de la Solicitud (Solo Lectura)</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                            <div><span className="text-muted-foreground">Requerimiento:</span> {initialData?.description}</div>
+                            <div><span className="text-muted-foreground">Tipo:</span> {initialData?.type}</div>
+                            <div><span className="text-muted-foreground">Asociado a:</span> {initialData?.otId ? `${initialData.otId} (${initialData.otCliente})` : 'Taller / Stock'}</div>
+                            <div><span className="text-muted-foreground">Solicitante:</span> {initialData?.requesterName}</div>
                         </div>
-                    )}
-                </div>
-            ) : (
-                <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {initialData?.imageUrls && initialData.imageUrls.length > 0 && (
+                            <div className="pt-2">
+                                 <Label className="text-xs">Imágenes Adjuntas:</Label>
+                                 <div className="flex gap-2 mt-1.5 flex-wrap">
+                                    {initialData.imageUrls.map(url => (
+                                        <Dialog key={url} open={selectedImage === url} onOpenChange={(open) => !open && setSelectedImage(null)}>
+                                            <DialogTrigger asChild>
+                                                <button type="button" onClick={() => setSelectedImage(url)} className="focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2 rounded-md">
+                                                    <div className="relative h-16 w-16 rounded-md overflow-hidden border hover:opacity-80 transition-opacity">
+                                                        <Image src={url} alt="Imagen de requerimiento" fill className="object-cover" data-ai-hint="part drawing" />
+                                                    </div>
+                                                </button>
+                                            </DialogTrigger>
+                                            <DialogContent className="max-w-[90vw] md:max-w-4xl">
+                                                <Image src={url} alt="Imagen de requerimiento ampliada" width={1200} height={800} className="rounded-lg object-contain max-h-[80vh]" />
+                                            </DialogContent>
+                                        </Dialog>
+                                    ))}
+                                 </div>
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <Label>Tipo de Requerimiento</Label>
+                                <Controller name="type" control={control} render={({ field }) => (
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting}>
+                                        <SelectTrigger><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="Adquisición">Adquisición</SelectItem>
+                                            <SelectItem value="Cotización">Cotización</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )} />
+                                {errors.type && <p className="text-sm text-destructive">{errors.type.message}</p>}
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label>Asociar a OT (Opcional)</Label>
+                                <div className="relative">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <Input value={otSearchQuery} onChange={(e) => setOtSearchQuery(e.target.value)} placeholder="Buscar OT..." className="pl-10" disabled={isSubmitting} />
+                                    {isOtAssociated && (
+                                        <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6" onClick={handleClearOt} disabled={isSubmitting}>
+                                            <X className="h-4 w-4" />
+                                        </Button>
+                                    )}
+                                </div>
+                                {searchMessage && <p className="text-xs text-muted-foreground pt-1">{searchMessage}</p>}
+                            </div>
+                        </div>
+                        {selectedOt && (
+                            <div className="p-3 rounded-md border bg-muted/50 flex items-center gap-3 animate-in fade-in-50">
+                                <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
+                                <div>
+                                    <p className="text-sm font-semibold">OT Vinculada: {selectedOt.id} - {selectedOt.cliente}</p>
+                                    <p className="text-xs text-muted-foreground">{selectedOt.type} / {selectedOt.power} / {selectedOt.rpm} RPM</p>
+                                </div>
+                            </div>
+                        )}
                         <div className="space-y-1.5">
-                            <Label>Tipo de Requerimiento</Label>
-                            <Controller name="type" control={control} render={({ field }) => (
-                                <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting}>
+                            <Label>Prioridad</Label>
+                            <Controller name="priority" control={control} render={({ field }) => (
+                                <Select onValueChange={field.onChange} value={field.value} disabled={isOtAssociated || isSubmitting}>
                                     <SelectTrigger><SelectValue /></SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="Adquisición">Adquisición</SelectItem>
-                                        <SelectItem value="Cotización">Cotización</SelectItem>
+                                        <SelectItem value="Normal">Normal</SelectItem>
+                                        <SelectItem value="Alto">Alto</SelectItem>
+                                        <SelectItem value="Urgente">Urgente</SelectItem>
                                     </SelectContent>
                                 </Select>
                             )} />
-                            {errors.type && <p className="text-sm text-destructive">{errors.type.message}</p>}
+                            {isOtAssociated && (<p className="text-xs text-muted-foreground pt-1">La prioridad se hereda de la OT.</p>)}
                         </div>
                         <div className="space-y-1.5">
-                            <Label>Asociar a OT (Opcional)</Label>
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input value={otSearchQuery} onChange={(e) => setOtSearchQuery(e.target.value)} placeholder="Buscar OT..." className="pl-10" disabled={isSubmitting} />
-                                {isOtAssociated && (
-                                    <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6" onClick={handleClearOt} disabled={isSubmitting}>
-                                        <X className="h-4 w-4" />
-                                    </Button>
-                                )}
-                            </div>
-                            {searchMessage && <p className="text-xs text-muted-foreground pt-1">{searchMessage}</p>}
+                            <Label>Descripción del Material/Servicio</Label>
+                            <Textarea {...register('description')} placeholder="Ej: Rodamientos SKF 6203 (x4)..." disabled={isSubmitting} />
+                            {errors.description && <p className="text-sm text-destructive">{errors.description.message}</p>}
                         </div>
-                    </div>
-                    {selectedOt && (
-                        <div className="p-3 rounded-md border bg-muted/50 flex items-center gap-3 animate-in fade-in-50">
-                            <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" />
-                            <div>
-                                <p className="text-sm font-semibold">OT Vinculada: {selectedOt.id} - {selectedOt.cliente}</p>
-                                <p className="text-xs text-muted-foreground">{selectedOt.type} / {selectedOt.power} / {selectedOt.rpm} RPM</p>
-                            </div>
-                        </div>
-                    )}
-                    <div className="space-y-1.5">
-                        <Label>Prioridad</Label>
-                        <Controller name="priority" control={control} render={({ field }) => (
-                            <Select onValueChange={field.onChange} value={field.value} disabled={isOtAssociated || isSubmitting}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Normal">Normal</SelectItem>
-                                    <SelectItem value="Alto">Alto</SelectItem>
-                                    <SelectItem value="Urgente">Urgente</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        )} />
-                        {isOtAssociated && (<p className="text-xs text-muted-foreground pt-1">La prioridad se hereda de la OT.</p>)}
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label>Descripción del Material/Servicio</Label>
-                        <Textarea {...register('description')} placeholder="Ej: Rodamientos SKF 6203 (x4)..." disabled={isSubmitting} />
-                        {errors.description && <p className="text-sm text-destructive">{errors.description.message}</p>}
-                    </div>
 
-                    <PhotoUploader
-                        ref={uploaderRef}
-                        documentId={null} // Null during creation
-                        onFilesSelect={setPendingFiles}
-                        onUploadStatusChange={() => {}}
-                    />
-                </>
-            )}
+                        <PhotoUploader 
+                            documentId={createdRequirementId}
+                            collectionName="requirements"
+                            storagePath={`requirements/${createdRequirementId}`}
+                            existingImageUrls={initialData?.imageUrls || []}
+                            onFilesSelect={setPendingFiles}
+                            onUploadComplete={() => {}}
+                            onDeleteComplete={() => {}}
+                            maxFiles={3}
+                        />
+                    </>
+                )}
 
-            {isBuyerEditing && (
-                <div className="space-y-4 pt-2">
-                    <Separator />
-                     <div className="space-y-1.5">
-                        <Label>Estado</Label>
-                        <Controller name="status" control={control} render={({ field }) => (
-                             <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                     <SelectItem value="Solicitado">Solicitado</SelectItem>
-                                    <SelectItem value="En Cotización">En Cotización</SelectItem>
-                                    <SelectItem value="Cotizado">Cotizado</SelectItem>
-                                    <SelectItem value="Pedido">Pedido</SelectItem>
-                                    <SelectItem value="Recibido">Recibido</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        )} />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                            <Label>Proveedor</Label>
-                            <Input {...register('purchaseProvider')} placeholder="Nombre del proveedor" />
+                {isBuyerEditing && (
+                    <div className="space-y-4 pt-2">
+                        <Separator />
+                         <div className="space-y-1.5">
+                            <Label>Estado</Label>
+                            <Controller name="status" control={control} render={({ field }) => (
+                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <SelectTrigger><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                         <SelectItem value="Solicitado">Solicitado</SelectItem>
+                                        <SelectItem value="En Cotización">En Cotización</SelectItem>
+                                        <SelectItem value="Cotizado">Cotizado</SelectItem>
+                                        <SelectItem value="Pedido">Pedido</SelectItem>
+                                        <SelectItem value="Recibido">Recibido</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            )} />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <Label>Proveedor</Label>
+                                <Input {...register('purchaseProvider')} placeholder="Nombre del proveedor" />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label>Costo (AR$)</Label>
+                                <Input {...register('purchaseCost')} type="number" placeholder="Ej: 150000" />
+                            </div>
                         </div>
                         <div className="space-y-1.5">
-                            <Label>Costo (AR$)</Label>
-                            <Input {...register('purchaseCost')} type="number" placeholder="Ej: 150000" />
+                            <Label>Notas de Compra</Label>
+                            <Textarea {...register('purchaseNotes')} placeholder="Añadir notas sobre la cotización, plazos, etc." />
                         </div>
                     </div>
-                    <div className="space-y-1.5">
-                        <Label>Notas de Compra</Label>
-                        <Textarea {...register('purchaseNotes')} placeholder="Añadir notas sobre la cotización, plazos, etc." />
-                    </div>
-                </div>
-            )}
-             
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {initialData ? 'Guardar Cambios' : 'Crear Requerimiento'}
-            </Button>
+                )}
+            </div>
+            
+            <div className="pt-4 mt-auto">
+                 <Button type="submit" className="w-full" disabled={isSubmitting || isUploading}>
+                    {isSubmitting || isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {isUploading ? 'Subiendo imágenes...' : (initialData ? 'Guardar Cambios' : 'Crear Requerimiento')}
+                </Button>
+            </div>
         </form>
     );
 }
