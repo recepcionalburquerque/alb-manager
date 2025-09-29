@@ -109,12 +109,12 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         }
     }, [initialData, allOts]);
 
-    const startUploads = useCallback(async (docId: string, filesToUpload: File[]) => {
-        if (filesToUpload.length === 0) return;
+    const startUploads = useCallback(async (docId: string) => {
+        if (pendingFiles.length === 0) return;
         setIsUploading(true);
         
         try {
-            const uploadPromises = filesToUpload.map(file => 
+            const uploadPromises = pendingFiles.map(file => 
                 new Promise<void>(async (resolve, reject) => {
                     try {
                         const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
@@ -148,7 +148,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             setPendingFiles([]);
             onFormSubmit();
         }
-    }, [toast, onFormSubmit]);
+    }, [pendingFiles, toast, onFormSubmit]);
     
     const handleFormSubmit = async (data: RequirementFormData) => {
         if (!user) {
@@ -160,7 +160,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             if (initialData) {
                 await updateRequirement(initialData, data);
                 if (pendingFiles.length > 0) {
-                   await startUploads(initialData.id, pendingFiles);
+                   await startUploads(initialData.id);
                 } else {
                    onFormSubmit();
                 }
@@ -178,7 +178,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 if (pendingFiles.length === 0) {
                     onFormSubmit();
                 } else {
-                    await startUploads(newId, pendingFiles);
+                    await startUploads(newId);
                 }
             }
         } catch (error) {
