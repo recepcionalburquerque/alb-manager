@@ -7,32 +7,21 @@ import { Button } from "@/components/ui/button";
 import { PlusCircle, Loader2, CheckCircle, X, Camera } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { Progress } from '@/components/ui/progress';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
 import { useDropzone } from "react-dropzone";
-import imageCompression from 'browser-image-compression';
 import { useToast } from '@/hooks/use-toast';
-import { uploadImageAndUpdateDoc, deleteImageAndUpdateDoc } from '@/lib/firestore';
+import { deleteImageAndUpdateDoc } from '@/lib/firestore';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+
 
 const MAX_PHOTOS = 10;
-
-type PhotoStatus = 'uploading' | 'success' | 'pending';
-interface Photo {
-  id: string; // Use file name or a UUID
-  file: File;
-  preview: string;
-  status: PhotoStatus;
-  progress: number;
-}
 
 interface PhotoUploaderProps {
   documentId: string | null;
   collectionName: 'tasks' | 'requirements';
-  storagePath: string;
   existingImageUrls: string[];
   pendingFiles: File[];
   onFilesSelect: (files: File[]) => void;
-  onUploadComplete: (url: string) => void;
   onDeleteComplete: (url: string) => void;
   onPendingFileRemove: (fileName: string) => void;
   maxFiles?: number;
@@ -41,21 +30,16 @@ interface PhotoUploaderProps {
 export const PhotoUploader = ({ 
     documentId, 
     collectionName,
-    storagePath,
     existingImageUrls,
     pendingFiles,
     onFilesSelect,
-    onUploadComplete,
     onDeleteComplete,
     onPendingFileRemove,
     maxFiles = MAX_PHOTOS 
 }: PhotoUploaderProps) => {
-    const [uploadingPhotos, setUploadingPhotos] = useState<Photo[]>([]);
     const { toast } = useToast();
 
     const onDrop = useCallback(async (acceptedFiles: File[]) => {
-        // Always pass selected files to the parent form.
-        // The parent will decide whether to hold them (creation flow) or trigger uploads (editing flow).
         onFilesSelect(acceptedFiles);
     }, [onFilesSelect]);
 
@@ -94,18 +78,9 @@ export const PhotoUploader = ({
              status: 'pending' as const,
         }));
         
-        const uploading = uploadingPhotos
-            .filter(p => p.status === 'uploading')
-            .map(p => ({
-                id: p.id,
-                preview: p.preview,
-                status: 'uploading' as const,
-                progress: p.progress
-            }));
-        
-        return [...uploaded, ...pending, ...uploading];
+        return [...uploaded, ...pending];
 
-    }, [existingImageUrls, pendingFiles, uploadingPhotos]);
+    }, [existingImageUrls, pendingFiles]);
     
 
     return (
@@ -124,28 +99,39 @@ export const PhotoUploader = ({
                                         src={photo.preview}
                                         alt={`Registro fotográfico`}
                                         fill
-                                        className={cn("rounded-md object-cover", photo.status === 'uploading' && 'opacity-40')}
+                                        className="rounded-md object-cover"
                                         data-ai-hint="equipment photo"
                                     />
-                                    {photo.status === 'uploading' && (
-                                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/30 rounded-md p-2">
-                                            <Loader2 className="h-8 w-8 animate-spin text-white" />
-                                            {'progress' in photo && <Progress value={photo.progress} className="w-11/12 h-1.5 mt-2" />}
-                                        </div>
-                                    )}
                                     {photo.status === 'success' && (
                                         <>
                                             <div className="absolute top-1 right-1 bg-green-500 text-white rounded-full p-0.5">
                                                 <CheckCircle className="h-4 w-4" />
                                             </div>
-                                            <Button 
-                                                variant="destructive" 
-                                                size="icon" 
-                                                className="absolute bottom-1 right-1 h-6 w-6 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity"
-                                                onClick={() => handleRemoveExistingImage(photo.id)}
-                                            >
-                                                <X className="h-4 w-4" />
-                                            </Button>
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <Button 
+                                                        variant="destructive" 
+                                                        size="icon" 
+                                                        className="absolute bottom-1 right-1 h-6 w-6 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity"
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                        <AlertDialogTitle>¿Está seguro de eliminar esta imagen?</AlertDialogTitle>
+                                                        <AlertDialogDescription>
+                                                            Esta acción no se puede deshacer. La imagen se eliminará permanentemente del almacenamiento.
+                                                        </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                        <AlertDialogAction onClick={() => handleRemoveExistingImage(photo.id)} className="bg-destructive hover:bg-destructive/90">
+                                                            Sí, eliminar
+                                                        </AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
                                         </>
                                     )}
                                      {photo.status === 'pending' && (

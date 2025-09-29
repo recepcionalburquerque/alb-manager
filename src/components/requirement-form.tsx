@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from '@/hooks/use-toast';
-import { addRequirement, updateRequirement, getOts } from '@/lib/firestore';
+import { addRequirement, updateRequirement, getOts, uploadImageAndUpdateDoc } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { CheckCircle, Search, X, Loader2 } from 'lucide-react';
 import { debounce } from 'lodash';
@@ -49,6 +49,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     const [isUploading, setIsUploading] = useState(false);
     const [createdRequirementId, setCreatedRequirementId] = useState<string | null>(initialData?.id || null);
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
+    const [imageUrls, setImageUrls] = useState<string[]>(initialData?.imageUrls || []);
 
     const formDefaultValues: Partial<RequirementFormData> = initialData
         ? { ...initialData, otId: initialData.otId ?? undefined }
@@ -112,45 +113,43 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         if (filesToUpload.length === 0) return;
         setIsUploading(true);
         
-        const uploadPromises = filesToUpload.map(file => 
-            new Promise<void>(async (resolve, reject) => {
-                try {
-                    const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
-                    const compressedFile = await imageCompression(file, options);
-                    
-                    uploadImageAndUpdateDoc(
-                        compressedFile,
-                        `requirements/${docId}`,
-                        'requirements',
-                        docId,
-                        () => {}, // onProgress - can be implemented if needed
-                        () => resolve(), // onComplete
-                        (err) => reject(err) // onError
-                    );
-                } catch (error) {
-                    reject(error);
-                }
-            })
-        );
-
         try {
+            const uploadPromises = filesToUpload.map(file => 
+                new Promise<void>(async (resolve, reject) => {
+                    try {
+                        const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+                        const compressedFile = await imageCompression(file, options);
+                        
+                        uploadImageAndUpdateDoc(
+                            compressedFile,
+                            `requirements/${docId}`,
+                            'requirements',
+                            docId,
+                            () => {}, // onProgress can be implemented if needed
+                            (url) => {
+                                setImageUrls(prev => [...prev, url]);
+                                resolve();
+                            },
+                            (err) => reject(err)
+                        );
+                    } catch (error) {
+                        reject(error);
+                    }
+                })
+            );
+
             await Promise.all(uploadPromises);
             toast({ title: "Imágenes Subidas", description: "Todas las imágenes se han adjuntado correctamente." });
+
         } catch (error) {
             toast({ title: "Error de Subida", description: "Algunas imágenes no se pudieron subir.", variant: "destructive" });
         } finally {
             setIsUploading(false);
-            setPendingFiles([]); // Limpiar archivos pendientes después de la subida.
+            setPendingFiles([]); // Clean up pending files after attempting upload
             onFormSubmit(); // Close form after uploads are done
         }
     }, [toast, onFormSubmit]);
     
-    useEffect(() => {
-        if (createdRequirementId && pendingFiles.length > 0 && !isUploading) {
-            startUploads(createdRequirementId, pendingFiles);
-        }
-    }, [createdRequirementId, pendingFiles, startUploads, isUploading]);
-
     const handleFormSubmit = async (data: RequirementFormData) => {
         if (!user) {
             toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive" });
@@ -160,7 +159,6 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         try {
             if (initialData) {
                 await updateRequirement(initialData, data);
-                // Handle uploads for existing documents if files were selected
                 if (pendingFiles.length > 0) {
                    await startUploads(initialData.id, pendingFiles);
                 } else {
@@ -180,18 +178,14 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                 if (pendingFiles.length === 0) {
                     onFormSubmit();
                 } else {
-                    // Trigger useEffect to start uploads with the new ID
-                    setCreatedRequirementId(newId);
+                    await startUploads(newId, pendingFiles);
                 }
             }
         } catch (error) {
             console.error("Error saving requirement:", error);
             toast({ title: "Error", description: "No se pudo guardar el requerimiento.", variant: "destructive" });
         } finally {
-            // Only set submitting to false if we are not waiting for uploads
-            if (pendingFiles.length === 0 || initialData) {
-                setIsSubmitting(false);
-            }
+            setIsSubmitting(false);
         }
     };
     
@@ -211,11 +205,11 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                             <div><span className="text-muted-foreground">Asociado a:</span> {initialData?.otId ? `${initialData.otId} (${initialData.otCliente})` : 'Taller / Stock'}</div>
                             <div><span className="text-muted-foreground">Solicitante:</span> {initialData?.requesterName}</div>
                         </div>
-                        {initialData?.imageUrls && initialData.imageUrls.length > 0 && (
+                        {imageUrls && imageUrls.length > 0 && (
                             <div className="pt-2">
                                  <Label className="text-xs">Imágenes Adjuntas:</Label>
                                  <div className="flex gap-2 mt-1.5 flex-wrap">
-                                    {initialData.imageUrls.map(url => (
+                                    {imageUrls.map(url => (
                                         <Dialog key={url} open={selectedImage === url} onOpenChange={(open) => !open && setSelectedImage(null)}>
                                             <DialogTrigger asChild>
                                                 <button type="button" onClick={() => setSelectedImage(url)} className="focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2 rounded-md">
@@ -296,12 +290,12 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                             documentId={createdRequirementId}
                             collectionName="requirements"
                             storagePath={`requirements/${createdRequirementId}`}
-                            existingImageUrls={initialData?.imageUrls || []}
+                            existingImageUrls={imageUrls}
                             pendingFiles={pendingFiles}
                             onFilesSelect={(files) => setPendingFiles(prev => [...prev, ...files])}
                             onPendingFileRemove={(fileName) => setPendingFiles(prev => prev.filter(f => f.name !== fileName))}
-                            onUploadComplete={() => {}}
-                            onDeleteComplete={() => {}}
+                            onUploadComplete={(url) => setImageUrls(prev => [...prev, url])}
+                            onDeleteComplete={(url) => setImageUrls(prev => prev.filter(u => u !== url))}
                             maxFiles={3}
                         />
                     </>
