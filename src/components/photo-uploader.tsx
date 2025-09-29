@@ -4,7 +4,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Loader2, CheckCircle, X, Camera } from 'lucide-react';
+import { PlusCircle, Loader2, CheckCircle, X, Camera, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
@@ -19,22 +19,26 @@ const MAX_PHOTOS = 10;
 interface PhotoUploaderProps {
   documentId: string | null;
   collectionName: 'tasks' | 'requirements';
+  storagePath: string;
   existingImageUrls: string[];
-  pendingFiles: File[];
-  onFilesSelect: (files: File[]) => void;
+  onUploadComplete: (url: string) => void;
   onDeleteComplete: (url: string) => void;
+  onFilesSelect: (files: File[]) => void;
   onPendingFileRemove: (fileName: string) => void;
+  pendingFiles: File[];
   maxFiles?: number;
 }
 
 export const PhotoUploader = ({ 
     documentId, 
     collectionName,
+    storagePath,
     existingImageUrls,
     pendingFiles,
     onFilesSelect,
-    onDeleteComplete,
     onPendingFileRemove,
+    onUploadComplete,
+    onDeleteComplete,
     maxFiles = MAX_PHOTOS 
 }: PhotoUploaderProps) => {
     const { toast } = useToast();
