@@ -110,7 +110,10 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     }, [initialData, allOts]);
 
     const startUploads = useCallback(async (docId: string) => {
-        if (pendingFiles.length === 0) return;
+        if (pendingFiles.length === 0) {
+            onFormSubmit(); // Close form if no files to upload
+            return;
+        }
         setIsUploading(true);
         
         try {
@@ -159,17 +162,18 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
         try {
             if (initialData) {
                 await updateRequirement(initialData, data);
+                toast({
+                    title: "Requerimiento Actualizado",
+                    description: `El requerimiento "${data.description}" ha sido actualizado.`,
+                });
                 if (pendingFiles.length > 0) {
                    await startUploads(initialData.id);
                 } else {
                    onFormSubmit();
                 }
-                toast({
-                    title: "Requerimiento Actualizado",
-                    description: `El requerimiento "${data.description}" ha sido actualizado.`,
-                });
             } else {
                 const newId = await addRequirement(data, user, selectedOt);
+                setCreatedRequirementId(newId);
                  toast({
                     title: "Requerimiento Creado",
                     description: `El requerimiento ha sido guardado.`,
