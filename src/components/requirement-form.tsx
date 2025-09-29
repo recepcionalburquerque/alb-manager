@@ -35,9 +35,9 @@ const requirementFormSchema = z.object({
     otId: z.string().nullable().optional(),
     priority: z.enum(['Normal', 'Alto', 'Urgente']),
     status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
-    purchaseProvider: z.string().optional(),
-    purchaseCost: z.coerce.number().optional(),
-    purchaseNotes: z.string().optional(),
+    purchaseProvider: z.string().optional().nullable(),
+    purchaseCost: z.coerce.number().optional().nullable(),
+    purchaseNotes: z.string().optional().nullable(),
 });
 
 export function RequirementForm({ initialData, onFormSubmit }: RequirementFormProps) {
@@ -145,8 +145,8 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             toast({ title: "Error de Subida", description: "Algunas imágenes no se pudieron subir.", variant: "destructive" });
         } finally {
             setIsUploading(false);
-            setPendingFiles([]); // Clean up pending files after attempting upload
-            onFormSubmit(); // Close form after uploads are done
+            setPendingFiles([]);
+            onFormSubmit();
         }
     }, [toast, onFormSubmit]);
     
