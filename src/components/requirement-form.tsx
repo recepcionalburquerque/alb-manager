@@ -52,7 +52,13 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
     const [imageUrls, setImageUrls] = useState<string[]>(initialData?.imageUrls || []);
 
     const formDefaultValues: Partial<RequirementFormData> = initialData
-        ? { ...initialData, otId: initialData.otId ?? undefined }
+        ? {
+            ...initialData,
+            otId: initialData.otId ?? undefined,
+            purchaseProvider: initialData.purchaseProvider ?? undefined,
+            purchaseCost: initialData.purchaseCost ?? undefined,
+            purchaseNotes: initialData.purchaseNotes ?? undefined,
+          }
         : { type: 'Adquisición' as const, description: '', priority: 'Normal' as Priority, otId: undefined };
 
     const { register, handleSubmit, control, watch, setValue, formState: { errors } } = useForm<RequirementFormData>({
