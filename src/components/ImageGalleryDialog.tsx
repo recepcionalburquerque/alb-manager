@@ -13,7 +13,7 @@ import { availableTasks } from '@/lib/constants';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from './ui/carousel';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
-import { deleteTaskImage } from '@/lib/firestore';
+import { deleteImageAndUpdateDoc } from '@/lib/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
@@ -89,7 +89,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
     }
 
     try {
-        await deleteTaskImage(urlToRemove, taskContainingImage.uniqueId);
+        await deleteImageAndUpdateDoc(urlToRemove, 'tasks', taskContainingImage.uniqueId);
         toast({ title: "Imagen Eliminada", description: "El registro fotográfico ha sido actualizado." });
         // Refresh images after deletion
         await fetchImages();
