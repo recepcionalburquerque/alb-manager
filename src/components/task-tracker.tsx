@@ -83,7 +83,6 @@ export function TaskTracker({
   const [currentPauseTime, setCurrentPauseTime] = useState(0);
   const pauseIntervalRef = useRef<NodeJS.Timeout | null>(null);
   
-  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   
   const taskDefinition = availableTasks.find(t => t.id === taskInfo.details.task);
@@ -219,42 +218,14 @@ export function TaskTracker({
   }
   
   const handleFinish = async () => {
+    // With the new immediate upload, this function no longer needs to handle uploads.
+    // It just calls the onAction from the parent.
     if (isCollaborator) {
         await endCollaboration(taskInfo);
         toast({ title: "Colaboración Finalizada", description: "Has dejado la tarea y estás disponible." });
         return;
     }
-
-    setIsUploading(true);
-    try {
-        if (pendingFiles.length > 0) {
-            const uploadPromises = pendingFiles.map(file => 
-                new Promise<void>(async (resolve, reject) => {
-                    const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
-                    const compressedFile = await imageCompression(file, options);
-                    
-                    uploadImageAndUpdateDoc(
-                        compressedFile,
-                        `ots/${taskInfo.otId}/${taskInfo.uniqueId}`,
-                        'tasks',
-                        taskInfo.uniqueId,
-                        () => {}, 
-                        () => resolve(),
-                        (err) => reject(err)
-                    );
-                })
-            );
-            await Promise.all(uploadPromises);
-            setPendingFiles([]);
-        }
-
-        onAction('finish', { notes });
-
-    } catch (error) {
-        toast({ title: "Error de Subida", description: "No se pudieron subir las imágenes. La tarea no ha finalizado.", variant: "destructive" });
-    } finally {
-        setIsUploading(false);
-    }
+    onAction('finish', { notes });
   };
 
   const handleSuspend = async () => {
@@ -282,6 +253,37 @@ export function TaskTracker({
           toast({ title: "Error", description: "No se pudo enviar la solicitud.", variant: "destructive" });
       }
   };
+
+  const handleImmediateUpload = async (file: File) => {
+        if (!taskInfo.uniqueId) return;
+
+        setIsUploading(true);
+        try {
+            const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+            const compressedFile = await imageCompression(file, options);
+            
+            await new Promise<void>((resolve, reject) => {
+                uploadImageAndUpdateDoc(
+                    compressedFile,
+                    `ots/${taskInfo.otId}/${taskInfo.uniqueId}`,
+                    'tasks',
+                    taskInfo.uniqueId,
+                    () => {}, // onProgress can be implemented if needed
+                    (url) => {
+                        toast({ title: "Imagen Subida", description: "La foto se ha guardado correctamente." });
+                        onImageChange(); // Notify parent to refresh data
+                        resolve();
+                    },
+                    (err) => reject(err)
+                );
+            });
+        } catch (error) {
+            console.error("Upload failed:", error);
+            toast({ title: "Error de Subida", description: "No se pudo subir la imagen.", variant: "destructive" });
+        } finally {
+            setIsUploading(false);
+        }
+    };
 
 
   const formatTime = (seconds: number) => {
@@ -601,11 +603,8 @@ export function TaskTracker({
                 collectionName="tasks"
                 storagePath={`ots/${taskInfo.otId}/${taskInfo.uniqueId}`}
                 existingImageUrls={taskInfo.imageUrls || []}
-                onUploadComplete={onImageChange}
+                onFileSelectForImmediateUpload={handleImmediateUpload}
                 onDeleteComplete={onImageChange}
-                pendingFiles={pendingFiles}
-                onFilesSelect={(files) => setPendingFiles(prev => [...prev, ...files])}
-                onPendingFileRemove={(fileName) => setPendingFiles(prev => prev.filter(f => f.name !== fileName))}
             />
         }
     </div>

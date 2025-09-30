@@ -21,11 +21,16 @@ interface PhotoUploaderProps {
   collectionName: 'tasks' | 'requirements';
   storagePath: string;
   existingImageUrls: string[];
-  onUploadComplete: (url: string) => void;
+  
   onDeleteComplete: (url: string) => void;
-  onFilesSelect: (files: File[]) => void;
-  onPendingFileRemove: (fileName: string) => void;
-  pendingFiles: File[];
+  
+  // For deferred upload (like in requirements)
+  onFilesSelect?: (files: File[]) => void;
+  onPendingFileRemove?: (fileName: string) => void;
+  pendingFiles?: File[];
+
+  // For immediate upload (like in tasks)
+  onFileSelectForImmediateUpload?: (file: File) => Promise<void>;
   maxFiles?: number;
 }
 
@@ -34,18 +39,28 @@ export const PhotoUploader = ({
     collectionName,
     storagePath,
     existingImageUrls,
-    pendingFiles,
+    pendingFiles = [], // Default to empty array
     onFilesSelect,
     onPendingFileRemove,
-    onUploadComplete,
     onDeleteComplete,
+    onFileSelectForImmediateUpload, // New prop
     maxFiles = MAX_PHOTOS 
 }: PhotoUploaderProps) => {
     const { toast } = useToast();
 
     const onDrop = useCallback(async (acceptedFiles: File[]) => {
-        onFilesSelect(acceptedFiles);
-    }, [onFilesSelect]);
+        // If the immediate upload function is provided, use it.
+        if (onFileSelectForImmediateUpload) {
+            for (const file of acceptedFiles) {
+                // No need to manage pending state here, the parent component handles it.
+                await onFileSelectForImmediateUpload(file);
+            }
+        } 
+        // Otherwise, use the deferred upload mechanism.
+        else if (onFilesSelect) {
+            onFilesSelect(acceptedFiles);
+        }
+    }, [onFileSelectForImmediateUpload, onFilesSelect]);
 
     const { getRootProps, getInputProps } = useDropzone({
         onDrop,
@@ -138,7 +153,7 @@ export const PhotoUploader = ({
                                             </AlertDialog>
                                         </>
                                     )}
-                                     {photo.status === 'pending' && (
+                                     {photo.status === 'pending' && onPendingFileRemove && (
                                         <Button 
                                             variant="destructive" 
                                             size="icon" 
