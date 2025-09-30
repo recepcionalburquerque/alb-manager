@@ -35,9 +35,9 @@ const requirementFormSchema = z.object({
     otId: z.string().nullable().optional(),
     priority: z.enum(['Normal', 'Alto', 'Urgente']),
     status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
-    purchaseProvider: z.string().optional(),
-    purchaseCost: z.coerce.number().optional(),
-    purchaseNotes: z.string().optional(),
+    purchaseProvider: z.string().nullable().optional(),
+    purchaseCost: z.coerce.number().nullable().optional(),
+    purchaseNotes: z.string().nullable().optional(),
 });
 
 export function RequirementForm({ initialData, onFormSubmit }: RequirementFormProps) {
@@ -304,7 +304,6 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                             pendingFiles={pendingFiles}
                             onFilesSelect={(files) => setPendingFiles(prev => [...prev, ...files])}
                             onPendingFileRemove={(fileName) => setPendingFiles(prev => prev.filter(f => f.name !== fileName))}
-                            onUploadComplete={(url) => setImageUrls(prev => [...prev, url])}
                             onDeleteComplete={(url) => setImageUrls(prev => prev.filter(u => u !== url))}
                             maxFiles={3}
                         />
