@@ -33,7 +33,8 @@ const getSession = (tabId: string): User | null => {
   if (typeof window === 'undefined') return null;
   try {
     const sessions = sessionStorage.getItem(SESSIONS_KEY);
-    const parsed = sessions ? JSON.parse(sessions) : {};
+    if (!sessions) return null; // Important: check for null before parsing
+    const parsed = JSON.parse(sessions);
     return parsed[tabId] || null;
   } catch {
     return null;
@@ -60,7 +61,7 @@ export function useTabSession() {
   const router = useRouter();
 
   const loadUser = useCallback(() => {
-    if (!tabId) return null;
+    if (!tabId || typeof window === 'undefined') return null;
     const currentUser = getSession(tabId);
     setUser(currentUser);
     return currentUser;
