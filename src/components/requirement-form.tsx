@@ -32,12 +32,12 @@ interface RequirementFormProps {
 const requirementFormSchema = z.object({
     type: z.enum(['Adquisición', 'Cotización']),
     description: z.string().min(3, "La descripción es requerida."),
-    otId: z.string().nullable().optional(),
+    otId: z.string().optional().nullable(),
     priority: z.enum(['Normal', 'Alto', 'Urgente']),
     status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
-    purchaseProvider: z.string().nullable().optional(),
-    purchaseCost: z.coerce.number().nullable().optional(),
-    purchaseNotes: z.string().nullable().optional(),
+    purchaseProvider: z.string().optional(),
+    purchaseCost: z.coerce.number().optional(),
+    purchaseNotes: z.string().optional(),
 });
 
 export function RequirementForm({ initialData, onFormSubmit }: RequirementFormProps) {
