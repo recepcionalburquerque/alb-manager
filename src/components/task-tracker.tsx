@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
 import type { CurrentTaskInfo, TaskStatus, TaskWithImages } from "@/lib/types";
 import { useTabSession } from "@/hooks/use-tab-session";
-import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField } from "@/lib/firestore";
+import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField, uploadImageAndUpdateDoc } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { userDatabase } from "@/lib/mock-data";
 import { useToast } from "@/hooks/use-toast";
@@ -24,6 +24,8 @@ import { Input } from "@/components/ui/input";
 import { availableTasks } from "@/lib/constants";
 import dynamic from 'next/dynamic';
 import { PhotoUploader } from '@/components/photo-uploader';
+import imageCompression from "browser-image-compression";
+
 
 const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data';
 const MAX_COLLABORATORS = 2;
@@ -80,6 +82,9 @@ export function TaskTracker({
   
   const [currentPauseTime, setCurrentPauseTime] = useState(0);
   const pauseIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
   
   const taskDefinition = availableTasks.find(t => t.id === taskInfo.details.task);
   const isCollaborationEnabled = taskDefinition?.allowsCollaboration || false;
@@ -212,14 +217,45 @@ export function TaskTracker({
       } catch(e) { console.error(e); }
       onAction('lunch');
   }
+  
   const handleFinish = async () => {
-      if (isCollaborator) {
-          await endCollaboration(taskInfo);
-          toast({ title: "Colaboración Finalizada", description: "Has dejado la tarea y estás disponible." });
-      } else {
-          onAction('finish', { notes });
-      }
-  }
+    if (isCollaborator) {
+        await endCollaboration(taskInfo);
+        toast({ title: "Colaboración Finalizada", description: "Has dejado la tarea y estás disponible." });
+        return;
+    }
+
+    setIsUploading(true);
+    try {
+        if (pendingFiles.length > 0) {
+            const uploadPromises = pendingFiles.map(file => 
+                new Promise<void>(async (resolve, reject) => {
+                    const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+                    const compressedFile = await imageCompression(file, options);
+                    
+                    uploadImageAndUpdateDoc(
+                        compressedFile,
+                        `ots/${taskInfo.otId}/${taskInfo.uniqueId}`,
+                        'tasks',
+                        taskInfo.uniqueId,
+                        () => {}, 
+                        () => resolve(),
+                        (err) => reject(err)
+                    );
+                })
+            );
+            await Promise.all(uploadPromises);
+            setPendingFiles([]);
+        }
+
+        onAction('finish', { notes });
+
+    } catch (error) {
+        toast({ title: "Error de Subida", description: "No se pudieron subir las imágenes. La tarea no ha finalizado.", variant: "destructive" });
+    } finally {
+        setIsUploading(false);
+    }
+  };
 
   const handleSuspend = async () => {
     if (suspensionReason && user) {
@@ -484,9 +520,10 @@ export function TaskTracker({
                             <AlertDialogTrigger asChild>
                             <Button 
                                     variant="destructive" 
-                                    disabled={isBatchTask && batchTaskCount === 0}
+                                    disabled={(isBatchTask && batchTaskCount === 0) || isUploading}
                                 >
-                                    <SkipForward className="mr-2"/> {isCollaborator ? 'Finalizar Colaboración' : finishButtonText}
+                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <SkipForward className="mr-2"/>} 
+                                    {isUploading ? 'Subiendo imágenes...' : (isCollaborator ? 'Finalizar Colaboración' : finishButtonText)}
                                 </Button>
                             </AlertDialogTrigger>
                             <AlertDialogContent>
@@ -566,6 +603,9 @@ export function TaskTracker({
                 existingImageUrls={taskInfo.imageUrls || []}
                 onUploadComplete={onImageChange}
                 onDeleteComplete={onImageChange}
+                pendingFiles={pendingFiles}
+                onFilesSelect={(files) => setPendingFiles(prev => [...prev, ...files])}
+                onPendingFileRemove={(fileName) => setPendingFiles(prev => prev.filter(f => f.name !== fileName))}
             />
         }
     </div>

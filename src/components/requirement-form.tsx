@@ -35,9 +35,9 @@ const requirementFormSchema = z.object({
     otId: z.string().nullable().optional(),
     priority: z.enum(['Normal', 'Alto', 'Urgente']),
     status: z.enum(['Solicitado', 'En Cotización', 'Cotizado', 'Pedido', 'Recibido']).optional(),
-    purchaseProvider: z.string().optional().nullable(),
-    purchaseCost: z.coerce.number().optional().nullable(),
-    purchaseNotes: z.string().optional().nullable(),
+    purchaseProvider: z.string().optional(),
+    purchaseCost: z.coerce.number().optional(),
+    purchaseNotes: z.string().optional(),
 });
 
 export function RequirementForm({ initialData, onFormSubmit }: RequirementFormProps) {
