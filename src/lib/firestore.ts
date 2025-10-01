@@ -1834,7 +1834,11 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
             return;
         }
 
-        const totalAssignedTasks = otData.tasks?.length || 0;
+        const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+        const tasksSnap = await getDocs(tasksQuery); // Non-transactional read inside a transaction is okay
+        const allTasksForOt = tasksSnap.docs.map(doc => doc.data());
+        
+        const totalAssignedTasks = allTasksForOt.length;
         
         if (totalAssignedTasks === 0 && otData.workType !== 'external_service') {
             if (otData.status !== 'Ingresado') {
@@ -1843,10 +1847,6 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
             return;
         }
 
-        const tasksQuery = query(TasksCollection, where('otId', '==', otId));
-        const tasksSnap = await getDocs(tasksQuery); // Non-transactional read inside a transaction is okay
-        const allTasksForOt = tasksSnap.docs.map(doc => doc.data());
-        
         // --- LOGIC ---
         const completedCount = allTasksForOt.filter(task => task.status === 'Finalizada').length;
         const activeCount = allTasksForOt.filter(task => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(task.status)).length;
@@ -1857,7 +1857,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
             newStatus = 'Finalizado';
         } else if (activeCount > 0 || completedCount > 0) {
             newStatus = 'En Proceso';
-        } else {
+        } else if (completedCount < totalAssignedTasks && activeCount === 0) {
             newStatus = 'Ingresado';
         }
 

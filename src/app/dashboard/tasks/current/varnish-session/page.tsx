@@ -15,7 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { TaskTracker } from '@/components/task-tracker';
-import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, getTasksForOt } from '@/lib/firestore';
+import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, getTasksForOt, reEvaluateOtStatus } from '@/lib/firestore';
 import { onSnapshot, query, where, doc, deleteDoc, writeBatch, getDocs, updateDoc as firestoreUpdateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
@@ -243,65 +243,78 @@ export default function VarnishSessionPage() {
     
         const otIds = sessionInfo.varnishBatchOtIds;
         if (otIds.length === 0) return;
-
-        const q = query(collection(db, 'ots'), where('id', 'in', otIds));
-        const otDocs = await getDocs(q);
-        const currentBatchOtData = otDocs.docs.map(d => d.data() as OT);
-        
-        if (currentBatchOtData.length !== otIds.length) {
-            toast({ title: "Error de Sincronización", description: "Algunas OTs del lote no se encontraron. La sesión no puede finalizar.", variant: "destructive" });
+    
+        // 1. Fetch all pending varnish tasks for the OTs in the batch
+        const tasksQuery = query(
+            collection(db, 'tasks'),
+            where('otId', 'in', otIds),
+            where('details.task', '==', VARNISH_TASK_ID),
+            where('status', '==', 'Pendiente')
+        );
+        const pendingTasksSnapshot = await getDocs(tasksQuery);
+    
+        const pendingTasksMap = new Map<string, { id: string; data: CurrentTaskInfo }>();
+        pendingTasksSnapshot.forEach(doc => {
+            const task = { ...doc.data(), uniqueId: doc.id } as CurrentTaskInfo;
+            pendingTasksMap.set(task.otId, { id: doc.id, data: task });
+        });
+    
+        const otsWithPendingTask = otIds.filter(otId => pendingTasksMap.has(otId));
+        if (otsWithPendingTask.length === 0) {
+            toast({ title: "Error", description: "Ninguna de las OTs en el lote tiene una tarea de barnizado pendiente.", variant: "destructive" });
             return;
         }
     
         const totalRealSeconds = finalTime;
         const varnishTaskLabel = availableTasks.find(t => t.id === VARNISH_TASK_ID)?.label || 'Barnizado';
     
-        const otsWithSuggestedTime = currentBatchOtData.map(ot => {
-            const powerKey = ot.power as keyof typeof suggestedTimes;
+        const otsInBatchWithTime = otsWithPendingTask.map(otId => {
+            const otData = allOts.find(ot => ot.id === otId)!;
+            const powerKey = otData.power as keyof typeof suggestedTimes;
             const timeInHours = suggestedTimes[powerKey]?.[VARNISH_TASK_ID] ?? 0;
-            return { ...ot, suggestedTimeInSeconds: timeInHours * 3600 };
+            return { otData, suggestedTimeInSeconds: timeInHours * 3600 };
         });
     
-        const totalSuggestedSeconds = otsWithSuggestedTime.reduce((acc, ot) => acc + ot.suggestedTimeInSeconds, 0);
+        const totalSuggestedSeconds = otsInBatchWithTime.reduce((acc, item) => acc + item.suggestedTimeInSeconds, 0);
         const now = Date.now();
-    
         const batch = writeBatch(db);
     
-        otsWithSuggestedTime.forEach(ot => {
-            const weight = totalSuggestedSeconds > 0 ? ot.suggestedTimeInSeconds / totalSuggestedSeconds : 1 / currentBatchOtData.length;
-            const actualTime = totalSuggestedSeconds > 0 ? totalRealSeconds * weight : totalRealSeconds / currentBatchOtData.length;
-            
-            const details: OTDetails = { ...ot, task: VARNISH_TASK_ID };
-            const newCompletedTaskId = `${ot.id}-${VARNISH_TASK_ID}-${currentUser.id}-${now}-${Math.random()}`;
+        // 2. Iterate and UPDATE existing tasks
+        otsInBatchWithTime.forEach(item => {
+            const ot = item.otData;
+            const pendingTaskInfo = pendingTasksMap.get(ot.id);
+            if (!pendingTaskInfo) return; // Should not happen due to pre-filtering
     
-            const { varnishBatchOtIds, ...sessionDataForTask } = sessionInfo;
+            const weight = totalSuggestedSeconds > 0 ? item.suggestedTimeInSeconds / totalSuggestedSeconds : 1 / otsInBatchWithTime.length;
+            const actualTime = totalSuggestedSeconds > 0 ? totalRealSeconds * weight : totalRealSeconds / otsInBatchWithTime.length;
     
-            const newCompletedTask: CompletedTask = {
-                ...(sessionDataForTask as Omit<CurrentTaskInfo, 'varnishBatchOtIds'>),
-                uniqueId: newCompletedTaskId,
-                otId: ot.id,
-                details,
-                suggestedTime: ot.suggestedTimeInSeconds / 3600,
-                userId: currentUser.id,
-                startTime: sessionInfo.startTime, 
+            const taskRef = doc(db, 'tasks', pendingTaskInfo.id);
+            const updatePayload = {
                 status: 'Finalizada',
                 actualTime: Math.round(actualTime),
-                date: new Date().toLocaleDateString('es-AR'),
-                taskName: varnishTaskLabel,
-                notes,
                 completionTimestamp: now,
+                date: new Date().toLocaleDateString('es-AR'),
+                notes: notes,
+                userId: currentUser.id,
+                startTime: sessionInfo.startTime,
             };
-            
-            const taskRef = doc(db, 'tasks', newCompletedTaskId);
-            batch.set(taskRef, newCompletedTask);
+    
+            batch.update(taskRef, updatePayload);
         });
         
+        // 3. Delete the temporary session task
         const sessionTaskRef = doc(db, 'tasks', sessionInfo.uniqueId);
         batch.delete(sessionTaskRef);
     
         try {
             await batch.commit();
-            toast({ title: "Sesión de Barnizado Finalizada", description: `${currentBatchOtData.length} tareas han sido registradas.` });
+            
+            // 4. Re-evaluate OT statuses after the batch commit
+            for (const otId of otsWithPendingTask) {
+                await reEvaluateOtStatus(otId);
+            }
+
+            toast({ title: "Sesión de Barnizado Finalizada", description: `${otsWithPendingTask.length} tareas han sido actualizadas y registradas.` });
         } catch (error) {
             console.error("Error finalizing varnish session:", error);
             toast({ title: "Error", description: "No se pudo finalizar la sesión.", variant: "destructive" });
