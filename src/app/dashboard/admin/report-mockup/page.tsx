@@ -6,14 +6,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit } from "lucide-react";
+import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
-
+import { mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 
 // Mock data to simulate a found OT
 const mockOtData = {
@@ -23,12 +23,16 @@ const mockOtData = {
     fechaIngreso: '15/05/2024',
     fechaFinalizacion: '28/05/2024',
     tareas: [
-        { id: 1, nombre: 'Desarmado y Presupuesto' },
-        { id: 2, nombre: 'Bobinado' },
-        { id: 3, nombre: 'Mecanizado y tornería'},
-        { id: 4, nombre: 'Armado y Ensayos' },
-        { id: 5, nombre: 'Pintura' },
-        { id: 6, nombre: 'Inspección, Ensayos y armado de informes técnicos'},
+        { id: 'desarmado_presupuesto', nombre: 'Desarmado y Presupuesto' },
+        { id: 'bobinado', nombre: 'Bobinado' },
+        { id: 'mecanizado_torneria', nombre: 'Mecanizado y tornería' },
+        { id: 'armado_ensayos', nombre: 'Armado y Ensayos' },
+        { id: 'pintura', nombre: 'Pintura' },
+    ],
+    subTareasMecanizado: [
+      { id: 'encamizar_tapa_rod_lm', nombre: 'Encamizar tapa/rod (LM)'},
+      { id: 'rellenar_eje_rod_lm', nombre: 'Rellenar eje/rod (LM)'},
+      { id: 'otros', nombre: 'Otros: Fabricación de pieza a medida.'}
     ],
     repuestos: [
         { id: 1, nombre: 'Rodamiento 6203 SKF', cantidad: 2 },
@@ -49,8 +53,12 @@ export default function ReportMockupPage() {
 
     // State for editable tasks
     const [isTaskEditorOpen, setIsTaskEditorOpen] = useState(false);
-    const [reportTasks, setReportTasks] = useState(mockOtData.tareas.map(t => t.nombre));
+    const [reportTasks, setReportTasks] = useState(mockOtData.tareas.map(t => t.id));
+    const [reportSubTasks, setReportSubTasks] = useState(mockOtData.subTareasMecanizado.map(st => st.id));
+    
+    // Temporary state for the dialog
     const [tempSelectedTasks, setTempSelectedTasks] = useState(reportTasks);
+    const [tempSelectedSubTasks, setTempSelectedSubTasks] = useState(reportSubTasks);
     
     const handleSearch = () => {
         if (!searchQuery) return;
@@ -59,8 +67,10 @@ export default function ReportMockupPage() {
             if (searchQuery.includes('-')) {
                 setFoundOt(mockOtData);
                 // Reset tasks to default when a new OT is found
-                setReportTasks(mockOtData.tareas.map(t => t.nombre));
-                setTempSelectedTasks(mockOtData.tareas.map(t => t.nombre));
+                setReportTasks(mockOtData.tareas.map(t => t.id));
+                setReportSubTasks(mockOtData.subTareasMecanizado.map(st => st.id));
+                setTempSelectedTasks(mockOtData.tareas.map(t => t.id));
+                setTempSelectedSubTasks(mockOtData.subTareasMecanizado.map(st => st.id));
             } else {
                 setFoundOt(null);
             }
@@ -68,21 +78,31 @@ export default function ReportMockupPage() {
         }, 1000);
     };
 
-    const handleTaskSelectionChange = (taskName: string, isChecked: boolean) => {
+    const handleTaskSelectionChange = (taskId: string, isChecked: boolean) => {
         setTempSelectedTasks(prev => 
-            isChecked ? [...prev, taskName] : prev.filter(t => t !== taskName)
+            isChecked ? [...prev, taskId] : prev.filter(id => id !== taskId)
+        );
+    };
+
+    const handleSubTaskSelectionChange = (subTaskId: string, isChecked: boolean) => {
+        setTempSelectedSubTasks(prev => 
+            isChecked ? [...prev, subTaskId] : prev.filter(id => id !== subTaskId)
         );
     };
 
     const saveTaskChanges = () => {
         setReportTasks(tempSelectedTasks);
+        setReportSubTasks(tempSelectedSubTasks);
         setIsTaskEditorOpen(false);
     };
 
     const openTaskEditor = () => {
         setTempSelectedTasks(reportTasks);
+        setTempSelectedSubTasks(reportSubTasks);
         setIsTaskEditorOpen(true);
     }
+    
+    const isMecanizadoSelectedInReport = reportTasks.includes('mecanizado_torneria');
 
     return (
         <div className="p-4 md:p-8 space-y-8 bg-gray-50 min-h-screen">
@@ -145,19 +165,19 @@ export default function ReportMockupPage() {
                                 <div className="grid md:grid-cols-2 gap-6">
                                     <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación a Masa</h4>
-                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-x-2 gap-y-3 text-sm">
-                                            <Label>Aislación</Label>
+                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
+                                            <Label className="flex items-center">Aislación</Label>
                                             <Input type="number" step="any" placeholder="U" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="V" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="W" className="text-center h-8" />
                                             
-                                            <Label>Aislación 60s</Label>
+                                            <Label className="flex items-center">Aislación 60s</Label>
                                             <Input type="number" step="any" placeholder="U" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="V" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="W" className="text-center h-8" />
                                         </div>
-                                        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 pt-2">
-                                            <Label>Unidad</Label>
+                                        <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-2">
+                                            <Label>Unidad Aislación</Label>
                                             <Select defaultValue="GΩ">
                                                 <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
                                                 <SelectContent>
@@ -167,38 +187,39 @@ export default function ReportMockupPage() {
                                             </Select>
                                         </div>
                                         <Separator />
-                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-x-2 gap-y-3 text-sm">
-                                            <Label>Resistencia</Label>
+                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
+                                            <Label className="flex items-center">Resistencia</Label>
                                             <Input type="number" step="any" placeholder="U" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="V" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="W" className="text-center h-8" />
                                         </div>
-                                        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 pt-2">
-                                            <Label>Unidad</Label>
+                                        <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-2">
+                                            <Label>Unidad Resistencia</Label>
                                             <Select defaultValue="Ω">
                                                 <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="Ω">Ω</SelectItem>
                                                     <SelectItem value="mΩ">mΩ</SelectItem>
+                                                    <SelectItem value="Ω">Ω</SelectItem>
+                                                    <SelectItem value="kΩ">kΩ</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                         </div>
                                     </div>
                                     <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación entre Fases</h4>
-                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-x-2 gap-y-3 text-sm">
-                                            <Label>Aislación</Label>
+                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
+                                            <Label className="flex items-center">Aislación</Label>
                                             <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="U-W" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
                                             
-                                            <Label>Aislación 60s</Label>
+                                            <Label className="flex items-center">Aislación 60s</Label>
                                             <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="U-W" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
                                         </div>
-                                         <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 pt-2">
-                                            <Label>Unidad</Label>
+                                         <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-2">
+                                            <Label>Unidad Aislación</Label>
                                             <Select defaultValue="GΩ">
                                                 <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
                                                 <SelectContent>
@@ -229,21 +250,36 @@ export default function ReportMockupPage() {
                                     <DialogContent>
                                         <DialogHeader>
                                             <DialogTitle>Seleccionar Tareas para el Informe</DialogTitle>
-                                            <DialogDescription>
-                                                Marque las tareas que desea incluir en el informe final para el cliente.
-                                            </DialogDescription>
+                                            <DialogDescription>Marque las tareas y sub-tareas que desea incluir en el informe final.</DialogDescription>
                                         </DialogHeader>
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 py-4">
-                                            {mockOtData.tareas.map(tarea => (
-                                                <div key={tarea.id} className="flex items-center space-x-2">
-                                                    <Checkbox 
-                                                        id={`task-${tarea.id}`}
-                                                        checked={tempSelectedTasks.includes(tarea.nombre)}
-                                                        onCheckedChange={(checked) => handleTaskSelectionChange(tarea.nombre, !!checked)}
-                                                    />
-                                                    <Label htmlFor={`task-${tarea.id}`} className="font-normal">{tarea.nombre}</Label>
+                                        <div className="space-y-4 py-4">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+                                                {mockOtData.tareas.map(tarea => (
+                                                    <div key={tarea.id} className="flex items-center space-x-2">
+                                                        <Checkbox 
+                                                            id={`task-${tarea.id}`}
+                                                            checked={tempSelectedTasks.includes(tarea.id)}
+                                                            onCheckedChange={(checked) => handleTaskSelectionChange(tarea.id, !!checked)}
+                                                        />
+                                                        <Label htmlFor={`task-${tarea.id}`} className="font-normal">{tarea.nombre}</Label>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            {tempSelectedTasks.includes('mecanizado_torneria') && (
+                                                <div className="p-3 border rounded-md bg-muted/50 space-y-2 animate-in fade-in-50">
+                                                    <p className="font-semibold text-sm">Sub-tareas de Mecanizado</p>
+                                                    {allMecanizadoSubTasks.map(subtask => (
+                                                         <div key={subtask.id} className="flex items-center space-x-2">
+                                                            <Checkbox 
+                                                                id={`subtask-${subtask.id}`}
+                                                                checked={tempSelectedSubTasks.includes(subtask.id)}
+                                                                onCheckedChange={(checked) => handleSubTaskSelectionChange(subtask.id, !!checked)}
+                                                            />
+                                                            <Label htmlFor={`subtask-${subtask.id}`} className="font-normal text-sm">{subtask.label}</Label>
+                                                        </div>
+                                                    ))}
                                                 </div>
-                                            ))}
+                                            )}
                                         </div>
                                         <DialogFooter>
                                             <Button variant="outline" onClick={() => setIsTaskEditorOpen(false)}>Cancelar</Button>
@@ -253,11 +289,24 @@ export default function ReportMockupPage() {
                                 </Dialog>
                             </CardHeader>
                             <CardContent>
-                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-muted-foreground">
-                                    {reportTasks.map((taskName) => (
-                                        <div key={taskName} className="flex items-center text-sm">
-                                            <span className="text-primary mr-2">•</span>
-                                            <span>{taskName}</span>
+                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-muted-foreground">
+                                    {mockOtData.tareas
+                                        .filter(t => reportTasks.includes(t.id))
+                                        .map((task) => (
+                                        <div key={task.id}>
+                                            <div className="flex items-center text-sm">
+                                                <span className="text-primary mr-2">•</span>
+                                                <span>{task.nombre}</span>
+                                            </div>
+                                            {task.id === 'mecanizado_torneria' && (
+                                                <ul className="ml-8 list-disc list-outside text-xs space-y-0.5 mt-1">
+                                                    {mockOtData.subTareasMecanizado
+                                                      .filter(st => reportSubTasks.includes(st.id))
+                                                      .map(st => (
+                                                        <li key={st.id}>{st.nombre}</li>
+                                                    ))}
+                                                </ul>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
