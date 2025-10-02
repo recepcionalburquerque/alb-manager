@@ -140,18 +140,18 @@ export default function ReportMockupPage() {
                                 <Textarea id="descripcion-tareas" rows={8} placeholder="Ej: El equipo ingresa con fallas en el bobinado, se procede al desarmado completo..." />
                             </div>
                             <Separator />
-                            <div className="space-y-4">
+                           <div className="space-y-4">
                                 <h3 className="text-base font-semibold flex items-center gap-2"><Zap /> Ensayos Eléctricos y Mediciones</h3>
                                 <div className="grid md:grid-cols-2 gap-6">
                                     <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación a Masa</h4>
-                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
                                             <Label>Aislación</Label>
                                             <Input type="number" step="any" placeholder="U" className="text-center" />
                                             <Input type="number" step="any" placeholder="V" className="text-center" />
                                             <Input type="number" step="any" placeholder="W" className="text-center" />
                                         </div>
-                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
                                             <Label>Aislación 60s</Label>
                                             <Input type="number" step="any" placeholder="U" className="text-center" />
                                             <Input type="number" step="any" placeholder="V" className="text-center" />
@@ -168,7 +168,7 @@ export default function ReportMockupPage() {
                                             </Select>
                                         </div>
                                         <Separator />
-                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
                                             <Label>Resistencia</Label>
                                             <Input type="number" step="any" placeholder="U" className="text-center" />
                                             <Input type="number" step="any" placeholder="V" className="text-center" />
@@ -180,21 +180,20 @@ export default function ReportMockupPage() {
                                                 <SelectTrigger><SelectValue/></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="Ω">Ω</SelectItem>
-                                                    <SelectItem value="MΩ">MΩ</SelectItem>
-                                                    <SelectItem value="GΩ">GΩ</SelectItem>
+                                                    <SelectItem value="mΩ">mΩ</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                         </div>
                                     </div>
                                     <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación entre Fases</h4>
-                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
                                             <Label>Aislación</Label>
                                             <Input type="number" step="any" placeholder="U-V" className="text-center" />
                                             <Input type="number" step="any" placeholder="U-W" className="text-center" />
                                             <Input type="number" step="any" placeholder="V-W" className="text-center" />
                                         </div>
-                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
                                             <Label>Aislación 60s</Label>
                                             <Input type="number" step="any" placeholder="U-V" className="text-center" />
                                             <Input type="number" step="any" placeholder="U-W" className="text-center" />
@@ -236,7 +235,7 @@ export default function ReportMockupPage() {
                                                 Marque las tareas que desea incluir en el informe final para el cliente.
                                             </DialogDescription>
                                         </DialogHeader>
-                                        <div className="space-y-2 py-4">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 py-4">
                                             {mockOtData.tareas.map(tarea => (
                                                 <div key={tarea.id} className="flex items-center space-x-2">
                                                     <Checkbox 
@@ -244,7 +243,7 @@ export default function ReportMockupPage() {
                                                         checked={tempSelectedTasks.includes(tarea.nombre)}
                                                         onCheckedChange={(checked) => handleTaskSelectionChange(tarea.nombre, !!checked)}
                                                     />
-                                                    <Label htmlFor={`task-${tarea.id}`}>{tarea.nombre}</Label>
+                                                    <Label htmlFor={`task-${tarea.id}`} className="font-normal">{tarea.nombre}</Label>
                                                 </div>
                                             ))}
                                         </div>
@@ -256,11 +255,14 @@ export default function ReportMockupPage() {
                                 </Dialog>
                             </CardHeader>
                             <CardContent>
-                                <ul className="list-disc list-inside space-y-1 text-muted-foreground">
+                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-muted-foreground">
                                     {reportTasks.map((taskName) => (
-                                        <li key={taskName}>{taskName}</li>
+                                        <div key={taskName} className="flex items-center text-sm">
+                                            <span className="text-primary mr-2">•</span>
+                                            <span>{taskName}</span>
+                                        </div>
                                     ))}
-                                </ul>
+                                </div>
                             </CardContent>
                         </Card>
                     )}
