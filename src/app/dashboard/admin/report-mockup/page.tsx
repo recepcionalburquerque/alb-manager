@@ -22,10 +22,10 @@ const mockOtData = {
     fechaIngreso: '15/05/2024',
     fechaFinalizacion: '28/05/2024',
     tareas: [
-        { id: 1, nombre: 'Desarmado y Presupuesto', completada: true },
-        { id: 2, nombre: 'Bobinado', completada: true },
-        { id: 3, nombre: 'Armado y Ensayos', completada: true },
-        { id: 4, nombre: 'Pintura', completada: true },
+        { id: 1, nombre: 'Desarmado y Presupuesto' },
+        { id: 2, nombre: 'Bobinado' },
+        { id: 3, nombre: 'Armado y Ensayos' },
+        { id: 4, nombre: 'Pintura' },
     ],
     repuestos: [
         { id: 1, nombre: 'Rodamiento 6203 SKF', cantidad: 2 },
@@ -38,11 +38,16 @@ export default function ReportMockupPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [foundOt, setFoundOt] = useState<typeof mockOtData | null>(null);
 
+    // State for included sections
+    const [includeTasks, setIncludeTasks] = useState(true);
+    const [includeParts, setIncludeParts] = useState(true);
+    const [includeImages, setIncludeImages] = useState(true);
+    const [includeTests, setIncludeTests] = useState(false);
+
     const handleSearch = () => {
         if (!searchQuery) return;
         setIsLoading(true);
         setTimeout(() => {
-            // Simulate finding an OT only if it has a specific format for demo purposes
             if (searchQuery.includes('-')) {
                 setFoundOt(mockOtData);
             } else {
@@ -61,7 +66,6 @@ export default function ReportMockupPage() {
                 </h1>
                 <p className="text-muted-foreground mt-2">
                     Esta es una simulación visual para la nueva herramienta de creación de informes finales para clientes.
-                    Nada aquí es funcional, su propósito es validar el flujo de trabajo y el diseño.
                 </p>
             </div>
 
@@ -94,133 +98,151 @@ export default function ReportMockupPage() {
             </Card>
 
             {foundOt && (
-                 <Card className="w-full max-w-4xl mx-auto animate-in fade-in-50">
-                    <CardHeader>
-                        <CardTitle>Informe para OT: {foundOt.id}</CardTitle>
-                        <CardDescription>Cliente: {foundOt.cliente} - Equipo: {foundOt.equipo}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        
-                        <div className="space-y-2">
-                            <Label htmlFor="descripcion-tareas" className="text-base font-semibold">Descripción del Trabajo Realizado</Label>
-                            <p className="text-sm text-muted-foreground">
-                                Detalle aquí las observaciones y conclusiones de cada etapa del proceso de reparación.
-                            </p>
-                            <Textarea id="descripcion-tareas" rows={8} placeholder="Ej: El equipo ingresa con fallas en el bobinado, se procede al desarmado completo..." />
-                        </div>
-                        
-                        <Separator />
+                 <div className="w-full max-w-4xl mx-auto animate-in fade-in-50 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Informe para OT: {foundOt.id}</CardTitle>
+                            <CardDescription>Cliente: {foundOt.cliente} - Equipo: {foundOt.equipo}</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            
+                            <div className="space-y-2">
+                                <Label htmlFor="descripcion-tareas" className="text-base font-semibold">Descripción del Trabajo Realizado</Label>
+                                <p className="text-sm text-muted-foreground">
+                                    Detalle aquí las observaciones y conclusiones de cada etapa del proceso de reparación.
+                                </p>
+                                <Textarea id="descripcion-tareas" rows={8} placeholder="Ej: El equipo ingresa con fallas en el bobinado, se procede al desarmado completo..." />
+                            </div>
+                            
+                            <Separator />
 
-                        <div className="space-y-4">
-                             <h3 className="text-base font-semibold flex items-center gap-2"><Zap /> Ensayos Eléctricos y Mediciones</h3>
-                             <div className="grid md:grid-cols-2 gap-6">
-                                <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
-                                    <h4 className="font-medium text-center">Aislación a Masa</h4>
-                                    <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
-                                        <Label>Aislación</Label>
-                                        <Input type="number" step="any" placeholder="U" className="text-center" />
-                                        <Input type="number" step="any" placeholder="V" className="text-center" />
-                                        <Input type="number" step="any" placeholder="W" className="text-center" />
+                            <div className="space-y-4">
+                                <h3 className="text-base font-semibold flex items-center gap-2"><Zap /> Ensayos Eléctricos y Mediciones</h3>
+                                <div className="grid md:grid-cols-2 gap-6">
+                                    <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
+                                        <h4 className="font-medium text-center">Aislación a Masa</h4>
+                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                            <Label>Aislación</Label>
+                                            <Input type="number" step="any" placeholder="U" className="text-center" />
+                                            <Input type="number" step="any" placeholder="V" className="text-center" />
+                                            <Input type="number" step="any" placeholder="W" className="text-center" />
+                                        </div>
+                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                            <Label>Aislación 60s</Label>
+                                            <Input type="number" step="any" placeholder="U" className="text-center" />
+                                            <Input type="number" step="any" placeholder="V" className="text-center" />
+                                            <Input type="number" step="any" placeholder="W" className="text-center" />
+                                        </div>
+                                        <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
+                                            <Label>Unidad (Aislación)</Label>
+                                            <Select defaultValue="GΩ">
+                                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="MΩ">MΩ</SelectItem>
+                                                    <SelectItem value="GΩ">GΩ</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <Separator />
+                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                            <Label>Resistencia</Label>
+                                            <Input type="number" step="any" placeholder="U" className="text-center" />
+                                            <Input type="number" step="any" placeholder="V" className="text-center" />
+                                            <Input type="number" step="any" placeholder="W" className="text-center" />
+                                        </div>
+                                        <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
+                                            <Label>Unidad (Resist.)</Label>
+                                            <Select defaultValue="Ω">
+                                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="Ω">Ω</SelectItem>
+                                                    <SelectItem value="MΩ">MΩ</SelectItem>
+                                                    <SelectItem value="GΩ">GΩ</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
                                     </div>
-                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
-                                        <Label>Aislación 60s</Label>
-                                        <Input type="number" step="any" placeholder="U" className="text-center" />
-                                        <Input type="number" step="any" placeholder="V" className="text-center" />
-                                        <Input type="number" step="any" placeholder="W" className="text-center" />
-                                    </div>
-                                    <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
-                                        <Label>Unidad (Aislación)</Label>
-                                        <Select defaultValue="GΩ">
-                                            <SelectTrigger><SelectValue/></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="MΩ">MΩ</SelectItem>
-                                                <SelectItem value="GΩ">GΩ</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <Separator />
-                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
-                                        <Label>Resistencia</Label>
-                                        <Input type="number" step="any" placeholder="U" className="text-center" />
-                                        <Input type="number" step="any" placeholder="V" className="text-center" />
-                                        <Input type="number" step="any" placeholder="W" className="text-center" />
-                                    </div>
-                                    <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
-                                        <Label>Unidad (Resist.)</Label>
-                                        <Select defaultValue="Ω">
-                                            <SelectTrigger><SelectValue/></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="Ω">Ω</SelectItem>
-                                                <SelectItem value="MΩ">MΩ</SelectItem>
-                                                <SelectItem value="GΩ">GΩ</SelectItem>
-                                            </SelectContent>
-                                        </Select>
+                                    <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
+                                        <h4 className="font-medium text-center">Aislación entre Fases</h4>
+                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                            <Label>Aislación</Label>
+                                            <Input type="number" step="any" placeholder="U-V" className="text-center" />
+                                            <Input type="number" step="any" placeholder="U-W" className="text-center" />
+                                            <Input type="number" step="any" placeholder="V-W" className="text-center" />
+                                        </div>
+                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                            <Label>Aislación 60s</Label>
+                                            <Input type="number" step="any" placeholder="U-V" className="text-center" />
+                                            <Input type="number" step="any" placeholder="U-W" className="text-center" />
+                                            <Input type="number" step="any" placeholder="V-W" className="text-center" />
+                                        </div>
+                                         <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
+                                            <Label>Unidad (Aislación)</Label>
+                                            <Select defaultValue="GΩ">
+                                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="MΩ">MΩ</SelectItem>
+                                                    <SelectItem value="GΩ">GΩ</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <Separator />
+                                        <div className="grid gap-2 text-sm">
+                                            <Label htmlFor="proteccion-termica">Protección Térmica</Label>
+                                            <Input id="proteccion-termica" placeholder="Ej: OK, 150°C" />
+                                        </div>
                                     </div>
                                 </div>
-                                <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
-                                    <h4 className="font-medium text-center">Aislación entre Fases</h4>
-                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
-                                        <Label>Aislación</Label>
-                                        <Input type="number" step="any" placeholder="U-V" className="text-center" />
-                                        <Input type="number" step="any" placeholder="U-W" className="text-center" />
-                                        <Input type="number" step="any" placeholder="V-W" className="text-center" />
-                                    </div>
-                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
-                                        <Label>Aislación 60s</Label>
-                                        <Input type="number" step="any" placeholder="U-V" className="text-center" />
-                                        <Input type="number" step="any" placeholder="U-W" className="text-center" />
-                                        <Input type="number" step="any" placeholder="V-W" className="text-center" />
-                                    </div>
-                                    <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
-                                        <Label>Unidad (Aislación)</Label>
-                                        <Select defaultValue="GΩ">
-                                            <SelectTrigger><SelectValue/></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="MΩ">MΩ</SelectItem>
-                                                <SelectItem value="GΩ">GΩ</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <Separator />
-                                    <div className="grid gap-2 text-sm">
-                                        <Label htmlFor="proteccion-termica">Protección Térmica</Label>
-                                        <Input id="proteccion-termica" placeholder="Ej: OK, 150°C" />
-                                    </div>
-                                </div>
-                             </div>
-                        </div>
+                            </div>
+                        </CardContent>
+                    </Card>
 
-                        <Separator />
-                        
-                        <div className="space-y-4">
-                            <h3 className="text-base font-semibold">Secciones del Informe</h3>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 border rounded-md bg-muted/50">
+                    {includeTasks && (
+                        <Card className="animate-in fade-in-50">
+                            <CardHeader>
+                                <CardTitle>Tareas Realizadas en la OT</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <ul className="list-disc list-inside space-y-1 text-muted-foreground">
+                                    {foundOt.tareas.map(tarea => (
+                                        <li key={tarea.id}>{tarea.nombre}</li>
+                                    ))}
+                                </ul>
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    <Card>
+                        <CardHeader>
+                             <h3 className="text-base font-semibold">Secciones Adicionales del Informe</h3>
+                        </CardHeader>
+                        <CardContent>
+                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 border rounded-md bg-muted/50">
                                <div className="flex items-center space-x-2">
-                                    <Checkbox id="check-tareas" defaultChecked />
+                                    <Checkbox id="check-tareas" checked={includeTasks} onCheckedChange={(checked) => setIncludeTasks(Boolean(checked))} />
                                     <Label htmlFor="check-tareas" className="flex items-center gap-2"><CheckSquare className="h-4 w-4"/> Detalle de Tareas Realizadas</Label>
                                </div>
                                <div className="flex items-center space-x-2">
-                                    <Checkbox id="check-repuestos" defaultChecked />
+                                    <Checkbox id="check-repuestos" checked={includeParts} onCheckedChange={(checked) => setIncludeParts(Boolean(checked))} />
                                     <Label htmlFor="check-repuestos" className="flex items-center gap-2"><Wrench className="h-4 w-4" /> Repuestos Utilizados</Label>
                                </div>
                                 <div className="flex items-center space-x-2">
-                                    <Checkbox id="check-imagenes" defaultChecked />
+                                    <Checkbox id="check-imagenes" checked={includeImages} onCheckedChange={(checked) => setIncludeImages(Boolean(checked))} />
                                     <Label htmlFor="check-imagenes" className="flex items-center gap-2"><ImageIcon className="h-4 w-4"/> Galería de Imágenes</Label>
                                </div>
                                 <div className="flex items-center space-x-2">
-                                    <Checkbox id="check-ensayos" />
+                                    <Checkbox id="check-ensayos" checked={includeTests} onCheckedChange={(checked) => setIncludeTests(Boolean(checked))} />
                                     <Label htmlFor="check-ensayos" className="flex items-center gap-2"><FilePlus2 className="h-4 w-4"/> Adjuntar Informes de Ensayos</Label>
                                </div>
                             </div>
-                        </div>
-
-                    </CardContent>
-                    <CardFooter>
-                         <Button className="w-full">
-                            Previsualizar y Generar PDF
-                        </Button>
-                    </CardFooter>
-                </Card>
+                        </CardContent>
+                        <CardFooter>
+                            <Button className="w-full">
+                                Previsualizar y Generar PDF
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                 </div>
             )}
 
             {!foundOt && !isLoading && searchQuery.length > 0 && (
