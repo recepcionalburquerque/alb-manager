@@ -6,12 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap } from "lucide-react";
+import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 
 
 // Mock data to simulate a found OT
@@ -24,8 +25,10 @@ const mockOtData = {
     tareas: [
         { id: 1, nombre: 'Desarmado y Presupuesto' },
         { id: 2, nombre: 'Bobinado' },
-        { id: 3, nombre: 'Armado y Ensayos' },
-        { id: 4, nombre: 'Pintura' },
+        { id: 3, nombre: 'Mecanizado y tornería'},
+        { id: 4, nombre: 'Armado y Ensayos' },
+        { id: 5, nombre: 'Pintura' },
+        { id: 6, nombre: 'Inspección, Ensayos y armado de informes técnicos'},
     ],
     repuestos: [
         { id: 1, nombre: 'Rodamiento 6203 SKF', cantidad: 2 },
@@ -44,18 +47,42 @@ export default function ReportMockupPage() {
     const [includeImages, setIncludeImages] = useState(true);
     const [includeTests, setIncludeTests] = useState(false);
 
+    // State for editable tasks
+    const [isTaskEditorOpen, setIsTaskEditorOpen] = useState(false);
+    const [reportTasks, setReportTasks] = useState(mockOtData.tareas.map(t => t.nombre));
+    const [tempSelectedTasks, setTempSelectedTasks] = useState(reportTasks);
+    
     const handleSearch = () => {
         if (!searchQuery) return;
         setIsLoading(true);
         setTimeout(() => {
             if (searchQuery.includes('-')) {
                 setFoundOt(mockOtData);
+                // Reset tasks to default when a new OT is found
+                setReportTasks(mockOtData.tareas.map(t => t.nombre));
+                setTempSelectedTasks(mockOtData.tareas.map(t => t.nombre));
             } else {
                 setFoundOt(null);
             }
             setIsLoading(false);
         }, 1000);
     };
+
+    const handleTaskSelectionChange = (taskName: string, isChecked: boolean) => {
+        setTempSelectedTasks(prev => 
+            isChecked ? [...prev, taskName] : prev.filter(t => t !== taskName)
+        );
+    };
+
+    const saveTaskChanges = () => {
+        setReportTasks(tempSelectedTasks);
+        setIsTaskEditorOpen(false);
+    };
+
+    const openTaskEditor = () => {
+        setTempSelectedTasks(reportTasks);
+        setIsTaskEditorOpen(true);
+    }
 
     return (
         <div className="p-4 md:p-8 space-y-8 bg-gray-50 min-h-screen">
@@ -105,7 +132,6 @@ export default function ReportMockupPage() {
                             <CardDescription>Cliente: {foundOt.cliente} - Equipo: {foundOt.equipo}</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-6">
-                            
                             <div className="space-y-2">
                                 <Label htmlFor="descripcion-tareas" className="text-base font-semibold">Descripción del Trabajo Realizado</Label>
                                 <p className="text-sm text-muted-foreground">
@@ -113,9 +139,7 @@ export default function ReportMockupPage() {
                                 </p>
                                 <Textarea id="descripcion-tareas" rows={8} placeholder="Ej: El equipo ingresa con fallas en el bobinado, se procede al desarmado completo..." />
                             </div>
-                            
                             <Separator />
-
                             <div className="space-y-4">
                                 <h3 className="text-base font-semibold flex items-center gap-2"><Zap /> Ensayos Eléctricos y Mediciones</h3>
                                 <div className="grid md:grid-cols-2 gap-6">
@@ -199,13 +223,42 @@ export default function ReportMockupPage() {
 
                     {includeTasks && (
                         <Card className="animate-in fade-in-50">
-                            <CardHeader>
+                            <CardHeader className="flex flex-row items-center justify-between">
                                 <CardTitle>Tareas Realizadas en la OT</CardTitle>
+                                <Dialog open={isTaskEditorOpen} onOpenChange={setIsTaskEditorOpen}>
+                                    <DialogTrigger asChild>
+                                        <Button variant="outline" size="sm" onClick={openTaskEditor}><Edit className="mr-2 h-4 w-4" /> Editar</Button>
+                                    </DialogTrigger>
+                                    <DialogContent>
+                                        <DialogHeader>
+                                            <DialogTitle>Seleccionar Tareas para el Informe</DialogTitle>
+                                            <DialogDescription>
+                                                Marque las tareas que desea incluir en el informe final para el cliente.
+                                            </DialogDescription>
+                                        </DialogHeader>
+                                        <div className="space-y-2 py-4">
+                                            {mockOtData.tareas.map(tarea => (
+                                                <div key={tarea.id} className="flex items-center space-x-2">
+                                                    <Checkbox 
+                                                        id={`task-${tarea.id}`}
+                                                        checked={tempSelectedTasks.includes(tarea.nombre)}
+                                                        onCheckedChange={(checked) => handleTaskSelectionChange(tarea.nombre, !!checked)}
+                                                    />
+                                                    <Label htmlFor={`task-${tarea.id}`}>{tarea.nombre}</Label>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <DialogFooter>
+                                            <Button variant="outline" onClick={() => setIsTaskEditorOpen(false)}>Cancelar</Button>
+                                            <Button onClick={saveTaskChanges}>Guardar Cambios</Button>
+                                        </DialogFooter>
+                                    </DialogContent>
+                                </Dialog>
                             </CardHeader>
                             <CardContent>
                                 <ul className="list-disc list-inside space-y-1 text-muted-foreground">
-                                    {foundOt.tareas.map(tarea => (
-                                        <li key={tarea.id}>{tarea.nombre}</li>
+                                    {reportTasks.map((taskName) => (
+                                        <li key={taskName}>{taskName}</li>
                                     ))}
                                 </ul>
                             </CardContent>
