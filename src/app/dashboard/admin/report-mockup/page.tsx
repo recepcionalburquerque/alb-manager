@@ -143,24 +143,23 @@ export default function ReportMockupPage() {
                            <div className="space-y-4">
                                 <h3 className="text-base font-semibold flex items-center gap-2"><Zap /> Ensayos Eléctricos y Mediciones</h3>
                                 <div className="grid md:grid-cols-2 gap-6">
-                                    <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
+                                    <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación a Masa</h4>
-                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
+                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-x-2 gap-y-3 text-sm">
                                             <Label>Aislación</Label>
-                                            <Input type="number" step="any" placeholder="U" className="text-center" />
-                                            <Input type="number" step="any" placeholder="V" className="text-center" />
-                                            <Input type="number" step="any" placeholder="W" className="text-center" />
-                                        </div>
-                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
+                                            <Input type="number" step="any" placeholder="U" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="V" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="W" className="text-center h-8" />
+                                            
                                             <Label>Aislación 60s</Label>
-                                            <Input type="number" step="any" placeholder="U" className="text-center" />
-                                            <Input type="number" step="any" placeholder="V" className="text-center" />
-                                            <Input type="number" step="any" placeholder="W" className="text-center" />
+                                            <Input type="number" step="any" placeholder="U" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="V" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="W" className="text-center h-8" />
                                         </div>
-                                        <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
-                                            <Label>Unidad (Aislación)</Label>
+                                        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 pt-2">
+                                            <Label>Unidad</Label>
                                             <Select defaultValue="GΩ">
-                                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                                <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="MΩ">MΩ</SelectItem>
                                                     <SelectItem value="GΩ">GΩ</SelectItem>
@@ -168,16 +167,16 @@ export default function ReportMockupPage() {
                                             </Select>
                                         </div>
                                         <Separator />
-                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
+                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-x-2 gap-y-3 text-sm">
                                             <Label>Resistencia</Label>
-                                            <Input type="number" step="any" placeholder="U" className="text-center" />
-                                            <Input type="number" step="any" placeholder="V" className="text-center" />
-                                            <Input type="number" step="any" placeholder="W" className="text-center" />
+                                            <Input type="number" step="any" placeholder="U" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="V" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="W" className="text-center h-8" />
                                         </div>
-                                        <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
-                                            <Label>Unidad (Resist.)</Label>
+                                        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 pt-2">
+                                            <Label>Unidad</Label>
                                             <Select defaultValue="Ω">
-                                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                                <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="Ω">Ω</SelectItem>
                                                     <SelectItem value="mΩ">mΩ</SelectItem>
@@ -185,24 +184,23 @@ export default function ReportMockupPage() {
                                             </Select>
                                         </div>
                                     </div>
-                                    <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
+                                    <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación entre Fases</h4>
-                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
+                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-x-2 gap-y-3 text-sm">
                                             <Label>Aislación</Label>
-                                            <Input type="number" step="any" placeholder="U-V" className="text-center" />
-                                            <Input type="number" step="any" placeholder="U-W" className="text-center" />
-                                            <Input type="number" step="any" placeholder="V-W" className="text-center" />
-                                        </div>
-                                         <div className="grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-2 text-sm">
+                                            <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="U-W" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
+                                            
                                             <Label>Aislación 60s</Label>
-                                            <Input type="number" step="any" placeholder="U-V" className="text-center" />
-                                            <Input type="number" step="any" placeholder="U-W" className="text-center" />
-                                            <Input type="number" step="any" placeholder="V-W" className="text-center" />
+                                            <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="U-W" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
                                         </div>
-                                         <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
-                                            <Label>Unidad (Aislación)</Label>
+                                         <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 pt-2">
+                                            <Label>Unidad</Label>
                                             <Select defaultValue="GΩ">
-                                                <SelectTrigger><SelectValue/></SelectTrigger>
+                                                <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="MΩ">MΩ</SelectItem>
                                                     <SelectItem value="GΩ">GΩ</SelectItem>
@@ -210,9 +208,9 @@ export default function ReportMockupPage() {
                                             </Select>
                                         </div>
                                         <Separator />
-                                        <div className="grid gap-2 text-sm">
+                                        <div className="grid gap-2 text-sm pt-2">
                                             <Label htmlFor="proteccion-termica">Protección Térmica</Label>
-                                            <Input id="proteccion-termica" placeholder="Ej: OK, 150°C" />
+                                            <Input id="proteccion-termica" placeholder="Ej: OK, 150°C" className="h-8" />
                                         </div>
                                     </div>
                                 </div>
