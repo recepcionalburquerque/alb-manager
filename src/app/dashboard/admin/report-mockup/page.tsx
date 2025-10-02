@@ -6,11 +6,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare } from "lucide-react";
+import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 // Mock data to simulate a found OT
@@ -99,7 +100,7 @@ export default function ReportMockupPage() {
                         <CardDescription>Cliente: {foundOt.cliente} - Equipo: {foundOt.equipo}</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        <Separator />
+                        
                         <div className="space-y-2">
                             <Label htmlFor="descripcion-tareas" className="text-base font-semibold">Descripción del Trabajo Realizado</Label>
                             <p className="text-sm text-muted-foreground">
@@ -107,6 +108,68 @@ export default function ReportMockupPage() {
                             </p>
                             <Textarea id="descripcion-tareas" rows={8} placeholder="Ej: El equipo ingresa con fallas en el bobinado, se procede al desarmado completo..." />
                         </div>
+                        
+                        <Separator />
+
+                        <div className="space-y-4">
+                             <h3 className="text-base font-semibold flex items-center gap-2"><Zap /> Ensayos Eléctricos y Mediciones</h3>
+                             <div className="grid md:grid-cols-2 gap-6">
+                                <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
+                                    <h4 className="font-medium text-center">Aislación a Masa</h4>
+                                    <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                        <Label>Aislación</Label>
+                                        <Input placeholder="U" className="text-center" />
+                                        <Input placeholder="V" className="text-center" />
+                                        <Input placeholder="W" className="text-center" />
+                                    </div>
+                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                        <Label>Aislación 60s</Label>
+                                        <Input placeholder="U" className="text-center" />
+                                        <Input placeholder="V" className="text-center" />
+                                        <Input placeholder="W" className="text-center" />
+                                    </div>
+                                    <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
+                                        <Label>Unidad de medida (Aislación)</Label>
+                                        <Select defaultValue="GΩ">
+                                            <SelectTrigger><SelectValue/></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="MΩ">MΩ (Megaohm)</SelectItem>
+                                                <SelectItem value="GΩ">GΩ (Gigaohm)</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <Separator />
+                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                        <Label>Resistencia (Ω)</Label>
+                                        <Input placeholder="U" className="text-center" />
+                                        <Input placeholder="V" className="text-center" />
+                                        <Input placeholder="W" className="text-center" />
+                                    </div>
+                                </div>
+                                <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
+                                    <h4 className="font-medium text-center">Aislación entre Fases</h4>
+                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                        <Label>Aislación</Label>
+                                        <Input placeholder="U-V" className="text-center" />
+                                        <Input placeholder="U-W" className="text-center" />
+                                        <Input placeholder="V-W" className="text-center" />
+                                    </div>
+                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
+                                        <Label>Aislación 60s</Label>
+                                        <Input placeholder="U-V" className="text-center" />
+                                        <Input placeholder="U-W" className="text-center" />
+                                        <Input placeholder="V-W" className="text-center" />
+                                    </div>
+                                    <Separator />
+                                    <div className="grid gap-2 text-sm">
+                                        <Label htmlFor="proteccion-termica">Protección Térmica</Label>
+                                        <Input id="proteccion-termica" placeholder="Ej: OK" />
+                                    </div>
+                                </div>
+                             </div>
+                        </div>
+
+                        <Separator />
                         
                         <div className="space-y-4">
                             <h3 className="text-base font-semibold">Secciones del Informe</h3>
