@@ -2,15 +2,54 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Search, FileText } from "lucide-react";
+import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Separator } from '@/components/ui/separator';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+
+
+// Mock data to simulate a found OT
+const mockOtData = {
+    id: '25-0123',
+    cliente: 'ACINDAR',
+    equipo: 'Motor Eléctrico WEG 75 HP 1500 RPM',
+    fechaIngreso: '15/05/2024',
+    fechaFinalizacion: '28/05/2024',
+    tareas: [
+        { id: 1, nombre: 'Desarmado y Presupuesto', completada: true },
+        { id: 2, nombre: 'Bobinado', completada: true },
+        { id: 3, nombre: 'Armado y Ensayos', completada: true },
+        { id: 4, nombre: 'Pintura', completada: true },
+    ],
+    repuestos: [
+        { id: 1, nombre: 'Rodamiento 6203 SKF', cantidad: 2 },
+        { id: 2, nombre: 'Barniz Aislante WEG', cantidad: 5 },
+    ]
+};
 
 export default function ReportMockupPage() {
     const [searchQuery, setSearchQuery] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+    const [foundOt, setFoundOt] = useState<typeof mockOtData | null>(null);
+
+    const handleSearch = () => {
+        if (!searchQuery) return;
+        setIsLoading(true);
+        setTimeout(() => {
+            // Simulate finding an OT only if it has a specific format for demo purposes
+            if (searchQuery.includes('-')) {
+                setFoundOt(mockOtData);
+            } else {
+                setFoundOt(null);
+            }
+            setIsLoading(false);
+        }, 1000);
+    };
 
     return (
         <div className="p-4 md:p-8 space-y-8 bg-gray-50 min-h-screen">
@@ -29,7 +68,7 @@ export default function ReportMockupPage() {
                 <CardHeader>
                     <CardTitle>Buscador de Orden de Trabajo</CardTitle>
                     <CardDescription>
-                        Ingrese el número de la OT para la cual desea generar un informe técnico.
+                        Ingrese el número de una OT en estado "Finalizado" para generar su informe técnico.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -44,8 +83,8 @@ export default function ReportMockupPage() {
                             />
                         </div>
                         <div className="w-full sm:w-auto">
-                            <Button className="w-full">
-                                <Search className="mr-2 h-4 w-4" />
+                            <Button className="w-full" onClick={handleSearch} disabled={isLoading}>
+                                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                                 Cargar Datos de OT
                             </Button>
                         </div>
@@ -53,13 +92,62 @@ export default function ReportMockupPage() {
                 </CardContent>
             </Card>
 
-            <Alert variant="default" className="max-w-4xl mx-auto bg-blue-50 border-blue-200 text-blue-800 [&>svg]:text-blue-600">
-                <Search className="h-4 w-4" />
-                <AlertTitle>Paso Siguiente</AlertTitle>
-                <AlertDescription>
-                    Una vez que se carguen los datos, aquí se mostrará el formulario completo para editar y seleccionar las secciones del informe final, incluyendo descripciones de tareas, imágenes y datos de ensayos.
-                </AlertDescription>
-            </Alert>
+            {foundOt && (
+                 <Card className="w-full max-w-4xl mx-auto animate-in fade-in-50">
+                    <CardHeader>
+                        <CardTitle>Informe para OT: {foundOt.id}</CardTitle>
+                        <CardDescription>Cliente: {foundOt.cliente} - Equipo: {foundOt.equipo}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <Separator />
+                        <div className="space-y-2">
+                            <Label htmlFor="descripcion-tareas" className="text-base font-semibold">Descripción del Trabajo Realizado</Label>
+                            <p className="text-sm text-muted-foreground">
+                                Detalle aquí las observaciones y conclusiones de cada etapa del proceso de reparación.
+                            </p>
+                            <Textarea id="descripcion-tareas" rows={8} placeholder="Ej: El equipo ingresa con fallas en el bobinado, se procede al desarmado completo..." />
+                        </div>
+                        
+                        <div className="space-y-4">
+                            <h3 className="text-base font-semibold">Secciones del Informe</h3>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 border rounded-md bg-muted/50">
+                               <div className="flex items-center space-x-2">
+                                    <Checkbox id="check-tareas" defaultChecked />
+                                    <Label htmlFor="check-tareas" className="flex items-center gap-2"><CheckSquare className="h-4 w-4"/> Detalle de Tareas Realizadas</Label>
+                               </div>
+                               <div className="flex items-center space-x-2">
+                                    <Checkbox id="check-repuestos" defaultChecked />
+                                    <Label htmlFor="check-repuestos" className="flex items-center gap-2"><Wrench className="h-4 w-4" /> Repuestos Utilizados</Label>
+                               </div>
+                                <div className="flex items-center space-x-2">
+                                    <Checkbox id="check-imagenes" defaultChecked />
+                                    <Label htmlFor="check-imagenes" className="flex items-center gap-2"><ImageIcon className="h-4 w-4"/> Galería de Imágenes</Label>
+                               </div>
+                                <div className="flex items-center space-x-2">
+                                    <Checkbox id="check-ensayos" />
+                                    <Label htmlFor="check-ensayos" className="flex items-center gap-2"><FilePlus2 className="h-4 w-4"/> Adjuntar Informes de Ensayos</Label>
+                               </div>
+                            </div>
+                        </div>
+
+                    </CardContent>
+                    <CardFooter>
+                         <Button className="w-full">
+                            Previsualizar y Generar PDF
+                        </Button>
+                    </CardFooter>
+                </Card>
+            )}
+
+            {!foundOt && !isLoading && searchQuery.length > 0 && (
+                <Alert variant="destructive" className="max-w-4xl mx-auto">
+                    <Search className="h-4 w-4" />
+                    <AlertTitle>Búsqueda sin Resultados</AlertTitle>
+                    <AlertDescription>
+                        No se encontró una OT finalizada con el número "{searchQuery}". Verifique el número e intente de nuevo.
+                    </AlertDescription>
+                </Alert>
+            )}
         </div>
     );
 }
