@@ -34,10 +34,26 @@ const mockOtData = {
       { id: 'rellenar_eje_rod_lm', nombre: 'Rellenar eje/rod (LM)'},
       { id: 'otros', nombre: 'Otros: Fabricación de pieza a medida.'}
     ],
-    repuestos: [
-        { id: 1, nombre: 'Rodamiento 6203 SKF', cantidad: 2 },
-        { id: 2, nombre: 'Barniz Aislante WEG', cantidad: 5 },
-    ]
+};
+
+const todosLosRepuestos = [
+    { id: 'rodamiento_lm', label: 'Rodamiento LM' },
+    { id: 'rodamiento_lom', label: 'Rodamiento LOM' },
+    { id: 'reten_lm', label: 'Retén/V-Ring LM' },
+    { id: 'reten_lom', label: 'Retén/V-Ring LOM' },
+    { id: 'bornera', label: 'Bornera' },
+    { id: 'ventilador', label: 'Ventilador' },
+    { id: 'capuchon', label: 'Capuchón' },
+    { id: 'sello', label: 'Sello' },
+    { id: 'impulsor', label: 'Impulsor' },
+    { id: 'difusor', label: 'Difusor' },
+];
+
+const indispensables = ['rodamiento_lm', 'rodamiento_lom', 'reten_lm', 'reten_lom', 'bornera', 'ventilador'];
+
+const valeDeEjemplo = {
+    rodamiento_lm: '6203 2RS SKF',
+    sello: 'Sello Mecánico 1.5"',
 };
 
 export default function ReportMockupPage() {
@@ -104,6 +120,17 @@ export default function ReportMockupPage() {
     
     const isMecanizadoSelectedInReport = reportTasks.includes('mecanizado_torneria');
 
+    const repuestosParaInforme = todosLosRepuestos.map(repuesto => {
+        const entregado = valeDeEjemplo[repuesto.id as keyof typeof valeDeEjemplo];
+        if (entregado) {
+            return { ...repuesto, estado: `Cambio (${entregado})`};
+        }
+        if (indispensables.includes(repuesto.id)) {
+            return { ...repuesto, estado: 'OK' };
+        }
+        return null;
+    }).filter(Boolean);
+
     return (
         <div className="p-4 md:p-8 space-y-8 bg-gray-50 min-h-screen">
             <div className="text-center max-w-4xl mx-auto mb-4">
@@ -165,7 +192,7 @@ export default function ReportMockupPage() {
                                 <div className="grid md:grid-cols-2 gap-6">
                                     <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación a Masa</h4>
-                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
+                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-1 text-sm">
                                             <Label className="flex items-center">Aislación</Label>
                                             <Input type="number" step="any" placeholder="U" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="V" className="text-center h-8" />
@@ -176,7 +203,7 @@ export default function ReportMockupPage() {
                                             <Input type="number" step="any" placeholder="V" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="W" className="text-center h-8" />
                                         </div>
-                                        <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-2">
+                                        <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-1">
                                             <Label>Unidad Aislación</Label>
                                             <Select defaultValue="GΩ">
                                                 <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
@@ -187,13 +214,13 @@ export default function ReportMockupPage() {
                                             </Select>
                                         </div>
                                         <Separator />
-                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
+                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-1 text-sm">
                                             <Label className="flex items-center">Resistencia</Label>
-                                            <Input type="number" step="any" placeholder="U" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="V" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="W" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
+                                            <Input type="number" step="any" placeholder="W-U" className="text-center h-8" />
                                         </div>
-                                        <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-2">
+                                        <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-1">
                                             <Label>Unidad Resistencia</Label>
                                             <Select defaultValue="Ω">
                                                 <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
@@ -207,7 +234,7 @@ export default function ReportMockupPage() {
                                     </div>
                                     <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación entre Fases</h4>
-                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
+                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-1 text-sm">
                                             <Label className="flex items-center">Aislación</Label>
                                             <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="U-W" className="text-center h-8" />
@@ -218,7 +245,7 @@ export default function ReportMockupPage() {
                                             <Input type="number" step="any" placeholder="U-W" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
                                         </div>
-                                         <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-2">
+                                         <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-1">
                                             <Label>Unidad Aislación</Label>
                                             <Select defaultValue="GΩ">
                                                 <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
@@ -278,6 +305,14 @@ export default function ReportMockupPage() {
                                                             <Label htmlFor={`subtask-${subtask.id}`} className="font-normal text-sm">{subtask.label}</Label>
                                                         </div>
                                                     ))}
+                                                     <div className="flex items-center space-x-2">
+                                                        <Checkbox 
+                                                            id="subtask-otros"
+                                                            checked={tempSelectedSubTasks.includes('otros')}
+                                                            onCheckedChange={(checked) => handleSubTaskSelectionChange('otros', !!checked)}
+                                                        />
+                                                        <Label htmlFor="subtask-otros" className="font-normal text-sm">Otros</Label>
+                                                    </div>
                                                 </div>
                                             )}
                                         </div>
@@ -298,7 +333,7 @@ export default function ReportMockupPage() {
                                                 <span className="text-primary mr-2">•</span>
                                                 <span>{task.nombre}</span>
                                             </div>
-                                            {task.id === 'mecanizado_torneria' && (
+                                            {task.id === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
                                                 <ul className="ml-8 list-disc list-outside text-xs space-y-0.5 mt-1">
                                                     {mockOtData.subTareasMecanizado
                                                       .filter(st => reportSubTasks.includes(st.id))
@@ -307,6 +342,26 @@ export default function ReportMockupPage() {
                                                     ))}
                                                 </ul>
                                             )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
+                    
+                    {includeParts && (
+                        <Card className="animate-in fade-in-50">
+                             <CardHeader className="flex flex-row items-center justify-between">
+                                <CardTitle>Repuestos Utilizados</CardTitle>
+                                 <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4" /> Editar</Button>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-sm text-muted-foreground">
+                                    {repuestosParaInforme.map(repuesto => (
+                                        <div key={repuesto.id} className="flex items-center gap-2">
+                                            <span className="text-primary">•</span>
+                                            <span className="font-medium">{repuesto.label}:</span>
+                                            <span>{repuesto.estado}</span>
                                         </div>
                                     ))}
                                 </div>
