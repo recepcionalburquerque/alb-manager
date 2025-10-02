@@ -118,52 +118,73 @@ export default function ReportMockupPage() {
                                     <h4 className="font-medium text-center">Aislación a Masa</h4>
                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
                                         <Label>Aislación</Label>
-                                        <Input placeholder="U" className="text-center" />
-                                        <Input placeholder="V" className="text-center" />
-                                        <Input placeholder="W" className="text-center" />
+                                        <Input type="number" step="any" placeholder="U" className="text-center" />
+                                        <Input type="number" step="any" placeholder="V" className="text-center" />
+                                        <Input type="number" step="any" placeholder="W" className="text-center" />
                                     </div>
                                      <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
                                         <Label>Aislación 60s</Label>
-                                        <Input placeholder="U" className="text-center" />
-                                        <Input placeholder="V" className="text-center" />
-                                        <Input placeholder="W" className="text-center" />
+                                        <Input type="number" step="any" placeholder="U" className="text-center" />
+                                        <Input type="number" step="any" placeholder="V" className="text-center" />
+                                        <Input type="number" step="any" placeholder="W" className="text-center" />
                                     </div>
                                     <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
-                                        <Label>Unidad de medida (Aislación)</Label>
+                                        <Label>Unidad (Aislación)</Label>
                                         <Select defaultValue="GΩ">
                                             <SelectTrigger><SelectValue/></SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="MΩ">MΩ (Megaohm)</SelectItem>
-                                                <SelectItem value="GΩ">GΩ (Gigaohm)</SelectItem>
+                                                <SelectItem value="MΩ">MΩ</SelectItem>
+                                                <SelectItem value="GΩ">GΩ</SelectItem>
                                             </SelectContent>
                                         </Select>
                                     </div>
                                     <Separator />
                                      <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
-                                        <Label>Resistencia (Ω)</Label>
-                                        <Input placeholder="U" className="text-center" />
-                                        <Input placeholder="V" className="text-center" />
-                                        <Input placeholder="W" className="text-center" />
+                                        <Label>Resistencia</Label>
+                                        <Input type="number" step="any" placeholder="U" className="text-center" />
+                                        <Input type="number" step="any" placeholder="V" className="text-center" />
+                                        <Input type="number" step="any" placeholder="W" className="text-center" />
+                                    </div>
+                                    <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
+                                        <Label>Unidad (Resist.)</Label>
+                                        <Select defaultValue="Ω">
+                                            <SelectTrigger><SelectValue/></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="Ω">Ω</SelectItem>
+                                                <SelectItem value="MΩ">MΩ</SelectItem>
+                                                <SelectItem value="GΩ">GΩ</SelectItem>
+                                            </SelectContent>
+                                        </Select>
                                     </div>
                                 </div>
                                 <div className="p-4 border rounded-lg space-y-4 bg-muted/30">
                                     <h4 className="font-medium text-center">Aislación entre Fases</h4>
                                      <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
                                         <Label>Aislación</Label>
-                                        <Input placeholder="U-V" className="text-center" />
-                                        <Input placeholder="U-W" className="text-center" />
-                                        <Input placeholder="V-W" className="text-center" />
+                                        <Input type="number" step="any" placeholder="U-V" className="text-center" />
+                                        <Input type="number" step="any" placeholder="U-W" className="text-center" />
+                                        <Input type="number" step="any" placeholder="V-W" className="text-center" />
                                     </div>
                                      <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 text-sm">
                                         <Label>Aislación 60s</Label>
-                                        <Input placeholder="U-V" className="text-center" />
-                                        <Input placeholder="U-W" className="text-center" />
-                                        <Input placeholder="V-W" className="text-center" />
+                                        <Input type="number" step="any" placeholder="U-V" className="text-center" />
+                                        <Input type="number" step="any" placeholder="U-W" className="text-center" />
+                                        <Input type="number" step="any" placeholder="V-W" className="text-center" />
+                                    </div>
+                                    <div className="grid grid-cols-[2fr_1fr] items-center gap-2 text-sm pt-2">
+                                        <Label>Unidad (Aislación)</Label>
+                                        <Select defaultValue="GΩ">
+                                            <SelectTrigger><SelectValue/></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="MΩ">MΩ</SelectItem>
+                                                <SelectItem value="GΩ">GΩ</SelectItem>
+                                            </SelectContent>
+                                        </Select>
                                     </div>
                                     <Separator />
                                     <div className="grid gap-2 text-sm">
                                         <Label htmlFor="proteccion-termica">Protección Térmica</Label>
-                                        <Input id="proteccion-termica" placeholder="Ej: OK" />
+                                        <Input id="proteccion-termica" placeholder="Ej: OK, 150°C" />
                                     </div>
                                 </div>
                              </div>
