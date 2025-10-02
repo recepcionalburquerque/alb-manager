@@ -117,6 +117,7 @@ const navItems: {
       icon: TestTube2,
       subItems: [
         { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
+        { href: '/dashboard/admin/report-mockup', label: 'Informe Técnico', icon: FileText },
       ]
     },
   ],
