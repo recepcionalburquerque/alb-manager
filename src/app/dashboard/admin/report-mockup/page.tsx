@@ -14,6 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
+import Image from 'next/image';
 
 // Mock data to simulate a found OT
 const mockOtData = {
@@ -49,12 +50,25 @@ const todosLosRepuestos = [
     { id: 'difusor', label: 'Difusor' },
 ];
 
+// Lista de repuestos que siempre deben aparecer en el informe (si no se cambiaron, se muestran como "OK")
 const indispensables = ['rodamiento_lm', 'rodamiento_lom', 'reten_lm', 'reten_lom', 'bornera', 'ventilador'];
 
+// Simulación de un vale de repuestos donde el comprador ya entregó algunas cosas
 const valeDeEjemplo = {
     rodamiento_lm: '6203 2RS SKF',
     sello: 'Sello Mecánico 1.5"',
 };
+
+const mockImages = {
+  antes: Array.from({ length: 6 }, (_, i) => `https://picsum.photos/seed/antes${i + 1}/400/400`),
+  despues: Array.from({ length: 8 }, (_, i) => `https://picsum.photos/seed/despues${i + 1}/400/400`),
+};
+
+interface SelectedImage {
+  src: string;
+  type: 'antes' | 'despues';
+}
+
 
 export default function ReportMockupPage() {
     const [searchQuery, setSearchQuery] = useState('');
@@ -76,17 +90,21 @@ export default function ReportMockupPage() {
     const [tempSelectedTasks, setTempSelectedTasks] = useState(reportTasks);
     const [tempSelectedSubTasks, setTempSelectedSubTasks] = useState(reportSubTasks);
     
+    // State for image selection
+    const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
+    
     const handleSearch = () => {
         if (!searchQuery) return;
         setIsLoading(true);
         setTimeout(() => {
             if (searchQuery.includes('-')) {
                 setFoundOt(mockOtData);
-                // Reset tasks to default when a new OT is found
+                // Reset tasks and images to default when a new OT is found
                 setReportTasks(mockOtData.tareas.map(t => t.id));
                 setReportSubTasks(mockOtData.subTareasMecanizado.map(st => st.id));
                 setTempSelectedTasks(mockOtData.tareas.map(t => t.id));
                 setTempSelectedSubTasks(mockOtData.subTareasMecanizado.map(st => st.id));
+                setSelectedImages([]); // Clear selected images for new OT
             } else {
                 setFoundOt(null);
             }
@@ -116,7 +134,7 @@ export default function ReportMockupPage() {
         setTempSelectedTasks(reportTasks);
         setTempSelectedSubTasks(reportSubTasks);
         setIsTaskEditorOpen(true);
-    }
+    };
     
     const isMecanizadoSelectedInReport = reportTasks.includes('mecanizado_torneria');
 
@@ -129,7 +147,22 @@ export default function ReportMockupPage() {
             return { ...repuesto, estado: 'OK' };
         }
         return null;
-    }).filter(Boolean);
+    }).filter((item): item is NonNullable<typeof item> => item !== null);
+    
+    const handleImageSelect = (src: string, type: 'antes' | 'despues') => {
+        const existingIndex = selectedImages.findIndex(img => img.src === src);
+
+        if (existingIndex > -1) {
+            // Deselect image
+            setSelectedImages(prev => prev.filter(img => img.src !== src));
+        } else {
+            // Select image if limit is not reached
+            if (selectedImages.length < 10) {
+                setSelectedImages(prev => [...prev, { src, type }]);
+            }
+        }
+    };
+
 
     return (
         <div className="p-4 md:p-8 space-y-8 bg-gray-50 min-h-screen">
@@ -192,7 +225,7 @@ export default function ReportMockupPage() {
                                 <div className="grid md:grid-cols-2 gap-6">
                                     <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación a Masa</h4>
-                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-1 text-sm">
+                                        <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
                                             <Label className="flex items-center">Aislación</Label>
                                             <Input type="number" step="any" placeholder="U" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="V" className="text-center h-8" />
@@ -214,7 +247,7 @@ export default function ReportMockupPage() {
                                             </Select>
                                         </div>
                                         <Separator />
-                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-1 text-sm">
+                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
                                             <Label className="flex items-center">Resistencia</Label>
                                             <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
@@ -234,7 +267,7 @@ export default function ReportMockupPage() {
                                     </div>
                                     <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
                                         <h4 className="font-medium text-center">Aislación entre Fases</h4>
-                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-1 text-sm">
+                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
                                             <Label className="flex items-center">Aislación</Label>
                                             <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
                                             <Input type="number" step="any" placeholder="U-W" className="text-center h-8" />
@@ -368,10 +401,68 @@ export default function ReportMockupPage() {
                             </CardContent>
                         </Card>
                     )}
+                    
+                    {includeImages && (
+                        <Card className="animate-in fade-in-50">
+                            <CardHeader>
+                                <CardTitle>Galería de Imágenes ({selectedImages.length}/10)</CardTitle>
+                                <CardDescription>Seleccione las imágenes más representativas para incluir en el informe.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div>
+                                    <h4 className="text-sm font-semibold mb-2">Antes (Desarmado)</h4>
+                                    <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
+                                        {mockImages.antes.map((src) => {
+                                            const index = selectedImages.findIndex(img => img.src === src);
+                                            const isSelected = index !== -1;
+                                            return (
+                                                <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'antes')}>
+                                                    <Image src={src} alt="Antes" fill className="object-cover" />
+                                                    {isSelected && (
+                                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                                            <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
+                                                                {index + 1}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+                                </div>
+                                 <div>
+                                    <h4 className="text-sm font-semibold mb-2">Después (Armado / Ensayos)</h4>
+                                    <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
+                                       {mockImages.despues.map((src) => {
+                                            const index = selectedImages.findIndex(img => img.src === src);
+                                            const isSelected = index !== -1;
+                                            return (
+                                                <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'despues')}>
+                                                    <Image src={src} alt="Después" fill className="object-cover" />
+                                                     {isSelected && (
+                                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                                            <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
+                                                                {index + 1}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+                                </div>
+                                <div className="flex justify-end">
+                                    <Button variant="outline" size="sm">
+                                        <FilePlus2 className="mr-2 h-4 w-4" /> Subir Otra Imagen
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
 
                     <Card>
                         <CardHeader>
-                             <h3 className="text-base font-semibold">Secciones Adicionales del Informe</h3>
+                             <h3 className="text-base font-semibold">Secciones del Informe</h3>
                         </CardHeader>
                         <CardContent>
                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 border rounded-md bg-muted/50">
