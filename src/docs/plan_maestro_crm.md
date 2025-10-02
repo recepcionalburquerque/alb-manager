@@ -52,13 +52,30 @@ Se creará una nueva colección en Firestore llamada `pedidos`. Cada documento t
 }
 ```
 
-## 5. Impacto en el Sistema Actual
+## 5. Módulo de Informes Técnicos (Generador de PDF para OTs Finalizadas)
+
+Para las OTs en estado "Finalizado", se implementará un generador de informes que permitirá crear un documento PDF técnico para el cliente.
+
+### 5.1. Lógica de la Galería de Imágenes
+
+La sección de "Galería de Imágenes" del informe no será un simple volcado, sino una herramienta de curación de contenido con la siguiente lógica:
+
+1.  **Carga de Imágenes Existentes:** Al activar la sección, el sistema buscará en Firestore todas las tareas de "Desarmado" y "Armado" asociadas a la OT y cargará las URLs de sus imágenes en dos galerías separadas: "Antes" y "Después".
+2.  **Interfaz de Selección:** El usuario verá las miniaturas de todas las imágenes disponibles. Podrá hacer clic en ellas para seleccionarlas. Las imágenes seleccionadas mostrarán un número de orden (1, 2, 3...), permitiendo al usuario no solo elegir qué fotos incluir, sino también definir su secuencia en el informe final. Se aplicará un límite (ej. 10 imágenes) para mantener el informe conciso.
+3.  **Subida de Nuevas Imágenes:**
+    -   Un botón `[+ Subir Otra Imagen]` permitirá añadir fotos que no se hayan registrado previamente.
+    -   Al hacer clic, el sistema preguntará al usuario si la nueva imagen corresponde a "Antes (Desarmado)" o "Después (Armado)".
+    -   Basado en la selección, la imagen se subirá a la ruta correcta en Firebase Storage (ej: `/ots/[ID_DE_LA_OT]/[ID_TAREA_ARMADO]/...`).
+    -   La URL de la imagen se guardará permanentemente en el array `imageUrls` del documento de la tarea correspondiente en Firestore, garantizando la integridad y centralización de los datos.
+    -   La nueva imagen aparecerá inmediatamente en la galería del generador de informes, lista para ser seleccionada.
+
+## 6. Impacto en el Sistema Actual
 
 -   **Mínimo:** Este módulo es aditivo. No modifica la lógica existente de OTs o Requerimientos, sino que actúa como una nueva "puerta de entrada" para ellos.
 -   **Menú de Navegación:** Se añadirá un nuevo ítem en el menú lateral para "Pedidos" o "CRM", accesible para Administradores y Coordinadores.
 -   **Clientes:** Este módulo se beneficiará enormemente de tener un catálogo de clientes bien definido en la sección de "Clientes", permitiendo autocompletar y vincular pedidos de forma más eficiente.
 
-## 6. Riesgos y Consideraciones
+## 7. Riesgos y Consideraciones
 
 -   **Riesgo:** Bajo. La implementación es aislada y no interfiere con las operaciones críticas del taller.
 -   **Consideración Clave:** La correcta definición del flujo de aprobación y conversión es fundamental para que el módulo sea eficiente y adoptado por el equipo.
@@ -66,4 +83,3 @@ Se creará una nueva colección en Firestore llamada `pedidos`. Cada documento t
 ## Estado de Implementación
 
 -   **Planificado.** No implementado aún. La simulación visual (`crm-mockup`) está completa y validada. La implementación se llevará a cabo después de finalizar las mejoras en la gestión de "Clientes".
-```
