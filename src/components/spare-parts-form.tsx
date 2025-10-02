@@ -1,17 +1,15 @@
 // src/components/spare-parts-form.tsx
 'use client';
 
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from '@/hooks/use-toast';
-import { CheckCircle, Loader2 } from 'lucide-react';
 import { addSparePartsVoucher } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { useState, useEffect } from 'react';
 import type { OT, SparePartItem } from '@/lib/types';
 
 const sparePartFields = [
@@ -22,6 +20,8 @@ const sparePartFields = [
     { id: 'ventilador', label: 'Ventilador' },
     { id: 'reten_lm', label: 'Retén/V-Ring LM' },
     { id: 'reten_lom', label: 'Retén/V-Ring LOM' },
+    { id: 'reten_caja_lm', label: 'Retén/V-Ring CAJA LM' },
+    { id: 'reten_caja_lom', label: 'Retén/V-Ring CAJA LOM' },
     { id: 'condensador', label: 'Condensador' },
     { id: 'capuchon', label: 'Capuchón' },
     { id: 'alemites', label: 'Alemites' },
@@ -44,30 +44,9 @@ interface SparePartsFormProps {
 export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
     const { user } = useTabSession();
     const { toast } = useToast();
-    const { register, handleSubmit, setValue, getValues, formState: { errors } } = useForm<SparePartsFormData>({
+    const { register, handleSubmit } = useForm<SparePartsFormData>({
         resolver: zodResolver(formSchema),
     });
-    
-    const [shortcut, setShortcut] = useState('');
-
-    useEffect(() => {
-        const values = getValues();
-        const shortcutString = sparePartFields.map(field => values[field.id as keyof SparePartsFormData] || '0').join(';');
-        setShortcut(shortcutString);
-    }, [getValues]);
-
-
-    const handleShortcutChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const newShortcut = e.target.value;
-        setShortcut(newShortcut);
-        
-        const values = newShortcut.split(';');
-        sparePartFields.forEach((field, index) => {
-            const value = values[index]?.trim() || '';
-            const finalValue = value === '0' ? '' : value;
-            setValue(field.id, finalValue);
-        });
-    };
     
     const handleFormSubmit = async (data: SparePartsFormData) => {
         if (!user) {
@@ -107,15 +86,6 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
     
     return (
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 pt-4">
-             <div className="grid gap-2">
-                <Label htmlFor="shortcut-input">Atajo Rápido (separado por ";")</Label>
-                <Input
-                    id="shortcut-input"
-                    placeholder="Ej: 0;0;6203 2RS;6205 2RS;..."
-                    value={shortcut}
-                    onChange={handleShortcutChange}
-                />
-            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 max-h-[50vh] overflow-y-auto pr-3">
                 {sparePartFields.map((field, index) => (
                     <div key={field.id} className="grid gap-1.5">
