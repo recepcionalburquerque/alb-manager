@@ -19,28 +19,12 @@ const reportData = {
 Se realiza el bobinado completo a nuevo con alambre de cobre clase H y aislación clase F. Se mecaniza y encamiza el alojamiento del rodamiento afectado, llevándolo a sus medidas estándar. Se realiza el cambio de ambos rodamientos, se arma y se somete a ensayos finales con resultados satisfactorios.`,
   
   ensayos: {
-    aislacionMasa: {
-      label: 'Aislación a Masa',
-      inicial: '1 MΩ',
-      final: '>10 GΩ',
-      unidad: 'Ω'
-    },
-    resistenciaOhmica: {
-        label: 'Resistencia Óhmica',
-        uv: '1.2 Ω',
-        vw: '1.2 Ω',
-        wu: '1.2 Ω',
-    },
-    vibraciones: {
-        label: 'Control de Vibraciones',
-        lm: '1.5 mm/s (OK)',
-        lom: '1.8 mm/s (OK)'
-    },
-    ensayoVacio: {
-        label: 'Ensayo en Vacío',
-        tension: '380 V',
-        corriente: '25 A (U) / 24.9 A (V) / 25.1 A (W)',
-    }
+    aislacionMasa: { valU: '>10GΩ', valV: '>10GΩ', valW: '>10GΩ' },
+    aislacionMasa60: { valU: '>10GΩ', valV: '>10GΩ', valW: '>10GΩ' },
+    resistenciaOhmica: { valU: '1.2Ω', valV: '1.2Ω', valW: '1.2Ω' },
+    aislacionEntreFases: { valUV: '>10GΩ', valUW: '>10GΩ', valVW: '>10GΩ' },
+    aislacionEntreFases60: { valUV: '>10GΩ', valUW: '>10GΩ', valVW: '>10GΩ' },
+    proteccionTermica: 'OK',
   },
 
   tareas: [
@@ -57,9 +41,10 @@ Se realiza el bobinado completo a nuevo con alambre de cobre clase H y aislació
     { label: 'Retén LM', value: 'OK' },
     { label: 'Ventilador', value: 'OK' },
     { label: 'Bornera', value: 'OK' },
+    { label: 'Sello', value: 'Cambio (Sello Mecánico 1.5")' },
   ],
 
-  imagenes: Array.from({ length: 6 }, (_, i) => `https://picsum.photos/seed/report${i + 1}/600/400`),
+  imagenes: Array.from({ length: 10 }, (_, i) => `https://picsum.photos/seed/report${i + 1}/400/400`),
 };
 
 
@@ -106,35 +91,69 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
             <p className="text-sm leading-relaxed whitespace-pre-wrap">{reportData.descripcionTrabajo}</p>
         </section>
 
-        {/* Ensayos Eléctricos y Mediciones */}
+         {/* Ensayos Eléctricos y Mediciones */}
         <section className="mb-8 break-inside-avoid">
             <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-gray-300 pb-2">ENSAYOS ELÉCTRICOS Y MEDICIONES</h2>
-            <table className="w-full text-sm border-collapse">
-                <thead>
-                    <tr className="bg-gray-100">
-                        <th className="border p-2 text-left font-semibold">Ensayo</th>
-                        <th className="border p-2 text-left font-semibold">Valores Registrados</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td className="border p-2 font-medium">{reportData.ensayos.aislacionMasa.label}</td>
-                        <td className="border p-2">Inicial: {reportData.ensayos.aislacionMasa.inicial} / Final: {reportData.ensayos.aislacionMasa.final}</td>
-                    </tr>
-                    <tr>
-                        <td className="border p-2 font-medium">{reportData.ensayos.resistenciaOhmica.label}</td>
-                        <td className="border p-2">U-V: {reportData.ensayos.resistenciaOhmica.uv}, V-W: {reportData.ensayos.resistenciaOhmica.vw}, W-U: {reportData.ensayos.resistenciaOhmica.wu}</td>
-                    </tr>
-                     <tr>
-                        <td className="border p-2 font-medium">{reportData.ensayos.ensayoVacio.label}</td>
-                        <td className="border p-2">Tensión: {reportData.ensayos.ensayoVacio.tension} / Corriente: {reportData.ensayos.ensayoVacio.corriente}</td>
-                    </tr>
-                    <tr>
-                        <td className="border p-2 font-medium">{reportData.ensayos.vibraciones.label}</td>
-                        <td className="border p-2">Lado Acople: {reportData.ensayos.vibraciones.lm} / Lado Opuesto: {reportData.ensayos.vibraciones.lom}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div className="grid grid-cols-2 gap-4">
+                <table className="w-full text-sm border-collapse">
+                    <thead>
+                        <tr className="bg-gray-100">
+                            <th className="border p-2 text-left font-semibold">Fases:</th>
+                            <th className="border p-2 text-center font-semibold">U</th>
+                            <th className="border p-2 text-center font-semibold">V</th>
+                            <th className="border p-2 text-center font-semibold">W</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td className="border p-2 font-medium">Aislación a masa:</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa.valU}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa.valV}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa.valW}</td>
+                        </tr>
+                        <tr>
+                            <td className="border p-2 font-medium">Aislación a masa 60 seg:</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa60.valU}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa60.valV}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa60.valW}</td>
+                        </tr>
+                        <tr>
+                            <td className="border p-2 font-medium">Control de resistencia:</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.resistenciaOhmica.valU}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.resistenciaOhmica.valV}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.resistenciaOhmica.valW}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <table className="w-full text-sm border-collapse">
+                    <thead>
+                        <tr className="bg-gray-100">
+                            <th className="border p-2 text-left font-semibold">Fases:</th>
+                            <th className="border p-2 text-center font-semibold">U-V</th>
+                            <th className="border p-2 text-center font-semibold">U-W</th>
+                            <th className="border p-2 text-center font-semibold">V-W</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td className="border p-2 font-medium">Aislación entre fases:</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases.valUV}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases.valUW}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases.valVW}</td>
+                        </tr>
+                         <tr>
+                            <td className="border p-2 font-medium">Aislación entre fase 60 seg:</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases60.valUV}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases60.valUW}</td>
+                            <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases60.valVW}</td>
+                        </tr>
+                        <tr>
+                            <td className="border p-2 font-medium">Protección térmica:</td>
+                            <td colSpan={3} className="border p-2 text-center">{reportData.ensayos.proteccionTermica}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 break-inside-avoid">
