@@ -295,6 +295,21 @@ export default function ReportMockupPage() {
                                         </div>
                                     </div>
                                 </div>
+                                {/* NEW SECTION FOR VACUUM TESTS */}
+                                <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
+                                    <h4 className="font-medium text-center">Ensayos en Vacío</h4>
+                                    <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
+                                        <Label className="flex items-center">Tensión de fase (V)</Label>
+                                        <Input type="number" step="any" placeholder="U" className="text-center h-8" />
+                                        <Input type="number" step="any" placeholder="V" className="text-center h-8" />
+                                        <Input type="number" step="any" placeholder="W" className="text-center h-8" />
+                                        
+                                        <Label className="flex items-center">Corriente de fase (A)</Label>
+                                        <Input type="number" step="any" placeholder="U" className="text-center h-8" />
+                                        <Input type="number" step="any" placeholder="V" className="text-center h-8" />
+                                        <Input type="number" step="any" placeholder="W" className="text-center h-8" />
+                                    </div>
+                                </div>
                             </div>
                         </CardContent>
                     </Card>
