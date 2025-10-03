@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings } from "lucide-react";
+import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings, UploadCloud } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
@@ -51,7 +51,7 @@ const todosLosRepuestos = [
 ];
 
 // Lista de repuestos que siempre deben aparecer en el informe (si no se cambiaron, se muestran como "OK")
-const indispensables = ['rodamiento_lm', 'rodamiento_lom', 'reten_lm', 'reten_lom', 'bornera', 'ventilador'];
+const indispensables = ['rodamiento_lm', 'rodamiento_lom', 'reten_lm', 'reten_lom', 'bornera', 'ventilador', 'capuchon'];
 
 // Simulación de un vale de repuestos donde el comprador ya entregó algunas cosas
 const valeDeEjemplo = {
@@ -79,7 +79,7 @@ export default function ReportMockupPage() {
     const [includeTasks, setIncludeTasks] = useState(true);
     const [includeParts, setIncludeParts] = useState(true);
     const [includeImages, setIncludeImages] = useState(true);
-    const [includeTests, setIncludeTests] = useState(false);
+    const [includeTests, setIncludeTests] = useState(true);
 
     // State for editable tasks
     const [isTaskEditorOpen, setIsTaskEditorOpen] = useState(false);
@@ -412,16 +412,16 @@ export default function ReportMockupPage() {
                                 <div>
                                     <h4 className="text-sm font-semibold mb-2">Antes (Desarmado)</h4>
                                     <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
-                                        {mockImages.antes.map((src) => {
-                                            const index = selectedImages.findIndex(img => img.src === src);
-                                            const isSelected = index !== -1;
+                                        {mockImages.antes.map((src, index) => {
+                                            const selectionIndex = selectedImages.findIndex(img => img.src === src);
+                                            const isSelected = selectionIndex !== -1;
                                             return (
                                                 <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'antes')}>
-                                                    <Image src={src} alt="Antes" fill className="object-cover" />
+                                                    <Image src={src} alt="Antes" fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
                                                     {isSelected && (
                                                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                                                             <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
-                                                                {index + 1}
+                                                                {selectionIndex + 1}
                                                             </div>
                                                         </div>
                                                     )}
@@ -433,16 +433,16 @@ export default function ReportMockupPage() {
                                  <div>
                                     <h4 className="text-sm font-semibold mb-2">Después (Armado / Ensayos)</h4>
                                     <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
-                                       {mockImages.despues.map((src) => {
-                                            const index = selectedImages.findIndex(img => img.src === src);
-                                            const isSelected = index !== -1;
+                                       {mockImages.despues.map((src, index) => {
+                                            const selectionIndex = selectedImages.findIndex(img => img.src === src);
+                                            const isSelected = selectionIndex !== -1;
                                             return (
                                                 <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'despues')}>
-                                                    <Image src={src} alt="Después" fill className="object-cover" />
+                                                    <Image src={src} alt="Después" fill className="object-cover" data-ai-hint="equipment photo" />
                                                      {isSelected && (
                                                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                                                             <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
-                                                                {index + 1}
+                                                                {selectionIndex + 1}
                                                             </div>
                                                         </div>
                                                     )}
@@ -459,6 +459,60 @@ export default function ReportMockupPage() {
                             </CardContent>
                         </Card>
                     )}
+
+                    {includeTests && (
+                        <Card className="animate-in fade-in-50">
+                            <CardHeader>
+                                <CardTitle>Anexo: Informes de Ensayos Instrumentales</CardTitle>
+                                <CardDescription>Adjunte las imágenes exportadas por el instrumental para respaldar las mediciones.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-6">
+                                <div className="p-4 border rounded-lg space-y-3">
+                                    <h4 className="font-semibold">Resistencia de Aislación</h4>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                        {Array.from({ length: 6 }).map((_, i) => (
+                                             <div key={`aislacion-${i}`} className="aspect-video flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
+                                                <UploadCloud className="h-6 w-6 text-muted-foreground" />
+                                                <span className="text-xs text-muted-foreground text-center">Añadir Foto</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                                 <div className="p-4 border rounded-lg space-y-3">
+                                    <h4 className="font-semibold">Resistencia Óhmica</h4>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                        {Array.from({ length: 3 }).map((_, i) => (
+                                             <div key={`ohmica-${i}`} className="aspect-video flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
+                                                <UploadCloud className="h-6 w-6 text-muted-foreground" />
+                                                <span className="text-xs text-muted-foreground text-center">Añadir Foto</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="grid md:grid-cols-2 gap-6">
+                                    <div className="p-4 border rounded-lg space-y-3">
+                                        <h4 className="font-semibold">Control de Vibraciones</h4>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {Array.from({ length: 4 }).map((_, i) => (
+                                                <div key={`vibracion-${i}`} className="aspect-video flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
+                                                    <UploadCloud className="h-6 w-6 text-muted-foreground" />
+                                                    <span className="text-xs text-muted-foreground text-center">Añadir Foto</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="p-4 border rounded-lg space-y-3">
+                                        <h4 className="font-semibold">Balanceo Dinámico</h4>
+                                         <div className="aspect-video flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
+                                            <UploadCloud className="h-6 w-6 text-muted-foreground" />
+                                            <span className="text-xs text-muted-foreground text-center">Añadir Informe</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
+
 
                     <Card>
                         <CardHeader>
