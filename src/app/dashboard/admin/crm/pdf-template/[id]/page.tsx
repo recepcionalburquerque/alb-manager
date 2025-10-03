@@ -164,13 +164,10 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
                  <table className="w-full text-sm border-collapse">
                     <thead>
                         <tr className="bg-gray-100">
-                            <th className="border p-2 text-left font-semibold" colSpan={4}>Ensayos en Vacío</th>
-                        </tr>
-                         <tr className="bg-gray-50">
-                            <th className="border p-2 text-left font-medium">Medición</th>
-                            <th className="border p-2 text-center font-medium">U</th>
-                            <th className="border p-2 text-center font-medium">V</th>
-                            <th className="border p-2 text-center font-medium">W</th>
+                            <th className="border p-2 text-left font-semibold">Ensayos en Vacío</th>
+                            <th className="border p-2 text-center font-semibold">U</th>
+                            <th className="border p-2 text-center font-semibold">V</th>
+                            <th className="border p-2 text-center font-semibold">W</th>
                         </tr>
                     </thead>
                     <tbody>
