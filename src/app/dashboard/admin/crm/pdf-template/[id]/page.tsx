@@ -18,6 +18,31 @@ const reportData = {
   
 Se realiza el bobinado completo a nuevo con alambre de cobre clase H y aislación clase F. Se mecaniza y encamiza el alojamiento del rodamiento afectado, llevándolo a sus medidas estándar. Se realiza el cambio de ambos rodamientos, se arma y se somete a ensayos finales con resultados satisfactorios.`,
   
+  ensayos: {
+    aislacionMasa: {
+      label: 'Aislación a Masa',
+      inicial: '1 MΩ',
+      final: '>10 GΩ',
+      unidad: 'Ω'
+    },
+    resistenciaOhmica: {
+        label: 'Resistencia Óhmica',
+        uv: '1.2 Ω',
+        vw: '1.2 Ω',
+        wu: '1.2 Ω',
+    },
+    vibraciones: {
+        label: 'Control de Vibraciones',
+        lm: '1.5 mm/s (OK)',
+        lom: '1.8 mm/s (OK)'
+    },
+    ensayoVacio: {
+        label: 'Ensayo en Vacío',
+        tension: '380 V',
+        corriente: '25 A (U) / 24.9 A (V) / 25.1 A (W)',
+    }
+  },
+
   tareas: [
     'Desarmado y presupuesto',
     'Bobinado completo a nuevo',
@@ -34,15 +59,6 @@ Se realiza el bobinado completo a nuevo con alambre de cobre clase H y aislació
     { label: 'Bornera', value: 'OK' },
   ],
 
-  ensayos: {
-    aislacion: {
-      inicial: '1 MΩ',
-      final: '> 10 GΩ'
-    },
-    resistencia: '1.2 Ω (todas las fases)',
-    vibraciones: 'Dentro de los parámetros tolerables por norma.'
-  },
-
   imagenes: Array.from({ length: 6 }, (_, i) => `https://picsum.photos/seed/report${i + 1}/600/400`),
 };
 
@@ -54,7 +70,7 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
   return (
     <div className="bg-white text-black min-h-screen w-full flex justify-center p-4 sm:p-8">
       {/* Contenedor A4 */}
-      <div className="w-[210mm] min-h-[297mm] shadow-lg p-12 border bg-white">
+      <div className="w-[210mm] min-h-[297mm] shadow-lg p-12 border bg-white text-gray-900">
         
         {/* Cabecera */}
         <header className="flex justify-between items-center mb-8">
@@ -90,7 +106,38 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
             <p className="text-sm leading-relaxed whitespace-pre-wrap">{reportData.descripcionTrabajo}</p>
         </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        {/* Ensayos Eléctricos y Mediciones */}
+        <section className="mb-8 break-inside-avoid">
+            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-gray-300 pb-2">ENSAYOS ELÉCTRICOS Y MEDICIONES</h2>
+            <table className="w-full text-sm border-collapse">
+                <thead>
+                    <tr className="bg-gray-100">
+                        <th className="border p-2 text-left font-semibold">Ensayo</th>
+                        <th className="border p-2 text-left font-semibold">Valores Registrados</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td className="border p-2 font-medium">{reportData.ensayos.aislacionMasa.label}</td>
+                        <td className="border p-2">Inicial: {reportData.ensayos.aislacionMasa.inicial} / Final: {reportData.ensayos.aislacionMasa.final}</td>
+                    </tr>
+                    <tr>
+                        <td className="border p-2 font-medium">{reportData.ensayos.resistenciaOhmica.label}</td>
+                        <td className="border p-2">U-V: {reportData.ensayos.resistenciaOhmica.uv}, V-W: {reportData.ensayos.resistenciaOhmica.vw}, W-U: {reportData.ensayos.resistenciaOhmica.wu}</td>
+                    </tr>
+                     <tr>
+                        <td className="border p-2 font-medium">{reportData.ensayos.ensayoVacio.label}</td>
+                        <td className="border p-2">Tensión: {reportData.ensayos.ensayoVacio.tension} / Corriente: {reportData.ensayos.ensayoVacio.corriente}</td>
+                    </tr>
+                    <tr>
+                        <td className="border p-2 font-medium">{reportData.ensayos.vibraciones.label}</td>
+                        <td className="border p-2">Lado Acople: {reportData.ensayos.vibraciones.lm} / Lado Opuesto: {reportData.ensayos.vibraciones.lom}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 break-inside-avoid">
           {/* Tareas Realizadas */}
           <section className="mb-8">
               <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-gray-300 pb-2">TAREAS REALIZADAS</h2>
