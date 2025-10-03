@@ -27,6 +27,11 @@ Se realiza el bobinado completo a nuevo con alambre de cobre clase H y aislació
     proteccionTermica: 'OK',
   },
 
+  ensayosVacio: {
+    tensionFase: { valU: '220V', valV: '221V', valW: '220V' },
+    corrienteFase: { valU: '5.1A', valV: '5.2A', valW: '5.1A' },
+  },
+
   tareas: [
     'Desarmado y presupuesto',
     'Bobinado completo a nuevo',
@@ -94,11 +99,11 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
          {/* Ensayos Eléctricos y Mediciones */}
         <section className="mb-8 break-inside-avoid">
             <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">ENSAYOS ELÉCTRICOS Y MEDICIONES</h2>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <table className="w-full text-sm border-collapse">
                     <thead>
                         <tr className="bg-gray-100">
-                            <th className="border p-2 text-left font-semibold">Fases:</th>
+                            <th className="border p-2 text-left font-semibold">Aislación a Masa</th>
                             <th className="border p-2 text-center font-semibold">U</th>
                             <th className="border p-2 text-center font-semibold">V</th>
                             <th className="border p-2 text-center font-semibold">W</th>
@@ -106,19 +111,19 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
                     </thead>
                     <tbody>
                         <tr>
-                            <td className="border p-2 font-medium">Aislación a masa:</td>
+                            <td className="border p-2 font-medium">Aislación:</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa.valU}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa.valV}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa.valW}</td>
                         </tr>
                         <tr>
-                            <td className="border p-2 font-medium">Aislación a masa 60 seg:</td>
+                            <td className="border p-2 font-medium">Aislación 60 seg:</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa60.valU}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa60.valV}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionMasa60.valW}</td>
                         </tr>
                         <tr>
-                            <td className="border p-2 font-medium">Control de resistencia:</td>
+                            <td className="border p-2 font-medium">Resistencia Óhmica:</td>
                             <td className="border p-2 text-center">{reportData.ensayos.resistenciaOhmica.valU}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.resistenciaOhmica.valV}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.resistenciaOhmica.valW}</td>
@@ -128,7 +133,7 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
                 <table className="w-full text-sm border-collapse">
                     <thead>
                         <tr className="bg-gray-100">
-                            <th className="border p-2 text-left font-semibold">Fases:</th>
+                            <th className="border p-2 text-left font-semibold">Aislación entre Fases</th>
                             <th className="border p-2 text-center font-semibold">U-V</th>
                             <th className="border p-2 text-center font-semibold">U-W</th>
                             <th className="border p-2 text-center font-semibold">V-W</th>
@@ -136,13 +141,13 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
                     </thead>
                     <tbody>
                         <tr>
-                            <td className="border p-2 font-medium">Aislación entre fases:</td>
+                            <td className="border p-2 font-medium">Aislación:</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases.valUV}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases.valUW}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases.valVW}</td>
                         </tr>
                          <tr>
-                            <td className="border p-2 font-medium">Aislación entre fase 60 seg:</td>
+                            <td className="border p-2 font-medium">Aislación 60 seg:</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases60.valUV}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases60.valUW}</td>
                             <td className="border p-2 text-center">{reportData.ensayos.aislacionEntreFases60.valVW}</td>
@@ -150,6 +155,36 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
                         <tr>
                             <td className="border p-2 font-medium">Protección térmica:</td>
                             <td colSpan={3} className="border p-2 text-center">{reportData.ensayos.proteccionTermica}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            {/* NEW TABLE */}
+            <div className="mt-4">
+                 <table className="w-full text-sm border-collapse">
+                    <thead>
+                        <tr className="bg-gray-100">
+                            <th className="border p-2 text-left font-semibold" colSpan={4}>Ensayos en Vacío</th>
+                        </tr>
+                         <tr className="bg-gray-50">
+                            <th className="border p-2 text-left font-medium">Medición</th>
+                            <th className="border p-2 text-center font-medium">U</th>
+                            <th className="border p-2 text-center font-medium">V</th>
+                            <th className="border p-2 text-center font-medium">W</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td className="border p-2 font-medium">Tensión de fase (Volts)</td>
+                            <td className="border p-2 text-center">{reportData.ensayosVacio.tensionFase.valU}</td>
+                            <td className="border p-2 text-center">{reportData.ensayosVacio.tensionFase.valV}</td>
+                            <td className="border p-2 text-center">{reportData.ensayosVacio.tensionFase.valW}</td>
+                        </tr>
+                        <tr>
+                            <td className="border p-2 font-medium">Corriente de fase (Amperes)</td>
+                            <td className="border p-2 text-center">{reportData.ensayosVacio.corrienteFase.valU}</td>
+                            <td className="border p-2 text-center">{reportData.ensayosVacio.corrienteFase.valV}</td>
+                            <td className="border p-2 text-center">{reportData.ensayosVacio.corrienteFase.valW}</td>
                         </tr>
                     </tbody>
                 </table>
