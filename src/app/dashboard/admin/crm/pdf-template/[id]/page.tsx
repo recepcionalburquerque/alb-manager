@@ -60,9 +60,9 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
         {/* Cabecera */}
         <header className="flex justify-between items-center mb-8">
             <div className="flex items-center gap-4">
-                <Logo className="h-24 w-24 text-black" />
+                <Logo className="h-24 w-24 text-accent" />
                 <div>
-                    <h1 className="font-headline text-3xl font-bold">INFORME TÉCNICO</h1>
+                    <h1 className="font-headline text-3xl font-bold text-primary">INFORME TÉCNICO</h1>
                     <p className="text-gray-600">Alburquerque S.R.L.</p>
                 </div>
             </div>
@@ -76,7 +76,7 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
         
         {/* Información del Cliente y Equipo */}
         <section className="mb-8">
-            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-gray-300 pb-2">DATOS DEL EQUIPO</h2>
+            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">DATOS DEL EQUIPO</h2>
             <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
                 <p><span className="font-semibold text-gray-700">Cliente:</span> {reportData.cliente}</p>
                 <p><span className="font-semibold text-gray-700">Equipo:</span> {reportData.equipo}</p>
@@ -87,13 +87,13 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
 
         {/* Descripción del Trabajo */}
         <section className="mb-8">
-            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-gray-300 pb-2">DESCRIPCIÓN DEL TRABAJO</h2>
+            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">DESCRIPCIÓN DEL TRABAJO</h2>
             <p className="text-sm leading-relaxed whitespace-pre-wrap">{reportData.descripcionTrabajo}</p>
         </section>
 
          {/* Ensayos Eléctricos y Mediciones */}
         <section className="mb-8 break-inside-avoid">
-            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-gray-300 pb-2">ENSAYOS ELÉCTRICOS Y MEDICIONES</h2>
+            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">ENSAYOS ELÉCTRICOS Y MEDICIONES</h2>
             <div className="grid grid-cols-2 gap-4">
                 <table className="w-full text-sm border-collapse">
                     <thead>
@@ -159,7 +159,7 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 break-inside-avoid">
           {/* Tareas Realizadas */}
           <section className="mb-8">
-              <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-gray-300 pb-2">TAREAS REALIZADAS</h2>
+              <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">TAREAS REALIZADAS</h2>
               <ul className="space-y-2">
                   {reportData.tareas.map((tarea, index) => (
                       <li key={index} className="flex items-start text-sm">
@@ -172,7 +172,7 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
 
           {/* Repuestos Utilizados */}
           <section className="mb-8">
-              <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-gray-300 pb-2">REPUESTOS UTILIZADOS</h2>
+              <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">REPUESTOS UTILIZADOS</h2>
               <ul className="space-y-2">
                   {reportData.repuestos.map((repuesto, index) => (
                       <li key={index} className="flex items-start text-sm">
@@ -187,7 +187,7 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
 
         {/* Galería de Imágenes */}
         <section className="mb-8 break-inside-avoid">
-            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-gray-300 pb-2">REGISTRO FOTOGRÁFICO</h2>
+            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">REGISTRO FOTOGRÁFICO</h2>
             <div className="grid grid-cols-3 gap-4">
                 {reportData.imagenes.map((src, index) => (
                     <div key={index} className="aspect-w-4 aspect-h-3">
