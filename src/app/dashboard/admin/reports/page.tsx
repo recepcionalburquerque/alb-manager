@@ -373,7 +373,6 @@ export default function ReportsPage() {
                 op.tasksCompleted,
                 formatHoursAndMinutes(op.operativeTimeHours),
                 formatHoursAndMinutes(op.pausedTimeHours),
-                formatHoursAndMinutes(op.pausedTimeHours),
                 formatHoursAndMinutes(op.deadTimeHours),
                 op.avgPerformance
             ];
@@ -751,7 +750,7 @@ export default function ReportsPage() {
                                             <div className="font-mono font-semibold col-span-2 md:col-span-1 space-y-1">
                                                 <div className='flex items-center gap-2 flex-wrap'>
                                                     {ot.id} 
-                                                    <Badge variant="outline" className={cn("ml-2", getStatusColor(ot.status))}>{ot.status}</Badge>
+                                                    <Badge variant="outline" className={cn(getStatusColor(ot.status))}>{ot.status}</Badge>
                                                 </div>
                                                 <div className="text-muted-foreground font-sans font-normal truncate">
                                                     {ot.cliente}
