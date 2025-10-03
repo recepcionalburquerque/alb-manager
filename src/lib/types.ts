@@ -442,3 +442,9 @@ export type TimelineEvent = {
   | { type: 'lunch'; }
   | { type: 'suspension'; otId: string; taskName: string; taskId: string; reason?: string; details?: OTDetails; }
 );
+
+// --- NEW TYPE FOR REPORT GENERATOR ---
+export interface OtForReport extends OT {
+    tasksData: TaskWithImages[];
+    voucherData: SparePartsVoucher | null;
+}

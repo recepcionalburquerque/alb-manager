@@ -70,24 +70,10 @@ import { toZonedTime } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
 
 
-// --- NEW COLLABORATION TYPES ---
-export interface CollaborationRequest {
-    uniqueId: string; // Will be the ID of the new document in 'collaborations'
-    leaderTaskId: string;
-    leaderUserId: string;
-    collaboratorUserId: string;
-    otId: string;
-    taskName: string;
-    cliente: string;
-    equipo: string;
-    requestTime: number;
-}
-
-export interface CollaborationRecord extends CollaborationRequest {
-    id: string;
-    status: 'Aprobada' | 'Rechazada';
-    processedBy: string; // Coordinator User ID
-    processedAt: number;
+// --- NEW TYPES FOR REPORT GENERATOR ---
+export interface OtForReport extends OT {
+    tasksData: TaskWithImages[];
+    voucherData: SparePartsVoucher | null;
 }
 
 
@@ -421,6 +407,8 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
             newStatus = 'Finalizado';
         } else if (activeCount > 0 || completedCount > 0) {
             newStatus = 'En Proceso';
+        } else if (completedCount < totalAssignedTasks && activeCount === 0) {
+            newStatus = 'Ingresado';
         }
 
         transaction.update(otRef, { ...finalOtData, status: newStatus });
@@ -2296,4 +2284,34 @@ export async function addTaskSession(data: {
     if (type === 'task' && otId) {
         await reEvaluateOtStatus(otId);
     }
+}
+
+// --- Technical Report Helpers ---
+export async function getOtForReport(otId: string): Promise<OtForReport | null> {
+    await waitForAuth();
+    const otRef = doc(OTsCollection, otId.toUpperCase());
+    const otSnap = await getDoc(otRef);
+
+    if (!otSnap.exists()) {
+        throw new Error("OT no encontrada.");
+    }
+
+    const otData = otSnap.data() as OT;
+    if (otData.status !== 'En Proceso' && otData.status !== 'Finalizado') {
+        throw new Error("Solo se pueden generar informes para OTs 'En Proceso' o 'Finalizadas'.");
+    }
+
+    const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+    const tasksSnap = await getDocs(tasksQuery);
+    const tasksData = tasksSnap.docs.map(doc => doc.data() as TaskWithImages);
+    
+    const voucherQuery = query(ValesRepuestosCollection, where('otId', '==', otId), limit(1));
+    const voucherSnap = await getDocs(voucherQuery);
+    const voucherData = voucherSnap.empty ? null : voucherSnap.docs[0].data() as SparePartsVoucher;
+
+    return {
+        ...otData,
+        tasksData,
+        voucherData,
+    };
 }

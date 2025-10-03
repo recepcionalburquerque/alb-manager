@@ -1,7 +1,7 @@
 // src/app/dashboard/reports/technical-reports/page.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,54 +15,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import Image from 'next/image';
+import { getOtForReport } from '@/lib/firestore';
+import { availableTasks } from '@/lib/constants';
+import type { OtForReport } from '@/lib/types';
 
-// Mock data to simulate a found OT
-const mockOtData = {
-    id: '25-0123',
-    cliente: 'ACINDAR',
-    equipo: 'Motor Eléctrico WEG 75 HP 1500 RPM',
-    fechaIngreso: '15/05/2024',
-    fechaFinalizacion: '28/05/2024',
-    tareas: [
-        { id: 'desarmado_presupuesto', nombre: 'Desarmado y Presupuesto' },
-        { id: 'bobinado', nombre: 'Bobinado' },
-        { id: 'mecanizado_torneria', nombre: 'Mecanizado y tornería' },
-        { id: 'armado_ensayos', nombre: 'Armado y Ensayos' },
-        { id: 'pintura', nombre: 'Pintura' },
-    ],
-    subTareasMecanizado: [
-      { id: 'encamizar_tapa_rod_lm', nombre: 'Encamizar tapa/rod (LM)'},
-      { id: 'rellenar_eje_rod_lm', nombre: 'Rellenar eje/rod (LM)'},
-      { id: 'otros', nombre: 'Otros: Fabricación de pieza a medida.'}
-    ],
-};
-
-const todosLosRepuestos = [
-    { id: 'rodamiento_lm', label: 'Rodamiento LM' },
-    { id: 'rodamiento_lom', label: 'Rodamiento LOM' },
-    { id: 'reten_lm', label: 'Retén/V-Ring LM' },
-    { id: 'reten_lom', label: 'Retén/V-Ring LOM' },
-    { id: 'bornera', label: 'Bornera' },
-    { id: 'ventilador', label: 'Ventilador' },
-    { id: 'capuchon', label: 'Capuchón' },
-    { id: 'sello', label: 'Sello' },
-    { id: 'impulsor', label: 'Impulsor' },
-    { id: 'difusor', label: 'Difusor' },
-];
-
-// Lista de repuestos que siempre deben aparecer en el informe (si no se cambiaron, se muestran como "OK")
-const indispensables = ['rodamiento_lm', 'rodamiento_lom', 'reten_lm', 'reten_lom', 'bornera', 'ventilador', 'capuchon'];
-
-// Simulación de un vale de repuestos donde el comprador ya entregó algunas cosas
-const valeDeEjemplo = {
-    rodamiento_lm: '6203 2RS SKF',
-    sello: 'Sello Mecánico 1.5"',
-};
-
-const mockImages = {
-  antes: Array.from({ length: 6 }, (_, i) => `https://picsum.photos/seed/antes${i + 1}/400/400`),
-  despues: Array.from({ length: 8 }, (_, i) => `https://picsum.photos/seed/despues${i + 1}/400/400`),
-};
 
 interface SelectedImage {
   src: string;
@@ -73,7 +29,8 @@ interface SelectedImage {
 export default function TechnicalReportsPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const [foundOt, setFoundOt] = useState<typeof mockOtData | null>(null);
+    const [foundOt, setFoundOt] = useState<OtForReport | null>(null);
+    const [searchError, setSearchError] = useState<string | null>(null);
 
     // State for included sections
     const [includeTasks, setIncludeTasks] = useState(true);
@@ -83,34 +40,64 @@ export default function TechnicalReportsPage() {
 
     // State for editable tasks
     const [isTaskEditorOpen, setIsTaskEditorOpen] = useState(false);
-    const [reportTasks, setReportTasks] = useState(mockOtData.tareas.map(t => t.id));
-    const [reportSubTasks, setReportSubTasks] = useState(mockOtData.subTareasMecanizado.map(st => st.id));
+    const [reportTasks, setReportTasks] = useState<string[]>([]);
+    const [reportSubTasks, setReportSubTasks] = useState<string[]>([]);
     
     // Temporary state for the dialog
-    const [tempSelectedTasks, setTempSelectedTasks] = useState(reportTasks);
-    const [tempSelectedSubTasks, setTempSelectedSubTasks] = useState(reportSubTasks);
+    const [tempSelectedTasks, setTempSelectedTasks] = useState<string[]>([]);
+    const [tempSelectedSubTasks, setTempSelectedSubTasks] = useState<string[]>([]);
     
     // State for image selection
     const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
     
-    const handleSearch = () => {
+    const handleSearch = async () => {
         if (!searchQuery) return;
         setIsLoading(true);
-        setTimeout(() => {
-            if (searchQuery.includes('-')) {
-                setFoundOt(mockOtData);
-                // Reset tasks and images to default when a new OT is found
-                setReportTasks(mockOtData.tareas.map(t => t.id));
-                setReportSubTasks(mockOtData.subTareasMecanizado.map(st => st.id));
-                setTempSelectedTasks(mockOtData.tareas.map(t => t.id));
-                setTempSelectedSubTasks(mockOtData.subTareasMecanizado.map(st => st.id));
-                setSelectedImages([]); // Clear selected images for new OT
+        setFoundOt(null);
+        setSearchError(null);
+        try {
+            const otData = await getOtForReport(searchQuery);
+            if (otData) {
+                setFoundOt(otData);
+                const initialTasks = otData.tasksData.map(t => t.details.task);
+                const initialSubTasks = otData.mecanizadoSubTasks || [];
+                setReportTasks(initialTasks);
+                setTempSelectedTasks(initialTasks);
+                setReportSubTasks(initialSubTasks);
+                setTempSelectedSubTasks(initialSubTasks);
+                setSelectedImages([]);
             } else {
-                setFoundOt(null);
+                 setSearchError(`No se encontró la OT "${searchQuery}" o no está en un estado válido ('En Proceso' o 'Finalizado').`);
             }
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "Ocurrió un error inesperado.";
+            setSearchError(errorMessage);
+        } finally {
             setIsLoading(false);
-        }, 1000);
+        }
     };
+    
+    const { images, completedTasks } = useMemo(() => {
+        if (!foundOt) return { images: { antes: [], despues: [] }, completedTasks: [] };
+        
+        const antesTaskName = availableTasks.find(t => t.id === 'desarmado_presupuesto')?.label;
+        const despuesTaskName = availableTasks.find(t => t.id === 'armado_ensayos')?.label;
+
+        const antes = foundOt.tasksData
+            .filter(t => t.taskName === antesTaskName && t.imageUrls)
+            .flatMap(t => t.imageUrls!);
+            
+        const despues = foundOt.tasksData
+            .filter(t => t.taskName === despuesTaskName && t.imageUrls)
+            .flatMap(t => t.imageUrls!);
+            
+        const tasks = foundOt.tasksData
+            .filter(t => t.status === 'Finalizada')
+            .map(t => ({...t, taskName: availableTasks.find(at => at.id === t.details.task)?.label || 'Tarea Desconocida'}));
+
+        return { images: { antes, despues }, completedTasks: tasks };
+    }, [foundOt]);
+
 
     const handleTaskSelectionChange = (taskId: string, isChecked: boolean) => {
         setTempSelectedTasks(prev => 
@@ -137,26 +124,13 @@ export default function TechnicalReportsPage() {
     };
     
     const isMecanizadoSelectedInReport = reportTasks.includes('mecanizado_torneria');
-
-    const repuestosParaInforme = todosLosRepuestos.map(repuesto => {
-        const entregado = valeDeEjemplo[repuesto.id as keyof typeof valeDeEjemplo];
-        if (entregado) {
-            return { ...repuesto, estado: `Cambio (${entregado})`};
-        }
-        if (indispensables.includes(repuesto.id)) {
-            return { ...repuesto, estado: 'OK' };
-        }
-        return null;
-    }).filter((item): item is NonNullable<typeof item> => item !== null);
     
     const handleImageSelect = (src: string, type: 'antes' | 'despues') => {
         const existingIndex = selectedImages.findIndex(img => img.src === src);
 
         if (existingIndex > -1) {
-            // Deselect image
             setSelectedImages(prev => prev.filter(img => img.src !== src));
         } else {
-            // Select image if limit is not reached
             if (selectedImages.length < 10) {
                 setSelectedImages(prev => [...prev, { src, type }]);
             }
@@ -172,7 +146,7 @@ export default function TechnicalReportsPage() {
                     Generador de Informes Técnicos
                 </h1>
                 <p className="text-muted-foreground mt-2">
-                    Herramienta para la creación de informes finales para clientes.
+                    Esta es una simulación visual para la nueva herramienta de creación de informes finales para clientes.
                 </p>
             </div>
 
@@ -180,7 +154,7 @@ export default function TechnicalReportsPage() {
                 <CardHeader>
                     <CardTitle>Buscador de Orden de Trabajo</CardTitle>
                     <CardDescription>
-                        Ingrese el número de una OT en estado "Finalizado" para generar su informe técnico.
+                        Ingrese el número de una OT en estado "Finalizado" o "En Proceso" para generar su informe técnico.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -209,7 +183,7 @@ export default function TechnicalReportsPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle>Informe para OT: {foundOt.id}</CardTitle>
-                            <CardDescription>Cliente: {foundOt.cliente} - Equipo: {foundOt.equipo}</CardDescription>
+                            <CardDescription>Cliente: {foundOt.cliente} - Equipo: {foundOt.type} {foundOt.power} {foundOt.rpm}RPM</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-6">
                             <div className="space-y-2">
@@ -329,14 +303,14 @@ export default function TechnicalReportsPage() {
                                         </DialogHeader>
                                         <div className="space-y-4 py-4">
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
-                                                {mockOtData.tareas.map(tarea => (
-                                                    <div key={tarea.id} className="flex items-center space-x-2">
+                                                {completedTasks.map(tarea => (
+                                                    <div key={tarea.uniqueId} className="flex items-center space-x-2">
                                                         <Checkbox 
-                                                            id={`task-${tarea.id}`}
-                                                            checked={tempSelectedTasks.includes(tarea.id)}
-                                                            onCheckedChange={(checked) => handleTaskSelectionChange(tarea.id, !!checked)}
+                                                            id={`task-${tarea.details.task}`}
+                                                            checked={tempSelectedTasks.includes(tarea.details.task)}
+                                                            onCheckedChange={(checked) => handleTaskSelectionChange(tarea.details.task, !!checked)}
                                                         />
-                                                        <Label htmlFor={`task-${tarea.id}`} className="font-normal">{tarea.nombre}</Label>
+                                                        <Label htmlFor={`task-${tarea.details.task}`} className="font-normal">{tarea.taskName}</Label>
                                                     </div>
                                                 ))}
                                             </div>
@@ -373,21 +347,26 @@ export default function TechnicalReportsPage() {
                             </CardHeader>
                             <CardContent>
                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-muted-foreground">
-                                    {mockOtData.tareas
-                                        .filter(t => reportTasks.includes(t.id))
+                                    {completedTasks
+                                        .filter(t => reportTasks.includes(t.details.task))
                                         .map((task) => (
-                                        <div key={task.id}>
+                                        <div key={task.uniqueId}>
                                             <div className="flex items-center text-sm">
                                                 <span className="text-primary mr-2">•</span>
-                                                <span>{task.nombre}</span>
+                                                <span>{task.taskName}</span>
                                             </div>
-                                            {task.id === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
+                                            {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
                                                 <ul className="ml-8 list-disc list-outside text-xs space-y-0.5 mt-1">
-                                                    {mockOtData.subTareasMecanizado
-                                                      .filter(st => reportSubTasks.includes(st.id))
-                                                      .map(st => (
-                                                        <li key={st.id}>{st.nombre}</li>
+                                                    {foundOt.mecanizadoSubTasks
+                                                      ?.filter(stId => reportSubTasks.includes(stId))
+                                                      .map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label)
+                                                      .filter(Boolean)
+                                                      .map(label => (
+                                                        <li key={label}>{label}</li>
                                                     ))}
+                                                     {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (
+                                                        <li>Otros: {foundOt.mecanizadoOtros}</li>
+                                                     )}
                                                 </ul>
                                             )}
                                         </div>
@@ -401,18 +380,22 @@ export default function TechnicalReportsPage() {
                         <Card className="animate-in fade-in-50">
                              <CardHeader className="flex flex-row items-center justify-between">
                                 <CardTitle>Repuestos Utilizados</CardTitle>
-                                 <Button variant="outline" size="sm"><Edit className="mr-2 h-4 w-4" /> Editar</Button>
+                                 <Button variant="outline" size="sm" disabled><Edit className="mr-2 h-4 w-4" /> Editar</Button>
                             </CardHeader>
                             <CardContent>
+                                {foundOt.voucherData && foundOt.voucherData.items.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-sm text-muted-foreground">
-                                    {repuestosParaInforme.map(repuesto => (
-                                        <div key={repuesto.id} className="flex items-center gap-2">
+                                    {foundOt.voucherData.items.map(item => (
+                                        <div key={item.id} className="flex items-center gap-2">
                                             <span className="text-primary">•</span>
-                                            <span className="font-medium">{repuesto.label}:</span>
-                                            <span>{repuesto.estado}</span>
+                                            <span className="font-medium">{item.solicitado_label}:</span>
+                                            <span>{item.entregado_value || 'OK'}</span>
                                         </div>
                                     ))}
                                 </div>
+                                ) : (
+                                    <p className="text-sm text-muted-foreground">No se ha generado un vale de repuestos para esta OT.</p>
+                                )}
                             </CardContent>
                         </Card>
                     )}
@@ -426,48 +409,56 @@ export default function TechnicalReportsPage() {
                             <CardContent className="space-y-4">
                                 <div>
                                     <h4 className="text-sm font-semibold mb-2">Antes (Desarmado)</h4>
-                                    <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
-                                        {mockImages.antes.map((src, index) => {
-                                            const selectionIndex = selectedImages.findIndex(img => img.src === src);
-                                            const isSelected = selectionIndex !== -1;
-                                            return (
-                                                <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'antes')}>
-                                                    <Image src={src} alt="Antes" fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
-                                                    {isSelected && (
-                                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                                            <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
-                                                                {selectionIndex + 1}
+                                     {images.antes.length > 0 ? (
+                                        <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
+                                            {images.antes.map((src, index) => {
+                                                const selectionIndex = selectedImages.findIndex(img => img.src === src);
+                                                const isSelected = selectionIndex !== -1;
+                                                return (
+                                                    <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'antes')}>
+                                                        <Image src={src} alt="Antes" fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
+                                                        {isSelected && (
+                                                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                                                <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
+                                                                    {selectionIndex + 1}
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                    )}
-                                                </button>
-                                            )
-                                        })}
-                                    </div>
+                                                        )}
+                                                    </button>
+                                                )
+                                            })}
+                                        </div>
+                                     ) : (
+                                        <p className="text-sm text-muted-foreground">No hay imágenes de "Antes" para esta OT.</p>
+                                     )}
                                 </div>
                                  <div>
                                     <h4 className="text-sm font-semibold mb-2">Después (Armado / Ensayos)</h4>
-                                    <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
-                                       {mockImages.despues.map((src, index) => {
-                                            const selectionIndex = selectedImages.findIndex(img => img.src === src);
-                                            const isSelected = selectionIndex !== -1;
-                                            return (
-                                                <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'despues')}>
-                                                    <Image src={src} alt="Después" fill className="object-cover" data-ai-hint="equipment photo" />
-                                                     {isSelected && (
-                                                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                                            <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
-                                                                {selectionIndex + 1}
+                                     {images.despues.length > 0 ? (
+                                        <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
+                                        {images.despues.map((src, index) => {
+                                                const selectionIndex = selectedImages.findIndex(img => img.src === src);
+                                                const isSelected = selectionIndex !== -1;
+                                                return (
+                                                    <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'despues')}>
+                                                        <Image src={src} alt="Después" fill className="object-cover" data-ai-hint="equipment photo" />
+                                                        {isSelected && (
+                                                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                                                <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
+                                                                    {selectionIndex + 1}
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                    )}
-                                                </button>
-                                            )
-                                        })}
-                                    </div>
+                                                        )}
+                                                    </button>
+                                                )
+                                            })}
+                                        </div>
+                                     ) : (
+                                        <p className="text-sm text-muted-foreground">No hay imágenes de "Después" para esta OT.</p>
+                                     )}
                                 </div>
                                 <div className="flex justify-end">
-                                    <Button variant="outline" size="sm">
+                                    <Button variant="outline" size="sm" disabled>
                                         <FilePlus2 className="mr-2 h-4 w-4" /> Subir Otra Imagen
                                     </Button>
                                 </div>
@@ -554,7 +545,7 @@ export default function TechnicalReportsPage() {
                             </div>
                         </CardContent>
                         <CardFooter>
-                            <Button className="w-full">
+                            <Button className="w-full" disabled>
                                 Previsualizar y Generar PDF
                             </Button>
                         </CardFooter>
@@ -562,12 +553,12 @@ export default function TechnicalReportsPage() {
                  </div>
             )}
 
-            {!foundOt && !isLoading && searchQuery.length > 0 && (
+            {!foundOt && !isLoading && searchError && (
                 <Alert variant="destructive" className="max-w-4xl mx-auto">
                     <Search className="h-4 w-4" />
                     <AlertTitle>Búsqueda sin Resultados</AlertTitle>
                     <AlertDescription>
-                        No se encontró una OT finalizada con el número "{searchQuery}". Verifique el número e intente de nuevo.
+                        {searchError}
                     </AlertDescription>
                 </Alert>
             )}
