@@ -20,12 +20,12 @@ export const availableTasks = [
     { id: 'limpieza_partes', label: 'Limpieza de partes', allowsCollaboration: false },
     { id: 'lavado_estator', label: 'Lavado de estator', allowsCollaboration: false },
     { id: 'mecanizado_torneria', label: 'Mecanizado y tornería', allowsCollaboration: false },
+    { id: 'montaje_desmontaje_partes', label: 'Montaje/Desmontaje de partes', allowsCollaboration: true },
+    { id: 'cambio_salida_cables', label: 'Cambio de salida de cables', allowsCollaboration: true },
     { id: 'armado_ensayos', label: 'Armado / ensayos', allowsCollaboration: true },
     { id: 'pintura', label: 'Pintura', allowsCollaboration: false },
-    { id: 'cambio_salida_cables', label: 'Cambio de salida de cables', allowsCollaboration: true },
-    { id: 'inspeccion_ensayos_informes', label: 'Inspección, Ensayos y armado de informes técnicos', allowsCollaboration: false },
     { id: 'balanceos_dinamicos', label: 'Balanceos dinámicos', allowsCollaboration: false },
-    { id: 'montaje_desmontaje_partes', label: 'Montaje/Desmontaje de partes', allowsCollaboration: true },
+    { id: 'inspeccion_ensayos_informes', label: 'Inspección, Ensayos y armado de informes técnicos', allowsCollaboration: false },
 ];
 
 export const mecanizadoSubTasks = [
@@ -85,3 +85,5 @@ export function clearSuggestedTimes() {
 export const historicalDataExample = `1. Motor, Bobinado, 50HP, 1500RPM, 16h 0min.
 2. Motor, Bobinado, 60HP, 1500RPM, 18h 0min.
 3. Bomba, Armado / ensayos, 20HP, 3000RPM, 4h 0min.`;
+
+    
