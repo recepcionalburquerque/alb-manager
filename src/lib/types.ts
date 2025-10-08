@@ -31,7 +31,7 @@ export interface OT {
     timestamp: number;
   }[];
   isOutsourced?: boolean;
-  informe?: DatosInformeTecnico;
+  informe?: Partial<DatosInformeTecnico>;
 }
 
 
@@ -482,3 +482,5 @@ export interface OtForReport extends OT {
     voucherData: SparePartsVoucher | null;
     informe?: Partial<DatosInformeTecnico>;
 }
+
+  

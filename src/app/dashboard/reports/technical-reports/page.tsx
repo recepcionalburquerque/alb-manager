@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings, UploadCloud, Newspaper, Save } from "lucide-react";
+import { Search, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings, UploadCloud, Newspaper, Save } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
@@ -442,8 +442,8 @@ export default function TechnicalReportsPage() {
                                 </Dialog>
                             </CardHeader>
                             <CardContent>
-                               <div className="flex text-muted-foreground">
-                                    <ul className="w-1/2 pr-4 space-y-1">
+                               <div className="grid grid-cols-2 text-muted-foreground gap-x-8">
+                                    <ul className="space-y-1">
                                         {firstColumnTasks.map((task) => (
                                             <li key={task.uniqueId} className="flex items-start text-sm">
                                                 <span className="text-primary mr-2">•</span>
@@ -459,7 +459,7 @@ export default function TechnicalReportsPage() {
                                             </li>
                                         ))}
                                     </ul>
-                                    <ul className="w-1/2 pl-4 space-y-1">
+                                    <ul className="space-y-1">
                                         {secondColumnTasks.map((task) => (
                                             <li key={task.uniqueId} className="flex items-start text-sm">
                                                 <span className="text-primary mr-2">•</span>
@@ -673,3 +673,5 @@ export default function TechnicalReportsPage() {
         </div>
     );
 }
+
+  
