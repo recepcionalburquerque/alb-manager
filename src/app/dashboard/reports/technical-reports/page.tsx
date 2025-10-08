@@ -105,6 +105,14 @@ export default function TechnicalReportsPage() {
         return { images: { antes, despues }, completedTasks: tasks };
     }, [foundOt]);
 
+    const tasksToDisplay = useMemo(() => {
+        return completedTasks.filter(t => reportTasks.includes(t.details.task))
+    }, [completedTasks, reportTasks]);
+
+    const middleIndex = Math.ceil(tasksToDisplay.length / 2);
+    const firstColumnTasks = tasksToDisplay.slice(0, middleIndex);
+    const secondColumnTasks = tasksToDisplay.slice(middleIndex);
+
 
     const handleTaskSelectionChange = (taskId: string, isChecked: boolean) => {
         setTempSelectedTasks(prev => 
@@ -353,32 +361,44 @@ export default function TechnicalReportsPage() {
                                 </Dialog>
                             </CardHeader>
                             <CardContent>
-                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-muted-foreground">
-                                    {completedTasks
-                                        .filter(t => reportTasks.includes(t.details.task))
-                                        .map((task) => (
-                                        <div key={task.uniqueId}>
-                                            <div className="flex items-center text-sm">
-                                                <span className="text-primary mr-2">•</span>
-                                                <span>{task.taskName}</span>
-                                            </div>
-                                            {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
-                                                <ul className="ml-8 list-disc list-outside text-xs space-y-0.5 mt-1">
-                                                    {foundOt.mecanizadoSubTasks
-                                                      ?.filter(stId => reportSubTasks.includes(stId))
-                                                      .map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label)
-                                                      .filter(Boolean)
-                                                      .map(label => (
-                                                        <li key={label}>{label}</li>
-                                                    ))}
-                                                     {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (
-                                                        <li>Otros: {foundOt.mecanizadoOtros}</li>
-                                                     )}
-                                                </ul>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
+                                 <div className="flex text-muted-foreground">
+                                    <div className="w-1/2 pr-4">
+                                        <ul className="space-y-1">
+                                            {firstColumnTasks.map((task) => (
+                                                <li key={task.uniqueId} className="flex items-start text-sm">
+                                                    <span className="text-primary mr-2">•</span>
+                                                    <div>
+                                                        <span>{task.taskName}</span>
+                                                        {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
+                                                            <ul className="ml-4 list-disc list-outside text-xs space-y-0.5 mt-1">
+                                                                {foundOt.mecanizadoSubTasks?.filter(stId => reportSubTasks.includes(stId)).map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label).filter(Boolean).map(label => (<li key={label}>{label}</li>))}
+                                                                {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (<li>Otros: {foundOt.mecanizadoOtros}</li>)}
+                                                            </ul>
+                                                        )}
+                                                    </div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                    <div className="w-1/2 pl-4">
+                                         <ul className="space-y-1">
+                                            {secondColumnTasks.map((task) => (
+                                                <li key={task.uniqueId} className="flex items-start text-sm">
+                                                    <span className="text-primary mr-2">•</span>
+                                                     <div>
+                                                        <span>{task.taskName}</span>
+                                                        {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
+                                                            <ul className="ml-4 list-disc list-outside text-xs space-y-0.5 mt-1">
+                                                                {foundOt.mecanizadoSubTasks?.filter(stId => reportSubTasks.includes(stId)).map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label).filter(Boolean).map(label => (<li key={label}>{label}</li>))}
+                                                                {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (<li>Otros: {foundOt.mecanizadoOtros}</li>)}
+                                                            </ul>
+                                                        )}
+                                                    </div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                 </div>
                             </CardContent>
                         </Card>
                     )}

@@ -188,33 +188,30 @@ export default function PdfTemplatePage({ params }: { params: { id: string } }) 
             </div>
         </section>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 break-inside-avoid">
-          {/* Tareas Realizadas */}
-          <section className="mb-8">
-              <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">TAREAS REALIZADAS</h2>
-              <ul className="space-y-2">
-                  {reportData.tareas.map((tarea, index) => (
-                      <li key={index} className="flex items-start text-sm">
-                          <Check className="h-4 w-4 mr-2 mt-0.5 text-green-600 flex-shrink-0" />
-                          <span>{tarea}</span>
-                      </li>
-                  ))}
-              </ul>
-          </section>
+        {/* Tareas y Repuestos en Bloques Separados */}
+        <section className="mb-8 break-inside-avoid">
+            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">TAREAS REALIZADAS</h2>
+            <div className="grid grid-cols-2 gap-x-8 gap-y-1">
+                {reportData.tareas.map((tarea, index) => (
+                    <li key={index} className="flex items-start text-sm list-none">
+                        <Check className="h-4 w-4 mr-2 mt-0.5 text-green-600 flex-shrink-0" />
+                        <span>{tarea}</span>
+                    </li>
+                ))}
+            </div>
+        </section>
 
-          {/* Repuestos Utilizados */}
-          <section className="mb-8">
-              <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">REPUESTOS UTILIZADOS</h2>
-              <ul className="space-y-2">
-                  {reportData.repuestos.map((repuesto, index) => (
-                      <li key={index} className="flex items-start text-sm">
-                          <span className="font-semibold text-gray-700 w-32">{repuesto.label}:</span>
-                          <span>{repuesto.value}</span>
-                      </li>
-                  ))}
-              </ul>
-          </section>
-        </div>
+        <section className="mb-8 break-inside-avoid">
+            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">REPUESTOS UTILIZADOS</h2>
+            <div className="grid grid-cols-2 gap-x-8 gap-y-1">
+                {reportData.repuestos.map((repuesto, index) => (
+                    <li key={index} className="flex items-start text-sm list-none">
+                        <span className="font-semibold text-gray-700 w-32">{repuesto.label}:</span>
+                        <span>{repuesto.value}</span>
+                    </li>
+                ))}
+            </div>
+        </section>
 
 
         {/* Galería de Imágenes */}
