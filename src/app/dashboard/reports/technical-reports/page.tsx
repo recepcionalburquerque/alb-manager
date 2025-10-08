@@ -1,7 +1,7 @@
 // src/app/dashboard/reports/technical-reports/page.tsx
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,6 +95,13 @@ export default function TechnicalReportsPage() {
             .filter(t => t.status === 'Finalizada')
             .map(t => ({...t, taskName: availableTasks.find(at => at.id === t.details.task)?.label || 'Tarea Desconocida'}));
 
+        // Sort tasks based on the order in availableTasks
+        tasks.sort((a, b) => {
+            const indexA = availableTasks.findIndex(at => at.id === a.details.task);
+            const indexB = availableTasks.findIndex(at => at.id === b.details.task);
+            return indexA - indexB;
+        });
+
         return { images: { antes, despues }, completedTasks: tasks };
     }, [foundOt]);
 
@@ -142,11 +149,11 @@ export default function TechnicalReportsPage() {
         <div className="p-4 md:p-8 space-y-8 bg-gray-50 min-h-screen">
             <div className="text-center max-w-4xl mx-auto mb-4">
                 <h1 className="text-3xl font-headline font-bold flex items-center justify-center gap-3">
-                    <FileText className="h-8 w-8" />
+                    <Newspaper className="h-8 w-8" />
                     Generador de Informes Técnicos
                 </h1>
                 <p className="text-muted-foreground mt-2">
-                    Esta es una simulación visual para la nueva herramienta de creación de informes finales para clientes.
+                    Busque una OT finalizada para comenzar a generar el informe técnico para el cliente.
                 </p>
             </div>
 
@@ -442,7 +449,7 @@ export default function TechnicalReportsPage() {
                                                 return (
                                                     <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'despues')}>
                                                         <Image src={src} alt="Después" fill className="object-cover" data-ai-hint="equipment photo" />
-                                                        {isSelected && (
+                                                         {isSelected && (
                                                             <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                                                                 <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
                                                                     {selectionIndex + 1}
