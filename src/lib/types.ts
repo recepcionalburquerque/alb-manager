@@ -480,5 +480,5 @@ export interface DatosInformeTecnico {
 export interface OtForReport extends OT {
     tasksData: TaskWithImages[];
     voucherData: SparePartsVoucher | null;
-    informe?: DatosInformeTecnico;
+    informe?: Partial<DatosInformeTecnico>;
 }

@@ -17,7 +17,7 @@ import { mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import Image from 'next/image';
 import { getOtForReport, guardarDatosInforme } from '@/lib/firestore';
 import { availableTasks } from '@/lib/constants';
-import type { OtForReport, TaskWithImages, DatosInformeTecnico, RepuestoInforme, EnsayoData } from '@/lib/types';
+import type { OtForReport, TaskWithImages, DatosInformeTecnico, RepuestoInforme, EnsayoData, ImagenInforme } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
 interface SelectedImage {
@@ -32,7 +32,10 @@ const initialEnsayosState: EnsayoData = {
     entreFases: { uv: '', uw: '', vw: '', unidad: 'GΩ' },
     entreFases60: { uv: '', uw: '', vw: '', unidad: 'GΩ' },
     termica: '',
-    vacio: { tension: { u: '', v: '', w: '' }, corriente: { u: '', v: '', w: '' } }
+    vacio: {
+        tension: { u: '', v: '', w: '' },
+        corriente: { u: '', v: '', w: '' },
+    }
 };
 
 
@@ -55,7 +58,7 @@ export default function TechnicalReportsPage() {
     const [reportSubTasks, setReportSubTasks] = useState<string[]>([]);
     const [tempSelectedTasks, setTempSelectedTasks] = useState<string[]>([]);
     const [tempSelectedSubTasks, setTempSelectedSubTasks] = useState<string[]>([]);
-    const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
+    const [selectedImages, setSelectedImages] = useState<ImagenInforme[]>([]);
     const [isSaving, setIsSaving] = useState(false);
 
 
@@ -78,7 +81,8 @@ export default function TechnicalReportsPage() {
                 // Pre-populate form with existing data if available
                 if (otData.informe) {
                     setDescripcionTrabajo(otData.informe.descripcionTrabajo || '');
-                    setEnsayosData(otData.informe.ensayos || initialEnsayosState);
+                    // Ensure vacio is properly initialized even if it's missing from old data
+                    setEnsayosData({ ...initialEnsayosState, ...(otData.informe.ensayos || {}) });
                     setReportTasks(otData.informe.tareasSeleccionadas || otData.tasksData.map(t => t.details.task));
                     setReportSubTasks(otData.informe.subTareasMecanizadoSeleccionadas || otData.mecanizadoSubTasks || []);
                     setSelectedImages(otData.informe.imagenesSeleccionadas || []);
@@ -131,7 +135,14 @@ export default function TechnicalReportsPage() {
     }, [foundOt]);
 
     const tasksToDisplay = useMemo(() => {
-        return completedTasks.filter(t => reportTasks.includes(t.details.task))
+        if (!completedTasks || !reportTasks) return [];
+        return completedTasks
+            .filter(t => reportTasks.includes(t.details.task))
+            .sort((a, b) => {
+                const indexA = availableTasks.findIndex(at => at.id === a.details.task);
+                const indexB = availableTasks.findIndex(at => at.id === b.details.task);
+                return indexA - indexB;
+            });
     }, [completedTasks, reportTasks]);
 
     const middleIndex = Math.ceil(tasksToDisplay.length / 2);
@@ -176,19 +187,23 @@ export default function TechnicalReportsPage() {
         }
     };
     
-    const handleEnsayosChange = (category: keyof EnsayoData, field: string, value: string) => {
+    const handleEnsayosChange = (
+        category: 'aislacion' | 'aislacion60' | 'resistencia' | 'entreFases' | 'entreFases60' | 'termica' | 'vacio',
+        field: string,
+        value: string
+    ) => {
         setEnsayosData(prev => {
-            const newState = { ...prev };
-            const categoryData = newState[category];
-            if (typeof categoryData === 'object' && categoryData !== null && field in categoryData) {
-                (categoryData as any)[field] = value;
-            } else if (typeof (newState as any)[category] === 'object' && 'tension' in (newState as any)[category]) { // Special case for vacio
-                 const vacioData = (newState as any)[category];
-                 if (field in vacioData.tension) vacioData.tension[field] = value;
-                 if (field in vacioData.corriente) vacioData.corriente[field] = value;
+            const newState = JSON.parse(JSON.stringify(prev)); // Deep copy to avoid mutation issues
+    
+            if (category === 'vacio') {
+                const [subCategory, phase] = field.split('.'); // e.g., 'tension.u'
+                newState.vacio[subCategory as 'tension' | 'corriente'][phase as 'u'|'v'|'w'] = value;
+            } else if (category === 'termica') {
+                newState.termica = value;
             } else {
-                (newState as any)[category] = value;
+                (newState[category] as any)[field] = value;
             }
+    
             return newState;
         });
     };
@@ -202,7 +217,7 @@ export default function TechnicalReportsPage() {
             ensayos: ensayosData,
             tareasSeleccionadas: reportTasks,
             subTareasMecanizadoSeleccionadas: reportSubTasks,
-            repuestosSeleccionados: repuestosParaInforme, // This is static for now
+            repuestosSeleccionados: repuestosParaInforme,
             imagenesSeleccionadas: selectedImages,
         };
         
@@ -226,7 +241,7 @@ export default function TechnicalReportsPage() {
                     Generador de Informes Técnicos
                 </h1>
                 <p className="text-muted-foreground mt-2">
-                    Busque una OT finalizada para comenzar a generar el informe técnico para el cliente.
+                    Busque una OT para comenzar a generar el informe técnico para el cliente.
                 </p>
             </div>
 
@@ -355,14 +370,14 @@ export default function TechnicalReportsPage() {
                                     <h4 className="font-medium text-center">Ensayos en Vacío</h4>
                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
                                         <Label className="flex items-center">Tensión de fase (V)</Label>
-                                        <Input type="text" placeholder="U" value={ensayosData.vacio.tension.u} onChange={(e) => handleEnsayosChange('vacio', 'u', e.target.value)} className="text-center h-8" />
-                                        <Input type="text" placeholder="V" value={ensayosData.vacio.tension.v} onChange={(e) => handleEnsayosChange('vacio', 'v', e.target.value)} className="text-center h-8" />
-                                        <Input type="text" placeholder="W" value={ensayosData.vacio.tension.w} onChange={(e) => handleEnsayosChange('vacio', 'w', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="U" value={ensayosData.vacio.tension.u} onChange={(e) => handleEnsayosChange('vacio', 'tension.u', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="V" value={ensayosData.vacio.tension.v} onChange={(e) => handleEnsayosChange('vacio', 'tension.v', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="W" value={ensayosData.vacio.tension.w} onChange={(e) => handleEnsayosChange('vacio', 'tension.w', e.target.value)} className="text-center h-8" />
                                         
                                         <Label className="flex items-center">Corriente de fase (A)</Label>
-                                        <Input type="text" placeholder="U" value={ensayosData.vacio.corriente.u} onChange={(e) => handleEnsayosChange('vacio', 'u', e.target.value)} className="text-center h-8" />
-                                        <Input type="text" placeholder="V" value={ensayosData.vacio.corriente.v} onChange={(e) => handleEnsayosChange('vacio', 'v', e.target.value)} className="text-center h-8" />
-                                        <Input type="text" placeholder="W" value={ensayosData.vacio.corriente.w} onChange={(e) => handleEnsayosChange('vacio', 'w', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="U" value={ensayosData.vacio.corriente.u} onChange={(e) => handleEnsayosChange('vacio', 'corriente.u', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="V" value={ensayosData.vacio.corriente.v} onChange={(e) => handleEnsayosChange('vacio', 'corriente.v', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="W" value={ensayosData.vacio.corriente.w} onChange={(e) => handleEnsayosChange('vacio', 'corriente.w', e.target.value)} className="text-center h-8" />
                                     </div>
                                 </div>
                             </div>
