@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings, UploadCloud } from "lucide-react";
+import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings, UploadCloud, Newspaper } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
@@ -17,7 +17,7 @@ import { mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import Image from 'next/image';
 import { getOtForReport } from '@/lib/firestore';
 import { availableTasks } from '@/lib/constants';
-import type { OtForReport } from '@/lib/types';
+import type { OtForReport, TaskWithImages } from '@/lib/types';
 
 
 interface SelectedImage {
@@ -94,14 +94,14 @@ export default function TechnicalReportsPage() {
         const tasks = foundOt.tasksData
             .filter(t => t.status === 'Finalizada')
             .map(t => ({...t, taskName: availableTasks.find(at => at.id === t.details.task)?.label || 'Tarea Desconocida'}));
-
+        
         // Sort tasks based on the order in availableTasks
         tasks.sort((a, b) => {
             const indexA = availableTasks.findIndex(at => at.id === a.details.task);
             const indexB = availableTasks.findIndex(at => at.id === b.details.task);
             return indexA - indexB;
         });
-
+        
         return { images: { antes, despues }, completedTasks: tasks };
     }, [foundOt]);
 
