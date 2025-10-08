@@ -31,6 +31,7 @@ export interface OT {
     timestamp: number;
   }[];
   isOutsourced?: boolean;
+  informe?: DatosInformeTecnico;
 }
 
 
@@ -443,8 +444,41 @@ export type TimelineEvent = {
   | { type: 'suspension'; otId: string; taskName: string; taskId: string; reason?: string; details?: OTDetails; }
 );
 
-// --- NEW TYPE FOR REPORT GENERATOR ---
+// --- NEW TYPES FOR REPORT GENERATOR ---
+export interface EnsayoData {
+  aislacion: { u: string; v: string; w: string; unidad: string; };
+  aislacion60: { u: string; v: string; w: string; unidad: string; };
+  resistencia: { uv: string; vw: string; wu: string; unidad: string; };
+  entreFases: { uv: string; uw: string; vw: string; unidad: string; };
+  entreFases60: { uv: string; uw: string; vw: string; unidad: string; };
+  termica: string;
+  vacio: {
+    tension: { u: string; v: string; w: string; };
+    corriente: { u: string; v: string; w: string; };
+  };
+}
+
+export interface RepuestoInforme {
+  label: string;
+  estado: string;
+}
+
+export interface ImagenInforme {
+  src: string;
+  type: 'antes' | 'despues';
+}
+
+export interface DatosInformeTecnico {
+  descripcionTrabajo: string;
+  ensayos: EnsayoData;
+  tareasSeleccionadas: string[];
+  subTareasMecanizadoSeleccionadas: string[];
+  repuestosSeleccionados: RepuestoInforme[];
+  imagenesSeleccionadas: ImagenInforme[];
+}
+
 export interface OtForReport extends OT {
     tasksData: TaskWithImages[];
     voucherData: SparePartsVoucher | null;
+    informe?: DatosInformeTecnico;
 }

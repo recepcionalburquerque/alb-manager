@@ -62,7 +62,8 @@ import type {
     NuevoPedidoData,
     EditarPedidoData,
     OrderStatus,
-    TimelineEvent
+    TimelineEvent,
+    DatosInformeTecnico
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -797,7 +798,7 @@ export async function approveSuspension(request: AuthorizationRequest, coordinat
         status: 'Aprobada' as const,
         processedBy: coordinatorId,
         processedAt: Date.now(),
-        // Copy relevant fields from the request
+        // Copy relevant fields from the original request
         uniqueId: request.uniqueId,
         userId: request.userId,
         otId: request.otId,
@@ -832,7 +833,7 @@ export async function rejectSuspension(request: AuthorizationRequest, coordinato
         status: 'Rechazada' as const,
         processedBy: coordinatorId,
         processedAt: Date.now(),
-        // Copy relevant fields from the request
+        // Copy relevant fields from the original request
         uniqueId: request.uniqueId,
         userId: request.userId,
         otId: request.otId,
@@ -2314,4 +2315,10 @@ export async function getOtForReport(otId: string): Promise<OtForReport | null> 
         tasksData,
         voucherData,
     };
+}
+
+export async function guardarDatosInforme(otId: string, informe: DatosInformeTecnico): Promise<void> {
+    await waitForAuth();
+    const otRef = doc(db, 'ots', otId);
+    await updateDoc(otRef, { informe });
 }

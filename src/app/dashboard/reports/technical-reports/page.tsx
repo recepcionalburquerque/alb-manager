@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings, UploadCloud, Newspaper } from "lucide-react";
+import { Search, FileText, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings, UploadCloud, Newspaper, Save } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
@@ -15,15 +15,25 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import Image from 'next/image';
-import { getOtForReport } from '@/lib/firestore';
+import { getOtForReport, guardarDatosInforme } from '@/lib/firestore';
 import { availableTasks } from '@/lib/constants';
-import type { OtForReport, TaskWithImages } from '@/lib/types';
-
+import type { OtForReport, TaskWithImages, DatosInformeTecnico, RepuestoInforme, EnsayoData } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 interface SelectedImage {
   src: string;
   type: 'antes' | 'despues';
 }
+
+const initialEnsayosState: EnsayoData = {
+    aislacion: { u: '', v: '', w: '', unidad: 'GΩ' },
+    aislacion60: { u: '', v: '', w: '', unidad: 'GΩ' },
+    resistencia: { uv: '', vw: '', wu: '', unidad: 'Ω' },
+    entreFases: { uv: '', uw: '', vw: '', unidad: 'GΩ' },
+    entreFases60: { uv: '', uw: '', vw: '', unidad: 'GΩ' },
+    termica: '',
+    vacio: { tension: { u: '', v: '', w: '' }, corriente: { u: '', v: '', w: '' } }
+};
 
 
 export default function TechnicalReportsPage() {
@@ -31,41 +41,55 @@ export default function TechnicalReportsPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [foundOt, setFoundOt] = useState<OtForReport | null>(null);
     const [searchError, setSearchError] = useState<string | null>(null);
+    const { toast } = useToast();
 
-    // State for included sections
+    // State for the entire report form data
+    const [descripcionTrabajo, setDescripcionTrabajo] = useState('');
+    const [ensayosData, setEnsayosData] = useState<EnsayoData>(initialEnsayosState);
     const [includeTasks, setIncludeTasks] = useState(true);
     const [includeParts, setIncludeParts] = useState(true);
     const [includeImages, setIncludeImages] = useState(true);
     const [includeTests, setIncludeTests] = useState(true);
-
-    // State for editable tasks
     const [isTaskEditorOpen, setIsTaskEditorOpen] = useState(false);
     const [reportTasks, setReportTasks] = useState<string[]>([]);
     const [reportSubTasks, setReportSubTasks] = useState<string[]>([]);
-    
-    // Temporary state for the dialog
     const [tempSelectedTasks, setTempSelectedTasks] = useState<string[]>([]);
     const [tempSelectedSubTasks, setTempSelectedSubTasks] = useState<string[]>([]);
-    
-    // State for image selection
     const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
-    
+    const [isSaving, setIsSaving] = useState(false);
+
+
     const handleSearch = async () => {
         if (!searchQuery) return;
         setIsLoading(true);
         setFoundOt(null);
         setSearchError(null);
+        // Reset all form states
+        setDescripcionTrabajo('');
+        setEnsayosData(initialEnsayosState);
+        setReportTasks([]);
+        setReportSubTasks([]);
+        setSelectedImages([]);
+
         try {
             const otData = await getOtForReport(searchQuery);
             if (otData) {
                 setFoundOt(otData);
-                const initialTasks = otData.tasksData.map(t => t.details.task);
-                const initialSubTasks = otData.mecanizadoSubTasks || [];
-                setReportTasks(initialTasks);
-                setTempSelectedTasks(initialTasks);
-                setReportSubTasks(initialSubTasks);
-                setTempSelectedSubTasks(initialSubTasks);
-                setSelectedImages([]);
+                // Pre-populate form with existing data if available
+                if (otData.informe) {
+                    setDescripcionTrabajo(otData.informe.descripcionTrabajo || '');
+                    setEnsayosData(otData.informe.ensayos || initialEnsayosState);
+                    setReportTasks(otData.informe.tareasSeleccionadas || otData.tasksData.map(t => t.details.task));
+                    setReportSubTasks(otData.informe.subTareasMecanizadoSeleccionadas || otData.mecanizadoSubTasks || []);
+                    setSelectedImages(otData.informe.imagenesSeleccionadas || []);
+                    toast({ title: "Datos de informe cargados", description: "Se ha cargado un informe guardado anteriormente para esta OT."});
+                } else {
+                    // Default selections if no saved report
+                    const initialTasks = otData.tasksData.map(t => t.details.task);
+                    const initialSubTasks = otData.mecanizadoSubTasks || [];
+                    setReportTasks(initialTasks);
+                    setReportSubTasks(initialSubTasks);
+                }
             } else {
                  setSearchError(`No se encontró la OT "${searchQuery}" o no está en un estado válido ('En Proceso' o 'Finalizado').`);
             }
@@ -77,8 +101,8 @@ export default function TechnicalReportsPage() {
         }
     };
     
-    const { images, completedTasks } = useMemo(() => {
-        if (!foundOt) return { images: { antes: [], despues: [] }, completedTasks: [] };
+    const { images, completedTasks, repuestosParaInforme } = useMemo(() => {
+        if (!foundOt) return { images: { antes: [], despues: [] }, completedTasks: [], repuestosParaInforme: [] };
         
         const antesTaskName = availableTasks.find(t => t.id === 'desarmado_presupuesto')?.label;
         const despuesTaskName = availableTasks.find(t => t.id === 'armado_ensayos')?.label;
@@ -91,18 +115,19 @@ export default function TechnicalReportsPage() {
             .filter(t => t.taskName === despuesTaskName && t.imageUrls)
             .flatMap(t => t.imageUrls!);
             
-        const tasks = foundOt.tasksData
-            .filter(t => t.status === 'Finalizada')
-            .map(t => ({...t, taskName: availableTasks.find(at => at.id === t.details.task)?.label || 'Tarea Desconocida'}));
-        
-        // Sort tasks based on the order in availableTasks
+        const tasks = foundOt.tasksData.filter(t => t.status === 'Finalizada').map(t => ({...t, taskName: availableTasks.find(at => at.id === t.details.task)?.label || 'Tarea Desconocida'}));
         tasks.sort((a, b) => {
             const indexA = availableTasks.findIndex(at => at.id === a.details.task);
             const indexB = availableTasks.findIndex(at => at.id === b.details.task);
             return indexA - indexB;
         });
         
-        return { images: { antes, despues }, completedTasks: tasks };
+        const repuestos = foundOt.voucherData?.items.map(item => ({
+            label: item.solicitado_label,
+            estado: item.entregado_value || 'OK'
+        })) || [];
+        
+        return { images: { antes, despues }, completedTasks: tasks, repuestosParaInforme: repuestos };
     }, [foundOt]);
 
     const tasksToDisplay = useMemo(() => {
@@ -112,7 +137,6 @@ export default function TechnicalReportsPage() {
     const middleIndex = Math.ceil(tasksToDisplay.length / 2);
     const firstColumnTasks = tasksToDisplay.slice(0, middleIndex);
     const secondColumnTasks = tasksToDisplay.slice(middleIndex);
-
 
     const handleTaskSelectionChange = (taskId: string, isChecked: boolean) => {
         setTempSelectedTasks(prev => 
@@ -151,6 +175,47 @@ export default function TechnicalReportsPage() {
             }
         }
     };
+    
+    const handleEnsayosChange = (category: keyof EnsayoData, field: string, value: string) => {
+        setEnsayosData(prev => {
+            const newState = { ...prev };
+            const categoryData = newState[category];
+            if (typeof categoryData === 'object' && categoryData !== null && field in categoryData) {
+                (categoryData as any)[field] = value;
+            } else if (typeof (newState as any)[category] === 'object' && 'tension' in (newState as any)[category]) { // Special case for vacio
+                 const vacioData = (newState as any)[category];
+                 if (field in vacioData.tension) vacioData.tension[field] = value;
+                 if (field in vacioData.corriente) vacioData.corriente[field] = value;
+            } else {
+                (newState as any)[category] = value;
+            }
+            return newState;
+        });
+    };
+
+    const handleSaveProgress = async () => {
+        if (!foundOt) return;
+        setIsSaving(true);
+        
+        const reportData: DatosInformeTecnico = {
+            descripcionTrabajo,
+            ensayos: ensayosData,
+            tareasSeleccionadas: reportTasks,
+            subTareasMecanizadoSeleccionadas: reportSubTasks,
+            repuestosSeleccionados: repuestosParaInforme, // This is static for now
+            imagenesSeleccionadas: selectedImages,
+        };
+        
+        try {
+            await guardarDatosInforme(foundOt.id, reportData);
+            toast({ title: "Progreso Guardado", description: "La información del informe se ha guardado correctamente en la OT." });
+        } catch (error) {
+            console.error("Error saving report data:", error);
+            toast({ title: "Error", description: "No se pudo guardar el progreso del informe.", variant: "destructive" });
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
 
     return (
@@ -181,6 +246,7 @@ export default function TechnicalReportsPage() {
                                 placeholder="Ej: 25-0123"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleSearch(); }}
                             />
                         </div>
                         <div className="w-full sm:w-auto">
@@ -206,7 +272,7 @@ export default function TechnicalReportsPage() {
                                 <p className="text-sm text-muted-foreground">
                                     Detalle aquí las observaciones y conclusiones de cada etapa del proceso de reparación.
                                 </p>
-                                <Textarea id="descripcion-tareas" rows={8} placeholder="Ej: El equipo ingresa con fallas en el bobinado, se procede al desarmado completo..." />
+                                <Textarea id="descripcion-tareas" rows={8} placeholder="Ej: El equipo ingresa con fallas en el bobinado, se procede al desarmado completo..." value={descripcionTrabajo} onChange={(e) => setDescripcionTrabajo(e.target.value)} />
                             </div>
                             <Separator />
                            <div className="space-y-4">
@@ -216,18 +282,18 @@ export default function TechnicalReportsPage() {
                                         <h4 className="font-medium text-center">Aislación a Masa</h4>
                                         <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
                                             <Label className="flex items-center">Aislación</Label>
-                                            <Input type="number" step="any" placeholder="U" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="V" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="W" className="text-center h-8" />
+                                            <Input type="text" placeholder="U" value={ensayosData.aislacion.u} onChange={(e) => handleEnsayosChange('aislacion', 'u', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="V" value={ensayosData.aislacion.v} onChange={(e) => handleEnsayosChange('aislacion', 'v', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="W" value={ensayosData.aislacion.w} onChange={(e) => handleEnsayosChange('aislacion', 'w', e.target.value)} className="text-center h-8" />
                                             
                                             <Label className="flex items-center">Aislación 60s</Label>
-                                            <Input type="number" step="any" placeholder="U" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="V" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="W" className="text-center h-8" />
+                                            <Input type="text" placeholder="U" value={ensayosData.aislacion60.u} onChange={(e) => handleEnsayosChange('aislacion60', 'u', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="V" value={ensayosData.aislacion60.v} onChange={(e) => handleEnsayosChange('aislacion60', 'v', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="W" value={ensayosData.aislacion60.w} onChange={(e) => handleEnsayosChange('aislacion60', 'w', e.target.value)} className="text-center h-8" />
                                         </div>
                                         <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-1">
                                             <Label>Unidad Aislación</Label>
-                                            <Select defaultValue="GΩ">
+                                            <Select value={ensayosData.aislacion.unidad} onValueChange={(v) => { handleEnsayosChange('aislacion', 'unidad', v); handleEnsayosChange('aislacion60', 'unidad', v); handleEnsayosChange('entreFases', 'unidad', v); handleEnsayosChange('entreFases60', 'unidad', v); }}>
                                                 <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="MΩ">MΩ</SelectItem>
@@ -238,13 +304,13 @@ export default function TechnicalReportsPage() {
                                         <Separator />
                                          <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
                                             <Label className="flex items-center">Resistencia</Label>
-                                            <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="W-U" className="text-center h-8" />
+                                            <Input type="text" placeholder="U-V" value={ensayosData.resistencia.uv} onChange={(e) => handleEnsayosChange('resistencia', 'uv', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="V-W" value={ensayosData.resistencia.vw} onChange={(e) => handleEnsayosChange('resistencia', 'vw', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="W-U" value={ensayosData.resistencia.wu} onChange={(e) => handleEnsayosChange('resistencia', 'wu', e.target.value)} className="text-center h-8" />
                                         </div>
                                         <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-1">
                                             <Label>Unidad Resistencia</Label>
-                                            <Select defaultValue="Ω">
+                                            <Select value={ensayosData.resistencia.unidad} onValueChange={(v) => handleEnsayosChange('resistencia', 'unidad', v)}>
                                                 <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="mΩ">mΩ</SelectItem>
@@ -258,18 +324,18 @@ export default function TechnicalReportsPage() {
                                         <h4 className="font-medium text-center">Aislación entre Fases</h4>
                                          <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
                                             <Label className="flex items-center">Aislación</Label>
-                                            <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="U-W" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
+                                            <Input type="text" placeholder="U-V" value={ensayosData.entreFases.uv} onChange={(e) => handleEnsayosChange('entreFases', 'uv', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="U-W" value={ensayosData.entreFases.uw} onChange={(e) => handleEnsayosChange('entreFases', 'uw', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="V-W" value={ensayosData.entreFases.vw} onChange={(e) => handleEnsayosChange('entreFases', 'vw', e.target.value)} className="text-center h-8" />
                                             
                                             <Label className="flex items-center">Aislación 60s</Label>
-                                            <Input type="number" step="any" placeholder="U-V" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="U-W" className="text-center h-8" />
-                                            <Input type="number" step="any" placeholder="V-W" className="text-center h-8" />
+                                            <Input type="text" placeholder="U-V" value={ensayosData.entreFases60.uv} onChange={(e) => handleEnsayosChange('entreFases60', 'uv', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="U-W" value={ensayosData.entreFases60.uw} onChange={(e) => handleEnsayosChange('entreFases60', 'uw', e.target.value)} className="text-center h-8" />
+                                            <Input type="text" placeholder="V-W" value={ensayosData.entreFases60.vw} onChange={(e) => handleEnsayosChange('entreFases60', 'vw', e.target.value)} className="text-center h-8" />
                                         </div>
                                          <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 pt-1">
                                             <Label>Unidad Aislación</Label>
-                                            <Select defaultValue="GΩ">
+                                            <Select value={ensayosData.entreFases.unidad} onValueChange={(v) => { handleEnsayosChange('entreFases', 'unidad', v); handleEnsayosChange('entreFases60', 'unidad', v); }}>
                                                 <SelectTrigger className="h-8"><SelectValue/></SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value="MΩ">MΩ</SelectItem>
@@ -280,7 +346,7 @@ export default function TechnicalReportsPage() {
                                         <Separator />
                                         <div className="grid gap-2 text-sm pt-2">
                                             <Label htmlFor="proteccion-termica">Protección Térmica</Label>
-                                            <Input id="proteccion-termica" placeholder="Ej: OK, 150°C" className="h-8" />
+                                            <Input id="proteccion-termica" placeholder="Ej: OK, 150°C" className="h-8" value={ensayosData.termica} onChange={(e) => handleEnsayosChange('termica', 'value', e.target.value)} />
                                         </div>
                                     </div>
                                 </div>
@@ -289,14 +355,14 @@ export default function TechnicalReportsPage() {
                                     <h4 className="font-medium text-center">Ensayos en Vacío</h4>
                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
                                         <Label className="flex items-center">Tensión de fase (V)</Label>
-                                        <Input type="number" step="any" placeholder="U" className="text-center h-8" />
-                                        <Input type="number" step="any" placeholder="V" className="text-center h-8" />
-                                        <Input type="number" step="any" placeholder="W" className="text-center h-8" />
+                                        <Input type="text" placeholder="U" value={ensayosData.vacio.tension.u} onChange={(e) => handleEnsayosChange('vacio', 'u', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="V" value={ensayosData.vacio.tension.v} onChange={(e) => handleEnsayosChange('vacio', 'v', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="W" value={ensayosData.vacio.tension.w} onChange={(e) => handleEnsayosChange('vacio', 'w', e.target.value)} className="text-center h-8" />
                                         
                                         <Label className="flex items-center">Corriente de fase (A)</Label>
-                                        <Input type="number" step="any" placeholder="U" className="text-center h-8" />
-                                        <Input type="number" step="any" placeholder="V" className="text-center h-8" />
-                                        <Input type="number" step="any" placeholder="W" className="text-center h-8" />
+                                        <Input type="text" placeholder="U" value={ensayosData.vacio.corriente.u} onChange={(e) => handleEnsayosChange('vacio', 'u', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="V" value={ensayosData.vacio.corriente.v} onChange={(e) => handleEnsayosChange('vacio', 'v', e.target.value)} className="text-center h-8" />
+                                        <Input type="text" placeholder="W" value={ensayosData.vacio.corriente.w} onChange={(e) => handleEnsayosChange('vacio', 'w', e.target.value)} className="text-center h-8" />
                                     </div>
                                 </div>
                             </div>
@@ -361,43 +427,39 @@ export default function TechnicalReportsPage() {
                                 </Dialog>
                             </CardHeader>
                             <CardContent>
-                                 <div className="flex text-muted-foreground">
-                                    <div className="w-1/2 pr-4">
-                                        <ul className="space-y-1">
-                                            {firstColumnTasks.map((task) => (
-                                                <li key={task.uniqueId} className="flex items-start text-sm">
-                                                    <span className="text-primary mr-2">•</span>
+                               <div className="flex text-muted-foreground">
+                                    <ul className="w-1/2 pr-4 space-y-1">
+                                        {firstColumnTasks.map((task) => (
+                                            <li key={task.uniqueId} className="flex items-start text-sm">
+                                                <span className="text-primary mr-2">•</span>
+                                                <div>
+                                                    <span>{task.taskName}</span>
+                                                    {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
+                                                        <ul className="ml-4 list-disc list-outside text-xs space-y-0.5 mt-1">
+                                                            {foundOt.mecanizadoSubTasks?.filter(stId => reportSubTasks.includes(stId)).map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label).filter(Boolean).map(label => (<li key={label}>{label}</li>))}
+                                                            {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (<li>Otros: {foundOt.mecanizadoOtros}</li>)}
+                                                        </ul>
+                                                    )}
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    <ul className="w-1/2 pl-4 space-y-1">
+                                        {secondColumnTasks.map((task) => (
+                                            <li key={task.uniqueId} className="flex items-start text-sm">
+                                                <span className="text-primary mr-2">•</span>
                                                     <div>
-                                                        <span>{task.taskName}</span>
-                                                        {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
-                                                            <ul className="ml-4 list-disc list-outside text-xs space-y-0.5 mt-1">
-                                                                {foundOt.mecanizadoSubTasks?.filter(stId => reportSubTasks.includes(stId)).map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label).filter(Boolean).map(label => (<li key={label}>{label}</li>))}
-                                                                {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (<li>Otros: {foundOt.mecanizadoOtros}</li>)}
-                                                            </ul>
-                                                        )}
-                                                    </div>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                    <div className="w-1/2 pl-4">
-                                         <ul className="space-y-1">
-                                            {secondColumnTasks.map((task) => (
-                                                <li key={task.uniqueId} className="flex items-start text-sm">
-                                                    <span className="text-primary mr-2">•</span>
-                                                     <div>
-                                                        <span>{task.taskName}</span>
-                                                        {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
-                                                            <ul className="ml-4 list-disc list-outside text-xs space-y-0.5 mt-1">
-                                                                {foundOt.mecanizadoSubTasks?.filter(stId => reportSubTasks.includes(stId)).map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label).filter(Boolean).map(label => (<li key={label}>{label}</li>))}
-                                                                {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (<li>Otros: {foundOt.mecanizadoOtros}</li>)}
-                                                            </ul>
-                                                        )}
-                                                    </div>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
+                                                    <span>{task.taskName}</span>
+                                                    {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
+                                                        <ul className="ml-4 list-disc list-outside text-xs space-y-0.5 mt-1">
+                                                            {foundOt.mecanizadoSubTasks?.filter(stId => reportSubTasks.includes(stId)).map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label).filter(Boolean).map(label => (<li key={label}>{label}</li>))}
+                                                            {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (<li>Otros: {foundOt.mecanizadoOtros}</li>)}
+                                                        </ul>
+                                                    )}
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
                                  </div>
                             </CardContent>
                         </Card>
@@ -410,13 +472,13 @@ export default function TechnicalReportsPage() {
                                  <Button variant="outline" size="sm" disabled><Edit className="mr-2 h-4 w-4" /> Editar</Button>
                             </CardHeader>
                             <CardContent>
-                                {foundOt.voucherData && foundOt.voucherData.items.length > 0 ? (
+                                {repuestosParaInforme.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-sm text-muted-foreground">
-                                    {foundOt.voucherData.items.map(item => (
-                                        <div key={item.id} className="flex items-center gap-2">
+                                    {repuestosParaInforme.map((repuesto, index) => (
+                                        <div key={index} className="flex items-center gap-2">
                                             <span className="text-primary">•</span>
-                                            <span className="font-medium">{item.solicitado_label}:</span>
-                                            <span>{item.entregado_value || 'OK'}</span>
+                                            <span className="font-medium">{repuesto.label}:</span>
+                                            <span>{repuesto.estado}</span>
                                         </div>
                                     ))}
                                 </div>
@@ -571,8 +633,12 @@ export default function TechnicalReportsPage() {
                                </div>
                             </div>
                         </CardContent>
-                        <CardFooter>
-                            <Button className="w-full" disabled>
+                        <CardFooter className="flex flex-col sm:flex-row gap-2">
+                            <Button variant="outline" className="w-full sm:w-auto" onClick={handleSaveProgress} disabled={isSaving}>
+                                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                                Guardar Progreso
+                            </Button>
+                            <Button className="w-full sm:flex-1" disabled>
                                 Previsualizar y Generar PDF
                             </Button>
                         </CardFooter>
