@@ -202,11 +202,14 @@ export default function TechnicalReportsPage() {
     const [includeImages, setIncludeImages] = useState(true);
     const [includeTests, setIncludeTests] = useState(true);
     const [isTaskEditorOpen, setIsTaskEditorOpen] = useState(false);
+    const [isPartsEditorOpen, setIsPartsEditorOpen] = useState(false);
     const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
     const [reportTasks, setReportTasks] = useState<string[]>([]);
     const [reportSubTasks, setReportSubTasks] = useState<string[]>([]);
     const [tempSelectedTasks, setTempSelectedTasks] = useState<string[]>([]);
     const [tempSelectedSubTasks, setTempSelectedSubTasks] = useState<string[]>([]);
+    const [reportParts, setReportParts] = useState<RepuestoInforme[]>([]);
+    const [tempSelectedParts, setTempSelectedParts] = useState<RepuestoInforme[]>([]);
     const [selectedImages, setSelectedImages] = useState<ImagenInforme[]>([]);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -221,6 +224,7 @@ export default function TechnicalReportsPage() {
         setEnsayosData(initialEnsayosState);
         setReportTasks([]);
         setReportSubTasks([]);
+        setReportParts([]);
         setSelectedImages([]);
 
         try {
@@ -230,18 +234,20 @@ export default function TechnicalReportsPage() {
                 // Pre-populate form with existing data if available
                 if (otData.informe) {
                     setDescripcionTrabajo(otData.informe.descripcionTrabajo || '');
-                    // Ensure vacio is properly initialized even if it's missing from old data
                     setEnsayosData({ ...initialEnsayosState, ...(otData.informe.ensayos || {}) });
                     setReportTasks(otData.informe.tareasSeleccionadas || otData.tasksData.map(t => t.details.task));
                     setReportSubTasks(otData.informe.subTareasMecanizadoSeleccionadas || otData.mecanizadoSubTasks || []);
+                    setReportParts(otData.informe.repuestosSeleccionados || (otData.voucherData?.items.map(item => ({ id: item.id, label: item.solicitado_label, estado: item.entregado_value || 'OK' })) || []));
                     setSelectedImages(otData.informe.imagenesSeleccionadas || []);
                     toast({ title: "Datos de informe cargados", description: "Se ha cargado un informe guardado anteriormente para esta OT."});
                 } else {
                     // Default selections if no saved report
                     const initialTasks = otData.tasksData.map(t => t.details.task);
                     const initialSubTasks = otData.mecanizadoSubTasks || [];
+                    const initialParts = otData.voucherData?.items.map(item => ({ id: item.id, label: item.solicitado_label, estado: item.entregado_value || 'OK' })) || [];
                     setReportTasks(initialTasks);
                     setReportSubTasks(initialSubTasks);
+                    setReportParts(initialParts);
                 }
             } else {
                  setSearchError(`No se encontró la OT "${searchQuery}" o no está en un estado válido ('En Proceso' o 'Finalizado').`);
@@ -254,8 +260,8 @@ export default function TechnicalReportsPage() {
         }
     }, [searchQuery, toast]);
     
-    const { images, completedTasks, repuestosParaInforme } = useMemo(() => {
-        if (!foundOt) return { images: { antes: [], despues: [] }, completedTasks: [], repuestosParaInforme: [] };
+    const { images, completedTasks } = useMemo(() => {
+        if (!foundOt) return { images: { antes: [], despues: [] }, completedTasks: [] };
         
         const antesTaskName = availableTasks.find(t => t.id === 'desarmado_presupuesto')?.label;
         const despuesTaskName = availableTasks.find(t => t.id === 'armado_ensayos')?.label;
@@ -275,12 +281,7 @@ export default function TechnicalReportsPage() {
             return indexA - indexB;
         });
         
-        const repuestos = foundOt.voucherData?.items.map(item => ({
-            label: item.solicitado_label,
-            estado: item.entregado_value || 'OK'
-        })) || [];
-        
-        return { images: { antes, despues }, completedTasks: tasks, repuestosParaInforme: repuestos };
+        return { images: { antes, despues }, completedTasks: tasks };
     }, [foundOt]);
 
     const tasksToDisplay = useMemo(() => {
@@ -317,6 +318,32 @@ export default function TechnicalReportsPage() {
         setTempSelectedTasks(reportTasks);
         setTempSelectedSubTasks(reportSubTasks);
         setIsTaskEditorOpen(true);
+    };
+
+    const openPartsEditor = () => {
+        setTempSelectedParts(JSON.parse(JSON.stringify(reportParts))); // Deep copy
+        setIsPartsEditorOpen(true);
+    };
+
+    const savePartChanges = () => {
+        setReportParts(tempSelectedParts);
+        setIsPartsEditorOpen(false);
+    };
+
+    const handlePartChange = (id: string, field: 'estado' | 'label', value: string) => {
+        setTempSelectedParts(prev => prev.map(p => p.id === id ? { ...p, [field]: value } : p));
+    };
+
+    const handlePartSelectionChange = (id: string, isChecked: boolean) => {
+        const allPartsFromVoucher = foundOt?.voucherData?.items.map(item => ({ id: item.id, label: item.solicitado_label, estado: item.entregado_value || 'OK' })) || [];
+        if (isChecked) {
+            const partToAdd = allPartsFromVoucher.find(p => p.id === id);
+            if (partToAdd) {
+                setTempSelectedParts(prev => [...prev, partToAdd]);
+            }
+        } else {
+            setTempSelectedParts(prev => prev.filter(p => p.id !== id));
+        }
     };
     
     const isMecanizadoSelectedInReport = reportTasks.includes('mecanizado_torneria');
@@ -363,7 +390,7 @@ export default function TechnicalReportsPage() {
             ensayos: ensayosData,
             tareasSeleccionadas: reportTasks,
             subTareasMecanizadoSeleccionadas: reportSubTasks,
-            repuestosSeleccionados: repuestosParaInforme,
+            repuestosSeleccionados: reportParts,
             imagenesSeleccionadas: selectedImages,
             imagenesEnsayos: foundOt.informe?.imagenesEnsayos || {},
         };
@@ -512,7 +539,6 @@ export default function TechnicalReportsPage() {
                                         </div>
                                     </div>
                                 </div>
-                                {/* NEW SECTION FOR VACUUM TESTS */}
                                 <div className="p-4 border rounded-lg space-y-3 bg-muted/30">
                                     <h4 className="font-medium text-center">Ensayos en Vacío</h4>
                                     <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-2 gap-y-2 text-sm">
@@ -631,13 +657,49 @@ export default function TechnicalReportsPage() {
                         <Card className="animate-in fade-in-50">
                              <CardHeader className="flex flex-row items-center justify-between">
                                 <CardTitle>Repuestos Utilizados</CardTitle>
-                                 <Button variant="outline" size="sm" disabled><Edit className="mr-2 h-4 w-4" /> Editar</Button>
+                                 <Dialog open={isPartsEditorOpen} onOpenChange={setIsPartsEditorOpen}>
+                                    <DialogTrigger asChild>
+                                        <Button variant="outline" size="sm" onClick={openPartsEditor}><Edit className="mr-2 h-4 w-4" /> Editar</Button>
+                                    </DialogTrigger>
+                                    <DialogContent>
+                                        <DialogHeader>
+                                            <DialogTitle>Editar Repuestos para el Informe</DialogTitle>
+                                            <DialogDescription>Seleccione los repuestos y edite su descripción final.</DialogDescription>
+                                        </DialogHeader>
+                                        <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto">
+                                            {(foundOt?.voucherData?.items || []).map(item => {
+                                                const isSelected = tempSelectedParts.some(p => p.id === item.id);
+                                                const currentPart = tempSelectedParts.find(p => p.id === item.id);
+                                                return (
+                                                <div key={item.id} className="flex items-center gap-4">
+                                                    <Checkbox 
+                                                        id={`part-${item.id}`}
+                                                        checked={isSelected}
+                                                        onCheckedChange={(checked) => handlePartSelectionChange(item.id, !!checked)}
+                                                    />
+                                                    <div className="grid grid-cols-[1fr_2fr] gap-2 items-center flex-1">
+                                                        <Label htmlFor={`part-${item.id}`}>{item.solicitado_label}</Label>
+                                                        <Input 
+                                                            value={currentPart?.estado || ''}
+                                                            onChange={(e) => handlePartChange(item.id, 'estado', e.target.value)}
+                                                            disabled={!isSelected}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            )})}
+                                        </div>
+                                        <DialogFooter>
+                                            <Button variant="outline" onClick={() => setIsPartsEditorOpen(false)}>Cancelar</Button>
+                                            <Button onClick={savePartChanges}>Guardar Cambios</Button>
+                                        </DialogFooter>
+                                    </DialogContent>
+                                </Dialog>
                             </CardHeader>
                             <CardContent>
-                                {repuestosParaInforme.length > 0 ? (
+                                {reportParts.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-sm text-muted-foreground">
-                                    {repuestosParaInforme.map((repuesto, index) => (
-                                        <div key={index} className="flex items-center gap-2">
+                                    {reportParts.map(repuesto => (
+                                        <div key={repuesto.id} className="flex items-center gap-2">
                                             <span className="text-primary">•</span>
                                             <span className="font-medium">{repuesto.label}:</span>
                                             <span>{repuesto.estado}</span>
@@ -645,7 +707,7 @@ export default function TechnicalReportsPage() {
                                     ))}
                                 </div>
                                 ) : (
-                                    <p className="text-sm text-muted-foreground">No se ha generado un vale de repuestos para esta OT.</p>
+                                    <p className="text-sm text-muted-foreground">No se ha generado o no se han seleccionado repuestos para este informe.</p>
                                 )}
                             </CardContent>
                         </Card>

@@ -459,6 +459,7 @@ export interface EnsayoData {
 }
 
 export interface RepuestoInforme {
+  id: string;
   label: string;
   estado: string;
 }
