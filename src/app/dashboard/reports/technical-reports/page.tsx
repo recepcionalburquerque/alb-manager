@@ -406,6 +406,15 @@ export default function TechnicalReportsPage() {
         }
     };
 
+    const handleGeneratePdf = async () => {
+        if (!foundOt) return;
+        
+        // First, ensure the latest data is saved
+        await handleSaveProgress();
+        
+        // Then, open the new template page
+        window.open(`/dashboard/reports/technical-reports/template/${foundOt.id}`, '_blank');
+    };
 
     return (
         <div className="p-4 md:p-8 space-y-8 bg-gray-50 min-h-screen">
@@ -777,7 +786,7 @@ export default function TechnicalReportsPage() {
                                                 <FilePlus2 className="mr-2 h-4 w-4" /> Subir Otra Imagen
                                             </Button>
                                         </DialogTrigger>
-                                        <UploadDialog onUpload={handleSearch} otId={foundOt.id} />
+                                        <UploadDialog onUpload={() => { setIsUploadDialogOpen(false); handleSearch(); }} otId={foundOt.id} />
                                     </Dialog>
                                 </div>
                             </CardContent>
@@ -855,7 +864,7 @@ export default function TechnicalReportsPage() {
                                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                                 Guardar Progreso
                             </Button>
-                            <Button className="w-full sm:flex-1" disabled>
+                            <Button className="w-full sm:flex-1" onClick={handleGeneratePdf} disabled={isSaving}>
                                 Previsualizar y Generar PDF
                             </Button>
                         </CardFooter>
