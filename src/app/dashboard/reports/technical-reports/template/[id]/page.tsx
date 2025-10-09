@@ -2,7 +2,6 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import dynamic from 'next/dynamic';
 import { Separator } from '@/components/ui/separator';
 import { Check, Loader2, Download } from 'lucide-react';
 import Image from 'next/image';
@@ -12,10 +11,7 @@ import { availableTasks, mecanizadoSubTasks } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-
-// Dynamically import Logo to prevent SSR issues (hydration errors)
-const Logo = dynamic(() => import('@/components/logo').then(mod => mod.Logo), { ssr: false });
-
+import { Logo } from '@/components/logo';
 
 // Helper to safely access nested properties
 const get = (obj: any, path: string, defaultValue: any = '') => {
@@ -25,10 +21,8 @@ const get = (obj: any, path: string, defaultValue: any = '') => {
 export default function ReportTemplatePage({ params }: { params: { id: string } }) {
   const [reportData, setReportData] = useState<OtForReport | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
-    setIsClient(true);
     if (params.id) {
       getOtForReport(params.id)
         .then(data => {
@@ -78,11 +72,11 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                 Descargar PDF
             </Button>
         </div>
-        <div className="bg-white text-black w-[210mm] min-h-[297mm] mx-auto shadow-lg p-12 text-gray-900 print:shadow-none print:border-none print:p-0 print:m-0">
+        <div className="bg-white text-black w-[210mm] min-h-[297mm] mx-auto shadow-lg p-12 text-gray-900 print:shadow-none print:border-none print:p-8 print:m-0">
         
             <header className="flex justify-between items-center mb-8">
                 <div className="flex items-center gap-4">
-                    {isClient && <Logo className="h-24 w-24 text-accent" />}
+                    <Logo className="h-24 w-24 text-accent" />
                     <div>
                         <h1 className="font-headline text-3xl font-bold text-primary">INFORME TÉCNICO</h1>
                         <p className="text-gray-600">Alburquerque S.R.L.</p>
@@ -242,7 +236,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                     <div className="grid grid-cols-3 gap-4">
                         {reportData.informe.imagenesSeleccionadas.map((img, index) => (
                             <div key={index} className="aspect-w-4 aspect-h-3" style={{ breakInside: 'avoid' }}>
-                                <Image src={img.src} alt={`Registro ${index + 1}`} width={300} height={225} className="rounded-md object-cover border" data-ai-hint="equipment photo" />
+                                <Image src={img.src} alt={`Registro ${index + 1}`} width={300} height={225} className="rounded-md object-cover border max-w-full" data-ai-hint="equipment photo" />
                             </div>
                         ))}
                     </div>
@@ -259,7 +253,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                             <div className="grid grid-cols-2 gap-4">
                                 {urls.map((url, index) => (
                                     <div key={index} className="aspect-w-16 aspect-h-9" style={{ breakInside: 'avoid' }}>
-                                        <Image src={url} alt={`Anexo ${category} ${index + 1}`} width={400} height={225} className="rounded-md object-cover border" />
+                                        <Image src={url} alt={`Anexo ${category} ${index + 1}`} width={400} height={225} className="rounded-md object-cover border max-w-full" />
                                     </div>
                                 ))}
                             </div>
