@@ -7,6 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { Check, Loader2, Download } from 'lucide-react';
 import Image from 'next/image';
 import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import { getOtForReport } from '@/lib/firestore';
 import type { OtForReport, EnsayoData, RepuestoInforme, ImagenInforme } from '@/lib/types';
 import { availableTasks, mecanizadoSubTasks } from '@/lib/constants';
@@ -47,31 +48,39 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
   }, [params.id]);
 
   const handleDownload = () => {
-      if (!reportRef.current || !reportData) return;
-      setIsGenerating(true);
+    if (!reportRef.current || !reportData) return;
+    setIsGenerating(true);
 
-      const doc = new jsPDF({
-          orientation: 'p',
-          unit: 'mm',
-          format: 'a4'
+    const doc = new jsPDF({
+        orientation: 'p',
+        unit: 'mm',
+        format: 'a4'
+    });
+    
+    setTimeout(() => {
+      doc.html(reportRef.current!, {
+          callback: function (doc) {
+              doc.save(`Informe-OT-${reportData.id}.pdf`);
+              setIsGenerating(false);
+          },
+          margin: [15, 15, 15, 15],
+          autoPaging: 'text',
+          width: 180,
+          windowWidth: reportRef.current!.scrollWidth
       });
-      
-      // Use a brief timeout to ensure all images and styles are fully rendered
-      setTimeout(() => {
-        doc.html(reportRef.current!, {
-            callback: function (doc) {
-                doc.save(`Informe-OT-${reportData.id}.pdf`);
-                setIsGenerating(false);
-            },
-            margin: [15, 15, 15, 15],
-            autoPaging: 'text',
-            width: 180, 
-            windowWidth: reportRef.current!.scrollWidth
-        });
-      }, 500);
+    }, 1500); // Increased timeout to ensure all assets are loaded
   };
 
-  if (!isClient || isLoading) {
+  if (!isClient) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-white">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        <p className="ml-4 text-lg text-muted-foreground">Cargando previsualización...</p>
+      </div>
+    );
+  }
+
+  if (isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-white">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
