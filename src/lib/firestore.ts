@@ -798,7 +798,7 @@ export async function approveSuspension(request: AuthorizationRequest, coordinat
         status: 'Aprobada' as const,
         processedBy: coordinatorId,
         processedAt: Date.now(),
-        // Copy relevant fields from the original request
+        // Copy relevant fields from the original request:
         uniqueId: request.uniqueId,
         userId: request.userId,
         otId: request.otId,
@@ -1953,6 +1953,47 @@ export const deleteImageAndUpdateDoc = async (fileUrl: string, collectionName: '
     await updateDoc(docRef, { imageUrls: arrayRemove(fileUrl) });
 };
 
+export async function uploadImageToOtTask(
+  otId: string,
+  taskType: 'desarmado_presupuesto' | 'armado_ensayos',
+  file: File,
+  onProgress: (progress: number) => void
+): Promise<string> {
+    await waitForAuth();
+
+    // 1. Find the correct task document
+    const tasksQuery = query(
+        TasksCollection,
+        where('otId', '==', otId),
+        where('details.task', '==', taskType)
+    );
+    const taskSnapshot = await getDocs(tasksQuery);
+
+    if (taskSnapshot.empty) {
+        throw new Error(`No se encontró la tarea de "${taskType}" para la OT ${otId}. No se puede subir la imagen.`);
+    }
+
+    const taskDoc = taskSnapshot.docs[0];
+    const taskId = taskDoc.id;
+
+    // 2. Upload the file and get the URL using the existing utility
+    return new Promise<string>(async (resolve, reject) => {
+        try {
+            uploadImageAndUpdateDoc(
+                file,
+                `ots/${otId}/${taskId}`,
+                'tasks',
+                taskId,
+                onProgress,
+                (downloadURL) => resolve(downloadURL), // onComplete
+                (error) => reject(error) // onError
+            );
+        } catch (error) {
+            reject(error);
+        }
+    });
+}
+
 
 // --- Calendar Event Management ---
 export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'createdBy' | 'createdAt'>, eventId?: string): Promise<void> {
@@ -2322,3 +2363,4 @@ export async function guardarDatosInforme(otId: string, informe: DatosInformeTec
     const otRef = doc(db, 'ots', otId);
     await updateDoc(otRef, { informe });
 }
+

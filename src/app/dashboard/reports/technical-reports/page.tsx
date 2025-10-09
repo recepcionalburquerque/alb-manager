@@ -15,10 +15,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import Image from 'next/image';
-import { getOtForReport, guardarDatosInforme } from '@/lib/firestore';
+import { getOtForReport, guardarDatosInforme, uploadImageToOtTask } from '@/lib/firestore';
 import { availableTasks } from '@/lib/constants';
 import type { OtForReport, TaskWithImages, DatosInformeTecnico, RepuestoInforme, EnsayoData, ImagenInforme } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { useDropzone } from 'react-dropzone';
 
 interface SelectedImage {
   src: string;
@@ -38,6 +39,81 @@ const initialEnsayosState: EnsayoData = {
     }
 };
 
+const UploadDialog = ({ onUpload, otId }: { onUpload: () => void, otId: string }) => {
+    const [uploadType, setUploadType] = useState<'desarmado_presupuesto' | 'armado_ensayos' | null>(null);
+    const [fileToUpload, setFileToUpload] = useState<File | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const { toast } = useToast();
+
+    const onDrop = (acceptedFiles: File[]) => {
+        if (acceptedFiles.length > 0) {
+            setFileToUpload(acceptedFiles[0]);
+        }
+    };
+
+    const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, maxFiles: 1, accept: {'image/*': ['.jpeg', '.png', '.jpg']} });
+
+    const handleUpload = async () => {
+        if (!fileToUpload || !uploadType) {
+            toast({ title: "Datos incompletos", description: "Seleccione un tipo y un archivo.", variant: "destructive" });
+            return;
+        }
+        setIsLoading(true);
+        try {
+            await uploadImageToOtTask(
+                otId,
+                uploadType,
+                fileToUpload,
+                (progress) => console.log(`Upload Progress: ${progress}%`)
+            );
+            toast({ title: "Imagen Subida", description: "La imagen se ha añadido al registro de la tarea." });
+            onUpload(); // This will close the dialog and refresh the parent component
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "Error desconocido.";
+            toast({ title: "Error al Subir", description: errorMessage, variant: "destructive" });
+        } finally {
+            setIsLoading(false);
+            setFileToUpload(null);
+            setUploadType(null);
+        }
+    };
+    
+    return (
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Subir Imagen Adicional</DialogTitle>
+                <DialogDescription>
+                    Seleccione a qué etapa pertenece la imagen y súbala.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+                <div className="grid grid-cols-2 gap-4">
+                    <Button variant={uploadType === 'desarmado_presupuesto' ? 'default' : 'outline'} onClick={() => setUploadType('desarmado_presupuesto')}>Antes (Desarmado)</Button>
+                    <Button variant={uploadType === 'armado_ensayos' ? 'default' : 'outline'} onClick={() => setUploadType('armado_ensayos')}>Después (Armado)</Button>
+                </div>
+                 <div {...getRootProps()} className={`p-10 border-2 border-dashed rounded-lg text-center cursor-pointer transition-colors ${isDragActive ? 'border-primary bg-primary/10' : 'border-input hover:border-primary/50'}`}>
+                    <input {...getInputProps()} />
+                    <UploadCloud className="mx-auto h-12 w-12 text-muted-foreground" />
+                    {fileToUpload ? (
+                        <p className="mt-2 text-sm text-primary">{fileToUpload.name}</p>
+                    ) : isDragActive ? (
+                      <p className="mt-2 text-primary">Suelta el archivo aquí...</p>
+                    ) : (
+                      <p className="mt-2 text-muted-foreground">Arrastra una imagen o haz clic para seleccionar</p>
+                    )}
+                </div>
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => onUpload()}>Cancelar</Button>
+                <Button onClick={handleUpload} disabled={!fileToUpload || !uploadType || isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Confirmar y Subir
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    )
+}
+
 
 export default function TechnicalReportsPage() {
     const [searchQuery, setSearchQuery] = useState('');
@@ -54,6 +130,7 @@ export default function TechnicalReportsPage() {
     const [includeImages, setIncludeImages] = useState(true);
     const [includeTests, setIncludeTests] = useState(true);
     const [isTaskEditorOpen, setIsTaskEditorOpen] = useState(false);
+    const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
     const [reportTasks, setReportTasks] = useState<string[]>([]);
     const [reportSubTasks, setReportSubTasks] = useState<string[]>([]);
     const [tempSelectedTasks, setTempSelectedTasks] = useState<string[]>([]);
@@ -136,13 +213,10 @@ export default function TechnicalReportsPage() {
 
     const tasksToDisplay = useMemo(() => {
         if (!completedTasks || !reportTasks) return [];
-        return completedTasks
-            .filter(t => reportTasks.includes(t.details.task))
-            .sort((a, b) => {
-                const indexA = availableTasks.findIndex(at => at.id === a.details.task);
-                const indexB = availableTasks.findIndex(at => at.id === b.details.task);
-                return indexA - indexB;
-            });
+        return availableTasks
+            .filter(t => reportTasks.includes(t.id))
+            .map(t => ({...t, taskData: completedTasks.find(ct => ct.details.task === t.id)}))
+            .filter(t => t.taskData);
     }, [completedTasks, reportTasks]);
 
     const middleIndex = Math.ceil(tasksToDisplay.length / 2);
@@ -441,15 +515,15 @@ export default function TechnicalReportsPage() {
                                     </DialogContent>
                                 </Dialog>
                             </CardHeader>
-                            <CardContent>
-                               <div className="grid grid-cols-2 text-muted-foreground gap-x-8">
+                             <CardContent>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
                                     <ul className="space-y-1">
                                         {firstColumnTasks.map((task) => (
-                                            <li key={task.uniqueId} className="flex items-start text-sm">
+                                            <li key={task.id} className="flex items-start text-sm text-muted-foreground">
                                                 <span className="text-primary mr-2">•</span>
                                                 <div>
-                                                    <span>{task.taskName}</span>
-                                                    {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
+                                                    <span>{task.label}</span>
+                                                    {task.id === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
                                                         <ul className="ml-4 list-disc list-outside text-xs space-y-0.5 mt-1">
                                                             {foundOt.mecanizadoSubTasks?.filter(stId => reportSubTasks.includes(stId)).map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label).filter(Boolean).map(label => (<li key={label}>{label}</li>))}
                                                             {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (<li>Otros: {foundOt.mecanizadoOtros}</li>)}
@@ -461,11 +535,11 @@ export default function TechnicalReportsPage() {
                                     </ul>
                                     <ul className="space-y-1">
                                         {secondColumnTasks.map((task) => (
-                                            <li key={task.uniqueId} className="flex items-start text-sm">
+                                            <li key={task.id} className="flex items-start text-sm text-muted-foreground">
                                                 <span className="text-primary mr-2">•</span>
-                                                    <div>
-                                                    <span>{task.taskName}</span>
-                                                    {task.details.task === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
+                                                <div>
+                                                    <span>{task.label}</span>
+                                                    {task.id === 'mecanizado_torneria' && isMecanizadoSelectedInReport && (
                                                         <ul className="ml-4 list-disc list-outside text-xs space-y-0.5 mt-1">
                                                             {foundOt.mecanizadoSubTasks?.filter(stId => reportSubTasks.includes(stId)).map(stId => allMecanizadoSubTasks.find(s => s.id === stId)?.label).filter(Boolean).map(label => (<li key={label}>{label}</li>))}
                                                             {foundOt.mecanizadoOtros && reportSubTasks.includes('otros') && (<li>Otros: {foundOt.mecanizadoOtros}</li>)}
@@ -475,7 +549,7 @@ export default function TechnicalReportsPage() {
                                             </li>
                                         ))}
                                     </ul>
-                                 </div>
+                                </div>
                             </CardContent>
                         </Card>
                     )}
@@ -562,9 +636,14 @@ export default function TechnicalReportsPage() {
                                      )}
                                 </div>
                                 <div className="flex justify-end">
-                                    <Button variant="outline" size="sm" disabled>
-                                        <FilePlus2 className="mr-2 h-4 w-4" /> Subir Otra Imagen
-                                    </Button>
+                                    <Dialog open={isUploadDialogOpen} onOpenChange={setIsUploadDialogOpen}>
+                                        <DialogTrigger asChild>
+                                            <Button variant="outline" size="sm">
+                                                <FilePlus2 className="mr-2 h-4 w-4" /> Subir Otra Imagen
+                                            </Button>
+                                        </DialogTrigger>
+                                        <UploadDialog onUpload={() => { setIsUploadDialogOpen(false); handleSearch(); }} otId={foundOt.id} />
+                                    </Dialog>
                                 </div>
                             </CardContent>
                         </Card>
@@ -673,5 +752,3 @@ export default function TechnicalReportsPage() {
         </div>
     );
 }
-
-  
