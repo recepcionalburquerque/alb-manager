@@ -24,8 +24,10 @@ const get = (obj: any, path: string, defaultValue: any = '') => {
 export default function ReportTemplatePage({ params }: { params: { id: string } }) {
   const [reportData, setReportData] = useState<OtForReport | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
+    setIsClient(true);
     if (params.id) {
       getOtForReport(params.id)
         .then(data => {
@@ -45,7 +47,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
     window.print();
   };
   
-  if (isLoading) {
+  if (isLoading || !isClient) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-gray-100 print:hidden">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
