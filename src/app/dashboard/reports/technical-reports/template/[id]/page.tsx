@@ -6,16 +6,16 @@ import dynamic from 'next/dynamic';
 import { Separator } from '@/components/ui/separator';
 import { Check, Loader2, Download } from 'lucide-react';
 import Image from 'next/image';
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
 import { getOtForReport } from '@/lib/firestore';
-import type { OtForReport, EnsayoData, RepuestoInforme, ImagenInforme } from '@/lib/types';
+import type { OtForReport, EnsayoData } from '@/lib/types';
 import { availableTasks, mecanizadoSubTasks } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
+// Dynamically import Logo to prevent SSR issues (hydration errors)
 const Logo = dynamic(() => import('@/components/logo').then(mod => mod.Logo), { ssr: false });
+
 
 // Helper to safely access nested properties
 const get = (obj: any, path: string, defaultValue: any = '') => {
@@ -25,10 +25,10 @@ const get = (obj: any, path: string, defaultValue: any = '') => {
 export default function ReportTemplatePage({ params }: { params: { id: string } }) {
   const [reportData, setReportData] = useState<OtForReport | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const reportRef = useRef<HTMLDivElement>(null);
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
+    setIsClient(true);
     if (params.id) {
       getOtForReport(params.id)
         .then(data => {
@@ -43,34 +43,14 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
         });
     }
   }, [params.id]);
-
-  const handleDownload = () => {
-    if (!reportRef.current || !reportData) return;
-    setIsGenerating(true);
-
-    const doc = new jsPDF({
-        orientation: 'p',
-        unit: 'mm',
-        format: 'a4'
-    });
-    
-    setTimeout(() => {
-      doc.html(reportRef.current!, {
-          callback: function (doc) {
-              doc.save(`Informe-OT-${reportData.id}.pdf`);
-              setIsGenerating(false);
-          },
-          margin: [15, 15, 15, 15],
-          autoPaging: 'text',
-          width: 180,
-          windowWidth: reportRef.current!.scrollWidth
-      });
-    }, 100); 
+  
+  const handlePrint = () => {
+    window.print();
   };
   
   if (isLoading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-white">
+      <div className="flex h-screen w-full items-center justify-center bg-gray-100">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
         <p className="ml-4 text-lg text-muted-foreground">Cargando datos del informe...</p>
       </div>
@@ -79,7 +59,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
 
   if (!reportData) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-white text-destructive">
+      <div className="flex h-screen w-full items-center justify-center bg-gray-100 text-destructive">
         <p>Error: No se pudieron cargar los datos del informe para la OT {params.id}.</p>
       </div>
     );
@@ -91,24 +71,18 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
   const otrosMecanizado = reportData.informe?.subTareasMecanizadoSeleccionadas?.includes('otros') ? reportData.mecanizadoOtros : null;
 
   return (
-    <div className="bg-gray-100 min-h-screen py-8">
-        <div 
-            className="fixed bottom-6 right-6 z-50"
-        >
-            <Button onClick={handleDownload} disabled={isGenerating} size="lg">
-                {isGenerating ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                    <Download className="mr-2 h-4 w-4" />
-                )}
-                {isGenerating ? 'Generando...' : 'Descargar PDF'}
+    <div className="bg-gray-100 min-h-screen py-8 print:bg-white print:py-0">
+        <div className="fixed bottom-6 right-6 z-50 print:hidden">
+            <Button onClick={handlePrint} size="lg">
+                <Download className="mr-2 h-4 w-4" />
+                Descargar PDF
             </Button>
         </div>
-        <div ref={reportRef} className="bg-white text-black w-[210mm] min-h-[297mm] mx-auto shadow-lg p-12 text-gray-900">
+        <div className="bg-white text-black w-[210mm] min-h-[297mm] mx-auto shadow-lg p-12 text-gray-900 print:shadow-none print:border-none print:p-0 print:m-0">
         
             <header className="flex justify-between items-center mb-8">
                 <div className="flex items-center gap-4">
-                    <Logo className="h-24 w-24 text-accent" />
+                    {isClient && <Logo className="h-24 w-24 text-accent" />}
                     <div>
                         <h1 className="font-headline text-3xl font-bold text-primary">INFORME TÉCNICO</h1>
                         <p className="text-gray-600">Alburquerque S.R.L.</p>
@@ -116,7 +90,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                 </div>
                 <div className="text-right">
                     <p><span className="font-bold">OT N°:</span> {reportData.id}</p>
-                    <p><span className="font-bold">Fecha:</span> {reportData.informe?.ensayos?.vacio ? new Date().toLocaleDateString('es-AR') : 'N/A'}</p>
+                    <p><span className="font-bold">Fecha:</span> {new Date().toLocaleDateString('es-AR')}</p>
                 </div>
             </header>
 
@@ -137,7 +111,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                 <p className="text-sm leading-relaxed whitespace-pre-wrap">{reportData.informe?.descripcionTrabajo || 'No se proporcionó descripción.'}</p>
             </section>
 
-            <section className="mb-8 break-inside-avoid">
+            <section className="mb-8" style={{ breakInside: 'avoid' }}>
                 <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">ENSAYOS ELÉCTRICOS Y MEDICIONES</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <table className="w-full text-sm border-collapse">
@@ -228,7 +202,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
             </section>
             
             {reportData.informe?.tareasSeleccionadas && reportData.informe.tareasSeleccionadas.length > 0 && (
-                <section className="mb-8 break-inside-avoid">
+                <section className="mb-8" style={{ breakInside: 'avoid' }}>
                     <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">TAREAS REALIZADAS</h2>
                     <ul className="grid grid-cols-2 gap-x-8 gap-y-1">
                         {tareasSeleccionadas.map((tarea, index) => (
@@ -249,7 +223,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
             )}
 
             {reportData.informe?.repuestosSeleccionados && reportData.informe.repuestosSeleccionados.length > 0 && (
-                <section className="mb-8 break-inside-avoid">
+                <section className="mb-8" style={{ breakInside: 'avoid' }}>
                     <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">REPUESTOS UTILIZADOS</h2>
                     <ul className="grid grid-cols-2 gap-x-8 gap-y-1">
                         {reportData.informe.repuestosSeleccionados.map((repuesto, index) => (
@@ -263,11 +237,11 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
             )}
 
             {reportData.informe?.imagenesSeleccionadas && reportData.informe.imagenesSeleccionadas.length > 0 && (
-                <section className="mb-8 break-inside-avoid">
+                <section className="mb-8" style={{ breakInside: 'avoid' }}>
                     <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">REGISTRO FOTOGRÁFICO</h2>
                     <div className="grid grid-cols-3 gap-4">
                         {reportData.informe.imagenesSeleccionadas.map((img, index) => (
-                            <div key={index} className="aspect-w-4 aspect-h-3">
+                            <div key={index} className="aspect-w-4 aspect-h-3" style={{ breakInside: 'avoid' }}>
                                 <Image src={img.src} alt={`Registro ${index + 1}`} width={300} height={225} className="rounded-md object-cover border" data-ai-hint="equipment photo" />
                             </div>
                         ))}
@@ -276,15 +250,15 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
             )}
 
             {reportData.informe?.imagenesEnsayos && Object.values(reportData.informe.imagenesEnsayos).flat().length > 0 && (
-                <section className="mb-8 break-inside-avoid">
+                <section className="mb-8" style={{ breakInside: 'avoid' }}>
                     <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">ANEXO: INFORMES INSTRUMENTALES</h2>
                     {Object.entries(reportData.informe.imagenesEnsayos).map(([category, urls]) => (
                         urls.length > 0 && (
-                        <div key={category} className="mb-4">
+                        <div key={category} className="mb-4" style={{ breakInside: 'avoid' }}>
                             <h3 className="font-semibold capitalize border-b mb-2">{category.replace('_', ' ')}</h3>
                             <div className="grid grid-cols-2 gap-4">
                                 {urls.map((url, index) => (
-                                    <div key={index} className="aspect-w-16 aspect-h-9">
+                                    <div key={index} className="aspect-w-16 aspect-h-9" style={{ breakInside: 'avoid' }}>
                                         <Image src={url} alt={`Anexo ${category} ${index + 1}`} width={400} height={225} className="rounded-md object-cover border" />
                                     </div>
                                 ))}
@@ -295,7 +269,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                 </section>
             )}
             
-            <footer className="text-center text-xs text-gray-500 mt-auto pt-8">
+            <footer className="text-center text-xs text-gray-500 mt-auto pt-8 print:block" style={{ pageBreakBefore: 'auto' }}>
                 <Separator className="mb-4 bg-gray-300"/>
                 <p>Alburquerque S.R.L. - Av. de Circunvalación y Lavalle, San Miguel de Tucumán</p>
                 <p>Tel: (0381) 427-6831 - Email: info@alburquerquesrl.com.ar</p>
