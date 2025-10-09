@@ -24,6 +24,11 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   useEffect(() => {
     if (params.id) {
@@ -51,19 +56,22 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
           format: 'a4'
       });
       
-      doc.html(reportRef.current, {
-          callback: function (doc) {
-              doc.save(`Informe-OT-${reportData.id}.pdf`);
-              setIsGenerating(false);
-          },
-          margin: [15, 15, 15, 15],
-          autoPaging: 'text',
-          width: 180, // A4 width in mm minus margins
-          windowWidth: reportRef.current.scrollWidth
-      });
+      // Use a brief timeout to ensure all images and styles are fully rendered
+      setTimeout(() => {
+        doc.html(reportRef.current!, {
+            callback: function (doc) {
+                doc.save(`Informe-OT-${reportData.id}.pdf`);
+                setIsGenerating(false);
+            },
+            margin: [15, 15, 15, 15],
+            autoPaging: 'text',
+            width: 180, 
+            windowWidth: reportRef.current!.scrollWidth
+        });
+      }, 500);
   };
 
-  if (isLoading) {
+  if (!isClient || isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-white">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
