@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { Logo } from '@/components/logo';
+import dynamic from 'next/dynamic';
 import { Separator } from '@/components/ui/separator';
 import { Check, Loader2, Download } from 'lucide-react';
 import Image from 'next/image';
@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
+const Logo = dynamic(() => import('@/components/logo').then(mod => mod.Logo), { ssr: false });
+
 // Helper to safely access nested properties
 const get = (obj: any, path: string, defaultValue: any = '') => {
   return path.split('.').reduce((acc, part) => acc && acc[part], obj) || defaultValue;
@@ -25,11 +27,6 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
-  const [isClient, setIsClient] = useState(false);
-
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
 
   useEffect(() => {
     if (params.id) {
@@ -68,18 +65,9 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
           width: 180,
           windowWidth: reportRef.current!.scrollWidth
       });
-    }, 1500); // Increased timeout to ensure all assets are loaded
+    }, 100); 
   };
-
-  if (!isClient) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-white">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="ml-4 text-lg text-muted-foreground">Cargando previsualización...</p>
-      </div>
-    );
-  }
-
+  
   if (isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-white">
