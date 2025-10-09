@@ -475,6 +475,7 @@ export interface DatosInformeTecnico {
   subTareasMecanizadoSeleccionadas: string[];
   repuestosSeleccionados: RepuestoInforme[];
   imagenesSeleccionadas: ImagenInforme[];
+  imagenesEnsayos?: Record<string, string[]>;
 }
 
 export interface OtForReport extends OT {

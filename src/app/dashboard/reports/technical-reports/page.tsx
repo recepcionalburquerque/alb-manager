@@ -1,30 +1,26 @@
 // src/app/dashboard/reports/technical-reports/page.tsx
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Search, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings, UploadCloud, Newspaper, Save } from "lucide-react";
+import { Search, Loader2, Image as ImageIcon, Wrench, FilePlus2, CheckSquare, Zap, Edit, Settings, UploadCloud, Newspaper, Save, Trash2, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import Image from 'next/image';
-import { getOtForReport, guardarDatosInforme, uploadImageToOtTask } from '@/lib/firestore';
+import { getOtForReport, guardarDatosInforme, uploadImageToOtTask, uploadImageForReportAnnex, deleteImageFromReportAnnex } from '@/lib/firestore';
 import { availableTasks } from '@/lib/constants';
 import type { OtForReport, TaskWithImages, DatosInformeTecnico, RepuestoInforme, EnsayoData, ImagenInforme } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useDropzone } from 'react-dropzone';
-
-interface SelectedImage {
-  src: string;
-  type: 'antes' | 'despues';
-}
 
 const initialEnsayosState: EnsayoData = {
     aislacion: { u: '', v: '', w: '', unidad: 'GΩ' },
@@ -104,7 +100,7 @@ const UploadDialog = ({ onUpload, otId }: { onUpload: () => void, otId: string }
                 </div>
             </div>
             <DialogFooter>
-                <Button variant="outline" onClick={() => onUpload()}>Cancelar</Button>
+                <Button variant="outline" onClick={() => { onUpload(); setFileToUpload(null); setUploadType(null); }}>Cancelar</Button>
                 <Button onClick={handleUpload} disabled={!fileToUpload || !uploadType || isLoading}>
                     {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Confirmar y Subir
@@ -113,6 +109,82 @@ const UploadDialog = ({ onUpload, otId }: { onUpload: () => void, otId: string }
         </DialogContent>
     )
 }
+
+const AnexoUploader = ({ title, category, otId, imageUrls = [], onUpdate }: { 
+    title: string;
+    category: string;
+    otId: string;
+    imageUrls: string[];
+    onUpdate: () => void;
+}) => {
+    const [isUploading, setIsUploading] = useState(false);
+    const { toast } = useToast();
+
+    const onDrop = useCallback(async (acceptedFiles: File[]) => {
+        setIsUploading(true);
+        try {
+            for (const file of acceptedFiles) {
+                await uploadImageForReportAnnex(otId, category, file);
+            }
+            toast({ title: 'Éxito', description: `${acceptedFiles.length} imagen(es) subida(s) para ${title}.` });
+            onUpdate();
+        } catch (error) {
+            toast({ title: 'Error de Subida', description: `No se pudieron subir las imágenes para ${title}.`, variant: 'destructive' });
+        } finally {
+            setIsUploading(false);
+        }
+    }, [otId, category, title, onUpdate, toast]);
+
+    const { getRootProps, getInputProps, open } = useDropzone({ onDrop, accept: {'image/*': ['.jpeg', '.png', '.jpg']}, noClick: true, noKeyboard: true });
+
+    const handleRemove = async (url: string) => {
+        setIsUploading(true); // Reuse loading state for deletion
+        try {
+            await deleteImageFromReportAnnex(otId, category, url);
+            toast({ title: 'Imagen Eliminada', description: 'La imagen del anexo fue eliminada.' });
+            onUpdate();
+        } catch (error) {
+            toast({ title: 'Error al Eliminar', description: 'No se pudo eliminar la imagen.', variant: 'destructive' });
+        } finally {
+            setIsUploading(false);
+        }
+    };
+    
+    return (
+        <div {...getRootProps()} className="p-4 border rounded-lg space-y-3">
+            <h4 className="font-semibold">{title}</h4>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                {imageUrls.map((url) => (
+                    <div key={url} className="relative group aspect-video">
+                        <Image src={url} alt={`Anexo ${title}`} fill className="rounded-md object-cover" />
+                         <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Trash2 className="h-3 w-3" />
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>¿Eliminar Imagen?</AlertDialogTitle>
+                                    <AlertDialogDescription>Esta acción no se puede deshacer y la imagen se eliminará permanentemente.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleRemove(url)}>Eliminar</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </div>
+                ))}
+                 <div className="aspect-video flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer" onClick={open}>
+                    <input {...getInputProps()} />
+                    {isUploading ? <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /> : <UploadCloud className="h-6 w-6 text-muted-foreground" />}
+                    <span className="text-xs text-muted-foreground text-center">Añadir Foto</span>
+                </div>
+            </div>
+        </div>
+    );
+};
 
 
 export default function TechnicalReportsPage() {
@@ -139,7 +211,7 @@ export default function TechnicalReportsPage() {
     const [isSaving, setIsSaving] = useState(false);
 
 
-    const handleSearch = async () => {
+    const handleSearch = useCallback(async () => {
         if (!searchQuery) return;
         setIsLoading(true);
         setFoundOt(null);
@@ -180,7 +252,7 @@ export default function TechnicalReportsPage() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [searchQuery, toast]);
     
     const { images, completedTasks, repuestosParaInforme } = useMemo(() => {
         if (!foundOt) return { images: { antes: [], despues: [] }, completedTasks: [], repuestosParaInforme: [] };
@@ -267,11 +339,11 @@ export default function TechnicalReportsPage() {
         value: string
     ) => {
         setEnsayosData(prev => {
-            const newState = JSON.parse(JSON.stringify(prev)); // Deep copy to avoid mutation issues
+            const newState = JSON.parse(JSON.stringify(prev)); // Deep copy
     
             if (category === 'vacio') {
-                const [subCategory, phase] = field.split('.'); // e.g., 'tension.u'
-                newState.vacio[subCategory as 'tension' | 'corriente'][phase as 'u'|'v'|'w'] = value;
+                const [subCategory, phase] = field.split('.') as ['tension' | 'corriente', 'u' | 'v' | 'w'];
+                newState.vacio[subCategory][phase] = value;
             } else if (category === 'termica') {
                 newState.termica = value;
             } else {
@@ -293,6 +365,7 @@ export default function TechnicalReportsPage() {
             subTareasMecanizadoSeleccionadas: reportSubTasks,
             repuestosSeleccionados: repuestosParaInforme,
             imagenesSeleccionadas: selectedImages,
+            imagenesEnsayos: foundOt.informe?.imagenesEnsayos || {},
         };
         
         try {
@@ -642,7 +715,7 @@ export default function TechnicalReportsPage() {
                                                 <FilePlus2 className="mr-2 h-4 w-4" /> Subir Otra Imagen
                                             </Button>
                                         </DialogTrigger>
-                                        <UploadDialog onUpload={() => { setIsUploadDialogOpen(false); handleSearch(); }} otId={foundOt.id} />
+                                        <UploadDialog onUpload={handleSearch} otId={foundOt.id} />
                                     </Dialog>
                                 </div>
                             </CardContent>
@@ -656,47 +729,35 @@ export default function TechnicalReportsPage() {
                                 <CardDescription>Adjunte las imágenes exportadas por el instrumental para respaldar las mediciones.</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6">
-                                <div className="p-4 border rounded-lg space-y-3">
-                                    <h4 className="font-semibold">Resistencia de Aislación</h4>
-                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                        {Array.from({ length: 6 }).map((_, i) => (
-                                             <div key={`aislacion-${i}`} className="aspect-video flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
-                                                <UploadCloud className="h-6 w-6 text-muted-foreground" />
-                                                <span className="text-xs text-muted-foreground text-center">Añadir Foto</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                                 <div className="p-4 border rounded-lg space-y-3">
-                                    <h4 className="font-semibold">Resistencia Óhmica</h4>
-                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                        {Array.from({ length: 3 }).map((_, i) => (
-                                             <div key={`ohmica-${i}`} className="aspect-video flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
-                                                <UploadCloud className="h-6 w-6 text-muted-foreground" />
-                                                <span className="text-xs text-muted-foreground text-center">Añadir Foto</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
+                                <AnexoUploader 
+                                    title="Resistencia de Aislación" 
+                                    category="aislacion"
+                                    otId={foundOt.id}
+                                    imageUrls={foundOt.informe?.imagenesEnsayos?.aislacion || []}
+                                    onUpdate={handleSearch}
+                                />
+                                <AnexoUploader 
+                                    title="Resistencia Óhmica" 
+                                    category="ohmica"
+                                    otId={foundOt.id}
+                                    imageUrls={foundOt.informe?.imagenesEnsayos?.ohmica || []}
+                                    onUpdate={handleSearch}
+                                />
                                 <div className="grid md:grid-cols-2 gap-6">
-                                    <div className="p-4 border rounded-lg space-y-3">
-                                        <h4 className="font-semibold">Control de Vibraciones</h4>
-                                        <div className="grid grid-cols-2 gap-2">
-                                            {Array.from({ length: 4 }).map((_, i) => (
-                                                <div key={`vibracion-${i}`} className="aspect-video flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
-                                                    <UploadCloud className="h-6 w-6 text-muted-foreground" />
-                                                    <span className="text-xs text-muted-foreground text-center">Añadir Foto</span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <div className="p-4 border rounded-lg space-y-3">
-                                        <h4 className="font-semibold">Balanceo Dinámico</h4>
-                                         <div className="aspect-video flex flex-col gap-2 h-full w-full items-center justify-center rounded-md border-2 border-dashed border-input hover:bg-muted cursor-pointer">
-                                            <UploadCloud className="h-6 w-6 text-muted-foreground" />
-                                            <span className="text-xs text-muted-foreground text-center">Añadir Informe</span>
-                                        </div>
-                                    </div>
+                                   <AnexoUploader 
+                                        title="Control de Vibraciones" 
+                                        category="vibraciones"
+                                        otId={foundOt.id}
+                                        imageUrls={foundOt.informe?.imagenesEnsayos?.vibraciones || []}
+                                        onUpdate={handleSearch}
+                                    />
+                                    <AnexoUploader 
+                                        title="Balanceo Dinámico" 
+                                        category="balanceo"
+                                        otId={foundOt.id}
+                                        imageUrls={foundOt.informe?.imagenesEnsayos?.balanceo || []}
+                                        onUpdate={handleSearch}
+                                    />
                                 </div>
                             </CardContent>
                         </Card>
