@@ -239,12 +239,12 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
             )}
 
             {reportData.informe?.imagenesSeleccionadas && reportData.informe.imagenesSeleccionadas.length > 0 && (
-                <section className="mb-8" style={{ breakInside: 'avoid' }}>
+                 <section className="mb-8" style={{ breakInside: 'avoid' }}>
                     <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">REGISTRO FOTOGRÁFICO</h2>
                     <div className="grid grid-cols-3 gap-4">
                         {reportData.informe.imagenesSeleccionadas.map((img, index) => (
-                            <div key={index} className="aspect-w-4 aspect-h-3" style={{ breakInside: 'avoid' }}>
-                                <Image src={img.src} alt={`Registro ${index + 1}`} width={300} height={225} className="rounded-md object-cover border max-w-full" data-ai-hint="equipment photo" />
+                            <div key={index} className="relative aspect-video" style={{ breakInside: 'avoid' }}>
+                                <Image src={img.src} alt={`Registro ${index + 1}`} fill className="rounded-md object-cover border" data-ai-hint="equipment photo" />
                             </div>
                         ))}
                     </div>
@@ -260,8 +260,8 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                             <h3 className="font-semibold capitalize border-b mb-2">{category.replace('_', ' ')}</h3>
                             <div className="grid grid-cols-2 gap-4">
                                 {urls.map((url, index) => (
-                                    <div key={index} className="aspect-w-16 aspect-h-9" style={{ breakInside: 'avoid' }}>
-                                        <Image src={url} alt={`Anexo ${category} ${index + 1}`} width={400} height={225} className="rounded-md object-cover border max-w-full" />
+                                    <div key={index} className="relative aspect-video" style={{ breakInside: 'avoid' }}>
+                                        <Image src={url} alt={`Anexo ${category} ${index + 1}`} fill className="rounded-md object-cover border" />
                                     </div>
                                 ))}
                             </div>
