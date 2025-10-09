@@ -27,6 +27,7 @@ import {
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
+import imageCompression from 'browser-image-compression';
 import type {
     CurrentTaskInfo,
     CompletedTask,
@@ -1906,7 +1907,7 @@ export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistory
 // --- Image Upload Management ---
 const storage = getStorage();
 
-export const uploadImageAndUpdateDoc = (
+export const uploadImageAndUpdateDoc = async (
     file: File,
     storagePath: string,
     collectionName: 'tasks' | 'requirements',
@@ -1915,9 +1916,27 @@ export const uploadImageAndUpdateDoc = (
     onComplete: (downloadURL: string) => void,
     onError: (error: Error) => void
 ) => {
+    let fileToUpload = file;
+    const FIVE_HUNDRED_KB = 500 * 1024;
+    // Check if the file is larger than 500 KB to decide on compression
+    if (file.size > FIVE_HUNDRED_KB) {
+        try {
+            const options = {
+                maxSizeMB: 1.5,
+                maxWidthOrHeight: 1920,
+                useWebWorker: true,
+            };
+            const compressedFile = await imageCompression(file, options);
+            fileToUpload = compressedFile;
+        } catch (compressionError) {
+            console.error("Error compressing image, uploading original:", compressionError);
+            // If compression fails, upload the original file.
+        }
+    }
+    
     const filePath = `${storagePath}/${file.name}_${Date.now()}`;
     const storageRef = ref(storage, filePath);
-    const uploadTask = uploadBytesResumable(storageRef, file);
+    const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
 
     uploadTask.on('state_changed',
         (snapshot) => {
@@ -1929,19 +1948,22 @@ export const uploadImageAndUpdateDoc = (
             onError(error);
         },
         async () => {
-            const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-            
-            const docRef = doc(db, collectionName, documentId);
-            await updateDoc(docRef, {
-                imageUrls: arrayUnion(downloadURL)
-            });
-
-            onComplete(downloadURL);
+            try {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                const docRef = doc(db, collectionName, documentId);
+                await updateDoc(docRef, {
+                    imageUrls: arrayUnion(downloadURL)
+                });
+                onComplete(downloadURL);
+            } catch (firestoreError) {
+                console.error("Firestore update failed:", firestoreError);
+                onError(firestoreError as Error);
+            }
         }
     );
 };
 
-export const deleteImageAndUpdateDoc = async (fileUrl: string, collectionName: 'tasks' | 'requirements', documentId: string) => {
+export const deleteImageAndUpdateDoc = async (fileUrl: string, collectionName: 'tasks' | 'requirements' | 'ots', documentId: string, annexCategory?: string) => {
     await waitForAuth();
     const storageRef = ref(storage, fileUrl);
     
@@ -1950,7 +1972,15 @@ export const deleteImageAndUpdateDoc = async (fileUrl: string, collectionName: '
 
     // 2. Delete from Firestore array
     const docRef = doc(db, collectionName, documentId);
-    await updateDoc(docRef, { imageUrls: arrayRemove(fileUrl) });
+    let updatePayload;
+
+    if (collectionName === 'ots' && annexCategory) {
+        updatePayload = { [`informe.imagenesEnsayos.${annexCategory}`]: arrayRemove(fileUrl) };
+    } else {
+        updatePayload = { imageUrls: arrayRemove(fileUrl) };
+    }
+    
+    await updateDoc(docRef, updatePayload);
 };
 
 export async function uploadImageToOtTask(
@@ -1977,7 +2007,7 @@ export async function uploadImageToOtTask(
     const taskId = taskDoc.id;
 
     // 2. Upload the file and get the URL using the existing utility
-    return new Promise<string>(async (resolve, reject) => {
+    return new Promise<string>((resolve, reject) => {
         try {
             uploadImageAndUpdateDoc(
                 file,
@@ -1994,39 +2024,90 @@ export async function uploadImageToOtTask(
     });
 }
 
-
-// --- Calendar Event Management ---
-export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'createdBy' | 'createdAt'>, eventId?: string): Promise<void> {
+export async function uploadImageForReportAnnex(otId: string, category: string, file: File): Promise<void> {
     await waitForAuth();
-    const user = auth.currentUser;
-    if (!user) throw new Error("User not authenticated.");
 
-    const docRef = eventId ? doc(CalendarEventsCollection, eventId) : doc(CalendarEventsCollection);
-    
-    const baseData: CalendarEvent = {
-        id: docRef.id,
-        ...eventData,
-        createdBy: user.uid,
-        createdAt: Date.now(),
-    };
-    
-    if (eventId) {
-        const existingDoc = await getDoc(docRef);
-        if (existingDoc.exists()) {
-            baseData.createdAt = existingDoc.data().createdAt;
+    return new Promise<void>(async (resolve, reject) => {
+        let fileToUpload = file;
+        const FIVE_HUNDRED_KB = 500 * 1024;
+        if (file.size > FIVE_HUNDRED_KB) {
+            try {
+                const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+                fileToUpload = await imageCompression(file, options);
+            } catch (compressionError) {
+                console.error("Error compressing image, uploading original:", compressionError);
+            }
         }
+        
+        const filePath = `ots/${otId}/informe-anexos/${category}/${file.name}_${Date.now()}`;
+        const storageRef = ref(storage, filePath);
+        const uploadTask = uploadBytesResumable(storageRef, fileToUpload);
+
+        uploadTask.on('state_changed', 
+            () => {}, // Progress
+            (error) => reject(error), // Error
+            async () => {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                const otRef = doc(db, 'ots', otId);
+                await updateDoc(otRef, {
+                    [`informe.imagenesEnsayos.${category}`]: arrayUnion(downloadURL)
+                });
+                resolve();
+            }
+        );
+    });
+}
+
+export async function deleteImageFromReportAnnex(otId: string, category: string, fileUrl: string): Promise<void> {
+    await waitForAuth();
+    const storageRef = ref(storage, fileUrl);
+    
+    await deleteObject(storageRef);
+
+    const docRef = doc(db, 'ots', otId);
+    await updateDoc(docRef, { [`informe.imagenesEnsayos.${category}`]: arrayRemove(fileUrl) });
+};
+
+
+// --- Technical Report Helpers ---
+export async function getOtForReport(otId: string): Promise<OtForReport | null> {
+    await waitForAuth();
+    const otRef = doc(OTsCollection, otId.toUpperCase());
+    const otSnap = await getDoc(otRef);
+
+    if (!otSnap.exists()) {
+        throw new Error("OT no encontrada.");
     }
 
-    await setDoc(docRef, baseData, { merge: true });
+    const otData = otSnap.data() as OT;
+    if (otData.status !== 'En Proceso' && otData.status !== 'Finalizado') {
+        throw new Error("Solo se pueden generar informes para OTs 'En Proceso' o 'Finalizadas'.");
+    }
+
+    const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+    const tasksSnap = await getDocs(tasksQuery);
+    const tasksData = tasksSnap.docs.map(doc => doc.data() as TaskWithImages);
+    
+    const voucherQuery = query(ValesRepuestosCollection, where('otId', '==', otId), limit(1));
+    const voucherSnap = await getDocs(voucherQuery);
+    const voucherData = voucherSnap.empty ? null : voucherSnap.docs[0].data() as SparePartsVoucher;
+
+    return {
+        ...otData,
+        tasksData,
+        voucherData,
+    };
 }
 
-export async function deleteCalendarEvent(eventId: string): Promise<void> {
+export async function guardarDatosInforme(otId: string, informe: DatosInformeTecnico): Promise<void> {
     await waitForAuth();
-    const eventRef = doc(CalendarEventsCollection, eventId);
-    await deleteDoc(eventRef);
+    const otRef = doc(db, 'ots', otId);
+    await updateDoc(otRef, { informe });
 }
 
-// --- NEW Editor de Registros (Operario) ---
+
+
+// --- NEW Timeline Event Editing ---
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 export async function getOperatorDailyTimeline(userId: string, dateRange: { from: Date; to: Date }): Promise<TimelineEvent[]> {
@@ -2327,40 +2408,3 @@ export async function addTaskSession(data: {
         await reEvaluateOtStatus(otId);
     }
 }
-
-// --- Technical Report Helpers ---
-export async function getOtForReport(otId: string): Promise<OtForReport | null> {
-    await waitForAuth();
-    const otRef = doc(OTsCollection, otId.toUpperCase());
-    const otSnap = await getDoc(otRef);
-
-    if (!otSnap.exists()) {
-        throw new Error("OT no encontrada.");
-    }
-
-    const otData = otSnap.data() as OT;
-    if (otData.status !== 'En Proceso' && otData.status !== 'Finalizado') {
-        throw new Error("Solo se pueden generar informes para OTs 'En Proceso' o 'Finalizadas'.");
-    }
-
-    const tasksQuery = query(TasksCollection, where('otId', '==', otId));
-    const tasksSnap = await getDocs(tasksQuery);
-    const tasksData = tasksSnap.docs.map(doc => doc.data() as TaskWithImages);
-    
-    const voucherQuery = query(ValesRepuestosCollection, where('otId', '==', otId), limit(1));
-    const voucherSnap = await getDocs(voucherQuery);
-    const voucherData = voucherSnap.empty ? null : voucherSnap.docs[0].data() as SparePartsVoucher;
-
-    return {
-        ...otData,
-        tasksData,
-        voucherData,
-    };
-}
-
-export async function guardarDatosInforme(otId: string, informe: DatosInformeTecnico): Promise<void> {
-    await waitForAuth();
-    const otRef = doc(db, 'ots', otId);
-    await updateDoc(otRef, { informe });
-}
-
