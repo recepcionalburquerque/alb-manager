@@ -60,7 +60,7 @@ export function createImageThumbnail(imageUrl: string, options: { width: number;
         }
 
         const img = new Image();
-        img.crossOrigin = 'Anonymous'; // This is the crucial part for Firebase Storage URLs
+        img.crossOrigin = 'Anonymous'; 
 
         img.onload = () => {
             const canvas = document.createElement('canvas');
@@ -77,7 +77,6 @@ export function createImageThumbnail(imageUrl: string, options: { width: number;
 
             let renderableWidth, renderableHeight, xStart, yStart;
 
-            // This logic replicates object-cover
             if (imgAspectRatio < canvasAspectRatio) {
                 renderableWidth = options.width;
                 renderableHeight = renderableWidth / imgAspectRatio;
@@ -94,13 +93,10 @@ export function createImageThumbnail(imageUrl: string, options: { width: number;
             resolve(canvas.toDataURL('image/jpeg', 0.9));
         };
 
-        img.onerror = (error) => {
-            // This will now correctly report CORS errors if they still occur
-            console.error('Image load error:', error);
-            reject(new Error(`Failed to load image from URL due to a network or CORS error: ${imageUrl}`));
+        img.onerror = () => {
+            reject(new Error(`Failed to load image from URL: ${imageUrl}`));
         };
-
-        // Start loading the image
+        
         img.src = imageUrl;
     });
 }

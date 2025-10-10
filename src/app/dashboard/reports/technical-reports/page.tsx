@@ -412,41 +412,27 @@ export default function TechnicalReportsPage() {
         setIsSaving(true);
     
         try {
-            // Generate thumbnails for selected images
-            const thumbnailPromises = selectedImages.map(img => 
-                createImageThumbnail(img.src, { width: 400, height: 300 })
-            );
-            const thumbnailDataUrls = await Promise.all(thumbnailPromises);
-            
-            const processedImages = selectedImages.map((img, index) => ({
-                ...img,
-                src: thumbnailDataUrls[index] // Replace original URL with data URL
-            }));
-    
             const reportData: DatosInformeTecnico = {
                 descripcionTrabajo,
                 ensayos: ensayosData,
                 tareasSeleccionadas: reportTasks,
                 subTareasMecanizadoSeleccionadas: reportSubTasks,
                 repuestosSeleccionados: reportParts,
-                imagenesSeleccionadas: processedImages,
+                imagenesSeleccionadas: selectedImages,
                 imagenesEnsayos: foundOt.informe?.imagenesEnsayos || {},
             };
     
-            const fullReportPayload = {
+            const fullReportPayload: OtForReport = {
                 ...foundOt,
                 informe: reportData,
             };
     
-            // Save the processed data to sessionStorage
             sessionStorage.setItem('tempReportData', JSON.stringify(fullReportPayload));
-    
-            // Open the new template page
             window.open(`/informe-tecnico/${foundOt.id}`, '_blank');
     
         } catch (error) {
             console.error("Error generating PDF data:", error);
-            toast({ title: "Error", description: "No se pudieron procesar las imágenes para el informe.", variant: "destructive" });
+            toast({ title: "Error", description: "Ocurrió un error al preparar los datos para el informe.", variant: "destructive" });
         } finally {
             setIsSaving(false);
         }

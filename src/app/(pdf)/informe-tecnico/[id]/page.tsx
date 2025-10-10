@@ -30,8 +30,6 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
             if (data.id.toUpperCase() === params.id.toUpperCase()) {
                 setReportData(data);
                 setIsLoading(false);
-                // Optional: clear the data after reading to avoid showing stale data on another visit.
-                // sessionStorage.removeItem('tempReportData');
                 return;
             }
         }
@@ -255,7 +253,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                     <div className="grid grid-cols-3 gap-4">
                         {reportData.informe.imagenesSeleccionadas.map((img, index) => (
                             <div key={index} className="relative aspect-video" style={{ breakInside: 'avoid' }}>
-                                <Image src={img.src} alt={`Registro ${index + 1}`} fill className="rounded-md object-cover border" data-ai-hint="equipment photo" />
+                                <Image src={img.src} alt={`Registro ${index + 1}`} width={400} height={300} className="rounded-md object-cover border" data-ai-hint="equipment photo" />
                             </div>
                         ))}
                     </div>
@@ -272,7 +270,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                             <div className="grid grid-cols-2 gap-4">
                                 {urls.map((url, index) => (
                                     <div key={index} className="relative aspect-video" style={{ breakInside: 'avoid' }}>
-                                        <Image src={url} alt={`Anexo ${category} ${index + 1}`} fill className="rounded-md object-cover border" />
+                                        <Image src={url} alt={`Anexo ${category} ${index + 1}`} width={400} height={225} className="rounded-md object-cover border" />
                                     </div>
                                 ))}
                             </div>
