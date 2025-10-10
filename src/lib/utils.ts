@@ -60,7 +60,7 @@ export function createImageThumbnail(imageUrl: string, options: { width: number;
         }
 
         const img = new Image();
-        img.crossOrigin = 'Anonymous'; // Required for loading images from another origin (like Firebase Storage)
+        img.crossOrigin = 'Anonymous'; // Crucial for loading cross-origin images into a canvas
         img.src = imageUrl;
 
         img.onload = () => {
