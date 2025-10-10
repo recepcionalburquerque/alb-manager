@@ -45,3 +45,61 @@ export function calculateEffectiveTime(task: Partial<CurrentTaskInfo>): number {
   
   return accumulatedTime + activeDuration;
 }
+
+/**
+ * Creates a thumbnail of an image by scaling and cropping it to fit the desired dimensions,
+ * mimicking the "object-cover" CSS behavior.
+ * @param imageUrl The URL of the source image.
+ * @param options The target width and height for the thumbnail.
+ * @returns A Promise that resolves with a data URL (jpeg) of the thumbnail.
+ */
+export function createImageThumbnail(imageUrl: string, options: { width: number; height: number }): Promise<string> {
+    return new Promise((resolve, reject) => {
+        if (typeof window === 'undefined') {
+            return reject(new Error('This function can only run in the browser.'));
+        }
+
+        const img = new Image();
+        img.crossOrigin = 'Anonymous'; // Required for loading images from another origin (like Firebase Storage)
+        img.src = imageUrl;
+
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = options.width;
+            canvas.height = options.height;
+            const ctx = canvas.getContext('2d');
+
+            if (!ctx) {
+                return reject(new Error('Failed to get canvas context.'));
+            }
+
+            const imgAspectRatio = img.width / img.height;
+            const canvasAspectRatio = options.width / options.height;
+
+            let renderableWidth, renderableHeight, xStart, yStart;
+
+            // Logic to replicate object-cover
+            if (imgAspectRatio < canvasAspectRatio) {
+                // Image is taller than the canvas, so we fit the width and crop the height
+                renderableWidth = options.width;
+                renderableHeight = renderableWidth / imgAspectRatio;
+                xStart = 0;
+                yStart = (options.height - renderableHeight) / 2;
+            } else {
+                // Image is wider than the canvas, so we fit the height and crop the width
+                renderableHeight = options.height;
+                renderableWidth = renderableHeight * imgAspectRatio;
+                yStart = 0;
+                xStart = (options.width - renderableWidth) / 2;
+            }
+
+            ctx.drawImage(img, xStart, yStart, renderableWidth, renderableHeight);
+            
+            resolve(canvas.toDataURL('image/jpeg', 0.9)); // Return as a high-quality JPEG
+        };
+
+        img.onerror = () => {
+            reject(new Error(`Failed to load image from URL: ${imageUrl}`));
+        };
+    });
+}

@@ -21,6 +21,7 @@ import { availableTasks } from '@/lib/constants';
 import type { OtForReport, TaskWithImages, DatosInformeTecnico, RepuestoInforme, EnsayoData, ImagenInforme } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useDropzone } from 'react-dropzone';
+import { createImageThumbnail } from '@/lib/utils';
 
 const initialEnsayosState: EnsayoData = {
     aislacion: { u: '', v: '', w: '', unidad: 'GΩ' },
@@ -408,12 +409,47 @@ export default function TechnicalReportsPage() {
 
     const handleGeneratePdf = async () => {
         if (!foundOt) return;
-        
-        // First, ensure the latest data is saved
-        await handleSaveProgress();
-        
-        // Then, open the new template page
-        window.open(`/dashboard/reports/technical-reports/template/${foundOt.id}`, '_blank');
+        setIsSaving(true);
+    
+        try {
+            // Generate thumbnails for selected images
+            const thumbnailPromises = selectedImages.map(img => 
+                createImageThumbnail(img.src, { width: 400, height: 300 })
+            );
+            const thumbnailDataUrls = await Promise.all(thumbnailPromises);
+            
+            const processedImages = selectedImages.map((img, index) => ({
+                ...img,
+                src: thumbnailDataUrls[index] // Replace original URL with data URL
+            }));
+    
+            const reportData: DatosInformeTecnico = {
+                descripcionTrabajo,
+                ensayos: ensayosData,
+                tareasSeleccionadas: reportTasks,
+                subTareasMecanizadoSeleccionadas: reportSubTasks,
+                repuestosSeleccionados: reportParts,
+                imagenesSeleccionadas: processedImages,
+                imagenesEnsayos: foundOt.informe?.imagenesEnsayos || {},
+            };
+    
+            const fullReportPayload = {
+                ...foundOt,
+                informe: reportData,
+            };
+    
+            // Save the processed data to sessionStorage
+            sessionStorage.setItem('tempReportData', JSON.stringify(fullReportPayload));
+    
+            // Open the new template page
+            window.open(`/informe-tecnico/${foundOt.id}`, '_blank');
+    
+        } catch (error) {
+            console.error("Error generating PDF data:", error);
+            toast({ title: "Error", description: "No se pudieron procesar las imágenes para el informe.", variant: "destructive" });
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     return (
@@ -865,6 +901,7 @@ export default function TechnicalReportsPage() {
                                 Guardar Progreso
                             </Button>
                             <Button className="w-full sm:flex-1" onClick={handleGeneratePdf} disabled={isSaving}>
+                                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                                 Previsualizar y Generar PDF
                             </Button>
                         </CardFooter>

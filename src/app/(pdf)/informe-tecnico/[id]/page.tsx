@@ -1,7 +1,7 @@
 // src/app/(pdf)/informe-tecnico/[id]/page.tsx
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Separator } from '@/components/ui/separator';
 import { Check, Loader2, Download } from 'lucide-react';
 import Image from 'next/image';
@@ -9,12 +9,7 @@ import { getOtForReport } from '@/lib/firestore';
 import type { OtForReport, EnsayoData } from '@/lib/types';
 import { availableTasks, mecanizadoSubTasks } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
-import dynamic from 'next/dynamic';
-
-const Logo = dynamic(() => import('@/components/logo').then(mod => mod.Logo), { ssr: false });
-
+import { Logo } from '@/components/logo';
 
 // Helper to safely access nested properties
 const get = (obj: any, path: string, defaultValue: any = '') => {
@@ -27,20 +22,36 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
-    setIsClient(true);
-    if (params.id) {
-      getOtForReport(params.id)
-        .then(data => {
-          if (data) {
-            setReportData(data);
-          }
-          setIsLoading(false);
-        })
-        .catch(err => {
-          console.error(err);
-          setIsLoading(false);
-        });
+    setIsClient(true); // Indicate we are on the client
+    try {
+        const storedData = sessionStorage.getItem('tempReportData');
+        if (storedData) {
+            const data = JSON.parse(storedData) as OtForReport;
+            if (data.id.toUpperCase() === params.id.toUpperCase()) {
+                setReportData(data);
+                setIsLoading(false);
+                // Optional: clear the data after reading to avoid showing stale data on another visit.
+                // sessionStorage.removeItem('tempReportData');
+                return;
+            }
+        }
+    } catch (e) {
+        console.error("Could not read report data from sessionStorage", e);
     }
+    
+    // Fallback to fetching from Firestore if sessionStorage fails or data is for a different OT
+    getOtForReport(params.id)
+      .then(data => {
+        if (data) {
+          setReportData(data);
+        }
+        setIsLoading(false);
+      })
+      .catch(err => {
+        console.error(err);
+        setIsLoading(false);
+      });
+
   }, [params.id]);
   
   const handlePrint = () => {
