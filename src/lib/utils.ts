@@ -59,17 +59,22 @@ export function createImageThumbnail(imageUrl: string, options: { width: number;
             return reject(new Error('This function can only run in the browser.'));
         }
 
+        let imageSourceUrl = imageUrl;
+
         try {
-            // Fetch the image data using CORS mode
-            const response = await fetch(imageUrl, { mode: 'cors' });
-            if (!response.ok) {
-                throw new Error(`Failed to fetch image: ${response.statusText}`);
+            // If it's a remote URL, fetch it as a blob to bypass CORS issues with canvas.
+            if (imageUrl.startsWith('http')) {
+                const response = await fetch(imageUrl);
+                if (!response.ok) {
+                    throw new Error(`Failed to fetch image: ${response.statusText}`);
+                }
+                const blob = await response.blob();
+                imageSourceUrl = URL.createObjectURL(blob);
             }
-            const blob = await response.blob();
-            const localUrl = URL.createObjectURL(blob);
 
             const img = new Image();
-            img.src = localUrl;
+            // No need for crossOrigin attribute when using a blob URL
+            img.src = imageSourceUrl;
 
             img.onload = () => {
                 const canvas = document.createElement('canvas');
@@ -78,7 +83,7 @@ export function createImageThumbnail(imageUrl: string, options: { width: number;
                 const ctx = canvas.getContext('2d');
 
                 if (!ctx) {
-                    URL.revokeObjectURL(localUrl);
+                    if (imageSourceUrl.startsWith('blob:')) URL.revokeObjectURL(imageSourceUrl);
                     return reject(new Error('Failed to get canvas context.'));
                 }
 
@@ -101,15 +106,17 @@ export function createImageThumbnail(imageUrl: string, options: { width: number;
 
                 ctx.drawImage(img, xStart, yStart, renderableWidth, renderableHeight);
                 
-                // Clean up the object URL
-                URL.revokeObjectURL(localUrl);
+                // Clean up the object URL if we created one
+                if (imageSourceUrl.startsWith('blob:')) {
+                    URL.revokeObjectURL(imageSourceUrl);
+                }
                 
                 resolve(canvas.toDataURL('image/jpeg', 0.9));
             };
 
             img.onerror = () => {
-                URL.revokeObjectURL(localUrl);
-                reject(new Error(`Failed to load image from blob URL.`));
+                if (imageSourceUrl.startsWith('blob:')) URL.revokeObjectURL(imageSourceUrl);
+                reject(new Error(`Failed to load image from URL: ${imageUrl}`));
             };
 
         } catch (error) {
