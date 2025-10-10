@@ -54,73 +54,53 @@ export function calculateEffectiveTime(task: Partial<CurrentTaskInfo>): number {
  * @returns A Promise that resolves with a data URL (jpeg) of the thumbnail.
  */
 export function createImageThumbnail(imageUrl: string, options: { width: number; height: number }): Promise<string> {
-    return new Promise(async (resolve, reject) => {
+    return new Promise((resolve, reject) => {
         if (typeof window === 'undefined') {
             return reject(new Error('This function can only run in the browser.'));
         }
 
-        let imageSourceUrl = imageUrl;
+        const img = new Image();
+        img.crossOrigin = 'Anonymous'; // This is the crucial part for Firebase Storage URLs
 
-        try {
-            // If it's a remote URL, fetch it as a blob to bypass CORS issues with canvas.
-            if (imageUrl.startsWith('http')) {
-                const response = await fetch(imageUrl);
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch image: ${response.statusText}`);
-                }
-                const blob = await response.blob();
-                imageSourceUrl = URL.createObjectURL(blob);
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = options.width;
+            canvas.height = options.height;
+            const ctx = canvas.getContext('2d');
+
+            if (!ctx) {
+                return reject(new Error('Failed to get canvas context.'));
             }
 
-            const img = new Image();
-            // No need for crossOrigin attribute when using a blob URL
-            img.src = imageSourceUrl;
+            const imgAspectRatio = img.width / img.height;
+            const canvasAspectRatio = options.width / options.height;
 
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                canvas.width = options.width;
-                canvas.height = options.height;
-                const ctx = canvas.getContext('2d');
+            let renderableWidth, renderableHeight, xStart, yStart;
 
-                if (!ctx) {
-                    if (imageSourceUrl.startsWith('blob:')) URL.revokeObjectURL(imageSourceUrl);
-                    return reject(new Error('Failed to get canvas context.'));
-                }
+            // This logic replicates object-cover
+            if (imgAspectRatio < canvasAspectRatio) {
+                renderableWidth = options.width;
+                renderableHeight = renderableWidth / imgAspectRatio;
+                xStart = 0;
+                yStart = (options.height - renderableHeight) / 2;
+            } else {
+                renderableHeight = options.height;
+                renderableWidth = renderableHeight * imgAspectRatio;
+                yStart = 0;
+                xStart = (options.width - renderableWidth) / 2;
+            }
 
-                const imgAspectRatio = img.width / img.height;
-                const canvasAspectRatio = options.width / options.height;
+            ctx.drawImage(img, xStart, yStart, renderableWidth, renderableHeight);
+            resolve(canvas.toDataURL('image/jpeg', 0.9));
+        };
 
-                let renderableWidth, renderableHeight, xStart, yStart;
+        img.onerror = (error) => {
+            // This will now correctly report CORS errors if they still occur
+            console.error('Image load error:', error);
+            reject(new Error(`Failed to load image from URL due to a network or CORS error: ${imageUrl}`));
+        };
 
-                if (imgAspectRatio < canvasAspectRatio) {
-                    renderableWidth = options.width;
-                    renderableHeight = renderableWidth / imgAspectRatio;
-                    xStart = 0;
-                    yStart = (options.height - renderableHeight) / 2;
-                } else {
-                    renderableHeight = options.height;
-                    renderableWidth = renderableHeight * imgAspectRatio;
-                    yStart = 0;
-                    xStart = (options.width - renderableWidth) / 2;
-                }
-
-                ctx.drawImage(img, xStart, yStart, renderableWidth, renderableHeight);
-                
-                // Clean up the object URL if we created one
-                if (imageSourceUrl.startsWith('blob:')) {
-                    URL.revokeObjectURL(imageSourceUrl);
-                }
-                
-                resolve(canvas.toDataURL('image/jpeg', 0.9));
-            };
-
-            img.onerror = () => {
-                if (imageSourceUrl.startsWith('blob:')) URL.revokeObjectURL(imageSourceUrl);
-                reject(new Error(`Failed to load image from URL: ${imageUrl}`));
-            };
-
-        } catch (error) {
-            reject(error);
-        }
+        // Start loading the image
+        img.src = imageUrl;
     });
 }
