@@ -64,19 +64,13 @@ import type {
     EditarPedidoData,
     OrderStatus,
     TimelineEvent,
-    DatosInformeTecnico
+    DatosInformeTecnico,
+    OtForReport
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
-
-
-// --- NEW TYPES FOR REPORT GENERATOR ---
-export interface OtForReport extends OT {
-    tasksData: TaskWithImages[];
-    voucherData: SparePartsVoucher | null;
-}
 
 
 // --- Auth Helper ---
@@ -2407,4 +2401,32 @@ export async function addTaskSession(data: {
     if (type === 'task' && otId) {
         await reEvaluateOtStatus(otId);
     }
+}
+
+// --- Calendar Event Management ---
+export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'createdBy' | 'createdAt'>, eventId?: string): Promise<string> {
+    await waitForAuth();
+    const user = auth.currentUser;
+    if (!user) throw new Error("Usuario no autenticado.");
+
+    const docRef = eventId ? doc(CalendarEventsCollection, eventId) : doc(CalendarEventsCollection);
+    
+    const finalData: Partial<CalendarEvent> = {
+        ...eventData,
+        id: docRef.id,
+    };
+
+    if (!eventId) {
+        finalData.createdBy = user.uid;
+        finalData.createdAt = Date.now();
+    }
+    
+    await setDoc(docRef, finalData, { merge: true });
+    return docRef.id;
+}
+
+export async function deleteCalendarEvent(eventId: string): Promise<void> {
+    await waitForAuth();
+    const eventRef = doc(CalendarEventsCollection, eventId);
+    await deleteDoc(eventRef);
 }
