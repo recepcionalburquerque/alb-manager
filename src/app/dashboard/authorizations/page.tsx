@@ -13,12 +13,11 @@ import { Separator } from '@/components/ui/separator';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { 
     approveSuspension, rejectSuspension,
-    approveCollaboration, rejectCollaboration,
-    type CollaborationRequest, type CollaborationRecord
+    approveCollaboration, rejectCollaboration
 } from '@/lib/firestore';
 import { onSnapshot, collection, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { CurrentTaskInfo, AuthorizationRequest, AuthorizationRecord } from '@/lib/types';
+import type { CurrentTaskInfo, AuthorizationRequest, AuthorizationRecord, CollaborationRequest, CollaborationRecord } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 

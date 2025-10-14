@@ -65,7 +65,9 @@ import type {
     OrderStatus,
     TimelineEvent,
     DatosInformeTecnico,
-    OtForReport
+    OtForReport,
+    CollaborationRequest,
+    CollaborationRecord
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';

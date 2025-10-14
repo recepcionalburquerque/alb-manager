@@ -485,4 +485,21 @@ export interface OtForReport extends OT {
     informe?: Partial<DatosInformeTecnico>;
 }
 
-  
+export interface CollaborationRequest {
+    uniqueId: string;
+    leaderTaskId: string;
+    leaderUserId: string;
+    collaboratorUserId: string;
+    otId: string;
+    taskName: string;
+    cliente: string;
+    equipo: string;
+    requestTime: number;
+}
+
+export interface CollaborationRecord extends CollaborationRequest {
+    id: string;
+    status: 'Aprobada' | 'Rechazada';
+    processedBy: string;
+    processedAt: number;
+}
