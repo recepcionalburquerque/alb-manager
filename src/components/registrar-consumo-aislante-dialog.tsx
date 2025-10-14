@@ -217,7 +217,7 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Calendar mode="single" selected={fecha} onSelect={setFecha} initialFocus />
+                                <Calendar locale={es} mode="single" selected={fecha} onSelect={setFecha} initialFocus />
                             </PopoverContent>
                         </Popover>
                     </div>
