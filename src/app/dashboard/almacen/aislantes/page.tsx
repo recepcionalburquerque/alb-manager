@@ -6,21 +6,90 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, ZapOff } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, ZapOff, History } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Aislante, OT } from '@/lib/types';
+import { Aislante, OT, HistorialMovimientoAlmacen } from '@/lib/types';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, getDocs, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, getDocs, query, where, orderBy } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { AislanteForm } from '@/components/aislante-form';
 import { AislanteImporter } from '@/components/aislante-importer';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { RegistrarConsumoAislanteDialog } from '@/components/registrar-consumo-aislante-dialog';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 const ITEMS_PER_PAGE = 10;
+
+// New component for showing history
+const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Aislante | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
+    const [history, setHistory] = useState<HistorialMovimientoAlmacen[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (isOpen && item) {
+            setIsLoading(true);
+            const q = query(
+                collection(db, 'historial_movimientos_almacen'), 
+                where('itemId', '==', item.id),
+                orderBy('fecha', 'desc')
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setHistory(snapshot.docs.map(doc => doc.data() as HistorialMovimientoAlmacen));
+                setIsLoading(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [isOpen, item]);
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Historial de Movimientos: {item?.tipo} {item?.espesor}mm</DialogTitle>
+                    <DialogDescription>Registro de todas las salidas por consumo para este ítem.</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto">
+                    {isLoading ? (
+                         <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : history.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead>Cantidad</TableHead>
+                                    <TableHead>OT Asociada</TableHead>
+                                    <TableHead>Usuario</TableHead>
+                                    <TableHead>Notas</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {history.map(mov => (
+                                    <TableRow key={mov.id}>
+                                        <TableCell>{format(new Date(mov.fecha), 'dd/MM/yyyy HH:mm', { locale: es })}</TableCell>
+                                        <TableCell className="font-medium text-red-600">{mov.cantidad.toFixed(3)} Kg</TableCell>
+                                        <TableCell>
+                                            <p className="font-mono">{mov.otInfo?.id || 'N/A'}</p>
+                                            <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
+                                        </TableCell>
+                                        <TableCell>{mov.userName}</TableCell>
+                                        <TableCell className="text-xs text-muted-foreground">{mov.notas}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-center text-muted-foreground py-10">No hay movimientos registrados para este ítem.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 export default function AislantesPage() {
     const [aislantes, setAislantes] = useState<Aislante[]>([]);
@@ -28,6 +97,8 @@ export default function AislantesPage() {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [isConsumoOpen, setIsConsumoOpen] = useState(false);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [selectedAislante, setSelectedAislante] = useState<Aislante | null>(null);
     const [editingAislante, setEditingAislante] = useState<Aislante | undefined>(undefined);
     const { toast } = useToast();
 
@@ -103,6 +174,11 @@ export default function AislantesPage() {
         XLSX.writeFile(wb, "export_aislantes.xlsx");
     };
 
+    const handleRowClick = (item: Aislante) => {
+        setSelectedAislante(item);
+        setIsHistoryOpen(true);
+    };
+
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
     const formatWeight = (amount: number) => `${amount.toFixed(2)} Kg`;
 
@@ -154,9 +230,9 @@ export default function AislantesPage() {
                         <TableBody>
                             {paginatedAislantes.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
-                                    <TableCell className="font-medium">{item.tipo}</TableCell>
-                                    <TableCell>{item.espesor.toFixed(2)}</TableCell>
-                                    <TableCell>{item.proveedor}</TableCell>
+                                    <TableCell className="font-medium cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>{item.tipo}</TableCell>
+                                    <TableCell className="cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>{item.espesor.toFixed(2)}</TableCell>
+                                    <TableCell className="cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>{item.proveedor}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center justify-center gap-2">
                                             <span>{formatWeight(item.cantidad)}</span>
@@ -181,6 +257,9 @@ export default function AislantesPage() {
                                                     <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => handleRowClick(item)}>
+                                                        <History className="mr-2 h-4 w-4" /> Ver Historial
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem onSelect={() => { setEditingAislante(item); setIsFormOpen(true); }}>
                                                         <Edit className="mr-2 h-4 w-4" /> Editar
                                                     </DropdownMenuItem>
@@ -253,6 +332,12 @@ export default function AislantesPage() {
                 isOpen={isConsumoOpen}
                 onOpenChange={setIsConsumoOpen}
                 aislantes={aislantes}
+            />
+
+            <HistoryDialog 
+                item={selectedAislante}
+                isOpen={isHistoryOpen}
+                onOpenChange={setIsHistoryOpen}
             />
         </div>
         </TooltipProvider>

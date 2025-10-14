@@ -67,7 +67,8 @@ import type {
     DatosInformeTecnico,
     OtForReport,
     CollaborationRequest,
-    CollaborationRecord
+    CollaborationRecord,
+    HistorialMovimientoAlmacen
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -117,6 +118,7 @@ const ValesRepuestosCollection = collection(db, 'valesRepuestos'); // Spare Part
 const AlmacenAlambresCollection = collection(db, 'almacen_alambres');
 const AlmacenAislantesCollection = collection(db, 'almacen_aislantes');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
+const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
 
 // --- App Settings Management ---
@@ -1772,6 +1774,7 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
 // --- Almacen: Aislante Management ---
 interface AislanteConsumptionData {
     otId: string;
+    otInfo: { id: string; cliente: string; equipo: string; };
     aislanteId: string;
     consumoKg: number;
     fecha: number; // timestamp
@@ -1782,21 +1785,44 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
     await waitForAuth();
 
     const aislanteRef = doc(AlmacenAislantesCollection, data.aislanteId);
+    const aislanteSnap = await getDoc(aislanteRef);
+    if (!aislanteSnap.exists()) {
+        throw new Error("El tipo de aislante seleccionado no existe en el inventario.");
+    }
+    const aislanteData = aislanteSnap.data() as Aislante;
 
     await runTransaction(db, async (transaction) => {
+        // 1. Read the current stock again inside the transaction for consistency
         const aislanteDoc = await transaction.get(aislanteRef);
-        if (!aislanteDoc.exists()) {
-            throw new Error("El tipo de aislante no existe.");
-        }
-        const currentStock = aislanteDoc.data().cantidad as number;
+        const currentStock = aislanteDoc.data()?.cantidad as number;
+
+        // 2. Validate stock
         if (currentStock < data.consumoKg) {
             throw new Error(`Stock insuficiente. Stock actual: ${currentStock.toFixed(2)} Kg.`);
         }
+
+        // 3. Update stock
         const newStock = currentStock - data.consumoKg;
         transaction.update(aislanteRef, { 
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
         });
+        
+        // 4. Log the movement in the history collection
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.aislanteId,
+            itemLabel: `${aislanteData.tipo} ${aislanteData.espesor}mm (${aislanteData.proveedor})`,
+            categoria: 'aislante',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoKg, // Store as negative for consumption
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
 
