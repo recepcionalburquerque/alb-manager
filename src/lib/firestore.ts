@@ -401,7 +401,9 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
         const activeCount = existingTasks.filter(t => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(t.status) && finalTaskIds.includes(t.uniqueId)).length;
         
         let newStatus: OT['status'] = 'Ingresado';
-        if (completedCount === finalTaskIds.length && finalTaskIds.length > 0) {
+        const totalAssignedTasks = finalTaskIds.length;
+
+        if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
             newStatus = 'Finalizado';
         } else if (activeCount > 0 || completedCount > 0) {
             newStatus = 'En Proceso';
