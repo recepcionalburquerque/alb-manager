@@ -52,6 +52,7 @@ import type {
     Aislante,
     SparePartsVoucher,
     Alambre,
+    Cable,
     OT,
     Priority,
     IdealTime,
@@ -68,7 +69,10 @@ import type {
     OtForReport,
     CollaborationRequest,
     CollaborationRecord,
-    HistorialMovimientoAlmacen
+    HistorialMovimientoAlmacen,
+    AlambreConsumptionData,
+    AislanteConsumptionData,
+    CableConsumptionData
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -117,6 +121,7 @@ const PedidosCollection = collection(db, 'pedidos'); // CRM Collection
 const ValesRepuestosCollection = collection(db, 'valesRepuestos'); // Spare Parts Collection
 const AlmacenAlambresCollection = collection(db, 'almacen_alambres');
 const AlmacenAislantesCollection = collection(db, 'almacen_aislantes');
+const AlmacenCablesCollection = collection(db, 'almacen_cables');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
@@ -1719,29 +1724,20 @@ export async function deleteSparePartsVoucher(voucherId: string): Promise<void> 
     await deleteDoc(voucherRef);
 }
 
-// --- Almacen: Alambre & Aislante Management ---
-
-interface AlambreConsumptionData {
-    otInfo: { id: string; cliente: string; equipo: string; };
-    alambreId: string;
-    consumoKg: number;
-    fecha: number; // timestamp
-    notas: string;
-}
+// --- Almacen: Alambre, Aislante & Cable Management ---
 
 export async function registerAlambreConsumption(data: AlambreConsumptionData, user: UserInfo): Promise<void> {
     await waitForAuth();
 
     const alambreRef = doc(AlmacenAlambresCollection, data.alambreId);
-    const alambreSnap = await getDoc(alambreRef);
-    if (!alambreSnap.exists()) {
-        throw new Error("El tipo de alambre seleccionado no existe en el inventario.");
-    }
-    const alambreData = alambreSnap.data() as Alambre;
-
+    
     await runTransaction(db, async (transaction) => {
         const alambreDoc = await transaction.get(alambreRef);
-        const currentStock = alambreDoc.data()?.cantidad as number;
+        if (!alambreDoc.exists()) {
+            throw new Error("El tipo de alambre seleccionado no existe en el inventario.");
+        }
+        const alambreData = alambreDoc.data() as Alambre;
+        const currentStock = alambreData.cantidad;
 
         if (currentStock < data.consumoKg) {
             throw new Error(`Stock insuficiente. Stock actual: ${currentStock.toFixed(2)} Kg.`);
@@ -1770,43 +1766,29 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
     });
 }
 
-
-interface AislanteConsumptionData {
-    otInfo: { id: string; cliente: string; equipo: string; };
-    aislanteId: string;
-    consumoKg: number;
-    fecha: number; // timestamp
-    notas: string;
-}
-
 export async function registerAislanteConsumption(data: AislanteConsumptionData, user: UserInfo): Promise<void> {
     await waitForAuth();
 
     const aislanteRef = doc(AlmacenAislantesCollection, data.aislanteId);
-    const aislanteSnap = await getDoc(aislanteRef);
-    if (!aislanteSnap.exists()) {
-        throw new Error("El tipo de aislante seleccionado no existe en el inventario.");
-    }
-    const aislanteData = aislanteSnap.data() as Aislante;
 
     await runTransaction(db, async (transaction) => {
-        // 1. Read the current stock again inside the transaction for consistency
         const aislanteDoc = await transaction.get(aislanteRef);
-        const currentStock = aislanteDoc.data()?.cantidad as number;
+        if (!aislanteDoc.exists()) {
+            throw new Error("El tipo de aislante seleccionado no existe en el inventario.");
+        }
+        const aislanteData = aislanteDoc.data() as Aislante;
+        const currentStock = aislanteData.cantidad;
 
-        // 2. Validate stock
         if (currentStock < data.consumoKg) {
             throw new Error(`Stock insuficiente. Stock actual: ${currentStock.toFixed(2)} Kg.`);
         }
 
-        // 3. Update stock
         const newStock = currentStock - data.consumoKg;
         transaction.update(aislanteRef, { 
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
         });
         
-        // 4. Log the movement in the history collection
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
             fecha: data.fecha,
@@ -1814,7 +1796,7 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
             itemLabel: `${aislanteData.tipo} ${aislanteData.espesor}mm (${aislanteData.proveedor})`,
             categoria: 'aislante',
             tipoMovimiento: 'Salida por Consumo',
-            cantidad: -data.consumoKg, // Store as negative for consumption
+            cantidad: -data.consumoKg,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -1823,6 +1805,47 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
+
+export async function registerCableConsumption(data: CableConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+
+    const cableRef = doc(AlmacenCablesCollection, data.cableId);
+    
+    await runTransaction(db, async (transaction) => {
+        const cableDoc = await transaction.get(cableRef);
+        if (!cableDoc.exists()) {
+            throw new Error("El tipo de cable seleccionado no existe en el inventario.");
+        }
+        const cableData = cableDoc.data() as Cable;
+        const currentStock = cableData.cantidad;
+
+        if (currentStock < data.consumoMetros) {
+            throw new Error(`Stock insuficiente. Stock actual: ${currentStock.toFixed(2)} m.`);
+        }
+
+        const newStock = currentStock - data.consumoMetros;
+        transaction.update(cableRef, { 
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        });
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.cableId,
+            itemLabel: `${cableData.seccion} (${cableData.aplicacion || 'N/A'})`,
+            categoria: 'cable',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoMetros,
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
 
 
 export const deleteField = firestoreDeleteField;
