@@ -52,7 +52,7 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
     useEffect(() => {
         if (isOpen) {
             const fetchOts = async () => {
-                const q = query(collection(db, 'ots'), where('status', '!=', 'Ingresado'));
+                const q = query(collection(db, 'ots'), where('status', '==', 'En Proceso'));
                 const snapshot = await getDocs(q);
                 setOts(snapshot.docs.map(doc => doc.data() as OT));
             };
@@ -104,7 +104,6 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
         setIsSaving(true);
         try {
             await registerAislanteConsumption({
-                otId: selectedOt.id, // FIX: Added missing otId property
                 otInfo: {
                     id: selectedOt.id,
                     cliente: selectedOt.cliente || 'N/A',
