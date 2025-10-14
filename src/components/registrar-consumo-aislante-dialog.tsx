@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import type { Aislante, OT } from '@/lib/types';
+import type { Aislante, OT, AislanteConsumptionData } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
@@ -104,7 +104,11 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
         setIsSaving(true);
         try {
             await registerAislanteConsumption({
-                otId: selectedOt.id,
+                otInfo: {
+                    id: selectedOt.id,
+                    cliente: selectedOt.cliente || 'N/A',
+                    equipo: `${selectedOt.type} ${selectedOt.power} ${selectedOt.rpm} RPM`,
+                },
                 aislanteId: selectedAislanteId,
                 consumoKg: consumoCalculado,
                 fecha: fecha?.getTime() || Date.now(),

@@ -243,14 +243,21 @@ export interface SparePartsVoucher {
 
 // --- Almacén (Warehouse/Inventory) Types ---
 
-export interface HistorialMovimiento {
+export interface HistorialMovimientoAlmacen {
   id: string;
-  fecha: Timestamp;
-  tipo: 'Ingreso' | 'Salida' | 'Ajuste';
-  cantidad: number; // Positivo para ingresos, negativo para salidas/ajustes negativos
-  costoUnitario?: number;
-  otId?: string; // Para salidas
-  proveedor?: string; // Para ingresos
+  fecha: number; // Timestamp
+  itemId: string;
+  itemLabel: string;
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante';
+  tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
+  cantidad: number; // Positivo para ingresos, negativo para salidas
+  otInfo?: {
+    id: string;
+    cliente: string;
+    equipo: string;
+  };
+  userId: string;
+  userName: string;
   notas?: string;
 }
 
@@ -502,4 +509,16 @@ export interface CollaborationRecord extends CollaborationRequest {
     status: 'Aprobada' | 'Rechazada';
     processedBy: string;
     processedAt: number;
+}
+
+export interface AislanteConsumptionData {
+    otInfo: {
+        id: string;
+        cliente: string;
+        equipo: string;
+    };
+    aislanteId: string;
+    consumoKg: number;
+    fecha: number; // timestamp
+    notas: string;
 }
