@@ -248,7 +248,7 @@ export interface HistorialMovimientoAlmacen {
   fecha: number; // Timestamp
   itemId: string;
   itemLabel: string;
-  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante';
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
   otInfo?: {
@@ -511,14 +511,26 @@ export interface CollaborationRecord extends CollaborationRequest {
     processedAt: number;
 }
 
+export interface AlambreConsumptionData {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    alambreId: string;
+    consumoKg: number;
+    fecha: number; // timestamp
+    notas: string;
+}
+
 export interface AislanteConsumptionData {
-    otInfo: {
-        id: string;
-        cliente: string;
-        equipo: string;
-    };
+    otInfo: { id: string; cliente: string; equipo: string; };
     aislanteId: string;
     consumoKg: number;
+    fecha: number; // timestamp
+    notas: string;
+}
+
+export interface CableConsumptionData {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    cableId: string;
+    consumoMetros: number;
     fecha: number; // timestamp
     notas: string;
 }

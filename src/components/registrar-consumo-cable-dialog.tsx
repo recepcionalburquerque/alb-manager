@@ -18,6 +18,7 @@ import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { registerCableConsumption } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Loader2, Check, Calendar as CalendarIcon } from 'lucide-react';
 
@@ -29,26 +30,6 @@ const getStatusColor = (status: string) => {
         default: return "bg-gray-400";
     }
 };
-
-async function registerCableConsumption(data: any, user: any) {
-    const cableRef = doc(db, 'almacen_cables', data.cableId);
-
-    await runTransaction(db, async (transaction) => {
-        const cableDoc = await transaction.get(cableRef);
-        if (!cableDoc.exists()) throw new Error("El cable no existe.");
-        
-        const currentStock = cableDoc.data().cantidad as number;
-        if (currentStock < data.consumoMetros) {
-            throw new Error(`Stock insuficiente. Stock actual: ${currentStock.toFixed(2)} m.`);
-        }
-
-        const newStock = currentStock - data.consumoMetros;
-        transaction.update(cableRef, { 
-            cantidad: newStock,
-            ultimaActualizacion: Timestamp.now()
-        });
-    });
-}
 
 export const RegistrarConsumoCableDialog = ({ isOpen, onOpenChange, cables }: { 
     isOpen: boolean, 
@@ -70,7 +51,7 @@ export const RegistrarConsumoCableDialog = ({ isOpen, onOpenChange, cables }: {
     useEffect(() => {
         if (isOpen) {
             const fetchOts = async () => {
-                const q = query(collection(db, 'ots'), where('status', '!=', 'Ingresado'));
+                const q = query(collection(db, 'ots'), where('status', '==', 'En Proceso'));
                 const snapshot = await getDocs(q);
                 setOts(snapshot.docs.map(doc => doc.data() as OT));
             };
@@ -112,7 +93,11 @@ export const RegistrarConsumoCableDialog = ({ isOpen, onOpenChange, cables }: {
         setIsSaving(true);
         try {
             await registerCableConsumption({
-                otId: selectedOt.id,
+                otInfo: {
+                    id: selectedOt.id,
+                    cliente: selectedOt.cliente || 'N/A',
+                    equipo: `${selectedOt.type} ${selectedOt.power} ${selectedOt.rpm} RPM`,
+                },
                 cableId: selectedCableId,
                 consumoMetros: consumoNum,
                 fecha: fecha?.getTime() || Date.now(),
@@ -213,7 +198,7 @@ export const RegistrarConsumoCableDialog = ({ isOpen, onOpenChange, cables }: {
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Calendar mode="single" selected={fecha} onSelect={setFecha} initialFocus />
+                                <Calendar locale={es} mode="single" selected={fecha} onSelect={setFecha} initialFocus />
                             </PopoverContent>
                         </Popover>
                     </div>
