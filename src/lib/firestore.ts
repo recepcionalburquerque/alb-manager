@@ -1719,9 +1719,10 @@ export async function deleteSparePartsVoucher(voucherId: string): Promise<void> 
     await deleteDoc(voucherRef);
 }
 
-// --- Almacen: Alambre Management ---
+// --- Almacen: Alambre & Aislante Management ---
+
 interface AlambreConsumptionData {
-    otId: string;
+    otInfo: { id: string; cliente: string; equipo: string; };
     alambreId: string;
     consumoKg: number;
     fecha: number; // timestamp
@@ -1732,48 +1733,45 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
     await waitForAuth();
 
     const alambreRef = doc(AlmacenAlambresCollection, data.alambreId);
+    const alambreSnap = await getDoc(alambreRef);
+    if (!alambreSnap.exists()) {
+        throw new Error("El tipo de alambre seleccionado no existe en el inventario.");
+    }
+    const alambreData = alambreSnap.data() as Alambre;
 
     await runTransaction(db, async (transaction) => {
-        // 1. Read the current stock
         const alambreDoc = await transaction.get(alambreRef);
-        if (!alambreDoc.exists()) {
-            throw new Error("El tipo de alambre seleccionado no existe en el inventario.");
-        }
+        const currentStock = alambreDoc.data()?.cantidad as number;
 
-        const currentStock = alambreDoc.data().cantidad as number;
-
-        // 2. Validate stock
         if (currentStock < data.consumoKg) {
             throw new Error(`Stock insuficiente. Stock actual: ${currentStock.toFixed(2)} Kg.`);
         }
 
-        // 3. Update stock
         const newStock = currentStock - data.consumoKg;
         transaction.update(alambreRef, { 
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
         });
         
-        // 4. (Future) Log the movement
-        // const logRef = doc(collection(db, 'historial_movimientos_almacen'));
-        // const logData = {
-        //     itemId: data.alambreId,
-        //     itemType: 'alambre',
-        //     otId: data.otId,
-        //     cantidad: -data.consumoKg,
-        //     userId: user.id,
-        //     userName: user.name,
-        //     fecha: data.fecha,
-        //     notas: data.notas
-        // };
-        // transaction.set(logRef, logData);
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.alambreId,
+            itemLabel: `Ø ${alambreData.diametro.toFixed(2)} (${alambreData.proveedor})`,
+            categoria: 'alambre',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoKg,
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
 
 
-// --- Almacen: Aislante Management ---
 interface AislanteConsumptionData {
-    otId: string;
     otInfo: { id: string; cliente: string; equipo: string; };
     aislanteId: string;
     consumoKg: number;

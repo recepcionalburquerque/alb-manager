@@ -6,13 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, Calendar as CalendarIcon, Check } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, Calendar as CalendarIcon, Check, History } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Alambre, OT } from '@/lib/types';
+import { Alambre, OT, HistorialMovimientoAlmacen } from '@/lib/types';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp, query, where, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp, query, where, getDocs, orderBy } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -100,6 +100,72 @@ const AlambreForm = ({ alambre, onSave }: { alambre?: Alambre, onSave: (data: Al
     );
 };
 
+// New component for showing history
+const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Alambre | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
+    const [history, setHistory] = useState<HistorialMovimientoAlmacen[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (isOpen && item) {
+            setIsLoading(true);
+            const q = query(
+                collection(db, 'historial_movimientos_almacen'), 
+                where('itemId', '==', item.id),
+                orderBy('fecha', 'desc')
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setHistory(snapshot.docs.map(doc => doc.data() as HistorialMovimientoAlmacen));
+                setIsLoading(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [isOpen, item]);
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Historial de Movimientos: Alambre Ø{item?.diametro}mm</DialogTitle>
+                    <DialogDescription>Registro de todas las salidas por consumo para este ítem.</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto">
+                    {isLoading ? (
+                         <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : history.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead>Cantidad</TableHead>
+                                    <TableHead>OT Asociada</TableHead>
+                                    <TableHead>Usuario</TableHead>
+                                    <TableHead>Notas</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {history.map(mov => (
+                                    <TableRow key={mov.id}>
+                                        <TableCell>{format(new Date(mov.fecha), 'dd/MM/yyyy HH:mm', { locale: es })}</TableCell>
+                                        <TableCell className="font-medium text-red-600">{mov.cantidad.toFixed(3)} Kg</TableCell>
+                                        <TableCell>
+                                            <p className="font-mono">{mov.otInfo?.id || 'N/A'}</p>
+                                            <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
+                                        </TableCell>
+                                        <TableCell>{mov.userName}</TableCell>
+                                        <TableCell className="text-xs text-muted-foreground">{mov.notas}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-center text-muted-foreground py-10">No hay movimientos registrados para este ítem.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 export default function AlambresPage() {
     const [alambres, setAlambres] = useState<Alambre[]>([]);
@@ -107,6 +173,8 @@ export default function AlambresPage() {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [isConsumoOpen, setIsConsumoOpen] = useState(false);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [selectedAlambre, setSelectedAlambre] = useState<Alambre | null>(null);
     const [editingAlambre, setEditingAlambre] = useState<Alambre | undefined>(undefined);
     const { toast } = useToast();
 
@@ -180,6 +248,11 @@ export default function AlambresPage() {
         XLSX.writeFile(wb, "export_alambres.xlsx");
     };
 
+    const handleRowClick = (item: Alambre) => {
+        setSelectedAlambre(item);
+        setIsHistoryOpen(true);
+    };
+
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
     const formatWeight = (amount: number) => `${amount.toFixed(2)} Kg`;
 
@@ -230,8 +303,8 @@ export default function AlambresPage() {
                         <TableBody>
                             {paginatedAlambres.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
-                                    <TableCell className="font-medium">Ø {item.diametro.toFixed(2)}</TableCell>
-                                    <TableCell>{item.proveedor}</TableCell>
+                                    <TableCell className="font-medium cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>Ø {item.diametro.toFixed(2)}</TableCell>
+                                    <TableCell className="cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>{item.proveedor}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center justify-center gap-2">
                                             <span>{formatWeight(item.cantidad)}</span>
@@ -256,6 +329,9 @@ export default function AlambresPage() {
                                                     <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => handleRowClick(item)}>
+                                                        <History className="mr-2 h-4 w-4" /> Ver Historial
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem onSelect={() => { setEditingAlambre(item); setIsFormOpen(true); }}>
                                                         <Edit className="mr-2 h-4 w-4" /> Editar
                                                     </DropdownMenuItem>
@@ -328,6 +404,12 @@ export default function AlambresPage() {
                 isOpen={isConsumoOpen}
                 onOpenChange={setIsConsumoOpen}
                 alambres={alambres}
+            />
+
+            <HistoryDialog
+                item={selectedAlambre}
+                isOpen={isHistoryOpen}
+                onOpenChange={setIsHistoryOpen}
             />
         </div>
         </TooltipProvider>
@@ -413,7 +495,11 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
         setIsSaving(true);
         try {
             await registerAlambreConsumption({
-                otId: selectedOt.id,
+                otInfo: {
+                    id: selectedOt.id,
+                    cliente: selectedOt.cliente || 'N/A',
+                    equipo: `${selectedOt.type} ${selectedOt.power} ${selectedOt.rpm} RPM`,
+                },
                 alambreId: selectedAlambreId,
                 consumoKg: consumoCalculado,
                 fecha: fecha?.getTime() || Date.now(),
@@ -522,7 +608,7 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-auto p-0">
-                                <Calendar mode="single" selected={fecha} onSelect={setFecha} initialFocus />
+                                <Calendar mode="single" selected={fecha} onSelect={setFecha} initialFocus locale={es} />
                             </PopoverContent>
                         </Popover>
                     </div>
