@@ -25,7 +25,7 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
     setIsClient(true); // Indicate we are on the client
     try {
         const storedData = sessionStorage.getItem('tempReportData');
-        if (storedData) {
+        if (storedData) { // Check if storedData is not null or undefined
             const data = JSON.parse(storedData) as OtForReport;
             if (data.id.toUpperCase() === params.id.toUpperCase()) {
                 setReportData(data);
@@ -289,3 +289,5 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
     </div>
   );
 }
+
+    
