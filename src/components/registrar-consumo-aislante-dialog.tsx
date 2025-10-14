@@ -104,6 +104,7 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
         setIsSaving(true);
         try {
             await registerAislanteConsumption({
+                otId: selectedOt.id, // FIX: Added missing otId property
                 otInfo: {
                     id: selectedOt.id,
                     cliente: selectedOt.cliente || 'N/A',
