@@ -1,3 +1,4 @@
+
 // src/app/dashboard/almacen/page.tsx
 'use client';
 
@@ -160,10 +161,11 @@ export default function AlmacenDashboardPage() {
                           {almacen.historyLink && (
                               <>
                                   <History className="h-4 w-4 mt-0.5" />
-                                  <Button asChild variant="link" className="p-0 h-auto -ml-1 text-muted-foreground hover:text-primary justify-start">
-                                      <Link href={almacen.historyLink} onClick={(e) => e.stopPropagation()} className="text-sm">
+                                  <Button variant="link" className="p-0 h-auto -ml-1 text-muted-foreground hover:text-primary justify-start text-sm" asChild>
+                                      {/* This is no longer a Link component to avoid nesting */}
+                                      <span onClick={(e) => { e.stopPropagation(); e.preventDefault(); window.location.href = almacen.historyLink!; }}>
                                           Ver historial completo
-                                      </Link>
+                                      </span>
                                   </Button>
                               </>
                           )}
