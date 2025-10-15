@@ -154,8 +154,11 @@ const RegistrarIngresoDialog = ({ isOpen, onOpenChange, aislantes }: { isOpen: b
         setIsSaving(true);
         try {
             const finalDate = new Date();
-            const selectedDate = fecha || new Date();
+            const selectedDate = fecha;
             finalDate.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+            finalDate.setHours(new Date().getHours());
+            finalDate.setMinutes(new Date().getMinutes());
+            finalDate.setSeconds(new Date().getSeconds());
 
             const data: AislanteIngresoData = {
                 aislanteId: selectedAislanteId,
@@ -190,7 +193,11 @@ const RegistrarIngresoDialog = ({ isOpen, onOpenChange, aislantes }: { isOpen: b
                         <Select value={selectedAislanteId} onValueChange={setSelectedAislanteId}>
                             <SelectTrigger id="aislante-ingreso-select"><SelectValue placeholder="Seleccione un ítem..." /></SelectTrigger>
                             <SelectContent>
-                                {aislantes.map(a => <SelectItem key={a.id} value={a.id}>{`${a.tipo} ${a.espesor}mm - ${a.proveedor}`}</SelectItem>)}
+                                {aislantes.map(a => (
+                                    <SelectItem key={a.id} value={a.id}>
+                                        {`${a.tipo} ${a.espesor}mm (${a.proveedor}) - Stock: ${a.cantidad.toFixed(2)} Kg`}
+                                    </SelectItem>
+                                ))}
                             </SelectContent>
                         </Select>
                     </div>
