@@ -127,9 +127,12 @@ export default function AlmacenDashboardPage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {almacenData.map((almacen) => {
               const Icon = almacen.icon;
+              const Wrapper = almacen.historyLink ? Link : 'div';
+              const wrapperProps = almacen.historyLink ? { href: almacen.historyLink } : {};
+              
               return (
                 <Card key={almacen.title} className="flex flex-col">
-                  <Link href={almacen.href} className="flex flex-col flex-grow hover:bg-muted/50 transition-colors rounded-lg">
+                  <Wrapper {...wrapperProps} className="flex flex-col flex-grow hover:bg-muted/50 transition-colors rounded-lg">
                     <CardHeader>
                       <div className="flex items-center justify-between">
                         <CardTitle className="flex items-center gap-3 text-xl">
@@ -137,9 +140,9 @@ export default function AlmacenDashboardPage() {
                           {almacen.title}
                         </CardTitle>
                          <Button asChild variant="ghost" size="icon">
-                            <span className="cursor-pointer">
+                            <Link href={almacen.href}>
                               <ArrowRight className="h-5 w-5" />
-                            </span>
+                            </Link>
                           </Button>
                       </div>
                     </CardHeader>
@@ -153,28 +156,15 @@ export default function AlmacenDashboardPage() {
                           </div>
                         </div>
                       </div>
-
-                      <div className="grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-1 pt-2 text-sm text-muted-foreground">
-                          <Clock className="h-4 w-4 mt-0.5" />
+                      <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 pt-2 text-sm text-muted-foreground">
+                          <Clock className="h-4 w-4" />
                           <span>Última actualización: {almacen.stats.lastUpdate}</span>
-
-                          {almacen.historyLink && (
-                              <>
-                                  <History className="h-4 w-4 mt-0.5" />
-                                  <Button variant="link" className="p-0 h-auto -ml-1 text-muted-foreground hover:text-primary justify-start text-sm" asChild>
-                                      {/* This is no longer a Link component to avoid nesting */}
-                                      <span onClick={(e) => { e.stopPropagation(); e.preventDefault(); window.location.href = almacen.historyLink!; }}>
-                                          Ver historial completo
-                                      </span>
-                                  </Button>
-                              </>
-                          )}
                       </div>
                     </CardContent>
                      <CardFooter className="text-sm text-muted-foreground">
                        <p>{almacen.stats.totalItems} tipos de ítems en catálogo.</p>
                     </CardFooter>
-                  </Link>
+                  </Wrapper>
                 </Card>
               );
             })}
