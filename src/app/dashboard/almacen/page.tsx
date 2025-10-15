@@ -153,18 +153,20 @@ export default function AlmacenDashboardPage() {
                         </div>
                       </div>
 
-                      <div className="text-sm text-muted-foreground flex items-start gap-2 pt-2">
-                          <Clock className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                          <div>
-                              <span>Última actualización: {almacen.stats.lastUpdate}</span>
-                              {almacen.historyLink && (
-                                <Button asChild variant="link" className="p-0 h-auto -ml-1 text-muted-foreground hover:text-primary">
-                                    <Link href={almacen.historyLink} onClick={(e) => e.stopPropagation()} className="text-sm flex items-center">
-                                        <History className="mr-1 h-4 w-4" /> Ver historial completo
-                                    </Link>
-                                </Button>
-                              )}
-                          </div>
+                      <div className="grid grid-cols-[auto_1fr] items-start gap-x-2 gap-y-1 pt-2 text-sm text-muted-foreground">
+                          <Clock className="h-4 w-4 mt-0.5" />
+                          <span>Última actualización: {almacen.stats.lastUpdate}</span>
+
+                          {almacen.historyLink && (
+                              <>
+                                  <History className="h-4 w-4 mt-0.5" />
+                                  <Button asChild variant="link" className="p-0 h-auto -ml-1 text-muted-foreground hover:text-primary justify-start">
+                                      <Link href={almacen.historyLink} onClick={(e) => e.stopPropagation()} className="text-sm">
+                                          Ver historial completo
+                                      </Link>
+                                  </Button>
+                              </>
+                          )}
                       </div>
                     </CardContent>
                      <CardFooter className="text-sm text-muted-foreground">
