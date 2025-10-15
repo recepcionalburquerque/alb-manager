@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable as CableIcon, ZapOff, SmartphoneCharging } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable as CableIcon, ZapOff, SmartphoneCharging, History } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
@@ -100,7 +100,7 @@ export default function AlmacenDashboardPage() {
       { title: "Retenes", icon: Torus, href: "/dashboard/almacen/retenes", stats: stats.retenes },
       { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres },
       { title: "Condensadores", icon: SmartphoneCharging, href: "/dashboard/almacen/condensadores", stats: stats.condensadores },
-      { title: "Aislantes", icon: ZapOff, href: "/dashboard/almacen/aislantes", stats: stats.aislantes },
+      { title: "Aislantes", icon: ZapOff, href: "/dashboard/almacen/aislantes", stats: stats.aislantes, historyLink: "/dashboard/almacen/aislantes/history" },
       { title: "Borneras", icon: Dice6, href: "/dashboard/almacen/borneras", stats: stats.borneras },
       { title: "Sellos", icon: Shell, href: "/dashboard/almacen/sellos", stats: stats.sellos },
       { title: "Ventiladores", icon: Fan, href: "/dashboard/almacen/ventiladores", stats: stats.ventiladores },
@@ -127,41 +127,50 @@ export default function AlmacenDashboardPage() {
             {almacenData.map((almacen) => {
               const Icon = almacen.icon;
               return (
-                <Card key={almacen.title} className={`flex flex-col`}>
-                  <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle className={`flex items-center gap-3 text-xl`}>
-                        <Icon className={`h-6 w-6 text-primary`} />
-                        {almacen.title}
-                      </CardTitle>
-                       <Button asChild variant="ghost" size="icon">
-                          <Link href={almacen.href}>
-                            <ArrowRight className="h-5 w-5" />
-                          </Link>
-                        </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4 flex-grow">
-                     <div className={`p-3 rounded-lg border ${almacen.stats.repedido > 0 ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-green-100/60 border-green-200 text-green-800'}`}>
-                      <div className={`flex items-center gap-3`}>
-                        <AlertTriangle className="h-6 w-6" />
-                        <div>
-                          <p className="font-bold">{almacen.stats.repedido > 0 ? `${almacen.stats.repedido} Ítem(s) en Punto de Repedido` : 'Stock Saludable'}</p>
-                          <p className="text-xs">{almacen.stats.repedido > 0 ? 'Requieren atención inmediata.' : `${almacen.stats.totalItems} ítems en catálogo.`}</p>
+                <Card key={almacen.title} className="flex flex-col">
+                  <Link href={almacen.href} className="flex flex-col flex-grow hover:bg-muted/50 transition-colors rounded-lg">
+                    <CardHeader>
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="flex items-center gap-3 text-xl">
+                          <Icon className="h-6 w-6 text-primary" />
+                          {almacen.title}
+                        </CardTitle>
+                         <Button asChild variant="ghost" size="icon">
+                            <span className="cursor-pointer">
+                              <ArrowRight className="h-5 w-5" />
+                            </span>
+                          </Button>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4 flex-grow">
+                       <div className={`p-3 rounded-lg border ${almacen.stats.repedido > 0 ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-green-100/60 border-green-200 text-green-800'}`}>
+                        <div className="flex items-center gap-3">
+                          <AlertTriangle className="h-6 w-6" />
+                          <div>
+                            <p className="font-bold">{almacen.stats.repedido > 0 ? `${almacen.stats.repedido} Ítem(s) en Punto de Repedido` : 'Stock Saludable'}</p>
+                            <p className="text-xs">{almacen.stats.repedido > 0 ? 'Requieren atención inmediata.' : `${almacen.stats.totalItems} ítems en catálogo.`}</p>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="text-sm text-muted-foreground space-y-2 pt-2">
-                       <div className="flex items-center gap-2">
-                            <Clock className="h-4 w-4" />
-                            <span>Última actualización: {almacen.stats.lastUpdate}</span>
-                       </div>
-                    </div>
-                  </CardContent>
-                   <CardFooter className="text-sm text-muted-foreground">
-                     <p>{almacen.stats.totalItems} tipos de ítems en catálogo.</p>
-                  </CardFooter>
+                      <div className="text-sm text-muted-foreground space-y-2 pt-2">
+                         <div className="flex items-center gap-2">
+                              <Clock className="h-4 w-4" />
+                              <span>Última actualización: {almacen.stats.lastUpdate}</span>
+                         </div>
+                         {almacen.historyLink && (
+                            <Button asChild variant="link" className="p-0 h-auto -ml-1">
+                                <Link href={almacen.historyLink} onClick={(e) => e.stopPropagation()} className="text-sm">
+                                    <History className="mr-2 h-4 w-4" /> Ver historial completo
+                                </Link>
+                            </Button>
+                         )}
+                      </div>
+                    </CardContent>
+                     <CardFooter className="text-sm text-muted-foreground">
+                       <p>{almacen.stats.totalItems} tipos de ítems en catálogo.</p>
+                    </CardFooter>
+                  </Link>
                 </Card>
               );
             })}
