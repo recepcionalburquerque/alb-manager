@@ -88,9 +88,16 @@ export default function AislantesHistoryPage() {
 
         const unsubscribeHistory = onSnapshot(q, snapshot => {
             const data = snapshot.docs.map(doc => {
-                const docData = doc.data() as { fecha: Timestamp } & Omit<HistorialMovimientoAlmacen, 'fecha'>;
-                // Correctly convert Timestamp to number
-                return { ...docData, fecha: docData.fecha.toMillis() } as HistorialMovimientoAlmacen;
+                const docData = doc.data() as { fecha: Timestamp | number } & Omit<HistorialMovimientoAlmacen, 'fecha'>;
+                let fechaMillis: number;
+                if (docData.fecha instanceof Timestamp) {
+                    fechaMillis = docData.fecha.toMillis();
+                } else if (typeof docData.fecha === 'number') {
+                    fechaMillis = docData.fecha;
+                } else {
+                    fechaMillis = new Date().getTime(); // Fallback
+                }
+                return { ...docData, fecha: fechaMillis } as HistorialMovimientoAlmacen;
             });
             setHistory(data);
             setIsLoading(false);
