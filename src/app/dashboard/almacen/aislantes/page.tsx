@@ -6,11 +6,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, ZapOff, History } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, ZapOff, History, ChevronDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Aislante, OT, HistorialMovimientoAlmacen } from '@/lib/types';
+import { Aislante, OT, HistorialMovimientoAlmacen, AislanteIngresoData } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, getDocs, query, where, orderBy } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
@@ -21,6 +21,14 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { RegistrarConsumoAislanteDialog } from '@/components/registrar-consumo-aislante-dialog';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
+import { registerIngresoAislante } from '@/lib/firestore';
+import { useTabSession } from '@/hooks/use-tab-session';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -45,12 +53,20 @@ const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Aislante | null, 
         }
     }, [isOpen, item]);
 
+    const getMovementTypeStyle = (type: HistorialMovimientoAlmacen['tipoMovimiento']) => {
+        switch(type) {
+            case 'Ingreso por Compra': return 'text-green-600 font-medium';
+            case 'Salida por Consumo': return 'text-red-600 font-medium';
+            default: return '';
+        }
+    }
+
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
                     <DialogTitle>Historial de Movimientos: {item?.tipo} {item?.espesor}mm</DialogTitle>
-                    <DialogDescription>Registro de todas las salidas por consumo para este ítem.</DialogDescription>
+                    <DialogDescription>Registro de todas las entradas y salidas para este ítem.</DialogDescription>
                 </DialogHeader>
                 <div className="max-h-[60vh] overflow-y-auto">
                     {isLoading ? (
@@ -60,23 +76,25 @@ const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Aislante | null, 
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Fecha</TableHead>
+                                    <TableHead>Movimiento</TableHead>
                                     <TableHead>Cantidad</TableHead>
-                                    <TableHead>OT Asociada</TableHead>
+                                    <TableHead>Asociado a</TableHead>
                                     <TableHead>Usuario</TableHead>
-                                    <TableHead>Notas</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {history.map(mov => (
                                     <TableRow key={mov.id}>
                                         <TableCell>{format(new Date(mov.fecha), 'dd/MM/yyyy HH:mm', { locale: es })}</TableCell>
-                                        <TableCell className="font-medium text-red-600">{mov.cantidad.toFixed(3)} Kg</TableCell>
+                                        <TableCell>{mov.tipoMovimiento}</TableCell>
+                                        <TableCell className={getMovementTypeStyle(mov.tipoMovimiento)}>
+                                            {mov.cantidad > 0 ? `+${mov.cantidad.toFixed(3)}` : mov.cantidad.toFixed(3)} Kg
+                                        </TableCell>
                                         <TableCell>
-                                            <p className="font-mono">{mov.otInfo?.id || 'N/A'}</p>
+                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notas || 'N/A'}</p>
                                             <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
                                         </TableCell>
                                         <TableCell>{mov.userName}</TableCell>
-                                        <TableCell className="text-xs text-muted-foreground">{mov.notas}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -90,6 +108,135 @@ const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Aislante | null, 
     );
 };
 
+const RegistrarIngresoDialog = ({ isOpen, onOpenChange, aislantes }: { isOpen: boolean, onOpenChange: (open: boolean) => void, aislantes: Aislante[] }) => {
+    const { user } = useTabSession();
+    const { toast } = useToast();
+    const [isSaving, setIsSaving] = useState(false);
+
+    const [selectedAislanteId, setSelectedAislanteId] = useState('');
+    const [cantidad, setCantidad] = useState('');
+    const [costo, setCosto] = useState('');
+    const [proveedor, setProveedor] = useState('');
+    const [remito, setRemito] = useState('');
+    const [fecha, setFecha] = useState<Date | undefined>(new Date());
+    
+    const selectedAislante = useMemo(() => aislantes.find(a => a.id === selectedAislanteId), [aislantes, selectedAislanteId]);
+
+    useEffect(() => {
+        if (selectedAislante) {
+            setCosto(String(selectedAislante.costoUnitario));
+            setProveedor(selectedAislante.proveedor);
+        } else {
+            setCosto('');
+            setProveedor('');
+        }
+    }, [selectedAislante]);
+
+    const resetForm = () => {
+        setSelectedAislanteId('');
+        setCantidad('');
+        setCosto('');
+        setProveedor('');
+        setRemito('');
+        setFecha(new Date());
+    };
+
+    const handleSubmit = async () => {
+        if (!user) {
+            toast({ title: "Error", description: "No se pudo identificar al usuario.", variant: "destructive" });
+            return;
+        }
+        if (!selectedAislanteId || !cantidad || !fecha) {
+            toast({ title: "Datos incompletos", description: "Seleccione un aislante e ingrese la cantidad y fecha.", variant: "destructive" });
+            return;
+        }
+        
+        setIsSaving(true);
+        try {
+            const data: AislanteIngresoData = {
+                aislanteId: selectedAislanteId,
+                cantidad: parseFloat(cantidad),
+                fecha: fecha.getTime(),
+                costoUnitario: costo ? parseFloat(costo) : undefined,
+                proveedor: proveedor || undefined,
+                notas: remito || undefined,
+            };
+            await registerIngresoAislante(data, user);
+            toast({ title: "Ingreso Registrado", description: "El stock ha sido actualizado correctamente."});
+            resetForm();
+            onOpenChange(false);
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : "Ocurrió un error inesperado.";
+            toast({ title: "Error al Guardar", description: errorMessage, variant: "destructive" });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+    
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Ingresar Stock de Aislante</DialogTitle>
+                    <DialogDescription>Añada una nueva entrada de material al inventario.</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="space-y-1.5">
+                        <Label htmlFor="aislante-ingreso-select">Aislante</Label>
+                        <Select value={selectedAislanteId} onValueChange={setSelectedAislanteId}>
+                            <SelectTrigger id="aislante-ingreso-select"><SelectValue placeholder="Seleccione un ítem..." /></SelectTrigger>
+                            <SelectContent>
+                                {aislantes.map(a => <SelectItem key={a.id} value={a.id}>{`${a.tipo} ${a.espesor}mm - ${a.proveedor}`}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="cantidad-ingreso">Cantidad a Ingresar (Kg)</Label>
+                            <Input id="cantidad-ingreso" type="number" value={cantidad} onChange={e => setCantidad(e.target.value)} placeholder="Ej: 10.5" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="fecha-ingreso">Fecha de Ingreso</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !fecha && "text-muted-foreground")}>
+                                        <Edit className="mr-2 h-4 w-4" />
+                                        {fecha ? format(fecha, "dd/MM/yyyy") : <span>Seleccione fecha</span>}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0"><Calendar locale={es} mode="single" selected={fecha} onSelect={setFecha} initialFocus /></PopoverContent>
+                            </Popover>
+                        </div>
+                    </div>
+                     <div className="space-y-1.5">
+                        <Label>Datos de Compra (Opcional - Actualizará el ítem)</Label>
+                        <div className="grid grid-cols-2 gap-4 p-3 border rounded-md">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="costo-ingreso">Nuevo Costo por Kg</Label>
+                                <Input id="costo-ingreso" type="number" value={costo} onChange={e => setCosto(e.target.value)} />
+                            </div>
+                             <div className="space-y-1.5">
+                                <Label htmlFor="proveedor-ingreso">Nuevo Proveedor</Label>
+                                <Input id="proveedor-ingreso" value={proveedor} onChange={e => setProveedor(e.target.value)} />
+                            </div>
+                        </div>
+                    </div>
+                     <div className="space-y-1.5">
+                        <Label htmlFor="remito-ingreso">Nº Remito o Factura (Opcional)</Label>
+                        <Input id="remito-ingreso" value={remito} onChange={e => setRemito(e.target.value)} />
+                    </div>
+                </div>
+                <div className="pt-4 mt-auto">
+                    <Button onClick={handleSubmit} disabled={isSaving || !selectedAislanteId || !cantidad} className="w-full">
+                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle className="mr-2 h-4 w-4" />}
+                        Confirmar Ingreso
+                    </Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 export default function AislantesPage() {
     const [aislantes, setAislantes] = useState<Aislante[]>([]);
@@ -97,6 +244,7 @@ export default function AislantesPage() {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [isConsumoOpen, setIsConsumoOpen] = useState(false);
+    const [isIngresoOpen, setIsIngresoOpen] = useState(false);
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const [selectedAislante, setSelectedAislante] = useState<Aislante | null>(null);
     const [editingAislante, setEditingAislante] = useState<Aislante | undefined>(undefined);
@@ -194,9 +342,23 @@ export default function AislantesPage() {
                     <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button onClick={() => { setEditingAislante(undefined); setIsFormOpen(true); }}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Aislante
-                    </Button>
+                    <DropdownMenu>
+                        <div className="flex rounded-md shadow-sm">
+                            <Button onClick={() => { setEditingAislante(undefined); setIsFormOpen(true); }} className="rounded-r-none">
+                                <PlusCircle className="mr-2 h-4 w-4" /> Añadir Aislante
+                            </Button>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20">
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                        </div>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => setIsIngresoOpen(true)}>
+                                Ingresar Stock
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
             </div>
             <Card>
@@ -331,6 +493,12 @@ export default function AislantesPage() {
             <RegistrarConsumoAislanteDialog 
                 isOpen={isConsumoOpen}
                 onOpenChange={setIsConsumoOpen}
+                aislantes={aislantes}
+            />
+
+             <RegistrarIngresoDialog 
+                isOpen={isIngresoOpen}
+                onOpenChange={setIsIngresoOpen}
                 aislantes={aislantes}
             />
 

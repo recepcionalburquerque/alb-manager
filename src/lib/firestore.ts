@@ -72,7 +72,8 @@ import type {
     HistorialMovimientoAlmacen,
     AlambreConsumptionData,
     AislanteConsumptionData,
-    CableConsumptionData
+    CableConsumptionData,
+    AislanteIngresoData
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -1805,6 +1806,50 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
+
+export async function registerIngresoAislante(data: AislanteIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const aislanteRef = doc(AlmacenAislantesCollection, data.aislanteId);
+
+    await runTransaction(db, async (transaction) => {
+        const aislanteDoc = await transaction.get(aislanteRef);
+        if (!aislanteDoc.exists()) {
+            throw new Error("El ítem de aislante seleccionado no existe.");
+        }
+        const aislanteData = aislanteDoc.data() as Aislante;
+        const currentStock = aislanteData.cantidad;
+        const newStock = currentStock + data.cantidad;
+
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+
+        if (data.costoUnitario !== undefined) {
+            updates.costoUnitario = data.costoUnitario;
+        }
+        if (data.proveedor !== undefined) {
+            updates.proveedor = data.proveedor;
+        }
+
+        transaction.update(aislanteRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.aislanteId,
+            itemLabel: `${aislanteData.tipo} ${aislanteData.espesor}mm`,
+            categoria: 'aislante',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
 
 export async function registerCableConsumption(data: CableConsumptionData, user: UserInfo): Promise<void> {
     await waitForAuth();

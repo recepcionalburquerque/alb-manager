@@ -524,7 +524,16 @@ export interface AislanteConsumptionData {
     aislanteId: string;
     consumoKg: number;
     fecha: number; // timestamp
-    notas: string;
+    notas?: string;
+}
+
+export interface AislanteIngresoData {
+    aislanteId: string;
+    cantidad: number;
+    fecha: number; // timestamp
+    costoUnitario?: number;
+    proveedor?: string;
+    notas?: string; // N° Remito/Factura
 }
 
 export interface CableConsumptionData {
