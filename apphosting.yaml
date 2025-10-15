@@ -12,3 +12,6 @@ env:
     availability:
       - BUILD
       - RUNTIME
+# Este es un comentario para forzar la regeneracion de la configuracion
+
+  #
