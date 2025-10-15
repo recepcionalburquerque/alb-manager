@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, ZapOff, History, ChevronDown } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, ZapOff, History, ChevronDown, Calendar as CalendarIcon } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -153,10 +153,14 @@ const RegistrarIngresoDialog = ({ isOpen, onOpenChange, aislantes }: { isOpen: b
         
         setIsSaving(true);
         try {
+            const finalDate = new Date();
+            const selectedDate = fecha || new Date();
+            finalDate.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+
             const data: AislanteIngresoData = {
                 aislanteId: selectedAislanteId,
                 cantidad: parseFloat(cantidad),
-                fecha: fecha.getTime(),
+                fecha: finalDate.getTime(),
                 costoUnitario: costo ? parseFloat(costo) : undefined,
                 proveedor: proveedor || undefined,
                 notas: remito || undefined,
@@ -200,7 +204,7 @@ const RegistrarIngresoDialog = ({ isOpen, onOpenChange, aislantes }: { isOpen: b
                             <Popover>
                                 <PopoverTrigger asChild>
                                     <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !fecha && "text-muted-foreground")}>
-                                        <Edit className="mr-2 h-4 w-4" />
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
                                         {fecha ? format(fecha, "dd/MM/yyyy") : <span>Seleccione fecha</span>}
                                     </Button>
                                 </PopoverTrigger>

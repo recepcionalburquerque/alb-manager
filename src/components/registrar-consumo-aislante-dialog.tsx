@@ -103,6 +103,10 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
 
         setIsSaving(true);
         try {
+            const finalDate = new Date();
+            const selectedDate = fecha || new Date();
+            finalDate.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+
             await registerAislanteConsumption({
                 otInfo: {
                     id: selectedOt.id,
@@ -111,7 +115,7 @@ export const RegistrarConsumoAislanteDialog = ({ isOpen, onOpenChange, aislantes
                 },
                 aislanteId: selectedAislanteId,
                 consumoKg: consumoCalculado,
-                fecha: fecha?.getTime() || Date.now(),
+                fecha: finalDate.getTime(),
                 notas,
             }, user);
             

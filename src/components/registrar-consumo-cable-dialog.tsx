@@ -92,6 +92,10 @@ export const RegistrarConsumoCableDialog = ({ isOpen, onOpenChange, cables }: {
 
         setIsSaving(true);
         try {
+            const finalDate = new Date();
+            const selectedDate = fecha || new Date();
+            finalDate.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+
             await registerCableConsumption({
                 otInfo: {
                     id: selectedOt.id,
@@ -100,7 +104,7 @@ export const RegistrarConsumoCableDialog = ({ isOpen, onOpenChange, cables }: {
                 },
                 cableId: selectedCableId,
                 consumoMetros: consumoNum,
-                fecha: fecha?.getTime() || Date.now(),
+                fecha: finalDate.getTime(),
                 notas,
             }, user);
             
