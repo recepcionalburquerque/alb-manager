@@ -87,10 +87,16 @@ export default function AislantesHistoryPage() {
         );
 
         const unsubscribeHistory = onSnapshot(q, snapshot => {
-            setHistory(snapshot.docs.map(doc => doc.data() as HistorialMovimientoAlmacen));
+            const data = snapshot.docs.map(doc => {
+                const docData = doc.data() as { fecha: Timestamp } & Omit<HistorialMovimientoAlmacen, 'fecha'>;
+                // Correctly convert Timestamp to number
+                return { ...docData, fecha: docData.fecha.toMillis() } as HistorialMovimientoAlmacen;
+            });
+            setHistory(data);
             setIsLoading(false);
         }, (error) => {
             toast({ title: 'Error', description: 'No se pudo cargar el historial.', variant: 'destructive' });
+            console.error("Error fetching history:", error);
             setIsLoading(false);
         });
 
@@ -200,7 +206,7 @@ export default function AislantesHistoryPage() {
                                     <TableCell className="font-medium">{mov.itemLabel}</TableCell>
                                     <TableCell>{mov.tipoMovimiento}</TableCell>
                                     <TableCell className={getMovementTypeStyle(mov.tipoMovimiento)}>
-                                        {mov.cantidad > 0 ? `+${mov.cantidad.toFixed(3)}` : mov.cantidad.toFixed(3)} Kg
+                                        {mov.tipoMovimiento === 'Ingreso por Compra' ? `+${mov.cantidad.toFixed(3)}` : mov.cantidad.toFixed(3)} Kg
                                     </TableCell>
                                     <TableCell>
                                         {mov.otInfo?.id ? (
