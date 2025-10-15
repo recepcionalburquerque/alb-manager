@@ -148,23 +148,23 @@ export default function AlmacenDashboardPage() {
                           <AlertTriangle className="h-6 w-6" />
                           <div>
                             <p className="font-bold">{almacen.stats.repedido > 0 ? `${almacen.stats.repedido} Ítem(s) en Punto de Repedido` : 'Stock Saludable'}</p>
-                            <p className="text-xs">{almacen.stats.repedido > 0 ? 'Requieren atención inmediata.' : `${almacen.stats.totalItems} ítems en catálogo.`}</p>
+                            <p className="text-xs">{almacen.stats.repedido > 0 ? 'Requieren atención inmediata.' : `Total de ${almacen.stats.totalItems} ítems en catálogo.`}</p>
                           </div>
                         </div>
                       </div>
 
-                      <div className="text-sm text-muted-foreground space-y-2 pt-2">
-                         <div className="flex items-center gap-2">
-                              <Clock className="h-4 w-4" />
+                      <div className="text-sm text-muted-foreground flex items-start gap-2 pt-2">
+                          <Clock className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                          <div>
                               <span>Última actualización: {almacen.stats.lastUpdate}</span>
-                         </div>
-                         {almacen.historyLink && (
-                            <Button asChild variant="link" className="p-0 h-auto -ml-1">
-                                <Link href={almacen.historyLink} onClick={(e) => e.stopPropagation()} className="text-sm">
-                                    <History className="mr-2 h-4 w-4" /> Ver historial completo
-                                </Link>
-                            </Button>
-                         )}
+                              {almacen.historyLink && (
+                                <Button asChild variant="link" className="p-0 h-auto -ml-1 text-muted-foreground hover:text-primary">
+                                    <Link href={almacen.historyLink} onClick={(e) => e.stopPropagation()} className="text-sm flex items-center">
+                                        <History className="mr-1 h-4 w-4" /> Ver historial completo
+                                    </Link>
+                                </Button>
+                              )}
+                          </div>
                       </div>
                     </CardContent>
                      <CardFooter className="text-sm text-muted-foreground">
