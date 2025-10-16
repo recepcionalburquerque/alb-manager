@@ -550,6 +550,14 @@ export interface AislanteIngresoData {
     notas?: string; // N° Remito/Factura
 }
 
+export interface EspaguetiIngresoData {
+    espaguetiId: string;
+    cantidad: number;
+    fecha: number; // timestamp
+    costoUnitario?: number;
+    notas?: string;
+}
+
 export interface CableConsumptionData {
     otInfo: { id: string; cliente: string; equipo: string; };
     cableId: string;
