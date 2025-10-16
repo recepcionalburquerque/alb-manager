@@ -2322,4 +2322,87 @@ export async function deleteImageFromReportAnnex(otId: string, category: string,
     });
 }
 
+
+// --- COLLABORATION ---
+
+export async function approveCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+
+    // 1. Find the collaborator's pending task for this OT
+    const tasksQuery = query(TasksCollection, where("otId", "==", request.otId));
+    const tasksSnapshot = await getDocs(tasksQuery);
+    const collaboratorTaskDoc = tasksSnapshot.docs.find(doc => {
+        const task = doc.data() as CurrentTaskInfo;
+        return task.userId === request.collaboratorUserId && task.status === 'Pendiente';
+    });
+
+    if (!collaboratorTaskDoc) {
+        throw new Error("No se encontró una tarea pendiente para el colaborador en esta OT.");
+    }
+    const collaboratorTaskRef = collaboratorTaskDoc.ref;
+    const collaboratorTaskData = collaboratorTaskDoc.data() as CurrentTaskInfo;
+
+    // 2. Update collaborator's task
+    batch.update(collaboratorTaskRef, {
+        status: 'Recibida',
+        completionStatus: 'Colaborador',
+        collaborationInfo: {
+            isCollaborator: true,
+            leaderTaskId: request.leaderTaskId,
+        }
+    });
+
+    // 3. Update leader's task
+    const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
+    batch.update(leaderTaskRef, {
+        "collaborationInfo.status": 'active',
+        "collaborationInfo.collaborators": arrayUnion({
+            userId: request.collaboratorUserId,
+            taskId: collaboratorTaskDoc.id,
+            status: 'active'
+        })
+    });
+
+    // 4. Delete the request
+    const requestRef = doc(CollaborationsCollection, request.uniqueId);
+    batch.delete(requestRef);
     
+    // 5. Create history record
+    const historyRef = doc(CollaborationHistoryCollection);
+    const historyRecord: Omit<CollaborationRecord, 'id'> = {
+        ...request,
+        status: 'Aprobada',
+        processedBy: coordinatorId,
+        processedAt: Date.now(),
+    };
+    batch.set(historyRef, historyRecord);
+
+    await batch.commit();
+}
+
+
+export async function rejectCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+    
+    // 1. Delete the request
+    const requestRef = doc(CollaborationsCollection, request.uniqueId);
+    batch.delete(requestRef);
+
+    // 2. Update leader's task to clear pending status
+    const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
+    batch.update(leaderTaskRef, { "collaborationInfo.status": deleteField() });
+
+    // 3. Create history record
+    const historyRef = doc(CollaborationHistoryCollection);
+    const historyRecord: Omit<CollaborationRecord, 'id'> = {
+        ...request,
+        status: 'Rechazada',
+        processedBy: coordinatorId,
+        processedAt: Date.now(),
+    };
+    batch.set(historyRef, historyRecord);
+    
+    await batch.commit();
+}
