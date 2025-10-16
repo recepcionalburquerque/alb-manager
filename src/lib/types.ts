@@ -303,6 +303,12 @@ export interface Aislante extends StockItem {
   // la cantidad en StockItem ya representa el peso en Kg
 }
 
+export interface Espagueti extends StockItem {
+  diametro: number; // en mm
+  clase: 'F' | 'H'; // Clase térmica
+  // la cantidad en StockItem ya representa las unidades
+}
+
 export interface Bornera extends StockItem {
   modelo: string;
   marca: 'WEG' | 'Genérica';

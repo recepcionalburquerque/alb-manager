@@ -1,4 +1,3 @@
-
 // src/app/dashboard/almacen/terminales/page.tsx
 'use client';
 
