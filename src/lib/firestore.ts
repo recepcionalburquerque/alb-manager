@@ -23,7 +23,8 @@ import {
   onSnapshot, // Import onSnapshot
   orderBy,
   getCountFromServer,
-  limit
+  limit,
+  FieldValue
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
@@ -1235,9 +1236,9 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     await waitForAuth();
     const pedidoRef = doc(PedidosCollection, pedidoId);
 
-    const updates: Partial<Omit<PedidoType, 'motivoRechazo'>> & { 
-        ultimaGestion: any,
-        motivoRechazo?: PedidoType['motivoRechazo'] | null 
+    const updates: Partial<Omit<PedidoType, 'motivoRechazo'>> & {
+      ultimaGestion: any;
+      motivoRechazo?: PedidoType['motivoRechazo'] | null | FieldValue;
     } = {
         status: data.status,
         items: data.items,
