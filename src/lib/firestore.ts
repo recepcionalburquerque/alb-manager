@@ -638,7 +638,7 @@ export async function markOtAsOutsourced(ot: OT, tasksToOutsource: string[]): Pr
                 startTime: now,
                 accumulatedTime: 0,
                 actualTime: 0,
-                date: new Date().toLocaleDateString('es-AR'),
+                date: new Date(now).toLocaleDateString('es-AR'),
                 completionTimestamp: now,
                 origin: 'outsourced',
             };
@@ -1577,7 +1577,8 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
         transaction.update(rodamientoRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        
+        const logData: Partial<HistorialMovimientoAlmacen> = {
             fecha: data.fecha,
             itemId: data.rodamientoId,
             itemLabel: `${rodamientoData.numeracion} (${rodamientoData.marca})`,
@@ -1586,8 +1587,12 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
         };
+
+        if (data.notas) {
+            logData.notas = data.notas;
+        }
+
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2469,24 +2474,22 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
     transaction.set(collaboratorTaskRef, finalCollaboratorTask);
 
     // 2. Update the leader's task
-    if (collaboratorTask.collaborationInfo) { // Type guard
-      const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
-      const leaderTaskDoc = await transaction.get(leaderTaskRef);
-      if (!leaderTaskDoc.exists()) return;
-      
-      const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
-      const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
-        c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
-      ) || [];
+    const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
+    const leaderTaskDoc = await transaction.get(leaderTaskRef);
+    if (!leaderTaskDoc.exists()) return;
+    
+    const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
+    const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
+      c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
+    ) || [];
 
-      // Accumulate the collaborator's time into the leader's task.
-      const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
+    // Accumulate the collaborator's time into the leader's task.
+    const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
 
-      transaction.update(leaderTaskRef, {
-        "collaborationInfo.collaborators": updatedCollaborators,
-        accumulatedTime: newAccumulatedTime
-      });
-    }
+    transaction.update(leaderTaskRef, {
+      "collaborationInfo.collaborators": updatedCollaborators,
+      accumulatedTime: newAccumulatedTime
+    });
   });
 }
 
