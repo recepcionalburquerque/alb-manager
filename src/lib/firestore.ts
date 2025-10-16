@@ -2358,7 +2358,7 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
 
 export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
     if (!collaboratorTask.collaborationInfo?.leaderTaskId) return;
-    
+
     await runTransaction(db, async (transaction) => {
         const now = Date.now();
         
