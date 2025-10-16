@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, Loader2, FileDown, AudioWaveform } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, Loader2, FileDown, AudioWaveform, PenSquare } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -18,6 +18,7 @@ import { EspaguetiForm } from '@/components/espagueti-form';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
+import { RegistrarConsumoEspaguetiDialog } from '@/components/registrar-consumo-espagueti-dialog';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -25,6 +26,7 @@ export default function EspaguetisPage() {
     const [espaguetis, setEspaguetis] = useState<Espagueti[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
+    const [isConsumoOpen, setIsConsumoOpen] = useState(false);
     const [editingEspagueti, setEditingEspagueti] = useState<Espagueti | undefined>(undefined);
     const { toast } = useToast();
 
@@ -93,6 +95,7 @@ export default function EspaguetisPage() {
                     <p className="text-muted-foreground">Inventario de espaguetis aislantes por diámetro y clase térmica.</p>
                 </div>
                 <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={() => {}} disabled><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => {}} disabled><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
                     <Button onClick={() => { setEditingEspagueti(undefined); setIsFormOpen(true); }}>
@@ -213,6 +216,12 @@ export default function EspaguetisPage() {
                     <EspaguetiForm espagueti={editingEspagueti} onSave={handleSave} />
                 </DialogContent>
             </Dialog>
+
+            <RegistrarConsumoEspaguetiDialog 
+                isOpen={isConsumoOpen}
+                onOpenChange={setIsConsumoOpen}
+                espaguetis={espaguetis}
+            />
 
         </div>
         </TooltipProvider>
