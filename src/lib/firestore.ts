@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -2433,6 +2432,64 @@ export async function guardarDatosInforme(otId: string, informeData: DatosInform
     const otRef = doc(db, 'ots', otId);
     await updateDoc(otRef, { informe: informeData });
 }
+
+export async function uploadImageAndUpdateDoc(
+    file: File,
+    path: string,
+    collectionName: 'tasks' | 'requirements',
+    docId: string,
+    onProgress: (progress: number) => void,
+    onComplete: (url: string) => void,
+    onError: (error: Error) => void
+) {
+    await waitForAuth();
+    const storage = getStorage();
+    const storageRef = ref(storage, path);
+    const uploadTask = uploadBytesResumable(storageRef, file);
+
+    uploadTask.on(
+        'state_changed',
+        (snapshot) => {
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            onProgress(progress);
+        },
+        (error) => {
+            console.error("Upload failed:", error);
+            onError(error);
+        },
+        async () => {
+            const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+            await updateDoc(doc(db, collectionName, docId), {
+                imageUrls: arrayUnion(downloadURL)
+            });
+            onComplete(downloadURL);
+        }
+    );
+}
+
+export async function deleteImageAndUpdateDoc(
+    imageUrl: string,
+    collectionName: 'tasks' | 'requirements',
+    docId: string
+): Promise<void> {
+    await waitForAuth();
+    const storage = getStorage();
+    const imageRef = ref(storage, imageUrl);
+
+    try {
+        await deleteObject(imageRef);
+    } catch (error: any) {
+        if (error.code !== 'storage/object-not-found') {
+            console.error("Error deleting from storage, but proceeding with Firestore update:", error);
+        }
+    }
+    
+    const docRef = doc(db, collectionName, docId);
+    await updateDoc(docRef, {
+        imageUrls: arrayRemove(imageUrl)
+    });
+}
+
 
 export async function uploadImageToOtTask(
     otId: string, 
