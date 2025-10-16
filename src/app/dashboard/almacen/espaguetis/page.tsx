@@ -22,6 +22,7 @@ import { RegistrarConsumoEspaguetiDialog } from '@/components/registrar-consumo-
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { RegistrarIngresoEspaguetiDialog } from '@/components/registrar-ingreso-espagueti-dialog';
+import { EspaguetiImporter } from '@/components/espagueti-importer';
 
 
 const ITEMS_PER_PAGE = 10;
@@ -99,6 +100,7 @@ export default function EspaguetisPage() {
     const [espaguetis, setEspaguetis] = useState<Espagueti[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
+    const [isImportOpen, setIsImportOpen] = useState(false);
     const [isConsumoOpen, setIsConsumoOpen] = useState(false);
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const [isIngresoOpen, setIsIngresoOpen] = useState(false);
@@ -159,7 +161,21 @@ export default function EspaguetisPage() {
             toast({ title: 'Error', description: 'No se pudo eliminar el ítem.', variant: 'destructive' });
         }
     };
-    
+
+    const handleExport = () => {
+        const dataToExport = filteredEspaguetis.map(item => ({
+            'Diámetro (mm)': item.diametro.toFixed(2),
+            'Clase': item.clase,
+            'Cantidad (unidades)': item.cantidad,
+            'Stock Mínimo': item.stockMinimo,
+            'Costo Unitario (AR$)': item.costoUnitario,
+        }));
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Espaguetis");
+        XLSX.writeFile(wb, "export_espaguetis.xlsx");
+    };
+
     const handleRowClick = (item: Espagueti) => {
         setSelectedEspagueti(item);
         setIsHistoryOpen(true);
@@ -177,8 +193,8 @@ export default function EspaguetisPage() {
                 </div>
                 <div className="flex gap-2">
                     <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
-                    <Button variant="outline" onClick={() => {}} disabled><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
-                    <Button variant="outline" onClick={() => {}} disabled><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
+                    <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
+                    <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
                      <div className="flex rounded-md shadow-sm">
                         <Button onClick={() => { setEditingEspagueti(undefined); setIsFormOpen(true); }} className="rounded-r-none">
                             <PlusCircle className="mr-2 h-4 w-4" /> Añadir Espagueti
@@ -312,6 +328,16 @@ export default function EspaguetisPage() {
                         <DialogDescription>Complete los detalles del ítem de stock.</DialogDescription>
                     </DialogHeader>
                     <EspaguetiForm espagueti={editingEspagueti} onSave={handleSave} />
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Importar Espaguetis</DialogTitle>
+                        <DialogDescription>Suba un archivo Excel (.xlsx) para cargar el inventario.</DialogDescription>
+                    </DialogHeader>
+                    <EspaguetiImporter onImport={() => setIsImportOpen(false)} />
                 </DialogContent>
             </Dialog>
 
