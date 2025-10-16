@@ -525,6 +525,15 @@ export interface AlambreConsumptionData {
     notas: string;
 }
 
+export interface AlambreIngresoData {
+    alambreId: string;
+    cantidad: number;
+    fecha: number; // timestamp
+    costoUnitario?: number;
+    proveedor?: string;
+    notas?: string; // N° Remito/Factura
+}
+
 export interface AislanteConsumptionData {
     otInfo: { id: string; cliente: string; equipo: string; };
     aislanteId: string;

@@ -77,7 +77,8 @@ import type {
     CableConsumptionData,
     EspaguetiConsumptionData,
     AislanteIngresoData,
-    EspaguetiIngresoData
+    EspaguetiIngresoData,
+    AlambreIngresoData
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -1503,6 +1504,49 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
     });
 }
 
+export async function registerIngresoAlambre(data: AlambreIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const alambreRef = doc(AlmacenAlambresCollection, data.alambreId);
+
+    await runTransaction(db, async (transaction) => {
+        const alambreDoc = await transaction.get(alambreRef);
+        if (!alambreDoc.exists()) {
+            throw new Error("El ítem de alambre seleccionado no existe.");
+        }
+        const alambreData = alambreDoc.data() as Alambre;
+        const currentStock = alambreData.cantidad;
+        const newStock = currentStock + data.cantidad;
+
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+
+        if (data.costoUnitario !== undefined) {
+            updates.costoUnitario = data.costoUnitario;
+        }
+        if (data.proveedor !== undefined) {
+            updates.proveedor = data.proveedor;
+        }
+
+        transaction.update(alambreRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.alambreId,
+            itemLabel: `Ø ${alambreData.diametro.toFixed(2)} (${alambreData.proveedor})`,
+            categoria: 'alambre',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
 export async function registerAislanteConsumption(data: AislanteConsumptionData, user: UserInfo): Promise<void> {
     await waitForAuth();
 
@@ -1661,7 +1705,7 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notas: data.notas || undefined,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -1731,7 +1775,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         }
 
         const tasksQuery = query(TasksCollection, where('otId', '==', otId));
-        const tasksSnap = await getDocs(tasksQuery); // Non-transactional read inside a transaction is okay
+        const tasksSnap = await getDocs(tasksQuery); // Non-transactional read inside a transaction is ok
         const allTasksForOt = tasksSnap.docs.map(doc => doc.data());
         
         const totalAssignedTasks = allTasksForOt.length;
@@ -2357,48 +2401,48 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
 }
 
 export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
-    if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
-        console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
-        return;
+  if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
+    console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
+    return;
+  }
+  
+  await runTransaction(db, async (transaction) => {
+    const now = Date.now();
+    
+    // 1. Finalize the collaborator's task
+    const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
+    const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
+    
+    const finalCollaboratorTask: CompletedTask = {
+      ...(collaboratorTask as CompletedTask),
+      status: 'Finalizada',
+      completionStatus: 'Colaborador',
+      actualTime: finalCollaboratorTime,
+      completionTimestamp: now,
+      date: new Date(now).toLocaleDateString('es-AR'),
+    };
+    transaction.set(collaboratorTaskRef, finalCollaboratorTask);
+
+    // 2. Update the leader's task
+    if (collaboratorTask.collaborationInfo) { // Type guard
+      const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
+      const leaderTaskDoc = await transaction.get(leaderTaskRef);
+      if (!leaderTaskDoc.exists()) return;
+      
+      const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
+      const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
+        c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
+      ) || [];
+
+      // Accumulate the collaborator's time into the leader's task.
+      const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
+
+      transaction.update(leaderTaskRef, {
+        "collaborationInfo.collaborators": updatedCollaborators,
+        accumulatedTime: newAccumulatedTime
+      });
     }
-
-    await runTransaction(db, async (transaction) => {
-        const now = Date.now();
-        
-        // 1. Finalize the collaborator's task
-        const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
-        const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
-        
-        const finalCollaboratorTask: CompletedTask = {
-            ...(collaboratorTask as CompletedTask),
-            status: 'Finalizada',
-            completionStatus: 'Colaborador',
-            actualTime: finalCollaboratorTime,
-            completionTimestamp: now,
-            date: new Date(now).toLocaleDateString('es-AR'),
-        };
-        transaction.set(collaboratorTaskRef, finalCollaboratorTask);
-
-        // 2. Update the leader's task
-        if (collaboratorTask.collaborationInfo) { // Type guard
-            const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
-            const leaderTaskDoc = await transaction.get(leaderTaskRef);
-            if (!leaderTaskDoc.exists()) return;
-            
-            const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
-            const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
-                c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
-            ) || [];
-
-            // Accumulate the collaborator's time into the leader's task.
-            const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
-
-            transaction.update(leaderTaskRef, {
-                "collaborationInfo.collaborators": updatedCollaborators,
-                accumulatedTime: newAccumulatedTime
-            });
-        }
-    });
+  });
 }
 
 export async function approveCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {

@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, Calendar as CalendarIcon, Check, History } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, PenSquare, CheckCircle, Loader2, FileDown, Calendar as CalendarIcon, Check, History, ChevronDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -32,6 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { registerAlambreConsumption } from '@/lib/firestore';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { SpoolIcon } from '@/components/icons/spool-icon';
+import { RegistrarIngresoAlambreDialog } from '@/components/registrar-ingreso-alambre-dialog';
 
 
 const alambreSchema = z.object({
@@ -174,6 +175,7 @@ export default function AlambresPage() {
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [isConsumoOpen, setIsConsumoOpen] = useState(false);
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [isIngresoOpen, setIsIngresoOpen] = useState(false);
     const [selectedAlambre, setSelectedAlambre] = useState<Alambre | null>(null);
     const [editingAlambre, setEditingAlambre] = useState<Alambre | undefined>(undefined);
     const { toast } = useToast();
@@ -268,9 +270,23 @@ export default function AlambresPage() {
                     <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button onClick={() => { setEditingAlambre(undefined); setIsFormOpen(true); }}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Alambre
-                    </Button>
+                    <div className="flex rounded-md shadow-sm">
+                        <Button onClick={() => { setEditingAlambre(undefined); setIsFormOpen(true); }} className="rounded-r-none">
+                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Alambre
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20">
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => setIsIngresoOpen(true)}>
+                                    Ingresar Stock
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
             <Card>
@@ -411,6 +427,12 @@ export default function AlambresPage() {
                 isOpen={isHistoryOpen}
                 onOpenChange={setIsHistoryOpen}
             />
+
+            <RegistrarIngresoAlambreDialog
+                isOpen={isIngresoOpen}
+                onOpenChange={setIsIngresoOpen}
+                alambres={alambres}
+            />
         </div>
         </TooltipProvider>
     );
@@ -444,7 +466,7 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
     useEffect(() => {
         if (isOpen) {
             const fetchOts = async () => {
-                const q = query(collection(db, 'ots'), where('status', '!=', 'Ingresado'));
+                const q = query(collection(db, 'ots'), where('status', '==', 'En Proceso'));
                 const snapshot = await getDocs(q);
                 setOts(snapshot.docs.map(doc => doc.data() as OT));
             };
@@ -494,6 +516,10 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
 
         setIsSaving(true);
         try {
+            const finalDate = new Date();
+            const selectedDate = fecha || new Date();
+            finalDate.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+            
             await registerAlambreConsumption({
                 otInfo: {
                     id: selectedOt.id,
@@ -502,7 +528,7 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
                 },
                 alambreId: selectedAlambreId,
                 consumoKg: consumoCalculado,
-                fecha: fecha?.getTime() || Date.now(),
+                fecha: finalDate.getTime(),
                 notas,
             }, user);
             
