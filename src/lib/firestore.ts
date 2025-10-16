@@ -1069,276 +1069,6 @@ export async function deleteAllIdealTimes(): Promise<void> {
     }
 }
 
-// --- Collaboration Management ---
-
-export async function requestCollaborator(leaderTask: CurrentTaskInfo, collaboratorUserId: string): Promise<void> {
-    await waitForAuth();
-    const batch = writeBatch(db);
-
-    const collaborationRef = doc(CollaborationsCollection);
-    const request: CollaborationRequest = {
-        uniqueId: collaborationRef.id,
-        leaderTaskId: leaderTask.uniqueId,
-        leaderUserId: leaderTask.userId,
-        collaboratorUserId: collaboratorUserId,
-        otId: leaderTask.otId,
-        taskName: leaderTask.taskName || 'N/A',
-        cliente: leaderTask.details.cliente || 'N/A',
-        equipo: `${leaderTask.details.type} ${leaderTask.details.power} ${leaderTask.details.rpm} RPM`,
-        requestTime: Date.now(),
-    };
-    batch.set(collaborationRef, request);
-
-    const leaderTaskRef = doc(TasksCollection, leaderTask.uniqueId);
-    batch.update(leaderTaskRef, { 'collaborationInfo.status': 'pending' });
-
-    await batch.commit();
-}
-
-export async function approveCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
-    await waitForAuth();
-    const batch = writeBatch(db);
-    const now = Date.now();
-
-    // 1. Create sub-task for collaborator
-    const collaboratorTaskRef = doc(TasksCollection);
-    const leaderTaskSnap = await getDoc(doc(TasksCollection, request.leaderTaskId));
-    if (!leaderTaskSnap.exists()) {
-        throw new Error("Leader task not found, cannot approve collaboration.");
-    }
-    const leaderTask = leaderTaskSnap.data() as CurrentTaskInfo;
-
-    const collaboratorTask: CurrentTaskInfo = {
-        ...leaderTask,
-        uniqueId: collaboratorTaskRef.id,
-        userId: request.collaboratorUserId,
-        status: 'Pendiente',
-        startTime: now,
-        lastStartTime: null,
-        accumulatedTime: 0,
-        completionStatus: 'Colaborador',
-        collaborationInfo: {
-            isCollaborator: true,
-            leaderTaskId: request.leaderTaskId,
-        }
-    };
-    batch.set(collaboratorTaskRef, collaboratorTask);
-
-    // 2. Update leader's task
-    const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
-    const newCollaborator = { userId: request.collaboratorUserId, taskId: collaboratorTaskRef.id, status: 'Pendiente' };
-    const existingCollaborators = leaderTask.collaborationInfo?.collaborators || [];
-    batch.update(leaderTaskRef, {
-        'collaborationInfo.status': 'active',
-        'collaborationInfo.collaborators': [...existingCollaborators, newCollaborator]
-    });
-
-    // 3. Delete request and create history record
-    const requestRef = doc(CollaborationsCollection, request.uniqueId);
-    batch.delete(requestRef);
-    const historyRef = doc(CollaborationHistoryCollection);
-    const historyRecord: CollaborationRecord = { ...request, id: historyRef.id, status: 'Aprobada', processedBy: coordinatorId, processedAt: now };
-    batch.set(historyRef, historyRecord);
-
-    await batch.commit();
-}
-
-export async function rejectCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
-    await waitForAuth();
-    const batch = writeBatch(db);
-
-    // 1. Update leader's task status to 'rejected' to notify them
-    const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
-    batch.update(leaderTaskRef, { 'collaborationInfo.status': 'rejected' });
-
-    // 2. Delete request and create history record
-    const requestRef = doc(CollaborationsCollection, request.uniqueId);
-    batch.delete(requestRef);
-    const historyRef = doc(CollaborationHistoryCollection);
-    const historyRecord: CollaborationRecord = { ...request, id: historyRef.id, status: 'Rechazada', processedBy: coordinatorId, processedAt: Date.now() };
-    batch.set(historyRef, historyRecord);
-
-    await batch.commit();
-}
-
-/**
- * Handles a collaborator finishing their part of a task.
- * Records their individual time contribution.
- */
-export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
-    await waitForAuth();
-    if (!collaboratorTask.collaborationInfo?.leaderTaskId) return;
-
-    // Calculate the individual time worked by this collaborator.
-    const finalTime = (collaboratorTask.accumulatedTime || 0) + 
-        (collaboratorTask.lastStartTime && collaboratorTask.status === 'En Proceso' 
-            ? Math.floor((Date.now() - collaboratorTask.lastStartTime) / 1000) 
-            : 0);
-
-    // Create the final, completed record for this collaborator.
-    const completedCollaboratorTask: CompletedTask = {
-        ...(collaboratorTask as CompletedTask),
-        status: 'Finalizada',
-        actualTime: finalTime,
-        date: new Date().toLocaleDateString('es-AR'),
-        completionTimestamp: Date.now(),
-    };
-
-    await runTransaction(db, async (transaction) => {
-        const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo!.leaderTaskId!);
-        const leaderTaskSnap = await transaction.get(leaderTaskRef);
-
-        if (leaderTaskSnap.exists()) {
-            const leaderTaskData = leaderTaskSnap.data() as CurrentTaskInfo;
-            // Update the leader's list of collaborators to mark this one as finished.
-            const updatedCollaborators = (leaderTaskData.collaborationInfo?.collaborators || []).map(c => 
-                c.taskId === collaboratorTask.uniqueId ? { ...c, status: 'Finalizada' } : c
-            );
-            
-            transaction.update(leaderTaskRef, {
-                'collaborationInfo.collaborators': updatedCollaborators,
-            });
-        }
-        
-        // Save the collaborator's completed task record.
-        transaction.set(doc(TasksCollection, collaboratorTask.uniqueId), completedCollaboratorTask);
-    });
-}
-
-/**
- * Handles the leader finishing a collaborative task.
- * This finalizes their own time and any remaining active collaborators.
- */
-export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes: string): Promise<void> {
-    await waitForAuth();
-    const batch = writeBatch(db);
-    const now = Date.now();
-
-    // 1. Finalize the leader's individual time
-    const leaderFinalTime = (leaderTask.accumulatedTime || 0) + 
-        (leaderTask.lastStartTime && leaderTask.status === 'En Proceso' 
-            ? Math.floor((now - leaderTask.lastStartTime) / 1000) 
-            : 0);
-
-    const finalLeaderTask: CompletedTask = {
-        ...(leaderTask as CompletedTask),
-        status: 'Finalizada',
-        actualTime: leaderFinalTime,
-        date: new Date().toLocaleDateString('es-AR'),
-        completionTimestamp: now,
-        notes: notes,
-    };
-    const leaderTaskRef = doc(TasksCollection, leaderTask.uniqueId);
-    batch.set(leaderTaskRef, finalLeaderTask);
-
-    // 2. Finalize any collaborators who are still active
-    if (leaderTask.collaborationInfo?.collaborators?.length) {
-        for (const c of leaderTask.collaborationInfo.collaborators) {
-            // Only finalize collaborators who haven't already finished.
-            if (c.status !== 'Finalizada') {
-                const collaboratorTaskSnap = await getDoc(doc(TasksCollection, c.taskId));
-                if (collaboratorTaskSnap.exists()) {
-                    const cTask = collaboratorTaskSnap.data() as CurrentTaskInfo;
-                    
-                    const cFinalTime = (cTask.accumulatedTime || 0) + 
-                        (cTask.lastStartTime && cTask.status === 'En Proceso' 
-                            ? Math.floor((now - cTask.lastStartTime) / 1000) 
-                            : 0);
-
-                    const completedCollaboratorTask: CompletedTask = {
-                        ...(cTask as CompletedTask),
-                        status: 'Finalizada',
-                        actualTime: cFinalTime,
-                        date: new Date().toLocaleDateString('es-AR'),
-                        completionTimestamp: now,
-                    };
-                    batch.set(doc(TasksCollection, cTask.uniqueId), completedCollaboratorTask);
-                }
-            }
-        }
-    }
-
-    await batch.commit();
-}
-
-
-// --- Requirement Management ---
-interface User {
-  id: string;
-  name: string;
-}
-
-export async function addRequirement(data: RequirementFormData, user: User, ot: OT | null): Promise<string> {
-    await waitForAuth();
-    
-    const newReqRef = doc(collection(db, 'requirements'));
-
-    const newRequirement: Partial<Requirement> = {
-        id: newReqRef.id,
-        type: data.type,
-        description: data.description,
-        status: 'Solicitado',
-        requesterId: user.id,
-        requesterName: user.name,
-        createdAt: Date.now(),
-        otId: ot?.id || null,
-        otCliente: ot?.cliente || null,
-        otDeliveryDate: ot?.deliveryDate || null,
-        priority: ot?.prioridad || data.priority,
-    };
-
-    if (data.purchaseProvider) newRequirement.purchaseProvider = data.purchaseProvider;
-    if (data.purchaseCost) newRequirement.purchaseCost = data.purchaseCost;
-    if (data.purchaseNotes) newRequirement.purchaseNotes = data.purchaseNotes;
-    
-    await setDoc(newReqRef, newRequirement);
-    return newReqRef.id;
-}
-
-export async function updateRequirement(originalRequirement: Requirement, data: Partial<RequirementFormData>): Promise<void> {
-    await waitForAuth();
-    const reqRef = doc(db, 'requirements', originalRequirement.id);
-    const storage = getStorage();
-
-    const updates: { [key: string]: any } = { ...data };
-    
-    // Sanitize otId to prevent saving 'undefined'
-    if ('otId' in updates && updates.otId === undefined) {
-        updates.otId = null;
-    }
-
-    if (updates.status === 'Recibido') {
-        updates.receivedAt = Date.now();
-    }
-    
-    await updateDoc(reqRef, updates);
-
-    // Image deletion logic
-    const shouldDeleteImages = 
-        (originalRequirement.type === 'Adquisición' && updates.status === 'Recibido') ||
-        (originalRequirement.type === 'Cotización' && updates.status === 'Cotizado');
-
-    if (shouldDeleteImages && originalRequirement.imageUrls && originalRequirement.imageUrls.length > 0) {
-        for (const url of originalRequirement.imageUrls) {
-            try {
-                const imageRef = ref(storage, url);
-                await deleteObject(imageRef);
-            } catch (error) {
-                console.error(`Failed to delete image ${url} from storage:`, error);
-                // Continue even if one image fails to delete
-            }
-        }
-        // After deleting from storage, remove the field from Firestore
-        await updateDoc(reqRef, { imageUrls: firestoreDeleteField() });
-    }
-}
-
-export async function deleteRequirement(requirementId: string): Promise<void> {
-    await waitForAuth();
-    const reqRef = doc(db, 'requirements', requirementId);
-    await deleteDoc(reqRef);
-}
-
 // --- Data Migration for Averages ---
 export async function runHistoricalAverageMigration(): Promise<{ processed: number; migrated: number }> {
     await waitForAuth();
@@ -1969,7 +1699,7 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notas: data.notas || null,
+            notas: data.notas || undefined,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2444,7 +2174,7 @@ export async function uploadImageAndUpdateDoc(
 ) {
     await waitForAuth();
     const storage = getStorage();
-    const storageRef = ref(storage, path);
+    const storageRef = ref(storage, `${path}/${Date.now()}_${file.name}`);
     const uploadTask = uploadBytesResumable(storageRef, file);
 
     uploadTask.on(
@@ -2474,16 +2204,21 @@ export async function deleteImageAndUpdateDoc(
 ): Promise<void> {
     await waitForAuth();
     const storage = getStorage();
+    
+    // Create a reference to the file to delete
     const imageRef = ref(storage, imageUrl);
 
+    // Delete the file
     try {
         await deleteObject(imageRef);
     } catch (error: any) {
+        // We can ignore 'object-not-found' errors, as it means the file is already gone.
         if (error.code !== 'storage/object-not-found') {
             console.error("Error deleting from storage, but proceeding with Firestore update:", error);
         }
     }
     
+    // Now, remove the URL from the Firestore document
     const docRef = doc(db, collectionName, docId);
     await updateDoc(docRef, {
         imageUrls: arrayRemove(imageUrl)
