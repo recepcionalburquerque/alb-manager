@@ -82,6 +82,7 @@ import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
+import { calculateEffectiveTime } from './utils';
 
 
 // --- Auth Helper ---
@@ -1251,7 +1252,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     if (data.status === 'Rechazado') {
         updates.motivoRechazo = data.motivoRechazo;
     } else {
-        updates.motivoRechazo = null;
+        updates.motivoRechazo = firestoreDeleteField();
     }
 
     await updateDoc(pedidoRef, updates);
@@ -2472,6 +2473,59 @@ export async function rejectCollaboration(request: CollaborationRequest, coordin
     batch.set(historyRef, historyRecord);
     
     await batch.commit();
+}
+
+export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes: string): Promise<void> {
+    if (!leaderTask.collaborationInfo?.collaborators) return;
+    
+    await runTransaction(db, async (transaction) => {
+        const now = Date.now();
+        const activeCollaboratorIds = leaderTask.collaborationInfo!.collaborators!
+            .filter(c => c.status === 'active')
+            .map(c => c.taskId);
+
+        // Fetch all collaborator tasks in one go
+        const collaboratorTasksPromises = activeCollaboratorIds.map(id => transaction.get(doc(TasksCollection, id)));
+        const collaboratorTaskDocs = await Promise.all(collaboratorTasksPromises);
+
+        let totalTimeFromCollaborators = 0;
+
+        // Finalize each collaborator
+        collaboratorTaskDocs.forEach((collaboratorDoc, index) => {
+            if (!collaboratorDoc.exists()) return;
+            const collaboratorTask = collaboratorDoc.data() as CurrentTaskInfo;
+            const collaboratorTaskRef = collaboratorDoc.ref;
+            const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
+            totalTimeFromCollaborators += finalCollaboratorTime;
+            
+            const finalCollaboratorRecord: CompletedTask = {
+                ...(collaboratorTask as CompletedTask),
+                status: 'Finalizada',
+                completionStatus: 'Colaborador',
+                actualTime: finalCollaboratorTime,
+                completionTimestamp: now,
+                date: new Date(now).toLocaleDateString('es-AR'),
+            };
+            transaction.set(collaboratorTaskRef, finalCollaboratorRecord);
+        });
+
+        // Finalize the leader's task
+        const leaderTaskRef = doc(TasksCollection, leaderTask.uniqueId);
+        const finalLeaderTime = calculateEffectiveTime(leaderTask) + totalTimeFromCollaborators;
+
+        const finalLeaderRecord: CompletedTask = {
+            ...(leaderTask as CompletedTask),
+            status: 'Finalizada',
+            completionStatus: 'Finalizada',
+            actualTime: finalLeaderTime,
+            completionTimestamp: now,
+            date: new Date(now).toLocaleDateString('es-AR'),
+            notes: notes
+        };
+        transaction.set(leaderTaskRef, finalLeaderRecord);
+    });
+
+    await reEvaluateOtStatus(leaderTask.otId);
 }
 
 // --- Requirements ---
