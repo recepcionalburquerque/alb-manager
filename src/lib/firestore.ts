@@ -78,7 +78,8 @@ import type {
     EspaguetiConsumptionData,
     AislanteIngresoData,
     EspaguetiIngresoData,
-    AlambreIngresoData
+    AlambreIngresoData,
+    RodamientoIngresoData
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -130,6 +131,7 @@ const AlmacenAlambresCollection = collection(db, 'almacen_alambres');
 const AlmacenAislantesCollection = collection(db, 'almacen_aislantes');
 const AlmacenCablesCollection = collection(db, 'almacen_cables');
 const AlmacenEspaguetisCollection = collection(db, 'almacen_espaguetis');
+const AlmacenRodamientosCollection = collection(db, 'almacen_rodamientos');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
@@ -619,7 +621,7 @@ export async function markOtAsOutsourced(ot: OT, tasksToOutsource: string[]): Pr
             where('otId', '==', ot.id),
             where('status', '==', 'Pendiente')
         );
-        const pendingTasksSnapshot = await getDocs(tasksQuery); // Non-transactional read inside a transaction is okay for this use case
+        const pendingTasksSnapshot = await getDocs(tasksQuery); // Non-transactional read inside a transaction is ok for this use case
 
         const tasksToUpdateRefs = pendingTasksSnapshot.docs
             .filter(doc => tasksToOutsource.includes(doc.data().details.task))
@@ -1257,7 +1259,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
         updates.motivoRechazo = firestoreDeleteField();
     }
 
-    await updateDoc(pedidoRef, updates);
+    await updateDoc(pedidoRef, updates as any);
 }
 
 export async function deletePedido(pedidoId: string): Promise<void> {
@@ -1537,6 +1539,49 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
             itemId: data.alambreId,
             itemLabel: `Ø ${alambreData.diametro.toFixed(2)} (${alambreData.proveedor})`,
             categoria: 'alambre',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
+export async function registerIngresoRodamiento(data: RodamientoIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const rodamientoRef = doc(AlmacenRodamientosCollection, data.rodamientoId);
+
+    await runTransaction(db, async (transaction) => {
+        const rodamientoDoc = await transaction.get(rodamientoRef);
+        if (!rodamientoDoc.exists()) {
+            throw new Error("El ítem de rodamiento seleccionado no existe.");
+        }
+        const rodamientoData = rodamientoDoc.data() as Rodamiento;
+        const currentStock = rodamientoData.cantidad;
+        const newStock = currentStock + data.cantidad;
+
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+
+        if (data.costoUnitario !== undefined) {
+            updates.costoUnitario = data.costoUnitario;
+        }
+        if (data.marca !== undefined) {
+            updates.marca = data.marca;
+        }
+
+        transaction.update(rodamientoRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.rodamientoId,
+            itemLabel: `${rodamientoData.numeracion} (${rodamientoData.marca})`,
+            categoria: 'rodamiento',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
             userId: user.id,

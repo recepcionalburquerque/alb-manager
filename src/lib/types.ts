@@ -567,6 +567,15 @@ export interface EspaguetiIngresoData {
     notas?: string;
 }
 
+export interface RodamientoIngresoData {
+    rodamientoId: string;
+    cantidad: number;
+    fecha: number; // timestamp
+    costoUnitario?: number;
+    marca?: string;
+    notas?: string; // N° Remito/Factura
+}
+
 export interface CableConsumptionData {
     otInfo: { id: string; cliente: string; equipo: string; };
     cableId: string;
