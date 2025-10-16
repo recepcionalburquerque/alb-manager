@@ -1625,6 +1625,46 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
     });
 }
 
+export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const espaguetiRef = doc(AlmacenEspaguetisCollection, data.espaguetiId);
+
+    await runTransaction(db, async (transaction) => {
+        const espaguetiDoc = await transaction.get(espaguetiRef);
+        if (!espaguetiDoc.exists()) {
+            throw new Error("El ítem de espagueti seleccionado no existe.");
+        }
+        const espaguetiData = espaguetiDoc.data() as Espagueti;
+        const currentStock = espaguetiData.cantidad;
+        const newStock = currentStock + data.cantidad;
+
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+
+        if (data.costoUnitario !== undefined) {
+            updates.costoUnitario = data.costoUnitario;
+        }
+
+        transaction.update(espaguetiRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.espaguetiId,
+            itemLabel: `Ø${espaguetiData.diametro}mm Clase ${espaguetiData.clase}`,
+            categoria: 'espagueti',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas || undefined,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
 export async function registerEspaguetiConsumption(data: EspaguetiConsumptionData, user: UserInfo): Promise<void> {
     await waitForAuth();
 
@@ -1665,45 +1705,6 @@ export async function registerEspaguetiConsumption(data: EspaguetiConsumptionDat
     });
 }
 
-export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user: UserInfo): Promise<void> {
-    await waitForAuth();
-    const espaguetiRef = doc(AlmacenEspaguetisCollection, data.espaguetiId);
-
-    await runTransaction(db, async (transaction) => {
-        const espaguetiDoc = await transaction.get(espaguetiRef);
-        if (!espaguetiDoc.exists()) {
-            throw new Error("El ítem de espagueti seleccionado no existe.");
-        }
-        const espaguetiData = espaguetiDoc.data() as Espagueti;
-        const currentStock = espaguetiData.cantidad;
-        const newStock = currentStock + data.cantidad;
-
-        const updates: any = {
-            cantidad: newStock,
-            ultimaActualizacion: Timestamp.now()
-        };
-
-        if (data.costoUnitario !== undefined) {
-            updates.costoUnitario = data.costoUnitario;
-        }
-
-        transaction.update(espaguetiRef, updates);
-        
-        const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
-            fecha: data.fecha,
-            itemId: data.espaguetiId,
-            itemLabel: `Ø${espaguetiData.diametro}mm Clase ${espaguetiData.clase}`,
-            categoria: 'espagueti',
-            tipoMovimiento: 'Ingreso por Compra',
-            cantidad: data.cantidad,
-            userId: user.id,
-            userName: user.name,
-            notas: data.notas || undefined,
-        };
-        transaction.set(logRef, { ...logData, id: logRef.id });
-    });
-}
 
 
 export const deleteField = firestoreDeleteField;
@@ -2405,4 +2406,40 @@ export async function rejectCollaboration(request: CollaborationRequest, coordin
     batch.set(historyRef, historyRecord);
     
     await batch.commit();
+}
+
+// --- Requirements ---
+export async function addRequirement(data: RequirementFormData, user: UserInfo, ot: OT | null): Promise<string> {
+    await waitForAuth();
+    const newDocRef = doc(RequirementsCollection);
+
+    const newRequirement: Requirement = {
+        id: newDocRef.id,
+        type: data.type,
+        description: data.description,
+        status: 'Solicitado',
+        requesterId: user.id,
+        requesterName: user.name,
+        createdAt: Date.now(),
+        otId: ot?.id || null,
+        otCliente: ot?.cliente || null,
+        otDeliveryDate: ot?.deliveryDate || null,
+        priority: data.priority,
+    };
+    
+    await setDoc(newDocRef, newRequirement);
+    return newDocRef.id;
+}
+
+export async function updateRequirement(originalData: Requirement, newData: RequirementFormData): Promise<void> {
+    await waitForAuth();
+    const docRef = doc(RequirementsCollection, originalData.id);
+    const updates = { ...newData };
+    await setDoc(docRef, updates, { merge: true });
+}
+
+export async function deleteRequirement(reqId: string): Promise<void> {
+    await waitForAuth();
+    const reqRef = doc(RequirementsCollection, reqId);
+    await deleteDoc(reqRef);
 }
