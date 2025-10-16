@@ -165,6 +165,12 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             return;
         }
         setIsSubmitting(true);
+        
+        // Ensure otId is null if it's falsy (undefined, '')
+        if (!data.otId) {
+            data.otId = null;
+        }
+
         try {
             if (initialData) {
                 await updateRequirement(initialData, data);
