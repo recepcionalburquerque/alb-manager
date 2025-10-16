@@ -2396,7 +2396,6 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
     });
 }
 
-
 export async function approveCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
     await waitForAuth();
     const batch = writeBatch(db);
