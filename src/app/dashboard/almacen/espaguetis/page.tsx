@@ -6,27 +6,101 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, Loader2, FileDown, AudioWaveform, PenSquare } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, Loader2, FileDown, AudioWaveform, PenSquare, History } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Espagueti } from '@/lib/types';
+import { Espagueti, HistorialMovimientoAlmacen } from '@/lib/types';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { EspaguetiForm } from '@/components/espagueti-form';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { RegistrarConsumoEspaguetiDialog } from '@/components/registrar-consumo-espagueti-dialog';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+
 
 const ITEMS_PER_PAGE = 10;
+
+// New component for showing history
+const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Espagueti | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
+    const [history, setHistory] = useState<HistorialMovimientoAlmacen[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (isOpen && item) {
+            setIsLoading(true);
+            const q = query(
+                collection(db, 'historial_movimientos_almacen'), 
+                where('itemId', '==', item.id),
+                orderBy('fecha', 'desc')
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setHistory(snapshot.docs.map(doc => doc.data() as HistorialMovimientoAlmacen));
+                setIsLoading(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [isOpen, item]);
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Historial de Movimientos: Espagueti Ø{item?.diametro}mm Clase {item?.clase}</DialogTitle>
+                    <DialogDescription>Registro de todas las entradas y salidas para este ítem.</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto">
+                    {isLoading ? (
+                         <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : history.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead>Movimiento</TableHead>
+                                    <TableHead>Cantidad</TableHead>
+                                    <TableHead>Asociado a</TableHead>
+                                    <TableHead>Usuario</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {history.map(mov => (
+                                    <TableRow key={mov.id}>
+                                        <TableCell>{format(new Date(mov.fecha), 'dd/MM/yyyy HH:mm', { locale: es })}</TableCell>
+                                        <TableCell>{mov.tipoMovimiento}</TableCell>
+                                        <TableCell className={mov.cantidad > 0 ? 'text-green-600 font-medium' : 'text-red-600 font-medium'}>
+                                            {mov.cantidad > 0 ? `+${mov.cantidad}` : mov.cantidad} ud.
+                                        </TableCell>
+                                        <TableCell>
+                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notas || 'N/A'}</p>
+                                            <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
+                                        </TableCell>
+                                        <TableCell>{mov.userName}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-center text-muted-foreground py-10">No hay movimientos registrados para este ítem.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 export default function EspaguetisPage() {
     const [espaguetis, setEspaguetis] = useState<Espagueti[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isConsumoOpen, setIsConsumoOpen] = useState(false);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [selectedEspagueti, setSelectedEspagueti] = useState<Espagueti | null>(null);
     const [editingEspagueti, setEditingEspagueti] = useState<Espagueti | undefined>(undefined);
     const { toast } = useToast();
 
@@ -83,6 +157,11 @@ export default function EspaguetisPage() {
             toast({ title: 'Error', description: 'No se pudo eliminar el ítem.', variant: 'destructive' });
         }
     };
+    
+    const handleRowClick = (item: Espagueti) => {
+        setSelectedEspagueti(item);
+        setIsHistoryOpen(true);
+    };
 
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 
@@ -133,8 +212,8 @@ export default function EspaguetisPage() {
                         <TableBody>
                             {paginatedEspaguetis.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
-                                    <TableCell className="font-medium">Ø {item.diametro}</TableCell>
-                                    <TableCell><Badge variant="outline">Clase {item.clase}</Badge></TableCell>
+                                    <TableCell className="font-medium cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>Ø {item.diametro}</TableCell>
+                                    <TableCell className="cursor-pointer hover:underline" onClick={() => handleRowClick(item)}><Badge variant="outline">Clase {item.clase}</Badge></TableCell>
                                     <TableCell>
                                         <div className="flex items-center justify-center gap-2">
                                             <span>{item.cantidad}</span>
@@ -159,6 +238,9 @@ export default function EspaguetisPage() {
                                                     <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => handleRowClick(item)}>
+                                                        <History className="mr-2 h-4 w-4" /> Ver Historial
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem onSelect={() => { setEditingEspagueti(item); setIsFormOpen(true); }}>
                                                         <Edit className="mr-2 h-4 w-4" /> Editar
                                                     </DropdownMenuItem>
@@ -221,6 +303,12 @@ export default function EspaguetisPage() {
                 isOpen={isConsumoOpen}
                 onOpenChange={setIsConsumoOpen}
                 espaguetis={espaguetis}
+            />
+
+            <HistoryDialog 
+                item={selectedEspagueti}
+                isOpen={isHistoryOpen}
+                onOpenChange={setIsHistoryOpen}
             />
 
         </div>
