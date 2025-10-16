@@ -2326,13 +2326,87 @@ export async function deleteImageFromReportAnnex(otId: string, category: string,
 
 // --- COLLABORATION ---
 
+export async function requestCollaborator(leaderTask: CurrentTaskInfo, collaboratorUserId: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+
+    // 1. Create a collaboration request document
+    const requestRef = doc(CollaborationsCollection);
+    const requestData: CollaborationRequest = {
+        uniqueId: requestRef.id,
+        leaderTaskId: leaderTask.uniqueId,
+        leaderUserId: leaderTask.userId,
+        collaboratorUserId: collaboratorUserId,
+        otId: leaderTask.otId,
+        taskName: leaderTask.taskName || 'N/A',
+        cliente: leaderTask.details.cliente || 'N/A',
+        equipo: `${leaderTask.details.power} / ${leaderTask.details.rpm} RPM`,
+        requestTime: Date.now(),
+    };
+    batch.set(requestRef, requestData);
+
+    // 2. Update the leader's task to show collaboration is pending
+    const leaderTaskRef = doc(TasksCollection, leaderTask.uniqueId);
+    batch.update(leaderTaskRef, {
+        "collaborationInfo.status": 'pending'
+    });
+
+    await batch.commit();
+}
+
+export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
+    if (!collaboratorTask.collaborationInfo?.leaderTaskId) return;
+    
+    await runTransaction(db, async (transaction) => {
+        const now = Date.now();
+        
+        // 1. Finalize the collaborator's task
+        const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
+        const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
+        
+        const finalCollaboratorTask: CompletedTask = {
+            ...(collaboratorTask as CompletedTask),
+            status: 'Finalizada',
+            completionStatus: 'Colaborador',
+            actualTime: finalCollaboratorTime,
+            completionTimestamp: now,
+            date: new Date(now).toLocaleDateString('es-AR'),
+        };
+        transaction.set(collaboratorTaskRef, finalCollaboratorTask);
+
+        // 2. Update the leader's task
+        const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
+        const leaderTaskDoc = await transaction.get(leaderTaskRef);
+        if (!leaderTaskDoc.exists()) return;
+        
+        const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
+        const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
+            c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
+        ) || [];
+
+        // Accumulate the collaborator's time into the leader's task.
+        const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
+
+        transaction.update(leaderTaskRef, {
+            "collaborationInfo.collaborators": updatedCollaborators,
+            accumulatedTime: newAccumulatedTime
+        });
+    });
+}
+
+
 export async function approveCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
     await waitForAuth();
     const batch = writeBatch(db);
 
-    // 1. Find the collaborator's pending task for this OT
-    const tasksQuery = query(TasksCollection, where("otId", "==", request.otId));
+    const tasksQuery = query(
+        TasksCollection,
+        where("otId", "==", request.otId),
+        where("details.task", "==", request.taskName.includes('Bobinado') ? 'bobinado' : request.taskName.toLowerCase().replace(/ /g, '_'))
+    );
+    
     const tasksSnapshot = await getDocs(tasksQuery);
+    
     const collaboratorTaskDoc = tasksSnapshot.docs.find(doc => {
         const task = doc.data() as CurrentTaskInfo;
         return task.userId === request.collaboratorUserId && task.status === 'Pendiente';
@@ -2342,9 +2416,7 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
         throw new Error("No se encontró una tarea pendiente para el colaborador en esta OT.");
     }
     const collaboratorTaskRef = collaboratorTaskDoc.ref;
-    const collaboratorTaskData = collaboratorTaskDoc.data() as CurrentTaskInfo;
 
-    // 2. Update collaborator's task
     batch.update(collaboratorTaskRef, {
         status: 'Recibida',
         completionStatus: 'Colaborador',
@@ -2354,7 +2426,6 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
         }
     });
 
-    // 3. Update leader's task
     const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
     batch.update(leaderTaskRef, {
         "collaborationInfo.status": 'active',
@@ -2365,11 +2436,9 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
         })
     });
 
-    // 4. Delete the request
     const requestRef = doc(CollaborationsCollection, request.uniqueId);
     batch.delete(requestRef);
     
-    // 5. Create history record
     const historyRef = doc(CollaborationHistoryCollection);
     const historyRecord: Omit<CollaborationRecord, 'id'> = {
         ...request,
@@ -2387,15 +2456,12 @@ export async function rejectCollaboration(request: CollaborationRequest, coordin
     await waitForAuth();
     const batch = writeBatch(db);
     
-    // 1. Delete the request
     const requestRef = doc(CollaborationsCollection, request.uniqueId);
     batch.delete(requestRef);
 
-    // 2. Update leader's task to clear pending status
     const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
-    batch.update(leaderTaskRef, { "collaborationInfo.status": deleteField() });
+    batch.update(leaderTaskRef, { "collaborationInfo.status": firestoreDeleteField() });
 
-    // 3. Create history record
     const historyRef = doc(CollaborationHistoryCollection);
     const historyRecord: Omit<CollaborationRecord, 'id'> = {
         ...request,
