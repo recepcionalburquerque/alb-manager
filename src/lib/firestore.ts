@@ -73,7 +73,8 @@ import type {
     AlambreConsumptionData,
     AislanteConsumptionData,
     CableConsumptionData,
-    AislanteIngresoData
+    AislanteIngresoData,
+    EspaguetiConsumptionData
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -123,6 +124,7 @@ const ValesRepuestosCollection = collection(db, 'valesRepuestos'); // Spare Part
 const AlmacenAlambresCollection = collection(db, 'almacen_alambres');
 const AlmacenAislantesCollection = collection(db, 'almacen_aislantes');
 const AlmacenCablesCollection = collection(db, 'almacen_cables');
+const AlmacenEspaguetisCollection = collection(db, 'almacen_espaguetis');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
@@ -1891,6 +1893,45 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
     });
 }
 
+export async function registerEspaguetiConsumption(data: EspaguetiConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+
+    const espaguetiRef = doc(AlmacenEspaguetisCollection, data.espaguetiId);
+
+    await runTransaction(db, async (transaction) => {
+        const espaguetiDoc = await transaction.get(espaguetiRef);
+        if (!espaguetiDoc.exists()) {
+            throw new Error("El tipo de espagueti seleccionado no existe en el inventario.");
+        }
+        const espaguetiData = espaguetiDoc.data() as Espagueti;
+        const currentStock = espaguetiData.cantidad;
+
+        if (currentStock < data.consumoUnidades) {
+            throw new Error(`Stock insuficiente. Stock actual: ${currentStock} ud.`);
+        }
+
+        const newStock = currentStock - data.consumoUnidades;
+        transaction.update(espaguetiRef, {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        });
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.espaguetiId,
+            itemLabel: `Ø${espaguetiData.diametro}mm Clase ${espaguetiData.clase}`,
+            categoria: 'espagueti',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoUnidades,
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
 
 
 export const deleteField = firestoreDeleteField;
