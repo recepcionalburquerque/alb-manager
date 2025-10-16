@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, Loader2, FileDown, AudioWaveform, PenSquare, History } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, Loader2, FileDown, AudioWaveform, PenSquare, History, ChevronDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { RegistrarConsumoEspaguetiDialog } from '@/components/registrar-consumo-espagueti-dialog';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { RegistrarIngresoEspaguetiDialog } from '@/components/registrar-ingreso-espagueti-dialog';
 
 
 const ITEMS_PER_PAGE = 10;
@@ -100,6 +101,7 @@ export default function EspaguetisPage() {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isConsumoOpen, setIsConsumoOpen] = useState(false);
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [isIngresoOpen, setIsIngresoOpen] = useState(false);
     const [selectedEspagueti, setSelectedEspagueti] = useState<Espagueti | null>(null);
     const [editingEspagueti, setEditingEspagueti] = useState<Espagueti | undefined>(undefined);
     const { toast } = useToast();
@@ -177,9 +179,23 @@ export default function EspaguetisPage() {
                     <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={() => {}} disabled><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => {}} disabled><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button onClick={() => { setEditingEspagueti(undefined); setIsFormOpen(true); }}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Espagueti
-                    </Button>
+                     <div className="flex rounded-md shadow-sm">
+                        <Button onClick={() => { setEditingEspagueti(undefined); setIsFormOpen(true); }} className="rounded-r-none">
+                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Espagueti
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20">
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => setIsIngresoOpen(true)}>
+                                    Ingresar Stock
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
             <Card>
@@ -309,6 +325,12 @@ export default function EspaguetisPage() {
                 item={selectedEspagueti}
                 isOpen={isHistoryOpen}
                 onOpenChange={setIsHistoryOpen}
+            />
+            
+            <RegistrarIngresoEspaguetiDialog
+                isOpen={isIngresoOpen}
+                onOpenChange={setIsIngresoOpen}
+                espaguetis={espaguetis}
             />
 
         </div>
