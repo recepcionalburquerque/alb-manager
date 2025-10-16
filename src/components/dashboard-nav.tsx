@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock, Camera, LucideProps, Newspaper } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock, Camera, LucideProps, Newspaper, AudioWaveform, Voicemail } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarContent } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -70,6 +70,8 @@ const navItems: {
         { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: SpoolIcon }, 
         { href: '/dashboard/almacen/condensadores', label: 'Condensadores', icon: SmartphoneCharging },
         { href: '/dashboard/almacen/aislantes', label: 'Aislantes', icon: ZapOff },
+        { href: '/dashboard/almacen/espaguetis', label: 'Espaguetis', icon: AudioWaveform, disabled: true },
+        { href: '/dashboard/almacen/terminales', label: 'Terminales', icon: Voicemail, disabled: true },
         { href: '/dashboard/almacen/borneras', label: 'Borneras', icon: Dice6 },
       ]
     },
@@ -95,6 +97,8 @@ const navItems: {
         { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: SpoolIcon }, 
         { href: '/dashboard/almacen/condensadores', label: 'Condensadores', icon: SmartphoneCharging },
         { href: '/dashboard/almacen/aislantes', label: 'Aislantes', icon: ZapOff },
+        { href: '/dashboard/almacen/espaguetis', label: 'Espaguetis', icon: AudioWaveform, disabled: true },
+        { href: '/dashboard/almacen/terminales', label: 'Terminales', icon: Voicemail, disabled: true },
         { href: '/dashboard/almacen/borneras', label: 'Borneras', icon: Dice6 },
         { href: '/dashboard/almacen/sellos', label: 'Sellos', icon: Shell },
         { href: '/dashboard/almacen/ventiladores', label: 'Ventiladores', icon: Fan },

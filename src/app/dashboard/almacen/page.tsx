@@ -1,10 +1,11 @@
+
 // src/app/dashboard/almacen/page.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable as CableIcon, ZapOff, SmartphoneCharging, History } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable as CableIcon, ZapOff, SmartphoneCharging, History, AudioWaveform, Voicemail } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
@@ -34,6 +35,8 @@ export default function AlmacenDashboardPage() {
         ventiladores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         impulsores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         cables: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
+        espaguetis: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
+        terminales: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
     });
 
     useEffect(() => {
@@ -48,6 +51,8 @@ export default function AlmacenDashboardPage() {
             ventiladores: 'ventiladores',
             impulsores: 'impulsores',
             cables: 'cables',
+            espaguetis: 'espaguetis',
+            terminales: 'terminales',
         };
 
         const unsubs: (() => void)[] = [];
@@ -59,7 +64,7 @@ export default function AlmacenDashboardPage() {
                 const collRef = collection(db, collectionName);
 
                 const unsub = onSnapshot(collRef, (snapshot) => {
-                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador | Aislante | Bornera | Sello | Ventilador | Impulsor | Cable);
+                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador | Aislante | Bornera | Sello | Ventilador | Impulsor | Cable); // Add new types later
                     let latestUpdate: Timestamp | null = null;
                     let repedidoCount = 0;
 
@@ -101,6 +106,8 @@ export default function AlmacenDashboardPage() {
       { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres },
       { title: "Condensadores", icon: SmartphoneCharging, href: "/dashboard/almacen/condensadores", stats: stats.condensadores },
       { title: "Aislantes", icon: ZapOff, href: "/dashboard/almacen/aislantes", stats: stats.aislantes, historyLink: "/dashboard/almacen/aislantes/history" },
+      { title: "Espaguetis", icon: AudioWaveform, href: "/dashboard/almacen/espaguetis", stats: stats.espaguetis, disabled: true },
+      { title: "Terminales", icon: Voicemail, href: "/dashboard/almacen/terminales", stats: stats.terminales, disabled: true },
       { title: "Borneras", icon: Dice6, href: "/dashboard/almacen/borneras", stats: stats.borneras },
       { title: "Sellos", icon: Shell, href: "/dashboard/almacen/sellos", stats: stats.sellos },
       { title: "Ventiladores", icon: Fan, href: "/dashboard/almacen/ventiladores", stats: stats.ventiladores },
@@ -134,7 +141,7 @@ export default function AlmacenDashboardPage() {
                           <Icon className="h-6 w-6 text-primary" />
                           {almacen.title}
                         </CardTitle>
-                         <Button asChild variant="ghost" size="icon">
+                         <Button asChild variant="ghost" size="icon" disabled={almacen.disabled}>
                             <Link href={almacen.href}>
                               <ArrowRight className="h-5 w-5" />
                             </Link>
@@ -161,16 +168,21 @@ export default function AlmacenDashboardPage() {
                             </>
                           )}
                       </div>
+                       {almacen.disabled && (
+                            <div className="text-xs text-center text-amber-600 font-semibold p-2 bg-amber-100/60 rounded-md">
+                                Próximamente disponible
+                            </div>
+                        )}
                     </CardContent>
                      <CardFooter className="text-sm text-muted-foreground">
-                       <p>{almacen.stats.totalItems} tipos de ítems en catálogo.</p>
+                       <p>{almacen.stats.totalItems > 0 ? `${almacen.stats.totalItems} tipos de ítems en catálogo.` : 'Sin ítems en catálogo.'}</p>
                     </CardFooter>
                 </div>
               );
 
               return (
                 <Card key={almacen.title} className="flex flex-col">
-                  {almacen.historyLink ? (
+                  {almacen.historyLink && !almacen.disabled ? (
                     <Link href={almacen.historyLink} passHref>
                         {cardContent}
                     </Link>
