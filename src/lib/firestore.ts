@@ -1970,7 +1970,7 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notas: data.notas || null,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2407,3 +2407,127 @@ export async function deleteCalendarEvent(eventId: string): Promise<void> {
     const eventRef = doc(CalendarEventsCollection, eventId);
     await deleteDoc(eventRef);
 }
+
+// --- Report Generation ---
+export async function getOtForReport(otId: string): Promise<OtForReport | null> {
+    await waitForAuth();
+    const otRef = doc(db, 'ots', otId);
+    const otSnap = await getDoc(otRef);
+    if (!otSnap.exists()) return null;
+
+    const otData = otSnap.data() as OT;
+
+    const tasksQuery = query(collection(db, 'tasks'), where('otId', '==', otId));
+    const tasksSnap = await getDocs(tasksQuery);
+    const tasksData = tasksSnap.docs.map(doc => doc.data() as TaskWithImages);
+
+    const voucherQuery = query(collection(db, 'valesRepuestos'), where('otId', '==', otId), limit(1));
+    const voucherSnap = await getDocs(voucherQuery);
+    const voucherData = voucherSnap.empty ? null : voucherSnap.docs[0].data() as SparePartsVoucher;
+
+    return { ...otData, tasksData, voucherData };
+}
+
+export async function guardarDatosInforme(otId: string, informeData: DatosInformeTecnico): Promise<void> {
+    await waitForAuth();
+    const otRef = doc(db, 'ots', otId);
+    await updateDoc(otRef, { informe: informeData });
+}
+
+export async function uploadImageToOtTask(
+    otId: string, 
+    taskId: 'desarmado_presupuesto' | 'armado_ensayos', 
+    file: File,
+    onProgress: (progress: number) => void
+): Promise<string> {
+    await waitForAuth();
+    
+    const tasksQuery = query(
+        collection(db, 'tasks'), 
+        where('otId', '==', otId), 
+        where('details.task', '==', taskId)
+    );
+    const tasksSnap = await getDocs(tasksQuery);
+    if (tasksSnap.empty) {
+        throw new Error(`No se encontró la tarea '${taskId}' para la OT ${otId}. La imagen debe asociarse a una tarea existente.`);
+    }
+    const taskDoc = tasksSnap.docs[0];
+    
+    const storage = getStorage();
+    const filePath = `ots/${otId}/${taskDoc.id}/${Date.now()}_${file.name}`;
+    const storageRef = ref(storage, filePath);
+
+    const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+    const compressedFile = await imageCompression(file, options);
+    
+    const uploadTask = uploadBytesResumable(storageRef, compressedFile);
+
+    return new Promise((resolve, reject) => {
+        uploadTask.on(
+            'state_changed',
+            (snapshot) => {
+                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                onProgress(progress);
+            },
+            (error) => {
+                console.error("Upload failed:", error);
+                reject(error);
+            },
+            async () => {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                await updateDoc(doc(db, 'tasks', taskDoc.id), {
+                    imageUrls: arrayUnion(downloadURL)
+                });
+                resolve(downloadURL);
+            }
+        );
+    });
+}
+
+export async function uploadImageForReportAnnex(otId: string, category: string, file: File): Promise<string> {
+    await waitForAuth();
+    const storage = getStorage();
+    const filePath = `reports/${otId}/${category}/${Date.now()}_${file.name}`;
+    const storageRef = ref(storage, filePath);
+
+    const options = { maxSizeMB: 1, maxWidthOrHeight: 1280, useWebWorker: true };
+    const compressedFile = await imageCompression(file, options);
+
+    const uploadTask = uploadBytesResumable(storageRef, compressedFile);
+
+    return new Promise((resolve, reject) => {
+        uploadTask.on('state_changed',
+            () => {},
+            (error) => reject(error),
+            async () => {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                const otRef = doc(db, 'ots', otId);
+                const fieldPath = `informe.imagenesEnsayos.${category}`;
+                await updateDoc(otRef, {
+                    [fieldPath]: arrayUnion(downloadURL)
+                });
+                resolve(downloadURL);
+            }
+        );
+    });
+}
+
+export async function deleteImageFromReportAnnex(otId: string, category: string, imageUrl: string): Promise<void> {
+    await waitForAuth();
+    const storage = getStorage();
+    const imageRef = ref(storage, imageUrl);
+
+    try {
+        await deleteObject(imageRef);
+    } catch (error) {
+        console.error("Error deleting from storage (may not exist, continuing):", error);
+    }
+
+    const otRef = doc(db, 'ots', otId);
+    const fieldPath = `informe.imagenesEnsayos.${category}`;
+    await updateDoc(otRef, {
+        [fieldPath]: arrayRemove(imageUrl)
+    });
+}
+
+    
