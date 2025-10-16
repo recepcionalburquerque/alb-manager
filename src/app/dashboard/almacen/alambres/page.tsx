@@ -122,12 +122,20 @@ const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Alambre | null, i
         }
     }, [isOpen, item]);
 
+    const getMovementTypeStyle = (type: HistorialMovimientoAlmacen['tipoMovimiento']) => {
+        switch(type) {
+            case 'Ingreso por Compra': return 'text-green-600 font-medium';
+            case 'Salida por Consumo': return 'text-red-600 font-medium';
+            default: return '';
+        }
+    }
+
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
                     <DialogTitle>Historial de Movimientos: Alambre Ø{item?.diametro}mm</DialogTitle>
-                    <DialogDescription>Registro de todas las salidas por consumo para este ítem.</DialogDescription>
+                    <DialogDescription>Registro de todas las entradas y salidas para este ítem.</DialogDescription>
                 </DialogHeader>
                 <div className="max-h-[60vh] overflow-y-auto">
                     {isLoading ? (
@@ -137,8 +145,9 @@ const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Alambre | null, i
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Fecha</TableHead>
+                                    <TableHead>Movimiento</TableHead>
                                     <TableHead>Cantidad</TableHead>
-                                    <TableHead>OT Asociada</TableHead>
+                                    <TableHead>Asociado a</TableHead>
                                     <TableHead>Usuario</TableHead>
                                     <TableHead>Notas</TableHead>
                                 </TableRow>
@@ -147,9 +156,12 @@ const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Alambre | null, i
                                 {history.map(mov => (
                                     <TableRow key={mov.id}>
                                         <TableCell>{format(new Date(mov.fecha), 'dd/MM/yyyy HH:mm', { locale: es })}</TableCell>
-                                        <TableCell className="font-medium text-red-600">{mov.cantidad.toFixed(3)} Kg</TableCell>
+                                        <TableCell>{mov.tipoMovimiento}</TableCell>
+                                        <TableCell className={getMovementTypeStyle(mov.tipoMovimiento)}>
+                                            {mov.tipoMovimiento === 'Ingreso por Compra' ? `+${mov.cantidad.toFixed(3)}` : mov.cantidad.toFixed(3)} Kg
+                                        </TableCell>
                                         <TableCell>
-                                            <p className="font-mono">{mov.otInfo?.id || 'N/A'}</p>
+                                            <p className="font-mono text-xs">{mov.otInfo?.id || 'N/A'}</p>
                                             <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
                                         </TableCell>
                                         <TableCell>{mov.userName}</TableCell>
