@@ -1534,7 +1534,7 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
         transaction.update(alambreRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = {
             fecha: data.fecha,
             itemId: data.alambreId,
             itemLabel: `Ø ${alambreData.diametro.toFixed(2)} (${alambreData.proveedor})`,
@@ -1543,8 +1543,12 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
         };
+
+        if (data.notas) {
+          logData.notas = data.notas;
+        }
+
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2451,14 +2455,22 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
 }
 
 export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
-  if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
-    console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
-    return;
-  }
-  
   await runTransaction(db, async (transaction) => {
+    if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
+      console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
+      return;
+    }
     const now = Date.now();
     
+    // --- READS ---
+    const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
+    const leaderTaskDoc = await transaction.get(leaderTaskRef);
+    if (!leaderTaskDoc.exists()) {
+        console.warn(`Leader task ${collaboratorTask.collaborationInfo.leaderTaskId} not found.`);
+        return;
+    }
+
+    // --- WRITES ---
     // 1. Finalize the collaborator's task
     const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
     const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
@@ -2474,10 +2486,6 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
     transaction.set(collaboratorTaskRef, finalCollaboratorTask);
 
     // 2. Update the leader's task
-    const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
-    const leaderTaskDoc = await transaction.get(leaderTaskRef);
-    if (!leaderTaskDoc.exists()) return;
-    
     const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
     const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
       c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
