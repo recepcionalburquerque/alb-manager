@@ -79,7 +79,8 @@ import type {
     AislanteIngresoData,
     EspaguetiIngresoData,
     AlambreIngresoData,
-    RodamientoIngresoData
+    RodamientoIngresoData,
+    RetenIngresoData
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -132,6 +133,7 @@ const AlmacenAislantesCollection = collection(db, 'almacen_aislantes');
 const AlmacenCablesCollection = collection(db, 'almacen_cables');
 const AlmacenEspaguetisCollection = collection(db, 'almacen_espaguetis');
 const AlmacenRodamientosCollection = collection(db, 'almacen_rodamientos');
+const AlmacenRetenesCollection = collection(db, 'almacen_retenes');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
@@ -1595,6 +1597,52 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
 
         if (data.notas) {
             logData.notas = data.notas;
+        } else {
+            logData.notas = '';
+        }
+
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
+export async function registerIngresoReten(data: RetenIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const retenRef = doc(AlmacenRetenesCollection, data.retenId);
+
+    await runTransaction(db, async (transaction) => {
+        const retenDoc = await transaction.get(retenRef);
+        if (!retenDoc.exists()) {
+            throw new Error("El ítem de retén seleccionado no existe.");
+        }
+        const retenData = retenDoc.data() as Reten;
+        const currentStock = retenData.cantidad;
+        const newStock = currentStock + data.cantidad;
+
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+
+        if (data.costoUnitario !== undefined) {
+            updates.costoUnitario = data.costoUnitario;
+        }
+
+        transaction.update(retenRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Partial<HistorialMovimientoAlmacen> = {
+            fecha: data.fecha,
+            itemId: data.retenId,
+            itemLabel: retenData.medidas,
+            categoria: 'reten',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+        };
+
+        if (data.notas) {
+          logData.notas = data.notas;
         }
 
         transaction.set(logRef, { ...logData, id: logRef.id });

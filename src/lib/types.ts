@@ -534,6 +534,23 @@ export interface AlambreIngresoData {
     notas?: string; // N° Remito/Factura
 }
 
+export interface RodamientoIngresoData {
+    rodamientoId: string;
+    cantidad: number;
+    fecha: number; // timestamp
+    costoUnitario?: number;
+    marca?: string;
+    notas?: string; // N° Remito/Factura
+}
+
+export interface RetenIngresoData {
+    retenId: string;
+    cantidad: number;
+    fecha: number; // timestamp
+    costoUnitario?: number;
+    notas?: string; // N° Remito/Factura
+}
+
 export interface AislanteConsumptionData {
     otInfo: { id: string; cliente: string; equipo: string; };
     aislanteId: string;
@@ -565,15 +582,6 @@ export interface EspaguetiIngresoData {
     fecha: number; // timestamp
     costoUnitario?: number;
     notas?: string;
-}
-
-export interface RodamientoIngresoData {
-    rodamientoId: string;
-    cantidad: number;
-    fecha: number; // timestamp
-    costoUnitario?: number;
-    marca?: string;
-    notas?: string; // N° Remito/Factura
 }
 
 export interface CableConsumptionData {
