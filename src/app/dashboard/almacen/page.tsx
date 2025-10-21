@@ -111,7 +111,7 @@ export default function AlmacenDashboardPage() {
       { title: "Sellos", icon: Shell, href: "/dashboard/almacen/sellos", stats: stats.sellos },
       { title: "Ventiladores", icon: Fan, href: "/dashboard/almacen/ventiladores", stats: stats.ventiladores },
       { title: "Impulsores", icon: LoaderPinwheel, href: "/dashboard/almacen/impulsores", stats: stats.impulsores },
-      { title: "Cables", icon: CableIcon, href: "/dashboard/almacen/cables", stats: stats.cables },
+      { title: "Cables", icon: CableIcon, href: "/dashboard/almacen/cables", stats: stats.cables, historyLink: "/dashboard/almacen/cables/history" },
     ];
 
 
