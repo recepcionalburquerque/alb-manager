@@ -1955,7 +1955,7 @@ export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistory
     }
 }
 
-// --- NEW Timeline Event Editing ---
+// --- Timeline Event Editing ---
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 export async function getOperatorDailyTimeline(userId: string, dateRange: { from: Date; to: Date }): Promise<TimelineEvent[]> {
@@ -2046,7 +2046,7 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
 }
 
 
-// --- NEW Timeline Event Editing ---
+// --- Timeline Event Editing ---
 export async function updateTimelineEvent(
     userId: string,
     event: TimelineEvent,
