@@ -502,9 +502,10 @@ export interface CollaborationRequest {
     uniqueId: string;
     leaderTaskId: string;
     leaderUserId: string;
-    collaboratorUserId: string;
+    collaboratorUserId: string; // <-- ADD THIS
     otId: string;
     taskName: string;
+    taskDetailsId: string; // <-- ADD THIS
     cliente: string;
     equipo: string;
     requestTime: number;

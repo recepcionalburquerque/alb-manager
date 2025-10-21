@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -2487,9 +2486,11 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         leaderUserId: leaderTask.userId,
         otId: leaderTask.otId,
         taskName: leaderTask.taskName || 'N/A',
+        taskDetailsId: leaderTask.details.task, // <-- Key fix
         cliente: leaderTask.details.cliente || 'N/A',
         equipo: `${leaderTask.details.power} / ${leaderTask.details.rpm} RPM`,
         requestTime: Date.now(),
+        collaboratorUserId: collaboratorUserId,
     };
     batch.set(requestRef, requestData);
 
@@ -2558,8 +2559,8 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
     const q = query(
         TasksCollection,
         where("otId", "==", request.otId),
-        where("details.task", "==", request.taskName.includes('Bobinado') ? 'bobinado' : request.taskName.toLowerCase().replace(/ /g, '_')),
         where("userId", "==", request.collaboratorUserId),
+        where("details.task", "==", request.taskDetailsId),
         where("status", "==", "Pendiente")
     );
 
@@ -2717,5 +2718,3 @@ export async function deleteRequirement(reqId: string): Promise<void> {
     const reqRef = doc(RequirementsCollection, reqId);
     await deleteDoc(reqRef);
 }
-
-    
