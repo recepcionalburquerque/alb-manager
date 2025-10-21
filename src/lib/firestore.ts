@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -2484,7 +2485,6 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         uniqueId: requestRef.id,
         leaderTaskId: leaderTask.uniqueId,
         leaderUserId: leaderTask.userId,
-        collaboratorUserId: collaboratorUserId,
         otId: leaderTask.otId,
         taskName: leaderTask.taskName || 'N/A',
         cliente: leaderTask.details.cliente || 'N/A',
@@ -2504,25 +2504,26 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
 
 export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
   await runTransaction(db, async (transaction) => {
+    const now = Date.now();
+    
+    // --- READS FIRST ---
     if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
       console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
       return;
     }
-    const now = Date.now();
-    
-    // --- READS ---
     const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
     const leaderTaskDoc = await transaction.get(leaderTaskRef);
+    
     if (!leaderTaskDoc.exists()) {
         console.warn(`Leader task ${collaboratorTask.collaborationInfo.leaderTaskId} not found.`);
         return;
     }
+    const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
+    const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
 
-    // --- WRITES ---
+    // --- WRITES SECOND ---
     // 1. Finalize the collaborator's task
     const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
-    const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
-    
     const finalCollaboratorTask: CompletedTask = {
       ...(collaboratorTask as CompletedTask),
       status: 'Finalizada',
@@ -2534,16 +2535,17 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
     transaction.set(collaboratorTaskRef, finalCollaboratorTask);
 
     // 2. Update the leader's task
-    const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
     const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
       c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
     ) || [];
 
     // Accumulate the collaborator's time into the leader's task.
+    // The leader's own time will be calculated when they finish.
     const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
 
     transaction.update(leaderTaskRef, {
       "collaborationInfo.collaborators": updatedCollaborators,
+      "collaborationInfo.status": 'active', // Reset status in case more collabs are needed
       accumulatedTime: newAccumulatedTime
     });
   });
@@ -2553,22 +2555,21 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
     await waitForAuth();
     const batch = writeBatch(db);
 
-    const tasksQuery = query(
+    const q = query(
         TasksCollection,
         where("otId", "==", request.otId),
-        where("details.task", "==", request.taskName.includes('Bobinado') ? 'bobinado' : request.taskName.toLowerCase().replace(/ /g, '_'))
+        where("details.task", "==", request.taskName.includes('Bobinado') ? 'bobinado' : request.taskName.toLowerCase().replace(/ /g, '_')),
+        where("userId", "==", request.collaboratorUserId),
+        where("status", "==", "Pendiente")
     );
-    
-    const tasksSnapshot = await getDocs(tasksQuery);
-    
-    const collaboratorTaskDoc = tasksSnapshot.docs.find(doc => {
-        const task = doc.data() as CurrentTaskInfo;
-        return task.userId === request.collaboratorUserId && task.status === 'Pendiente';
-    });
 
-    if (!collaboratorTaskDoc) {
-        throw new Error("No se encontró una tarea pendiente para el colaborador en esta OT.");
+    const tasksSnapshot = await getDocs(q);
+    
+    if (tasksSnapshot.empty) {
+        throw new Error("No se encontró una tarea pendiente coincidente para el colaborador en esta OT.");
     }
+    
+    const collaboratorTaskDoc = tasksSnapshot.docs[0];
     const collaboratorTaskRef = collaboratorTaskDoc.ref;
 
     batch.update(collaboratorTaskRef, {
@@ -2716,3 +2717,5 @@ export async function deleteRequirement(reqId: string): Promise<void> {
     const reqRef = doc(RequirementsCollection, reqId);
     await deleteDoc(reqRef);
 }
+
+    
