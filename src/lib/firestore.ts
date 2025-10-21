@@ -2483,7 +2483,6 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         uniqueId: requestRef.id,
         leaderTaskId: leaderTask.uniqueId,
         leaderUserId: leaderTask.userId,
-        collaboratorUserId: collaboratorUserId,
         otId: leaderTask.otId,
         taskName: leaderTask.taskName || 'N/A',
         taskDetailsId: leaderTask.details.task,
@@ -2570,7 +2569,10 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
             // Create a new task for the collaborator
             const newCollaboratorTaskRef = doc(collection(db, 'tasks'));
             const newCollaboratorTask: CurrentTaskInfo = {
-                ...leaderTaskData,
+                otId: leaderTaskData.otId,
+                details: leaderTaskData.details,
+                suggestedTime: leaderTaskData.suggestedTime,
+                taskName: leaderTaskData.taskName,
                 uniqueId: newCollaboratorTaskRef.id,
                 userId: request.collaboratorUserId,
                 status: 'Recibida',
@@ -2578,7 +2580,8 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
                 startTime: Date.now(),
                 lastStartTime: null,
                 accumulatedTime: 0,
-                elapsedTime: 0,
+                accumulatedPauseTime: 0,
+                lastPauseStartTime: null,
                 originalSuggestedTime: leaderTaskData.originalSuggestedTime || leaderTaskData.suggestedTime,
                 collaborationInfo: {
                     isCollaborator: true,
@@ -2614,7 +2617,7 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
         });
     } catch (error) {
         console.error("Error in approveCollaboration:", error);
-        throw error;
+        throw error; // Re-throw the error so the UI can catch it.
     }
 }
 
@@ -2729,3 +2732,5 @@ export async function deleteRequirement(reqId: string): Promise<void> {
     const reqRef = doc(RequirementsCollection, reqId);
     await deleteDoc(reqRef);
 }
+
+    
