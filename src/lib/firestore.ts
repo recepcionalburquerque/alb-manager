@@ -1597,8 +1597,6 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
 
         if (data.notas) {
             logData.notas = data.notas;
-        } else {
-            logData.notas = '';
         }
 
         transaction.set(logRef, { ...logData, id: logRef.id });
@@ -2484,13 +2482,13 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         uniqueId: requestRef.id,
         leaderTaskId: leaderTask.uniqueId,
         leaderUserId: leaderTask.userId,
+        collaboratorUserId: collaboratorUserId,
         otId: leaderTask.otId,
         taskName: leaderTask.taskName || 'N/A',
         taskDetailsId: leaderTask.details.task,
         cliente: leaderTask.details.cliente || 'N/A',
         equipo: `${leaderTask.details.power} / ${leaderTask.details.rpm} RPM`,
         requestTime: Date.now(),
-        collaboratorUserId: collaboratorUserId,
     };
     batch.set(requestRef, requestData);
 
@@ -2552,64 +2550,71 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
 }
 
 export async function approveCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
-    await waitForAuth();
-    
-    // Safety check for older requests without taskDetailsId
-    if (!request.taskDetailsId) {
-        throw new Error("Solicitud de colaboración antigua. Por favor, pida al operario que la cancele y la genere de nuevo.");
-    }
-    
-    const batch = writeBatch(db);
-
-    const q = query(
-        TasksCollection,
-        where("otId", "==", request.otId),
-        where("userId", "==", request.collaboratorUserId),
-        where("status", "==", "Pendiente"),
-        where("details.task", "==", request.taskDetailsId)
-    );
-    
-    const tasksSnapshot = await getDocs(q);
-    
-    if (tasksSnapshot.empty) {
-        throw new Error("No se encontró una tarea pendiente coincidente para el colaborador en esta OT.");
-    }
-    
-    const collaboratorTaskDoc = tasksSnapshot.docs[0];
-    const collaboratorTaskRef = collaboratorTaskDoc.ref;
-
-    batch.update(collaboratorTaskRef, {
-        status: 'Recibida',
-        completionStatus: 'Colaborador',
-        collaborationInfo: {
-            isCollaborator: true,
-            leaderTaskId: request.leaderTaskId,
+    try {
+        await waitForAuth();
+        
+        if (!request.taskDetailsId) {
+            throw new Error("Esta es una solicitud de colaboración antigua que no puede ser procesada. Por favor, pida al operario que la cancele y la genere de nuevo.");
         }
-    });
-
-    const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
-    batch.update(leaderTaskRef, {
-        "collaborationInfo.status": 'active',
-        "collaborationInfo.collaborators": arrayUnion({
-            userId: request.collaboratorUserId,
-            taskId: collaboratorTaskDoc.id,
-            status: 'active'
-        })
-    });
-
-    const requestRef = doc(CollaborationsCollection, request.uniqueId);
-    batch.delete(requestRef);
     
-    const historyRef = doc(CollaborationHistoryCollection);
-    const historyRecord: Omit<CollaborationRecord, 'id'> = {
-        ...request,
-        status: 'Aprobada',
-        processedBy: coordinatorId,
-        processedAt: Date.now(),
-    };
-    batch.set(historyRef, historyRecord);
+        const batch = writeBatch(db);
+    
+        const q = query(
+            TasksCollection,
+            where("otId", "==", request.otId),
+            where("status", "==", "Pendiente"),
+            where("details.task", "==", request.taskDetailsId),
+            where("userId", "==", null)
+        );
+        
+        const tasksSnapshot = await getDocs(q);
+        
+        if (tasksSnapshot.empty) {
+            throw new Error("No se encontró una tarea pendiente coincidente para el colaborador en esta OT.");
+        }
+        
+        const collaboratorTaskDoc = tasksSnapshot.docs[0];
+        const collaboratorTaskRef = collaboratorTaskDoc.ref;
+    
+        batch.update(collaboratorTaskRef, {
+            status: 'Recibida',
+            completionStatus: 'Colaborador',
+            userId: request.collaboratorUserId,
+            collaborationInfo: {
+                isCollaborator: true,
+                leaderTaskId: request.leaderTaskId,
+            }
+        });
+    
+        const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
+        batch.update(leaderTaskRef, {
+            "collaborationInfo.status": 'active',
+            "collaborationInfo.collaborators": arrayUnion({
+                userId: request.collaboratorUserId,
+                taskId: collaboratorTaskDoc.id,
+                status: 'active'
+            })
+        });
+    
+        const requestRef = doc(CollaborationsCollection, request.uniqueId);
+        batch.delete(requestRef);
+        
+        const historyRef = doc(CollaborationHistoryCollection);
+        const historyRecord: Omit<CollaborationRecord, 'id'> = {
+            ...request,
+            status: 'Aprobada',
+            processedBy: coordinatorId,
+            processedAt: Date.now(),
+        };
+        batch.set(historyRef, historyRecord);
+    
+        await batch.commit();
 
-    await batch.commit();
+    } catch (error) {
+        console.error("Error in approveCollaboration:", error);
+        // Re-throw the specific error to be caught by the UI
+        throw error;
+    }
 }
 
 
