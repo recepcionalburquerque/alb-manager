@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -2559,43 +2560,48 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
     
         const batch = writeBatch(db);
     
-        const q = query(
-            TasksCollection,
-            where("otId", "==", request.otId),
-            where("status", "==", "Pendiente"),
-            where("details.task", "==", request.taskDetailsId),
-            where("userId", "==", null)
-        );
-        
-        const tasksSnapshot = await getDocs(q);
-        
-        if (tasksSnapshot.empty) {
-            throw new Error("No se encontró una tarea pendiente coincidente para el colaborador en esta OT.");
+        // 1. Fetch Leader's Task to use as a template
+        const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
+        const leaderTaskSnap = await getDoc(leaderTaskRef);
+        if (!leaderTaskSnap.exists()) {
+            throw new Error("La tarea principal del líder ya no existe. La colaboración no puede continuar.");
         }
-        
-        const collaboratorTaskDoc = tasksSnapshot.docs[0];
-        const collaboratorTaskRef = collaboratorTaskDoc.ref;
-    
-        batch.update(collaboratorTaskRef, {
-            status: 'Recibida',
-            completionStatus: 'Colaborador',
+        const leaderTaskData = leaderTaskSnap.data() as CurrentTaskInfo;
+
+        // 2. Create a new task for the collaborator
+        const newCollaboratorTaskRef = doc(collection(db, 'tasks'));
+        const newCollaboratorTask: CurrentTaskInfo = {
+            ...leaderTaskData, // Inherit details from leader
+            uniqueId: newCollaboratorTaskRef.id,
             userId: request.collaboratorUserId,
+            status: 'Recibida', // So it appears in their "Assigned" list
+            completionStatus: 'Colaborador',
+            startTime: Date.now(),
+            lastStartTime: null,
+            accumulatedTime: 0,
+            elapsedTime: 0,
+            originalSuggestedTime: leaderTaskData.originalSuggestedTime || leaderTaskData.suggestedTime,
             collaborationInfo: {
                 isCollaborator: true,
                 leaderTaskId: request.leaderTaskId,
-            }
-        });
-    
-        const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
+            },
+            // Reset fields that shouldn't be inherited
+            notes: '',
+            imageUrls: [],
+        };
+        batch.set(newCollaboratorTaskRef, newCollaboratorTask);
+        
+        // 3. Update the leader's task to link the new collaborator task
         batch.update(leaderTaskRef, {
             "collaborationInfo.status": 'active',
             "collaborationInfo.collaborators": arrayUnion({
                 userId: request.collaboratorUserId,
-                taskId: collaboratorTaskDoc.id,
+                taskId: newCollaboratorTaskRef.id, // Link to the NEW task ID
                 status: 'active'
             })
         });
     
+        // 4. Clean up request and create history
         const requestRef = doc(CollaborationsCollection, request.uniqueId);
         batch.delete(requestRef);
         
