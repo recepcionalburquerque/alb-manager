@@ -1,4 +1,5 @@
 
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -2483,6 +2484,7 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         uniqueId: requestRef.id,
         leaderTaskId: leaderTask.uniqueId,
         leaderUserId: leaderTask.userId,
+        collaboratorUserId: collaboratorUserId, // Add the collaborator ID
         otId: leaderTask.otId,
         taskName: leaderTask.taskName || 'N/A',
         taskDetailsId: leaderTask.details.task,
@@ -2501,62 +2503,15 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
     await batch.commit();
 }
 
-export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
-    await runTransaction(db, async (transaction) => {
-        // --- READS FIRST ---
-        if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
-          console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
-          return;
-        }
-        const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
-        const leaderTaskDoc = await transaction.get(leaderTaskRef);
-        
-        if (!leaderTaskDoc.exists()) {
-            console.warn(`Leader task ${collaboratorTask.collaborationInfo.leaderTaskId} not found.`);
-            return;
-        }
-        
-        // --- LOGIC & WRITES SECOND ---
-        const now = Date.now();
-        const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
-        const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
-
-        // 1. Finalize the collaborator's task
-        const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
-        const finalCollaboratorTask: CompletedTask = {
-          ...(collaboratorTask as CompletedTask),
-          status: 'Finalizada',
-          completionStatus: 'Colaborador',
-          actualTime: finalCollaboratorTime,
-          completionTimestamp: now,
-          date: new Date(now).toLocaleDateString('es-AR'),
-        };
-        transaction.set(collaboratorTaskRef, finalCollaboratorTask);
-
-        // 2. Update the leader's task
-        const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
-          c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
-        ) || [];
-
-        // Accumulate the collaborator's time into the leader's task.
-        const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
-
-        transaction.update(leaderTaskRef, {
-          "collaborationInfo.collaborators": updatedCollaborators,
-          "collaborationInfo.status": 'active',
-          accumulatedTime: newAccumulatedTime
-        });
-    });
-}
 
 export async function approveCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
     try {
         await waitForAuth();
-        
-        if (!request.taskDetailsId) {
-            throw new Error("Esta es una solicitud de colaboración antigua que no puede ser procesada. Por favor, pida al operario que la cancele y la genere de nuevo.");
+
+        if (!request.taskDetailsId || !request.collaboratorUserId) {
+            throw new Error("Solicitud de colaboración corrupta. Faltan datos esenciales. Por favor, pida al operario que la cancele y la genere de nuevo.");
         }
-    
+
         await runTransaction(db, async (transaction) => {
             const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
             const leaderTaskDoc = await transaction.get(leaderTaskRef);
@@ -2575,7 +2530,7 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
                 taskName: leaderTaskData.taskName,
                 uniqueId: newCollaboratorTaskRef.id,
                 userId: request.collaboratorUserId,
-                status: 'Recibida',
+                status: 'Pendiente', // It should be 'Pendiente' so the collaborator can start it
                 completionStatus: 'Colaborador',
                 startTime: Date.now(),
                 lastStartTime: null,
@@ -2642,6 +2597,55 @@ export async function rejectCollaboration(request: CollaborationRequest, coordin
     batch.set(historyRef, historyRecord);
     
     await batch.commit();
+}
+
+
+export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
+    await runTransaction(db, async (transaction) => {
+        // --- READS FIRST ---
+        if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
+          console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
+          return;
+        }
+        const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
+        const leaderTaskDoc = await transaction.get(leaderTaskRef);
+        
+        if (!leaderTaskDoc.exists()) {
+            console.warn(`Leader task ${collaboratorTask.collaborationInfo.leaderTaskId} not found.`);
+            return;
+        }
+        
+        // --- LOGIC & WRITES SECOND ---
+        const now = Date.now();
+        const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
+        const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
+
+        // 1. Finalize the collaborator's task
+        const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
+        const finalCollaboratorTask: CompletedTask = {
+          ...(collaboratorTask as CompletedTask),
+          status: 'Finalizada',
+          completionStatus: 'Colaborador',
+          actualTime: finalCollaboratorTime,
+          completionTimestamp: now,
+          date: new Date(now).toLocaleDateString('es-AR'),
+        };
+        transaction.set(collaboratorTaskRef, finalCollaboratorTask);
+
+        // 2. Update the leader's task
+        const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
+          c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
+        ) || [];
+
+        // Accumulate the collaborator's time into the leader's task.
+        const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
+
+        transaction.update(leaderTaskRef, {
+          "collaborationInfo.collaborators": updatedCollaborators,
+          "collaborationInfo.status": 'active',
+          accumulatedTime: newAccumulatedTime
+        });
+    });
 }
 
 export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes: string): Promise<void> {
@@ -2733,4 +2737,3 @@ export async function deleteRequirement(reqId: string): Promise<void> {
     await deleteDoc(reqRef);
 }
 
-    
