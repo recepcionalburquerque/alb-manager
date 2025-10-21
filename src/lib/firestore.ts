@@ -2558,67 +2558,62 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
             throw new Error("Esta es una solicitud de colaboración antigua que no puede ser procesada. Por favor, pida al operario que la cancele y la genere de nuevo.");
         }
     
-        const batch = writeBatch(db);
-    
-        // 1. Fetch Leader's Task to use as a template
-        const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
-        const leaderTaskSnap = await getDoc(leaderTaskRef);
-        if (!leaderTaskSnap.exists()) {
-            throw new Error("La tarea principal del líder ya no existe. La colaboración no puede continuar.");
-        }
-        const leaderTaskData = leaderTaskSnap.data() as CurrentTaskInfo;
+        await runTransaction(db, async (transaction) => {
+            const leaderTaskRef = doc(TasksCollection, request.leaderTaskId);
+            const leaderTaskDoc = await transaction.get(leaderTaskRef);
 
-        // 2. Create a new task for the collaborator
-        const newCollaboratorTaskRef = doc(collection(db, 'tasks'));
-        const newCollaboratorTask: CurrentTaskInfo = {
-            ...leaderTaskData, // Inherit details from leader
-            uniqueId: newCollaboratorTaskRef.id,
-            userId: request.collaboratorUserId,
-            status: 'Recibida', // So it appears in their "Assigned" list
-            completionStatus: 'Colaborador',
-            startTime: Date.now(),
-            lastStartTime: null,
-            accumulatedTime: 0,
-            elapsedTime: 0,
-            originalSuggestedTime: leaderTaskData.originalSuggestedTime || leaderTaskData.suggestedTime,
-            collaborationInfo: {
-                isCollaborator: true,
-                leaderTaskId: request.leaderTaskId,
-            },
-            // Reset fields that shouldn't be inherited
-            notes: '',
-            imageUrls: [],
-        };
-        batch.set(newCollaboratorTaskRef, newCollaboratorTask);
-        
-        // 3. Update the leader's task to link the new collaborator task
-        batch.update(leaderTaskRef, {
-            "collaborationInfo.status": 'active',
-            "collaborationInfo.collaborators": arrayUnion({
+            if (!leaderTaskDoc.exists()) {
+                throw new Error("La tarea principal del líder ya no existe. La colaboración no puede continuar.");
+            }
+            const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
+
+            // Create a new task for the collaborator
+            const newCollaboratorTaskRef = doc(collection(db, 'tasks'));
+            const newCollaboratorTask: CurrentTaskInfo = {
+                ...leaderTaskData,
+                uniqueId: newCollaboratorTaskRef.id,
                 userId: request.collaboratorUserId,
-                taskId: newCollaboratorTaskRef.id, // Link to the NEW task ID
-                status: 'active'
-            })
+                status: 'Recibida',
+                completionStatus: 'Colaborador',
+                startTime: Date.now(),
+                lastStartTime: null,
+                accumulatedTime: 0,
+                elapsedTime: 0,
+                originalSuggestedTime: leaderTaskData.originalSuggestedTime || leaderTaskData.suggestedTime,
+                collaborationInfo: {
+                    isCollaborator: true,
+                    leaderTaskId: request.leaderTaskId,
+                },
+                notes: '',
+                imageUrls: [],
+            };
+            transaction.set(newCollaboratorTaskRef, newCollaboratorTask);
+            
+            // Update the leader's task
+            transaction.update(leaderTaskRef, {
+                "collaborationInfo.status": 'active',
+                "collaborationInfo.collaborators": arrayUnion({
+                    userId: request.collaboratorUserId,
+                    taskId: newCollaboratorTaskRef.id,
+                    status: 'active'
+                })
+            });
+            
+            // Clean up request and create history
+            const requestRef = doc(CollaborationsCollection, request.uniqueId);
+            transaction.delete(requestRef);
+            
+            const historyRef = doc(CollaborationHistoryCollection);
+            const historyRecord: Omit<CollaborationRecord, 'id'> = {
+                ...request,
+                status: 'Aprobada',
+                processedBy: coordinatorId,
+                processedAt: Date.now(),
+            };
+            transaction.set(historyRef, historyRecord);
         });
-    
-        // 4. Clean up request and create history
-        const requestRef = doc(CollaborationsCollection, request.uniqueId);
-        batch.delete(requestRef);
-        
-        const historyRef = doc(CollaborationHistoryCollection);
-        const historyRecord: Omit<CollaborationRecord, 'id'> = {
-            ...request,
-            status: 'Aprobada',
-            processedBy: coordinatorId,
-            processedAt: Date.now(),
-        };
-        batch.set(historyRef, historyRecord);
-    
-        await batch.commit();
-
     } catch (error) {
         console.error("Error in approveCollaboration:", error);
-        // Re-throw the specific error to be caught by the UI
         throw error;
     }
 }
