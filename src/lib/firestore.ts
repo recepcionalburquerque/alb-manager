@@ -2504,63 +2504,69 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
 }
 
 export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
-  await runTransaction(db, async (transaction) => {
-    // --- READS FIRST ---
-    if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
-      console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
-      return;
-    }
-    const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
-    const leaderTaskDoc = await transaction.get(leaderTaskRef);
-    
-    if (!leaderTaskDoc.exists()) {
-        console.warn(`Leader task ${collaboratorTask.collaborationInfo.leaderTaskId} not found.`);
-        return;
-    }
-    
-    // --- LOGIC & WRITES SECOND ---
-    const now = Date.now();
-    const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
-    const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
+    await runTransaction(db, async (transaction) => {
+        // --- READS FIRST ---
+        if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
+          console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
+          return;
+        }
+        const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
+        const leaderTaskDoc = await transaction.get(leaderTaskRef);
+        
+        if (!leaderTaskDoc.exists()) {
+            console.warn(`Leader task ${collaboratorTask.collaborationInfo.leaderTaskId} not found.`);
+            return;
+        }
+        
+        // --- LOGIC & WRITES SECOND ---
+        const now = Date.now();
+        const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
+        const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
 
-    // 1. Finalize the collaborator's task
-    const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
-    const finalCollaboratorTask: CompletedTask = {
-      ...(collaboratorTask as CompletedTask),
-      status: 'Finalizada',
-      completionStatus: 'Colaborador',
-      actualTime: finalCollaboratorTime,
-      completionTimestamp: now,
-      date: new Date(now).toLocaleDateString('es-AR'),
-    };
-    transaction.set(collaboratorTaskRef, finalCollaboratorTask);
+        // 1. Finalize the collaborator's task
+        const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
+        const finalCollaboratorTask: CompletedTask = {
+          ...(collaboratorTask as CompletedTask),
+          status: 'Finalizada',
+          completionStatus: 'Colaborador',
+          actualTime: finalCollaboratorTime,
+          completionTimestamp: now,
+          date: new Date(now).toLocaleDateString('es-AR'),
+        };
+        transaction.set(collaboratorTaskRef, finalCollaboratorTask);
 
-    // 2. Update the leader's task
-    const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
-      c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
-    ) || [];
+        // 2. Update the leader's task
+        const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
+          c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
+        ) || [];
 
-    // Accumulate the collaborator's time into the leader's task.
-    const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
+        // Accumulate the collaborator's time into the leader's task.
+        const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
 
-    transaction.update(leaderTaskRef, {
-      "collaborationInfo.collaborators": updatedCollaborators,
-      "collaborationInfo.status": 'active',
-      accumulatedTime: newAccumulatedTime
+        transaction.update(leaderTaskRef, {
+          "collaborationInfo.collaborators": updatedCollaborators,
+          "collaborationInfo.status": 'active',
+          accumulatedTime: newAccumulatedTime
+        });
     });
-  });
 }
 
 export async function approveCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
     await waitForAuth();
+    
+    // Safety check for older requests without taskDetailsId
+    if (!request.taskDetailsId) {
+        throw new Error("Solicitud de colaboración antigua. Por favor, pida al operario que la cancele y la genere de nuevo.");
+    }
+    
     const batch = writeBatch(db);
 
     const q = query(
         TasksCollection,
         where("otId", "==", request.otId),
         where("userId", "==", request.collaboratorUserId),
-        where("details.task", "==", request.taskDetailsId),
-        where("status", "==", "Pendiente")
+        where("status", "==", "Pendiente"),
+        where("details.task", "==", request.taskDetailsId)
     );
     
     const tasksSnapshot = await getDocs(q);
