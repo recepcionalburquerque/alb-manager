@@ -2486,7 +2486,7 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         leaderUserId: leaderTask.userId,
         otId: leaderTask.otId,
         taskName: leaderTask.taskName || 'N/A',
-        taskDetailsId: leaderTask.details.task, // <-- Key fix
+        taskDetailsId: leaderTask.details.task,
         cliente: leaderTask.details.cliente || 'N/A',
         equipo: `${leaderTask.details.power} / ${leaderTask.details.rpm} RPM`,
         requestTime: Date.now(),
@@ -2505,8 +2505,6 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
 
 export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promise<void> {
   await runTransaction(db, async (transaction) => {
-    const now = Date.now();
-    
     // --- READS FIRST ---
     if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
       console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
@@ -2519,10 +2517,12 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
         console.warn(`Leader task ${collaboratorTask.collaborationInfo.leaderTaskId} not found.`);
         return;
     }
+    
+    // --- LOGIC & WRITES SECOND ---
+    const now = Date.now();
     const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
     const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
 
-    // --- WRITES SECOND ---
     // 1. Finalize the collaborator's task
     const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
     const finalCollaboratorTask: CompletedTask = {
@@ -2541,12 +2541,11 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
     ) || [];
 
     // Accumulate the collaborator's time into the leader's task.
-    // The leader's own time will be calculated when they finish.
     const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
 
     transaction.update(leaderTaskRef, {
       "collaborationInfo.collaborators": updatedCollaborators,
-      "collaborationInfo.status": 'active', // Reset status in case more collabs are needed
+      "collaborationInfo.status": 'active',
       accumulatedTime: newAccumulatedTime
     });
   });
@@ -2563,7 +2562,7 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
         where("details.task", "==", request.taskDetailsId),
         where("status", "==", "Pendiente")
     );
-
+    
     const tasksSnapshot = await getDocs(q);
     
     if (tasksSnapshot.empty) {

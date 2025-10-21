@@ -142,8 +142,12 @@ export default function AuthorizationsPage() {
                 title: "Colaboración Aprobada",
                 description: `${getUserName(request.collaboratorUserId)} ahora puede unirse a la tarea de ${getUserName(request.leaderUserId)}.`,
             });
-        } catch (error) {
-            toast({ title: "Error", description: "No se pudo aprobar la colaboración.", variant: "destructive" });
+        } catch (error: any) {
+            toast({
+                title: "Error al Aprobar",
+                description: error.message || "No se pudo aprobar la colaboración.",
+                variant: "destructive"
+            });
         }
     };
 
