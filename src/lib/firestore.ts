@@ -1540,7 +1540,8 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
         transaction.update(terminalRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = {
+            id: logRef.id,
             fecha: data.fecha,
             itemId: data.terminalId,
             itemLabel: getMedidasDisplay(terminalData),
@@ -1549,9 +1550,12 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
         };
-        transaction.set(logRef, { ...logData, id: logRef.id });
+         if (data.notas) {
+          logData.notas = data.notas;
+        }
+
+        transaction.set(logRef, logData);
     });
 }
 
