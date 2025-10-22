@@ -80,6 +80,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
                     const anchoStr = String(data.ancho || '');
                     const subtipoStr = data.subtipo || '';
                     if (!anchoStr || !subtipoStr) throw new Error("Datos incompletos para terminal Pala.");
+                    // For 'Pala', section is not part of the ID
                     id = `${data.tipo}-${subtipoStr}-${anchoStr}`;
                     break;
                 }
@@ -115,16 +116,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
             ultimaActualizacion: Timestamp.now(),
         };
         
-        try {
-            await onSave(finalData);
-        } catch (error: any) {
-            console.error("Error saving terminal:", error);
-            toast({
-              title: "Error al Guardar",
-              description: error.message || "No se pudo guardar el terminal.",
-              variant: "destructive",
-            });
-        }
+        await onSave(finalData);
     };
 
     return (

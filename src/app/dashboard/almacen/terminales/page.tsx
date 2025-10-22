@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { useToast } from '@/hooks/use-toast';
 import { Terminal } from '@/lib/types';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { TerminalForm } from '@/components/terminal-form';
 import { TerminalImporter } from '@/components/terminal-importer';
@@ -75,6 +75,10 @@ export default function TerminalesPage() {
     const totalPages = Math.ceil(filteredTerminales.length / ITEMS_PER_PAGE);
 
     const handleSave = async (data: Terminal) => {
+        if (!data.id) {
+            toast({ title: "Error", description: "El ID del terminal es inválido.", variant: "destructive" });
+            return;
+        }
         try {
             const docRef = doc(db, 'almacen_terminales', data.id);
             await setDoc(docRef, data, { merge: true });
@@ -83,8 +87,13 @@ export default function TerminalesPage() {
                 description: `El terminal ${data.seccion} ha sido guardado.`,
             });
             setIsFormOpen(false);
-        } catch (error) {
-            toast({ title: 'Error', description: 'No se pudo guardar el terminal.', variant: 'destructive' });
+        } catch (error: any) {
+            console.error("Error saving terminal:", error);
+            toast({ 
+                title: 'Error al Guardar',
+                description: `No se pudo guardar el terminal. Error: ${error.message}`,
+                variant: 'destructive',
+            });
         }
     };
     
