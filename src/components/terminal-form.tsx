@@ -14,32 +14,38 @@ import type { Terminal } from '@/lib/types';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select';
 import { useToast } from '@/hooks/use-toast';
 
+
 const terminalSchema = z.object({
     tipo: z.enum(['Ojal', 'Pala', 'Tubo de Empalme'], { required_error: "Debe seleccionar un tipo." }),
-    seccion: z.coerce.number().optional(), // Now a number
+    seccion: z.coerce.number().optional(), // Defined as optional at base level
     diametroOjal: z.string().optional(),
     subtipo: z.enum(['Macho', 'Hembra']).optional(),
     ancho: z.coerce.number().optional(),
     cantidad: z.coerce.number().min(0, "La cantidad no puede ser negativa."),
     costoUnitario: z.coerce.number().min(0, "El costo no puede ser negativo."),
     stockMinimo: z.coerce.number().min(0, "El stock mínimo no puede ser negativo."),
-}).refine(data => {
-    if (data.tipo === 'Ojal' || data.tipo === 'Tubo de Empalme') {
-        return !!data.seccion && data.seccion > 0;
+}).superRefine((data, ctx) => {
+    if (data.tipo === 'Ojal') {
+        if (!data.seccion || data.seccion <= 0) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La sección es requerida.", path: ["seccion"] });
+        }
+        if (!data.diametroOjal || data.diametroOjal.trim() === '') {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El Ø del ojal es requerido.", path: ["diametroOjal"] });
+        }
     }
-    return true;
-}, {
-    message: "La sección es requerida y debe ser mayor a 0.",
-    path: ["seccion"],
-}).refine(data => data.tipo !== 'Ojal' || (!!data.diametroOjal && data.diametroOjal.trim() !== ''), {
-    message: "El Ø del ojal es requerido para tipo 'Ojal'.",
-    path: ["diametroOjal"],
-}).refine(data => data.tipo !== 'Pala' || (!!data.subtipo), {
-    message: "El subtipo (Macho/Hembra) es requerido para tipo 'Pala'.",
-    path: ["subtipo"],
-}).refine(data => data.tipo !== 'Pala' || (data.ancho && data.ancho > 0), {
-    message: "El ancho es requerido y debe ser mayor a 0 para tipo 'Pala'.",
-    path: ["ancho"],
+    if (data.tipo === 'Tubo de Empalme') {
+        if (!data.seccion || data.seccion <= 0) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La sección es requerida.", path: ["seccion"] });
+        }
+    }
+    if (data.tipo === 'Pala') {
+        if (!data.subtipo) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El subtipo es requerido.", path: ["subtipo"] });
+        }
+        if (!data.ancho || data.ancho <= 0) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El ancho es requerido.", path: ["ancho"] });
+        }
+    }
 });
 
 
@@ -60,12 +66,12 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
     const tipoSeleccionado = watch('tipo');
 
     const onSubmit = async (data: TerminalFormData) => {
-        let id;
+        let id: string;
         try {
             switch (data.tipo) {
                 case 'Ojal':
                     if (!data.seccion || !data.diametroOjal) throw new Error("Datos incompletos para terminal Ojal");
-                    id = `${data.tipo}-${String(data.seccion).replace('.', ',')}-${data.diametroOjal}`;
+                    id = `${data.tipo}-${String(data.seccion).replace('.', ',')}-${data.diametroOjal.replace('/', '-')}`;
                     break;
                 case 'Pala':
                     if (!data.subtipo || !data.ancho) throw new Error("Datos incompletos para terminal Pala");
@@ -79,7 +85,6 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
                     throw new Error("Tipo de terminal no válido");
             }
         } catch (error: any) {
-            console.error("Error generating ID:", error);
             toast({ title: "Error de Validación Interna", description: `Error al generar el ID: ${error.message}`, variant: "destructive" });
             return;
         }
@@ -132,7 +137,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {tipoSeleccionado !== 'Pala' && (
+                {(tipoSeleccionado === 'Ojal' || tipoSeleccionado === 'Tubo de Empalme') && (
                     <div className="space-y-1 animate-in fade-in-50">
                         <Label htmlFor="seccion">Sección del Cable (mm²)</Label>
                         <Input id="seccion" type="number" step="any" {...register('seccion')} placeholder="Ej: 2.5" disabled={isSubmitting || !!terminal} />
