@@ -65,10 +65,9 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
     const tipoSeleccionado = watch('tipo');
 
     const onSubmit = async (data: TerminalFormData) => {
-        let id: string;
-        
         try {
-             switch (data.tipo) {
+            let id: string;
+            switch (data.tipo) {
                 case 'Ojal': {
                     const seccionStr = String(data.seccion || '');
                     const diametroStr = (data.diametroOjal ?? '').replace(/\//g, '-');
@@ -78,7 +77,6 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
                 case 'Pala': {
                     const anchoStr = String(data.ancho || '');
                     const subtipoStr = data.subtipo || '';
-                    // Section is intentionally omitted for 'Pala' type ID
                     id = `${data.tipo}-${subtipoStr}-${anchoStr}`;
                     break;
                 }
@@ -91,26 +89,26 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
                     throw new Error("Tipo de terminal no válido al generar ID.");
             }
 
-            const baseData: Omit<Terminal, 'ultimaActualizacion'> = {
+            const cleanData: Partial<Terminal> = {};
+            Object.keys(data).forEach(key => {
+                const typedKey = key as keyof TerminalFormData;
+                if (data[typedKey] !== undefined && data[typedKey] !== null && data[typedKey] !== '') {
+                    (cleanData as any)[typedKey] = data[typedKey];
+                }
+            });
+
+            const finalData: Terminal = {
                 id: terminal?.id || id.replace(/\s/g, '_').toUpperCase(),
+                ...cleanData,
                 tipo: data.tipo,
                 seccion: String(data.seccion ?? ''),
                 cantidad: data.cantidad,
                 costoUnitario: data.costoUnitario,
                 stockMinimo: data.stockMinimo,
-            };
-    
-            // Conditionally add fields to avoid 'undefined'
-            if (data.diametroOjal) baseData.diametroOjal = data.diametroOjal;
-            if (data.subtipo) baseData.subtipo = data.subtipo;
-            if (data.ancho) baseData.ancho = data.ancho;
-
-            const finalData = {
-                ...baseData,
                 ultimaActualizacion: Timestamp.now(),
             };
 
-            await onSave(finalData as Terminal);
+            await onSave(finalData);
 
         } catch (error: any) {
              toast({
