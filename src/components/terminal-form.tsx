@@ -15,23 +15,32 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '.
 
 const terminalSchema = z.object({
     tipo: z.enum(['Ojal', 'Pala', 'Tubo de Empalme'], { required_error: "Debe seleccionar un tipo." }),
-    seccion: z.string().min(1, "La sección es requerida (ej: 1.5mm²)."),
+    seccion: z.string().optional(),
     diametroOjal: z.string().optional(),
     subtipo: z.enum(['Macho', 'Hembra']).optional(),
     ancho: z.coerce.number().optional(),
     cantidad: z.coerce.number().min(0, "La cantidad no puede ser negativa."),
     costoUnitario: z.coerce.number().min(0, "El costo no puede ser negativo."),
     stockMinimo: z.coerce.number().min(0, "El stock mínimo no puede ser negativo."),
-}).refine(data => data.tipo !== 'Ojal' || (data.diametroOjal && data.diametroOjal.trim() !== ''), {
+}).refine(data => {
+    if (data.tipo === 'Ojal' || data.tipo === 'Tubo de Empalme') {
+        return !!data.seccion && data.seccion.trim() !== '';
+    }
+    return true;
+}, {
+    message: "La sección es requerida para este tipo de terminal.",
+    path: ["seccion"],
+}).refine(data => data.tipo !== 'Ojal' || (!!data.diametroOjal && data.diametroOjal.trim() !== ''), {
     message: "El Ø del ojal es requerido para tipo 'Ojal'.",
     path: ["diametroOjal"],
-}).refine(data => data.tipo !== 'Pala' || (data.subtipo), {
+}).refine(data => data.tipo !== 'Pala' || (!!data.subtipo), {
     message: "El subtipo (Macho/Hembra) es requerido para tipo 'Pala'.",
     path: ["subtipo"],
 }).refine(data => data.tipo !== 'Pala' || (data.ancho && data.ancho > 0), {
-    message: "El ancho es requerido para tipo 'Pala'.",
+    message: "El ancho es requerido y debe ser mayor a 0 para tipo 'Pala'.",
     path: ["ancho"],
 });
+
 
 type TerminalFormData = z.infer<typeof terminalSchema>;
 
@@ -55,17 +64,26 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
                 id = `${data.tipo}-${data.seccion}-${data.diametroOjal}`;
                 break;
             case 'Pala':
-                id = `${data.tipo}-${data.seccion}-${data.subtipo}-${data.ancho}`;
+                id = `${data.tipo}-${data.subtipo}-${data.ancho}`;
                 break;
             case 'Tubo de Empalme':
                 id = `${data.tipo}-${data.seccion}`;
                 break;
+            default:
+                throw new Error("Tipo de terminal no válido");
         }
 
         const finalData: Terminal = {
             ...terminal,
             id: terminal?.id || id.replace(/\s/g, '_').toUpperCase(),
-            ...data,
+            tipo: data.tipo,
+            seccion: data.seccion || '',
+            diametroOjal: data.diametroOjal,
+            subtipo: data.subtipo,
+            ancho: data.ancho,
+            cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario,
+            stockMinimo: data.stockMinimo,
             ultimaActualizacion: Timestamp.now(),
         };
         await onSave(finalData);
@@ -93,11 +111,13 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                 <div className="space-y-1">
-                    <Label htmlFor="seccion">Sección del Cable (mm²)</Label>
-                    <Input id="seccion" {...register('seccion')} placeholder="Ej: 2.5mm²" disabled={isSubmitting || !!terminal} />
-                    {errors.seccion && <p className="text-sm text-destructive">{errors.seccion.message}</p>}
-                </div>
+                {tipoSeleccionado !== 'Pala' && (
+                    <div className="space-y-1 animate-in fade-in-50">
+                        <Label htmlFor="seccion">Sección del Cable (mm²)</Label>
+                        <Input id="seccion" {...register('seccion')} placeholder="Ej: 2.5mm²" disabled={isSubmitting || !!terminal} />
+                        {errors.seccion && <p className="text-sm text-destructive">{errors.seccion.message}</p>}
+                    </div>
+                )}
                 {tipoSeleccionado === 'Ojal' && (
                     <div className="space-y-1 animate-in fade-in-50">
                         <Label htmlFor="diametroOjal">Diámetro Ojal (pulgadas)</Label>
