@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Voicemail, PenSquare, ChevronDown, History } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -150,7 +151,13 @@ export default function TerminalesPage() {
             (item.tipo && item.tipo.toLowerCase().includes(query)) ||
             (item.subtipo && item.subtipo.toLowerCase().includes(query)) ||
             (item.diametroOjal && item.diametroOjal.toLowerCase().includes(query))
-        ).sort((a, b) => a.tipo.localeCompare(b.tipo) || a.seccion.localeCompare(b.seccion));
+        ).sort((a, b) => {
+            const typeCompare = a.tipo.localeCompare(b.tipo);
+            if (typeCompare !== 0) return typeCompare;
+            const seccionA = parseFloat(a.seccion) || 0;
+            const seccionB = parseFloat(b.seccion) || 0;
+            return seccionA - seccionB;
+        });
     }, [terminales, searchQuery]);
 
     const paginatedTerminales = useMemo(() => {
