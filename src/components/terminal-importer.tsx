@@ -17,10 +17,10 @@ interface TerminalImporterProps {
   onImport: () => void;
 }
 
-const requiredHeaders = ['Tipo', 'Sección (mm²)', 'Cantidad', 'Stock Mínimo', 'Costo Unitario (AR$)'];
+const requiredHeaders = ['Tipo', 'Cantidad', 'Stock Mínimo', 'Costo Unitario (AR$)'];
 
 export function TerminalImporter({ onImport }: TerminalImporterProps) {
-  const [importedData, setImportedData] = useState<Omit<Terminal, 'id' | 'ultimaActualizacion'>[]>([]);
+  const [importedData, setImportedData] = useState<Partial<Terminal>[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const { toast } = useToast();
@@ -55,9 +55,9 @@ export function TerminalImporter({ onImport }: TerminalImporterProps) {
             return;
         }
         
-        const formattedData: Omit<Terminal, 'id' | 'ultimaActualizacion'>[] = json.map(row => {
+        const formattedData: Partial<Terminal>[] = json.map(row => {
             const tipoRaw = String(row['Tipo'] || '').trim();
-            let tipo: 'Ojal' | 'Pala' | 'Tubo de Empalme' = 'Ojal'; // Default
+            let tipo: 'Ojal' | 'Pala' | 'Tubo de Empalme' | undefined = undefined;
             if (['Ojal', 'Pala', 'Tubo de Empalme'].includes(tipoRaw)) {
                 tipo = tipoRaw as 'Ojal' | 'Pala' | 'Tubo de Empalme';
             }
@@ -92,29 +92,49 @@ export function TerminalImporter({ onImport }: TerminalImporterProps) {
     maxFiles: 1
   });
 
-  const processAndSaveData = async (dataToSave: Omit<Terminal, 'id' | 'ultimaActualizacion'>[]) => {
+  const processAndSaveData = async (dataToSave: Partial<Terminal>[]) => {
       try {
         let processedCount = 0;
+        let skippedCount = 0;
+
         const promises = dataToSave.map(item => {
-            if (!item.tipo || !item.seccion) return Promise.resolve();
+            if (!item.tipo) {
+                skippedCount++;
+                return Promise.resolve();
+            }
             
-            let id;
+            let id: string;
+            const cleanItem: any = { tipo: item.tipo };
+
             switch (item.tipo) {
                 case 'Ojal':
-                    id = `${item.tipo}-${item.seccion}-${item.diametroOjal}`;
+                    if (!item.seccion || !item.diametroOjal) { skippedCount++; return Promise.resolve(); }
+                    id = `${item.tipo}-${item.seccion}-${item.diametroOjal}`.replace(/\s/g, '_').toUpperCase();
+                    cleanItem.seccion = item.seccion;
+                    cleanItem.diametroOjal = item.diametroOjal;
                     break;
                 case 'Pala':
-                    id = `${item.tipo}-${item.seccion}-${item.subtipo}-${item.ancho}`;
+                    if (!item.subtipo || !item.ancho) { skippedCount++; return Promise.resolve(); }
+                    id = `${item.tipo}-${item.subtipo}-${item.ancho}`.replace(/\s/g, '_').toUpperCase();
+                    cleanItem.subtipo = item.subtipo;
+                    cleanItem.ancho = item.ancho;
                     break;
                 case 'Tubo de Empalme':
-                    id = `${item.tipo}-${item.seccion}`;
+                    if (!item.seccion) { skippedCount++; return Promise.resolve(); }
+                    id = `${item.tipo}-${item.seccion}`.replace(/\s/g, '_').toUpperCase();
+                    cleanItem.seccion = item.seccion;
                     break;
+                default:
+                    skippedCount++;
+                    return Promise.resolve();
             }
-            id = id.replace(/\s/g, '_').toUpperCase();
 
             const terminalDoc: Terminal = {
+                ...cleanItem,
                 id: id,
-                ...item,
+                cantidad: item.cantidad || 0,
+                costoUnitario: item.costoUnitario || 0,
+                stockMinimo: item.stockMinimo || 0,
                 ultimaActualizacion: Timestamp.now(),
             };
             
@@ -126,8 +146,8 @@ export function TerminalImporter({ onImport }: TerminalImporterProps) {
         await Promise.all(promises);
         
         toast({
-            title: "Importación Exitosa",
-            description: `${processedCount} registros de terminales han sido guardados.`,
+            title: "Importación Finalizada",
+            description: `${processedCount} registros de terminales guardados. ${skippedCount > 0 ? `${skippedCount} filas fueron omitidas por datos incompletos.` : ''}`,
         });
 
         onImport();
@@ -157,7 +177,7 @@ export function TerminalImporter({ onImport }: TerminalImporterProps) {
         },
         { 
             'Tipo': 'Pala',
-            'Sección (mm²)': '4mm²',
+            'Sección (mm²)': '', // Este campo puede estar vacío para 'Pala'
             'Ø Ojal (pulgadas)': '',
             'Subtipo (Pala)': 'Hembra',
             'Ancho Pala (mm)': 6.3,
@@ -177,7 +197,7 @@ export function TerminalImporter({ onImport }: TerminalImporterProps) {
             <FileText className="h-4 w-4" />
             <AlertTitle>Formato del Archivo</AlertTitle>
             <AlertDescription className="flex flex-col sm:flex-row justify-between sm:items-center">
-                <span>El Excel debe tener las columnas requeridas.</span>
+                <span>El Excel debe tener las columnas requeridas para cada tipo.</span>
                  <Button variant="link" size="sm" onClick={downloadTemplate} className="p-0 h-auto self-start sm:self-center">Descargar Plantilla</Button>
             </AlertDescription>
         </Alert>
@@ -189,6 +209,7 @@ export function TerminalImporter({ onImport }: TerminalImporterProps) {
                  <ul className="list-disc list-inside text-xs space-y-1 mt-1">
                     <li><b>Actualización:</b> Si un terminal ya existe, sus datos serán <strong>actualizados</strong>.</li>
                     <li><b>Nuevos Ítems:</b> Si no existe, será <strong>añadido</strong> como nuevo.</li>
+                    <li><b>Validación:</b> Las filas con datos incompletos para su 'Tipo' serán <strong>omitidas</strong>.</li>
                     <li><b>Sin Eliminaciones:</b> La importación <strong>no elimina</strong> ítems del sistema.</li>
                 </ul>
             </AlertDescription>
@@ -229,6 +250,9 @@ export function TerminalImporter({ onImport }: TerminalImporterProps) {
                 <TableRow>
                     <TableHead>Tipo</TableHead>
                     <TableHead>Sección</TableHead>
+                    <TableHead>Ø Ojal</TableHead>
+                    <TableHead>Subtipo</TableHead>
+                    <TableHead>Ancho</TableHead>
                     <TableHead>Cantidad</TableHead>
                 </TableRow>
                 </TableHeader>
@@ -237,6 +261,9 @@ export function TerminalImporter({ onImport }: TerminalImporterProps) {
                     <TableRow key={index}>
                         <TableCell>{item.tipo}</TableCell>
                         <TableCell>{item.seccion}</TableCell>
+                        <TableCell>{item.diametroOjal}</TableCell>
+                        <TableCell>{item.subtipo}</TableCell>
+                        <TableCell>{item.ancho}</TableCell>
                         <TableCell>{item.cantidad}</TableCell>
                     </TableRow>
                 ))}
