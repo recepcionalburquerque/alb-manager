@@ -248,7 +248,7 @@ export interface HistorialMovimientoAlmacen {
   fecha: number; // Timestamp
   itemId: string;
   itemLabel: string;
-  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti';
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
   otInfo?: {
@@ -343,6 +343,14 @@ export interface Cable extends StockItem {
   seccion: string; // E.g., "2.5mm²"
   aplicacion?: 'Bobinados' | 'Soldadura' | 'Otra';
   // la cantidad en StockItem ya representa los metros
+}
+
+export interface Terminal extends StockItem {
+  tipo: 'Ojal' | 'Pala' | 'Tubo de Empalme';
+  seccion: string; // ej: "4mm²"
+  diametroOjal?: string; // ej: "5/32", solo para Ojal
+  subtipo?: 'Macho' | 'Hembra'; // solo para Pala
+  ancho?: number; // solo para Pala
 }
 
 export interface DailyActivity {

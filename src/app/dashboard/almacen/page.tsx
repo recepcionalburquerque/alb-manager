@@ -10,7 +10,7 @@ import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, Timestamp } from 'firebase/firestore';
-import type { Rodamiento, Reten, Alambre, Condensador, Aislante, Bornera, Sello, Ventilador, Impulsor, Cable, Espagueti } from '@/lib/types';
+import type { Rodamiento, Reten, Alambre, Condensador, Aislante, Bornera, Sello, Ventilador, Impulsor, Cable, Espagueti, Terminal } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -63,7 +63,7 @@ export default function AlmacenDashboardPage() {
                 const collRef = collection(db, collectionName);
 
                 const unsub = onSnapshot(collRef, (snapshot) => {
-                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador | Aislante | Bornera | Sello | Ventilador | Impulsor | Cable | Espagueti); // Add new types later
+                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador | Aislante | Bornera | Sello | Ventilador | Impulsor | Cable | Espagueti | Terminal);
                     let latestUpdate: Timestamp | null = null;
                     let repedidoCount = 0;
 
@@ -106,7 +106,7 @@ export default function AlmacenDashboardPage() {
       { title: "Condensadores", icon: SmartphoneCharging, href: "/dashboard/almacen/condensadores", stats: stats.condensadores },
       { title: "Aislantes", icon: ZapOff, href: "/dashboard/almacen/aislantes", stats: stats.aislantes, historyLink: "/dashboard/almacen/aislantes/history" },
       { title: "Espaguetis", icon: AudioWaveform, href: "/dashboard/almacen/espaguetis", stats: stats.espaguetis, historyLink: "/dashboard/almacen/espaguetis/history" },
-      { title: "Terminales", icon: Voicemail, href: "/dashboard/almacen/terminales", stats: stats.terminales, disabled: true },
+      { title: "Terminales", icon: Voicemail, href: "/dashboard/almacen/terminales", stats: stats.terminales, historyLink: "/dashboard/almacen/terminales/history" },
       { title: "Borneras", icon: Dice6, href: "/dashboard/almacen/borneras", stats: stats.borneras },
       { title: "Sellos", icon: Shell, href: "/dashboard/almacen/sellos", stats: stats.sellos },
       { title: "Ventiladores", icon: Fan, href: "/dashboard/almacen/ventiladores", stats: stats.ventiladores },
