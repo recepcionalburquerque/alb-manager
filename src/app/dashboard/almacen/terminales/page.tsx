@@ -14,8 +14,8 @@ import { Terminal } from '@/lib/types';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-// import { TerminalForm } from '@/components/terminal-form'; // To be created
-// import { TerminalImporter } from '@/components/terminal-importer'; // To be created
+import { TerminalForm } from '@/components/terminal-form';
+import { TerminalImporter } from '@/components/terminal-importer';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
@@ -40,7 +40,7 @@ export default function TerminalesPage() {
     const [terminales, setTerminales] = useState<Terminal[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
-    // const [isImportOpen, setIsImportOpen] = useState(false); // To be enabled
+    const [isImportOpen, setIsImportOpen] = useState(false);
     const [editingTerminal, setEditingTerminal] = useState<Terminal | undefined>(undefined);
     const { toast } = useToast();
 
@@ -75,18 +75,46 @@ export default function TerminalesPage() {
     const totalPages = Math.ceil(filteredTerminales.length / ITEMS_PER_PAGE);
 
     const handleSave = async (data: Terminal) => {
-        // To be implemented in Phase 2
-        toast({ title: "Próximamente", description: "La función para guardar estará disponible." });
+        try {
+            const docRef = doc(db, 'almacen_terminales', data.id);
+            await setDoc(docRef, data, { merge: true });
+             toast({
+                title: "Guardado",
+                description: `El terminal ${data.seccion} ha sido guardado.`,
+            });
+            setIsFormOpen(false);
+        } catch (error) {
+            toast({ title: 'Error', description: 'No se pudo guardar el terminal.', variant: 'destructive' });
+        }
     };
     
     const handleDelete = async (item: Terminal) => {
-        // To be implemented in Phase 2
-        toast({ title: "Próximamente", description: "La función para eliminar estará disponible." });
+        try {
+            await deleteDoc(doc(db, 'almacen_terminales', item.id));
+            toast({
+                title: "Eliminado",
+                description: `El terminal ha sido eliminado.`,
+            });
+        } catch (error) {
+            toast({ title: 'Error', description: 'No se pudo eliminar el ítem.', variant: 'destructive' });
+        }
     };
 
     const handleExport = () => {
-        // To be implemented in Phase 2
-        toast({ title: "Próximamente", description: "La función de exportar estará disponible." });
+         const dataToExport = filteredTerminales.map(item => ({
+            'Tipo': item.tipo,
+            'Sección (mm²)': item.seccion,
+            'Ø Ojal (pulgadas)': item.diametroOjal,
+            'Subtipo (Pala)': item.subtipo,
+            'Ancho Pala (mm)': item.ancho,
+            'Cantidad': item.cantidad,
+            'Stock Mínimo': item.stockMinimo,
+            'Costo Unitario (AR$)': item.costoUnitario,
+        }));
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Terminales");
+        XLSX.writeFile(wb, "export_terminales.xlsx");
     };
 
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
@@ -100,9 +128,9 @@ export default function TerminalesPage() {
                     <p className="text-muted-foreground">Inventario de terminales, punteras y tubos de empalme.</p>
                 </div>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={handleExport} disabled><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
-                    <Button variant="outline" disabled><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button onClick={() => { setEditingTerminal(undefined); /*setIsFormOpen(true);*/ toast({title: "Próximamente"}) }}>
+                    <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
+                    <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
+                    <Button onClick={() => { setEditingTerminal(undefined); setIsFormOpen(true); }}>
                         <PlusCircle className="mr-2 h-4 w-4" /> Añadir Terminal
                     </Button>
                 </div>
@@ -167,7 +195,7 @@ export default function TerminalesPage() {
                                                     <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent>
-                                                    <DropdownMenuItem onSelect={() => { /*setEditingTerminal(item); setIsFormOpen(true);*/ toast({title: "Próximamente"}) }}>
+                                                    <DropdownMenuItem onSelect={() => { setEditingTerminal(item); setIsFormOpen(true); }}>
                                                         <Edit className="mr-2 h-4 w-4" /> Editar
                                                     </DropdownMenuItem>
                                                      <AlertDialogTrigger asChild>
@@ -215,7 +243,25 @@ export default function TerminalesPage() {
                 </CardFooter>
             </Card>
 
-            {/* Dialogs for Form and Importer will be added in Phase 2 */}
+            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>{editingTerminal ? 'Editar Terminal' : 'Añadir Nuevo Terminal'}</DialogTitle>
+                        <DialogDescription>Complete los detalles del ítem de stock.</DialogDescription>
+                    </DialogHeader>
+                    <TerminalForm terminal={editingTerminal} onSave={handleSave} />
+                </DialogContent>
+            </Dialog>
+            
+            <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Importar Terminales</DialogTitle>
+                        <DialogDescription>Suba un archivo Excel (.xlsx) para cargar el inventario.</DialogDescription>
+                    </DialogHeader>
+                    <TerminalImporter onImport={() => setIsImportOpen(false)} />
+                </DialogContent>
+            </Dialog>
 
         </div>
         </TooltipProvider>
