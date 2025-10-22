@@ -70,7 +70,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
             switch (data.tipo) {
                 case 'Ojal': {
                     const seccionStr = String(data.seccion || '');
-                    const diametroStr = (data.diametroOjal ?? '').replace(/\//g, '-');
+                    const diametroStr = (data.diametroOjal ?? '').replace('/', '-');
                     id = `${data.tipo}-${seccionStr}-${diametroStr}`;
                     break;
                 }
@@ -90,10 +90,12 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
             }
 
             const cleanData: Partial<Terminal> = {};
+            // Build the object with only defined values to avoid Firestore errors
             Object.keys(data).forEach(key => {
                 const typedKey = key as keyof TerminalFormData;
-                if (data[typedKey] !== undefined && data[typedKey] !== null && data[typedKey] !== '') {
-                    (cleanData as any)[typedKey] = data[typedKey];
+                const value = data[typedKey];
+                if (value !== undefined && value !== null && value !== '') {
+                    (cleanData as any)[typedKey] = value;
                 }
             });
 

@@ -107,23 +107,27 @@ export function TerminalImporter({ onImport }: TerminalImporterProps) {
             const cleanItem: any = { tipo: item.tipo };
 
             switch (item.tipo) {
-                case 'Ojal':
+                case 'Ojal': {
                     if (!item.seccion || !item.diametroOjal) { skippedCount++; return Promise.resolve(); }
-                    id = `${item.tipo}-${item.seccion}-${item.diametroOjal}`.replace(/\s/g, '_').toUpperCase();
+                    const sanitizedDiametro = item.diametroOjal.replace(/\//g, '-');
+                    id = `${item.tipo}-${item.seccion}-${sanitizedDiametro}`.replace(/\s/g, '_').toUpperCase();
                     cleanItem.seccion = item.seccion;
                     cleanItem.diametroOjal = item.diametroOjal;
                     break;
-                case 'Pala':
+                }
+                case 'Pala': {
                     if (!item.subtipo || !item.ancho) { skippedCount++; return Promise.resolve(); }
                     id = `${item.tipo}-${item.subtipo}-${item.ancho}`.replace(/\s/g, '_').toUpperCase();
                     cleanItem.subtipo = item.subtipo;
                     cleanItem.ancho = item.ancho;
                     break;
-                case 'Tubo de Empalme':
+                }
+                case 'Tubo de Empalme': {
                     if (!item.seccion) { skippedCount++; return Promise.resolve(); }
                     id = `${item.tipo}-${item.seccion}`.replace(/\s/g, '_').toUpperCase();
                     cleanItem.seccion = item.seccion;
                     break;
+                }
                 default:
                     skippedCount++;
                     return Promise.resolve();
