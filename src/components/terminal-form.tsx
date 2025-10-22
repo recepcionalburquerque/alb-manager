@@ -17,7 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 
 const terminalSchema = z.object({
     tipo: z.enum(['Ojal', 'Pala', 'Tubo de Empalme'], { required_error: "Debe seleccionar un tipo." }),
-    seccion: z.coerce.number().positive("La sección debe ser un número positivo.").optional(),
+    seccion: z.coerce.number().optional(), // Now optional at base level
     diametroOjal: z.string().optional(),
     subtipo: z.enum(['Macho', 'Hembra']).optional(),
     ancho: z.coerce.number().optional(),
@@ -70,7 +70,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
         try {
             switch (data.tipo) {
                 case 'Ojal': {
-                    const seccionStr = String(data.seccion || '').replace('.', ',');
+                    const seccionStr = String(data.seccion || '');
                     const diametroStr = (data.diametroOjal ?? '').replace('/', '-');
                     if (!seccionStr || !diametroStr) throw new Error("Datos incompletos para terminal Ojal.");
                     id = `${data.tipo}-${seccionStr}-${diametroStr}`;
@@ -84,7 +84,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
                     break;
                 }
                 case 'Tubo de Empalme': {
-                    const seccionStr = String(data.seccion || '').replace('.', ',');
+                    const seccionStr = String(data.seccion || '');
                     if (!seccionStr) throw new Error("Datos incompletos para Tubo de Empalme.");
                     id = `${data.tipo}-${seccionStr}`;
                     break;
@@ -121,7 +121,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
             console.error("Error saving terminal:", error);
             toast({
               title: "Error al Guardar",
-              description: error.message || "No se pudo guardar el terminal. Revise la consola para más detalles.",
+              description: error.message || "No se pudo guardar el terminal.",
               variant: "destructive",
             });
         }
@@ -159,7 +159,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
                 {tipoSeleccionado === 'Ojal' && (
                     <div className="space-y-1 animate-in fade-in-50">
                         <Label htmlFor="diametroOjal">Diámetro Ojal (pulgadas)</Label>
-                        <Input id="diametroOjal" {...register('diametroOjal')} placeholder="Ej: 5/32" disabled={isSubmitting || !!terminal}/>
+                        <Input id="diametroOjal" {...register('diametroOjal')} placeholder="Ej: 3/16" disabled={isSubmitting || !!terminal}/>
                         {errors.diametroOjal && <p className="text-sm text-destructive">{errors.diametroOjal.message}</p>}
                     </div>
                 )}
