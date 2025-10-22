@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Voicemail } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Voicemail, PenSquare, ChevronDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -20,6 +20,8 @@ import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
+import { RegistrarConsumoTerminalDialog } from '@/components/registrar-consumo-terminal-dialog';
+import { RegistrarIngresoTerminalDialog } from '@/components/registrar-ingreso-terminal-dialog';
 
 const ITEMS_PER_PAGE = 15;
 
@@ -41,6 +43,8 @@ export default function TerminalesPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
+    const [isConsumoOpen, setIsConsumoOpen] = useState(false);
+    const [isIngresoOpen, setIsIngresoOpen] = useState(false);
     const [editingTerminal, setEditingTerminal] = useState<Terminal | undefined>(undefined);
     const { toast } = useToast();
 
@@ -137,11 +141,26 @@ export default function TerminalesPage() {
                     <p className="text-muted-foreground">Inventario de terminales, punteras y tubos de empalme.</p>
                 </div>
                 <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button onClick={() => { setEditingTerminal(undefined); setIsFormOpen(true); }}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Terminal
-                    </Button>
+                    <div className="flex rounded-md shadow-sm">
+                        <Button onClick={() => { setEditingTerminal(undefined); setIsFormOpen(true); }} className="rounded-r-none">
+                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Terminal
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20">
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => setIsIngresoOpen(true)}>
+                                    Ingresar Stock
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
             <Card>
@@ -271,6 +290,18 @@ export default function TerminalesPage() {
                     <TerminalImporter onImport={() => setIsImportOpen(false)} />
                 </DialogContent>
             </Dialog>
+
+            <RegistrarConsumoTerminalDialog
+                isOpen={isConsumoOpen}
+                onOpenChange={setIsConsumoOpen}
+                terminales={terminales}
+            />
+
+            <RegistrarIngresoTerminalDialog
+                isOpen={isIngresoOpen}
+                onOpenChange={setIsIngresoOpen}
+                terminales={terminales}
+            />
 
         </div>
         </TooltipProvider>

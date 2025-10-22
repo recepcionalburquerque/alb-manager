@@ -309,6 +309,14 @@ export interface Espagueti extends StockItem {
   // la cantidad en StockItem ya representa las unidades
 }
 
+export interface Terminal extends StockItem {
+  tipo: 'Ojal' | 'Pala' | 'Tubo de Empalme';
+  seccion: string; // ej: "4mm²"
+  diametroOjal?: string; // ej: "5/32", solo para Ojal
+  subtipo?: 'Macho' | 'Hembra'; // solo para Pala
+  ancho?: number; // solo para Pala
+}
+
 export interface Bornera extends StockItem {
   modelo: string;
   marca: 'WEG' | 'Genérica';
@@ -343,14 +351,6 @@ export interface Cable extends StockItem {
   seccion: string; // E.g., "2.5mm²"
   aplicacion?: 'Bobinados' | 'Soldadura' | 'Otra';
   // la cantidad en StockItem ya representa los metros
-}
-
-export interface Terminal extends StockItem {
-  tipo: 'Ojal' | 'Pala' | 'Tubo de Empalme';
-  seccion: string; // ej: "4mm²"
-  diametroOjal?: string; // ej: "5/32", solo para Ojal
-  subtipo?: 'Macho' | 'Hembra'; // solo para Pala
-  ancho?: number; // solo para Pala
 }
 
 export interface DailyActivity {
@@ -526,6 +526,7 @@ export interface CollaborationRecord extends CollaborationRequest {
     processedAt: number;
 }
 
+// Almacen Consumption/Entry Data Types
 export interface AlambreConsumptionData {
     otInfo: { id: string; cliente: string; equipo: string; };
     alambreId: string;
@@ -576,6 +577,14 @@ export interface EspaguetiConsumptionData {
     notas?: string;
 }
 
+export interface TerminalConsumptionData {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    terminalId: string;
+    consumoUnidades: number;
+    fecha: number; // timestamp
+    notas?: string;
+}
+
 export interface AislanteIngresoData {
     aislanteId: string;
     cantidad: number;
@@ -587,6 +596,14 @@ export interface AislanteIngresoData {
 
 export interface EspaguetiIngresoData {
     espaguetiId: string;
+    cantidad: number;
+    fecha: number; // timestamp
+    costoUnitario?: number;
+    notas?: string;
+}
+
+export interface TerminalIngresoData {
+    terminalId: string;
     cantidad: number;
     fecha: number; // timestamp
     costoUnitario?: number;
