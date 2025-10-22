@@ -17,7 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 
 const terminalSchema = z.object({
     tipo: z.enum(['Ojal', 'Pala', 'Tubo de Empalme'], { required_error: "Debe seleccionar un tipo." }),
-    seccion: z.coerce.number().optional(), // Defined as optional at base level
+    seccion: z.coerce.number().positive("La sección debe ser un número positivo.").optional(),
     diametroOjal: z.string().optional(),
     subtipo: z.enum(['Macho', 'Hembra']).optional(),
     ancho: z.coerce.number().optional(),
@@ -69,26 +69,38 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
         let id: string;
         try {
             switch (data.tipo) {
-                case 'Ojal':
-                    if (!data.seccion || !data.diametroOjal) throw new Error("Datos incompletos para terminal Ojal");
-                    id = `${data.tipo}-${String(data.seccion).replace('.', ',')}-${data.diametroOjal.replace('/', '-')}`;
+                case 'Ojal': {
+                    const seccionStr = String(data.seccion || '').replace('.', ',');
+                    const diametroStr = (data.diametroOjal ?? '').replace('/', '-');
+                    if (!seccionStr || !diametroStr) throw new Error("Datos incompletos para terminal Ojal.");
+                    id = `${data.tipo}-${seccionStr}-${diametroStr}`;
                     break;
-                case 'Pala':
-                    if (!data.subtipo || !data.ancho) throw new Error("Datos incompletos para terminal Pala");
-                    id = `${data.tipo}-${data.subtipo}-${data.ancho}`;
+                }
+                case 'Pala': {
+                    const anchoStr = String(data.ancho || '');
+                    const subtipoStr = data.subtipo || '';
+                    if (!anchoStr || !subtipoStr) throw new Error("Datos incompletos para terminal Pala.");
+                    id = `${data.tipo}-${subtipoStr}-${anchoStr}`;
                     break;
-                case 'Tubo de Empalme':
-                    if (!data.seccion) throw new Error("Datos incompletos para Tubo de Empalme");
-                    id = `${data.tipo}-${String(data.seccion).replace('.', ',')}`;
+                }
+                case 'Tubo de Empalme': {
+                    const seccionStr = String(data.seccion || '').replace('.', ',');
+                    if (!seccionStr) throw new Error("Datos incompletos para Tubo de Empalme.");
+                    id = `${data.tipo}-${seccionStr}`;
                     break;
+                }
                 default:
-                    throw new Error("Tipo de terminal no válido");
+                    throw new Error("Tipo de terminal no válido.");
             }
         } catch (error: any) {
-            toast({ title: "Error de Validación Interna", description: `Error al generar el ID: ${error.message}`, variant: "destructive" });
+            toast({
+                title: "Error de Validación Interna",
+                description: `Error al generar el ID: ${error.message}`,
+                variant: "destructive",
+            });
             return;
         }
-        
+
         const finalData: Terminal = {
             ...terminal,
             id: terminal?.id || id.replace(/\s/g, '_').toUpperCase(),
