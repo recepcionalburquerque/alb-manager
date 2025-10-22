@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 
 const terminalSchema = z.object({
     tipo: z.enum(['Ojal', 'Pala', 'Tubo de Empalme'], { required_error: "Debe seleccionar un tipo." }),
-    seccion: z.string().optional(),
+    seccion: z.coerce.number().optional(), // Now a number
     diametroOjal: z.string().optional(),
     subtipo: z.enum(['Macho', 'Hembra']).optional(),
     ancho: z.coerce.number().optional(),
@@ -25,11 +25,11 @@ const terminalSchema = z.object({
     stockMinimo: z.coerce.number().min(0, "El stock mínimo no puede ser negativo."),
 }).refine(data => {
     if (data.tipo === 'Ojal' || data.tipo === 'Tubo de Empalme') {
-        return !!data.seccion && data.seccion.trim() !== '';
+        return !!data.seccion && data.seccion > 0;
     }
     return true;
 }, {
-    message: "La sección es requerida para este tipo de terminal.",
+    message: "La sección es requerida y debe ser mayor a 0.",
     path: ["seccion"],
 }).refine(data => data.tipo !== 'Ojal' || (!!data.diametroOjal && data.diametroOjal.trim() !== ''), {
     message: "El Ø del ojal es requerido para tipo 'Ojal'.",
@@ -54,7 +54,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
     const { toast } = useToast();
     const { register, handleSubmit, control, watch, formState: { errors, isSubmitting } } = useForm<TerminalFormData>({
         resolver: zodResolver(terminalSchema),
-        defaultValues: terminal || { tipo: 'Ojal', cantidad: 0, costoUnitario: 0, stockMinimo: 0 }
+        defaultValues: terminal ? { ...terminal, seccion: parseFloat(terminal.seccion) || undefined } : { tipo: 'Ojal', cantidad: 0, costoUnitario: 0, stockMinimo: 0 }
     });
 
     const tipoSeleccionado = watch('tipo');
@@ -65,7 +65,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
             switch (data.tipo) {
                 case 'Ojal':
                     if (!data.seccion || !data.diametroOjal) throw new Error("Datos incompletos para terminal Ojal");
-                    id = `${data.tipo}-${data.seccion}-${data.diametroOjal}`;
+                    id = `${data.tipo}-${String(data.seccion).replace('.', ',')}-${data.diametroOjal}`;
                     break;
                 case 'Pala':
                     if (!data.subtipo || !data.ancho) throw new Error("Datos incompletos para terminal Pala");
@@ -73,7 +73,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
                     break;
                 case 'Tubo de Empalme':
                     if (!data.seccion) throw new Error("Datos incompletos para Tubo de Empalme");
-                    id = `${data.tipo}-${data.seccion}`;
+                    id = `${data.tipo}-${String(data.seccion).replace('.', ',')}`;
                     break;
                 default:
                     throw new Error("Tipo de terminal no válido");
@@ -83,12 +83,12 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
             toast({ title: "Error de Validación Interna", description: `Error al generar el ID: ${error.message}`, variant: "destructive" });
             return;
         }
-
+        
         const finalData: Terminal = {
             ...terminal,
             id: terminal?.id || id.replace(/\s/g, '_').toUpperCase(),
             tipo: data.tipo,
-            seccion: data.seccion || '',
+            seccion: String(data.seccion || ''), // Store as string in Firestore
             diametroOjal: data.diametroOjal,
             subtipo: data.subtipo,
             ancho: data.ancho,
@@ -135,7 +135,7 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
                 {tipoSeleccionado !== 'Pala' && (
                     <div className="space-y-1 animate-in fade-in-50">
                         <Label htmlFor="seccion">Sección del Cable (mm²)</Label>
-                        <Input id="seccion" {...register('seccion')} placeholder="Ej: 2.5mm²" disabled={isSubmitting || !!terminal} />
+                        <Input id="seccion" type="number" step="any" {...register('seccion')} placeholder="Ej: 2.5" disabled={isSubmitting || !!terminal} />
                         {errors.seccion && <p className="text-sm text-destructive">{errors.seccion.message}</p>}
                     </div>
                 )}
