@@ -12,6 +12,7 @@ import { Timestamp, doc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { Terminal } from '@/lib/types';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select';
+import { useToast } from '@/hooks/use-toast';
 
 const terminalSchema = z.object({
     tipo: z.enum(['Ojal', 'Pala', 'Tubo de Empalme'], { required_error: "Debe seleccionar un tipo." }),
@@ -50,6 +51,7 @@ interface TerminalFormProps {
 }
 
 export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
+    const { toast } = useToast();
     const { register, handleSubmit, control, watch, formState: { errors, isSubmitting } } = useForm<TerminalFormData>({
         resolver: zodResolver(terminalSchema),
         defaultValues: terminal || { tipo: 'Ojal', cantidad: 0, costoUnitario: 0, stockMinimo: 0 }
@@ -59,18 +61,27 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
 
     const onSubmit = async (data: TerminalFormData) => {
         let id;
-        switch (data.tipo) {
-            case 'Ojal':
-                id = `${data.tipo}-${data.seccion}-${data.diametroOjal}`;
-                break;
-            case 'Pala':
-                id = `${data.tipo}-${data.subtipo}-${data.ancho}`;
-                break;
-            case 'Tubo de Empalme':
-                id = `${data.tipo}-${data.seccion}`;
-                break;
-            default:
-                throw new Error("Tipo de terminal no válido");
+        try {
+            switch (data.tipo) {
+                case 'Ojal':
+                    if (!data.seccion || !data.diametroOjal) throw new Error("Datos incompletos para terminal Ojal");
+                    id = `${data.tipo}-${data.seccion}-${data.diametroOjal}`;
+                    break;
+                case 'Pala':
+                    if (!data.subtipo || !data.ancho) throw new Error("Datos incompletos para terminal Pala");
+                    id = `${data.tipo}-${data.subtipo}-${data.ancho}`;
+                    break;
+                case 'Tubo de Empalme':
+                    if (!data.seccion) throw new Error("Datos incompletos para Tubo de Empalme");
+                    id = `${data.tipo}-${data.seccion}`;
+                    break;
+                default:
+                    throw new Error("Tipo de terminal no válido");
+            }
+        } catch (error: any) {
+            console.error("Error generating ID:", error);
+            toast({ title: "Error de Validación Interna", description: `Error al generar el ID: ${error.message}`, variant: "destructive" });
+            return;
         }
 
         const finalData: Terminal = {
@@ -86,7 +97,17 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
             stockMinimo: data.stockMinimo,
             ultimaActualizacion: Timestamp.now(),
         };
-        await onSave(finalData);
+        
+        try {
+            await onSave(finalData);
+        } catch (error: any) {
+            console.error("Error saving terminal:", error);
+            toast({
+              title: "Error al Guardar",
+              description: error.message || "No se pudo guardar el terminal. Revise la consola para más detalles.",
+              variant: "destructive",
+            });
+        }
     };
 
     return (
