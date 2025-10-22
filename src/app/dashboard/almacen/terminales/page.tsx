@@ -5,7 +5,6 @@ import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Voicemail, PenSquare, ChevronDown, History } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -147,8 +146,8 @@ export default function TerminalesPage() {
     const filteredTerminales = useMemo(() => {
         const query = searchQuery.toLowerCase();
         return terminales.filter(item => 
-            item.seccion.toLowerCase().includes(query) ||
-            item.tipo.toLowerCase().includes(query) ||
+            (item.seccion && item.seccion.toLowerCase().includes(query)) ||
+            (item.tipo && item.tipo.toLowerCase().includes(query)) ||
             (item.subtipo && item.subtipo.toLowerCase().includes(query)) ||
             (item.diametroOjal && item.diametroOjal.toLowerCase().includes(query))
         ).sort((a, b) => a.tipo.localeCompare(b.tipo) || a.seccion.localeCompare(b.seccion));
@@ -162,10 +161,6 @@ export default function TerminalesPage() {
     const totalPages = Math.ceil(filteredTerminales.length / ITEMS_PER_PAGE);
 
     const handleSave = async (data: Terminal) => {
-        if (!data.id) {
-            toast({ title: "Error", description: "El ID del terminal es inválido.", variant: "destructive" });
-            return;
-        }
         try {
             const docRef = doc(db, 'almacen_terminales', data.id);
             await setDoc(docRef, data, { merge: true });
@@ -174,13 +169,8 @@ export default function TerminalesPage() {
                 description: `El terminal ${data.seccion} ha sido guardado.`,
             });
             setIsFormOpen(false);
-        } catch (error: any) {
-            console.error("Error saving terminal:", error);
-            toast({ 
-                title: 'Error al Guardar',
-                description: `No se pudo guardar el terminal. Error: ${error.message}`,
-                variant: 'destructive',
-            });
+        } catch (error) {
+            toast({ title: 'Error', description: 'No se pudo guardar el terminal.', variant: 'destructive' });
         }
     };
     
