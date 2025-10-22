@@ -14,10 +14,9 @@ import type { Terminal } from '@/lib/types';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select';
 import { useToast } from '@/hooks/use-toast';
 
-
 const terminalSchema = z.object({
     tipo: z.enum(['Ojal', 'Pala', 'Tubo de Empalme'], { required_error: "Debe seleccionar un tipo." }),
-    seccion: z.coerce.number().optional(), // Now optional at base level
+    seccion: z.coerce.number().optional(),
     diametroOjal: z.string().optional(),
     subtipo: z.enum(['Macho', 'Hembra']).optional(),
     ancho: z.coerce.number().optional(),
@@ -67,56 +66,59 @@ export const TerminalForm = ({ terminal, onSave }: TerminalFormProps) => {
 
     const onSubmit = async (data: TerminalFormData) => {
         let id: string;
+        
         try {
-            switch (data.tipo) {
+             switch (data.tipo) {
                 case 'Ojal': {
                     const seccionStr = String(data.seccion || '');
-                    const diametroStr = (data.diametroOjal ?? '').replace('/', '-');
-                    if (!seccionStr || !diametroStr) throw new Error("Datos incompletos para terminal Ojal.");
+                    const diametroStr = (data.diametroOjal ?? '').replace(/\//g, '-');
                     id = `${data.tipo}-${seccionStr}-${diametroStr}`;
                     break;
                 }
                 case 'Pala': {
                     const anchoStr = String(data.ancho || '');
                     const subtipoStr = data.subtipo || '';
-                    if (!anchoStr || !subtipoStr) throw new Error("Datos incompletos para terminal Pala.");
-                    // For 'Pala', section is not part of the ID
+                    // Section is intentionally omitted for 'Pala' type ID
                     id = `${data.tipo}-${subtipoStr}-${anchoStr}`;
                     break;
                 }
                 case 'Tubo de Empalme': {
                     const seccionStr = String(data.seccion || '');
-                    if (!seccionStr) throw new Error("Datos incompletos para Tubo de Empalme.");
                     id = `${data.tipo}-${seccionStr}`;
                     break;
                 }
                 default:
-                    throw new Error("Tipo de terminal no válido.");
+                    throw new Error("Tipo de terminal no válido al generar ID.");
             }
+
+            const baseData: Omit<Terminal, 'ultimaActualizacion'> = {
+                id: terminal?.id || id.replace(/\s/g, '_').toUpperCase(),
+                tipo: data.tipo,
+                seccion: String(data.seccion ?? ''),
+                cantidad: data.cantidad,
+                costoUnitario: data.costoUnitario,
+                stockMinimo: data.stockMinimo,
+            };
+    
+            // Conditionally add fields to avoid 'undefined'
+            if (data.diametroOjal) baseData.diametroOjal = data.diametroOjal;
+            if (data.subtipo) baseData.subtipo = data.subtipo;
+            if (data.ancho) baseData.ancho = data.ancho;
+
+            const finalData = {
+                ...baseData,
+                ultimaActualizacion: Timestamp.now(),
+            };
+
+            await onSave(finalData as Terminal);
+
         } catch (error: any) {
-            toast({
-                title: "Error de Validación Interna",
-                description: `Error al generar el ID: ${error.message}`,
+             toast({
+                title: "Error al Guardar",
+                description: error.message || "No se pudo guardar el terminal.",
                 variant: "destructive",
             });
-            return;
         }
-
-        const finalData: Terminal = {
-            ...terminal,
-            id: terminal?.id || id.replace(/\s/g, '_').toUpperCase(),
-            tipo: data.tipo,
-            seccion: String(data.seccion || ''), // Store as string in Firestore
-            diametroOjal: data.diametroOjal,
-            subtipo: data.subtipo,
-            ancho: data.ancho,
-            cantidad: data.cantidad,
-            costoUnitario: data.costoUnitario,
-            stockMinimo: data.stockMinimo,
-            ultimaActualizacion: Timestamp.now(),
-        };
-        
-        await onSave(finalData);
     };
 
     return (
