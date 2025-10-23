@@ -17,4 +17,5 @@ env:
 # Y uno más para asegurar el despliegue.
 
   #
+# Forzando una nueva regeneración para asegurar la autorización del dominio.
 
