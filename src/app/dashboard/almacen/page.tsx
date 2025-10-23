@@ -29,29 +29,29 @@ export default function AlmacenDashboardPage() {
         alambres: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         condensadores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         aislantes: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
+        espaguetis: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
+        terminales: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         borneras: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         sellos: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         ventiladores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         impulsores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         cables: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
-        espaguetis: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
-        terminales: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
     });
 
     useEffect(() => {
         const collections: { [key: string]: string } = {
-            rodamientos: 'rodamientos',
-            retenes: 'retenes',
-            alambres: 'alambres',
-            condensadores: 'condensadores',
-            aislantes: 'aislantes',
-            borneras: 'borneras',
-            sellos: 'sellos',
-            ventiladores: 'ventiladores',
-            impulsores: 'impulsores',
-            cables: 'cables',
-            espaguetis: 'espaguetis',
-            terminales: 'terminales',
+            rodamientos: 'almacen_rodamientos',
+            retenes: 'almacen_retenes',
+            alambres: 'almacen_alambres',
+            condensadores: 'almacen_condensadores',
+            aislantes: 'almacen_aislantes',
+            espaguetis: 'almacen_espaguetis',
+            terminales: 'almacen_terminales',
+            borneras: 'almacen_borneras',
+            sellos: 'almacen_sellos',
+            ventiladores: 'almacen_ventiladores',
+            impulsores: 'almacen_impulsores',
+            cables: 'almacen_cables',
         };
 
         const unsubs: (() => void)[] = [];
@@ -59,7 +59,7 @@ export default function AlmacenDashboardPage() {
 
         const setupListeners = () => {
             Object.keys(collections).forEach(key => {
-                const collectionName = `almacen_${collections[key as keyof typeof collections]}`;
+                const collectionName = collections[key as keyof typeof collections];
                 const collRef = collection(db, collectionName);
 
                 const unsub = onSnapshot(collRef, (snapshot) => {
@@ -140,7 +140,7 @@ export default function AlmacenDashboardPage() {
                           <Icon className="h-6 w-6 text-primary" />
                           {almacen.title}
                         </CardTitle>
-                         <Button asChild variant="ghost" size="icon" disabled={almacen.disabled}>
+                         <Button asChild variant="ghost" size="icon">
                             <Link href={almacen.href}>
                               <ArrowRight className="h-5 w-5" />
                             </Link>
@@ -167,11 +167,6 @@ export default function AlmacenDashboardPage() {
                             </>
                           )}
                       </div>
-                       {almacen.disabled && (
-                            <div className="text-xs text-center text-amber-600 font-semibold p-2 bg-amber-100/60 rounded-md">
-                                Próximamente disponible
-                            </div>
-                        )}
                     </CardContent>
                      <CardFooter className="text-sm text-muted-foreground">
                        <p>{almacen.stats.totalItems > 0 ? `${almacen.stats.totalItems} tipos de ítems en catálogo.` : 'Sin ítems en catálogo.'}</p>
@@ -181,7 +176,7 @@ export default function AlmacenDashboardPage() {
 
               return (
                 <Card key={almacen.title} className="flex flex-col">
-                  {almacen.historyLink && !almacen.disabled ? (
+                  {almacen.historyLink ? (
                     <Link href={almacen.historyLink} passHref>
                         {cardContent}
                     </Link>
