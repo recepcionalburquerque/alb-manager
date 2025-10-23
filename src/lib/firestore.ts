@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -1314,17 +1315,9 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 
 // --- Spare Parts Voucher Management ---
 
-const getCollectionForSparePart = (partLabel: string) => {
-    const label = partLabel.toLowerCase();
-    if (label.includes('rodamiento')) return 'almacen_rodamientos';
-    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    if (label.includes('alambre')) return 'almacen_alambres';
-    return null;
-};
-
 // Normalizes and finds a stock item ID
 export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
-    const collectionName = getCollectionForSparePart(partLabel);
+    const collectionName = getCollectionForPartLabel(partLabel);
     const normalizedValue = partValue.trim().toUpperCase();
     
     if (!collectionName || !normalizedValue) return null;
@@ -1352,10 +1345,9 @@ export async function findStockItemId(partLabel: string, partValue: string): Pro
     return null;
 };
 
-export async function reserveStockItem(stockId: string, partId: string): Promise<void> {
+export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
     await waitForAuth();
-    const collectionName = getCollectionForSparePart(partId);
-    if (!collectionName) throw new Error("Tipo de repuesto no válido.");
+    if (!collectionName) throw new Error("Categoría de repuesto no válida.");
     
     const itemRef = doc(db, collectionName, stockId);
     
@@ -1370,33 +1362,15 @@ export async function reserveStockItem(stockId: string, partId: string): Promise
     });
 }
 
-export async function findStockCollectionById(stockId: string): Promise<string | null> {
-    const collectionsToSearch = ['almacen_rodamientos', 'almacen_retenes', 'almacen_alambres'];
-    for (const collName of collectionsToSearch) {
-        const docRef = doc(db, collName, stockId);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-            return collName;
-        }
-    }
-    return null;
-}
-
-export async function returnStockItem(stockId: string): Promise<void> {
+export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
     await waitForAuth();
-    const collectionName = await findStockCollectionById(stockId);
-    if (!collectionName) {
-        // Fallback for safety, but this case should be rare.
-        console.warn(`Could not find collection for stockId: ${stockId}`);
-        return;
-    }
+    if (!collectionName) throw new Error("Categoría de repuesto no válida para devolución.");
 
     const itemRef = doc(db, collectionName, stockId);
 
     await runTransaction(db, async (transaction) => {
         const itemDoc = await transaction.get(itemRef);
         if (!itemDoc.exists()) {
-            // This case should be rare if the ID was valid, but good to handle.
             throw new Error("El ítem de stock ya no existe.");
         }
 
@@ -1404,7 +1378,6 @@ export async function returnStockItem(stockId: string): Promise<void> {
         transaction.update(itemRef, { cantidad: currentStock + 1 });
     });
 }
-
 
 
 export async function addSparePartsVoucher(
