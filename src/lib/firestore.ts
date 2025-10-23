@@ -1314,39 +1314,42 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 
 // --- Spare Parts Voucher Management ---
 
-// Normalizes and finds a stock item ID
 export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
     const label = partLabel.toLowerCase();
-    const collectionName = 
-        label.includes('rodamiento') ? 'almacen_rodamientos' :
-        (label.includes('retén') || label.includes('v-ring')) ? 'almacen_retenes' : null;
-    
     const normalizedValue = partValue.trim().toUpperCase();
-    
-    if (!collectionName || !normalizedValue) return null;
 
-    if (collectionName === 'almacen_rodamientos') {
+    if (!normalizedValue) return null;
+
+    if (label.includes('rodamiento')) {
         const parts = normalizedValue.split(' ').filter(p => p);
-        if (parts.length < 2) return null;
+        if (parts.length < 1) return null;
         
         const marca = parts.pop() || '';
         const numeracion = parts.join(' ');
         
-        const q = query(collection(db, collectionName), where('marca', '==', marca), where('numeracion', '==', numeracion));
-        const snapshot = await getDocs(q);
+        if (!marca || !numeracion) return null;
 
+        const q = query(
+            collection(db, 'almacen_rodamientos'), 
+            where('marca', '==', marca), 
+            where('numeracion', '==', numeracion)
+        );
+        const snapshot = await getDocs(q);
         return snapshot.empty ? null : snapshot.docs[0].id;
     }
 
-    if (collectionName === 'almacen_retenes') {
+    if (label.includes('retén') || label.includes('v-ring')) {
         const normalizedMedidas = normalizedValue.replace(/X/g, '-');
-        const itemRef = doc(db, collectionName, normalizedMedidas);
+        const itemRef = doc(db, 'almacen_retenes', normalizedMedidas);
         const docSnap = await getDoc(itemRef);
         return docSnap.exists() ? docSnap.id : null;
     }
     
+    // Add logic for other stock types here if needed
+
     return null;
 };
+
 
 // **CORRECCIÓN**: `reserveStockItem` ahora recibe `collectionName`
 export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
@@ -1376,7 +1379,8 @@ export async function returnStockItem(collectionName: string, stockId: string): 
     await runTransaction(db, async (transaction) => {
         const itemDoc = await transaction.get(itemRef);
         if (!itemDoc.exists()) {
-            throw new Error("El ítem de stock ya no existe.");
+            console.warn(`Attempted to return stock to a non-existent item: ${collectionName}/${stockId}. Proceeding without error.`);
+            return;
         }
 
         const currentStock = (itemDoc.data() as StockItem).cantidad;
