@@ -1314,54 +1314,79 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 
 // --- Spare Parts Voucher Management ---
 
-const getCollectionForPartLabel = (partLabel: string): string | null => {
-    const label = partLabel.toLowerCase();
-    if (label.includes('rodamiento')) return 'almacen_rodamientos';
-    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    if (label.includes('alambre')) return 'almacen_alambres';
-    if (label.includes('aislante')) return 'almacen_aislantes';
-    if (label.includes('espagueti')) return 'almacen_espaguetis';
-    if (label.includes('terminal')) return 'almacen_terminales';
-    if (label.includes('cable')) return 'almacen_cables';
-    if (label.includes('condensador')) return 'almacen_condensadores';
-    if (label.includes('bornera')) return 'almacen_borneras';
-    if (label.includes('sello')) return 'almacen_sellos';
-    if (label.includes('ventilador')) return 'almacen_ventiladores';
-    if (label.includes('impulsor')) return 'almacen_impulsores';
-    return null;
+const getKnownBrands = (partLabel: string): string[] => {
+    // This could be expanded or fetched from a config
+    if (partLabel.toLowerCase().includes('rodamiento')) {
+        return ['SKF', 'NTN', 'FAG', 'TIMKEN', 'NSK'];
+    }
+    return [];
 };
 
 export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
     const label = partLabel.toLowerCase();
-    const normalizedValue = partValue.trim().toUpperCase();
-    if (!normalizedValue) return null;
+    const value = partValue.toUpperCase().trim();
+    if (!value) return null;
 
-    // --- Special Case: Rodamientos ---
     if (label.includes('rodamiento')) {
-        const parts = normalizedValue.split(' ').filter(p => p);
-        if (parts.length < 2) return null;
+        const knownBrands = getKnownBrands(partLabel);
+        let marca = '';
+        let numeracion = value;
 
-        const marca = parts.pop() || '';
-        const numeracion = parts.join(' ');
+        for (const brand of knownBrands) {
+            if (value.endsWith(` ${brand}`)) {
+                marca = brand;
+                numeracion = value.substring(0, value.length - brand.length - 1).trim();
+                break;
+            }
+        }
         
+        // If no known brand was found, assume the last word is the brand
+        if (!marca) {
+            const parts = value.split(' ');
+            if (parts.length > 1) {
+                marca = parts.pop() || '';
+                numeracion = parts.join(' ');
+            }
+        }
+
         const q = query(
-            collection(db, 'almacen_rodamientos'), 
-            where('marca', '==', marca), 
-            where('numeracion', '==', numeracion)
+            collection(db, 'almacen_rodamientos'),
+            where('numeracion', '==', numeracion),
+            where('marca', '==', marca)
         );
         const snapshot = await getDocs(q);
         return snapshot.empty ? null : snapshot.docs[0].id;
     }
-    
-    // --- General Case for other items ---
+
+    // Default logic for retenes, borneras, etc., where the value is the ID.
     const collectionName = getCollectionForPartLabel(label);
     if (!collectionName) return null;
-
-    // For most other items, the value is the ID
-    const docRef = doc(db, collectionName, normalizedValue);
+    
+    const docRef = doc(db, collectionName, value);
     const docSnap = await getDoc(docRef);
     return docSnap.exists() ? docSnap.id : null;
-};
+}
+
+export async function getStockItems(collectionName: string, queryStr: string): Promise<StockItem[]> {
+    const q = queryStr.toUpperCase();
+    const collRef = collection(db, collectionName);
+    let firestoreQuery;
+
+    switch(collectionName) {
+        case 'almacen_rodamientos':
+            firestoreQuery = query(collRef, where('numeracion', '>=', q), where('numeracion', '<=', q + '\uf8ff'), limit(10));
+            break;
+        case 'almacen_retenes':
+            firestoreQuery = query(collRef, where('medidas', '>=', q), where('medidas', '<=', q + '\uf8ff'), limit(10));
+            break;
+        default:
+             return []; // Or implement other searches
+    }
+
+    const snapshot = await getDocs(firestoreQuery);
+    return snapshot.docs.map(doc => doc.data() as StockItem);
+}
+
 
 export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
     await waitForAuth();
@@ -1371,10 +1396,14 @@ export async function reserveStockItem(collectionName: string, stockId: string):
     
     await runTransaction(db, async (transaction) => {
         const itemDoc = await transaction.get(itemRef);
-        if (!itemDoc.exists()) throw new Error("El ítem de stock no existe.");
+        if (!itemDoc.exists()) {
+            throw new Error("El ítem de stock no existe.");
+        }
         
         const currentStock = (itemDoc.data() as StockItem).cantidad;
-        if (currentStock < 1) throw new Error("No hay stock suficiente para este ítem.");
+        if (currentStock < 1) {
+            throw new Error("No hay stock suficiente para este ítem.");
+        }
 
         transaction.update(itemRef, { cantidad: currentStock - 1 });
     });
@@ -1382,7 +1411,9 @@ export async function reserveStockItem(collectionName: string, stockId: string):
 
 export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
     await waitForAuth();
-    if (!collectionName) throw new Error("Categoría de repuesto no válida para devolución.");
+    if (!collectionName) {
+        throw new Error("Categoría de repuesto no válida para devolución.");
+    }
 
     const itemRef = doc(db, collectionName, stockId);
 
@@ -2039,8 +2070,6 @@ export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistory
 }
 
 // --- Timeline Event Editing ---
-const TIME_ZONE = 'America/Argentina/Buenos_Aires';
-
 export async function getOperatorDailyTimeline(userId: string, dateRange: { from: Date; to: Date }): Promise<TimelineEvent[]> {
     await waitForAuth();
     
