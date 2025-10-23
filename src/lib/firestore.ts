@@ -1314,21 +1314,36 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 
 // --- Spare Parts Voucher Management ---
 
+const getCollectionForPartLabel = (partLabel: string): string | null => {
+    const label = partLabel.toLowerCase();
+    if (label.includes('rodamiento')) return 'almacen_rodamientos';
+    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
+    if (label.includes('alambre')) return 'almacen_alambres';
+    if (label.includes('aislante')) return 'almacen_aislantes';
+    if (label.includes('espagueti')) return 'almacen_espaguetis';
+    if (label.includes('terminal')) return 'almacen_terminales';
+    if (label.includes('cable')) return 'almacen_cables';
+    if (label.includes('condensador')) return 'almacen_condensadores';
+    if (label.includes('bornera')) return 'almacen_borneras';
+    if (label.includes('sello')) return 'almacen_sellos';
+    if (label.includes('ventilador')) return 'almacen_ventiladores';
+    if (label.includes('impulsor')) return 'almacen_impulsores';
+    return null;
+};
+
 export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
     const label = partLabel.toLowerCase();
     const normalizedValue = partValue.trim().toUpperCase();
-
     if (!normalizedValue) return null;
 
+    // --- Special Case: Rodamientos ---
     if (label.includes('rodamiento')) {
         const parts = normalizedValue.split(' ').filter(p => p);
-        if (parts.length < 1) return null;
-        
+        if (parts.length < 2) return null;
+
         const marca = parts.pop() || '';
         const numeracion = parts.join(' ');
         
-        if (!marca || !numeracion) return null;
-
         const q = query(
             collection(db, 'almacen_rodamientos'), 
             where('marca', '==', marca), 
@@ -1337,21 +1352,17 @@ export async function findStockItemId(partLabel: string, partValue: string): Pro
         const snapshot = await getDocs(q);
         return snapshot.empty ? null : snapshot.docs[0].id;
     }
-
-    if (label.includes('retén') || label.includes('v-ring')) {
-        const normalizedMedidas = normalizedValue.replace(/X/g, '-');
-        const itemRef = doc(db, 'almacen_retenes', normalizedMedidas);
-        const docSnap = await getDoc(itemRef);
-        return docSnap.exists() ? docSnap.id : null;
-    }
     
-    // Add logic for other stock types here if needed
+    // --- General Case for other items ---
+    const collectionName = getCollectionForPartLabel(label);
+    if (!collectionName) return null;
 
-    return null;
+    // For most other items, the value is the ID
+    const docRef = doc(db, collectionName, normalizedValue);
+    const docSnap = await getDoc(docRef);
+    return docSnap.exists() ? docSnap.id : null;
 };
 
-
-// **CORRECCIÓN**: `reserveStockItem` ahora recibe `collectionName`
 export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
     await waitForAuth();
     if (!collectionName) throw new Error("Categoría de repuesto no válida.");
@@ -1369,7 +1380,6 @@ export async function reserveStockItem(collectionName: string, stockId: string):
     });
 }
 
-// **CORRECCIÓN**: `returnStockItem` ahora recibe `collectionName`
 export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
     await waitForAuth();
     if (!collectionName) throw new Error("Categoría de repuesto no válida para devolución.");
