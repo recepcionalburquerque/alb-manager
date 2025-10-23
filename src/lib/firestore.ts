@@ -1316,7 +1316,11 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 
 // Normalizes and finds a stock item ID
 export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
-    const collectionName = getCollectionForPartLabel(partLabel);
+    const label = partLabel.toLowerCase();
+    const collectionName = 
+        label.includes('rodamiento') ? 'almacen_rodamientos' :
+        (label.includes('retén') || label.includes('v-ring')) ? 'almacen_retenes' : null;
+    
     const normalizedValue = partValue.trim().toUpperCase();
     
     if (!collectionName || !normalizedValue) return null;
@@ -1344,6 +1348,7 @@ export async function findStockItemId(partLabel: string, partValue: string): Pro
     return null;
 };
 
+// **CORRECCIÓN**: `reserveStockItem` ahora recibe `collectionName`
 export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
     await waitForAuth();
     if (!collectionName) throw new Error("Categoría de repuesto no válida.");
@@ -1361,6 +1366,7 @@ export async function reserveStockItem(collectionName: string, stockId: string):
     });
 }
 
+// **CORRECCIÓN**: `returnStockItem` ahora recibe `collectionName`
 export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
     await waitForAuth();
     if (!collectionName) throw new Error("Categoría de repuesto no válida para devolución.");
@@ -2383,7 +2389,6 @@ export async function uploadImageAndUpdateDoc(
     onComplete: (url: string) => void,
     onError: (error: Error) => void
 ) {
-    await waitForAuth();
     const user = auth.currentUser;
     if (!user) {
         throw new Error("No user is authenticated. Cannot upload file.");

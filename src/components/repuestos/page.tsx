@@ -41,7 +41,7 @@ const getStatusBadgeColor = (status: SparePartsVoucher['status']) => {
     }
 }
 
-// Function that was missing
+// **AÑADIDO**: Función que faltaba. Determina la colección correcta basándose en la etiqueta del repuesto.
 const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
@@ -58,6 +58,7 @@ const getCollectionForPartLabel = (partLabel: string): string | null => {
     if (label.includes('impulsor')) return 'almacen_impulsores';
     return null;
 };
+
 
 export default function RepuestosPage() {
     const { user } = useTabSession();
@@ -417,6 +418,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         const item = editableItems.find(i => i.id === itemId);
         if (!item) return;
 
+        // **CORRECCIÓN**: Llamar a la nueva función `getCollectionForPartLabel`
         const collectionName = getCollectionForPartLabel(item.solicitado_label);
         setIsLoading(true);
         try {
@@ -428,6 +430,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                     return;
                 }
                 
+                // **CORRECCIÓN**: Usar `collectionName`
                 await reserveStockItem(collectionName, stockId);
                 
                 setEditableItems(currentItems => currentItems.map(i => 
@@ -463,10 +466,12 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         setIsLoading(true);
         try {
             if (item.entregado_stockId) {
+                // **CORRECCIÓN**: Llamar a la nueva función `getCollectionForPartLabel`
                 const collectionName = getCollectionForPartLabel(item.solicitado_label);
                 if (!collectionName) {
                     throw new Error("No se pudo determinar la categoría del repuesto para la devolución.");
                 }
+                // **CORRECCIÓN**: Usar `collectionName`
                 await returnStockItem(collectionName, item.entregado_stockId);
                 toast({
                     title: "Stock Devuelto",
@@ -500,7 +505,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
                 {editableItems.map((item, index) => {
                     const originalItem = originalItems.find(oi => oi.id === item.id) || item;
-                    const isStockManaged = stockManagedItems.some(term => item.solicitado_label.toLowerCase().includes(term));
+                    const isStockManaged = getCollectionForPartLabel(item.solicitado_label) !== null;
 
                     return (
                     <div key={item.id} className="p-3 border rounded-lg space-y-3">
