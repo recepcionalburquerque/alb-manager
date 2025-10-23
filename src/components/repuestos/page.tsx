@@ -41,14 +41,23 @@ const getStatusBadgeColor = (status: SparePartsVoucher['status']) => {
     }
 }
 
+// Function that was missing
 const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
     if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    // Add other categories here if they become stock-managed
+    if (label.includes('alambre')) return 'almacen_alambres';
+    if (label.includes('aislante')) return 'almacen_aislantes';
+    if (label.includes('espagueti')) return 'almacen_espaguetis';
+    if (label.includes('terminal')) return 'almacen_terminales';
+    if (label.includes('cable')) return 'almacen_cables';
+    if (label.includes('condensador')) return 'almacen_condensadores';
+    if (label.includes('bornera')) return 'almacen_borneras';
+    if (label.includes('sello')) return 'almacen_sellos';
+    if (label.includes('ventilador')) return 'almacen_ventiladores';
+    if (label.includes('impulsor')) return 'almacen_impulsores';
     return null;
 };
-
 
 export default function RepuestosPage() {
     const { user } = useTabSession();
@@ -415,6 +424,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                 const stockId = await findStockItemId(item.solicitado_label, item.entregado_value);
                 if (!stockId) {
                     toast({ title: "Repuesto no encontrado", description: "No se encontró un ítem en el stock que coincida con la descripción.", variant: "destructive" });
+                    setIsLoading(false);
                     return;
                 }
                 

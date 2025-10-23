@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -2385,6 +2384,12 @@ export async function uploadImageAndUpdateDoc(
     onError: (error: Error) => void
 ) {
     await waitForAuth();
+    const user = auth.currentUser;
+    if (!user) {
+        throw new Error("No user is authenticated. Cannot upload file.");
+    }
+    await user.getIdToken(true); // Force refresh the token
+    
     const storage = getStorage();
     const storageRef = ref(storage, `${path}/${Date.now()}_${file.name}`);
     const uploadTask = uploadBytesResumable(storageRef, file);
