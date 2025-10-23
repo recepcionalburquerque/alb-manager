@@ -1,4 +1,3 @@
-
 // src/app/dashboard/repuestos/page.tsx
 'use client';
 
@@ -322,11 +321,11 @@ export default function RepuestosPage() {
 // Internal component for the edit form
 const stockManagedItems = ['rodamiento', 'retén', 'v-ring', 'alambre'];
 
-const getCollectionForPartLabel = (partLabel: string) => {
+const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
     if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    // Add other categories here
+    // Add other categories here if they become stock-managed
     return null;
 };
 
