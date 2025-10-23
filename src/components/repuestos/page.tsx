@@ -6,7 +6,6 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle, Search, Trash2, AlertTriangle, GitCompareArrows, RefreshCw } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -27,6 +26,7 @@ import { Separator } from '@/components/ui/separator';
 import { deleteSparePartsVoucher, updateSparePartsVoucher, reserveStockItem, findStockItemId, returnStockItem } from '@/lib/firestore';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 
@@ -40,6 +40,15 @@ const getStatusBadgeColor = (status: SparePartsVoucher['status']) => {
         default: return "bg-gray-400";
     }
 }
+
+const getCollectionForPartLabel = (partLabel: string): string | null => {
+    const label = partLabel.toLowerCase();
+    if (label.includes('rodamiento')) return 'almacen_rodamientos';
+    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
+    // Add other categories here if they become stock-managed
+    return null;
+};
+
 
 export default function RepuestosPage() {
     const { user } = useTabSession();
@@ -320,14 +329,6 @@ export default function RepuestosPage() {
 
 // Internal component for the edit form
 const stockManagedItems = ['rodamiento', 'retén', 'v-ring', 'alambre'];
-
-const getCollectionForPartLabel = (partLabel: string): string | null => {
-    const label = partLabel.toLowerCase();
-    if (label.includes('rodamiento')) return 'almacen_rodamientos';
-    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    // Add other categories here if they become stock-managed
-    return null;
-};
 
 function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: { 
     voucher: SparePartsVoucher, 
