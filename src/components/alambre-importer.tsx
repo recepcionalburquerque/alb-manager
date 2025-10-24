@@ -86,7 +86,11 @@ export function AlambreImporter({ onImport }: AlambreImporterProps) {
 
             const alambreDoc: Alambre = {
                 id: `${item.diametro}-${item.proveedor}`,
-                ...item,
+                diametro: item.diametro,
+                proveedor: item.proveedor,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                stockMinimo: item.stockMinimo,
                 ultimaActualizacion: Timestamp.now(),
             };
             

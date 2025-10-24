@@ -94,7 +94,11 @@ export function CableImporter({ onImport }: CableImporterProps) {
 
             const cableDoc: Cable = {
                 id: item.seccion,
-                ...item,
+                seccion: item.seccion,
+                aplicacion: item.aplicacion,
+                cantidad: item.cantidad || 0,
+                costoUnitario: item.costoUnitario || 0,
+                stockMinimo: item.stockMinimo || 0,
                 ultimaActualizacion: Timestamp.now(),
             };
             

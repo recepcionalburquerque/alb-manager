@@ -96,7 +96,15 @@ export function BorneraImporter({ onImport }: BorneraImporterProps) {
             const cleanedModelo = item.modelo.replace(/-/g, '');
             const borneraDoc: Bornera = {
                 id: `${cleanedModelo}-${item.marca}`,
-                ...item,
+                modelo: item.modelo,
+                marca: item.marca,
+                alto: item.alto,
+                largo: item.largo,
+                ancho: item.ancho,
+                distanciaAnclaje: item.distanciaAnclaje,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                stockMinimo: item.stockMinimo,
                 ultimaActualizacion: Timestamp.now(),
             };
             
