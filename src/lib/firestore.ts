@@ -1771,6 +1771,46 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
     });
 }
 
+export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const espaguetiRef = doc(AlmacenEspaguetisCollection, data.espaguetiId);
+
+    await runTransaction(db, async (transaction) => {
+        const espaguetiDoc = await transaction.get(espaguetiRef);
+        if (!espaguetiDoc.exists()) {
+            throw new Error("El ítem de espagueti seleccionado no existe.");
+        }
+        const espaguetiData = espaguetiDoc.data() as Espagueti;
+        const currentStock = espaguetiData.cantidad;
+        const newStock = currentStock + data.cantidad;
+
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+
+        if (data.costoUnitario !== undefined) {
+            updates.costoUnitario = data.costoUnitario;
+        }
+
+        transaction.update(espaguetiRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.espaguetiId,
+            itemLabel: `Ø${espaguetiData.diametro}mm Clase ${espaguetiData.clase}`,
+            categoria: 'espagueti',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
 export async function registerEspaguetiConsumption(data: EspaguetiConsumptionData, user: UserInfo): Promise<void> {
     await waitForAuth();
 
