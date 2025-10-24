@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import { deleteSparePartsVoucher, updateSparePartsVoucher, reserveStockItem, findStockItemId, returnStockItem } from '@/lib/firestore';
+import { deleteSparePartsVoucher, updateSparePartsVoucher, reserveStockItem, returnStockItem } from '@/lib/firestore';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -397,39 +397,49 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
 
     const handleReserveToggle = async (itemId: string) => {
         const item = editableItems.find(i => i.id === itemId);
-        if (!item) return;
-
-        const isStockManaged = stockManagedItems.some(term => item.solicitado_label.toLowerCase().includes(term));
-
+        if (!item || !item.entregado_value) {
+            toast({ title: "Error", description: "El campo del repuesto a entregar no puede estar vacío.", variant: "destructive" });
+            return;
+        }
+    
+        const collectionName = getCollectionForPartLabel(item.solicitado_label);
+    
+        // Si no es un ítem de stock (ej. Tapa, etc.), solo lo marca como gestionado.
+        if (!collectionName) {
+            setEditableItems(currentItems => currentItems.map(i =>
+                i.id === itemId ? { ...i, reservado: true } : i
+            ));
+            toast({ title: "Ítem Confirmado", description: `"${item.entregado_value}" ha sido marcado como gestionado.` });
+            return;
+        }
+    
         setIsLoading(true);
         try {
-            if (isStockManaged) {
-                const stockId = await findStockItemId(item.solicitado_label, item.entregado_value);
-                if (!stockId) {
-                    toast({ title: "Repuesto no encontrado", description: "No se encontró un ítem en el stock que coincida con la descripción.", variant: "destructive" });
-                    return;
+            let stockId: string;
+            const entregado = item.entregado_value.trim().toUpperCase();
+    
+            // === Lógica de los 2 IFs ===
+            if (collectionName === 'almacen_rodamientos') {
+                const parts = entregado.split(' ');
+                if (parts.length < 2) {
+                    throw new Error("Formato inválido. Use 'NUMERACION MARCA' para rodamientos.");
                 }
-                
-                await reserveStockItem(stockId, item.solicitado_label);
-                
-                setEditableItems(currentItems => currentItems.map(i => 
-                    i.id === itemId ? { ...i, reservado: true, entregado_stockId: stockId } : i
-                ));
-
-                toast({
-                    title: "Stock Reservado",
-                    description: `Se ha descontado una unidad de "${item.entregado_value}" del inventario.`
-                });
+                const marca = parts.pop()!;
+                const numeracion = parts.join(' ');
+                stockId = `${numeracion}-${marca}`;
             } else {
-                // For non-stock managed items, just confirm visually
-                 setEditableItems(currentItems => currentItems.map(i => 
-                    i.id === itemId ? { ...i, reservado: true } : i
-                ));
-                 toast({
-                    title: "Ítem Confirmado",
-                    description: `El ítem "${item.entregado_value}" ha sido marcado como gestionado.`
-                });
+                // Para retenes, alambres, etc., el valor entregado es el ID.
+                stockId = entregado;
             }
+    
+            // Llamada directa con el ID construido
+            await reserveStockItem(collectionName, stockId);
+    
+            setEditableItems(currentItems => currentItems.map(i =>
+                i.id === itemId ? { ...i, reservado: true, entregado_stockId: stockId } : i
+            ));
+            toast({ title: "Stock Reservado", description: `Se ha descontado una unidad de "${item.entregado_value}".` });
+    
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "Ocurrió un error inesperado.";
             toast({ title: "Error de Stock", description: errorMessage, variant: "destructive" });

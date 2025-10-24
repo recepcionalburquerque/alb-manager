@@ -1315,117 +1315,6 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 
 // --- Spare Parts Voucher Management ---
 
-export const getCollectionForPartLabel = (partLabel: string): string | null => {
-    const label = partLabel.toLowerCase();
-    if (label.includes('rodamiento')) return 'almacen_rodamientos';
-    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    if (label.includes('alambre')) return 'almacen_alambres';
-    if (label.includes('aislante')) return 'almacen_aislantes';
-    if (label.includes('espagueti')) return 'almacen_espaguetis';
-    if (label.includes('terminal')) return 'almacen_terminales';
-    if (label.includes('cable')) return 'almacen_cables';
-    if (label.includes('condensador')) return 'almacen_condensadores';
-    if (label.includes('bornera')) return 'almacen_borneras';
-    if (label.includes('sello')) return 'almacen_sellos';
-    if (label.includes('ventilador')) return 'almacen_ventiladores';
-    if (label.includes('impulsor')) return 'almacen_impulsores';
-    return null;
-};
-
-// **DEPRECATED** - This function is no longer needed with the new direct-ID approach.
-// It is kept here temporarily to avoid breaking changes if it's called elsewhere, but should be removed.
-//export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
-//    console.warn("DEPRECATED: findStockItemId is being called. Refactor to use direct ID lookups.");
-//    return null;
-//}
-
-export async function getStockItems(collectionName: string, queryStr: string): Promise<StockItem[]> {
-    const q = queryStr.toUpperCase();
-    const collRef = collection(db, collectionName);
-    let firestoreQuery;
-
-    switch(collectionName) {
-        case 'almacen_rodamientos':
-            // More robust search for rodamientos
-            const parts = q.split(' ');
-            const numeracionQuery = parts.slice(0, -1).join(' ');
-            const marcaQuery = parts.length > 1 ? parts[parts.length-1] : '';
-
-            if (parts.length > 1) {
-                 firestoreQuery = query(collRef, 
-                    where('numeracion', '>=', numeracionQuery),
-                    where('numeracion', '<=', numeracionQuery + '\uf8ff'),
-                    where('marca', '==', marcaQuery),
-                    limit(10)
-                );
-            } else {
-                 firestoreQuery = query(collRef, 
-                    where('numeracion', '>=', q),
-                    where('numeracion', '<=', q + '\uf8ff'),
-                    limit(10)
-                );
-            }
-            break;
-        case 'almacen_retenes':
-            firestoreQuery = query(collRef, where('medidas', '>=', q), where('medidas', '<=', q + '\uf8ff'), limit(10));
-            break;
-        case 'almacen_alambres':
-            firestoreQuery = query(collRef, where('diametro', '==', parseFloat(q)), limit(10));
-            break;
-        case 'almacen_borneras':
-             firestoreQuery = query(collRef, where('modelo', '>=', q), where('modelo', '<=', q + '\uf8ff'), limit(10));
-            break;
-        default:
-             firestoreQuery = query(collRef, limit(10)); // Generic fallback
-    }
-
-    const snapshot = await getDocs(firestoreQuery);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StockItem));
-}
-
-
-export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
-    await waitForAuth();
-    if (!collectionName) throw new Error("Categoría de repuesto no válida.");
-    
-    const itemRef = doc(db, collectionName, stockId);
-    
-    await runTransaction(db, async (transaction) => {
-        const itemDoc = await transaction.get(itemRef);
-        if (!itemDoc.exists()) {
-            throw new Error("El ítem de stock no existe.");
-        }
-        
-        const currentStock = (itemDoc.data() as StockItem).cantidad;
-        if (currentStock < 1) {
-            throw new Error("No hay stock suficiente para este ítem.");
-        }
-
-        transaction.update(itemRef, { cantidad: currentStock - 1 });
-    });
-}
-
-export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
-    await waitForAuth();
-    if (!collectionName) {
-        throw new Error("Categoría de repuesto no válida para devolución.");
-    }
-
-    const itemRef = doc(db, collectionName, stockId);
-
-    await runTransaction(db, async (transaction) => {
-        const itemDoc = await transaction.get(itemRef);
-        if (!itemDoc.exists()) {
-            console.warn(`Attempted to return stock to a non-existent item: ${collectionName}/${stockId}. Proceeding without error.`);
-            return;
-        }
-
-        const currentStock = (itemDoc.data() as StockItem).cantidad;
-        transaction.update(itemRef, { cantidad: currentStock + 1 });
-    });
-}
-
-
 export async function addSparePartsVoucher(
     ot: OT,
     items: SparePartsVoucher['items'],
@@ -1874,46 +1763,6 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoMetros,
             otInfo: data.otInfo,
-            userId: user.id,
-            userName: user.name,
-            notas: data.notas,
-        };
-        transaction.set(logRef, { ...logData, id: logRef.id });
-    });
-}
-
-export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user: UserInfo): Promise<void> {
-    await waitForAuth();
-    const espaguetiRef = doc(AlmacenEspaguetisCollection, data.espaguetiId);
-
-    await runTransaction(db, async (transaction) => {
-        const espaguetiDoc = await transaction.get(espaguetiRef);
-        if (!espaguetiDoc.exists()) {
-            throw new Error("El ítem de espagueti seleccionado no existe.");
-        }
-        const espaguetiData = espaguetiDoc.data() as Espagueti;
-        const currentStock = espaguetiData.cantidad;
-        const newStock = currentStock + data.cantidad;
-
-        const updates: any = {
-            cantidad: newStock,
-            ultimaActualizacion: Timestamp.now()
-        };
-
-        if (data.costoUnitario !== undefined) {
-            updates.costoUnitario = data.costoUnitario;
-        }
-
-        transaction.update(espaguetiRef, updates);
-        
-        const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
-            fecha: data.fecha,
-            itemId: data.espaguetiId,
-            itemLabel: `Ø${espaguetiData.diametro}mm Clase ${espaguetiData.clase}`,
-            categoria: 'espagueti',
-            tipoMovimiento: 'Ingreso por Compra',
-            cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
             notas: data.notas,
@@ -2848,3 +2697,20 @@ export async function deleteRequirement(reqId: string): Promise<void> {
     const reqRef = doc(RequirementsCollection, reqId);
     await deleteDoc(reqRef);
 }
+
+export const getCollectionForPartLabel = (partLabel: string): string | null => {
+    const label = partLabel.toLowerCase();
+    if (label.includes('rodamiento')) return 'almacen_rodamientos';
+    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
+    if (label.includes('alambre')) return 'almacen_alambres';
+    if (label.includes('aislante')) return 'almacen_aislantes';
+    if (label.includes('espagueti')) return 'almacen_espaguetis';
+    if (label.includes('terminal')) return 'almacen_terminales';
+    if (label.includes('cable')) return 'almacen_cables';
+    if (label.includes('condensador')) return 'almacen_condensadores';
+    if (label.includes('bornera')) return 'almacen_borneras';
+    if (label.includes('sello')) return 'almacen_sellos';
+    if (label.includes('ventilador')) return 'almacen_ventiladores';
+    if (label.includes('impulsor')) return 'almacen_impulsores';
+    return null;
+};
