@@ -483,7 +483,7 @@ function VoucherEditForm({ voucher, onUpdate }: {
 
                         <div className="flex items-center gap-2">
                             <Input
-                                value={originalItem.solicitado_value}
+                                value={originalItem.solicitado_label}
                                 readOnly
                                 disabled
                                 className="bg-muted/80"
