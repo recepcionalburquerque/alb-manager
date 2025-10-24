@@ -91,7 +91,11 @@ export function EspaguetiImporter({ onImport }: EspaguetiImporterProps) {
 
             const espaguetiDoc: Espagueti = {
                 id: `${item.diametro}-${item.clase}`,
-                ...item,
+                diametro: item.diametro,
+                clase: item.clase,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                stockMinimo: item.stockMinimo,
                 ultimaActualizacion: Timestamp.now(),
             };
             

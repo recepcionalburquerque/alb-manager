@@ -92,7 +92,12 @@ export function SelloImporter({ onImport }: SelloImporterProps) {
             
             const selloDoc: Sello = {
                 id: `${item.diametroEje}-${item.tipo}`,
-                ...item,
+                diametroEje: item.diametroEje,
+                tipo: item.tipo,
+                proveedorMarca: item.proveedorMarca,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                stockMinimo: item.stockMinimo,
                 ultimaActualizacion: Timestamp.now(),
             };
             

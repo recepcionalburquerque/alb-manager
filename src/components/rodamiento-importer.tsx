@@ -82,11 +82,15 @@ export function RodamientoImporter({ onImport }: RodamientoImporterProps) {
       try {
         let processedCount = 0;
         const promises = dataToSave.map(item => {
-            if (!item.numeracion || !item.marca) return Promise.resolve(); // Skip empty rows
+            if (!item.numeracion || !item.marca) return Promise.resolve();
 
             const rodamientoDoc: Rodamiento = {
                 id: `${item.numeracion}-${item.marca}`,
-                ...item,
+                numeracion: item.numeracion,
+                marca: item.marca,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                stockMinimo: item.stockMinimo,
                 ultimaActualizacion: Timestamp.now(),
             };
             

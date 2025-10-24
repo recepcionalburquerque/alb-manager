@@ -95,7 +95,13 @@ export function RetenImporter({ onImport }: RetenImporterProps) {
             const retenDoc: Reten = {
                 id: item.medidas,
                 tipo: item.medidas.startsWith('V-') ? 'V-Ring' : 'Retén',
-                ...item,
+                medidas: item.medidas,
+                diametroInterior: item.diametroInterior,
+                diametroExterior: item.diametroExterior,
+                espesor: item.espesor,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                stockMinimo: item.stockMinimo,
                 ultimaActualizacion: Timestamp.now(),
             };
             

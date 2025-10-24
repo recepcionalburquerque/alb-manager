@@ -95,7 +95,12 @@ export function VentiladorImporter({ onImport }: VentiladorImporterProps) {
             
             const ventiladorDoc: Ventilador = {
                 id: `${item.diametroEje}x${item.diametroExterior}-${item.marca}`,
-                ...item,
+                diametroEje: item.diametroEje,
+                diametroExterior: item.diametroExterior,
+                marca: item.marca,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                stockMinimo: item.stockMinimo,
                 ultimaActualizacion: Timestamp.now(),
             };
             
