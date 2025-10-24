@@ -2697,6 +2697,12 @@ export async function deleteRequirement(reqId: string): Promise<void> {
     const reqRef = doc(RequirementsCollection, reqId);
     await deleteDoc(reqRef);
 }
+export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
+    // ... el código existente de la función ...
+}
+
+export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
+}
 
 export const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();

@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import { deleteSparePartsVoucher, updateSparePartsVoucher, reserveStockItem, returnStockItem } from '@/lib/firestore';
+import { deleteSparePartsVoucher, updateSparePartsVoucher, reserveStockItem, returnStockItem, getCollectionForPartLabel } from '@/lib/firestore';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -455,7 +455,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         setIsLoading(true);
         try {
             if (item.entregado_stockId) { // Only return to stock if it has a stock ID
-                await returnStockItem(item.entregado_stockId);
+                await returnStockItem(collectionName, item.entregado_stockId);
                 toast({
                     title: "Stock Devuelto",
                     description: `Se ha devuelto una unidad de "${item.entregado_value}" al inventario.`
