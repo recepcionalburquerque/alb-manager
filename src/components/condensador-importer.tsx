@@ -93,7 +93,13 @@ export function CondensadorImporter({ onImport }: CondensadorImporterProps) {
 
             const condensadorDoc: Condensador = {
                 id: `${item.capacidad}-${item.marca}`.replace(/\s/g, '_'),
-                ...item,
+                capacidad: item.capacidad,
+                voltaje: item.voltaje,
+                marca: item.marca,
+                aplicacion: item.aplicacion,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                stockMinimo: item.stockMinimo,
                 ultimaActualizacion: Timestamp.now(),
             };
             
