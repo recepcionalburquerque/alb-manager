@@ -1315,6 +1315,50 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 
 // --- Spare Parts Voucher Management ---
 
+export async function getStockItems(collectionName: string, queryStr: string): Promise<StockItem[]> {
+    const q = queryStr.toUpperCase();
+    const collRef = collection(db, collectionName);
+    let firestoreQuery;
+
+    switch(collectionName) {
+        case 'almacen_rodamientos':
+            // More robust search for rodamientos
+            const parts = q.split(' ');
+            const numeracionQuery = parts.slice(0, -1).join(' ');
+            const marcaQuery = parts.length > 1 ? parts[parts.length-1] : '';
+
+            if (parts.length > 1) {
+                 firestoreQuery = query(collRef, 
+                    where('numeracion', '>=', numeracionQuery),
+                    where('numeracion', '<=', numeracionQuery + '\uf8ff'),
+                    where('marca', '==', marcaQuery),
+                    limit(10)
+                );
+            } else {
+                 firestoreQuery = query(collRef, 
+                    where('numeracion', '>=', q),
+                    where('numeracion', '<=', q + '\uf8ff'),
+                    limit(10)
+                );
+            }
+            break;
+        case 'almacen_retenes':
+            firestoreQuery = query(collRef, where('medidas', '>=', q), where('medidas', '<=', q + '\uf8ff'), limit(10));
+            break;
+        case 'almacen_alambres':
+            firestoreQuery = query(collRef, where('diametro', '==', parseFloat(q)), limit(10));
+            break;
+        case 'almacen_borneras':
+             firestoreQuery = query(collRef, where('modelo', '>=', q), where('modelo', '<=', q + '\uf8ff'), limit(10));
+            break;
+        default:
+             firestoreQuery = query(collRef, limit(10)); // Generic fallback
+    }
+
+    const snapshot = await getDocs(firestoreQuery);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StockItem));
+}
+
 export async function addSparePartsVoucher(
     ot: OT,
     items: SparePartsVoucher['items'],
