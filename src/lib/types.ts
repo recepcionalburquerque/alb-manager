@@ -268,6 +268,7 @@ export interface StockItem {
   stockMinimo: number;
   ubicacion?: string;
   ultimaActualizacion: Timestamp;
+  [key: string]: any;
 }
 
 export interface Rodamiento extends StockItem {
