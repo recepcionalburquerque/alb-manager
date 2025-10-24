@@ -2735,6 +2735,43 @@ export async function reserveStockItem(collectionName: string, stockId: string):
 }
 
 export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
+    await runTransaction(db, async (transaction) => {
+        const stockCollectionRef = collection(db, collectionName);
+        let itemQuery;
+
+        // Lógica "traductora" para encontrar el documento correcto
+        if (collectionName === 'almacen_rodamientos') {
+            const parts = stockId.split('-');
+            const marca = parts.pop()!;
+            const numeracion = parts.join('-');
+            itemQuery = query(stockCollectionRef, where("numeracion", "==", numeracion), where("marca", "==", marca));
+        } else {
+            // Para todos los demás items (retenes, alambres, etc.), el ID es la clave
+            itemQuery = query(stockCollectionRef, where("id", "==", stockId));
+        }
+
+        const querySnapshot = await getDocs(itemQuery); // Es necesario hacer la consulta fuera de la transacción
+
+        if (querySnapshot.empty) {
+            // No arrojes un error si no lo encuentra, ya que podría haber sido un ítem manual
+            console.warn(`Intento de devolución a stock para "${stockId}" no encontrado. Puede que no sea un ítem de stock.`);
+            return; // Simplemente no hace nada y termina la operación
+        }
+
+        const itemDocRef = querySnapshot.docs[0].ref;
+        const itemDoc = await transaction.get(itemDocRef); // Vuelve a leer el documento DENTRO de la transacción
+
+        if (!itemDoc.exists()) {
+            // Esto es una salvaguarda extra
+            console.warn(`El repuesto "${stockId}" desapareció durante la transacción.`);
+            return;
+        }
+
+        const currentStock = itemDoc.data().cantidad;
+        
+        // La operación clave: SUMAR 1 al stock
+        transaction.update(itemDocRef, { cantidad: currentStock + 1 });
+    });
 }
 
 export const getCollectionForPartLabel = (partLabel: string): string | null => {
