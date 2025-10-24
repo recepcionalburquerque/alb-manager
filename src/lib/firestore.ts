@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -1314,57 +1315,28 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
 
 // --- Spare Parts Voucher Management ---
 
-const getKnownBrands = (partLabel: string): string[] => {
-    // This could be expanded or fetched from a config
-    if (partLabel.toLowerCase().includes('rodamiento')) {
-        return ['SKF', 'NTN', 'FAG', 'TIMKEN', 'NSK'];
-    }
-    return [];
+export const getCollectionForPartLabel = (partLabel: string): string | null => {
+    const label = partLabel.toLowerCase();
+    if (label.includes('rodamiento')) return 'almacen_rodamientos';
+    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
+    if (label.includes('alambre')) return 'almacen_alambres';
+    if (label.includes('aislante')) return 'almacen_aislantes';
+    if (label.includes('espagueti')) return 'almacen_espaguetis';
+    if (label.includes('terminal')) return 'almacen_terminales';
+    if (label.includes('cable')) return 'almacen_cables';
+    if (label.includes('condensador')) return 'almacen_condensadores';
+    if (label.includes('bornera')) return 'almacen_borneras';
+    if (label.includes('sello')) return 'almacen_sellos';
+    if (label.includes('ventilador')) return 'almacen_ventiladores';
+    if (label.includes('impulsor')) return 'almacen_impulsores';
+    return null;
 };
 
+// **DEPRECATED** - This function is no longer needed with the new direct-ID approach.
+// It is kept here temporarily to avoid breaking changes if it's called elsewhere, but should be removed.
 export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
-    const label = partLabel.toLowerCase();
-    const value = partValue.toUpperCase().trim();
-    if (!value) return null;
-
-    if (label.includes('rodamiento')) {
-        const knownBrands = getKnownBrands(partLabel);
-        let marca = '';
-        let numeracion = value;
-
-        for (const brand of knownBrands) {
-            if (value.endsWith(` ${brand}`)) {
-                marca = brand;
-                numeracion = value.substring(0, value.length - brand.length - 1).trim();
-                break;
-            }
-        }
-        
-        // If no known brand was found, assume the last word is the brand
-        if (!marca) {
-            const parts = value.split(' ');
-            if (parts.length > 1) {
-                marca = parts.pop() || '';
-                numeracion = parts.join(' ');
-            }
-        }
-
-        const q = query(
-            collection(db, 'almacen_rodamientos'),
-            where('numeracion', '==', numeracion),
-            where('marca', '==', marca)
-        );
-        const snapshot = await getDocs(q);
-        return snapshot.empty ? null : snapshot.docs[0].id;
-    }
-
-    // Default logic for retenes, borneras, etc., where the value is the ID.
-    const collectionName = getCollectionForPartLabel(label);
-    if (!collectionName) return null;
-    
-    const docRef = doc(db, collectionName, value);
-    const docSnap = await getDoc(docRef);
-    return docSnap.exists() ? docSnap.id : null;
+    console.warn("DEPRECATED: findStockItemId is being called. Refactor to use direct ID lookups.");
+    return null;
 }
 
 export async function getStockItems(collectionName: string, queryStr: string): Promise<StockItem[]> {
@@ -1374,17 +1346,41 @@ export async function getStockItems(collectionName: string, queryStr: string): P
 
     switch(collectionName) {
         case 'almacen_rodamientos':
-            firestoreQuery = query(collRef, where('numeracion', '>=', q), where('numeracion', '<=', q + '\uf8ff'), limit(10));
+            // More robust search for rodamientos
+            const parts = q.split(' ');
+            const numeracionQuery = parts.slice(0, -1).join(' ');
+            const marcaQuery = parts.length > 1 ? parts[parts.length-1] : '';
+
+            if (parts.length > 1) {
+                 firestoreQuery = query(collRef, 
+                    where('numeracion', '>=', numeracionQuery),
+                    where('numeracion', '<=', numeracionQuery + '\uf8ff'),
+                    where('marca', '==', marcaQuery),
+                    limit(10)
+                );
+            } else {
+                 firestoreQuery = query(collRef, 
+                    where('numeracion', '>=', q),
+                    where('numeracion', '<=', q + '\uf8ff'),
+                    limit(10)
+                );
+            }
             break;
         case 'almacen_retenes':
             firestoreQuery = query(collRef, where('medidas', '>=', q), where('medidas', '<=', q + '\uf8ff'), limit(10));
             break;
+        case 'almacen_alambres':
+            firestoreQuery = query(collRef, where('diametro', '==', parseFloat(q)), limit(10));
+            break;
+        case 'almacen_borneras':
+             firestoreQuery = query(collRef, where('modelo', '>=', q), where('modelo', '<=', q + '\uf8ff'), limit(10));
+            break;
         default:
-             return []; // Or implement other searches
+             firestoreQuery = query(collRef, limit(10)); // Generic fallback
     }
 
     const snapshot = await getDocs(firestoreQuery);
-    return snapshot.docs.map(doc => doc.data() as StockItem);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StockItem));
 }
 
 

@@ -1,3 +1,4 @@
+
 // src/app/dashboard/repuestos/page.tsx
 'use client';
 
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteField } from 'firebase/firestore';
-import type { OT, SparePartsVoucher, Rodamiento, Reten, SparePartItem } from '@/lib/types';
+import type { OT, SparePartsVoucher, SparePartItem, StockItem } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -23,7 +24,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import { deleteSparePartsVoucher, updateSparePartsVoucher, reserveStockItem, findStockItemId, returnStockItem, getStockItems } from '@/lib/firestore';
+import { deleteSparePartsVoucher, updateSparePartsVoucher, reserveStockItem, returnStockItem, getStockItems, getCollectionForPartLabel } from '@/lib/firestore';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -40,24 +41,6 @@ const getStatusBadgeColor = (status: SparePartsVoucher['status']) => {
         default: return "bg-gray-400";
     }
 }
-
-const getCollectionForPartLabel = (partLabel: string): string | null => {
-    const label = partLabel.toLowerCase();
-    if (label.includes('rodamiento')) return 'almacen_rodamientos';
-    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    if (label.includes('alambre')) return 'almacen_alambres';
-    if (label.includes('aislante')) return 'almacen_aislantes';
-    if (label.includes('espagueti')) return 'almacen_espaguetis';
-    if (label.includes('terminal')) return 'almacen_terminales';
-    if (label.includes('cable')) return 'almacen_cables';
-    if (label.includes('condensador')) return 'almacen_condensadores';
-    if (label.includes('bornera')) return 'almacen_borneras';
-    if (label.includes('sello')) return 'almacen_sellos';
-    if (label.includes('ventilador')) return 'almacen_ventiladores';
-    if (label.includes('impulsor')) return 'almacen_impulsores';
-    return null;
-};
-
 
 export default function RepuestosPage() {
     const { user } = useTabSession();
@@ -363,27 +346,32 @@ function VoucherEditForm({ voucher, onUpdate }: {
             return;
         }
 
-        const fetchedItems = await getStockItems(collectionName, query);
-        const suggestionList: Suggestion[] = fetchedItems.map(item => {
-            let label = item.id;
-            if ('numeracion' in item && 'marca' in item) label = `${item.numeracion} ${item.marca}`;
-            else if ('medidas' in item) label = item.medidas;
-            else if ('diametro' in item && 'proveedor' in item) label = `Ø ${item.diametro} (${item.proveedor})`;
-            else if ('codigoInterno' in item) label = item.codigoInterno;
+        try {
+            const fetchedItems = await getStockItems(collectionName, query);
+            const suggestionList: Suggestion[] = fetchedItems.map(item => {
+                let label = item.id;
+                if ('numeracion' in item && 'marca' in item) label = `${item.numeracion} ${item.marca}`;
+                else if ('medidas' in item) label = item.medidas;
+                else if ('diametro' in item && 'proveedor' in item) label = `Ø ${item.diametro} (${item.proveedor})`;
+                else if ('codigoInterno' in item) label = item.codigoInterno;
 
-            return {
-                id: item.id,
-                label: label,
-                stock: item.cantidad,
-                isLowStock: item.cantidad <= item.stockMinimo,
-            };
-        });
-        setSuggestions(suggestionList);
+                return {
+                    id: item.id,
+                    label: label,
+                    stock: item.cantidad,
+                    isLowStock: item.cantidad <= item.stockMinimo,
+                };
+            });
+            setSuggestions(suggestionList);
+        } catch (error) {
+            console.error("Error fetching suggestions:", error);
+            setSuggestions([]);
+        }
     };
     
      const handleSuggestionClick = (itemId: string, suggestion: Suggestion) => {
         handleItemChange(itemId, 'entregado_value', suggestion.label);
-        // NEW: Store the real stock ID when a suggestion is clicked
+        // This is the key change: Store the real document ID.
         handleItemChange(itemId, 'entregado_stockId', suggestion.id);
         setSuggestions([]);
         setActiveInput(null);
@@ -397,11 +385,12 @@ function VoucherEditForm({ voucher, onUpdate }: {
         setIsLoading(true);
         try {
             if (collectionName) {
-                // The stockId is now pre-filled by handleSuggestionClick or manual entry.
-                const stockId = item.entregado_stockId || await findStockItemId(item.solicitado_label, item.entregado_value);
+                // The stockId is now guaranteed to be correct if a suggestion was clicked.
+                const stockId = item.entregado_stockId;
                 
                 if (!stockId) {
-                    toast({ title: "Repuesto no encontrado", description: "No se encontró un ítem en el stock que coincida con la descripción.", variant: "destructive" });
+                    // This error now means the user typed a value manually without selecting a suggestion.
+                    toast({ title: "Repuesto no seleccionado", description: "Por favor, seleccione un ítem de la lista de sugerencias para reservar stock.", variant: "destructive" });
                     setIsLoading(false);
                     return;
                 }
@@ -409,14 +398,14 @@ function VoucherEditForm({ voucher, onUpdate }: {
                 await reserveStockItem(collectionName, stockId);
                 
                 setEditableItems(currentItems => currentItems.map(i => 
-                    i.id === itemId ? { ...i, reservado: true, entregado_stockId: stockId } : i
+                    i.id === itemId ? { ...i, reservado: true } : i
                 ));
 
                 toast({
                     title: "Stock Reservado",
                     description: `Se ha descontado una unidad de "${item.entregado_value}" del inventario.`
                 });
-            } else {
+            } else { // For items not managed by stock
                  setEditableItems(currentItems => currentItems.map(i => 
                     i.id === itemId ? { ...i, reservado: true } : i
                 ));
@@ -451,6 +440,7 @@ function VoucherEditForm({ voucher, onUpdate }: {
                 });
             }
             
+            // This now also clears the stockId
             setEditableItems(currentItems => currentItems.map(i =>
                 i.id === itemId ? { ...i, reservado: false, entregado_stockId: null } : i
             ));
@@ -493,7 +483,7 @@ function VoucherEditForm({ voucher, onUpdate }: {
 
                         <div className="flex items-center gap-2">
                             <Input
-                                value={originalItem.entregado_value}
+                                value={originalItem.solicitado_value}
                                 readOnly
                                 disabled
                                 className="bg-muted/80"
@@ -562,3 +552,4 @@ function VoucherEditForm({ voucher, onUpdate }: {
         </div>
     );
 }
+
