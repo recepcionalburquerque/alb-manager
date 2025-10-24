@@ -455,6 +455,10 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         setIsLoading(true);
         try {
             if (item.entregado_stockId) { // Only return to stock if it has a stock ID
+                const collectionName = getCollectionForPartLabel(item.solicitado_label);
+            if (!collectionName) {
+                throw new Error("No se pudo determinar la categoría del repuesto para la devolución.");
+            }
                 await returnStockItem(collectionName, item.entregado_stockId);
                 toast({
                     title: "Stock Devuelto",

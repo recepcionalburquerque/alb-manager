@@ -2698,7 +2698,40 @@ export async function deleteRequirement(reqId: string): Promise<void> {
     await deleteDoc(reqRef);
 }
 export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
-    // ... el código existente de la función ...
+    await runTransaction(db, async (transaction) => {
+        const stockCollectionRef = collection(db, collectionName);
+        let itemQuery;
+
+        // Aquí está la "inteligencia" para buscar
+        if (collectionName === 'almacen_rodamientos') {
+            const parts = stockId.split('-');
+            const marca = parts.pop()!;
+            const numeracion = parts.join('-');
+            itemQuery = query(stockCollectionRef, where("numeracion", "==", numeracion), where("marca", "==", marca));
+        } else { // Para retenes, alambres, etc., el ID es el campo principal.
+            itemQuery = query(stockCollectionRef, where("id", "==", stockId));
+        }
+
+        const querySnapshot = await getDocs(itemQuery); // Usamos getDocs porque la transacción no puede hacer queries directamente
+
+        if (querySnapshot.empty) {
+            throw new Error(`Repuesto "${stockId}" no encontrado en la base de datos.`);
+        }
+
+        const itemDocRef = querySnapshot.docs[0].ref;
+        const itemDoc = await transaction.get(itemDocRef); // Leemos el documento DENTRO de la transacción
+
+        if (!itemDoc.exists()) {
+             throw new Error(`El repuesto "${stockId}" no fue encontrado.`);
+        }
+
+        const currentStock = itemDoc.data().cantidad;
+        if (currentStock < 1) {
+            throw new Error(`Stock insuficiente para "${stockId}".`);
+        }
+
+        transaction.update(itemDocRef, { cantidad: currentStock - 1 });
+    });
 }
 
 export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
