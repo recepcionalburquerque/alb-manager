@@ -95,7 +95,12 @@ export function AislanteImporter({ onImport }: AislanteImporterProps) {
 
             const aislanteDoc: Aislante = {
                 id: `${item.tipo}-${item.espesor}-${item.proveedor}`,
-                ...item,
+                tipo: item.tipo,
+                espesor: item.espesor,
+                proveedor: item.proveedor,
+                cantidad: item.cantidad,
+                costoUnitario: item.costoUnitario,
+                stockMinimo: item.stockMinimo,
                 ultimaActualizacion: Timestamp.now(),
             };
             
