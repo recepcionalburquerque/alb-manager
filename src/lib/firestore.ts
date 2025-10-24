@@ -1334,10 +1334,10 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
 
 // **DEPRECATED** - This function is no longer needed with the new direct-ID approach.
 // It is kept here temporarily to avoid breaking changes if it's called elsewhere, but should be removed.
-export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
-    console.warn("DEPRECATED: findStockItemId is being called. Refactor to use direct ID lookups.");
-    return null;
-}
+//export async function findStockItemId(partLabel: string, partValue: string): Promise<string | null> {
+//    console.warn("DEPRECATED: findStockItemId is being called. Refactor to use direct ID lookups.");
+//    return null;
+//}
 
 export async function getStockItems(collectionName: string, queryStr: string): Promise<StockItem[]> {
     const q = queryStr.toUpperCase();
