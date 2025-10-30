@@ -2870,7 +2870,7 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
     if (label.includes('condensador')) return 'almacen_condensadores';
     if (label.includes('bornera')) return 'almacen_borneras';
     if (label.includes('sello')) return 'almacen_sellos';
-    if (label.includes('ventilador')) return 'almacen_ventiladores';
-    if (label.includes('impulsor')) return 'almacen_impulsores';
+//    if (label.includes('ventilador')) return 'almacen_ventiladores';
+//    if (label.includes('impulsor')) return 'almacen_impulsores';
     return null;
 };
