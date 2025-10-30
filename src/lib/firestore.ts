@@ -2862,14 +2862,9 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
     if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    if (label.includes('alambre')) return 'almacen_alambres';
-    if (label.includes('aislante')) return 'almacen_aislantes';
-    if (label.includes('espagueti')) return 'almacen_espaguetis';
-    if (label.includes('terminal')) return 'almacen_terminales';
-    if (label.includes('cable')) return 'almacen_cables';
-    if (label.includes('condensador')) return 'almacen_condensadores';
-    if (label.includes('bornera')) return 'almacen_borneras';
-    if (label.includes('sello')) return 'almacen_sellos';
+//    if (label.includes('condensador')) return 'almacen_condensadores';
+//    if (label.includes('bornera')) return 'almacen_borneras';
+//    if (label.includes('sello')) return 'almacen_sellos';
 //    if (label.includes('ventilador')) return 'almacen_ventiladores';
 //    if (label.includes('impulsor')) return 'almacen_impulsores';
     return null;
