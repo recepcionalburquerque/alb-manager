@@ -323,5 +323,283 @@ export interface Bornera extends StockItem {
   marca: 'WEG' | 'Genérica';
   alto: number;
   largo: number;
-...
-```
+  ancho: number;
+  distanciaAnclaje: number;
+}
+
+export interface Sello extends StockItem {
+  diametroEje: number;
+  tipo: 'AF' | 'Cónico';
+  proveedorMarca?: string;
+}
+
+export interface Ventilador extends StockItem {
+  diametroEje: number;
+  diametroExterior: number;
+  marca: 'WEG' | 'Genérica';
+}
+
+export interface Impulsor extends StockItem {
+    codigoInterno: string; // Z6, 60-45-200-1, etc.
+    modelosCompatibles?: string; // Opcional, texto libre
+    diametroExterior: number; // en mm
+    material: 'Noryl' | 'Bronce';
+    marca?: string; // Czerweny, Tauro, MEC
+}
+
+
+export interface Cable extends StockItem {
+  seccion: string;
+  aplicacion?: 'Bobinados' | 'Soldadura' | 'Otra';
+  // la cantidad en StockItem ya representa metros
+}
+
+// --- Consumption and Entry Data Transfer Objects ---
+
+interface MovimientoBase {
+    fecha: number;
+    notas?: string;
+}
+
+export interface AlambreConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    alambreId: string;
+    consumoKg: number;
+}
+
+export interface AlambreIngresoData extends MovimientoBase {
+    alambreId: string;
+    cantidad: number;
+    costoUnitario?: number;
+    proveedor?: string;
+}
+
+export interface AislanteConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    aislanteId: string;
+    consumoKg: number;
+}
+
+export interface AislanteIngresoData extends MovimientoBase {
+    aislanteId: string;
+    cantidad: number;
+    costoUnitario?: number;
+    proveedor?: string;
+}
+
+export interface CableConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    cableId: string;
+    consumoMetros: number;
+}
+
+export interface EspaguetiConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    espaguetiId: string;
+    consumoUnidades: number;
+}
+
+export interface EspaguetiIngresoData extends MovimientoBase {
+    espaguetiId: string;
+    cantidad: number;
+    costoUnitario?: number;
+}
+
+export interface TerminalConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    terminalId: string;
+    consumoUnidades: number;
+}
+
+export interface BorneraConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    borneraId: string;
+    consumoUnidades: number;
+}
+
+export interface RodamientoIngresoData extends MovimientoBase {
+    rodamientoId: string;
+    cantidad: number;
+    costoUnitario?: number;
+    marca?: string;
+}
+
+export interface RetenIngresoData extends MovimientoBase {
+    retenId: string;
+    cantidad: number;
+    costoUnitario?: number;
+}
+
+export interface TerminalIngresoData extends MovimientoBase {
+    terminalId: string;
+    cantidad: number;
+    costoUnitario?: number;
+}
+
+export interface BorneraIngresoData extends MovimientoBase {
+    borneraId: string;
+    cantidad: number;
+    costoUnitario?: number;
+    marca?: 'WEG' | 'Genérica';
+}
+
+// --- ---
+
+export interface AppSettings {
+  horaDeSuspensionAutomatica: string;
+}
+
+export interface TaskAverage {
+    id: string; // Same as IdealTime ID: `${power}-${taskId}`
+    averageTime: number; // in seconds
+    taskCount: number;
+    totalTime: number; // Sum of all actual times for this task type
+}
+
+export interface CalendarEvent {
+    id: string;
+    title: string;
+    description: string;
+    eventDate: number;
+    startTime?: string;
+    endTime?: string;
+    type: 'Reunion' | 'Material/Equipos' | 'Mantenimiento' | 'Destacado';
+    createdBy: string;
+    createdAt: number;
+}
+
+// --- Form and other specific types ---
+
+export interface RequirementFormData {
+    type: 'Adquisición' | 'Cotización';
+    description: string;
+    otId?: string | null;
+    priority: Priority;
+    status?: Requirement['status'];
+    purchaseProvider?: string;
+    purchaseCost?: number;
+    purchaseNotes?: string;
+}
+
+export interface Requirement extends Omit<RequirementFormData, 'otId'> {
+  id: string;
+  status: 'Solicitado' | 'En Cotización' | 'Cotizado' | 'Pedido' | 'Recibido';
+  requesterId: string;
+  requesterName: string;
+  createdAt: number;
+  receivedAt?: number;
+  otId: string | null;
+  otCliente: string | null;
+  otDeliveryDate: number | null;
+}
+
+export interface NuevoPedidoData {
+  clienteId?: string;
+  clienteName: string;
+  type: OrderType;
+  priority: Priority;
+  fechaLimiteCotizacion?: Date | null;
+  items: ItemPedido[];
+}
+
+export interface EditarPedidoData {
+  status: OrderStatus;
+  items: ItemPedido[];
+  condicionesPago?: string | null;
+  motivoRechazo?: {
+    razones: string[];
+    detalle?: string;
+  } | null;
+}
+
+
+// --- Report Generation Types ---
+
+export interface EnsayoData {
+    aislacion: { u: string; v: string; w: string; unidad: string; };
+    aislacion60: { u: string; v: string; w: string; unidad: string; };
+    resistencia: { uv: string; vw: string; wu: string; unidad: string; };
+    entreFases: { uv: string; uw: string; vw: string; unidad: string; };
+    entreFases60: { uv: string; uw: string; vw: string; unidad: string; };
+    termica: string;
+    vacio: {
+        tension: { u: string; v: string; w: string; };
+        corriente: { u: string; v: string; w: string; };
+    }
+}
+
+export interface RepuestoInforme {
+    id: string;
+    label: string;
+    estado: string;
+}
+
+export interface ImagenInforme {
+    src: string;
+    type: 'antes' | 'despues';
+}
+
+export interface DatosInformeTecnico {
+    descripcionTrabajo: string;
+    ensayos: EnsayoData;
+    tareasSeleccionadas: string[];
+    subTareasMecanizadoSeleccionadas: string[];
+    repuestosSeleccionados: RepuestoInforme[];
+    imagenesSeleccionadas: ImagenInforme[];
+    imagenesEnsayos: {
+        [key: string]: string[]; // e.g., { aislacion: ['url1', 'url2'], ohmica: ['url3'] }
+    };
+}
+
+
+export interface OtForReport extends OT {
+    tasksData: TaskWithImages[];
+    voucherData: SparePartsVoucher | null;
+    informe?: Partial<DatosInformeTecnico>;
+}
+
+
+// --- Collaboration ---
+export interface CollaborationRequest {
+    uniqueId: string;
+    leaderTaskId: string;
+    leaderUserId: string;
+    collaboratorUserId: string;
+    otId: string;
+    taskName: string;
+    taskDetailsId: string;
+    cliente: string;
+    equipo: string;
+    requestTime: number;
+}
+
+export interface CollaborationRecord extends CollaborationRequest {
+    id: string;
+    status: 'Aprobada' | 'Rechazada';
+    processedBy: string;
+    processedAt: number;
+}
+
+// --- Daily Activity & Aggregation ---
+
+export interface DailyActivity {
+    id: string;
+    userId: string;
+    date: string; // YYYY-MM-DD
+    type: 'start_workday' | 'end_workday' | 'pause' | 'lunch';
+    startTime: number; // Timestamp
+    endTime?: number; // Timestamp
+    duration?: number; // in seconds
+    status: 'active' | 'completed';
+    reason?: string; // For pauses
+}
+
+export interface AggregatedActivity {
+    totalTasks: number;
+    operativeTimeHours: number;
+    pausedTimeHours: number;
+    lunchTimeHours: number;
+    deadTimeHours: number;
+    avgPerformance: "Eficiente" | "Normal" | "Lento" | "N/A";
+    pausesByReason: Record<string, number>;
+}
