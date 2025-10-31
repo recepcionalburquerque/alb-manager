@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -79,12 +78,14 @@ import type {
     CableConsumptionData,
     EspaguetiConsumptionData,
     TerminalConsumptionData,
+    BorneraConsumptionData,
     AislanteIngresoData,
     EspaguetiIngresoData,
     AlambreIngresoData,
     RodamientoIngresoData,
     RetenIngresoData,
-    TerminalIngresoData
+    TerminalIngresoData,
+    BorneraIngresoData,
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -139,6 +140,7 @@ const AlmacenEspaguetisCollection = collection(db, 'almacen_espaguetis');
 const AlmacenTerminalesCollection = collection(db, 'almacen_terminales');
 const AlmacenRodamientosCollection = collection(db, 'almacen_rodamientos');
 const AlmacenRetenesCollection = collection(db, 'almacen_retenes');
+const AlmacenBornerasCollection = collection(db, 'almacen_borneras');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
@@ -1322,12 +1324,10 @@ export async function getStockItems(collectionName: string, queryStr: string): P
 
     switch(collectionName) {
         case 'almacen_rodamientos':
-            // More robust search for rodamientos
             const parts = q.split(' ');
-            const numeracionQuery = parts.slice(0, -1).join(' ');
-            const marcaQuery = parts.length > 1 ? parts[parts.length-1] : '';
-
             if (parts.length > 1) {
+                 const marcaQuery = parts.pop()!;
+                 const numeracionQuery = parts.join(' ');
                  firestoreQuery = query(collRef, 
                     where('numeracion', '>=', numeracionQuery),
                     where('numeracion', '<=', numeracionQuery + '\uf8ff'),
@@ -1346,13 +1346,17 @@ export async function getStockItems(collectionName: string, queryStr: string): P
             firestoreQuery = query(collRef, where('medidas', '>=', q), where('medidas', '<=', q + '\uf8ff'), limit(10));
             break;
         case 'almacen_alambres':
-            firestoreQuery = query(collRef, where('diametro', '==', parseFloat(q)), limit(10));
+            // Search by diameter as a string for prefix matching
+            firestoreQuery = query(collRef, where('diametro', '>=', parseFloat(q)), limit(10));
             break;
         case 'almacen_borneras':
-             firestoreQuery = query(collRef, where('modelo', '>=', q), where('modelo', '<=', q + '\uf8ff'), limit(10));
+            firestoreQuery = query(collRef, where('modelo', '>=', q), where('modelo', '<=', q + '\uf8ff'), limit(10));
+            break;
+        case 'almacen_impulsores':
+            firestoreQuery = query(collRef, where('codigoInterno', '>=', q), where('codigoInterno', '<=', q + '\uf8ff'), limit(10));
             break;
         default:
-             firestoreQuery = query(collRef, limit(10)); // Generic fallback
+             firestoreQuery = query(collRef, limit(10));
     }
 
     const snapshot = await getDocs(firestoreQuery);
@@ -1395,7 +1399,6 @@ export async function updateSparePartsVoucher(
 
     if (reservedCount === updatedItems.length) {
         newStatus = 'Completo';
-        // Only set completedAt if it wasn't already set
         completedAt = originalVoucher.completedAt || Date.now();
     } else if (reservedCount > 0) {
         newStatus = 'Parcial';
@@ -1895,6 +1898,80 @@ export async function registerEspaguetiConsumption(data: EspaguetiConsumptionDat
     });
 }
 
+export async function registerBorneraConsumption(data: BorneraConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const borneraRef = doc(AlmacenBornerasCollection, data.borneraId);
+
+    await runTransaction(db, async (transaction) => {
+        const borneraDoc = await transaction.get(borneraRef);
+        if (!borneraDoc.exists()) {
+            throw new Error("La bornera seleccionada no existe en el inventario.");
+        }
+        const borneraData = borneraDoc.data() as Bornera;
+        if (borneraData.cantidad < data.consumoUnidades) {
+            throw new Error(`Stock insuficiente. Stock actual: ${borneraData.cantidad} ud.`);
+        }
+
+        const newStock = borneraData.cantidad - data.consumoUnidades;
+        transaction.update(borneraRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.borneraId,
+            itemLabel: `${borneraData.modelo} (${borneraData.marca})`,
+            categoria: 'bornera',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoUnidades,
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
+export async function registerIngresoBornera(data: BorneraIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const borneraRef = doc(AlmacenBornerasCollection, data.borneraId);
+
+    await runTransaction(db, async (transaction) => {
+        const borneraDoc = await transaction.get(borneraRef);
+        if (!borneraDoc.exists()) {
+            throw new Error("El ítem de bornera seleccionado no existe.");
+        }
+        const borneraData = borneraDoc.data() as Bornera;
+        const newStock = borneraData.cantidad + data.cantidad;
+        
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+        if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
+        if (data.marca) updates.marca = data.marca;
+
+        transaction.update(borneraRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Partial<HistorialMovimientoAlmacen> = {
+            id: logRef.id,
+            fecha: data.fecha,
+            itemId: data.borneraId,
+            itemLabel: `${borneraData.modelo} (${borneraData.marca})`,
+            categoria: 'bornera',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+        };
+         if (data.notas) {
+          logData.notas = data.notas;
+        }
+
+        transaction.set(logRef, logData);
+    });
+}
 
 
 export const deleteField = firestoreDeleteField;
@@ -1919,7 +1996,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         }
 
         const tasksQuery = query(TasksCollection, where('otId', '==', otId));
-        const tasksSnap = await getDocs(tasksQuery); // Non-transactional read inside a transaction is ok
+        const tasksSnap = await getDocs(tasksQuery); // Non-transactional read inside a transaction is ok for this use case
         const allTasksForOt = tasksSnap.docs.map(doc => doc.data());
         
         const totalAssignedTasks = allTasksForOt.length;
@@ -2782,31 +2859,13 @@ export async function deleteRequirement(reqId: string): Promise<void> {
     await deleteDoc(reqRef);
 }
 export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
+    const stockCollectionRef = doc(db, collectionName, stockId);
+    
     await runTransaction(db, async (transaction) => {
-        const stockCollectionRef = collection(db, collectionName);
-        let itemQuery;
-
-        // Aquí está la "inteligencia" para buscar
-        if (collectionName === 'almacen_rodamientos') {
-            const parts = stockId.split('-');
-            const marca = parts.pop()!;
-            const numeracion = parts.join('-');
-            itemQuery = query(stockCollectionRef, where("numeracion", "==", numeracion), where("marca", "==", marca));
-        } else { // Para retenes, alambres, etc., el ID es el campo principal.
-            itemQuery = query(stockCollectionRef, where("id", "==", stockId));
-        }
-
-        const querySnapshot = await getDocs(itemQuery); // Usamos getDocs porque la transacción no puede hacer queries directamente
-
-        if (querySnapshot.empty) {
-            throw new Error(`Repuesto "${stockId}" no encontrado en la base de datos.`);
-        }
-
-        const itemDocRef = querySnapshot.docs[0].ref;
-        const itemDoc = await transaction.get(itemDocRef); // Leemos el documento DENTRO de la transacción
-
+        const itemDoc = await transaction.get(stockCollectionRef);
+        
         if (!itemDoc.exists()) {
-             throw new Error(`El repuesto "${stockId}" no fue encontrado.`);
+            throw new Error(`Repuesto con ID "${stockId}" no encontrado en ${collectionName}.`);
         }
 
         const currentStock = itemDoc.data().cantidad;
@@ -2814,58 +2873,35 @@ export async function reserveStockItem(collectionName: string, stockId: string):
             throw new Error(`Stock insuficiente para "${stockId}".`);
         }
 
-        transaction.update(itemDocRef, { cantidad: currentStock - 1 });
+        transaction.update(stockCollectionRef, { cantidad: currentStock - 1 });
     });
 }
 
 export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
+    const stockCollectionRef = doc(db, collectionName, stockId);
+    
     await runTransaction(db, async (transaction) => {
-        const stockCollectionRef = collection(db, collectionName);
-        let itemQuery;
-
-        // Lógica "traductora" para encontrar el documento correcto
-        if (collectionName === 'almacen_rodamientos') {
-            const parts = stockId.split('-');
-            const marca = parts.pop()!;
-            const numeracion = parts.join('-');
-            itemQuery = query(stockCollectionRef, where("numeracion", "==", numeracion), where("marca", "==", marca));
-        } else {
-            // Para todos los demás items (retenes, alambres, etc.), el ID es la clave
-            itemQuery = query(stockCollectionRef, where("id", "==", stockId));
-        }
-
-        const querySnapshot = await getDocs(itemQuery); // Es necesario hacer la consulta fuera de la transacción
-
-        if (querySnapshot.empty) {
-            // No arrojes un error si no lo encuentra, ya que podría haber sido un ítem manual
-            console.warn(`Intento de devolución a stock para "${stockId}" no encontrado. Puede que no sea un ítem de stock.`);
-            return; // Simplemente no hace nada y termina la operación
-        }
-
-        const itemDocRef = querySnapshot.docs[0].ref;
-        const itemDoc = await transaction.get(itemDocRef); // Vuelve a leer el documento DENTRO de la transacción
-
+        const itemDoc = await transaction.get(stockCollectionRef);
+        
         if (!itemDoc.exists()) {
-            // Esto es una salvaguarda extra
-            console.warn(`El repuesto "${stockId}" desapareció durante la transacción.`);
+             console.warn(`Intento de devolución a stock para "${stockId}" no encontrado. Puede que no sea un ítem de stock.`);
             return;
         }
 
         const currentStock = itemDoc.data().cantidad;
-        
-        // La operación clave: SUMAR 1 al stock
-        transaction.update(itemDocRef, { cantidad: currentStock + 1 });
+        transaction.update(stockCollectionRef, { cantidad: currentStock + 1 });
     });
 }
+
 
 export const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
     if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-//    if (label.includes('condensador')) return 'almacen_condensadores';
-//    if (label.includes('bornera')) return 'almacen_borneras';
-//    if (label.includes('sello')) return 'almacen_sellos';
-//    if (label.includes('ventilador')) return 'almacen_ventiladores';
-//    if (label.includes('impulsor')) return 'almacen_impulsores';
+    if (label.includes('bornera')) return 'almacen_borneras';
+    // if (label.includes('condensador')) return 'almacen_condensadores';
+    // if (label.includes('sello')) return 'almacen_sellos';
+    // if (label.includes('ventilador')) return 'almacen_ventiladores';
+    // if (label.includes('impulsor')) return 'almacen_impulsores';
     return null;
 };
