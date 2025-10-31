@@ -248,7 +248,7 @@ export interface HistorialMovimientoAlmacen {
   fecha: number; // Timestamp
   itemId: string;
   itemLabel: string;
-  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal';
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
   otInfo?: {
@@ -581,6 +581,14 @@ export interface EspaguetiConsumptionData {
 export interface TerminalConsumptionData {
     otInfo: { id: string; cliente: string; equipo: string; };
     terminalId: string;
+    consumoUnidades: number;
+    fecha: number; // timestamp
+    notas?: string;
+}
+
+export interface BorneraConsumptionData {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    borneraId: string;
     consumoUnidades: number;
     fecha: number; // timestamp
     notas?: string;

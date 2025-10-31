@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Dice6 } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Dice6, PenSquare } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -19,6 +19,8 @@ import { BorneraImporter } from '@/components/bornera-importer';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
+import { RegistrarConsumoBorneraDialog } from '@/components/registrar-consumo-bornera-dialog';
+
 
 const ITEMS_PER_PAGE = 10;
 
@@ -27,6 +29,7 @@ export default function BornerasPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
+    const [isConsumoOpen, setIsConsumoOpen] = useState(false);
     const [editingBornera, setEditingBornera] = useState<Bornera | undefined>(undefined);
     const { toast } = useToast();
 
@@ -116,6 +119,7 @@ export default function BornerasPage() {
                     <p className="text-muted-foreground">Inventario de borneras por modelo, marca y dimensiones.</p>
                 </div>
                 <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
                     <Button onClick={() => { setEditingBornera(undefined); setIsFormOpen(true); }}>
@@ -252,6 +256,12 @@ export default function BornerasPage() {
                     <BorneraImporter onImport={() => setIsImportOpen(false)} />
                 </DialogContent>
             </Dialog>
+
+            <RegistrarConsumoBorneraDialog 
+                isOpen={isConsumoOpen}
+                onOpenChange={setIsConsumoOpen}
+                borneras={borneras}
+            />
         </div>
         </TooltipProvider>
     );
