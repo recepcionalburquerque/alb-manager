@@ -339,14 +339,6 @@ export interface Ventilador extends StockItem {
   marca: 'WEG' | 'Genérica';
 }
 
-export interface Impulsor extends StockItem {
-    codigoInterno: string; // Z6, 60-45-200-1, etc.
-    modelosCompatibles?: string; // Opcional, texto libre
-    diametroExterior: number; // en mm
-    material: 'Noryl' | 'Bronce';
-    marca?: string; // Czerweny, Tauro, MEC
-}
-
 
 export interface Cable extends StockItem {
   seccion: string;
@@ -456,6 +448,8 @@ export interface TaskAverage {
     totalTime: number; // Sum of all actual times for this task type
 }
 
+export type EventType = 'Reunion' | 'Material/Equipos' | 'Mantenimiento' | 'Destacado';
+
 export interface CalendarEvent {
     id: string;
     title: string;
@@ -463,7 +457,7 @@ export interface CalendarEvent {
     eventDate: number;
     startTime?: string;
     endTime?: string;
-    type: 'Reunion' | 'Material/Equipos' | 'Mantenimiento' | 'Destacado';
+    type: EventType;
     createdBy: string;
     createdAt: number;
 }
