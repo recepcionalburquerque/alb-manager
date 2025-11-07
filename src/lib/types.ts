@@ -462,6 +462,21 @@ export interface CalendarEvent {
     createdAt: number;
 }
 
+// --- Timeline Event for Manual Editing ---
+export interface TimelineEvent {
+    id: string;
+    type: 'task' | 'pause' | 'lunch' | 'suspension';
+    startTime: number;
+    endTime: number | null;
+    duration: number | null; // in seconds
+    reason?: string;
+    // Task-specific
+    otId?: string;
+    taskName?: string;
+    taskId?: string; // uniqueId of the parent task
+    details?: OTDetails;
+}
+
 // --- Form and other specific types ---
 
 export interface RequirementFormData {
