@@ -346,6 +346,14 @@ export interface Cable extends StockItem {
   // la cantidad en StockItem ya representa metros
 }
 
+export interface Impulsor extends StockItem {
+  codigoInterno: string;
+  modelosCompatibles?: string;
+  diametroExterior: number;
+  material: 'Noryl' | 'Bronce';
+  marca?: string;
+}
+
 // --- Consumption and Entry Data Transfer Objects ---
 
 interface MovimientoBase {
