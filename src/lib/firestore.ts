@@ -56,6 +56,7 @@ import type {
     Cable,
     Espagueti,
     Terminal,
+    Bornera,
     OT,
     Priority,
     IdealTime,
