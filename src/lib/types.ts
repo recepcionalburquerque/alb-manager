@@ -496,9 +496,10 @@ export interface RequirementFormData {
     purchaseProvider?: string;
     purchaseCost?: number;
     purchaseNotes?: string;
+    imageUrls?: string[];
 }
 
-export interface Requirement extends Omit<RequirementFormData, 'otId'> {
+export interface Requirement extends Omit<RequirementFormData, 'otId' | 'imageUrls'> {
   id: string;
   status: 'Solicitado' | 'En Cotización' | 'Cotizado' | 'Pedido' | 'Recibido';
   requesterId: string;
@@ -508,6 +509,7 @@ export interface Requirement extends Omit<RequirementFormData, 'otId'> {
   otId: string | null;
   otCliente: string | null;
   otDeliveryDate: number | null;
+  imageUrls?: string[];
 }
 
 export interface NuevoPedidoData {
