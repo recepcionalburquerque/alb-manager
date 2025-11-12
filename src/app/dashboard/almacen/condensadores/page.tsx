@@ -6,27 +6,113 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, SmartphoneCharging } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, SmartphoneCharging, PenSquare, History, ChevronDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Condensador } from '@/lib/types';
+import { Condensador, HistorialMovimientoAlmacen } from '@/lib/types';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp, query, where, orderBy } from 'firebase/firestore';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { CondensadorForm } from '@/components/condensador-form';
 import { CondensadorImporter } from '@/components/condensador-importer';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
+import { RegistrarConsumoCondensadorDialog } from '@/components/registrar-consumo-condensador-dialog';
+import { RegistrarIngresoCondensadorDialog } from '@/components/registrar-ingreso-condensador-dialog';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+
 
 const ITEMS_PER_PAGE = 10;
+
+// New component for showing history
+const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Condensador | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
+    const [history, setHistory] = useState<HistorialMovimientoAlmacen[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (isOpen && item) {
+            setIsLoading(true);
+            const q = query(
+                collection(db, 'historial_movimientos_almacen'), 
+                where('itemId', '==', item.id),
+                orderBy('fecha', 'desc')
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setHistory(snapshot.docs.map(doc => doc.data() as HistorialMovimientoAlmacen));
+                setIsLoading(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [isOpen, item]);
+    
+     const getMovementTypeStyle = (type: HistorialMovimientoAlmacen['tipoMovimiento']) => {
+        switch(type) {
+            case 'Ingreso por Compra': return 'text-green-600 font-medium';
+            case 'Salida por Consumo': return 'text-red-600 font-medium';
+            default: return '';
+        }
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Historial de Movimientos: Condensador {item?.capacidad}uF</DialogTitle>
+                    <DialogDescription>Registro de todas las entradas y salidas para este ítem.</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto">
+                    {isLoading ? (
+                         <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : history.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead>Movimiento</TableHead>
+                                    <TableHead>Cantidad</TableHead>
+                                    <TableHead>Asociado a</TableHead>
+                                    <TableHead>Usuario</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {history.map(mov => (
+                                    <TableRow key={mov.id}>
+                                        <TableCell>{format(new Date(mov.fecha), 'dd/MM/yyyy HH:mm', { locale: es })}</TableCell>
+                                        <TableCell>{mov.tipoMovimiento}</TableCell>
+                                        <TableCell className={getMovementTypeStyle(mov.tipoMovimiento)}>
+                                            {mov.tipoMovimiento === 'Ingreso por Compra' ? `+${mov.cantidad}` : mov.cantidad} ud.
+                                        </TableCell>
+                                        <TableCell>
+                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notas || 'N/A'}</p>
+                                            <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
+                                        </TableCell>
+                                        <TableCell>{mov.userName}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-center text-muted-foreground py-10">No hay movimientos registrados para este ítem.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 export default function CondensadoresPage() {
     const [condensadores, setCondensadores] = useState<Condensador[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
+    const [isConsumoOpen, setIsConsumoOpen] = useState(false);
+    const [isIngresoOpen, setIsIngresoOpen] = useState(false);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [selectedCondensador, setSelectedCondensador] = useState<Condensador | null>(null);
     const [editingCondensador, setEditingCondensador] = useState<Condensador | undefined>(undefined);
     const { toast } = useToast();
 
@@ -113,6 +199,11 @@ export default function CondensadoresPage() {
         XLSX.writeFile(wb, "export_condensadores.xlsx");
     };
 
+    const handleRowClick = (item: Condensador) => {
+        setSelectedCondensador(item);
+        setIsHistoryOpen(true);
+    };
+
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 
     return (
@@ -124,11 +215,26 @@ export default function CondensadoresPage() {
                     <p className="text-muted-foreground">Inventario y control de stock de condensadores.</p>
                 </div>
                 <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button onClick={() => { setEditingCondensador(undefined); setIsFormOpen(true); }}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Condensador
-                    </Button>
+                     <div className="flex rounded-md shadow-sm">
+                        <Button onClick={() => { setEditingCondensador(undefined); setIsFormOpen(true); }} className="rounded-r-none">
+                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Condensador
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20">
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => setIsIngresoOpen(true)}>
+                                    Ingresar Stock
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
             <Card>
@@ -163,7 +269,7 @@ export default function CondensadoresPage() {
                         <TableBody>
                             {paginatedCondensadores.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
-                                    <TableCell className="font-medium">{item.capacidad}</TableCell>
+                                    <TableCell className="font-medium cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>{item.capacidad}</TableCell>
                                     <TableCell>
                                         <Badge variant={item.aplicacion === 'Arranque' ? 'secondary' : 'outline'}>
                                             {item.aplicacion}
@@ -195,6 +301,9 @@ export default function CondensadoresPage() {
                                                     <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent>
+                                                     <DropdownMenuItem onSelect={() => handleRowClick(item)}>
+                                                        <History className="mr-2 h-4 w-4" /> Ver Historial
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem onSelect={() => { setEditingCondensador(item); setIsFormOpen(true); }}>
                                                         <Edit className="mr-2 h-4 w-4" /> Editar
                                                     </DropdownMenuItem>
@@ -262,6 +371,24 @@ export default function CondensadoresPage() {
                     <CondensadorImporter onImport={() => setIsImportOpen(false)} />
                 </DialogContent>
             </Dialog>
+            
+            <RegistrarConsumoCondensadorDialog 
+                isOpen={isConsumoOpen}
+                onOpenChange={setIsConsumoOpen}
+                condensadores={condensadores}
+            />
+
+            <HistoryDialog 
+                item={selectedCondensador}
+                isOpen={isHistoryOpen}
+                onOpenChange={setIsHistoryOpen}
+            />
+
+             <RegistrarIngresoCondensadorDialog
+                isOpen={isIngresoOpen}
+                onOpenChange={setIsIngresoOpen}
+                condensadores={condensadores}
+            />
         </div>
         </TooltipProvider>
     );

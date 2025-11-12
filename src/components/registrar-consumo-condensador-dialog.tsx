@@ -222,5 +222,3 @@ export const RegistrarConsumoCondensadorDialog = ({ isOpen, onOpenChange, conden
         </Dialog>
     );
 };
-
-    

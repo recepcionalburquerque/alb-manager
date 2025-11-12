@@ -69,7 +69,6 @@ import type {
     RequirementFormData,
     NuevoPedidoData,
     EditarPedidoData,
-    OrderStatus,
     TimelineEvent,
     DatosInformeTecnico,
     OtForReport,
