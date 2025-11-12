@@ -20,8 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Loader2, Check, Calendar as CalendarIcon } from 'lucide-react';
-// La función registerCondensadorConsumption se creará en la Fase 2
-// import { registerCondensadorConsumption } from '@/lib/firestore';
+import { registerCondensadorConsumption } from '@/lib/firestore';
 
 const getStatusColor = (status: string) => {
     switch (status) {
@@ -31,17 +30,6 @@ const getStatusColor = (status: string) => {
         default: return "bg-gray-400";
     }
 };
-
-// Dummy function placeholder for Phase 1
-const registerCondensadorConsumption = async (data: any, user: any) => {
-  console.log("Fase 2: Registrando consumo de condensador...", { data, user });
-  // Simula una operación de red
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  // En Fase 2, esta será la verdadera llamada a Firestore.
-  // Por ahora, lanzamos un error para indicar que no está implementado.
-  throw new Error("La lógica de guardado (registerCondensadorConsumption) aún no ha sido implementada.");
-};
-
 
 export const RegistrarConsumoCondensadorDialog = ({ isOpen, onOpenChange, condensadores }: { 
     isOpen: boolean, 
@@ -233,4 +221,6 @@ export const RegistrarConsumoCondensadorDialog = ({ isOpen, onOpenChange, conden
             </DialogContent>
         </Dialog>
     );
-}
+};
+
+    

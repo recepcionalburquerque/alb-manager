@@ -103,7 +103,7 @@ export default function AlmacenDashboardPage() {
       { title: "Rodamientos", icon: CircleDotDashed, href: "/dashboard/almacen/rodamientos", stats: stats.rodamientos },
       { title: "Retenes", icon: Torus, href: "/dashboard/almacen/retenes", stats: stats.retenes },
       { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres, historyLink: "/dashboard/almacen/alambres/history" },
-      { title: "Condensadores", icon: SmartphoneCharging, href: "/dashboard/almacen/condensadores", stats: stats.condensadores },
+      { title: "Condensadores", icon: SmartphoneCharging, href: "/dashboard/almacen/condensadores", stats: stats.condensadores, historyLink: "/dashboard/almacen/condensadores/history" },
       { title: "Aislantes", icon: ZapOff, href: "/dashboard/almacen/aislantes", stats: stats.aislantes, historyLink: "/dashboard/almacen/aislantes/history" },
       { title: "Espaguetis", icon: AudioWaveform, href: "/dashboard/almacen/espaguetis", stats: stats.espaguetis, historyLink: "/dashboard/almacen/espaguetis/history" },
       { title: "Terminales", icon: Voicemail, href: "/dashboard/almacen/terminales", stats: stats.terminales, historyLink: "/dashboard/almacen/terminales/history" },
@@ -191,3 +191,5 @@ export default function AlmacenDashboardPage() {
     </div>
   );
 }
+
+    

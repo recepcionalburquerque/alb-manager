@@ -64,6 +64,7 @@ import type {
     AppSettings,
     TaskAverage,
     CalendarEvent,
+    EventType,
     TaskHistoryDetail,
     RequirementFormData,
     NuevoPedidoData,
@@ -90,6 +91,7 @@ import type {
     TerminalIngresoData,
     BorneraIngresoData,
     CondensadorIngresoData,
+    Impulsor,
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -2560,7 +2562,6 @@ export async function deleteImageAndUpdateDoc(
     // Create a reference to the file to delete
     const imageRef = ref(storage, imageUrl);
 
-    // Delete the file
     try {
         await deleteObject(imageRef);
     } catch (error: any) {
@@ -2986,3 +2987,5 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
     // if (label.includes('impulsor')) return 'almacen_impulsores';
     return null;
 };
+
+    

@@ -636,3 +636,5 @@ export interface AggregatedActivity {
     avgPerformance: "Eficiente" | "Normal" | "Lento" | "N/A";
     pausesByReason: Record<string, number>;
 }
+
+    
