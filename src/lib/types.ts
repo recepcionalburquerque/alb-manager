@@ -248,7 +248,7 @@ export interface HistorialMovimientoAlmacen {
   fecha: number; // Timestamp
   itemId: string;
   itemLabel: string;
-  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera';
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
   otInfo?: {
@@ -417,6 +417,12 @@ export interface BorneraConsumptionData extends MovimientoBase {
     consumoUnidades: number;
 }
 
+export interface CondensadorConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    condensadorId: string;
+    consumoUnidades: number;
+}
+
 export interface RodamientoIngresoData extends MovimientoBase {
     rodamientoId: string;
     cantidad: number;
@@ -442,6 +448,14 @@ export interface BorneraIngresoData extends MovimientoBase {
     costoUnitario?: number;
     marca?: 'WEG' | 'Genérica';
 }
+
+export interface CondensadorIngresoData extends MovimientoBase {
+    condensadorId: string;
+    cantidad: number;
+    costoUnitario?: number;
+    marca?: string;
+}
+
 
 // --- ---
 

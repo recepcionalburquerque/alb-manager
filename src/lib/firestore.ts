@@ -57,6 +57,7 @@ import type {
     Espagueti,
     Terminal,
     Bornera,
+    Condensador,
     OT,
     Priority,
     IdealTime,
@@ -80,6 +81,7 @@ import type {
     EspaguetiConsumptionData,
     TerminalConsumptionData,
     BorneraConsumptionData,
+    CondensadorConsumptionData,
     AislanteIngresoData,
     EspaguetiIngresoData,
     AlambreIngresoData,
@@ -87,6 +89,7 @@ import type {
     RetenIngresoData,
     TerminalIngresoData,
     BorneraIngresoData,
+    CondensadorIngresoData,
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -142,6 +145,7 @@ const AlmacenTerminalesCollection = collection(db, 'almacen_terminales');
 const AlmacenRodamientosCollection = collection(db, 'almacen_rodamientos');
 const AlmacenRetenesCollection = collection(db, 'almacen_retenes');
 const AlmacenBornerasCollection = collection(db, 'almacen_borneras');
+const AlmacenCondensadoresCollection = collection(db, 'almacen_condensadores');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
@@ -1973,6 +1977,82 @@ export async function registerIngresoBornera(data: BorneraIngresoData, user: Use
         transaction.set(logRef, logData);
     });
 }
+
+export async function registerCondensadorConsumption(data: CondensadorConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const condensadorRef = doc(AlmacenCondensadoresCollection, data.condensadorId);
+
+    await runTransaction(db, async (transaction) => {
+        const condensadorDoc = await transaction.get(condensadorRef);
+        if (!condensadorDoc.exists()) {
+            throw new Error("El condensador seleccionado no existe.");
+        }
+        const condensadorData = condensadorDoc.data() as Condensador;
+        if (condensadorData.cantidad < data.consumoUnidades) {
+            throw new Error(`Stock insuficiente. Stock actual: ${condensadorData.cantidad} ud.`);
+        }
+
+        const newStock = condensadorData.cantidad - data.consumoUnidades;
+        transaction.update(condensadorRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.condensadorId,
+            itemLabel: `${condensadorData.capacidad} uF / ${condensadorData.voltaje} (${condensadorData.marca})`,
+            categoria: 'condensador',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoUnidades,
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
+export async function registerIngresoCondensador(data: CondensadorIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const condensadorRef = doc(AlmacenCondensadoresCollection, data.condensadorId);
+
+    await runTransaction(db, async (transaction) => {
+        const condensadorDoc = await transaction.get(condensadorRef);
+        if (!condensadorDoc.exists()) {
+            throw new Error("El ítem de condensador seleccionado no existe.");
+        }
+        const condensadorData = condensadorDoc.data() as Condensador;
+        const newStock = condensadorData.cantidad + data.cantidad;
+        
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+        if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
+        if (data.marca) updates.marca = data.marca;
+
+        transaction.update(condensadorRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Partial<HistorialMovimientoAlmacen> = {
+            id: logRef.id,
+            fecha: data.fecha,
+            itemId: data.condensadorId,
+            itemLabel: `${condensadorData.capacidad} uF / ${condensadorData.voltaje} (${condensadorData.marca})`,
+            categoria: 'condensador',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+        };
+         if (data.notas) {
+          logData.notas = data.notas;
+        }
+
+        transaction.set(logRef, logData);
+    });
+}
+
 
 
 export const deleteField = firestoreDeleteField;
