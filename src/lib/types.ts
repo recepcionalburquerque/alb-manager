@@ -248,7 +248,7 @@ export interface HistorialMovimientoAlmacen {
   fecha: number; // Timestamp
   itemId: string;
   itemLabel: string;
-  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador';
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
   otInfo?: {
@@ -423,6 +423,12 @@ export interface CondensadorConsumptionData extends MovimientoBase {
     consumoUnidades: number;
 }
 
+export interface VentiladorConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    ventiladorId: string;
+    consumoUnidades: number;
+}
+
 export interface RodamientoIngresoData extends MovimientoBase {
     rodamientoId: string;
     cantidad: number;
@@ -454,6 +460,13 @@ export interface CondensadorIngresoData extends MovimientoBase {
     cantidad: number;
     costoUnitario?: number;
     marca?: string;
+}
+
+export interface VentiladorIngresoData extends MovimientoBase {
+    ventiladorId: string;
+    cantidad: number;
+    costoUnitario?: number;
+    marca?: 'WEG' | 'Genérica';
 }
 
 
@@ -636,5 +649,3 @@ export interface AggregatedActivity {
     avgPerformance: "Eficiente" | "Normal" | "Lento" | "N/A";
     pausesByReason: Record<string, number>;
 }
-
-    

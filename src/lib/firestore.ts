@@ -58,6 +58,7 @@ import type {
     Terminal,
     Bornera,
     Condensador,
+    Ventilador,
     OT,
     Priority,
     IdealTime,
@@ -82,6 +83,7 @@ import type {
     TerminalConsumptionData,
     BorneraConsumptionData,
     CondensadorConsumptionData,
+    VentiladorConsumptionData,
     AislanteIngresoData,
     EspaguetiIngresoData,
     AlambreIngresoData,
@@ -90,6 +92,7 @@ import type {
     TerminalIngresoData,
     BorneraIngresoData,
     CondensadorIngresoData,
+    VentiladorIngresoData,
     Impulsor,
 } from './types';
 import { availableTasks } from './constants';
@@ -147,6 +150,7 @@ const AlmacenRodamientosCollection = collection(db, 'almacen_rodamientos');
 const AlmacenRetenesCollection = collection(db, 'almacen_retenes');
 const AlmacenBornerasCollection = collection(db, 'almacen_borneras');
 const AlmacenCondensadoresCollection = collection(db, 'almacen_condensadores');
+const AlmacenVentiladoresCollection = collection(db, 'almacen_ventiladores');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
@@ -2054,6 +2058,81 @@ export async function registerIngresoCondensador(data: CondensadorIngresoData, u
     });
 }
 
+export async function registerVentiladorConsumption(data: VentiladorConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const ventiladorRef = doc(AlmacenVentiladoresCollection, data.ventiladorId);
+
+    await runTransaction(db, async (transaction) => {
+        const ventiladorDoc = await transaction.get(ventiladorRef);
+        if (!ventiladorDoc.exists()) {
+            throw new Error("El ventilador seleccionado no existe.");
+        }
+        const ventiladorData = ventiladorDoc.data() as Ventilador;
+        if (ventiladorData.cantidad < data.consumoUnidades) {
+            throw new Error(`Stock insuficiente. Stock actual: ${ventiladorData.cantidad} ud.`);
+        }
+
+        const newStock = ventiladorData.cantidad - data.consumoUnidades;
+        transaction.update(ventiladorRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.ventiladorId,
+            itemLabel: `${ventiladorData.diametroEje}x${ventiladorData.diametroExterior} (${ventiladorData.marca})`,
+            categoria: 'ventilador',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoUnidades,
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
+export async function registerIngresoVentilador(data: VentiladorIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const ventiladorRef = doc(AlmacenVentiladoresCollection, data.ventiladorId);
+
+    await runTransaction(db, async (transaction) => {
+        const ventiladorDoc = await transaction.get(ventiladorRef);
+        if (!ventiladorDoc.exists()) {
+            throw new Error("El ítem de ventilador seleccionado no existe.");
+        }
+        const ventiladorData = ventiladorDoc.data() as Ventilador;
+        const newStock = ventiladorData.cantidad + data.cantidad;
+        
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+        if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
+        if (data.marca) updates.marca = data.marca;
+
+        transaction.update(ventiladorRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Partial<HistorialMovimientoAlmacen> = {
+            id: logRef.id,
+            fecha: data.fecha,
+            itemId: data.ventiladorId,
+            itemLabel: `${ventiladorData.diametroEje}x${ventiladorData.diametroExterior} (${ventiladorData.marca})`,
+            categoria: 'ventilador',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+        };
+         if (data.notas) {
+          logData.notas = data.notas;
+        }
+
+        transaction.set(logRef, logData);
+    });
+}
+
 
 
 export const deleteField = firestoreDeleteField;
@@ -2986,5 +3065,3 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
     // if (label.includes('impulsor')) return 'almacen_impulsores';
     return null;
 };
-
-    
