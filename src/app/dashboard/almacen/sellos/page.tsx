@@ -6,27 +6,112 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Shell } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Shell, PenSquare, ChevronDown, History } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Sello } from '@/lib/types';
+import { Sello, HistorialMovimientoAlmacen } from '@/lib/types';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { SelloForm } from '@/components/sello-form';
 import { SelloImporter } from '@/components/sello-importer';
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
+import { RegistrarConsumoSelloDialog } from '@/components/registrar-consumo-sellos-dialog';
+import { RegistrarIngresoSelloDialog } from '@/components/registrar-ingreso-sellos-dialog';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 const ITEMS_PER_PAGE = 10;
+
+// New component for showing history
+const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Sello | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
+    const [history, setHistory] = useState<HistorialMovimientoAlmacen[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (isOpen && item) {
+            setIsLoading(true);
+            const q = query(
+                collection(db, 'historial_movimientos_almacen'), 
+                where('itemId', '==', item.id),
+                orderBy('fecha', 'desc')
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setHistory(snapshot.docs.map(doc => doc.data() as HistorialMovimientoAlmacen));
+                setIsLoading(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [isOpen, item]);
+
+    const getMovementTypeStyle = (type: HistorialMovimientoAlmacen['tipoMovimiento']) => {
+        switch(type) {
+            case 'Ingreso por Compra': return 'text-green-600 font-medium';
+            case 'Salida por Consumo': return 'text-red-600 font-medium';
+            default: return '';
+        }
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Historial de Movimientos: Sello Ø{item?.diametroEje}mm {item?.tipo}</DialogTitle>
+                    <DialogDescription>Registro de todas las entradas y salidas para este ítem.</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto">
+                    {isLoading ? (
+                         <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : history.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead>Movimiento</TableHead>
+                                    <TableHead>Cantidad</TableHead>
+                                    <TableHead>Asociado a</TableHead>
+                                    <TableHead>Usuario</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {history.map(mov => (
+                                    <TableRow key={mov.id}>
+                                        <TableCell>{format(new Date(mov.fecha), 'dd/MM/yyyy HH:mm', { locale: es })}</TableCell>
+                                        <TableCell>{mov.tipoMovimiento}</TableCell>
+                                        <TableCell className={getMovementTypeStyle(mov.tipoMovimiento)}>
+                                            {mov.tipoMovimiento === 'Ingreso por Compra' ? `+${mov.cantidad}` : mov.cantidad} ud.
+                                        </TableCell>
+                                        <TableCell>
+                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notas || 'N/A'}</p>
+                                            <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
+                                        </TableCell>
+                                        <TableCell>{mov.userName}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-center text-muted-foreground py-10">No hay movimientos registrados para este ítem.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 export default function SellosPage() {
     const [sellos, setSellos] = useState<Sello[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
+    const [isConsumoOpen, setIsConsumoOpen] = useState(false);
+    const [isIngresoOpen, setIsIngresoOpen] = useState(false);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [selectedSello, setSelectedSello] = useState<Sello | null>(null);
     const [editingSello, setEditingSello] = useState<Sello | undefined>(undefined);
     const { toast } = useToast();
 
@@ -102,6 +187,11 @@ export default function SellosPage() {
         XLSX.writeFile(wb, "export_sellos.xlsx");
     };
 
+    const handleRowClick = (item: Sello) => {
+        setSelectedSello(item);
+        setIsHistoryOpen(true);
+    };
+
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 
     return (
@@ -113,11 +203,26 @@ export default function SellosPage() {
                     <p className="text-muted-foreground">Inventario de sellos mecánicos por diámetro y tipo.</p>
                 </div>
                 <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button onClick={() => { setEditingSello(undefined); setIsFormOpen(true); }}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Sello
-                    </Button>
+                    <div className="flex rounded-md shadow-sm">
+                        <Button onClick={() => { setEditingSello(undefined); setIsFormOpen(true); }} className="rounded-r-none">
+                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Sello
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20">
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => setIsIngresoOpen(true)}>
+                                    Ingresar Stock
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
             <Card>
@@ -150,7 +255,7 @@ export default function SellosPage() {
                         <TableBody>
                             {paginatedSellos.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
-                                    <TableCell className="font-medium">Ø {item.diametroEje}</TableCell>
+                                    <TableCell className="font-medium cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>Ø {item.diametroEje}</TableCell>
                                     <TableCell>
                                         <Badge variant="outline">{item.tipo}</Badge>
                                     </TableCell>
@@ -178,6 +283,9 @@ export default function SellosPage() {
                                                     <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => handleRowClick(item)}>
+                                                        <History className="mr-2 h-4 w-4" /> Ver Historial
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem onSelect={() => { setEditingSello(item); setIsFormOpen(true); }}>
                                                         <Edit className="mr-2 h-4 w-4" /> Editar
                                                     </DropdownMenuItem>
@@ -245,6 +353,24 @@ export default function SellosPage() {
                     <SelloImporter onImport={() => setIsImportOpen(false)} />
                 </DialogContent>
             </Dialog>
+
+            <RegistrarConsumoSelloDialog 
+                isOpen={isConsumoOpen}
+                onOpenChange={setIsConsumoOpen}
+                sellos={sellos}
+            />
+
+            <HistoryDialog 
+                item={selectedSello}
+                isOpen={isHistoryOpen}
+                onOpenChange={setIsHistoryOpen}
+            />
+
+            <RegistrarIngresoSelloDialog 
+                isOpen={isIngresoOpen}
+                onOpenChange={setIsIngresoOpen}
+                sellos={sellos}
+            />
         </div>
         </TooltipProvider>
     );

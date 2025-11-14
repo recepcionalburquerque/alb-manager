@@ -108,7 +108,7 @@ export default function AlmacenDashboardPage() {
       { title: "Espaguetis", icon: AudioWaveform, href: "/dashboard/almacen/espaguetis", stats: stats.espaguetis, historyLink: "/dashboard/almacen/espaguetis/history" },
       { title: "Terminales", icon: Voicemail, href: "/dashboard/almacen/terminales", stats: stats.terminales, historyLink: "/dashboard/almacen/terminales/history" },
       { title: "Borneras", icon: Dice6, href: "/dashboard/almacen/borneras", stats: stats.borneras, historyLink: "/dashboard/almacen/borneras/history" },
-      { title: "Sellos", icon: Shell, href: "/dashboard/almacen/sellos", stats: stats.sellos },
+      { title: "Sellos", icon: Shell, href: "/dashboard/almacen/sellos", stats: stats.sellos, historyLink: "/dashboard/almacen/sellos/history" },
       { title: "Ventiladores", icon: Fan, href: "/dashboard/almacen/ventiladores", stats: stats.ventiladores, historyLink: "/dashboard/almacen/ventiladores/history" },
       { title: "Impulsores", icon: LoaderPinwheel, href: "/dashboard/almacen/impulsores", stats: stats.impulsores },
       { title: "Cables", icon: CableIcon, href: "/dashboard/almacen/cables", stats: stats.cables, historyLink: "/dashboard/almacen/cables/history" },
