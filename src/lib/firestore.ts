@@ -3136,7 +3136,7 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
     if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    if (label.includes('bornera')) return 'almacen_borneras';
+    // if (label.includes('bornera')) return 'almacen_borneras';
     // if (label.includes('condensador')) return 'almacen_condensadores';
     // if (label.includes('sello')) return 'almacen_sellos';
     // if (label.includes('ventilador')) return 'almacen_ventiladores';
