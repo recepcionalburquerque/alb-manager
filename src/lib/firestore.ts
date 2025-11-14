@@ -59,6 +59,7 @@ import type {
     Bornera,
     Condensador,
     Ventilador,
+    Sello,
     OT,
     Priority,
     IdealTime,
@@ -84,6 +85,7 @@ import type {
     BorneraConsumptionData,
     CondensadorConsumptionData,
     VentiladorConsumptionData,
+    SelloConsumptionData,
     AislanteIngresoData,
     EspaguetiIngresoData,
     AlambreIngresoData,
@@ -93,6 +95,7 @@ import type {
     BorneraIngresoData,
     CondensadorIngresoData,
     VentiladorIngresoData,
+    SelloIngresoData,
     Impulsor,
 } from './types';
 import { availableTasks } from './constants';
@@ -151,6 +154,7 @@ const AlmacenRetenesCollection = collection(db, 'almacen_retenes');
 const AlmacenBornerasCollection = collection(db, 'almacen_borneras');
 const AlmacenCondensadoresCollection = collection(db, 'almacen_condensadores');
 const AlmacenVentiladoresCollection = collection(db, 'almacen_ventiladores');
+const AlmacenSellosCollection = collection(db, 'almacen_sellos');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
@@ -2133,6 +2137,80 @@ export async function registerIngresoVentilador(data: VentiladorIngresoData, use
     });
 }
 
+export async function registerSelloConsumption(data: SelloConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const selloRef = doc(AlmacenSellosCollection, data.selloId);
+
+    await runTransaction(db, async (transaction) => {
+        const selloDoc = await transaction.get(selloRef);
+        if (!selloDoc.exists()) {
+            throw new Error("El sello seleccionado no existe en el inventario.");
+        }
+        const selloData = selloDoc.data() as Sello;
+        if (selloData.cantidad < data.consumoUnidades) {
+            throw new Error(`Stock insuficiente. Stock actual: ${selloData.cantidad} ud.`);
+        }
+
+        const newStock = selloData.cantidad - data.consumoUnidades;
+        transaction.update(selloRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.selloId,
+            itemLabel: `Ø${selloData.diametroEje}mm ${selloData.tipo} (${selloData.proveedorMarca || 'N/A'})`,
+            categoria: 'sello',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoUnidades,
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
+export async function registerIngresoSello(data: SelloIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const selloRef = doc(AlmacenSellosCollection, data.selloId);
+
+    await runTransaction(db, async (transaction) => {
+        const selloDoc = await transaction.get(selloRef);
+        if (!selloDoc.exists()) {
+            throw new Error("El ítem de sello seleccionado no existe.");
+        }
+        const selloData = selloDoc.data() as Sello;
+        const newStock = selloData.cantidad + data.cantidad;
+        
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+        if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
+        if (data.proveedorMarca) updates.proveedorMarca = data.proveedorMarca;
+
+        transaction.update(selloRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Partial<HistorialMovimientoAlmacen> = {
+            id: logRef.id,
+            fecha: data.fecha,
+            itemId: data.selloId,
+            itemLabel: `Ø${selloData.diametroEje}mm ${selloData.tipo} (${selloData.proveedorMarca || 'N/A'})`,
+            categoria: 'sello',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+        };
+         if (data.notas) {
+          logData.notas = data.notas;
+        }
+
+        transaction.set(logRef, logData);
+    });
+}
 
 
 export const deleteField = firestoreDeleteField;

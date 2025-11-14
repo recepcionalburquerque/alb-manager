@@ -248,7 +248,7 @@ export interface HistorialMovimientoAlmacen {
   fecha: number; // Timestamp
   itemId: string;
   itemLabel: string;
-  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador';
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador' | 'sello';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
   otInfo?: {
@@ -467,6 +467,19 @@ export interface VentiladorIngresoData extends MovimientoBase {
     cantidad: number;
     costoUnitario?: number;
     marca?: 'WEG' | 'Genérica';
+}
+
+export interface SelloConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    selloId: string;
+    consumoUnidades: number;
+}
+
+export interface SelloIngresoData extends MovimientoBase {
+    selloId: string;
+    cantidad: number;
+    costoUnitario?: number;
+    proveedorMarca?: string;
 }
 
 
