@@ -20,8 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Loader2, Check, Calendar as CalendarIcon } from 'lucide-react';
-// La función registerVentiladorConsumption se creará en la Fase 2
-// import { registerVentiladorConsumption } from '@/lib/firestore';
+import { registerVentiladorConsumption } from '@/lib/firestore';
 
 const getStatusColor = (status: string) => {
     switch (status) {
@@ -30,16 +29,6 @@ const getStatusColor = (status: string) => {
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
         default: return "bg-gray-400";
     }
-};
-
-// Dummy function placeholder for Phase 1
-const registerVentiladorConsumption = async (data: any, user: any) => {
-  console.log("Fase 2: Registrando consumo de ventilador...", { data, user });
-  // Simula una operación de red
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  // En Fase 2, esta será la verdadera llamada a Firestore.
-  // Por ahora, lanzamos un error para indicar que no está implementado.
-  throw new Error("La lógica de guardado (registerVentiladorConsumption) aún no ha sido implementada.");
 };
 
 export const RegistrarConsumoVentiladorDialog = ({ isOpen, onOpenChange, ventiladores }: { 
@@ -176,7 +165,7 @@ export const RegistrarConsumoVentiladorDialog = ({ isOpen, onOpenChange, ventila
                     {selectedOt && (
                         <div className="p-3 rounded-md border bg-muted/50 text-sm animate-in fade-in-50 space-y-1">
                             <p><span className="font-semibold">Cliente:</span> {selectedOt.cliente}</p>
-                            <p><span className="font-semibold">Equipo:</span> {selectedOt.type} ${'$'}{selectedOt.power} ${'$'}{selectedOt.rpm} RPM</p>
+                            <p><span className="font-semibold">Equipo:</span> {selectedOt.type} {selectedOt.power} {selectedOt.rpm} RPM</p>
                              <div className="flex items-center gap-2"><span className="font-semibold">Estado:</span> <Badge className={cn(getStatusColor(selectedOt.status))}>{selectedOt.status}</Badge></div>
                         </div>
                     )}
