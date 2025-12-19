@@ -1,3 +1,4 @@
+
 // src/components/task-tracker.tsx
 'use client';
 
@@ -14,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
 import type { CurrentTaskInfo, TaskStatus, TaskWithImages } from "@/lib/types";
 import { useTabSession } from "@/hooks/use-tab-session";
-import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField, uploadImageAndUpdateDoc } from "@/lib/firestore";
+import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField, uploadImageToOtTask } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { userDatabase } from "@/lib/mock-data";
 import { useToast } from "@/hooks/use-toast";
@@ -255,35 +256,31 @@ export function TaskTracker({
   };
 
   const handleImmediateUpload = async (file: File) => {
-        if (!taskInfo.uniqueId) return;
+    if (!taskInfo.uniqueId || !user) return;
 
-        setIsUploading(true);
-        try {
-            const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
-            const compressedFile = await imageCompression(file, options);
-            
-            await new Promise<void>((resolve, reject) => {
-                uploadImageAndUpdateDoc(
-                    compressedFile,
-                    `ots/${taskInfo.otId}/${taskInfo.uniqueId}`,
-                    'tasks',
-                    taskInfo.uniqueId,
-                    () => {}, // onProgress can be implemented if needed
-                    (url) => {
-                        toast({ title: "Imagen Subida", description: "La foto se ha guardado correctamente." });
-                        onImageChange(); // Notify parent to refresh data
-                        resolve();
-                    },
-                    (err) => reject(err)
-                );
-            });
-        } catch (error) {
-            console.error("Upload failed:", error);
-            toast({ title: "Error de Subida", description: "No se pudo subir la imagen.", variant: "destructive" });
-        } finally {
-            setIsUploading(false);
-        }
-    };
+    setIsUploading(true);
+    try {
+        const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+        const compressedFile = await imageCompression(file, options);
+        
+        await uploadImageToOtTask(
+            taskInfo.otId,
+            user.id,
+            taskInfo.uniqueId,
+            compressedFile,
+            () => {} // onProgress (can be implemented if needed)
+        );
+
+        toast({ title: "Imagen Subida", description: "La foto se ha guardado correctamente." });
+        onImageChange(); // Notify parent to refresh data
+        
+    } catch (error) {
+        console.error("Upload failed:", error);
+        toast({ title: "Error de Subida", description: "No se pudo subir la imagen.", variant: "destructive" });
+    } finally {
+        setIsUploading(false);
+    }
+};
 
 
   const formatTime = (seconds: number) => {

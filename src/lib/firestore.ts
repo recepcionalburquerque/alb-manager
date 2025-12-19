@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -94,7 +95,6 @@ import type {
     TerminalIngresoData,
     BorneraIngresoData,
     CondensadorIngresoData,
-    VentiladorIngresoData,
     SelloIngresoData,
     Impulsor,
 } from './types';
@@ -2736,26 +2736,17 @@ export async function deleteImageAndUpdateDoc(
 
 
 export async function uploadImageToOtTask(
-    otId: string, 
-    taskId: 'desarmado_presupuesto' | 'armado_ensayos', 
+    otId: string,
+    userId: string,
+    taskId: string,
     file: File,
     onProgress: (progress: number) => void
 ): Promise<string> {
     await waitForAuth();
-    
-    const tasksQuery = query(
-        collection(db, 'tasks'), 
-        where('otId', '==', otId), 
-        where('details.task', '==', taskId)
-    );
-    const tasksSnap = await getDocs(tasksQuery);
-    if (tasksSnap.empty) {
-        throw new Error(`No se encontró la tarea '${taskId}' para la OT ${otId}. La imagen debe asociarse a una tarea existente.`);
-    }
-    const taskDoc = tasksSnap.docs[0];
-    
+
+    // Define la ruta en Storage cumpliendo la regla: ots/{otId}/{userId}/{fileName}
+    const filePath = `ots/${otId}/${userId}/${Date.now()}_${file.name}`;
     const storage = getStorage();
-    const filePath = `ots/${otId}/${taskDoc.id}/${Date.now()}_${file.name}`;
     const storageRef = ref(storage, filePath);
 
     const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
@@ -2776,7 +2767,8 @@ export async function uploadImageToOtTask(
             },
             async () => {
                 const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-                await updateDoc(doc(db, 'tasks', taskDoc.id), {
+                // Ahora actualiza el documento de la tarea con la nueva URL
+                await updateDoc(doc(db, 'tasks', taskId), {
                     imageUrls: arrayUnion(downloadURL)
                 });
                 resolve(downloadURL);
