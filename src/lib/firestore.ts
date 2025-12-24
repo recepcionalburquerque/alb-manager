@@ -96,6 +96,7 @@ import type {
     BorneraIngresoData,
     CondensadorIngresoData,
     SelloIngresoData,
+    VentiladorIngresoData,
     Impulsor,
 } from './types';
 import { availableTasks } from './constants';
