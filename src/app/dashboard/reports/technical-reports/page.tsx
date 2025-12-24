@@ -22,6 +22,7 @@ import type { OtForReport, TaskWithImages, DatosInformeTecnico, RepuestoInforme,
 import { useToast } from '@/hooks/use-toast';
 import { useDropzone } from 'react-dropzone';
 import { createImageThumbnail } from '@/lib/utils';
+import { useTabSession } from '@/hooks/use-tab-session';
 
 const initialEnsayosState: EnsayoData = {
     aislacion: { u: '', v: '', w: '', unidad: 'GΩ' },
@@ -36,7 +37,12 @@ const initialEnsayosState: EnsayoData = {
     }
 };
 
-const UploadDialog = ({ onUpload, otId }: { onUpload: () => void, otId: string }) => {
+const UploadDialog = ({ onUpload, otId, tasksData, userId }: { 
+    onUpload: () => void; 
+    otId: string; 
+    tasksData: TaskWithImages[]; 
+    userId: string; 
+}) => {
     const [uploadType, setUploadType] = useState<'desarmado_presupuesto' | 'armado_ensayos' | null>(null);
     const [fileToUpload, setFileToUpload] = useState<File | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -51,15 +57,23 @@ const UploadDialog = ({ onUpload, otId }: { onUpload: () => void, otId: string }
     const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, maxFiles: 1, accept: {'image/*': ['.jpeg', '.png', '.jpg']} });
 
     const handleUpload = async () => {
-        if (!fileToUpload || !uploadType) {
-            toast({ title: "Datos incompletos", description: "Seleccione un tipo y un archivo.", variant: "destructive" });
+        if (!fileToUpload || !uploadType || !userId) {
+            toast({ title: "Datos incompletos", description: "Seleccione un tipo, un archivo y asegúrese de estar logueado.", variant: "destructive" });
             return;
         }
+
+        const targetTask = tasksData.find(t => t.details.task === uploadType);
+        if (!targetTask) {
+            toast({ title: "Error", description: `No se encontró una tarea de '${uploadType === 'desarmado_presupuesto' ? 'Desarmado' : 'Armado'}' en esta OT para asociar la imagen.`, variant: "destructive" });
+            return;
+        }
+
         setIsLoading(true);
         try {
             await uploadImageToOtTask(
                 otId,
-                uploadType,
+                userId,
+                targetTask.uniqueId,
                 fileToUpload,
                 (progress) => console.log(`Upload Progress: ${progress}%`)
             );
@@ -194,6 +208,7 @@ export default function TechnicalReportsPage() {
     const [foundOt, setFoundOt] = useState<OtForReport | null>(null);
     const [searchError, setSearchError] = useState<string | null>(null);
     const { toast } = useToast();
+    const { user } = useTabSession();
 
     // State for the entire report form data
     const [descripcionTrabajo, setDescripcionTrabajo] = useState('');
@@ -808,7 +823,7 @@ export default function TechnicalReportsPage() {
                                                 <FilePlus2 className="mr-2 h-4 w-4" /> Subir Otra Imagen
                                             </Button>
                                         </DialogTrigger>
-                                        <UploadDialog onUpload={() => { setIsUploadDialogOpen(false); handleSearch(); }} otId={foundOt.id} />
+                                        <UploadDialog onUpload={() => { setIsUploadDialogOpen(false); handleSearch(); }} otId={foundOt.id} tasksData={foundOt.tasksData} userId={user!.id}/>
                                     </Dialog>
                                 </div>
                             </CardContent>
