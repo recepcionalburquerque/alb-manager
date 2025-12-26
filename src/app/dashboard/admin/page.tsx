@@ -195,34 +195,19 @@ function PaginatedOtSummary() {
                 const isTransfer = taskSegments.some(s => s.transferId);
                 const isRework = taskSegments.some(s => (s as any).origin === 'rework');
     
-                let totalActualTimeSeconds = 0;
-                const participantContributions: Record<string, number> = {};
+                // NEW: Simple summation of all actual work times.
+                const totalActualTimeSeconds = taskSegments.reduce((sum, segment) => sum + (segment.actualTime || 0), 0);
     
-                if (isTransfer) {
-                    // SERIAL: Use the accumulated time of the last segment.
-                    const lastSegment = [...taskSegments].sort((a, b) => a.completionTimestamp - b.completionTimestamp).pop();
-                    totalActualTimeSeconds = lastSegment?.actualTime || 0;
-                    
-                    let lastAccumulatedTime = 0;
-                    [...taskSegments].sort((a, b) => a.completionTimestamp - b.completionTimestamp).forEach(segment => {
-                        const segmentIndividualTime = (segment.actualTime || 0) - lastAccumulatedTime;
-                        participantContributions[segment.userId] = (participantContributions[segment.userId] || 0) + segmentIndividualTime;
-                        lastAccumulatedTime = segment.actualTime || 0;
-                    });
-
-                } else {
-                    // PARALLEL (Collaboration, Reworks, multiple independent tasks): Sum all individual efforts.
-                    taskSegments.forEach(segment => {
-                        const segmentTime = segment.actualTime || 0;
-                        totalActualTimeSeconds += segmentTime;
-                        participantContributions[segment.userId] = (participantContributions[segment.userId] || 0) + segmentTime;
-                    });
-                }
+                // NEW: Direct contribution calculation.
+                const participantContributions: Record<string, number> = {};
+                taskSegments.forEach(segment => {
+                    participantContributions[segment.userId] = (participantContributions[segment.userId] || 0) + (segment.actualTime || 0);
+                });
     
                 const participants = Object.entries(participantContributions).map(([userId, totalTime]) => ({
                     userId,
                     userName: users.find(u => u.id === userId)?.name || 'N/A',
-                    totalTime: totalTime / 3600,
+                    totalTime: totalTime / 3600, // convert to hours for display
                 }));
     
                 const suggestedTime = firstSegment.originalSuggestedTime ?? firstSegment.suggestedTime ?? null;
@@ -230,14 +215,14 @@ function PaginatedOtSummary() {
                 return {
                     taskType: firstSegment.details.task,
                     taskLabel: firstSegment.taskName || 'N/A',
-                    totalActualTime: totalActualTimeSeconds / 3600,
+                    totalActualTime: totalActualTimeSeconds / 3600, // convert to hours
                     suggestedTime: suggestedTime,
                     performance: getPerformanceFromTimes(suggestedTime, totalActualTimeSeconds / 3600),
                     participants,
                     isMecanizado: firstSegment.details.task === 'mecanizado_torneria',
-                    isCollaboration,
-                    isTransfer,
-                    isRework,
+                    isCollaboration, // Kept for visual flag
+                    isTransfer,      // Kept for visual flag
+                    isRework,        // Kept for visual flag
                 };
             });
     
@@ -495,3 +480,4 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
+
