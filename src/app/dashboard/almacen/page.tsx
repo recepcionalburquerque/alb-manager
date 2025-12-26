@@ -110,7 +110,7 @@ export default function AlmacenDashboardPage() {
       { title: "Borneras", icon: Dice6, href: "/dashboard/almacen/borneras", stats: stats.borneras, historyLink: "/dashboard/almacen/borneras/history" },
       { title: "Sellos", icon: Shell, href: "/dashboard/almacen/sellos", stats: stats.sellos, historyLink: "/dashboard/almacen/sellos/history" },
       { title: "Ventiladores", icon: Fan, href: "/dashboard/almacen/ventiladores", stats: stats.ventiladores, historyLink: "/dashboard/almacen/ventiladores/history" },
-      { title: "Impulsores", icon: LoaderPinwheel, href: "/dashboard/almacen/impulsores", stats: stats.impulsores },
+      { title: "Impulsores", icon: LoaderPinwheel, href: "/dashboard/almacen/impulsores", stats: stats.impulsores, historyLink: "/dashboard/almacen/impulsores/history" },
       { title: "Cables", icon: CableIcon, href: "/dashboard/almacen/cables", stats: stats.cables, historyLink: "/dashboard/almacen/cables/history" },
     ];
 
@@ -132,57 +132,47 @@ export default function AlmacenDashboardPage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {almacenData.map((almacen) => {
               const Icon = almacen.icon;
-              const cardContent = (
-                <div className="flex flex-col flex-grow hover:bg-muted/50 transition-colors rounded-lg">
-                    <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="flex items-center gap-3 text-xl">
-                          <Icon className="h-6 w-6 text-primary" />
-                          {almacen.title}
-                        </CardTitle>
-                         <Button asChild variant="ghost" size="icon">
-                            <Link href={almacen.href}>
-                              <ArrowRight className="h-5 w-5" />
-                            </Link>
-                          </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4 flex-grow">
-                       <div className={`p-3 rounded-lg border ${almacen.stats.repedido > 0 ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-green-100/60 border-green-200 text-green-800'}`}>
-                        <div className="flex items-center gap-3">
-                          <AlertTriangle className="h-6 w-6" />
-                          <div>
-                            <p className="font-bold">{almacen.stats.repedido > 0 ? `${almacen.stats.repedido} Ítem(s) en Punto de Repedido` : 'Stock Saludable'}</p>
-                            <p className="text-xs">{almacen.stats.repedido > 0 ? 'Requieren atención inmediata.' : `Total de ${almacen.stats.totalItems} ítems en catálogo.`}</p>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 pt-2 text-sm text-muted-foreground">
-                          <Clock className="h-4 w-4" />
-                          <span>Última actualización: {almacen.stats.lastUpdate}</span>
-                          {almacen.historyLink && (
-                            <>
-                              <History className="h-4 w-4" />
-                               <span>Ver historial completo</span>
-                            </>
-                          )}
-                      </div>
-                    </CardContent>
-                     <CardFooter className="text-sm text-muted-foreground">
-                       <p>{almacen.stats.totalItems > 0 ? `${almacen.stats.totalItems} tipos de ítems en catálogo.` : 'Sin ítems en catálogo.'}</p>
-                    </CardFooter>
-                </div>
-              );
-
               return (
                 <Card key={almacen.title} className="flex flex-col">
-                  {almacen.historyLink ? (
-                    <Link href={almacen.historyLink} passHref>
-                        {cardContent}
-                    </Link>
-                  ) : (
-                    cardContent
-                  )}
+                    <div className="flex flex-col flex-grow hover:bg-muted/50 transition-colors rounded-lg">
+                        <CardHeader>
+                        <div className="flex items-center justify-between">
+                            <CardTitle className="flex items-center gap-3 text-xl">
+                            <Icon className="h-6 w-6 text-primary" />
+                            {almacen.title}
+                            </CardTitle>
+                            <Button asChild variant="ghost" size="icon">
+                                <Link href={almacen.href}>
+                                <ArrowRight className="h-5 w-5" />
+                                </Link>
+                            </Button>
+                        </div>
+                        </CardHeader>
+                        <CardContent className="space-y-4 flex-grow">
+                        <div className={`p-3 rounded-lg border ${almacen.stats.repedido > 0 ? 'bg-destructive/10 border-destructive/20 text-destructive' : 'bg-green-100/60 border-green-200 text-green-800'}`}>
+                            <div className="flex items-center gap-3">
+                            <AlertTriangle className="h-6 w-6" />
+                            <div>
+                                <p className="font-bold">{almacen.stats.repedido > 0 ? `${almacen.stats.repedido} Ítem(s) en Punto de Repedido` : 'Stock Saludable'}</p>
+                                <p className="text-xs">{almacen.stats.repedido > 0 ? 'Requieren atención inmediata.' : `Total de ${almacen.stats.totalItems} ítems en catálogo.`}</p>
+                            </div>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 pt-2 text-sm text-muted-foreground">
+                            <Clock className="h-4 w-4" />
+                            <span>Última actualización: {almacen.stats.lastUpdate}</span>
+                            {almacen.historyLink && (
+                                <>
+                                <History className="h-4 w-4" />
+                                 <Link href={almacen.historyLink} className="hover:underline text-primary">Ver historial completo</Link>
+                                </>
+                            )}
+                        </div>
+                        </CardContent>
+                        <CardFooter className="text-sm text-muted-foreground">
+                        <p>{almacen.stats.totalItems > 0 ? `${almacen.stats.totalItems} tipos de ítems en catálogo.` : 'Sin ítems en catálogo.'}</p>
+                        </CardFooter>
+                    </div>
                 </Card>
               );
             })}
