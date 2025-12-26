@@ -248,7 +248,7 @@ export interface HistorialMovimientoAlmacen {
   fecha: number; // Timestamp
   itemId: string;
   itemLabel: string;
-  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador' | 'sello';
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador' | 'sello' | 'impulsor';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
   otInfo?: {
@@ -359,6 +359,19 @@ export interface Impulsor extends StockItem {
 interface MovimientoBase {
     fecha: number;
     notas?: string;
+}
+
+export interface ImpulsorConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    impulsorId: string;
+    consumoUnidades: number;
+}
+
+export interface ImpulsorIngresoData extends MovimientoBase {
+    impulsorId: string;
+    cantidad: number;
+    costoUnitario?: number;
+    marca?: string;
 }
 
 export interface AlambreConsumptionData extends MovimientoBase {

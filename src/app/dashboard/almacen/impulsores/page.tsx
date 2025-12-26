@@ -6,27 +6,112 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, LoaderPinwheel } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, LoaderPinwheel, PenSquare, History, ChevronDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Impulsor } from '@/lib/types';
+import { Impulsor, HistorialMovimientoAlmacen } from '@/lib/types';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { ImpulsorForm } from '@/components/impulsor-form';
 // import { ImpulsorImporter } from '@/components/impulsor-importer'; // To be created
 import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
+import { RegistrarConsumoImpulsorDialog } from '@/components/registrar-consumo-impulsor-dialog';
+import { RegistrarIngresoImpulsorDialog } from '@/components/registrar-ingreso-impulsor-dialog';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 const ITEMS_PER_PAGE = 10;
+
+// New component for showing history
+const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Impulsor | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
+    const [history, setHistory] = useState<HistorialMovimientoAlmacen[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (isOpen && item) {
+            setIsLoading(true);
+            const q = query(
+                collection(db, 'historial_movimientos_almacen'), 
+                where('itemId', '==', item.id),
+                orderBy('fecha', 'desc')
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setHistory(snapshot.docs.map(doc => doc.data() as HistorialMovimientoAlmacen));
+                setIsLoading(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [isOpen, item]);
+    
+     const getMovementTypeStyle = (type: HistorialMovimientoAlmacen['tipoMovimiento']) => {
+        switch(type) {
+            case 'Ingreso por Compra': return 'text-green-600 font-medium';
+            case 'Salida por Consumo': return 'text-red-600 font-medium';
+            default: return '';
+        }
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Historial de Movimientos: Impulsor {item?.codigoInterno}</DialogTitle>
+                    <DialogDescription>Registro de todas las entradas y salidas para este ítem.</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto">
+                    {isLoading ? (
+                         <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : history.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead>Movimiento</TableHead>
+                                    <TableHead>Cantidad</TableHead>
+                                    <TableHead>Asociado a</TableHead>
+                                    <TableHead>Usuario</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {history.map(mov => (
+                                    <TableRow key={mov.id}>
+                                        <TableCell>{format(new Date(mov.fecha), 'dd/MM/yyyy HH:mm', { locale: es })}</TableCell>
+                                        <TableCell>{mov.tipoMovimiento}</TableCell>
+                                        <TableCell className={getMovementTypeStyle(mov.tipoMovimiento)}>
+                                            {mov.tipoMovimiento === 'Ingreso por Compra' ? `+${mov.cantidad}` : mov.cantidad} ud.
+                                        </TableCell>
+                                        <TableCell>
+                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notas || 'N/A'}</p>
+                                            <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
+                                        </TableCell>
+                                        <TableCell>{mov.userName}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-center text-muted-foreground py-10">No hay movimientos registrados para este ítem.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 export default function ImpulsoresPage() {
     const [impulsores, setImpulsores] = useState<Impulsor[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     // const [isImportOpen, setIsImportOpen] = useState(false); // To be enabled
+    const [isConsumoOpen, setIsConsumoOpen] = useState(false);
+    const [isIngresoOpen, setIsIngresoOpen] = useState(false);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [selectedImpulsor, setSelectedImpulsor] = useState<Impulsor | null>(null);
     const [editingImpulsor, setEditingImpulsor] = useState<Impulsor | undefined>(undefined);
     const { toast } = useToast();
 
@@ -89,6 +174,11 @@ export default function ImpulsoresPage() {
         toast({ title: "Próximamente", description: "La función de exportar estará disponible en futuras actualizaciones." });
     };
 
+    const handleRowClick = (item: Impulsor) => {
+        setSelectedImpulsor(item);
+        setIsHistoryOpen(true);
+    };
+
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 
     return (
@@ -100,11 +190,26 @@ export default function ImpulsoresPage() {
                     <p className="text-muted-foreground">Inventario de impulsores por código interno y modelos compatibles.</p>
                 </div>
                 <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => setIsConsumoOpen(true)}><PenSquare className="mr-2 h-4 w-4" /> Registrar Consumo</Button>
                     <Button variant="outline" onClick={handleExport} disabled><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" disabled><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                    <Button onClick={() => { setEditingImpulsor(undefined); setIsFormOpen(true); }}>
-                        <PlusCircle className="mr-2 h-4 w-4" /> Añadir Impulsor
-                    </Button>
+                    <div className="flex rounded-md shadow-sm">
+                        <Button onClick={() => { setEditingImpulsor(undefined); setIsFormOpen(true); }} className="rounded-r-none">
+                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Impulsor
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="default" size="icon" className="rounded-l-none w-10 border-l border-primary-foreground/20">
+                                    <ChevronDown className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => setIsIngresoOpen(true)}>
+                                    Ingresar Stock
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
             <Card>
@@ -137,7 +242,7 @@ export default function ImpulsoresPage() {
                         <TableBody>
                             {paginatedImpulsores.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
-                                    <TableCell className="font-medium font-mono">{item.codigoInterno}</TableCell>
+                                    <TableCell className="font-medium font-mono cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>{item.codigoInterno}</TableCell>
                                     <TableCell className="max-w-xs truncate">
                                         <Tooltip>
                                             <TooltipTrigger>
@@ -178,6 +283,9 @@ export default function ImpulsoresPage() {
                                                     <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent>
+                                                     <DropdownMenuItem onSelect={() => handleRowClick(item)}>
+                                                        <History className="mr-2 h-4 w-4" /> Ver Historial
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem onSelect={() => { setEditingImpulsor(item); setIsFormOpen(true); }}>
                                                         <Edit className="mr-2 h-4 w-4" /> Editar
                                                     </DropdownMenuItem>
@@ -235,6 +343,24 @@ export default function ImpulsoresPage() {
                     <ImpulsorForm impulsor={editingImpulsor} onSave={handleSave} />
                 </DialogContent>
             </Dialog>
+            
+            <RegistrarConsumoImpulsorDialog 
+                isOpen={isConsumoOpen}
+                onOpenChange={setIsConsumoOpen}
+                impulsores={impulsores}
+            />
+
+            <HistoryDialog 
+                item={selectedImpulsor}
+                isOpen={isHistoryOpen}
+                onOpenChange={setIsHistoryOpen}
+            />
+            
+            <RegistrarIngresoImpulsorDialog
+                isOpen={isIngresoOpen}
+                onOpenChange={setIsIngresoOpen}
+                impulsores={impulsores}
+            />
 
             {/*
              <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>

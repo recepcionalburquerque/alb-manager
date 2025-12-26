@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -87,16 +86,18 @@ import type {
     CondensadorConsumptionData,
     VentiladorConsumptionData,
     SelloConsumptionData,
-    AislanteIngresoData,
-    EspaguetiIngresoData,
+    ImpulsorConsumptionData,
     AlambreIngresoData,
     RodamientoIngresoData,
     RetenIngresoData,
+    AislanteIngresoData,
+    EspaguetiIngresoData,
     TerminalIngresoData,
     BorneraIngresoData,
     CondensadorIngresoData,
     SelloIngresoData,
     VentiladorIngresoData,
+    ImpulsorIngresoData,
     Impulsor,
 } from './types';
 import { availableTasks } from './constants';
@@ -156,6 +157,7 @@ const AlmacenBornerasCollection = collection(db, 'almacen_borneras');
 const AlmacenCondensadoresCollection = collection(db, 'almacen_condensadores');
 const AlmacenVentiladoresCollection = collection(db, 'almacen_ventiladores');
 const AlmacenSellosCollection = collection(db, 'almacen_sellos');
+const AlmacenImpulsoresCollection = collection(db, 'almacen_impulsores');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
 
@@ -2200,6 +2202,81 @@ export async function registerIngresoSello(data: SelloIngresoData, user: UserInf
             itemId: data.selloId,
             itemLabel: `Ø${selloData.diametroEje}mm ${selloData.tipo} (${selloData.proveedorMarca || 'N/A'})`,
             categoria: 'sello',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            userId: user.id,
+            userName: user.name,
+        };
+         if (data.notas) {
+          logData.notas = data.notas;
+        }
+
+        transaction.set(logRef, logData);
+    });
+}
+
+export async function registerImpulsorConsumption(data: ImpulsorConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const impulsorRef = doc(AlmacenImpulsoresCollection, data.impulsorId);
+
+    await runTransaction(db, async (transaction) => {
+        const impulsorDoc = await transaction.get(impulsorRef);
+        if (!impulsorDoc.exists()) {
+            throw new Error("El impulsor seleccionado no existe en el inventario.");
+        }
+        const impulsorData = impulsorDoc.data() as Impulsor;
+        if (impulsorData.cantidad < data.consumoUnidades) {
+            throw new Error(`Stock insuficiente. Stock actual: ${impulsorData.cantidad} ud.`);
+        }
+
+        const newStock = impulsorData.cantidad - data.consumoUnidades;
+        transaction.update(impulsorRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+            fecha: data.fecha,
+            itemId: data.impulsorId,
+            itemLabel: `${impulsorData.codigoInterno} (${impulsorData.marca || 'Genérico'})`,
+            categoria: 'impulsor',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoUnidades,
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas,
+        };
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
+export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const impulsorRef = doc(AlmacenImpulsoresCollection, data.impulsorId);
+
+    await runTransaction(db, async (transaction) => {
+        const impulsorDoc = await transaction.get(impulsorRef);
+        if (!impulsorDoc.exists()) {
+            throw new Error("El ítem de impulsor seleccionado no existe.");
+        }
+        const impulsorData = impulsorDoc.data() as Impulsor;
+        const newStock = impulsorData.cantidad + data.cantidad;
+        
+        const updates: any = {
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        };
+        if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
+        if (data.marca) updates.marca = data.marca;
+
+        transaction.update(impulsorRef, updates);
+        
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Partial<HistorialMovimientoAlmacen> = {
+            id: logRef.id,
+            fecha: data.fecha,
+            itemId: data.impulsorId,
+            itemLabel: `${impulsorData.codigoInterno} (${impulsorData.marca || 'Genérico'})`,
+            categoria: 'impulsor',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
             userId: user.id,
