@@ -122,7 +122,7 @@ export default function ReportsPage() {
     const [operatorActivityData, setOperatorActivityData] = useState<Record<string, AggregatedActivity>>({});
     const [otHighlightsTasks, setOtHighlightsTasks] = useState<CompletedTask[]>([]);
     
-    // **NEW** State for Cost Analysis
+    // State for Cost Analysis
     const [costOts, setCostOts] = useState<OT[]>([]);
     const [costTasksForOts, setCostTasksForOts] = useState<Record<string, CompletedTask[]>>({});
     const [isCostLoading, setIsCostLoading] = useState(true);
@@ -198,7 +198,8 @@ export default function ReportsPage() {
     useEffect(() => {
         if (!operatorDateRange?.from) return;
         
-        startTransition(async () => {
+        // FIX: Extract async logic from startTransition
+        const fetchOperatorData = async () => {
             const operatorIds = operators.map(op => op.id);
             const promises = operatorIds.map(id => getAggregatedActivityForUser(id, operatorDateRange as { from: Date, to: Date }));
             const results = await Promise.all(promises);
@@ -206,9 +207,14 @@ export default function ReportsPage() {
             results.forEach((res, index) => {
                 activityMap[operatorIds[index]] = res;
             });
-            setOperatorActivityData(activityMap);
-        });
+            
+            // Only wrap the state update in the transition
+            startTransition(() => {
+                setOperatorActivityData(activityMap);
+            });
+        };
 
+        fetchOperatorData();
     }, [operatorDateRange]);
 
     useEffect(() => {
@@ -860,7 +866,7 @@ export default function ReportsPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => setCostCurrentPage(prev => Math.min(prev + 1, totalCostPages))}
-                            disabled={currentPage === totalCostPages}
+                            disabled={currentPage === totalPages}
                         >
                             Siguiente
                         </Button>
