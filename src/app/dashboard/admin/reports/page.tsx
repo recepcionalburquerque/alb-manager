@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useTransition } from 'react';
@@ -19,6 +18,7 @@ import { userDatabase } from '@/lib/mock-data';
 import Link from 'next/link';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import * as XLSX from 'xlsx';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { availableTasks } from '@/lib/constants';
 import { Input } from '@/components/ui/input';
@@ -26,6 +26,7 @@ import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, getDocs, Timestamp } from 'firebase/firestore';
 import { getAggregatedActivityForUser } from '@/lib/firestore';
 import type { DailyActivity, SparePartsVoucher, OT, IdealTime, CompletedTask, CurrentTaskInfo, AggregatedActivity } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const WORKDAY_HOURS = 9;
@@ -84,11 +85,11 @@ const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRang
                 {dateRange?.from ? (
                     dateRange.to ? (
                     <>
-                        {format(dateRange.from, "dd 'de' LLL, y", { locale: es })} -{" "}
-                        {format(dateRange.to, "dd 'de' LLL, y", { locale: es })}
+                        {format(dateRange.from, "dd 'de' LLLL, y", { locale: es })} -{" "}
+                        {format(dateRange.to, "dd 'de' LLLL, y", { locale: es })}
                     </>
                     ) : (
-                    format(dateRange.from, "dd 'de' LLL, y", { locale: es })
+                    format(dateRange.from, "dd 'de' LLLL, y", { locale: es })
                     )
                 ) : (
                     <span>Seleccione un rango de fechas</span>
@@ -114,6 +115,7 @@ export default function ReportsPage() {
     const [allOts, setAllOts] = useState<OT[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [isPending, startTransition] = useTransition();
+    const { toast } = useToast();
 
     // State for data fetched based on date ranges
     const [kpiTasks, setKpiTasks] = useState<CompletedTask[]>([]);
@@ -260,10 +262,10 @@ export default function ReportsPage() {
                 otsInPeriod = otsInPeriod.filter(ot => ot.status === costStatusFilter);
             }
             if (costSearchQuery) {
-                const query = costSearchQuery.toLowerCase();
+                const queryStr = costSearchQuery.toLowerCase();
                 otsInPeriod = otsInPeriod.filter(ot =>
-                    ot.id.toLowerCase().includes(query) ||
-                    ot.cliente?.toLowerCase().includes(query)
+                    ot.id.toLowerCase().includes(queryStr) ||
+                    ot.cliente?.toLowerCase().includes(queryStr)
                 );
             }
     
@@ -507,6 +509,37 @@ export default function ReportsPage() {
     
     const totalCostPages = Math.ceil(totalCostOts / COST_OTS_PER_PAGE);
 
+    const handleExportCosts = () => {
+        if (costAnalysisData.length === 0) {
+            toast({
+                title: "No hay datos para exportar",
+                description: "Ajuste los filtros si es necesario.",
+            });
+            return;
+        }
+
+        const dataToExport = costAnalysisData.flatMap(ot => 
+            ot.breakdown.map(task => ({
+                'OT Nº': ot.id,
+                'Cliente': ot.cliente,
+                'Equipo': `${ot.type} ${ot.power} ${ot.rpm} RPM`,
+                'Estado OT': ot.status,
+                'Operario': task.userName,
+                'Tarea': task.taskName,
+                'Tiempo Real (hs)': task.actualTime.toFixed(2).replace('.', ','),
+                'Costo Real ($)': task.actualCost.toFixed(2).replace('.', ','),
+                'Tiempo Ideal (hs)': task.idealTime.toFixed(2).replace('.', ','),
+                'Costo Ideal ($)': task.idealCost.toFixed(2).replace('.', ','),
+                'Desviación ($)': (task.actualCost - task.idealCost).toFixed(2).replace('.', ','),
+            }))
+        );
+
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Análisis de Costos");
+        XLSX.writeFile(wb, `analisis_costos_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    };
+
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div>
@@ -713,6 +746,10 @@ export default function ReportsPage() {
                             <CardDescription>Comparación de costos y tiempos reales vs. ideales para cada OT.</CardDescription>
                         </div>
                         <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+                            <Button variant="outline" size="sm" onClick={handleExportCosts} className="h-10">
+                                <FileDown className="mr-2 h-4 w-4" />
+                                Exportar Excel
+                            </Button>
                             <div className="relative w-full sm:w-auto">
                                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                 <Input
@@ -823,7 +860,7 @@ export default function ReportsPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => setCostCurrentPage(prev => Math.min(prev + 1, totalCostPages))}
-                            disabled={costCurrentPage === totalCostPages}
+                            disabled={currentPage === totalCostPages}
                         >
                             Siguiente
                         </Button>
