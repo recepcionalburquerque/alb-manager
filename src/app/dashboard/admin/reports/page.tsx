@@ -198,7 +198,6 @@ export default function ReportsPage() {
     useEffect(() => {
         if (!operatorDateRange?.from) return;
         
-        // FIX: Extract async logic from startTransition
         const fetchOperatorData = async () => {
             const operatorIds = operators.map(op => op.id);
             const promises = operatorIds.map(id => getAggregatedActivityForUser(id, operatorDateRange as { from: Date, to: Date }));
@@ -208,7 +207,6 @@ export default function ReportsPage() {
                 activityMap[operatorIds[index]] = res;
             });
             
-            // Only wrap the state update in the transition
             startTransition(() => {
                 setOperatorActivityData(activityMap);
             });
@@ -563,7 +561,7 @@ export default function ReportsPage() {
                             <CardDescription>Indicadores clave de rendimiento para el rango de fechas seleccionado.</CardDescription>
                         </div>
                          <div className="flex flex-col sm:flex-row items-center gap-2">
-                             <DateRangePicker dateRange={kpiDateRange} onDateRangeChange={(range) => startTransition(() => setKpiDateRange(range))} />
+                             <DateRangePicker dateRange={kpiDateRange} onDateRangeChange={(range) => setKpiDateRange(range)} />
                          </div>
                     </div>
                  </CardHeader>
@@ -627,7 +625,7 @@ export default function ReportsPage() {
                             <CardDescription>Análisis individual de eficiencia en el período seleccionado.</CardDescription>
                         </div>
                         <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-                            <Select value={performanceFilter} onValueChange={(value) => startTransition(() => setPerformanceFilter(value))}>
+                            <Select value={performanceFilter} onValueChange={(value) => setPerformanceFilter(value)}>
                                 <SelectTrigger className="w-full sm:w-[180px]">
                                     <SelectValue placeholder="Filtrar por rendimiento" />
                                 </SelectTrigger>
@@ -705,7 +703,7 @@ export default function ReportsPage() {
                             <CardTitle>Órdenes de Trabajo Destacadas</CardTitle>
                             <CardDescription>Las OTs con mejor y peor rendimiento del período seleccionado.</CardDescription>
                         </div>
-                        <DateRangePicker dateRange={otHighlightsDateRange} onDateRangeChange={(range) => startTransition(() => setOtHighlightsDateRange(range))} />
+                        <DateRangePicker dateRange={otHighlightsDateRange} onDateRangeChange={(range) => setOtHighlightsDateRange(range)} />
                     </div>
                 </CardHeader>
                  <CardContent className="grid md:grid-cols-2 gap-6">
@@ -866,7 +864,7 @@ export default function ReportsPage() {
                             variant="outline"
                             size="sm"
                             onClick={() => setCostCurrentPage(prev => Math.min(prev + 1, totalCostPages))}
-                            disabled={currentPage === totalPages}
+                            disabled={costCurrentPage === totalCostPages}
                         >
                             Siguiente
                         </Button>
