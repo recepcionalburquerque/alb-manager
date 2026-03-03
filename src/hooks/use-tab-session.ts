@@ -7,17 +7,10 @@ import { userDatabase } from '@/lib/mock-data';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { getCurrentTaskForUser } from '@/lib/firestore';
+import type { User } from '@/lib/types';
 
 export const SESSIONS_KEY = 'ot_manager_sessions';
 const TAB_ID_KEY = 'ot_manager_tab_id';
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: 'Administrador' | 'Operario' | 'Coordinador' | 'Comprador';
-  password?: string;
-}
 
 const getTabId = (): string => {
   if (typeof window === 'undefined') return '';
@@ -33,7 +26,7 @@ const getSession = (tabId: string): User | null => {
   if (typeof window === 'undefined') return null;
   try {
     const sessions = sessionStorage.getItem(SESSIONS_KEY);
-    if (!sessions) return null; // Important: check for null before parsing
+    if (!sessions) return null;
     const parsed = JSON.parse(sessions);
     return parsed[tabId] || null;
   } catch {
@@ -68,7 +61,6 @@ export function useTabSession() {
   }, [tabId]);
   
   useEffect(() => {
-    // Load the user from session storage only on the client side after mount
     loadUser();
     
     const auth = getAuth(app);
@@ -80,7 +72,6 @@ export function useTabSession() {
           saveSession(tabId, sessionUser);
           setUser(sessionUser);
         } else {
-          // This case handles if a user is in Firebase Auth but not in our mock DB
           saveSession(tabId, null);
           setUser(null);
         }

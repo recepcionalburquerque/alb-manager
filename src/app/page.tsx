@@ -1,4 +1,4 @@
-
+// src/app/page.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -16,18 +16,15 @@ import { LoadingLogo } from '@/components/loading-logo';
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { login, user, loadUser } = useTabSession();
+  const { login, loadUser } = useTabSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  // This effect will run once on mount to check if a user is already logged in FOR THIS TAB
-  // and redirect them. This is useful for browser refreshes.
   useEffect(() => {
     const sessionUser = loadUser();
     if (sessionUser) {
-        // A user is already logged in for this tab, redirect immediately.
-        setIsLoading(true); // Show loading indicator during redirect
+        setIsLoading(true);
         switch (sessionUser.role) {
             case 'Administrador':
                 router.replace('/dashboard/admin');
@@ -36,10 +33,13 @@ export default function LoginPage() {
                 router.replace('/dashboard/admin/calendar');
                 break;
             case 'Comprador':
-                router.replace('/dashboard/ots');
+                router.replace('/dashboard/repuestos');
                 break;
             case 'Operario':
                 router.replace('/dashboard/tasks');
+                break;
+            case 'Totem':
+                router.replace('/dashboard/totem');
                 break;
             default:
                 router.replace('/dashboard/tasks');
@@ -63,10 +63,13 @@ export default function LoginPage() {
           router.push('/dashboard/admin/calendar');
           break;
         case 'Comprador':
-          router.push('/dashboard/ots');
+          router.push('/dashboard/repuestos');
           break;
         case 'Operario':
           router.push('/dashboard/tasks');
+          break;
+        case 'Totem':
+          router.push('/dashboard/totem');
           break;
         default:
           router.push('/dashboard/tasks');

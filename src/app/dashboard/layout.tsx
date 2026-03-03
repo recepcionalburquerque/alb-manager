@@ -1,4 +1,4 @@
-
+// src/app/dashboard/layout.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -11,19 +11,15 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { AppSettingsContext } from '@/hooks/use-app-settings';
 
 
-// This provider component fetches and provides the global settings.
 function AppSettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const { user } = useTabSession();
 
   useEffect(() => {
-    // Only set up the listener if a user is logged in
     if (user) {
       const unsubscribe = onAppSettingsChange((newSettings) => {
         setSettings(newSettings);
       });
-
-      // Cleanup listener on component unmount or user logout
       return () => unsubscribe();
     }
   }, [user]);
@@ -41,6 +37,21 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const { user } = useTabSession();
+  const isTotem = user?.role === 'Totem';
+
+  if (isTotem) {
+    return (
+      <AppSettingsProvider>
+        <div className="flex w-full flex-col min-h-screen bg-background">
+          <main className="flex-1 overflow-auto">
+            {children}
+          </main>
+        </div>
+      </AppSettingsProvider>
+    );
+  }
+
   return (
     <AppSettingsProvider>
       <SidebarProvider>
@@ -50,12 +61,8 @@ export default function DashboardLayout({
         <SidebarInset>
           <div className="flex w-full flex-col min-h-screen">
             <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-6 sm:static sm:h-auto sm:border-0 sm:bg-transparent">
-               <div className="md:hidden">
-                  {/* Mobile sidebar trigger can go here if needed in the future */}
-               </div>
-               <div className="relative flex-1 md:grow-0">
-                  {/* Search bar can go here in the future */}
-               </div>
+               <div className="md:hidden"></div>
+               <div className="relative flex-1 md:grow-0"></div>
                <div className="flex flex-1 items-center justify-end gap-2">
                    <UserMenu />
                </div>

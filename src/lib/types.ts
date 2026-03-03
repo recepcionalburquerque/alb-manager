@@ -5,6 +5,19 @@ import { z } from 'zod';
 export type Priority = 'Normal' | 'Alto' | 'Urgente';
 export type WorkType = 'standard' | 'external_service';
 
+export type UserRole = 'Administrador' | 'Operario' | 'Coordinador' | 'Comprador' | 'Totem';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  password?: string;
+  ratePerHour?: number;
+  avatarUrl?: string;
+  visibleEnTotem?: boolean;
+}
+
 export interface OT {
   id: string;
   type: string;

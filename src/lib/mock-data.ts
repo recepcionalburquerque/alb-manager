@@ -1,34 +1,5 @@
-// This file contains shared mock data for the application.
-
-import type { OT, CompletedTask } from '@/lib/types';
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: 'Administrador' | 'Operario' | 'Coordinador' | 'Comprador';
-  password?: string;
-  ratePerHour?: number;
-  avatarUrl?: string;
-}
-
-const operatorNames = [
-    { name: 'PAEZ ALBERTO', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=AP' },
-    { name: 'PAEZ GABRIEL', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GP' },
-    { name: 'OSCARI LUIS', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=LO' },
-    { name: 'PEDERNERA WALTER', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=WP' },
-    { name: 'SANCHEZ GONZALO', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GS' },
-    { name: 'CORONEL DANIEL', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=DC' },
-    { name: 'NUÑEZ VICTOR', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=VN' },
-    { name: 'FIGUEROA EMMANUEL', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=EF' },
-    { name: 'LEGUIZAMON GONZALO', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GL' },
-    { name: 'GRAMAJO MATIAS', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=MG' },
-    { name: 'PEDERNERA MATIAS', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=MP' },
-    { name: 'ARROYO JONATHAN', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=JA' },
-    { name: 'PEDERNERA FERMIN', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=FP' },
-    { name: 'RODRIGUEZ LEANDRO', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=LR' },
-    { name: 'MIANA GABRIEL', avatar: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GM' }
-];
+// src/lib/mock-data.ts
+import type { User } from '@/lib/types';
 
 const initialUsers: User[] = [
     { id: 'admin01', name: 'Admin Principal', email: 'albur1987@gmail.com', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/2C3E50/FFFFFF.png?text=AP' },
@@ -41,6 +12,7 @@ const initialUsers: User[] = [
     { id: 'coord03', name: 'Test Coordinador', email: 'test.coordinador@taller.com', role: 'Coordinador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=TC' },
     { id: 'buyer01', name: 'Pablo Romano', email: 'compras@alburquerquesrl.com.ar', role: 'Comprador', password: '123456', ratePerHour: 0 },
     { id: 'buyer02', name: 'Test Comprador', email: 'test.comprador@taller.com', role: 'Comprador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/1ABC9C/FFFFFF.png?text=TC' },
+    { id: 'totem01', name: 'Terminal Tótem Taller', email: 'totem@taller.com', role: 'Totem', password: '123456' },
     {
         id: 'user01',
         name: 'PAEZ ALBERTO',
@@ -48,7 +20,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=AP'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=AP',
+        visibleEnTotem: true
     },
     {
         id: 'user02',
@@ -57,7 +30,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GP'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GP',
+        visibleEnTotem: true
     },
     {
         id: 'user03',
@@ -66,7 +40,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=LO'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=LO',
+        visibleEnTotem: true
     },
     {
         id: 'user04',
@@ -75,7 +50,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=WP'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=WP',
+        visibleEnTotem: true
     },
     {
         id: 'user05',
@@ -84,7 +60,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GS'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GS',
+        visibleEnTotem: true
     },
     {
         id: 'user06',
@@ -93,7 +70,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=DC'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=DC',
+        visibleEnTotem: true
     },
     {
         id: 'user07',
@@ -102,7 +80,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=VN'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=VN',
+        visibleEnTotem: true
     },
     {
         id: 'user08',
@@ -111,7 +90,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=EF'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=EF',
+        visibleEnTotem: true
     },
     {
         id: 'user09',
@@ -120,7 +100,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GL'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GL',
+        visibleEnTotem: true
     },
     {
         id: 'user10',
@@ -129,7 +110,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=MG'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=MG',
+        visibleEnTotem: true
     },
     {
         id: 'user11',
@@ -138,7 +120,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=MP'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=MP',
+        visibleEnTotem: true
     },
     {
         id: 'user12',
@@ -147,7 +130,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=JA'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=JA',
+        visibleEnTotem: true
     },
     {
         id: 'user13',
@@ -156,7 +140,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=FP'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=FP',
+        visibleEnTotem: true
     },
     {
         id: 'user14',
@@ -165,7 +150,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=LR'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=LR',
+        visibleEnTotem: true
     },
     {
         id: 'user15',
@@ -174,7 +160,8 @@ const initialUsers: User[] = [
         role: 'Operario',
         password: '123456',
         ratePerHour: 0,
-        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GM'
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GM',
+        visibleEnTotem: true
     },
     { 
         id: 'user16', 
@@ -183,210 +170,11 @@ const initialUsers: User[] = [
         role: 'Operario', 
         password: '123456', 
         ratePerHour: 0, 
-        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=TO' 
+        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=TO',
+        visibleEnTotem: false
     },
-    { 
-        id: 'user17', 
-        name: 'Test Operario 2', 
-        email: 'test.operario2@taller.com', 
-        role: 'Operario', 
-        password: '123456', 
-        ratePerHour: 0, 
-        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T2' 
-    },
-    { 
-        id: 'user18', 
-        name: 'Test Operario 3', 
-        email: 'test.operario3@taller.com', 
-        role: 'Operario', 
-        password: '123456', 
-        ratePerHour: 0, 
-        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T3' 
-    },
-    { 
-        id: 'user19', 
-        name: 'Test Operario 4', 
-        email: 'test.operario4@taller.com', 
-        role: 'Operario', 
-        password: '123456', 
-        ratePerHour: 0, 
-        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T4' 
-    },
-    { 
-        id: 'user20', 
-        name: 'Test Operario 5', 
-        email: 'test.operario5@taller.com', 
-        role: 'Operario', 
-        password: '123456', 
-        ratePerHour: 0, 
-        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T5' 
-    },
-    { 
-        id: 'user21', 
-        name: 'Test Operario 6', 
-        email: 'test.operario6@taller.com', 
-        role: 'Operario', 
-        password: '123456', 
-        ratePerHour: 0, 
-        avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=T6' 
-    }
 ];
 
-// We wrap the users array in an object to simulate a mutable "database"
-// that can be updated from different parts of the application.
 export const userDatabase = {
   users: initialUsers,
 };
-
-// Sample OTs that can be used across different pages (Coordinator's view, Operator's search)
-export const initialOts: OT[] = [
-  {
-    id: 'OT-24001',
-    cliente: 'Acindar',
-    marca: 'WEG',
-    type: 'Motor',
-    power: '75 HP',
-    rpm: '1500',
-    tension: '380V',
-    status: 'Ingresado',
-    prioridad: 'Alto',
-    tasks: ['desarmado_presupuesto', 'bobinado', 'armado_ensayos', 'pintura'],
-    fallaAparente: 'Bajo rendimiento y sobrecalentamiento.',
-    observaciones: 'El equipo presenta vibraciones excesivas.'
-  },
-  {
-    id: 'OT-24002',
-    cliente: 'Loma Negra',
-    marca: 'Siemens',
-    type: 'Reductor',
-    power: '50 HP',
-    rpm: '750',
-    tension: '380V',
-    status: 'Ingresado',
-    prioridad: 'Normal',
-    tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'limpieza_partes', 'armado_ensayos'],
-    mecanizadoSubTasks: ['rellenar_eje_rod_lm', 'encamisar_alojamiento_sello_tapa'],
-    fallaAparente: 'Ruido metálico y pérdida de aceite.',
-    observaciones: 'Inspeccionar estado de los engranajes.'
-  },
-  {
-    id: 'OT-24003',
-    cliente: 'Arcor',
-    marca: 'Grundfos',
-    type: 'Bomba',
-    power: '20 HP',
-    rpm: '3000',
-    tension: '380V',
-    status: 'Ingresado',
-    prioridad: 'Urgente',
-    tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'balanceos_dinamicos', 'armado_ensayos'],
-    mecanizadoSubTasks: ['reparar_eje_reten_lom', 'encamisar_pta_eje_inox_ajuste_sello', 'otros'],
-    mecanizadoOtros: 'Ajuste de sello mecánico especial',
-    fallaAparente: 'Fuga por el sello mecánico.',
-    observaciones: 'El cliente solicita cambio de rodamientos preventivo.'
-  },
-  {
-    id: 'OT-24004',
-    cliente: 'Siderar',
-    marca: 'ABB',
-    type: 'Motor',
-    power: '100 HP',
-    rpm: '1500',
-    tension: '380V',
-    status: 'Ingresado',
-    prioridad: 'Alto',
-    tasks: ['desarmado_presupuesto', 'cortado_aislado', 'bobinado', 'barnizado', 'armado_ensayos', 'pintura'],
-    fallaAparente: 'Motor quemado, no arranca.',
-    observaciones: 'Revisar estado del eje.'
-  },
-  {
-    id: 'OT-24005',
-    cliente: 'Techint',
-    marca: 'Voges',
-    type: 'Motor',
-    power: '10 HP',
-    rpm: '1000',
-    tension: '380V',
-    status: 'Ingresado',
-    prioridad: 'Normal',
-    tasks: ['desarmado_presupuesto', 'bobinado', 'armado_ensayos'],
-    fallaAparente: 'Falla a tierra.',
-    observaciones: 'Cliente reporta que el disyuntor salta al intentar arrancar.'
-  },
-  {
-    id: 'OT-24006',
-    cliente: 'YPF',
-    marca: 'KSB',
-    type: 'Bomba',
-    power: '40 HP',
-    rpm: '3000',
-    tension: '380V',
-    status: 'Ingresado',
-    prioridad: 'Normal',
-    tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'armado_ensayos', 'inspeccion_ensayos_informes'],
-    mecanizadoSubTasks: ['reparar_eje_ajuste_polea'],
-    fallaAparente: 'No levanta presión.',
-    observaciones: 'Impulsor con posible desgaste.'
-  },
-  {
-    id: 'OT-24007',
-    cliente: 'Minera Alumbrera',
-    marca: 'SEW Eurodrive',
-    type: 'Reductor',
-    power: '30 HP',
-    rpm: '1500',
-    tension: '380V',
-    status: 'Ingresado',
-    prioridad: 'Normal',
-    tasks: ['desarmado_presupuesto', 'limpieza_partes', 'mecanizado_torneria', 'armado_ensayos'],
-    mecanizadoSubTasks: ['soldar_pata', 'reparar_eje_ajuste_eje_ventilador'],
-    fallaAparente: 'Vibraciones y ruido anormal.',
-    observaciones: ''
-  },
-  {
-    id: 'OT-24008',
-    cliente: 'Ledesma',
-    marca: 'WEG',
-    type: 'Motor',
-    power: '5.5 HP',
-    rpm: '1500',
-    tension: '220V',
-    status: 'Ingresado',
-    prioridad: 'Normal',
-    tasks: ['desarmado_presupuesto', 'bobinado', 'armado_ensayos', 'pintura'],
-    fallaAparente: 'Bajo aislamiento.',
-    observaciones: 'El motor trabaja en un ambiente muy húmedo.'
-  },
-  {
-    id: 'OT-24009',
-    cliente: 'Holcim',
-    marca: 'Siemens',
-    type: 'Motor',
-    power: '125 HP',
-    rpm: '1000',
-    tension: '380V',
-    status: 'Ingresado',
-    prioridad: 'Normal',
-    tasks: ['desarmado_presupuesto', 'cortado_aislado', 'bobinado', 'barnizado', 'armado_ensayos', 'pintura', 'inspeccion_ensayos_informes'],
-    fallaAparente: 'Mantenimiento general programado.',
-    observaciones: 'Realizar megado y verificar estado de rodamientos.'
-  },
-  {
-    id: 'OT-24010',
-    cliente: 'Cervecería Quilmes',
-    marca: 'Ebara',
-    type: 'Bomba',
-    power: '15 HP',
-    rpm: '3000',
-    tension: '380V',
-    status: 'Ingresado',
-    prioridad: 'Alto',
-    tasks: ['desarmado_presupuesto', 'mecanizado_torneria', 'armado_ensayos'],
-    mecanizadoSubTasks: ['rellenar_rect_pta_eje_inox_ajuste_turbina'],
-    fallaAparente: 'Pérdida de caudal.',
-    observaciones: 'El cliente sospecha de desgaste en el impulsor y los anillos.'
-  }
-];
-
-// Start with an empty list of completed tasks
-export const initialCompletedTasks: CompletedTask[] = [];
