@@ -273,25 +273,27 @@ export default function ReportsPage() {
                 );
             }
     
+            // SET ALL OTS IN THE PERIOD TO STATE
             setTotalCostOts(otsInPeriod.length);
+            setCostOts(otsInPeriod);
     
-            const startIndex = (costCurrentPage - 1) * COST_OTS_PER_PAGE;
-            const paginatedOts = otsInPeriod.slice(startIndex, startIndex + COST_OTS_PER_PAGE);
-            setCostOts(paginatedOts);
-    
-            if (paginatedOts.length > 0) {
-                const paginatedOtIds = paginatedOts.map(ot => ot.id);
-                const tasksForPaginatedOtsQuery = query(collection(db, 'tasks'), where('otId', 'in', paginatedOtIds));
-                
-                const tasksForOtsSnapshot = await getDocs(tasksForPaginatedOtsQuery);
+            if (otsInPeriod.length > 0) {
+                const allOtIds = otsInPeriod.map(ot => ot.id);
                 const tasksByOt: Record<string, CompletedTask[]> = {};
-                tasksForOtsSnapshot.docs.forEach(doc => {
-                    const task = doc.data() as CompletedTask;
-                    if (task.status === 'Finalizada') {
-                        if (!tasksByOt[task.otId]) tasksByOt[task.otId] = [];
-                        tasksByOt[task.otId].push(task);
-                    }
-                });
+                
+                // Batch fetches for all tasks belonging to all OTs in the period
+                for (let i = 0; i < allOtIds.length; i += chunkSize) {
+                    const chunk = allOtIds.slice(i, i + chunkSize);
+                    const tasksForOtsQuery = query(collection(db, 'tasks'), where('otId', 'in', chunk));
+                    const tasksForOtsSnapshot = await getDocs(tasksForOtsQuery);
+                    tasksForOtsSnapshot.docs.forEach(doc => {
+                        const task = doc.data() as CompletedTask;
+                        if (task.status === 'Finalizada') {
+                            if (!tasksByOt[task.otId]) tasksByOt[task.otId] = [];
+                            tasksByOt[task.otId].push(task);
+                        }
+                    });
+                }
                 setCostTasksForOts(tasksByOt);
             } else {
                 setCostTasksForOts({});
@@ -301,7 +303,7 @@ export default function ReportsPage() {
         };
     
         fetchCostData();
-    }, [costDateRange, costStatusFilter, costSearchQuery, costCurrentPage]);
+    }, [costDateRange, costStatusFilter, costSearchQuery]);
     
     useEffect(() => {
         setCostCurrentPage(1);
@@ -474,7 +476,6 @@ export default function ReportsPage() {
     const costAnalysisData = useMemo(() => {
         return costOts.map(otDetails => {
             const tasksForThisOt = costTasksForOts[otDetails.id] || [];
-            if (tasksForThisOt.length === 0) return { ...otDetails, breakdown: [], totalActualTime: 0, totalActualCost: 0, totalIdealTime: 0, totalIdealCost: 0 };
             
             const breakdownByTask = tasksForThisOt.map(task => {
                  const user = userDatabase.users.find(u => u.id === task.userId);
@@ -511,7 +512,13 @@ export default function ReportsPage() {
 
     }, [costOts, costTasksForOts]);
     
-    const totalCostPages = Math.ceil(totalCostOts / COST_OTS_PER_PAGE);
+    // UI Pagination calculation
+    const paginatedCostAnalysisData = useMemo(() => {
+        const startIndex = (costCurrentPage - 1) * COST_OTS_PER_PAGE;
+        return costAnalysisData.slice(startIndex, startIndex + COST_OTS_PER_PAGE);
+    }, [costAnalysisData, costCurrentPage]);
+
+    const totalCostPages = Math.ceil(costAnalysisData.length / COST_OTS_PER_PAGE);
 
     const handleExportCosts = () => {
         if (costAnalysisData.length === 0) {
@@ -747,7 +754,7 @@ export default function ReportsPage() {
                      <div className="flex flex-col md:flex-row gap-4 justify-between items-start">
                         <div>
                             <CardTitle>Análisis de Costos por OT</CardTitle>
-                            <CardDescription>Comparación de costos y tiempos reales vs. ideales para cada OT.</CardDescription>
+                            <CardDescription>Comparación de costos y tiempos reales vs. ideales para cada OT del período.</CardDescription>
                         </div>
                         <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
                             <Button variant="outline" size="sm" onClick={handleExportCosts} className="h-10">
@@ -784,7 +791,7 @@ export default function ReportsPage() {
                          <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
                      ) : (
                          <Accordion type="single" collapsible className="w-full">
-                            {costAnalysisData.length > 0 ? costAnalysisData.map(ot => (
+                            {paginatedCostAnalysisData.length > 0 ? paginatedCostAnalysisData.map(ot => (
                                 <AccordionItem value={ot.id} key={ot.id}>
                                     <AccordionTrigger>
                                         <div className="grid grid-cols-2 md:grid-cols-5 items-center w-full pr-4 text-sm text-left">
