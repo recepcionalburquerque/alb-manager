@@ -23,7 +23,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
 
@@ -524,6 +523,7 @@ export default function TotemKioskPage() {
                             onAction={handleTaskAction}
                             currentTime={currentTime}
                             actingUser={actingAsUser}
+                            suspensionCountdown={null}
                         />
                     </div>
                 ) : totemView === 'entry' ? (

@@ -1,4 +1,3 @@
-
 // src/components/task-tracker.tsx
 'use client';
 
@@ -66,7 +65,7 @@ export function TaskTracker({
     isBatchTask = false,
     batchTaskCount = 0,
     currentTime,
-    suspensionCountdown,
+    suspensionCountdown = null,
     onImageChange = () => {},
     actingUser = null
 }: TaskTrackerProps) {
@@ -377,7 +376,7 @@ export function TaskTracker({
     return renderWaitingForAuth();
   }
   
-  if (suspensionCountdown !== null) {
+  if (typeof suspensionCountdown === 'number' && suspensionCountdown >= 0) {
       return renderSuspensionCountdown();
   }
 
