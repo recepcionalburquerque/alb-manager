@@ -1,3 +1,4 @@
+
 // src/app/dashboard/totem/page.tsx
 'use client';
 
@@ -15,7 +16,7 @@ import { TaskTracker } from '@/components/task-tracker';
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { getCurrentTaskForUser, startActivity, updateTask, reEvaluateOtStatus, getIdealTimes, getClients, endActivity, finishCollaborativeTask, completeTask } from '@/lib/firestore';
+import { getCurrentTaskForUser, startActivity, updateTask, reEvaluateOtStatus, getIdealTimes, getClients, endActivity, finishCollaborativeTask, completeTask, createAuthorizationRequest } from '@/lib/firestore';
 import type { CurrentTaskInfo, OT, User, TaskStatus, Priority, IdealTime, ClientWithId, CompletedTask } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +26,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
+import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
@@ -35,15 +37,6 @@ const getStatusColor = (status: string) => {
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
         case 'Esperando Autorización': return "bg-yellow-600 text-white hover:bg-yellow-600";
-        default: return "bg-gray-400";
-    }
-};
-
-const getPriorityBadgeColor = (priority?: Priority) => {
-    switch (priority) {
-        case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
-        case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
-        case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
         default: return "bg-gray-400";
     }
 };
@@ -127,7 +120,6 @@ export default function TotemKioskPage() {
             const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
             setUserTasks(tasks);
 
-            // Handle session takeover logic
             const currentActive = tasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status));
             if (currentActive) {
                 const isDifferentTab = currentActive.activeTabId && currentActive.activeTabId !== tabId;
@@ -348,6 +340,53 @@ export default function TotemKioskPage() {
             
             await reEvaluateOtStatus(activeTask.otId);
             toast({ title: "Tarea Finalizada" });
+            setActingAsUser(null);
+            setTotemView('wall');
+        } else if (action === 'suspend') {
+            const currentSessionTime = activeTask.status === 'En Proceso' ? Math.floor((now - (activeTask.lastStartTime || now)) / 1000) : 0;
+            const finalTime = (activeTask.accumulatedTime || 0) + currentSessionTime;
+
+            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: currentSessionTime });
+            }
+
+            await updateTask(activeTask.uniqueId, {
+                status: 'Suspendida',
+                suspensionReason: payload.reason,
+                accumulatedTime: finalTime,
+                lastStartTime: null,
+                suspensionTimestamp: now
+            });
+
+            toast({ title: "Tarea Suspendida" });
+            setActingAsUser(null);
+            setTotemView('wall');
+        } else if (action === 'request_suspend') {
+            const currentSessionTime = activeTask.status === 'En Proceso' ? Math.floor((now - (activeTask.lastStartTime || now)) / 1000) : 0;
+            const finalTime = (activeTask.accumulatedTime || 0) + currentSessionTime;
+
+            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: currentSessionTime });
+            }
+
+            const updates = {
+                status: 'Esperando Autorización' as TaskStatus,
+                accumulatedTime: finalTime,
+                lastStartTime: null,
+                requestTime: now
+            };
+
+            await updateTask(activeTask.uniqueId, updates);
+            
+            await createAuthorizationRequest({
+                ...activeTask,
+                ...updates,
+                taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
+                suspensionReason: payload.reason,
+                elapsedTime: activeTask.elapsedTime || 0
+            });
+
+            toast({ title: "Solicitud Enviada" });
             setActingAsUser(null);
             setTotemView('wall');
         }
