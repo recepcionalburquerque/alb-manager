@@ -15,20 +15,13 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { CurrentTaskInfo, AppSettings } from '@/lib/types';
+import type { CurrentTaskInfo, AppSettings, User } from '@/lib/types';
 import { format, toZonedTime } from 'date-fns-tz';
 import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration, findAndRemoveAnomalousPauses, getAppSettings, saveAppSettings } from '@/lib/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { es } from 'date-fns/locale';
-
-interface User {
-  id: string;
-  name: string;
-  role: 'Administrador' | 'Operario' | 'Coordinador' | 'Comprador';
-  avatarUrl?: string;
-}
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
@@ -225,7 +218,7 @@ export default function DebugToolsPage() {
             }
         } catch (error) {
             console.error("Error correcting pause data:", error);
-            toast({ title: "Error de Corrección", description: "No se pudo realizar la operación.", variant: "destructive" });
+            toast({ title: "Error de Corrección", description: "No se pudo realizar la operation.", variant: "destructive" });
         } finally {
             setIsCorrecting(false);
             setIsCorrectPauseAlertOpen(false);
@@ -474,7 +467,7 @@ export default function DebugToolsPage() {
                                         <TableCell className="text-right">
                                             <Button 
                                                 variant="destructive" 
-                                                onClick={() => handleOpenClearTaskAlert(user as User)}
+                                                onClick={() => handleOpenClearTaskAlert(user)}
                                                 disabled={!isActive}
                                             >
                                                 Forzar Limpieza de Estado
@@ -663,7 +656,3 @@ export default function DebugToolsPage() {
         </div>
     );
 }
-
-    
-
-    

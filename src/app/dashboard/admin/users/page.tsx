@@ -1,4 +1,4 @@
-
+// src/app/dashboard/admin/users/page.tsx
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, User, Trash2, Edit, Search, CheckCircle } from "lucide-react";
+import { PlusCircle, MoreHorizontal, User as UserIcon, Trash2, Edit, Search, CheckCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -18,16 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { userDatabase } from '@/lib/mock-data';
 import { SESSIONS_KEY, useTabSession } from '@/hooks/use-tab-session';
-
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: 'Administrador' | 'Coordinador' | 'Operario' | 'Comprador';
-  ratePerHour?: number;
-  avatarUrl?: string;
-}
+import type { User } from '@/lib/types';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
@@ -112,8 +103,6 @@ export default function UsersPage() {
         if (userIndex > -1) {
             userDatabase.users[userIndex].ratePerHour = newRate;
             setUsers([...userDatabase.users]);
-            // Here you might want to save to a persistent backend in a real app
-            // For now, it updates the mock database in memory
         }
     };
 
@@ -123,16 +112,18 @@ export default function UsersPage() {
             case 'Coordinador': return 'secondary';
             case 'Comprador': return 'secondary';
             case 'Operario': return 'outline';
+            case 'Totem': return 'secondary';
             default: return 'outline';
         }
     }
     
     const filteredAndSortedUsers = useMemo(() => {
-        const roleOrder = {
+        const roleOrder: Record<User['role'], number> = {
             'Administrador': 1,
             'Coordinador': 2,
             'Comprador': 3,
-            'Operario': 4
+            'Operario': 4,
+            'Totem': 5
         };
 
         return users
@@ -149,7 +140,7 @@ export default function UsersPage() {
     }, [users, searchQuery]);
 
     if (!isClient) {
-        return null; // or a loading skeleton
+        return null;
     }
 
     return (
@@ -224,7 +215,6 @@ export default function UsersPage() {
                                         </Badge>
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
-                                        {/* Placeholder for future functionality */}
                                         N/A
                                     </TableCell>
                                     <TableCell className="text-right">
@@ -278,7 +268,6 @@ export default function UsersPage() {
                 </CardContent>
             </Card>
             
-            {/* Edit User Dialog */}
             <Dialog open={!!editUser} onOpenChange={(open) => !open && setEditUser(null)}>
                 <DialogContent className="sm:max-w-[425px]">
                     <DialogHeader>
@@ -303,6 +292,7 @@ export default function UsersPage() {
                                     <SelectItem value="Coordinador">Coordinador</SelectItem>
                                     <SelectItem value="Comprador">Comprador</SelectItem>
                                     <SelectItem value="Administrador">Administrador</SelectItem>
+                                    <SelectItem value="Totem">Tótem</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
