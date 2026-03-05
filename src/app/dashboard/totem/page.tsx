@@ -6,23 +6,23 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench } from 'lucide-react';
+import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench, Edit } from 'lucide-react';
 import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, where, getDocs, doc, updateDoc, setDoc } from 'firebase/firestore';
+import { collection, query, onSnapshot, where, getDocs, doc, updateDoc, setDoc, addDoc, deleteField } from 'firebase/firestore';
 import { userDatabase } from '@/lib/mock-data';
 import { LiveTaskTimer } from '@/components/live-task-timer';
 import { PriorityIcon } from '@/components/priority-icon';
 import { TaskTracker } from '@/components/task-tracker';
-import { availableTasks, VARNISH_SESSION_TASK_ID, VARNISH_TASK_ID } from '@/lib/constants';
+import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { getCurrentTaskForUser, startActivity, updateTask, reEvaluateOtStatus, getIdealTimes, getClients } from '@/lib/firestore';
-import type { CurrentTaskInfo, OT, User, TaskStatus, Priority, IdealTime, ClientWithId } from '@/lib/types';
+import { getCurrentTaskForUser, startActivity, updateTask, reEvaluateOtStatus, getIdealTimes, getClients, endActivity, finishCollaborativeTask, completeTask } from '@/lib/firestore';
+import type { CurrentTaskInfo, OT, User, TaskStatus, Priority, IdealTime, ClientWithId, CompletedTask } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
@@ -47,6 +47,18 @@ const getPriorityBadgeColor = (priority?: Priority) => {
     }
 };
 
+type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
+
+type AggregatedTask = CurrentTaskInfo & { 
+    userName: string, 
+    taskName: string, 
+    clientName: string, 
+    sector: string,
+    isVarnishSession: boolean;
+};
+
+type DisplayItem = AggregatedTask;
+
 export default function TotemKioskPage() {
     const { logout, tabId } = useTabSession();
     const { toast } = useToast();
@@ -54,34 +66,25 @@ export default function TotemKioskPage() {
     const [ots, setOts] = useState<OT[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     
-    // Identity state
     const [actingAsUser, setActingAsUser] = useState<User | null>(null);
     const [isConfirmingIdentity, setIsConfirmingIdentity] = useState<User | null>(null);
     const [lastActivity, setLastActivity] = useState(Date.now());
-    
-    // View state
     const [totemView, setTotemView] = useState<'wall' | 'console' | 'entry'>('wall');
 
-    // Filtered tasks for the acting user
     const [userTasks, setUserTasks] = useState<CurrentTaskInfo[]>([]);
     const activeTask = useMemo(() => userTasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status)), [userTasks]);
     const suspendedTasks = useMemo(() => userTasks.filter(t => t.status === 'Suspendida'), [userTasks]);
-    const assignedTasks = useMemo(() => userTasks.filter(t => t.status === 'Pendiente'), [userTasks]);
+    const assignedTasks = useMemo(() => userTasks.filter(t => t.status === 'Pendiente' && !t.collaborationInfo?.isCollaborator), [userTasks]);
 
-    // Manual Entry state
     const [otSearchQuery, setOtSearchQuery] = useState('');
     const [foundOt, setFoundOt] = useState<OT | null>(null);
     const [pendingTasksForOt, setPendingTasksForOt] = useState<CurrentTaskInfo[]>([]);
     const [selectedEntryTaskId, setSelectedEntryTaskId] = useState('');
-    const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
-    const [allClients, setAllClients] = useState<ClientWithId[]>([]);
 
-    // Filter operators visible in totem
     const operators = useMemo(() => {
         return userDatabase.users.filter(u => u.role === 'Operario' && u.visibleEnTotem);
     }, []);
 
-    // 1. GLOBAL LISTENERS (Wall Data)
     useEffect(() => {
         const tasksQuery = query(
             collection(db, 'tasks'), 
@@ -97,16 +100,12 @@ export default function TotemKioskPage() {
             setOts(snapshot.docs.map(doc => doc.data() as OT));
         });
 
-        getIdealTimes().then(setIdealTimes);
-        getClients().then(setAllClients);
-
         return () => {
             tasksUnsub();
             otsUnsub();
         };
     }, []);
 
-    // 2. USER-SPECIFIC LISTENER (When an operator is acting)
     useEffect(() => {
         if (!actingAsUser) {
             setUserTasks([]);
@@ -120,7 +119,6 @@ export default function TotemKioskPage() {
         return () => unsub();
     }, [actingAsUser]);
 
-    // 3. INACTIVITY TIMER
     const resetTimer = useCallback(() => setLastActivity(Date.now()), []);
 
     useEffect(() => {
@@ -136,7 +134,6 @@ export default function TotemKioskPage() {
             }
         }, 5000);
 
-        // Global activity listener
         const handleActivity = () => resetTimer();
         window.addEventListener('mousedown', handleActivity);
         window.addEventListener('touchstart', handleActivity);
@@ -148,7 +145,6 @@ export default function TotemKioskPage() {
         };
     }, [actingAsUser, lastActivity, resetTimer, toast]);
 
-    // 4. MANUAL ENTRY LOGIC
     useEffect(() => {
         const queryStr = otSearchQuery.trim().toLowerCase();
         if (queryStr === '') {
@@ -181,7 +177,6 @@ export default function TotemKioskPage() {
         fetchPending();
     }, [foundOt]);
 
-    // ACTIONS
     const handleSelectUser = (u: User) => {
         setIsConfirmingIdentity(u);
     };
@@ -204,6 +199,8 @@ export default function TotemKioskPage() {
                 accumulatedTime: task.accumulatedTime || 0,
                 activeTabId: tabId,
                 lastHeartbeat: now,
+                suspensionReason: deleteField(),
+                suspensionTimestamp: deleteField(),
             });
             resetTimer();
         } catch (error) {
@@ -241,35 +238,76 @@ export default function TotemKioskPage() {
         }
     };
 
-    const handleTaskAction = async (action: any, payload?: any) => {
+    const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!actingAsUser || !activeTask) return;
-        // In this stage, we simulate the action or call the generic handler
-        // The TaskTracker already calls onAction which we'll implement here
         const now = Date.now();
         resetTimer();
 
+        const historyRef = collection(db, 'tasks', activeTask.uniqueId, 'history');
+
         if (action === 'pause') {
+            const currentSessionTime = Math.floor((now - (activeTask.lastStartTime || now)) / 1000);
+            const newAccumulated = (activeTask.accumulatedTime || 0) + currentSessionTime;
+            
             await updateTask(activeTask.uniqueId, { 
                 status: 'Pausada', 
-                accumulatedTime: activeTask.accumulatedTime + Math.floor((now - (activeTask.lastStartTime || now)) / 1000),
+                accumulatedTime: newAccumulated,
                 lastStartTime: null,
-                lastPauseStartTime: now
+                activePauseId: await startActivity({
+                    userId: actingAsUser.id,
+                    date: new Date().toISOString().split('T')[0],
+                    startTime: now,
+                    type: 'pause'
+                })
             });
+            if (activeTask.lastStartTime) {
+                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: currentSessionTime });
+            }
         } else if (action === 'resume') {
-            await updateTask(activeTask.uniqueId, { 
-                status: 'En Proceso', 
-                lastStartTime: now,
-                lastHeartbeat: now
-            });
+            let updates: any = { status: 'En Proceso', lastStartTime: now, lastHeartbeat: now };
+            if (payload?.fromLunch && activeTask.activeLunchId) {
+                await endActivity(activeTask.activeLunchId, now);
+                updates.activeLunchId = null;
+            } else if (activeTask.activePauseId) {
+                await endActivity(activeTask.activePauseId, now, payload?.reason);
+                updates.activePauseId = null;
+            }
+            await updateTask(activeTask.uniqueId, updates);
         } else if (action === 'finish') {
-            // Complex logic already exists in firestore.ts, we'd call completeTask here
+            const currentSessionTime = activeTask.status === 'En Proceso' ? Math.floor((now - (activeTask.lastStartTime || now)) / 1000) : 0;
+            const finalTime = (activeTask.accumulatedTime || 0) + currentSessionTime;
+
+            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: currentSessionTime });
+            }
+
+            const isLeader = !activeTask.collaborationInfo?.isCollaborator && activeTask.collaborationInfo?.collaborators;
+            
+            if (isLeader) {
+                await finishCollaborativeTask(activeTask, payload.notes || '');
+            } else {
+                const newCompletedTask: CompletedTask = {
+                    ...activeTask,
+                    status: 'Finalizada',
+                    accumulatedTime: finalTime,
+                    actualTime: finalTime - (activeTask.elapsedTime || 0),
+                    date: new Date().toLocaleDateString('es-AR'),
+                    userId: actingAsUser.id,
+                    taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
+                    completionStatus: activeTask.completionStatus || 'Finalizada',
+                    completionTimestamp: now,
+                    notes: payload.notes || '',
+                };
+                await completeTask(newCompletedTask);
+            }
+            
+            await reEvaluateOtStatus(activeTask.otId);
             toast({ title: "Tarea Finalizada" });
             setActingAsUser(null);
             setTotemView('wall');
         }
     };
 
-    // DATA AGGREGATION FOR WALL
     const aggregatedWallData = useMemo(() => {
         const otsMap = new Map(ots.map(ot => [ot.id, ot]));
         return operators.map(op => {
@@ -293,7 +331,6 @@ export default function TotemKioskPage() {
         );
     }
 
-    // RENDER: WALL (Standby)
     if (totemView === 'wall') {
         return (
             <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col">
@@ -307,7 +344,7 @@ export default function TotemKioskPage() {
                     </Button>
                 </header>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 flex-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 flex-1 overflow-y-auto pr-2">
                     {aggregatedWallData.map(({ user, task }) => (
                         <Card 
                             key={user.id} 
@@ -366,10 +403,6 @@ export default function TotemKioskPage() {
                     ))}
                 </div>
 
-                <footer className="text-center pt-6">
-                    <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest opacity-50">ALB Manager v2.0 - Terminal de Piso</p>
-                </footer>
-
                 <AlertDialog open={!!isConfirmingIdentity} onOpenChange={() => setIsConfirmingIdentity(null)}>
                     <AlertDialogContent className="sm:max-w-md">
                         <AlertDialogHeader>
@@ -388,7 +421,6 @@ export default function TotemKioskPage() {
         );
     }
 
-    // RENDER: CONSOLE (Active or Hybrid)
     return (
         <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col">
             <header className="flex items-center justify-between">
@@ -407,9 +439,8 @@ export default function TotemKioskPage() {
                 </div>
             </header>
 
-            <div className="flex-1 space-y-8">
+            <div className="flex-1 space-y-8 overflow-y-auto">
                 {activeTask ? (
-                    // VIEW: TASK TRACKER
                     <div className="max-w-4xl mx-auto space-y-6">
                         <Card>
                             <CardHeader>
@@ -427,12 +458,11 @@ export default function TotemKioskPage() {
                             taskName={activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'Tarea'}
                             suggestedTime={activeTask.suggestedTime}
                             onAction={handleTaskAction}
-                            currentTime={activeTask.accumulatedTime + (activeTask.status === 'En Proceso' && activeTask.lastStartTime ? Math.floor((Date.now() - activeTask.lastStartTime) / 1000) : 0)}
+                            currentTime={currentTime}
                             actingUser={actingAsUser}
                         />
                     </div>
                 ) : totemView === 'entry' ? (
-                    // VIEW: MANUAL ENTRY (SEARCH)
                     <Card className="max-w-3xl mx-auto">
                         <CardHeader>
                             <CardTitle>Iniciar Nueva Tarea</CardTitle>
@@ -486,9 +516,7 @@ export default function TotemKioskPage() {
                         </CardFooter>
                     </Card>
                 ) : (
-                    // VIEW: HYBRID CONSOLE (Free Operator)
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                        {/* Section 1: Actions */}
                         <div className="space-y-6">
                             <Card className="border-primary/20 shadow-md">
                                 <CardHeader>
@@ -507,7 +535,6 @@ export default function TotemKioskPage() {
                             </Card>
                         </div>
 
-                        {/* Section 2: Suspended */}
                         <div className="lg:col-span-2 space-y-6">
                             <Card>
                                 <CardHeader>
