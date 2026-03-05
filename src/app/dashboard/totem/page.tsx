@@ -79,7 +79,7 @@ export default function TotemKioskPage() {
                 task: {
                     ...task,
                     displayTaskName: taskLabel,
-                    client: ot?.cliente || task.details.client || 'N/A',
+                    client: ot?.cliente || task.details.cliente || 'N/A',
                     priority: ot?.prioridad || task.details.prioridad,
                     isVarnish
                 }
