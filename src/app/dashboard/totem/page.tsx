@@ -1,4 +1,3 @@
-
 // src/app/dashboard/totem/page.tsx
 'use client';
 
@@ -24,16 +23,19 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Separator } from '@/components/ui/separator';
 
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
 
 const getStatusColor = (status: string) => {
     switch (status) {
-        case 'En Proceso': return "bg-blue-500 text-white";
-        case 'Pausada': return "bg-orange-500 text-white";
-        case 'En Almuerzo': return "bg-yellow-400 text-black";
-        case 'Esperando Autorización': return "bg-yellow-600 text-white";
+        case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
+        case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
+        case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
+        case 'Esperando Autorización': return "bg-yellow-600 text-white hover:bg-yellow-600";
         default: return "bg-gray-400";
     }
 };
@@ -47,8 +49,6 @@ const getPriorityBadgeColor = (priority?: Priority) => {
     }
 };
 
-type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
-
 type AggregatedTask = CurrentTaskInfo & { 
     userName: string, 
     taskName: string, 
@@ -57,7 +57,14 @@ type AggregatedTask = CurrentTaskInfo & {
     isVarnishSession: boolean;
 };
 
-type DisplayItem = AggregatedTask;
+type CollaborationGroup = {
+    isGroup: true;
+    leader: AggregatedTask;
+    collaborators: AggregatedTask[];
+    groupId: string;
+};
+
+type DisplayItem = AggregatedTask | CollaborationGroup;
 
 export default function TotemKioskPage() {
     const { logout, tabId } = useTabSession();
@@ -72,6 +79,8 @@ export default function TotemKioskPage() {
     const [totemView, setTotemView] = useState<'wall' | 'console' | 'entry'>('wall');
 
     const [userTasks, setUserTasks] = useState<CurrentTaskInfo[]>([]);
+    const [currentTime, setCurrentTime] = useState(0);
+
     const activeTask = useMemo(() => userTasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status)), [userTasks]);
     const suspendedTasks = useMemo(() => userTasks.filter(t => t.status === 'Suspendida'), [userTasks]);
     const assignedTasks = useMemo(() => userTasks.filter(t => t.status === 'Pendiente' && !t.collaborationInfo?.isCollaborator), [userTasks]);
@@ -144,6 +153,23 @@ export default function TotemKioskPage() {
             window.removeEventListener('touchstart', handleActivity);
         };
     }, [actingAsUser, lastActivity, resetTimer, toast]);
+
+    useEffect(() => {
+        // Update the timer
+        let interval: NodeJS.Timeout | null = null;
+        if (activeTask?.status === 'En Proceso') {
+            interval = setInterval(() => {
+                const now = Date.now();
+                const activeDuration = Math.floor((now - (activeTask.lastStartTime || now)) / 1000);
+                setCurrentTime((activeTask.accumulatedTime || 0) + activeDuration);
+            }, 1000);
+        } else {
+            setCurrentTime(activeTask?.accumulatedTime || 0);
+        }
+        return () => {
+            if (interval) clearInterval(interval);
+        };
+    }, [activeTask]);
 
     useEffect(() => {
         const queryStr = otSearchQuery.trim().toLowerCase();
