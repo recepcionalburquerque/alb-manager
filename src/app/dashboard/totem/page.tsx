@@ -22,7 +22,6 @@ const getStatusColor = (status: string) => {
         case 'En Proceso': return "bg-blue-500 text-white";
         case 'Pausada': return "bg-orange-500 text-white";
         case 'En Almuerzo': return "bg-yellow-400 text-black";
-        case 'Suspendida': return "bg-purple-500 text-white";
         case 'Esperando Autorización': return "bg-yellow-600 text-white";
         default: return "bg-gray-400";
     }
@@ -40,9 +39,11 @@ export default function TotemKioskPage() {
     }, []);
 
     useEffect(() => {
+        // We exclude "Suspendida" because in Stand-by mode at the Totem, 
+        // those operators should appear as "Available" to take or resume work.
         const tasksQuery = query(
             collection(db, 'tasks'), 
-            where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Suspendida", "Esperando Autorización"])
+            where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"])
         );
 
         const tasksUnsub = onSnapshot(tasksQuery, (snapshot) => {
@@ -162,7 +163,7 @@ export default function TotemKioskPage() {
                                 ) : (
                                     <div className="flex flex-col items-center justify-center py-8 opacity-20 grayscale">
                                         <UserIcon className="h-16 w-16 mb-2" />
-                                        <p className="text-sm font-bold uppercase tracking-widest">Sin Actividad</p>
+                                        <p className="text-sm font-bold uppercase tracking-widest">Disponible</p>
                                     </div>
                                 )}
                             </CardContent>
