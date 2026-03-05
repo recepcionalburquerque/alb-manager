@@ -80,6 +80,7 @@ export default function TotemKioskPage() {
 
     const [userTasks, setUserTasks] = useState<CurrentTaskInfo[]>([]);
     const [currentTime, setCurrentTime] = useState(0);
+    const [isSyncPaused, setIsSyncPaused] = useState(false);
 
     const activeTask = useMemo(() => userTasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status)), [userTasks]);
     const suspendedTasks = useMemo(() => userTasks.filter(t => t.status === 'Suspendida'), [userTasks]);
@@ -118,15 +119,35 @@ export default function TotemKioskPage() {
     useEffect(() => {
         if (!actingAsUser) {
             setUserTasks([]);
+            setIsSyncPaused(false);
             return;
         }
 
         const q = query(collection(db, 'tasks'), where('userId', '==', actingAsUser.id));
         const unsub = onSnapshot(q, (snapshot) => {
-            setUserTasks(snapshot.docs.map(doc => doc.data() as CurrentTaskInfo));
+            const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
+            setUserTasks(tasks);
+
+            // Handle session takeover logic
+            const currentActive = tasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status));
+            if (currentActive) {
+                const isDifferentTab = currentActive.activeTabId && currentActive.activeTabId !== tabId;
+                const isStale = !currentActive.lastHeartbeat || (Date.now() - currentActive.lastHeartbeat > HEARTBEAT_THRESHOLD);
+
+                if (isDifferentTab && isStale) {
+                    updateTask(currentActive.uniqueId, { activeTabId: tabId, lastHeartbeat: Date.now() });
+                    setIsSyncPaused(false);
+                } else if (isDifferentTab && !isStale) {
+                    setIsSyncPaused(true);
+                } else {
+                    setIsSyncPaused(false);
+                }
+            } else {
+                setIsSyncPaused(false);
+            }
         });
         return () => unsub();
-    }, [actingAsUser]);
+    }, [actingAsUser, tabId]);
 
     const resetTimer = useCallback(() => setLastActivity(Date.now()), []);
 
@@ -155,7 +176,6 @@ export default function TotemKioskPage() {
     }, [actingAsUser, lastActivity, resetTimer, toast]);
 
     useEffect(() => {
-        // Update the timer
         let interval: NodeJS.Timeout | null = null;
         if (activeTask?.status === 'En Proceso') {
             interval = setInterval(() => {
@@ -466,7 +486,25 @@ export default function TotemKioskPage() {
             </header>
 
             <div className="flex-1 space-y-8 overflow-y-auto">
-                {activeTask ? (
+                {isSyncPaused ? (
+                    <div className="max-w-xl mx-auto py-12">
+                        <Card className="border-yellow-500 bg-yellow-50">
+                            <CardHeader className="text-center">
+                                <AlertTriangle className="mx-auto h-16 w-16 text-yellow-600 mb-2" />
+                                <CardTitle className="text-yellow-800 text-2xl">Tarea abierta en otro dispositivo</CardTitle>
+                                <CardDescription className="text-yellow-700 text-lg">
+                                    Esta tarea se está gestionando desde otro celular o PC.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="text-center space-y-4">
+                                <p className="text-yellow-800">
+                                    Para operar desde aquí, debe cerrar la aplicación en el otro dispositivo. El Tótem tomará el control automáticamente en 30 segundos si no hay actividad en el otro lugar.
+                                </p>
+                                <Loader2 className="mx-auto h-8 w-8 animate-spin text-yellow-600" />
+                            </CardContent>
+                        </Card>
+                    </div>
+                ) : activeTask ? (
                     <div className="max-w-4xl mx-auto space-y-6">
                         <Card>
                             <CardHeader>
@@ -546,17 +584,16 @@ export default function TotemKioskPage() {
                         <div className="space-y-6">
                             <Card className="border-primary/20 shadow-md">
                                 <CardHeader>
-                                    <CardTitle className="flex items-center gap-2"><PlusCircle /> Nueva Tarea</CardTitle>
+                                    <CardTitle className="flex items-center gap-2"><PlusCircle /> Iniciar Trabajo</CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
-                                    <Button size="lg" className="w-full h-20 text-xl flex flex-col gap-1" onClick={() => setTotemView('entry')}>
-                                        <Edit className="h-6 w-6" />
+                                    <Button size="lg" className="w-full h-24 text-2xl flex flex-col gap-1 shadow-sm" onClick={() => setTotemView('entry')}>
+                                        <Edit className="h-8 w-8" />
                                         <span>Ingreso Manual</span>
                                     </Button>
-                                    <Button size="lg" variant="outline" className="w-full h-20 text-xl flex flex-col gap-1 border-primary/30" disabled>
-                                        <FuelCanIcon className="h-6 w-6" />
-                                        <span>Lote Barnizado</span>
-                                    </Button>
+                                    <p className="text-sm text-center text-muted-foreground italic px-4">
+                                        Use esta opción para buscar una OT por número y elegir la tarea a realizar.
+                                    </p>
                                 </CardContent>
                             </Card>
                         </div>
