@@ -1,4 +1,6 @@
 // src/hooks/use-notification-counts.ts
+'use client';
+
 import { useState, useEffect } from 'react';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';

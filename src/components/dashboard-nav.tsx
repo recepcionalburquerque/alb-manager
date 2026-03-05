@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -12,6 +11,7 @@ import { useNotificationCounts } from '@/hooks/use-notification-counts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { useEffect, useState, ForwardRefExoticComponent, RefAttributes, ElementType } from 'react';
 import { SpoolIcon } from '@/components/icons/spool-icon';
+import type { UserRole } from '@/lib/types';
 
 // Define explicit types for navigation items
 type NavIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> | ElementType;
@@ -130,7 +130,6 @@ const navItems: {
 };
 
 
-type UserRole = 'Administrador' | 'Operario' | 'Coordinador' | 'Comprador';
 type NavRole = keyof typeof navItems;
 
 
@@ -140,6 +139,7 @@ const mapUserRoleToNavRole = (userRole: UserRole): NavRole => {
         case 'Coordinador': return 'coordinador';
         case 'Comprador': return 'comprador';
         case 'Operario': return 'operario';
+        case 'Totem': return 'operario'; // Default fallback, though totem doesn't use sidebar
         default: return 'operario';
     }
 }
