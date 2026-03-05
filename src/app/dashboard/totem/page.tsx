@@ -15,7 +15,7 @@ import { TaskTracker } from '@/components/task-tracker';
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { updateTask, reEvaluateOtStatus, startActivity, endActivity, finishCollaborativeTask, completeTask, createAuthorizationRequest } from '@/lib/firestore';
+import { updateTask, reEvaluateOtStatus, startActivity, endActivity, finishCollaborativeTask, completeTask, createAuthorizationRequest, getCurrentTaskForUser } from '@/lib/firestore';
 import type { CurrentTaskInfo, OT, User, TaskStatus, CompletedTask } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,6 +57,15 @@ type CollaborationGroup = {
 };
 
 type DisplayItem = AggregatedTask | CollaborationGroup;
+
+const getPriorityColor = (priority?: 'Normal' | 'Alto' | 'Urgente') => {
+    switch (priority) {
+        case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+        case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+        case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
+        default: return "bg-gray-400";
+    }
+};
 
 export default function TotemKioskPage() {
     const { logout, tabId } = useTabSession();
@@ -128,7 +137,6 @@ export default function TotemKioskPage() {
             const currentActive = tasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status));
             
             if (currentActive) {
-                // Heartbeat / Sync logic
                 const isDifferentTab = currentActive.activeTabId && currentActive.activeTabId !== tabId;
                 const isStale = !currentActive.lastHeartbeat || (Date.now() - currentActive.lastHeartbeat > HEARTBEAT_THRESHOLD);
 
@@ -141,7 +149,6 @@ export default function TotemKioskPage() {
                     setIsSyncPaused(false);
                 }
 
-                // Rejection detection logic
                 if (currentActive.status === 'En Proceso' && !currentActive.lastStartTime) {
                     if (prevStatusRef.current === 'Esperando Autorización' || !prevStatusRef.current) {
                         if (rejectionCountdown === null) {
@@ -369,16 +376,28 @@ export default function TotemKioskPage() {
         fetchPending();
     }, [foundOt]);
 
-    const handleSelectUser = (u: User) => {
+    const handleSelectUser = async (u: User) => {
         setIsConfirmingIdentity(u);
     };
 
-    const confirmIdentity = () => {
+    const confirmIdentity = async () => {
         if (!isConfirmingIdentity) return;
-        setActingAsUser(isConfirmingIdentity);
+        
+        const opUser = isConfirmingIdentity;
+        setActingAsUser(opUser);
         setIsConfirmingIdentity(null);
         setTotemView('console');
         resetTimer();
+
+        const opActiveTask = await getCurrentTaskForUser(opUser.id);
+        if (opActiveTask) {
+            const isDifferentTab = opActiveTask.activeTabId && opActiveTask.activeTabId !== tabId;
+            const isStale = !opActiveTask.lastHeartbeat || (Date.now() - opActiveTask.lastHeartbeat > HEARTBEAT_THRESHOLD);
+            
+            if (isDifferentTab && isStale) {
+                await updateTask(opActiveTask.uniqueId, { activeTabId: tabId, lastHeartbeat: Date.now() });
+            }
+        }
     };
 
     const handleResumeTask = async (task: CurrentTaskInfo) => {
@@ -563,22 +582,30 @@ export default function TotemKioskPage() {
 
             <div className="flex-1 space-y-8 overflow-y-auto">
                 {isSyncPaused ? (
-                    <div className="max-w-xl mx-auto py-12">
-                        <Card className="border-yellow-500 bg-yellow-50">
-                            <CardHeader className="text-center">
-                                <AlertTriangle className="mx-auto h-16 w-16 text-yellow-600 mb-2" />
-                                <CardTitle className="text-yellow-800 text-2xl">Tarea abierta en otro dispositivo</CardTitle>
-                                <CardDescription className="text-yellow-700 text-lg">
-                                    Esta tarea se está gestionando desde otro celular o PC.
+                    <div className="max-w-xl mx-auto py-12 text-center space-y-6 animate-in zoom-in-95">
+                        <Card className="border-yellow-500 bg-yellow-50 shadow-xl">
+                            <CardHeader>
+                                <AlertTriangle className="mx-auto h-20 w-20 text-yellow-600 mb-2" />
+                                <CardTitle className="text-yellow-800 text-3xl">Tarea abierta en otro dispositivo</CardTitle>
+                                <CardDescription className="text-yellow-700 text-xl">
+                                    Hemos detectado actividad reciente en tu celular o PC.
                                 </CardDescription>
                             </CardHeader>
-                            <CardContent className="text-center space-y-4">
-                                <p className="text-yellow-800">
-                                    Para operar desde aquí, debe cerrar la aplicación en el otro dispositivo. El Tótem tomará el control automáticamente en 30 segundos si no hay actividad en el otro lugar.
+                            <CardContent className="space-y-6 pb-8">
+                                <p className="text-yellow-800 text-lg">
+                                    Para evitar errores en el registro de tiempo, el Tótem bloquea el acceso mientras el otro dispositivo esté activo.
                                 </p>
-                                <Loader2 className="mx-auto h-8 w-8 animate-spin text-yellow-600" />
+                                <div className="p-4 bg-white/50 rounded-lg border border-yellow-200">
+                                    <p className="font-semibold text-yellow-900">¿Qué debes hacer?</p>
+                                    <p className="text-sm text-yellow-800">Cierra la aplicación en tu celular. El Tótem tomará el control automáticamente en unos segundos.</p>
+                                </div>
+                                <div className="flex flex-col items-center gap-2 pt-2">
+                                    <Loader2 className="h-10 w-10 animate-spin text-yellow-600" />
+                                    <span className="text-xs font-bold text-yellow-600 uppercase">Sincronizando...</span>
+                                </div>
                             </CardContent>
                         </Card>
+                        <Button variant="ghost" onClick={() => { setActingAsUser(null); setTotemView('wall'); }}>Volver al Muro</Button>
                     </div>
                 ) : rejectionCountdown !== null ? (
                     <div className="max-w-md mx-auto py-12">
@@ -751,7 +778,7 @@ export default function TotemKioskPage() {
                                                     <div className="flex-1">
                                                         <div className="flex items-center gap-3">
                                                             <p className="font-bold font-mono text-lg">{t.otId}</p>
-                                                            <Badge className={cn("text-xs font-bold", getStatusColor(t.status))}>{t.details.prioridad || 'Normal'}</Badge>
+                                                            <Badge className={cn("text-xs font-bold", getPriorityColor(t.details.prioridad))}>{t.details.prioridad || 'Normal'}</Badge>
                                                         </div>
                                                         <p className="text-muted-foreground">{t.details.cliente}</p>
                                                         <p className="text-sm font-medium">{t.taskName}</p>
