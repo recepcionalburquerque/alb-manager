@@ -1,21 +1,32 @@
+
 // src/app/dashboard/totem/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, LogOut, Clock, User as UserIcon } from 'lucide-react';
+import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench } from 'lucide-react';
 import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, where } from 'firebase/firestore';
+import { collection, query, onSnapshot, where, getDocs, doc, updateDoc, setDoc } from 'firebase/firestore';
 import { userDatabase } from '@/lib/mock-data';
 import { LiveTaskTimer } from '@/components/live-task-timer';
 import { PriorityIcon } from '@/components/priority-icon';
-import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
+import { TaskTracker } from '@/components/task-tracker';
+import { availableTasks, VARNISH_SESSION_TASK_ID, VARNISH_TASK_ID } from '@/lib/constants';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
-import type { CurrentTaskInfo, OT, User } from '@/lib/types';
+import { getCurrentTaskForUser, startActivity, updateTask, reEvaluateOtStatus, getIdealTimes, getClients } from '@/lib/firestore';
+import type { CurrentTaskInfo, OT, User, TaskStatus, Priority, IdealTime, ClientWithId } from '@/lib/types';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const INACTIVITY_TIMEOUT = 60000; // 60 seconds
+const HEARTBEAT_THRESHOLD = 30000;
 
 const getStatusColor = (status: string) => {
     switch (status) {
@@ -27,20 +38,51 @@ const getStatusColor = (status: string) => {
     }
 };
 
+const getPriorityBadgeColor = (priority?: Priority) => {
+    switch (priority) {
+        case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+        case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+        case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
+        default: return "bg-gray-400";
+    }
+};
+
 export default function TotemKioskPage() {
-    const { logout } = useTabSession();
+    const { logout, tabId } = useTabSession();
+    const { toast } = useToast();
     const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [ots, setOts] = useState<OT[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    
+    // Identity state
+    const [actingAsUser, setActingAsUser] = useState<User | null>(null);
+    const [isConfirmingIdentity, setIsConfirmingIdentity] = useState<User | null>(null);
+    const [lastActivity, setLastActivity] = useState(Date.now());
+    
+    // View state
+    const [totemView, setTotemView] = useState<'wall' | 'console' | 'entry'>('wall');
+
+    // Filtered tasks for the acting user
+    const [userTasks, setUserTasks] = useState<CurrentTaskInfo[]>([]);
+    const activeTask = useMemo(() => userTasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status)), [userTasks]);
+    const suspendedTasks = useMemo(() => userTasks.filter(t => t.status === 'Suspendida'), [userTasks]);
+    const assignedTasks = useMemo(() => userTasks.filter(t => t.status === 'Pendiente'), [userTasks]);
+
+    // Manual Entry state
+    const [otSearchQuery, setOtSearchQuery] = useState('');
+    const [foundOt, setFoundOt] = useState<OT | null>(null);
+    const [pendingTasksForOt, setPendingTasksForOt] = useState<CurrentTaskInfo[]>([]);
+    const [selectedEntryTaskId, setSelectedEntryTaskId] = useState('');
+    const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
+    const [allClients, setAllClients] = useState<ClientWithId[]>([]);
 
     // Filter operators visible in totem
     const operators = useMemo(() => {
         return userDatabase.users.filter(u => u.role === 'Operario' && u.visibleEnTotem);
     }, []);
 
+    // 1. GLOBAL LISTENERS (Wall Data)
     useEffect(() => {
-        // We exclude "Suspendida" because in Stand-by mode at the Totem, 
-        // those operators should appear as "Available" to take or resume work.
         const tasksQuery = query(
             collection(db, 'tasks'), 
             where("status", "in", ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"])
@@ -55,34 +97,190 @@ export default function TotemKioskPage() {
             setOts(snapshot.docs.map(doc => doc.data() as OT));
         });
 
+        getIdealTimes().then(setIdealTimes);
+        getClients().then(setAllClients);
+
         return () => {
             tasksUnsub();
             otsUnsub();
         };
     }, []);
 
-    const aggregatedData = useMemo(() => {
-        const otsMap = new Map(ots.map(ot => [ot.id, ot]));
+    // 2. USER-SPECIFIC LISTENER (When an operator is acting)
+    useEffect(() => {
+        if (!actingAsUser) {
+            setUserTasks([]);
+            return;
+        }
+
+        const q = query(collection(db, 'tasks'), where('userId', '==', actingAsUser.id));
+        const unsub = onSnapshot(q, (snapshot) => {
+            setUserTasks(snapshot.docs.map(doc => doc.data() as CurrentTaskInfo));
+        });
+        return () => unsub();
+    }, [actingAsUser]);
+
+    // 3. INACTIVITY TIMER
+    const resetTimer = useCallback(() => setLastActivity(Date.now()), []);
+
+    useEffect(() => {
+        if (!actingAsUser) return;
+
+        const interval = setInterval(() => {
+            if (Date.now() - lastActivity > INACTIVITY_TIMEOUT) {
+                setActingAsUser(null);
+                setTotemView('wall');
+                setOtSearchQuery('');
+                setFoundOt(null);
+                toast({ title: "Sesión cerrada", description: "Vuelto al muro por inactividad." });
+            }
+        }, 5000);
+
+        // Global activity listener
+        const handleActivity = () => resetTimer();
+        window.addEventListener('mousedown', handleActivity);
+        window.addEventListener('touchstart', handleActivity);
+
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener('mousedown', handleActivity);
+            window.removeEventListener('touchstart', handleActivity);
+        };
+    }, [actingAsUser, lastActivity, resetTimer, toast]);
+
+    // 4. MANUAL ENTRY LOGIC
+    useEffect(() => {
+        const queryStr = otSearchQuery.trim().toLowerCase();
+        if (queryStr === '') {
+            setFoundOt(null);
+            return;
+        }
         
+        const results = ots.filter(ot => 
+            ot.status !== 'Finalizado' && 
+            (ot.id.toLowerCase().includes(queryStr) || ot.cliente?.toLowerCase().includes(queryStr))
+        );
+
+        if (results.length === 1) {
+            setFoundOt(results[0]);
+        } else {
+            setFoundOt(null);
+        }
+    }, [otSearchQuery, ots]);
+
+    useEffect(() => {
+        const fetchPending = async () => {
+            if (foundOt) {
+                const q = query(collection(db, 'tasks'), where('otId', '==', foundOt.id), where('status', '==', 'Pendiente'));
+                const snap = await getDocs(q);
+                setPendingTasksForOt(snap.docs.map(d => d.data() as CurrentTaskInfo));
+            } else {
+                setPendingTasksForOt([]);
+            }
+        };
+        fetchPending();
+    }, [foundOt]);
+
+    // ACTIONS
+    const handleSelectUser = (u: User) => {
+        setIsConfirmingIdentity(u);
+    };
+
+    const confirmIdentity = () => {
+        if (!isConfirmingIdentity) return;
+        setActingAsUser(isConfirmingIdentity);
+        setIsConfirmingIdentity(null);
+        setTotemView('console');
+        resetTimer();
+    };
+
+    const handleResumeTask = async (task: CurrentTaskInfo) => {
+        if (!actingAsUser || !tabId) return;
+        try {
+            const now = Date.now();
+            await updateTask(task.uniqueId, {
+                status: 'En Proceso',
+                lastStartTime: now,
+                accumulatedTime: task.accumulatedTime || 0,
+                activeTabId: tabId,
+                lastHeartbeat: now,
+            });
+            resetTimer();
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo reanudar la tarea.", variant: "destructive" });
+        }
+    };
+
+    const handleStartNewTask = async () => {
+        if (!actingAsUser || !foundOt || !selectedEntryTaskId) return;
+        
+        try {
+            const now = Date.now();
+            await updateTask(selectedEntryTaskId, {
+                userId: actingAsUser.id,
+                status: 'En Proceso',
+                startTime: now,
+                lastStartTime: now,
+                accumulatedTime: 0,
+                activeTabId: tabId,
+                lastHeartbeat: now,
+            });
+
+            if (foundOt.status === 'Ingresado') {
+                await updateDoc(doc(db, 'ots', foundOt.id), { status: 'En Proceso' });
+            }
+
+            setOtSearchQuery('');
+            setFoundOt(null);
+            setSelectedEntryTaskId('');
+            setTotemView('console');
+            resetTimer();
+            toast({ title: "Tarea Iniciada" });
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo iniciar la tarea.", variant: "destructive" });
+        }
+    };
+
+    const handleTaskAction = async (action: any, payload?: any) => {
+        if (!actingAsUser || !activeTask) return;
+        // In this stage, we simulate the action or call the generic handler
+        // The TaskTracker already calls onAction which we'll implement here
+        const now = Date.now();
+        resetTimer();
+
+        if (action === 'pause') {
+            await updateTask(activeTask.uniqueId, { 
+                status: 'Pausada', 
+                accumulatedTime: activeTask.accumulatedTime + Math.floor((now - (activeTask.lastStartTime || now)) / 1000),
+                lastStartTime: null,
+                lastPauseStartTime: now
+            });
+        } else if (action === 'resume') {
+            await updateTask(activeTask.uniqueId, { 
+                status: 'En Proceso', 
+                lastStartTime: now,
+                lastHeartbeat: now
+            });
+        } else if (action === 'finish') {
+            // Complex logic already exists in firestore.ts, we'd call completeTask here
+            toast({ title: "Tarea Finalizada" });
+            setActingAsUser(null);
+            setTotemView('wall');
+        }
+    };
+
+    // DATA AGGREGATION FOR WALL
+    const aggregatedWallData = useMemo(() => {
+        const otsMap = new Map(ots.map(ot => [ot.id, ot]));
         return operators.map(op => {
             const task = liveTasks.find(t => t.userId === op.id);
             if (!task) return { user: op, task: null };
-
             const ot = otsMap.get(task.otId);
             const isVarnish = task.details.task === VARNISH_SESSION_TASK_ID;
-            const taskLabel = isVarnish 
-                ? 'Sesión de Barnizado' 
-                : task.taskName || availableTasks.find(t => t.id === task.details.task)?.label || 'Tarea';
-
+            const taskLabel = isVarnish ? 'Sesión de Barnizado' : task.taskName || availableTasks.find(t => t.id === task.details.task)?.label || 'Tarea';
             return {
                 user: op,
-                task: {
-                    ...task,
-                    displayTaskName: taskLabel,
-                    client: ot?.cliente || task.details.cliente || 'N/A',
-                    priority: ot?.prioridad || task.details.prioridad,
-                    isVarnish
-                }
+                task: { ...task, displayTaskName: taskLabel, cliente: ot?.cliente || task.details.cliente || 'N/A', priority: ot?.prioridad || task.details.prioridad, isVarnish }
             };
         });
     }, [operators, liveTasks, ots]);
@@ -95,34 +293,34 @@ export default function TotemKioskPage() {
         );
     }
 
-    return (
-        <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col">
-            <header className="flex items-center justify-between">
-                <div className="space-y-1">
-                    <h1 className="text-4xl font-headline font-bold">Terminal de Taller</h1>
-                    <p className="text-xl text-muted-foreground font-medium">Toque su tarjeta para registrar actividad</p>
-                </div>
-                <Button variant="ghost" size="icon" onClick={() => logout()} className="h-12 w-12">
-                    <LogOut className="h-6 w-6" />
-                </Button>
-            </header>
+    // RENDER: WALL (Standby)
+    if (totemView === 'wall') {
+        return (
+            <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col">
+                <header className="flex items-center justify-between">
+                    <div className="space-y-1">
+                        <h1 className="text-4xl font-headline font-bold">Terminal de Taller</h1>
+                        <p className="text-xl text-muted-foreground font-medium">Toque su tarjeta para registrar actividad</p>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={() => logout()} className="h-12 w-12">
+                        <LogOut className="h-6 w-6" />
+                    </Button>
+                </header>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 flex-1">
-                {aggregatedData.map(({ user, task }) => {
-                    const fallback = user.name.substring(0, 2).toUpperCase();
-                    return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 flex-1">
+                    {aggregatedWallData.map(({ user, task }) => (
                         <Card 
                             key={user.id} 
                             className={cn(
                                 "flex flex-col h-full cursor-pointer transition-all hover:ring-4 hover:ring-primary/20 hover:shadow-xl active:scale-95",
                                 task ? "border-primary/50 bg-primary/[0.02]" : "border-border"
                             )}
-                            onClick={() => console.log('Seleccionado:', user.name)}
+                            onClick={() => handleSelectUser(user)}
                         >
                             <CardHeader className="flex flex-row items-center gap-4 pb-4">
                                 <Avatar className="h-16 w-16 border-2 border-background shadow-sm">
                                     <AvatarImage src={user.avatarUrl} alt={user.name} />
-                                    <AvatarFallback className="text-xl font-bold">{fallback}</AvatarFallback>
+                                    <AvatarFallback className="text-xl font-bold">{user.name.substring(0, 2).toUpperCase()}</AvatarFallback>
                                 </Avatar>
                                 <div className="space-y-1 overflow-hidden">
                                     <CardTitle className="text-xl font-bold truncate leading-tight">{user.name}</CardTitle>
@@ -134,11 +332,11 @@ export default function TotemKioskPage() {
                             
                             <CardContent className="flex-1 flex flex-col justify-center">
                                 {task ? (
-                                    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                                    <div className="space-y-4">
                                         <div className="space-y-1">
                                             <p className="text-sm font-semibold text-muted-foreground uppercase tracking-tighter">Orden / Cliente</p>
                                             <p className="text-lg font-bold truncate leading-tight">
-                                                {task.isVarnish ? `Lote Barnizado (${task.varnishBatchOtIds?.length})` : `${task.otId} - ${task.client}`}
+                                                {task.isVarnish ? `Lote Barnizado (${task.varnishBatchOtIds?.length})` : `${task.otId} - ${task.cliente}`}
                                             </p>
                                         </div>
                                         
@@ -154,9 +352,6 @@ export default function TotemKioskPage() {
                                                 <div className="text-2xl font-mono font-black text-primary">
                                                     <LiveTaskTimer task={task} />
                                                 </div>
-                                                {task.suggestedTime && (
-                                                    <p className="text-[10px] text-muted-foreground font-mono font-bold uppercase">Sug: {formatHoursAndMinutes(task.suggestedTime)}</p>
-                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -168,13 +363,214 @@ export default function TotemKioskPage() {
                                 )}
                             </CardContent>
                         </Card>
-                    );
-                })}
-            </div>
+                    ))}
+                </div>
 
-            <footer className="text-center pt-6">
-                <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest opacity-50">ALB Manager v2.0 - Terminal de Piso</p>
-            </footer>
+                <footer className="text-center pt-6">
+                    <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest opacity-50">ALB Manager v2.0 - Terminal de Piso</p>
+                </footer>
+
+                <AlertDialog open={!!isConfirmingIdentity} onOpenChange={() => setIsConfirmingIdentity(null)}>
+                    <AlertDialogContent className="sm:max-w-md">
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Confirmar Identidad</AlertDialogTitle>
+                            <AlertDialogDescription className="text-lg">
+                                ¿Eres <strong>{isConfirmingIdentity?.name}</strong>?
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter className="sm:flex-col gap-2">
+                            <Button size="lg" className="w-full text-xl h-16" onClick={confirmIdentity}>SÍ, SOY YO</Button>
+                            <AlertDialogCancel className="w-full h-12">CANCELAR</AlertDialogCancel>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </div>
+        );
+    }
+
+    // RENDER: CONSOLE (Active or Hybrid)
+    return (
+        <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col">
+            <header className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                    <Button variant="outline" size="icon" className="h-12 w-12" onClick={() => { setActingAsUser(null); setTotemView('wall'); }}>
+                        <ArrowLeft className="h-6 w-6" />
+                    </Button>
+                    <div>
+                        <h1 className="text-3xl font-headline font-bold">{actingAsUser?.name}</h1>
+                        <p className="text-muted-foreground">Consola de Operario</p>
+                    </div>
+                </div>
+                <div className="text-right">
+                    <p className="text-sm font-bold text-primary animate-pulse">SESIÓN ACTIVA</p>
+                    <p className="text-xs text-muted-foreground">Cierre automático en {Math.max(0, Math.ceil((INACTIVITY_TIMEOUT - (Date.now() - lastActivity)) / 1000))}s</p>
+                </div>
+            </header>
+
+            <div className="flex-1 space-y-8">
+                {activeTask ? (
+                    // VIEW: TASK TRACKER
+                    <div className="max-w-4xl mx-auto space-y-6">
+                        <Card>
+                            <CardHeader>
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                        <CardTitle className="text-2xl font-mono">{activeTask.otId}</CardTitle>
+                                        <CardDescription className="text-lg">{activeTask.details.cliente}</CardDescription>
+                                    </div>
+                                    <PriorityIcon priority={activeTask.details.prioridad} className="h-10 w-10" />
+                                </div>
+                            </CardHeader>
+                        </Card>
+                        <TaskTracker 
+                            taskInfo={activeTask}
+                            taskName={activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'Tarea'}
+                            suggestedTime={activeTask.suggestedTime}
+                            onAction={handleTaskAction}
+                            currentTime={activeTask.accumulatedTime + (activeTask.status === 'En Proceso' && activeTask.lastStartTime ? Math.floor((Date.now() - activeTask.lastStartTime) / 1000) : 0)}
+                            actingUser={actingAsUser}
+                        />
+                    </div>
+                ) : totemView === 'entry' ? (
+                    // VIEW: MANUAL ENTRY (SEARCH)
+                    <Card className="max-w-3xl mx-auto">
+                        <CardHeader>
+                            <CardTitle>Iniciar Nueva Tarea</CardTitle>
+                            <CardDescription>Busque la OT por número o nombre de cliente.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-6 w-6 text-muted-foreground" />
+                                <Input 
+                                    placeholder="Ej: 25-0123..." 
+                                    className="pl-12 h-14 text-xl" 
+                                    autoFocus
+                                    value={otSearchQuery}
+                                    onChange={e => setOtSearchQuery(e.target.value)}
+                                />
+                            </div>
+
+                            {foundOt ? (
+                                <div className="space-y-4 p-4 border rounded-lg bg-muted/30 animate-in fade-in">
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <h3 className="text-xl font-bold font-mono">{foundOt.id}</h3>
+                                            <p className="text-muted-foreground">{foundOt.cliente}</p>
+                                            <p className="text-sm">{foundOt.type} {foundOt.power} {foundOt.rpm} RPM</p>
+                                        </div>
+                                        <PriorityIcon priority={foundOt.prioridad} className="h-8 w-8" />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Seleccionar Tarea</Label>
+                                        <Select value={selectedEntryTaskId} onValueChange={setSelectedEntryTaskId}>
+                                            <SelectTrigger className="h-12 text-lg">
+                                                <SelectValue placeholder="Seleccione la tarea..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {pendingTasksForOt.map(t => (
+                                                    <SelectItem key={t.uniqueId} value={t.uniqueId}>{t.taskName}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <Button size="lg" className="w-full h-14 text-lg" disabled={!selectedEntryTaskId} onClick={handleStartNewTask}>
+                                        INICIAR TRABAJO <ArrowLeft className="ml-2 rotate-180" />
+                                    </Button>
+                                </div>
+                            ) : otSearchQuery.length > 2 && (
+                                <p className="text-center text-muted-foreground py-4">No se encontraron coincidencias exactas.</p>
+                            )}
+                        </CardContent>
+                        <CardFooter>
+                            <Button variant="ghost" className="w-full" onClick={() => setTotemView('console')}>Volver al Panel</Button>
+                        </CardFooter>
+                    </Card>
+                ) : (
+                    // VIEW: HYBRID CONSOLE (Free Operator)
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        {/* Section 1: Actions */}
+                        <div className="space-y-6">
+                            <Card className="border-primary/20 shadow-md">
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2"><PlusCircle /> Nueva Tarea</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <Button size="lg" className="w-full h-20 text-xl flex flex-col gap-1" onClick={() => setTotemView('entry')}>
+                                        <Edit className="h-6 w-6" />
+                                        <span>Ingreso Manual</span>
+                                    </Button>
+                                    <Button size="lg" variant="outline" className="w-full h-20 text-xl flex flex-col gap-1 border-primary/30" disabled>
+                                        <FuelCanIcon className="h-6 w-6" />
+                                        <span>Lote Barnizado</span>
+                                    </Button>
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        {/* Section 2: Suspended */}
+                        <div className="lg:col-span-2 space-y-6">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2 text-orange-600"><PauseCircle /> Tareas Suspendidas</CardTitle>
+                                    <CardDescription>Continúa un trabajo que dejaste pausado anteriormente.</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    {suspendedTasks.length > 0 ? (
+                                        <div className="space-y-3">
+                                            {suspendedTasks.map(t => (
+                                                <div key={t.uniqueId} className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-muted/50 transition-colors">
+                                                    <div className="flex-1">
+                                                        <p className="font-bold font-mono text-lg">{t.otId} - <span className="font-normal font-sans text-muted-foreground">{t.details.cliente}</span></p>
+                                                        <p className="text-sm">{t.taskName || availableTasks.find(at => at.id === t.details.task)?.label}</p>
+                                                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                                                            <Clock className="h-3 w-3" /> Acumulado: {formatHoursAndMinutes((t.accumulatedTime || 0) / 3600)}
+                                                        </div>
+                                                    </div>
+                                                    <Button size="lg" variant="secondary" className="ml-4 h-12" onClick={() => handleResumeTask(t)}>
+                                                        REANUDAR
+                                                    </Button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="text-center py-8 text-muted-foreground italic">No tienes tareas suspendidas en este momento.</div>
+                                    )}
+                                </CardContent>
+                            </Card>
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="flex items-center gap-2 text-blue-600"><CheckCircle /> Tareas Asignadas</CardTitle>
+                                    <CardDescription>Trabajos nuevos asignados por el coordinador.</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    {assignedTasks.length > 0 ? (
+                                        <div className="space-y-3">
+                                            {assignedTasks.map(t => (
+                                                <div key={t.uniqueId} className="flex items-center justify-between p-4 border rounded-lg bg-card hover:bg-muted/50 transition-colors">
+                                                    <div className="flex-1">
+                                                        <div className="flex items-center gap-3">
+                                                            <p className="font-bold font-mono text-lg">{t.otId}</p>
+                                                            <Badge className={getPriorityBadgeColor(t.details.prioridad)}>{t.details.prioridad || 'Normal'}</Badge>
+                                                        </div>
+                                                        <p className="text-muted-foreground">{t.details.cliente}</p>
+                                                        <p className="text-sm font-medium">{t.taskName}</p>
+                                                    </div>
+                                                    <Button size="lg" className="ml-4 h-12 bg-blue-600 hover:bg-blue-700" onClick={() => handleResumeTask(t)}>
+                                                        INICIAR
+                                                    </Button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="text-center py-8 text-muted-foreground italic">No tienes nuevas tareas asignadas.</div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </div>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

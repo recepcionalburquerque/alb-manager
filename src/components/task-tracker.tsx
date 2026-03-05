@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { formatHoursAndMinutes, cn } from "@/lib/utils";
-import type { CurrentTaskInfo, TaskStatus, TaskWithImages } from "@/lib/types";
+import type { CurrentTaskInfo, TaskStatus, TaskWithImages, User } from "@/lib/types";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField, uploadImageToOtTask } from "@/lib/firestore";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -43,6 +43,7 @@ interface TaskTrackerProps {
   currentTime: number; // Controlled time from parent
   suspensionCountdown?: number | null;
   onImageChange?: () => void;
+  actingUser?: User | null; // New prop for Totem acting as mode
 }
 
 const LUNCH_DURATION_SECONDS = 3600; // 1 hour in seconds
@@ -66,13 +67,14 @@ export function TaskTracker({
     batchTaskCount = 0,
     currentTime,
     suspensionCountdown,
-    onImageChange = () => {}
+    onImageChange = () => {},
+    actingUser = null
 }: TaskTrackerProps) {
   const [suspensionReason, setSuspensionReason] = useState('');
   const [selectedPauseReason, setSelectedPauseReason] = useState('');
   const [otherPauseReason, setOtherPauseReason] = useState('');
   const [notes, setNotes] = useState(taskInfo.notes || '');
-  const { user, tabId } = useTabSession();
+  const { user: sessionUser, tabId } = useTabSession();
   const [isSyncPaused, setIsSyncPaused] = useState(false);
   const [lunchCountdown, setLunchCountdown] = useState<number | null>(null);
   const [hasTakenLunch, setHasTakenLunch] = useState(false);
@@ -81,6 +83,9 @@ export function TaskTracker({
   const [busyOperators, setBusyOperators] = useState<string[]>([]);
   const { toast } = useToast();
   
+  // Use actingUser if provided (Totem mode), otherwise fall back to session user
+  const user = actingUser || sessionUser;
+
   const [currentPauseTime, setCurrentPauseTime] = useState(0);
   const pauseIntervalRef = useRef<NodeJS.Timeout | null>(null);
   
@@ -219,8 +224,6 @@ export function TaskTracker({
   }
   
   const handleFinish = async () => {
-    // With the new immediate upload, this function no longer needs to handle uploads.
-    // It just calls the onAction from the parent.
     if (isCollaborator) {
         await endCollaboration(taskInfo);
         toast({ title: "Colaboración Finalizada", description: "Has dejado la tarea y estás disponible." });
