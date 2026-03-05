@@ -1,4 +1,3 @@
-
 // src/app/dashboard/totem/page.tsx
 'use client';
 
@@ -6,7 +5,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench, Edit } from 'lucide-react';
+import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench, Edit, Timer, AlertCircle } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { collection, query, onSnapshot, where, getDocs, doc, updateDoc, setDoc, addDoc, deleteField } from 'firebase/firestore';
 import { userDatabase } from '@/lib/mock-data';
@@ -16,8 +15,8 @@ import { TaskTracker } from '@/components/task-tracker';
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { getCurrentTaskForUser, startActivity, updateTask, reEvaluateOtStatus, getIdealTimes, getClients, endActivity, finishCollaborativeTask, completeTask, createAuthorizationRequest } from '@/lib/firestore';
-import type { CurrentTaskInfo, OT, User, TaskStatus, Priority, IdealTime, ClientWithId, CompletedTask } from '@/lib/types';
+import { updateTask, reEvaluateOtStatus, startActivity, endActivity, finishCollaborativeTask, completeTask, createAuthorizationRequest } from '@/lib/firestore';
+import type { CurrentTaskInfo, OT, User, TaskStatus, CompletedTask } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -37,6 +36,7 @@ const getStatusColor = (status: string) => {
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
         case 'Esperando Autorización': return "bg-yellow-600 text-white hover:bg-yellow-600";
+        case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
         default: return "bg-gray-400";
     }
 };
@@ -73,6 +73,9 @@ export default function TotemKioskPage() {
     const [userTasks, setUserTasks] = useState<CurrentTaskInfo[]>([]);
     const [currentTime, setCurrentTime] = useState(0);
     const [isSyncPaused, setIsSyncPaused] = useState(false);
+    const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
+    const prevStatusRef = useRef<TaskStatus | undefined>();
+    const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
     const activeTask = useMemo(() => userTasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status)), [userTasks]);
     const suspendedTasks = useMemo(() => userTasks.filter(t => t.status === 'Suspendida'), [userTasks]);
@@ -112,6 +115,8 @@ export default function TotemKioskPage() {
         if (!actingAsUser) {
             setUserTasks([]);
             setIsSyncPaused(false);
+            setRejectionCountdown(null);
+            prevStatusRef.current = undefined;
             return;
         }
 
@@ -121,7 +126,9 @@ export default function TotemKioskPage() {
             setUserTasks(tasks);
 
             const currentActive = tasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status));
+            
             if (currentActive) {
+                // Heartbeat / Sync logic
                 const isDifferentTab = currentActive.activeTabId && currentActive.activeTabId !== tabId;
                 const isStale = !currentActive.lastHeartbeat || (Date.now() - currentActive.lastHeartbeat > HEARTBEAT_THRESHOLD);
 
@@ -133,12 +140,27 @@ export default function TotemKioskPage() {
                 } else {
                     setIsSyncPaused(false);
                 }
+
+                // Rejection detection logic
+                if (currentActive.status === 'En Proceso' && !currentActive.lastStartTime) {
+                    if (prevStatusRef.current === 'Esperando Autorización' || !prevStatusRef.current) {
+                        if (rejectionCountdown === null) {
+                            setRejectionCountdown(10);
+                        }
+                    }
+                } else {
+                    setRejectionCountdown(null);
+                }
+
+                prevStatusRef.current = currentActive.status;
             } else {
                 setIsSyncPaused(false);
+                setRejectionCountdown(null);
+                prevStatusRef.current = undefined;
             }
         });
         return () => unsub();
-    }, [actingAsUser, tabId]);
+    }, [actingAsUser, tabId, rejectionCountdown]);
 
     const resetTimer = useCallback(() => setLastActivity(Date.now()), []);
 
@@ -165,6 +187,139 @@ export default function TotemKioskPage() {
             window.removeEventListener('touchstart', handleActivity);
         };
     }, [actingAsUser, lastActivity, resetTimer, toast]);
+
+    const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
+        if (!actingAsUser || !activeTask) return;
+        const now = Date.now();
+        resetTimer();
+
+        const historyRef = collection(db, 'tasks', activeTask.uniqueId, 'history');
+
+        if (action === 'pause') {
+            const activeDuration = activeTask.lastStartTime ? Math.floor((now - activeTask.lastStartTime) / 1000) : 0;
+            const newAccumulated = (activeTask.accumulatedTime || 0) + activeDuration;
+            
+            await updateTask(activeTask.uniqueId, { 
+                status: 'Pausada', 
+                accumulatedTime: newAccumulated,
+                lastStartTime: null,
+                activePauseId: await startActivity({
+                    userId: actingAsUser.id,
+                    date: new Date().toISOString().split('T')[0],
+                    startTime: now,
+                    type: 'pause'
+                })
+            });
+            if (activeTask.lastStartTime) {
+                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: activeDuration });
+            }
+        } else if (action === 'resume') {
+            let updates: any = { status: 'En Proceso', lastStartTime: now, lastHeartbeat: now, activeTabId: tabId };
+            if (payload?.fromLunch && activeTask.activeLunchId) {
+                await endActivity(activeTask.activeLunchId, now);
+                updates.activeLunchId = null;
+            } else if (activeTask.activePauseId) {
+                await endActivity(activeTask.activePauseId, now, payload?.reason);
+                updates.activePauseId = null;
+            }
+            await updateTask(activeTask.uniqueId, updates);
+        } else if (action === 'finish') {
+            const activeDuration = activeTask.status === 'En Proceso' && activeTask.lastStartTime ? Math.floor((now - activeTask.lastStartTime) / 1000) : 0;
+            const finalTime = (activeTask.accumulatedTime || 0) + activeDuration;
+
+            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: activeDuration });
+            }
+
+            const isLeader = !activeTask.collaborationInfo?.isCollaborator && activeTask.collaborationInfo?.collaborators;
+            
+            if (isLeader) {
+                await finishCollaborativeTask(activeTask, payload.notes || '');
+            } else {
+                const newCompletedTask: CompletedTask = {
+                    ...activeTask,
+                    status: 'Finalizada',
+                    accumulatedTime: finalTime,
+                    actualTime: finalTime - (activeTask.elapsedTime || 0),
+                    date: new Date().toLocaleDateString('es-AR'),
+                    userId: actingAsUser.id,
+                    taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
+                    completionStatus: activeTask.completionStatus || 'Finalizada',
+                    completionTimestamp: now,
+                    notes: payload.notes || '',
+                };
+                await completeTask(newCompletedTask);
+            }
+            
+            await reEvaluateOtStatus(activeTask.otId);
+            toast({ title: "Tarea Finalizada" });
+            setActingAsUser(null);
+            setTotemView('wall');
+        } else if (action === 'suspend') {
+            const activeDuration = activeTask.status === 'En Proceso' && activeTask.lastStartTime ? Math.floor((now - activeTask.lastStartTime) / 1000) : 0;
+            const finalTime = (activeTask.accumulatedTime || 0) + activeDuration;
+
+            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: activeDuration });
+            }
+
+            await updateTask(activeTask.uniqueId, {
+                status: 'Suspendida',
+                suspensionReason: payload.reason,
+                accumulatedTime: finalTime,
+                lastStartTime: null,
+                suspensionTimestamp: now
+            });
+
+            toast({ title: "Tarea Suspendida" });
+            setActingAsUser(null);
+            setTotemView('wall');
+        } else if (action === 'request_suspend') {
+            const activeDuration = activeTask.status === 'En Proceso' && activeTask.lastStartTime ? Math.floor((now - activeTask.lastStartTime) / 1000) : 0;
+            const finalTime = (activeTask.accumulatedTime || 0) + activeDuration;
+
+            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: activeDuration });
+            }
+
+            const updates = {
+                status: 'Esperando Autorización' as TaskStatus,
+                accumulatedTime: finalTime,
+                lastStartTime: null,
+                requestTime: now
+            };
+
+            await updateTask(activeTask.uniqueId, updates);
+            
+            await createAuthorizationRequest({
+                ...activeTask,
+                ...updates,
+                taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
+                suspensionReason: payload.reason,
+                elapsedTime: activeTask.elapsedTime || 0
+            });
+
+            toast({ title: "Solicitud Enviada" });
+            setActingAsUser(null);
+            setTotemView('wall');
+        }
+    };
+
+    useEffect(() => {
+        if (rejectionCountdown !== null && rejectionCountdown > 0) {
+            countdownIntervalRef.current = setInterval(() => {
+                setRejectionCountdown(prev => (prev !== null ? prev - 1 : null));
+            }, 1000);
+        } else if (rejectionCountdown === 0) {
+            if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
+            setRejectionCountdown(null);
+            handleTaskAction('resume');
+        }
+
+        return () => {
+            if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
+        };
+    }, [rejectionCountdown]);
 
     useEffect(() => {
         let interval: NodeJS.Timeout | null = null;
@@ -272,123 +427,6 @@ export default function TotemKioskPage() {
             toast({ title: "Tarea Iniciada" });
         } catch (error) {
             toast({ title: "Error", description: "No se pudo iniciar la tarea.", variant: "destructive" });
-        }
-    };
-
-    const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
-        if (!actingAsUser || !activeTask) return;
-        const now = Date.now();
-        resetTimer();
-
-        const historyRef = collection(db, 'tasks', activeTask.uniqueId, 'history');
-
-        if (action === 'pause') {
-            const currentSessionTime = Math.floor((now - (activeTask.lastStartTime || now)) / 1000);
-            const newAccumulated = (activeTask.accumulatedTime || 0) + currentSessionTime;
-            
-            await updateTask(activeTask.uniqueId, { 
-                status: 'Pausada', 
-                accumulatedTime: newAccumulated,
-                lastStartTime: null,
-                activePauseId: await startActivity({
-                    userId: actingAsUser.id,
-                    date: new Date().toISOString().split('T')[0],
-                    startTime: now,
-                    type: 'pause'
-                })
-            });
-            if (activeTask.lastStartTime) {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: currentSessionTime });
-            }
-        } else if (action === 'resume') {
-            let updates: any = { status: 'En Proceso', lastStartTime: now, lastHeartbeat: now };
-            if (payload?.fromLunch && activeTask.activeLunchId) {
-                await endActivity(activeTask.activeLunchId, now);
-                updates.activeLunchId = null;
-            } else if (activeTask.activePauseId) {
-                await endActivity(activeTask.activePauseId, now, payload?.reason);
-                updates.activePauseId = null;
-            }
-            await updateTask(activeTask.uniqueId, updates);
-        } else if (action === 'finish') {
-            const currentSessionTime = activeTask.status === 'En Proceso' ? Math.floor((now - (activeTask.lastStartTime || now)) / 1000) : 0;
-            const finalTime = (activeTask.accumulatedTime || 0) + currentSessionTime;
-
-            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: currentSessionTime });
-            }
-
-            const isLeader = !activeTask.collaborationInfo?.isCollaborator && activeTask.collaborationInfo?.collaborators;
-            
-            if (isLeader) {
-                await finishCollaborativeTask(activeTask, payload.notes || '');
-            } else {
-                const newCompletedTask: CompletedTask = {
-                    ...activeTask,
-                    status: 'Finalizada',
-                    accumulatedTime: finalTime,
-                    actualTime: finalTime - (activeTask.elapsedTime || 0),
-                    date: new Date().toLocaleDateString('es-AR'),
-                    userId: actingAsUser.id,
-                    taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
-                    completionStatus: activeTask.completionStatus || 'Finalizada',
-                    completionTimestamp: now,
-                    notes: payload.notes || '',
-                };
-                await completeTask(newCompletedTask);
-            }
-            
-            await reEvaluateOtStatus(activeTask.otId);
-            toast({ title: "Tarea Finalizada" });
-            setActingAsUser(null);
-            setTotemView('wall');
-        } else if (action === 'suspend') {
-            const currentSessionTime = activeTask.status === 'En Proceso' ? Math.floor((now - (activeTask.lastStartTime || now)) / 1000) : 0;
-            const finalTime = (activeTask.accumulatedTime || 0) + currentSessionTime;
-
-            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: currentSessionTime });
-            }
-
-            await updateTask(activeTask.uniqueId, {
-                status: 'Suspendida',
-                suspensionReason: payload.reason,
-                accumulatedTime: finalTime,
-                lastStartTime: null,
-                suspensionTimestamp: now
-            });
-
-            toast({ title: "Tarea Suspendida" });
-            setActingAsUser(null);
-            setTotemView('wall');
-        } else if (action === 'request_suspend') {
-            const currentSessionTime = activeTask.status === 'En Proceso' ? Math.floor((now - (activeTask.lastStartTime || now)) / 1000) : 0;
-            const finalTime = (activeTask.accumulatedTime || 0) + currentSessionTime;
-
-            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: currentSessionTime });
-            }
-
-            const updates = {
-                status: 'Esperando Autorización' as TaskStatus,
-                accumulatedTime: finalTime,
-                lastStartTime: null,
-                requestTime: now
-            };
-
-            await updateTask(activeTask.uniqueId, updates);
-            
-            await createAuthorizationRequest({
-                ...activeTask,
-                ...updates,
-                taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
-                suspensionReason: payload.reason,
-                elapsedTime: activeTask.elapsedTime || 0
-            });
-
-            toast({ title: "Solicitud Enviada" });
-            setActingAsUser(null);
-            setTotemView('wall');
         }
     };
 
@@ -542,6 +580,39 @@ export default function TotemKioskPage() {
                             </CardContent>
                         </Card>
                     </div>
+                ) : rejectionCountdown !== null ? (
+                    <div className="max-w-md mx-auto py-12">
+                        <Card className="text-center border-destructive shadow-lg animate-in zoom-in-95">
+                            <CardHeader>
+                                <AlertCircle className="mx-auto h-16 w-16 text-destructive mb-2" />
+                                <CardTitle className="text-destructive text-2xl">Solicitud Rechazada</CardTitle>
+                                <CardDescription className="text-lg">
+                                    El coordinador ha rechazado tu solicitud de suspensión.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <p className="text-muted-foreground">La tarea se reanudará automáticamente en:</p>
+                                <div className="text-7xl font-bold font-mono text-destructive">
+                                    {rejectionCountdown}
+                                </div>
+                                <div className="flex justify-center">
+                                    <Loader2 className="h-8 w-8 animate-spin text-destructive/50" />
+                                </div>
+                            </CardContent>
+                            <CardFooter>
+                                <Button 
+                                    variant="outline" 
+                                    className="w-full h-12 text-lg" 
+                                    onClick={() => {
+                                        setRejectionCountdown(null);
+                                        handleTaskAction('resume');
+                                    }}
+                                >
+                                    REANUDAR AHORA
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    </div>
                 ) : activeTask ? (
                     <div className="max-w-4xl mx-auto space-y-6">
                         <Card>
@@ -680,7 +751,7 @@ export default function TotemKioskPage() {
                                                     <div className="flex-1">
                                                         <div className="flex items-center gap-3">
                                                             <p className="font-bold font-mono text-lg">{t.otId}</p>
-                                                            <Badge className={getPriorityBadgeColor(t.details.prioridad)}>{t.details.prioridad || 'Normal'}</Badge>
+                                                            <Badge className={cn("text-xs font-bold", getStatusColor(t.status))}>{t.details.prioridad || 'Normal'}</Badge>
                                                         </div>
                                                         <p className="text-muted-foreground">{t.details.cliente}</p>
                                                         <p className="text-sm font-medium">{t.taskName}</p>
