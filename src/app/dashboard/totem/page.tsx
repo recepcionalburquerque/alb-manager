@@ -25,21 +25,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
-import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
-
-const getStatusColor = (status: string) => {
-    switch (status) {
-        case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
-        case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
-        case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
-        case 'Esperando Autorización': return "bg-yellow-600 text-white hover:bg-yellow-600";
-        case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
-        default: return "bg-gray-400";
-    }
-};
+const LUNCH_DURATION_MS = 3600000; // 1 hour in milliseconds
 
 type AggregatedTask = CurrentTaskInfo & { 
     userName: string, 
@@ -119,6 +108,36 @@ export default function TotemKioskPage() {
             otsUnsub();
         };
     }, []);
+
+    // The Guardian: Watches for expired lunches across the whole plant
+    useEffect(() => {
+        const guardianInterval = setInterval(() => {
+            const now = Date.now();
+            liveTasks.forEach(async (task) => {
+                if (task.status === 'En Almuerzo' && task.lastStartTime) {
+                    const elapsed = now - task.lastStartTime;
+                    if (elapsed >= LUNCH_DURATION_MS) {
+                        const exactEndTime = task.lastStartTime + LUNCH_DURATION_MS;
+                        try {
+                            if (task.activeLunchId) {
+                                await endActivity(task.activeLunchId, exactEndTime);
+                            }
+                            await updateTask(task.uniqueId, {
+                                status: 'En Proceso',
+                                lastStartTime: exactEndTime,
+                                activeLunchId: null
+                            });
+                            console.log(`Guardian: Almuerzo finalizado automáticamente para ${task.userId}`);
+                        } catch (e) {
+                            console.error("Guardian failed to end lunch:", e);
+                        }
+                    }
+                }
+            });
+        }, 10000); // Check every 10 seconds
+
+        return () => clearInterval(guardianInterval);
+    }, [liveTasks]);
 
     useEffect(() => {
         if (!actingAsUser) {
@@ -230,6 +249,31 @@ export default function TotemKioskPage() {
                 updates.activePauseId = null;
             }
             await updateTask(activeTask.uniqueId, updates);
+        } else if (action === 'lunch') {
+            const activeDuration = activeTask.status === 'En Proceso' && activeTask.lastStartTime ? Math.floor((now - activeTask.lastStartTime) / 1000) : 0;
+            const finalTime = (activeTask.accumulatedTime || 0) + activeDuration;
+
+            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: activeDuration });
+            }
+
+            const lunchId = await startActivity({
+                userId: actingAsUser.id,
+                date: new Date().toISOString().split('T')[0],
+                startTime: now,
+                type: 'lunch'
+            });
+
+            await updateTask(activeTask.uniqueId, {
+                status: 'En Almuerzo',
+                accumulatedTime: finalTime,
+                lastStartTime: now,
+                activeLunchId: lunchId
+            });
+
+            toast({ title: "Almuerzo Iniciado" });
+            setActingAsUser(null);
+            setTotemView('wall');
         } else if (action === 'finish') {
             const activeDuration = activeTask.status === 'En Proceso' && activeTask.lastStartTime ? Math.floor((now - activeTask.lastStartTime) / 1000) : 0;
             const finalTime = (activeTask.accumulatedTime || 0) + activeDuration;
