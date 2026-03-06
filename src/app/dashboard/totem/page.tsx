@@ -5,9 +5,9 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench, Edit, Timer, AlertCircle } from 'lucide-react';
-import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, where, getDocs, doc, updateDoc, setDoc, addDoc, deleteField } from 'firebase/firestore';
+import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench, Edit, Timer, AlertCircle, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { db, auth } from '@/lib/firebase';
+import { collection, query, onSnapshot, where, getDocs, doc, updateDoc, setDoc, addDoc, deleteField, writeBatch, Timestamp } from 'firebase/firestore';
 import { userDatabase } from '@/lib/mock-data';
 import { LiveTaskTimer } from '@/components/live-task-timer';
 import { PriorityIcon } from '@/components/priority-icon';
@@ -26,10 +26,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
+import { useAppSettings } from '@/hooks/use-app-settings';
 
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
-const LUNCH_DURATION_MS = 3600000; // 1 hour in milliseconds
+const LUNCH_DURATION_MS = 3600000; // 1 hour
 
 const getStatusColor = (status: string) => {
     switch (status) {
@@ -63,6 +64,15 @@ type AggregatedTask = CurrentTaskInfo & {
     isVarnish: boolean;
 };
 
+type CollaborationGroup = {
+    isGroup: true;
+    leader: AggregatedTask;
+    collaborators: AggregatedTask[];
+    groupId: string;
+};
+
+type DisplayItem = AggregatedTask | CollaborationGroup;
+
 export default function TotemKioskPage() {
     const { logout, tabId } = useTabSession();
     const { toast } = useToast();
@@ -81,6 +91,7 @@ export default function TotemKioskPage() {
     const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
     const prevStatusRef = useRef<TaskStatus | undefined>();
     const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const appSettings = useAppSettings();
 
     const activeTask = useMemo(() => userTasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status)), [userTasks]);
     const suspendedTasks = useMemo(() => userTasks.filter(t => t.status === 'Suspendida'), [userTasks]);
@@ -95,6 +106,7 @@ export default function TotemKioskPage() {
         return userDatabase.users.filter(u => u.role === 'Operario' && u.visibleEnTotem);
     }, []);
 
+    // 1. Listeners for global data
     useEffect(() => {
         const tasksQuery = query(
             collection(db, 'tasks'), 
@@ -116,7 +128,7 @@ export default function TotemKioskPage() {
         };
     }, []);
 
-    // El Guardián: Vigila los almuerzos expirados en toda la planta
+    // 2. The Guardian: Monitors all plant lunches
     useEffect(() => {
         const guardianInterval = setInterval(() => {
             const now = Date.now();
@@ -134,7 +146,6 @@ export default function TotemKioskPage() {
                                 lastStartTime: exactEndTime,
                                 activeLunchId: null
                             });
-                            console.log(`Guardian: Almuerzo finalizado automáticamente para ${task.userId}`);
                         } catch (e) {
                             console.error("Guardian failed to end lunch:", e);
                         }
@@ -146,12 +157,19 @@ export default function TotemKioskPage() {
         return () => clearInterval(guardianInterval);
     }, [liveTasks]);
 
+    // 3. User-specific listeners and timer sync
+    const updateLocalTimer = useCallback(() => {
+        if (activeTask) {
+            setCurrentTime(calculateEffectiveTime(activeTask));
+        }
+    }, [activeTask]);
+
     useEffect(() => {
         if (!actingAsUser) {
             setUserTasks([]);
             setIsSyncPaused(false);
             setRejectionCountdown(null);
-            prevStatusRef.current = undefined;
+            setCurrentTime(0);
             return;
         }
 
@@ -175,14 +193,8 @@ export default function TotemKioskPage() {
                     setIsSyncPaused(false);
                 }
 
-                if (currentActive.status === 'En Proceso' && !currentActive.lastStartTime) {
-                    if (prevStatusRef.current === 'Esperando Autorización' || !prevStatusRef.current) {
-                        if (rejectionCountdown === null) {
-                            setRejectionCountdown(10);
-                        }
-                    }
-                } else {
-                    setRejectionCountdown(null);
+                if (currentActive.status === 'En Proceso' && !currentActive.lastStartTime && prevStatusRef.current === 'Esperando Autorización') {
+                    if (rejectionCountdown === null) setRejectionCountdown(10);
                 }
 
                 prevStatusRef.current = currentActive.status;
@@ -193,13 +205,22 @@ export default function TotemKioskPage() {
             }
         });
         return () => unsub();
-    }, [actingAsUser, tabId, rejectionCountdown]);
+    }, [actingAsUser, tabId]);
 
-    const resetTimer = useCallback(() => setLastActivity(Date.now()), []);
+    // TIMER EFFECT: Sync currentTime with activeTask
+    useEffect(() => {
+        updateLocalTimer(); // Immediate sync
+        let interval: NodeJS.Timeout | null = null;
+        if (activeTask?.status === 'En Proceso') {
+            interval = setInterval(updateLocalTimer, 1000);
+        }
+        return () => { if (interval) clearInterval(interval); };
+    }, [activeTask, updateLocalTimer]);
+
+    const resetInactivityTimer = useCallback(() => setLastActivity(Date.now()), []);
 
     useEffect(() => {
         if (!actingAsUser) return;
-
         const interval = setInterval(() => {
             if (Date.now() - lastActivity > INACTIVITY_TIMEOUT) {
                 setActingAsUser(null);
@@ -209,22 +230,13 @@ export default function TotemKioskPage() {
                 toast({ title: "Sesión cerrada", description: "Vuelto al muro por inactividad." });
             }
         }, 5000);
-
-        const handleActivity = () => resetTimer();
-        window.addEventListener('mousedown', handleActivity);
-        window.addEventListener('touchstart', handleActivity);
-
-        return () => {
-            clearInterval(interval);
-            window.removeEventListener('mousedown', handleActivity);
-            window.removeEventListener('touchstart', handleActivity);
-        };
-    }, [actingAsUser, lastActivity, resetTimer, toast]);
+        return () => clearInterval(interval);
+    }, [actingAsUser, lastActivity, toast]);
 
     const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!actingAsUser || !activeTask) return;
         const now = Date.now();
-        resetTimer();
+        resetInactivityTimer();
 
         const historyRef = collection(db, 'tasks', activeTask.uniqueId, 'history');
         const operativeTime = calculateEffectiveTime(activeTask);
@@ -261,18 +273,15 @@ export default function TotemKioskPage() {
                 startTime: now,
                 type: 'lunch'
             });
-
             await updateTask(activeTask.uniqueId, {
                 status: 'En Almuerzo',
                 accumulatedTime: operativeTime,
                 lastStartTime: now,
                 activeLunchId: lunchId
             });
-
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
                 await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
             }
-
             toast({ title: "Almuerzo Iniciado" });
             setActingAsUser(null);
             setTotemView('wall');
@@ -280,9 +289,7 @@ export default function TotemKioskPage() {
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
                 await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
             }
-
             const isLeader = !activeTask.collaborationInfo?.isCollaborator && activeTask.collaborationInfo?.collaborators;
-            
             if (isLeader) {
                 await finishCollaborativeTask(activeTask, payload.notes || '');
             } else {
@@ -300,7 +307,6 @@ export default function TotemKioskPage() {
                 };
                 await completeTask(newCompletedTask);
             }
-            
             await reEvaluateOtStatus(activeTask.otId);
             toast({ title: "Tarea Finalizada" });
             setActingAsUser(null);
@@ -313,11 +319,9 @@ export default function TotemKioskPage() {
                 lastStartTime: null,
                 suspensionTimestamp: now
             });
-
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
                 await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
             }
-
             toast({ title: "Tarea Suspendida" });
             setActingAsUser(null);
             setTotemView('wall');
@@ -328,13 +332,10 @@ export default function TotemKioskPage() {
                 lastStartTime: null,
                 requestTime: now
             };
-
             await updateTask(activeTask.uniqueId, updates);
-            
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
                 await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
             }
-
             await createAuthorizationRequest({
                 ...activeTask,
                 ...updates,
@@ -342,7 +343,6 @@ export default function TotemKioskPage() {
                 suspensionReason: payload.reason,
                 elapsedTime: activeTask.elapsedTime || 0
             });
-
             toast({ title: "Solicitud Enviada" });
             setActingAsUser(null);
             setTotemView('wall');
@@ -370,28 +370,13 @@ export default function TotemKioskPage() {
         });
     }, [operators, liveTasks, ots]);
 
-    const handleSelectUser = async (u: User) => {
-        setIsConfirmingIdentity(u);
-    };
-
     const confirmIdentity = async () => {
         if (!isConfirmingIdentity) return;
-        
         const opUser = isConfirmingIdentity;
         setActingAsUser(opUser);
         setIsConfirmingIdentity(null);
         setTotemView('console');
-        resetTimer();
-
-        const opActiveTask = await getCurrentTaskForUser(opUser.id);
-        if (opActiveTask) {
-            const isDifferentTab = opActiveTask.activeTabId && opActiveTask.activeTabId !== tabId;
-            const isStale = !opActiveTask.lastHeartbeat || (Date.now() - opActiveTask.lastHeartbeat > HEARTBEAT_THRESHOLD);
-            
-            if (isDifferentTab && isStale) {
-                await updateTask(opActiveTask.uniqueId, { activeTabId: tabId, lastHeartbeat: Date.now() });
-            }
-        }
+        resetInactivityTimer();
     };
 
     const handleResumeTask = async (task: CurrentTaskInfo) => {
@@ -407,7 +392,7 @@ export default function TotemKioskPage() {
                 suspensionReason: deleteField(),
                 suspensionTimestamp: deleteField(),
             });
-            resetTimer();
+            resetInactivityTimer();
         } catch (error) {
             toast({ title: "Error", description: "No se pudo reanudar la tarea.", variant: "destructive" });
         }
@@ -415,7 +400,6 @@ export default function TotemKioskPage() {
 
     const handleStartNewTask = async () => {
         if (!actingAsUser || !foundOt || !selectedEntryTaskId) return;
-        
         try {
             const now = Date.now();
             await updateTask(selectedEntryTaskId, {
@@ -427,16 +411,14 @@ export default function TotemKioskPage() {
                 activeTabId: tabId,
                 lastHeartbeat: now,
             });
-
             if (foundOt.status === 'Ingresado') {
                 await updateDoc(doc(db, 'ots', foundOt.id), { status: 'En Proceso' });
             }
-
             setOtSearchQuery('');
             setFoundOt(null);
             setSelectedEntryTaskId('');
             setTotemView('console');
-            resetTimer();
+            resetInactivityTimer();
             toast({ title: "Tarea Iniciada" });
         } catch (error) {
             toast({ title: "Error", description: "No se pudo iniciar la tarea.", variant: "destructive" });
@@ -445,7 +427,7 @@ export default function TotemKioskPage() {
 
     if (totemView === 'wall') {
         return (
-            <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col">
+            <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col" onMouseDown={resetInactivityTimer} onTouchStart={resetInactivityTimer}>
                 <header className="flex items-center justify-between">
                     <div className="space-y-1">
                         <h1 className="text-4xl font-headline font-bold">Terminal de Taller</h1>
@@ -464,7 +446,7 @@ export default function TotemKioskPage() {
                                 "flex flex-col h-full cursor-pointer transition-all hover:ring-4 hover:ring-primary/20 hover:shadow-xl active:scale-95",
                                 task ? "border-primary/50 bg-primary/[0.02]" : "border-border"
                             )}
-                            onClick={() => handleSelectUser(user)}
+                            onClick={() => setIsConfirmingIdentity(user)}
                         >
                             <CardHeader className="flex flex-row items-center gap-4 pb-4">
                                 <Avatar className="h-16 w-16 border-2 border-background shadow-sm">
@@ -478,7 +460,6 @@ export default function TotemKioskPage() {
                                     </Badge>
                                 </div>
                             </CardHeader>
-                            
                             <CardContent className="flex-1 flex flex-col justify-center">
                                 {task ? (
                                     <div className="space-y-4">
@@ -488,7 +469,6 @@ export default function TotemKioskPage() {
                                                 {task.isVarnish ? `Lote Barnizado (${task.varnishBatchOtIds?.length})` : `${task.otId} - ${task.cliente}`}
                                             </p>
                                         </div>
-                                        
                                         <div className="flex justify-between items-end border-t pt-4">
                                             <div className="space-y-1">
                                                 <p className="text-sm font-semibold text-muted-foreground uppercase tracking-tighter">Tarea Actual</p>
@@ -534,7 +514,7 @@ export default function TotemKioskPage() {
     }
 
     return (
-        <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col">
+        <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col" onMouseDown={resetInactivityTimer} onTouchStart={resetInactivityTimer}>
             <header className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                     <Button variant="outline" size="icon" className="h-12 w-12" onClick={() => { setActingAsUser(null); setTotemView('wall'); }}>
@@ -546,37 +526,28 @@ export default function TotemKioskPage() {
                     </div>
                 </div>
                 <div className="text-right">
-                    <p className="text-sm font-bold text-primary animate-pulse">SESIÓN ACTIVA</p>
-                    <p className="text-xs text-muted-foreground">Cierre automático en {Math.max(0, Math.ceil((INACTIVITY_TIMEOUT - (Date.now() - lastActivity)) / 1000))}s</p>
+                    <p className="text-sm font-bold text-primary animate-pulse uppercase tracking-widest">Sesión de Control</p>
+                    <p className="text-xs text-muted-foreground">Cierre en {Math.max(0, Math.ceil((INACTIVITY_TIMEOUT - (Date.now() - lastActivity)) / 1000))}s</p>
                 </div>
             </header>
 
-            <div className="flex-1 space-y-8 overflow-y-auto">
+            <div className="flex-1 space-y-8 overflow-y-auto pr-2">
                 {isSyncPaused ? (
-                    <div className="max-w-xl mx-auto py-12 text-center space-y-6 animate-in zoom-in-95">
+                    <div className="max-w-xl mx-auto py-12 text-center space-y-6">
                         <Card className="border-yellow-500 bg-yellow-50 shadow-xl">
                             <CardHeader>
                                 <AlertTriangle className="mx-auto h-20 w-20 text-yellow-600 mb-2" />
                                 <CardTitle className="text-yellow-800 text-3xl">Tarea abierta en otro dispositivo</CardTitle>
-                                <CardDescription className="text-yellow-700 text-xl">
-                                    Hemos detectado actividad reciente en tu celular o PC.
-                                </CardDescription>
+                                <CardDescription className="text-yellow-700 text-xl">Detectamos actividad en tu celular o PC.</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6 pb-8">
-                                <p className="text-yellow-800 text-lg">
-                                    Para evitar errores en el registro de tiempo, el Tótem bloquea el acceso mientras el otro dispositivo esté activo.
-                                </p>
-                                <div className="p-4 bg-white/50 rounded-lg border border-yellow-200">
-                                    <p className="font-semibold text-yellow-900">¿Qué debes hacer?</p>
-                                    <p className="text-sm text-yellow-800">Cierra la aplicación en tu celular. El Tótem tomará el control automáticamente en unos segundos.</p>
-                                </div>
+                                <p className="text-yellow-800 text-lg">Cierra la aplicación en tu celular. El Tótem tomará el control en unos segundos.</p>
                                 <div className="flex flex-col items-center gap-2 pt-2">
                                     <Loader2 className="h-10 w-10 animate-spin text-yellow-600" />
                                     <span className="text-xs font-bold text-yellow-600 uppercase">Sincronizando...</span>
                                 </div>
                             </CardContent>
                         </Card>
-                        <Button variant="ghost" onClick={() => { setActingAsUser(null); setTotemView('wall'); }}>Volver al Muro</Button>
                     </div>
                 ) : rejectionCountdown !== null ? (
                     <div className="max-w-md mx-auto py-12">
@@ -584,30 +555,15 @@ export default function TotemKioskPage() {
                             <CardHeader>
                                 <AlertCircle className="mx-auto h-16 w-16 text-destructive mb-2" />
                                 <CardTitle className="text-destructive text-2xl">Solicitud Rechazada</CardTitle>
-                                <CardDescription className="text-lg">
-                                    El coordinador ha rechazado tu solicitud de suspensión.
-                                </CardDescription>
+                                <CardDescription className="text-lg">El coordinador ha rechazado tu solicitud.</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <p className="text-muted-foreground">La tarea se reanudará automáticamente en:</p>
-                                <div className="text-7xl font-bold font-mono text-destructive">
-                                    {rejectionCountdown}
-                                </div>
-                                <div className="flex justify-center">
-                                    <Loader2 className="h-8 w-8 animate-spin text-destructive/50" />
-                                </div>
+                                <p className="text-muted-foreground">La tarea se reanudará en:</p>
+                                <div className="text-7xl font-bold font-mono text-destructive">{rejectionCountdown}</div>
+                                <div className="flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-destructive/50" /></div>
                             </CardContent>
                             <CardFooter>
-                                <Button 
-                                    variant="outline" 
-                                    className="w-full h-12 text-lg" 
-                                    onClick={() => {
-                                        setRejectionCountdown(null);
-                                        handleTaskAction('resume');
-                                    }}
-                                >
-                                    REANUDAR AHORA
-                                </Button>
+                                <Button variant="outline" className="w-full h-12 text-lg" onClick={() => { setRejectionCountdown(0); }}>REANUDAR AHORA</Button>
                             </CardFooter>
                         </Card>
                     </div>
@@ -623,22 +579,22 @@ export default function TotemKioskPage() {
                                     <PriorityIcon priority={activeTask.details.prioridad} className="h-10 w-10" />
                                 </div>
                             </CardHeader>
+                            <TaskTracker 
+                                taskInfo={activeTask}
+                                taskName={activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'Tarea'}
+                                suggestedTime={activeTask.suggestedTime}
+                                onAction={handleTaskAction}
+                                currentTime={currentTime}
+                                actingUser={actingAsUser}
+                                suspensionCountdown={null}
+                            />
                         </Card>
-                        <TaskTracker 
-                            taskInfo={activeTask}
-                            taskName={activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'Tarea'}
-                            suggestedTime={activeTask.suggestedTime}
-                            onAction={handleTaskAction}
-                            currentTime={currentTime}
-                            actingUser={actingAsUser}
-                            suspensionCountdown={null}
-                        />
                     </div>
                 ) : totemView === 'entry' ? (
-                    <Card className="max-w-3xl mx-auto">
+                    <Card className="max-w-3xl mx-auto shadow-xl">
                         <CardHeader>
                             <CardTitle>Iniciar Nueva Tarea</CardTitle>
-                            <CardDescription>Busque la OT por número o nombre de cliente.</CardDescription>
+                            <CardDescription>Busque la OT por número o cliente.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-6">
                             <div className="relative">
@@ -651,7 +607,6 @@ export default function TotemKioskPage() {
                                     onChange={(e) => setOtSearchQuery(e.target.value)}
                                 />
                             </div>
-
                             {foundOt ? (
                                 <div className="space-y-4 p-4 border rounded-lg bg-muted/30 animate-in fade-in">
                                     <div className="flex justify-between items-start">
@@ -675,9 +630,7 @@ export default function TotemKioskPage() {
                                             </SelectContent>
                                         </Select>
                                     </div>
-                                    <Button size="lg" className="w-full h-14 text-lg" disabled={!selectedEntryTaskId} onClick={handleStartNewTask}>
-                                        INICIAR TRABAJO <ArrowLeft className="ml-2 rotate-180" />
-                                    </Button>
+                                    <Button size="lg" className="w-full h-14 text-lg" disabled={!selectedEntryTaskId} onClick={handleStartNewTask}>INICIAR TRABAJO</Button>
                                 </div>
                             ) : otSearchQuery.length > 2 && (
                                 <p className="text-center text-muted-foreground py-4">No se encontraron coincidencias exactas.</p>
@@ -694,23 +647,18 @@ export default function TotemKioskPage() {
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2 text-2xl"><PlusCircle className="h-6 w-6" /> Iniciar Trabajo</CardTitle>
                                 </CardHeader>
-                                <CardContent className="space-y-4">
+                                <CardContent>
                                     <Button size="lg" className="w-full h-24 text-2xl flex flex-col gap-1 shadow-sm" onClick={() => setTotemView('entry')}>
                                         <Edit className="h-8 w-8" />
                                         <span>Ingreso Manual</span>
                                     </Button>
-                                    <p className="text-sm text-center text-muted-foreground italic px-4">
-                                        Use esta opción para buscar una OT por número y elegir la tarea a realizar.
-                                    </p>
                                 </CardContent>
                             </Card>
                         </div>
-
                         <div className="lg:col-span-2 space-y-6">
                             <Card>
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2 text-2xl text-orange-600"><PauseCircle className="h-6 w-6" /> Tareas Suspendidas</CardTitle>
-                                    <CardDescription className="text-base">Continúa un trabajo que dejaste pausado anteriormente.</CardDescription>
                                 </CardHeader>
                                 <CardContent>
                                     {suspendedTasks.length > 0 ? (
@@ -724,22 +672,18 @@ export default function TotemKioskPage() {
                                                             <Clock className="h-4 w-4" /> Acumulado: {formatHoursAndMinutes((t.accumulatedTime || 0) / 3600)}
                                                         </div>
                                                     </div>
-                                                    <Button size="lg" variant="secondary" className="ml-4 h-14 px-8 text-lg font-bold" onClick={() => handleResumeTask(t)}>
-                                                        REANUDAR
-                                                    </Button>
+                                                    <Button size="lg" variant="secondary" className="ml-4 h-14 px-8 text-lg font-bold" onClick={() => handleResumeTask(t)}>REANUDAR</Button>
                                                 </div>
                                             ))}
                                         </div>
                                     ) : (
-                                        <div className="text-center py-12 text-muted-foreground italic text-lg border-2 border-dashed rounded-lg">No tienes tareas suspendidas en este momento.</div>
+                                        <div className="text-center py-12 text-muted-foreground italic text-lg border-2 border-dashed rounded-lg">No tienes tareas suspendidas.</div>
                                     )}
                                 </CardContent>
                             </Card>
-
                             <Card>
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2 text-2xl text-blue-600"><CheckCircle className="h-6 w-6" /> Tareas Asignadas</CardTitle>
-                                    <CardDescription className="text-base">Trabajos nuevos asignados por el coordinador.</CardDescription>
                                 </CardHeader>
                                 <CardContent>
                                     {assignedTasks.length > 0 ? (
@@ -754,9 +698,7 @@ export default function TotemKioskPage() {
                                                         <p className="text-muted-foreground text-lg">{t.details.cliente}</p>
                                                         <p className="text-lg font-medium">{t.taskName}</p>
                                                     </div>
-                                                    <Button size="lg" className="ml-4 h-14 px-8 text-lg font-bold bg-blue-600 hover:bg-blue-700" onClick={() => handleResumeTask(t)}>
-                                                        INICIAR
-                                                    </Button>
+                                                    <Button size="lg" className="ml-4 h-14 px-8 text-lg font-bold bg-blue-600 hover:bg-blue-700" onClick={() => handleResumeTask(t)}>INICIAR</Button>
                                                 </div>
                                             ))}
                                         </div>
