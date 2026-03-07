@@ -1,7 +1,7 @@
 // src/app/dashboard/totem/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -15,8 +15,17 @@ import { TaskTracker } from '@/components/task-tracker';
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
 import { cn, formatHoursAndMinutes, calculateEffectiveTime } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { updateTask, reEvaluateOtStatus, startActivity, endActivity, finishCollaborativeTask, completeTask, createAuthorizationRequest, getCurrentTaskForUser } from '@/lib/firestore';
-import type { CurrentTaskInfo, OT, User, TaskStatus, CompletedTask } from '@/lib/types';
+import { 
+    updateTask, 
+    reEvaluateOtStatus, 
+    startActivity, 
+    endActivity, 
+    finishCollaborativeTask, 
+    completeTask, 
+    createAuthorizationRequest, 
+    getCurrentTaskForUser,
+    startTask
+} from '@/lib/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -27,6 +36,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Separator } from '@/components/ui/separator';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 import { useAppSettings } from '@/hooks/use-app-settings';
+import type { CurrentTaskInfo, OT, User, TaskStatus, CompletedTask } from '@/lib/types';
 
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
@@ -84,6 +94,7 @@ export default function TotemKioskPage() {
     const prevStatusRef = useRef<TaskStatus | undefined>();
     const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const appSettings = useAppSettings();
+    const [isPending, startTransition] = useTransition();
 
     const activeTask = useMemo(() => userTasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status)), [userTasks]);
     const suspendedTasks = useMemo(() => userTasks.filter(t => t.status === 'Suspendida'), [userTasks]);
@@ -98,7 +109,7 @@ export default function TotemKioskPage() {
         return userDatabase.users.filter(u => u.role === 'Operario' && u.visibleEnTotem);
     }, []);
 
-    // 1. Global Listeners
+    // Global Listeners
     useEffect(() => {
         const tasksQuery = query(
             collection(db, 'tasks'), 
@@ -120,7 +131,7 @@ export default function TotemKioskPage() {
         };
     }, []);
 
-    // 2. The Guardian: Monitors all plant lunches for automatic resumption
+    // Guardian: Monitors all plant lunches for automatic resumption
     useEffect(() => {
         const guardianInterval = setInterval(() => {
             const now = Date.now();
@@ -149,7 +160,7 @@ export default function TotemKioskPage() {
         return () => clearInterval(guardianInterval);
     }, [liveTasks]);
 
-    // 3. Search logic for Manual Entry
+    // Search logic for Manual Entry
     useEffect(() => {
         const queryStr = otSearchQuery.trim().toUpperCase();
         if (queryStr.length < 2) {
@@ -187,7 +198,6 @@ export default function TotemKioskPage() {
         return () => unsub();
     }, [foundOt]);
 
-    // 4. User-specific session listeners
     const updateLocalTimer = useCallback(() => {
         if (activeTask) {
             setCurrentTime(calculateEffectiveTime(activeTask));
@@ -223,7 +233,6 @@ export default function TotemKioskPage() {
                     setIsSyncPaused(false);
                 }
 
-                // Logic for rejection countdown
                 if (currentActive.status === 'En Proceso' && !currentActive.lastStartTime && prevStatusRef.current === 'Esperando Autorización') {
                     if (rejectionCountdown === null) setRejectionCountdown(10);
                 }
@@ -239,7 +248,7 @@ export default function TotemKioskPage() {
     }, [actingAsUser, tabId]);
 
     useEffect(() => {
-        updateLocalTimer(); // Immediate sync on mount or task change
+        updateLocalTimer();
         let interval: NodeJS.Timeout | null = null;
         if (activeTask?.status === 'En Proceso') {
             interval = setInterval(updateLocalTimer, 1000);
@@ -262,6 +271,96 @@ export default function TotemKioskPage() {
         }, 5000);
         return () => clearInterval(interval);
     }, [actingAsUser, lastActivity, toast]);
+
+    const handleResumeTask = async (taskToResume: CurrentTaskInfo) => {
+        if (!actingAsUser || !tabId) return;
+        resetInactivityTimer();
+
+        try {
+            const activeTaskCheck = await getCurrentTaskForUser(actingAsUser.id);
+            if (activeTaskCheck) {
+                const isStale = !activeTaskCheck.lastHeartbeat || (Date.now() - activeTaskCheck.lastHeartbeat > HEARTBEAT_THRESHOLD);
+                if (!isStale) {
+                    toast({ title: "Acción no permitida", description: "Tienes otra tarea activa en otro dispositivo.", variant: "destructive" });
+                    return;
+                }
+            }
+            
+            const now = Date.now();
+            const updates = {
+                status: 'En Proceso' as TaskStatus,
+                lastStartTime: now,
+                accumulatedTime: taskToResume.accumulatedTime || 0,
+                activeTabId: tabId,
+                lastHeartbeat: now,
+                suspensionReason: deleteField(),
+                suspensionTimestamp: deleteField(),
+            };
+
+            await updateTask(taskToResume.uniqueId, updates);
+            toast({ title: "Tarea Iniciada" });
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo iniciar la tarea.", variant: "destructive" });
+        }
+    };
+
+    const handleStartNewTask = async () => {
+        if (!actingAsUser || !selectedEntryTaskId || !foundOt) return;
+        resetInactivityTimer();
+
+        startTransition(async () => {
+            const activeTaskCheck = await getCurrentTaskForUser(actingAsUser.id);
+            if (activeTaskCheck) {
+                const isStale = !activeTaskCheck.lastHeartbeat || (Date.now() - activeTaskCheck.lastHeartbeat > HEARTBEAT_THRESHOLD);
+                if (!isStale) {
+                    toast({
+                        title: "Tarea en curso",
+                        description: "Finalice o suspenda su tarea actual antes de iniciar una nueva.",
+                        variant: "destructive",
+                    });
+                    return;
+                }
+            }
+
+            const now = Date.now();
+            await startActivity({
+                userId: actingAsUser.id,
+                date: new Date().toISOString().split('T')[0],
+                startTime: now,
+                type: 'start_workday',
+            });
+
+            const updates: Partial<CurrentTaskInfo> = {
+                userId: actingAsUser.id,
+                status: 'En Proceso',
+                startTime: now,
+                lastStartTime: now,
+                accumulatedTime: 0,
+                accumulatedPauseTime: 0,
+                lastPauseStartTime: null,
+                activeTabId: tabId,
+                lastHeartbeat: now,
+            };
+
+            try {
+                await startTask({ ...updates, uniqueId: selectedEntryTaskId });
+
+                if (foundOt.status === 'Ingresado') {
+                    const otRef = doc(db, 'ots', foundOt.id);
+                    await updateDoc(otRef, { status: 'En Proceso' });
+                }
+
+                toast({ title: "Tarea Iniciada" });
+                setOtSearchQuery('');
+                setFoundOt(null);
+                setSelectedEntryTaskId('');
+                setTotemView('console');
+            } catch (error) {
+                console.error("Failed to start task:", error);
+                toast({ title: "Error", description: "No se pudo iniciar la tarea.", variant: "destructive" });
+            }
+        });
+    };
 
     const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
         if (!actingAsUser || !activeTask) return;
@@ -613,7 +712,10 @@ export default function TotemKioskPage() {
                                             </SelectContent>
                                         </Select>
                                     </div>
-                                    <Button size="lg" className="w-full h-14 text-lg" disabled={!selectedEntryTaskId} onClick={handleStartNewTask}>INICIAR TRABAJO</Button>
+                                    <Button size="lg" className="w-full h-14 text-lg" disabled={!selectedEntryTaskId || isPending} onClick={handleStartNewTask}>
+                                        {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        INICIAR TRABAJO
+                                    </Button>
                                 </div>
                             ) : otSearchQuery.length > 2 && (
                                 <p className="text-center text-muted-foreground py-4">No se encontraron coincidencias exactas para OTs en proceso.</p>
