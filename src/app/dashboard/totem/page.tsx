@@ -31,6 +31,7 @@ import { useAppSettings } from '@/hooks/use-app-settings';
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
 const LUNCH_DURATION_MS = 3600000; // 1 hour
+const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const getStatusColor = (status: string) => {
     switch (status) {
@@ -63,15 +64,6 @@ type AggregatedTask = CurrentTaskInfo & {
     priority?: 'Normal' | 'Alto' | 'Urgente';
     isVarnish: boolean;
 };
-
-type CollaborationGroup = {
-    isGroup: true;
-    leader: AggregatedTask;
-    collaborators: AggregatedTask[];
-    groupId: string;
-};
-
-type DisplayItem = AggregatedTask | CollaborationGroup;
 
 export default function TotemKioskPage() {
     const { logout, tabId } = useTabSession();
@@ -106,7 +98,7 @@ export default function TotemKioskPage() {
         return userDatabase.users.filter(u => u.role === 'Operario' && u.visibleEnTotem);
     }, []);
 
-    // 1. Listeners for global data
+    // 1. Global Listeners
     useEffect(() => {
         const tasksQuery = query(
             collection(db, 'tasks'), 
@@ -128,7 +120,7 @@ export default function TotemKioskPage() {
         };
     }, []);
 
-    // 2. The Guardian: Monitors all plant lunches
+    // 2. The Guardian: Monitors all plant lunches for automatic resumption
     useEffect(() => {
         const guardianInterval = setInterval(() => {
             const now = Date.now();
@@ -157,7 +149,45 @@ export default function TotemKioskPage() {
         return () => clearInterval(guardianInterval);
     }, [liveTasks]);
 
-    // 3. User-specific listeners and timer sync
+    // 3. Search logic for Manual Entry
+    useEffect(() => {
+        const queryStr = otSearchQuery.trim().toUpperCase();
+        if (queryStr.length < 2) {
+            setFoundOt(null);
+            setPendingTasksForOt([]);
+            return;
+        }
+
+        const results = ots.filter(ot => 
+            ot.id.toUpperCase().includes(queryStr) || 
+            (ot.cliente && ot.cliente.toUpperCase().includes(queryStr))
+        );
+
+        if (results.length === 1) {
+            setFoundOt(results[0]);
+        } else {
+            setFoundOt(null);
+            setPendingTasksForOt([]);
+        }
+    }, [otSearchQuery, ots]);
+
+    useEffect(() => {
+        if (!foundOt) return;
+
+        const q = query(
+            collection(db, 'tasks'),
+            where('otId', '==', foundOt.id),
+            where('status', '==', 'Pendiente')
+        );
+
+        const unsub = onSnapshot(q, (snapshot) => {
+            setPendingTasksForOt(snapshot.docs.map(doc => doc.data() as CurrentTaskInfo));
+        });
+
+        return () => unsub();
+    }, [foundOt]);
+
+    // 4. User-specific session listeners
     const updateLocalTimer = useCallback(() => {
         if (activeTask) {
             setCurrentTime(calculateEffectiveTime(activeTask));
@@ -193,6 +223,7 @@ export default function TotemKioskPage() {
                     setIsSyncPaused(false);
                 }
 
+                // Logic for rejection countdown
                 if (currentActive.status === 'En Proceso' && !currentActive.lastStartTime && prevStatusRef.current === 'Esperando Autorización') {
                     if (rejectionCountdown === null) setRejectionCountdown(10);
                 }
@@ -207,9 +238,8 @@ export default function TotemKioskPage() {
         return () => unsub();
     }, [actingAsUser, tabId]);
 
-    // TIMER EFFECT: Sync currentTime with activeTask
     useEffect(() => {
-        updateLocalTimer(); // Immediate sync
+        updateLocalTimer(); // Immediate sync on mount or task change
         let interval: NodeJS.Timeout | null = null;
         if (activeTask?.status === 'En Proceso') {
             interval = setInterval(updateLocalTimer, 1000);
@@ -372,57 +402,10 @@ export default function TotemKioskPage() {
 
     const confirmIdentity = async () => {
         if (!isConfirmingIdentity) return;
-        const opUser = isConfirmingIdentity;
-        setActingAsUser(opUser);
+        setActingAsUser(isConfirmingIdentity);
         setIsConfirmingIdentity(null);
         setTotemView('console');
         resetInactivityTimer();
-    };
-
-    const handleResumeTask = async (task: CurrentTaskInfo) => {
-        if (!actingAsUser || !tabId) return;
-        try {
-            const now = Date.now();
-            await updateTask(task.uniqueId, {
-                status: 'En Proceso',
-                lastStartTime: now,
-                accumulatedTime: task.accumulatedTime || 0,
-                activeTabId: tabId,
-                lastHeartbeat: now,
-                suspensionReason: deleteField(),
-                suspensionTimestamp: deleteField(),
-            });
-            resetInactivityTimer();
-        } catch (error) {
-            toast({ title: "Error", description: "No se pudo reanudar la tarea.", variant: "destructive" });
-        }
-    };
-
-    const handleStartNewTask = async () => {
-        if (!actingAsUser || !foundOt || !selectedEntryTaskId) return;
-        try {
-            const now = Date.now();
-            await updateTask(selectedEntryTaskId, {
-                userId: actingAsUser.id,
-                status: 'En Proceso',
-                startTime: now,
-                lastStartTime: now,
-                accumulatedTime: 0,
-                activeTabId: tabId,
-                lastHeartbeat: now,
-            });
-            if (foundOt.status === 'Ingresado') {
-                await updateDoc(doc(db, 'ots', foundOt.id), { status: 'En Proceso' });
-            }
-            setOtSearchQuery('');
-            setFoundOt(null);
-            setSelectedEntryTaskId('');
-            setTotemView('console');
-            resetInactivityTimer();
-            toast({ title: "Tarea Iniciada" });
-        } catch (error) {
-            toast({ title: "Error", description: "No se pudo iniciar la tarea.", variant: "destructive" });
-        }
     };
 
     if (totemView === 'wall') {
@@ -526,7 +509,7 @@ export default function TotemKioskPage() {
                     </div>
                 </div>
                 <div className="text-right">
-                    <p className="text-sm font-bold text-primary animate-pulse uppercase tracking-widest">Sesión de Control</p>
+                    <p className="text-sm font-bold text-primary animate-pulse uppercase tracking-widest">Sesión Activa</p>
                     <p className="text-xs text-muted-foreground">Cierre en {Math.max(0, Math.ceil((INACTIVITY_TIMEOUT - (Date.now() - lastActivity)) / 1000))}s</p>
                 </div>
             </header>
@@ -540,8 +523,8 @@ export default function TotemKioskPage() {
                                 <CardTitle className="text-yellow-800 text-3xl">Tarea abierta en otro dispositivo</CardTitle>
                                 <CardDescription className="text-yellow-700 text-xl">Detectamos actividad en tu celular o PC.</CardDescription>
                             </CardHeader>
-                            <CardContent className="space-y-6 pb-8">
-                                <p className="text-yellow-800 text-lg">Cierra la aplicación en tu celular. El Tótem tomará el control en unos segundos.</p>
+                            <CardContent className="space-y-6 pb-8 text-center">
+                                <p className="text-yellow-800 text-lg">Cierra la sesión en tu otro dispositivo. El Tótem tomará el control automáticamente en unos segundos.</p>
                                 <div className="flex flex-col items-center gap-2 pt-2">
                                     <Loader2 className="h-10 w-10 animate-spin text-yellow-600" />
                                     <span className="text-xs font-bold text-yellow-600 uppercase">Sincronizando...</span>
@@ -557,13 +540,13 @@ export default function TotemKioskPage() {
                                 <CardTitle className="text-destructive text-2xl">Solicitud Rechazada</CardTitle>
                                 <CardDescription className="text-lg">El coordinador ha rechazado tu solicitud.</CardDescription>
                             </CardHeader>
-                            <CardContent className="space-y-4">
+                            <CardContent>
                                 <p className="text-muted-foreground">La tarea se reanudará en:</p>
-                                <div className="text-7xl font-bold font-mono text-destructive">{rejectionCountdown}</div>
+                                <div className="text-7xl font-bold font-mono text-destructive my-4">{rejectionCountdown}</div>
                                 <div className="flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-destructive/50" /></div>
                             </CardContent>
                             <CardFooter>
-                                <Button variant="outline" className="w-full h-12 text-lg" onClick={() => { setRejectionCountdown(0); }}>REANUDAR AHORA</Button>
+                                <Button variant="outline" className="w-full h-12 text-lg" onClick={() => setRejectionCountdown(0)}>REANUDAR AHORA</Button>
                             </CardFooter>
                         </Card>
                     </div>
@@ -621,7 +604,7 @@ export default function TotemKioskPage() {
                                         <Label>Seleccionar Tarea</Label>
                                         <Select value={selectedEntryTaskId} onValueChange={setSelectedEntryTaskId}>
                                             <SelectTrigger className="h-12 text-lg">
-                                                <SelectValue placeholder="Seleccione la tarea..." />
+                                                <SelectValue placeholder={pendingTasksForOt.length > 0 ? "Seleccione la tarea..." : "Sin tareas pendientes"} />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {pendingTasksForOt.map(t => (
@@ -633,7 +616,7 @@ export default function TotemKioskPage() {
                                     <Button size="lg" className="w-full h-14 text-lg" disabled={!selectedEntryTaskId} onClick={handleStartNewTask}>INICIAR TRABAJO</Button>
                                 </div>
                             ) : otSearchQuery.length > 2 && (
-                                <p className="text-center text-muted-foreground py-4">No se encontraron coincidencias exactas.</p>
+                                <p className="text-center text-muted-foreground py-4">No se encontraron coincidencias exactas para OTs en proceso.</p>
                             )}
                         </CardContent>
                         <CardFooter>
