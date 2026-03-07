@@ -205,6 +205,16 @@ export default function TotemKioskPage() {
     }, [activeTask]);
 
     useEffect(() => {
+        if (activeTask) {
+            updateLocalTimer();
+            if (activeTask.status === 'En Proceso') {
+                const interval = setInterval(updateLocalTimer, 1000);
+                return () => clearInterval(interval);
+            }
+        }
+    }, [activeTask, updateLocalTimer]);
+
+    useEffect(() => {
         if (!actingAsUser) {
             setUserTasks([]);
             setIsSyncPaused(false);
@@ -246,15 +256,6 @@ export default function TotemKioskPage() {
         });
         return () => unsub();
     }, [actingAsUser, tabId]);
-
-    useEffect(() => {
-        updateLocalTimer();
-        let interval: NodeJS.Timeout | null = null;
-        if (activeTask?.status === 'En Proceso') {
-            interval = setInterval(updateLocalTimer, 1000);
-        }
-        return () => { if (interval) clearInterval(interval); };
-    }, [activeTask, updateLocalTimer]);
 
     const resetInactivityTimer = useCallback(() => setLastActivity(Date.now()), []);
 
@@ -563,6 +564,11 @@ export default function TotemKioskPage() {
                                                 <div className="text-2xl font-mono font-black text-primary">
                                                     <LiveTaskTimer task={task} />
                                                 </div>
+                                                {!task.isVarnish && task.suggestedTime !== null && (
+                                                    <p className="text-xs text-muted-foreground font-mono mt-1">
+                                                        Sugerido: {formatHoursAndMinutes(task.suggestedTime)}
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
