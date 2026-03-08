@@ -1,12 +1,13 @@
+
 // src/app/dashboard/ots/page.tsx
 'use client';
 
 import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check } from "lucide-react";
+import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { SparePartsForm } from '@/components/spare-parts-form';
@@ -32,12 +33,11 @@ import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
 import { ServiceForm } from '@/components/service-form';
-import { SparePartsVoucher } from '@/lib/types';
+import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
 import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
 import { cn, normalizeText } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Calendar } from '@/components/ui/calendar';
-import type { OT, Priority, IdealTime, CurrentTaskInfo, OTMilestones } from '@/lib/types';
 
 
 const OTS_PER_PAGE = 10;
@@ -142,13 +142,22 @@ export default function OTsPage() {
     
     let q = query(collection(db, 'ots'));
 
+    // Base sorting: Newest first
+    if (!searchQuery) {
+        q = query(q, orderBy('id', 'desc'));
+    }
+
     if (searchQuery) {
-        const queryUpper = searchQuery.toUpperCase();
-        const normalizedQuery = normalizeText(searchQuery);
-        q = query(q, or(
-            and(where('id', '>=', queryUpper), where('id', '<=', queryUpper + '\uf8ff')),
-            where('keywords', 'array-contains', normalizedQuery)
-        ));
+        const queryUpper = searchQuery.toUpperCase().trim();
+        const normalizedWords = normalizeText(searchQuery).split(/\s+/).filter(w => w.length > 0);
+        
+        if (normalizedWords.length > 0) {
+            // Firestore OR handles ID prefix OR first word match in keywords array
+            q = query(q, or(
+                and(where('id', '>=', queryUpper), where('id', '<=', queryUpper + '\uf8ff')),
+                where('keywords', 'array-contains', normalizedWords[0])
+            ));
+        }
     } else {
         if (priorityFilter !== 'all') {
             q = query(q, where('prioridad', '==', priorityFilter));
@@ -158,8 +167,25 @@ export default function OTsPage() {
         }
     }
     
+    // Applying limit to the DB query to improve performance and cost
+    const dbLimit = searchQuery ? 100 : (OTS_PER_PAGE * currentPage) + 1;
+    q = query(q, limit(dbLimit));
+
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const newOts = snapshot.docs.map(doc => doc.data() as OT);
+        let newOts = snapshot.docs.map(doc => doc.data() as OT);
+        
+        // Secondary filtering for multi-word search in memory
+        if (searchQuery) {
+            const normalizedWords = normalizeText(searchQuery).split(/\s+/).filter(w => w.length > 0);
+            if (normalizedWords.length > 1) {
+                newOts = newOts.filter(ot => {
+                    const clientLower = normalizeText(ot.cliente || '');
+                    return normalizedWords.every(word => clientLower.includes(word));
+                });
+            }
+        }
+
+        // Sorting in memory to ensure ID DESC even after OR queries
         newOts.sort((a, b) => b.id.localeCompare(a.id));
 
         const startIndex = (currentPage - 1) * OTS_PER_PAGE;
