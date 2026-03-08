@@ -23,7 +23,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import * as XLSX from 'xlsx';
 import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData } from '@/lib/firestore';
-import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData } from 'firebase/firestore';
+import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData, or, and, deleteField as firestoreDeleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { format } from 'date-fns';
@@ -201,12 +201,6 @@ export default function OTsPage() {
       return map;
   }, [allTasks]);
 
-  const otsWithImages = useMemo(() => {
-    const otIds = new Set<string>();
-    allTasks.forEach(task => { if (task.imageUrls && task.imageUrls.length > 0) { otIds.add(task.otId); } });
-    return otIds;
-  }, [allTasks]);
-
   const handleNextPage = () => { if (!isLastPage) setCurrentPage(prev => prev + 1); };
   const handlePrevPage = () => { if (currentPage > 1) setCurrentPage(prev => prev - 1); };
   
@@ -254,6 +248,29 @@ export default function OTsPage() {
         toast({ title: "OT Eliminada", description: `La OT ${otId} y sus tareas han sido borradas.` });
       } catch (error) {
         toast({ title: "Error al Eliminar", description: "No se pudo completar la operación.", variant: "destructive" });
+      }
+    });
+  };
+
+  const handleConfirmForceStatus = async () => {
+    if (!selectedOt || !user) return;
+    startTransition(async () => {
+      try {
+        await forceOtStatus(
+          selectedOt.id,
+          forceStatusData.newStatus,
+          forceStatusData.justification,
+          user.id
+        );
+        toast({
+          title: "Estado Actualizado",
+          description: `La OT ${selectedOt.id} ha sido movida a ${forceStatusData.newStatus} manualmente.`,
+        });
+        setForceStatusDialogOpen(false);
+        fetchOts();
+      } catch (error) {
+        console.error("Error forcing status:", error);
+        toast({ title: "Error", description: "No se pudo forzar el estado.", variant: "destructive" });
       }
     });
   };
@@ -445,8 +462,6 @@ export default function OTsPage() {
                 </TableBody>
             </Table>
           </div>
-
-          {/* Mobile view omitted for brevity, logic remains same */}
         </CardContent>
          <div className="flex items-center justify-end space-x-2 p-4 border-t">
             <Button variant="outline" size="sm" onClick={handlePrevPage} disabled={currentPage === 1 || isLoading}>Anterior</Button>
@@ -486,7 +501,6 @@ export default function OTsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Additional dialogs (Service, Internal, etc.) continue to exist */}
       <Dialog open={serviceDialogOpen} onOpenChange={setServiceDialogOpen}>
         <DialogContent className="sm:max-w-md">
             <DialogHeader><DialogTitle>Asignar Servicio Externo</DialogTitle></DialogHeader>
