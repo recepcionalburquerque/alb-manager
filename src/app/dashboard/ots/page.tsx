@@ -136,70 +136,32 @@ export default function OTsPage() {
 
   const fetchOts = useCallback(() => {
     setIsLoading(true);
-
-    const activeStatusFilters = (Object.keys(statusFilter) as Array<OT['status']>)
-      .filter(status => statusFilter[status]);
-    
-    let q = query(collection(db, 'ots'));
-
-    // Base sorting: Newest first
-    if (!searchQuery) {
-        q = query(q, orderBy('id', 'desc'));
-    }
+    let q;
 
     if (searchQuery) {
-        const queryUpper = searchQuery.toUpperCase().trim();
-        const normalizedWords = normalizeText(searchQuery).split(/\s+/).filter(w => w.length > 0);
-        
-        if (normalizedWords.length > 0) {
-            // Firestore OR handles ID prefix OR first word match in keywords array
-            q = query(q, or(
-                and(where('id', '>=', queryUpper), where('id', '<=', queryUpper + '\uf8ff')),
-                where('keywords', 'array-contains', normalizedWords[0])
-            ));
-        }
+        // Simple search: order by id is handled in memory to avoid missing index errors
+        const normalized = normalizeText(searchQuery).split(/\s+/)[0];
+        q = query(collection(db, 'ots'), where('keywords', 'array-contains', normalized), limit(100));
     } else {
-        if (priorityFilter !== 'all') {
-            q = query(q, where('prioridad', '==', priorityFilter));
-        }
-        if (activeStatusFilters.length > 0 && activeStatusFilters.length < 3) {
-            q = query(q, where('status', 'in', activeStatusFilters));
-        }
+        // Default view: ordered by ID descending
+        q = query(collection(db, 'ots'), orderBy('id', 'desc'), limit(OTS_PER_PAGE * currentPage + 1));
     }
-    
-    // Applying limit to the DB query to improve performance and cost
-    const dbLimit = searchQuery ? 100 : (OTS_PER_PAGE * currentPage) + 1;
-    q = query(q, limit(dbLimit));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        let newOts = snapshot.docs.map(doc => doc.data() as OT);
+        const newOts = snapshot.docs.map(doc => doc.data() as OT);
+        setOts(newOts);
         
-        // Secondary filtering for multi-word search in memory
-        if (searchQuery) {
-            const normalizedWords = normalizeText(searchQuery).split(/\s+/).filter(w => w.length > 0);
-            if (normalizedWords.length > 1) {
-                newOts = newOts.filter(ot => {
-                    const clientLower = normalizeText(ot.cliente || '');
-                    return normalizedWords.every(word => clientLower.includes(word));
-                });
-            }
-        }
-
-        // Sorting in memory to ensure ID DESC even after OR queries
-        newOts.sort((a, b) => b.id.localeCompare(a.id));
-
+        // Handle last page status
         const startIndex = (currentPage - 1) * OTS_PER_PAGE;
-        const endIndex = startIndex + OTS_PER_PAGE;
+        setIsLastPage(newOts.length <= startIndex + OTS_PER_PAGE);
         
-        setOts(newOts.slice(startIndex, endIndex));
-        setIsLastPage(endIndex >= newOts.length);
         setIsLoading(false);
     }, (error) => {
         console.error("Error fetching OTs:", error);
         setIsLoading(false);
     });
     return unsubscribe;
-  }, [currentPage, priorityFilter, statusFilter, searchQuery]);
+  }, [currentPage, searchQuery]);
 
 
   useEffect(() => {
@@ -220,14 +182,30 @@ export default function OTsPage() {
     return () => { tasksUnsubscribe(); vouchersUnsubscribe(); };
   }, []);
 
-  const allTasksByOtId = useMemo(() => {
-      const map = new Map<string, (CurrentTaskInfo)[]>();
-      allTasks.forEach(task => {
-          if (!map.has(task.otId)) { map.set(task.otId, []); }
-          map.get(task.otId)!.push(task);
-      });
-      return map;
-  }, [allTasks]);
+  // Filter and Sort in Memory
+  const displayOts = useMemo(() => {
+    let result = [...ots];
+
+    // 1. Filter by Status (Local)
+    const activeStatuses = (Object.keys(statusFilter) as Array<OT['status']>)
+      .filter(status => statusFilter[status]);
+    
+    if (activeStatuses.length < 3) {
+        result = result.filter(ot => activeStatuses.includes(ot.status));
+    }
+
+    // 2. Filter by Priority (Local)
+    if (priorityFilter !== 'all') {
+        result = result.filter(ot => ot.prioridad === priorityFilter);
+    }
+
+    // 3. Final Sort by ID Descending (Local)
+    result.sort((a, b) => b.id.localeCompare(a.id));
+
+    // 4. Pagination (Local)
+    const startIndex = (currentPage - 1) * OTS_PER_PAGE;
+    return result.slice(startIndex, startIndex + OTS_PER_PAGE);
+  }, [ots, statusFilter, priorityFilter, currentPage]);
 
   const handleNextPage = () => { if (!isLastPage) setCurrentPage(prev => prev + 1); };
   const handlePrevPage = () => { if (currentPage > 1) setCurrentPage(prev => prev - 1); };
@@ -305,7 +283,8 @@ export default function OTsPage() {
 
   const handleMarkAsOutsourced = (ot: OT) => {
     startTransition(async () => {
-        const tasksToOutsource = allTasksByOtId.get(ot.id)?.filter(t => t.status === 'Pendiente').map(t => t.details.task) || [];
+        const otTasks = allTasks.filter(t => t.otId === ot.id);
+        const tasksToOutsource = otTasks.filter(t => t.status === 'Pendiente').map(t => t.details.task) || [];
         if (tasksToOutsource.length === 0) {
             toast({ title: "Sin Tareas Pendientes", description: "No hay tareas para tercerizar.", variant: "destructive" });
             return;
@@ -436,8 +415,8 @@ export default function OTsPage() {
                 <TableBody>
                 {isLoading ? (
                     <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
-                ) : ots.length > 0 ? (
-                    ots.map((ot) => {
+                ) : displayOts.length > 0 ? (
+                    displayOts.map((ot) => {
                         const hito = getHitoActual(ot);
                         const isAdmin = user?.role === 'Administrador' || user?.role === 'Comprador';
                         return (
