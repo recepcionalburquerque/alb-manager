@@ -191,7 +191,11 @@ export default function OTsPage() {
       .filter(status => statusFilter[status]);
     
     if (activeStatuses.length < 3) {
-        result = result.filter(ot => activeStatuses.includes(ot.status));
+        result = result.filter(ot => {
+            // Fallback for cases where status might be missing
+            const currentStatus = ot.status || 'Ingresado';
+            return activeStatuses.includes(currentStatus);
+        });
     }
 
     // 2. Filter by Priority (Local)
@@ -299,7 +303,8 @@ export default function OTsPage() {
   };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
+    const finalStatus = status || 'Ingresado';
+    switch (finalStatus) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
         case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
@@ -444,7 +449,7 @@ export default function OTsPage() {
                             </TableCell>
                             <TableCell>
                                 <div className="flex items-center gap-2">
-                                    <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status}</Badge>
+                                    <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status || 'Ingresado'}</Badge>
                                     <SparePartStatusIcon otId={ot.id} />
                                 </div>
                             </TableCell>
@@ -454,7 +459,7 @@ export default function OTsPage() {
                                     user={user} 
                                     onEdit={() => { setEditingOt(ot); setEditDialogOpen(true); }}
                                     onSpareParts={() => { setSelectedOt(ot); setSparePartsDialogOpen(true); }}
-                                    onForceStatus={() => { setSelectedOt(ot); setForceStatusData({ newStatus: ot.status, justification: '' }); setForceStatusDialogOpen(true); }}
+                                    onForceStatus={() => { setSelectedOt(ot); setForceStatusData({ newStatus: ot.status || 'Ingresado', justification: '' }); setForceStatusDialogOpen(true); }}
                                     onHistory={() => { setSelectedOt(ot); setHistoryDialogOpen(true); }}
                                     onRework={() => { setSelectedOt(ot); setReworkData({ taskId: '', userId: '' }); setReworkDialogOpen(true); }}
                                     onDelete={() => handleDeleteOt(ot.id)}

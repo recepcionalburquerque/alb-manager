@@ -353,6 +353,7 @@ async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], i
             otId: ot.id,
             details: {
                 ...ot,
+                status: 'Ingresado', // Ensure task details also reflect initial status
                 task: taskId, 
                 clientSpecifications: clientSpecifications || [],
             } as OTDetails,
@@ -387,8 +388,14 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
     const milestones = { ingreso: Date.now() };
     const keywords = generateKeywords(ot.cliente || '');
 
-    // Now, create the OT with the list of unique task IDs
-    const otWithTaskIds = { ...ot, tasks: newPendingTaskIds, milestones, keywords };
+    // Now, create the OT with the list of unique task IDs and initial operational status
+    const otWithTaskIds = { 
+        ...ot, 
+        status: 'Ingresado' as const, // Fix: Explicitly set initial operational status
+        tasks: newPendingTaskIds, 
+        milestones, 
+        keywords 
+    };
     batch.set(otRef, otWithTaskIds);
     
     await batch.commit();
@@ -517,7 +524,7 @@ export async function deleteOtWithTasks(otId: string): Promise<void> {
     // 4. Commit the batch
     await batch.commit();
   } catch (error) {
-    console.error('Error deleting OT with tasks:', error);
+    console.error("Error deleting OT with tasks:", error);
     throw new Error('Failed to delete OT and associated tasks.');
   }
 }
