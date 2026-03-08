@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from '@/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench, Edit, Timer, AlertCircle, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { db, auth } from '@/lib/firebase';
@@ -37,6 +37,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Separator } from '@/components/ui/separator';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 import { useAppSettings } from '@/hooks/use-app-settings';
+import { toZonedTime, format as formatTz } from 'date-fns-tz';
 import type { CurrentTaskInfo, OT, User, TaskStatus, CompletedTask } from '@/lib/types';
 
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
@@ -176,6 +177,70 @@ export default function TotemKioskPage() {
 
         return () => clearInterval(guardianInterval);
     }, [liveTasks]);
+
+    // Automatic Suspension at end of workday
+    const handleAutomaticSuspension = useCallback(async (taskToSuspend: CurrentTaskInfo, userToSuspend: User) => {
+        if (!taskToSuspend || !userToSuspend || taskToSuspend.details.task === VARNISH_SESSION_TASK_ID) return;
+    
+        const todayStr = new Date().toISOString().split('T')[0];
+        const sessionKey = `autoSuspensionDone_${todayStr}_${userToSuspend.id}`;
+        sessionStorage.setItem(sessionKey, 'true');
+    
+        const isExternalService = taskToSuspend.details.workType === 'external_service';
+        if (isExternalService) return;
+
+        const reason = 'final de jornada automático';
+        const operativeTime = calculateEffectiveTime(taskToSuspend);
+        const historyRef = collection(db, 'tasks', taskToSuspend.uniqueId, 'history');
+        const now = Date.now();
+
+        if (taskToSuspend.status === 'En Proceso') {
+            await updateTask(taskToSuspend.uniqueId, {
+                status: 'Suspendida',
+                suspensionReason: reason,
+                accumulatedTime: operativeTime,
+                lastStartTime: null,
+                suspensionTimestamp: now
+            });
+            await addDoc(historyRef, { type: 'session', startTime: taskToSuspend.lastStartTime, endTime: now, duration: Math.floor((now - taskToSuspend.lastStartTime!) / 1000) });
+        } else if (taskToSuspend.status === 'Pausada') {
+            if (taskToSuspend.activePauseId) {
+                await endActivity(taskToSuspend.activePauseId, now, reason);
+            }
+            await updateTask(taskToSuspend.uniqueId, {
+                status: 'Suspendida',
+                suspensionReason: reason,
+                accumulatedTime: operativeTime,
+                lastStartTime: null,
+                suspensionTimestamp: now
+            });
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!appSettings || !actingAsUser || !activeTask) return;
+    
+        const suspensionTime = appSettings.horaDeSuspensionAutomatica;
+        if (!/^\d{2}:\d{2}$/.test(suspensionTime)) return;
+    
+        const checkTimeAndAct = () => {
+            const todayStr = new Date().toISOString().split('T')[0];
+            const sessionKey = `autoSuspensionDone_${todayStr}_${actingAsUser.id}`;
+            if (sessionStorage.getItem(sessionKey)) return;
+
+            const now = toZonedTime(new Date(), TIME_ZONE);
+            const currentFormattedTime = formatTz(now, 'HH:mm', { timeZone: TIME_ZONE });
+    
+            if (currentFormattedTime >= suspensionTime) {
+                handleAutomaticSuspension(activeTask, actingAsUser);
+            }
+        };
+
+        checkTimeAndAct();
+        const checkInterval = setInterval(checkTimeAndAct, 10000);
+        return () => clearInterval(checkInterval);
+    }, [appSettings, activeTask, actingAsUser, handleAutomaticSuspension]);
+
 
     // Search logic for Manual Entry
     useEffect(() => {
