@@ -967,7 +967,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     await waitForAuth();
     const batch = writeBatch(db);
     const now = Date.now();
-    const time workedByPreviousUser = task.accumulatedTime || 0;
+    const timeWorkedByPreviousUser = task.accumulatedTime || 0;
     const transferId = task.transferId || `${task.uniqueId}-transfer-${now}`;
 
     // 1. Mark the original task segment as 'Transferida'
@@ -975,7 +975,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         ...(task as CompletedTask),
         status: 'Finalizada',
         completionStatus: 'Transferida',
-        actualTime: time workedByPreviousUser, // This segment's contribution
+        actualTime: timeWorkedByPreviousUser, // This segment's contribution
         completionTimestamp: now,
         date: new Date(now).toLocaleDateString('es-AR'),
         transferId: transferId,
@@ -1000,7 +1000,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         completionStatus: 'Recibida',
         transferId: transferId,
         transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
-        elapsedTime: time workedByPreviousUser, // This is the inherited time.
+        elapsedTime: timeWorkedByPreviousUser, // This is the inherited time.
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
     };
     const newTaskRef = doc(TasksCollection, newTaskId);
