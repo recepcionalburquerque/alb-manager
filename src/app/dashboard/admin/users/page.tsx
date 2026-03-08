@@ -233,7 +233,7 @@ export default function UsersPage() {
                                         </TableCell>
                                     )}
                                     <TableCell>
-                                        <Badge variant={getBadgeVariant(role: user.role)}>
+                                        <Badge variant={getBadgeVariant(user.role)}>
                                             {user.role}
                                         </Badge>
                                     </TableCell>
