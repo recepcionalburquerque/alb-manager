@@ -31,6 +31,7 @@ import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
 import { ServiceForm } from '@/components/service-form';
+import { SparePartsForm } from '@/components/spare-parts-form';
 import { SparePartsVoucher } from '@/lib/types';
 import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
 import { cn } from '@/lib/utils';
