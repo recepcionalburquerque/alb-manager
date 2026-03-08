@@ -118,11 +118,6 @@ const waitForAuth = () => new Promise<void>((resolve, reject) => {
         if (user) {
             resolve();
         } else {
-            // This case should ideally not be protected if pages are protected,
-            // but it's good practice to handle it.
-            // We resolve instead of reject to avoid uncaught promise rejections
-            // on pages that might attempt reads before redirecting.
-            // The Firestore rules will enforce security.
             resolve();
         }
     }, (error) => {
@@ -160,6 +155,27 @@ const AlmacenSellosCollection = collection(db, 'almacen_sellos');
 const AlmacenImpulsoresCollection = collection(db, 'almacen_impulsores');
 const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
+
+
+// --- Search Helper ---
+export function generateKeywords(text: string): string[] {
+    if (!text) return [];
+    const words = text.toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // Remove accents
+        .split(/\s+/)
+        .filter(word => word.length > 1);
+    
+    const keywords = new Set<string>();
+    words.forEach(word => {
+        // Add full word
+        keywords.add(word);
+        // Add partial prefixes (3 to 6 chars) for better fuzzy matching
+        for (let i = 3; i <= Math.min(word.length, 6); i++) {
+            keywords.add(word.substring(0, i));
+        }
+    });
+    return Array.from(keywords);
+}
 
 
 // --- App Settings Management ---
@@ -363,8 +379,12 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
     const tasksToCreate = ot.tasks || [];
     const newPendingTaskIds = await createPendingTasks(batch, ot, tasksToCreate, idealTimes, clientSpecifications);
 
+    // Initial Milestone: Ingreso
+    const milestones = { ingreso: Date.now() };
+    const keywords = generateKeywords(ot.cliente || '');
+
     // Now, create the OT with the list of unique task IDs
-    const otWithTaskIds = { ...ot, tasks: newPendingTaskIds };
+    const otWithTaskIds = { ...ot, tasks: newPendingTaskIds, milestones, keywords };
     batch.set(otRef, otWithTaskIds);
     
     await batch.commit();
@@ -402,6 +422,11 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
 
         const taskTypesToAdd = [...updatedTaskTypes].filter(taskType => !existingTaskTypes.has(taskType));
         
+        // Update keywords if client changed
+        const keywords = (originalOt.cliente !== updatedOtData.cliente) 
+            ? generateKeywords(updatedOtData.cliente || '') 
+            : (originalOt.keywords || generateKeywords(updatedOtData.cliente || ''));
+
         // --- 3. WRITES ---
         tasksToDelete.forEach(task => {
             transaction.delete(doc(TasksCollection, task.uniqueId));
@@ -438,7 +463,7 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
             ...newPendingTaskIds
         ];
 
-        const finalOtData = { ...updatedOtData, tasks: finalTaskIds };
+        const finalOtData = { ...updatedOtData, tasks: finalTaskIds, keywords };
         
         const completedCount = existingTasks.filter(t => t.status === 'Finalizada' && finalTaskIds.includes(t.uniqueId)).length;
         const activeCount = existingTasks.filter(t => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(t.status) && finalTaskIds.includes(t.uniqueId)).length;
@@ -525,6 +550,8 @@ export async function forceOtStatus(
         batch.update(doc.ref, { status: 'Cancelada' });
       }
     });
+    // Set Reparacion milestone if not exists
+    batch.update(otRef, { 'milestones.reparacion': Date.now() });
   }
 
   // Update the OT status and add the audit log
@@ -587,6 +614,8 @@ export async function addExternalService(data: { id: string, cliente: string, se
         rpm: 'N/A',
         tension: 'N/A',
         tasks: taskIds,
+        milestones: { ingreso: Date.now() },
+        keywords: generateKeywords(data.cliente),
     };
     batch.set(otRef, serviceOt);
 
@@ -678,6 +707,44 @@ export async function markOtAsOutsourced(ot: OT, tasksToOutsource: string[]): Pr
     await reEvaluateOtStatus(ot.id);
 }
 
+export async function updateOtAdministrativeData(otId: string, data: Partial<OT>): Promise<void> {
+    await waitForAuth();
+    const otRef = doc(OTsCollection, otId);
+    
+    await runTransaction(db, async (transaction) => {
+        const otSnap = await transaction.get(otRef);
+        if (!otSnap.exists()) return;
+        
+        const otData = otSnap.data() as OT;
+        const updates: any = { ...data };
+        
+        // Automatic Milestone: Cotizacion
+        // Triggered when both monto and nro exist and cotizacion milestone doesn't
+        if (data.montoCotizado && data.nroCotizacion && !otData.milestones?.cotizacion) {
+            updates['milestones.cotizacion'] = Date.now();
+        }
+        
+        transaction.update(otRef, updates);
+    });
+}
+
+export async function generateKeywordsForExistingOts(): Promise<number> {
+    await waitForAuth();
+    const snapshot = await getDocs(OTsCollection);
+    const batch = writeBatch(db);
+    let count = 0;
+    
+    snapshot.docs.forEach(doc => {
+        const data = doc.data() as OT;
+        const keywords = generateKeywords(data.cliente || '');
+        batch.update(doc.ref, { keywords });
+        count++;
+    });
+    
+    await batch.commit();
+    return count;
+}
+
 
 
 // --- Task Management ---
@@ -746,7 +813,7 @@ export async function completeTask(completedTaskData: CompletedTask): Promise<vo
     await runTransaction(db, async (transaction) => {
         const taskRef = doc(TasksCollection, completedTaskData.uniqueId);
 
-        // **CORRECTED LOGIC**: Calculate individual contribution.
+        // CORRECTED LOGIC: Calculate individual contribution.
         // `actualTime` will now store only the time this user worked in this task segment.
         const individualContribution = (completedTaskData.accumulatedTime || 0) - (completedTaskData.elapsedTime || 0);
         
@@ -923,7 +990,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         status: 'Pendiente',
         startTime: now,
         lastStartTime: null,
-        accumulatedTime: 0, // **CORRECTION**: The new user starts with 0 accumulated time.
+        accumulatedTime: 0, 
         completionStatus: 'Recibida',
         transferId: transferId,
         transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
@@ -1444,19 +1511,6 @@ export async function deleteSparePartsVoucher(voucherId: string): Promise<void> 
 
 // --- Almacén: Alambre, Aislante, Cable & Espagueti Management ---
 
-const getMedidasDisplay = (item: Terminal) => {
-    switch (item.tipo) {
-        case 'Ojal':
-            return `${item.seccion} - Ø${item.diametroOjal}`;
-        case 'Pala':
-            return `${item.subtipo} ${item.ancho}mm`;
-        case 'Tubo de Empalme':
-            return `P/ Cable ${item.seccion}`;
-        default:
-            return 'N/A';
-    }
-}
-
 export async function registerTerminalConsumption(data: TerminalConsumptionData, user: UserInfo): Promise<void> {
     await waitForAuth();
     const terminalRef = doc(AlmacenTerminalesCollection, data.terminalId);
@@ -1478,7 +1532,7 @@ export async function registerTerminalConsumption(data: TerminalConsumptionData,
         const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
             fecha: data.fecha,
             itemId: data.terminalId,
-            itemLabel: getMedidasDisplay(terminalData),
+            itemLabel: `${terminalData.seccion} - ${terminalData.tipo}`,
             categoria: 'terminal',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoUnidades,
@@ -1516,7 +1570,7 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
             id: logRef.id,
             fecha: data.fecha,
             itemId: data.terminalId,
-            itemLabel: getMedidasDisplay(terminalData),
+            itemLabel: `${terminalData.seccion} - ${terminalData.tipo}`,
             categoria: 'terminal',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
@@ -2308,7 +2362,6 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         const otData = otSnap.data() as OT;
 
         if (otData.isOutsourced) {
-            // Do not automatically change the status of outsourced OTs
             return;
         }
 
@@ -2333,6 +2386,10 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
 
         if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
             newStatus = 'Finalizado';
+            // Automatic Milestone: Reparacion
+            if (!otData.milestones?.reparacion) {
+                transaction.update(otRef, { 'milestones.reparacion': Date.now() });
+            }
         } else if (activeCount > 0 || completedCount > 0) {
             newStatus = 'En Proceso';
         } else if (completedCount < totalAssignedTasks && activeCount === 0) {
@@ -3206,11 +3263,6 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
     if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
-    // if (label.includes('bornera')) return 'almacen_borneras';
-    // if (label.includes('condensador')) return 'almacen_condensadores';
-    // if (label.includes('sello')) return 'almacen_sellos';
-    // if (label.includes('ventilador')) return 'almacen_ventiladores';
-    // if (label.includes('impulsor')) return 'almacen_impulsores';
     return null;
 };
 

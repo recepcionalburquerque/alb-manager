@@ -18,6 +18,14 @@ export interface User {
   visibleEnTotem?: boolean;
 }
 
+export interface OTMilestones {
+  ingreso?: number;
+  cotizacion?: number;
+  aprobacion?: number;
+  reparacion?: number;
+  retiro?: number;
+}
+
 export interface OT {
   id: string;
   type: string;
@@ -45,6 +53,14 @@ export interface OT {
   }[];
   isOutsourced?: boolean;
   informe?: Partial<DatosInformeTecnico>;
+  
+  // Phase 1: Administrative Data
+  montoCotizado?: number;
+  nroCotizacion?: string;
+  contactoNombre?: string;
+  contactoTel?: string;
+  milestones?: OTMilestones;
+  keywords?: string[]; // For hybrid search
 }
 
 

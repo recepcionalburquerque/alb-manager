@@ -1,4 +1,4 @@
-
+// src/components/ot-form.tsx
 'use client';
 
 import { useForm, Controller } from 'react-hook-form';
@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState, useCallback } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake } from 'lucide-react';
+import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake, User, Phone } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import { Checkbox } from './ui/checkbox';
@@ -48,6 +48,8 @@ const otFormSchema = z.object({
     tasks: z.array(z.string()).optional(),
     mecanizadoSubTasks: z.array(z.string()).optional(),
     mecanizadoOtros: z.string().optional(),
+    contactoNombre: z.string().optional(),
+    contactoTel: z.string().optional(),
     clientSpecifications: z.array(z.object({
         tasks: z.array(z.string()),
         description: z.string(),
@@ -90,6 +92,8 @@ const defaultFormValues: Partial<OtFormData> = {
     marca: '',
     fallaAparente: '',
     observaciones: '',
+    contactoNombre: '',
+    contactoTel: '',
     clientSpecifications: [],
 };
 
@@ -162,7 +166,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         if (client.specifications) {
             const autoSelectTasks = client.specifications
                 .filter(spec => spec.autoSelectTask && spec.tasks.length > 0)
-                .map(spec => spec.tasks[0]); // Assuming one task per auto-select spec
+                .map(spec => spec.tasks[0]);
 
             if (autoSelectTasks.length > 0) {
                 const currentTasks = watchTasks;
@@ -170,7 +174,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 setValue('tasks', newTasks);
                 toast({
                     title: "Tareas Automáticas Añadidas",
-                    description: `Se han pre-seleccionado tareas basadas en las condiciones de ${client.name}. Puede modificarlas si es necesario.`,
+                    description: `Se han pre-seleccionado tareas basadas en las condiciones de ${client.name}.`,
                 });
             }
         }
@@ -179,16 +183,13 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     useEffect(() => {
         const initializeForm = async () => {
             if (initialData) {
-                // Fetch existing tasks for the OT
                 const existingTasks = await getTasksForOt(initialData.id);
                 setOtTasks(existingTasks);
-                
-                // Extract task types from the fetched tasks to check the boxes
                 const taskTypes = existingTasks.map(task => task.details.task);
                 
                 reset({ 
                     ...initialData, 
-                    tasks: taskTypes, // Set the tasks for the checkboxes
+                    tasks: taskTypes,
                     deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : undefined
                 });
                 setClientSearch(initialData.cliente || '');
@@ -221,33 +222,25 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 .filter((subtask, index) => value[index] === '1')
                 .map(subtask => subtask.id);
             
-            const hasOtros = newSubTasks.includes('otros');
             const isOtrosCheckedInForm = watchMecanizadoSubTasks.includes('otros');
-
-            if (hasOtros && !isOtrosCheckedInForm) {
-                setValue('mecanizadoSubTasks', [...newSubTasks]);
-            } else if (!hasOtros && isOtrosCheckedInForm) {
+            if (isOtrosCheckedInForm) {
                  setValue('mecanizadoSubTasks', [...newSubTasks, 'otros']);
-            }
-            else {
+            } else {
                  setValue('mecanizadoSubTasks', newSubTasks);
             }
         }
     };
 
     const handleFormSubmit = (data: OtFormData) => {
-        // Clear 'mecanizadoOtros' if 'otros' is not selected
         if (!data.mecanizadoSubTasks?.includes('otros')) {
             data.mecanizadoOtros = '';
         }
         
-        // Auto-append " HP" to power if it's just a number
         const powerValue = data.power.trim();
         if (powerValue && !isNaN(parseFloat(powerValue)) && !/hp/i.test(powerValue)) {
             data.power = `${powerValue} HP`;
         }
 
-        // Add brand to catalog
         if (data.marca) {
             try {
                 const storedBrands = localStorage.getItem(BRAND_CATALOG_KEY);
@@ -261,7 +254,6 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             }
         }
         
-        // Convert Date object to timestamp for Firestore
         const dataToSubmit = {
             ...data,
             deliveryDate: data.deliveryDate ? data.deliveryDate.getTime() : null,
@@ -292,7 +284,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         {...register('cliente')}
                         value={clientSearch}
                         onChange={(e) => setClientSearch(e.target.value)}
-                        placeholder="Escriba para buscar o añadir nuevo cliente" 
+                        placeholder="Escriba para buscar cliente" 
                         autoComplete="off"
                     />
                     {showSuggestions && (
@@ -310,6 +302,22 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                     )}
                     {errors.cliente && <p className="text-sm text-destructive">{errors.cliente.message}</p>}
                 </div>
+                
+                <div className="grid gap-2">
+                    <Label htmlFor="contacto-nombre">Nombre de Contacto (Opcional)</Label>
+                    <div className="relative">
+                        <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input id="contacto-nombre" {...register('contactoNombre')} placeholder="Nombre de quien entrega" className="pl-10" />
+                    </div>
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="contacto-tel">Teléfono de Contacto (Opcional)</Label>
+                    <div className="relative">
+                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input id="contacto-tel" {...register('contactoTel')} placeholder="Teléfono" className="pl-10" />
+                    </div>
+                </div>
+
                 <div className="grid gap-2">
                     <Label htmlFor="marca">Marca</Label>
                     <Input id="marca" {...register('marca')} placeholder="Marca del equipo" />
@@ -451,7 +459,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="observaciones">Observaciones</Label>
-                    <Textarea id="observaciones" {...register('observaciones')} placeholder="Observaciones adicionales sobre el estado del equipo" />
+                    <Textarea id="observaciones" {...register('observaciones')} placeholder="Observaciones adicionales" />
                 </div>
             </div>
 
@@ -504,9 +512,6 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                             onChange={handleBinaryShortcutChange}
                             maxLength={12}
                         />
-                        <p className="text-xs text-muted-foreground">
-                            Use una cadena de 12 dígitos (1 para marcar, 0 para desmarcar) para una selección rápida.
-                        </p>
                     </div>
 
                     <Label>Subtareas de Mecanizado y Tornería</Label>
@@ -554,7 +559,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                             <Input
                                 id="mecanizado-otros-input"
                                 {...register('mecanizadoOtros')}
-                                placeholder="Describa la tarea de mecanizado personalizada"
+                                placeholder="Describa la tarea personalizada"
                             />
                              {errors.mecanizadoOtros && <p className="text-sm text-destructive">{errors.mecanizadoOtros.message}</p>}
                          </div>
