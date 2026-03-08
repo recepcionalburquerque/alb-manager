@@ -24,7 +24,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetFo
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData, or, and, deleteField as firestoreDeleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -109,6 +109,7 @@ export default function OTsPage() {
     Ingresado: true,
     'En Proceso': true,
     Finalizado: false,
+    'Sin Reparar': false,
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [isLastPage, setIsLastPage] = useState(false);
@@ -139,29 +140,26 @@ export default function OTsPage() {
     let q;
 
     if (searchQuery) {
-        // Simple search: order by id is handled in memory to avoid missing index errors
+        // Search hybrid: fetch all possible matches first
         const normalized = normalizeText(searchQuery).split(/\s+/)[0];
         q = query(collection(db, 'ots'), where('keywords', 'array-contains', normalized), limit(100));
     } else {
-        // Default view: ordered by ID descending
-        q = query(collection(db, 'ots'), orderBy('id', 'desc'), limit(OTS_PER_PAGE * currentPage + 1));
+        // Standard view: pagination with large limit to allow local filtering of active OTs
+        q = query(collection(db, 'ots'), orderBy('id', 'desc'), limit(500));
     }
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const newOts = snapshot.docs.map(doc => doc.data() as OT);
         setOts(newOts);
         
-        // Handle last page status
-        const startIndex = (currentPage - 1) * OTS_PER_PAGE;
-        setIsLastPage(newOts.length <= startIndex + OTS_PER_PAGE);
-        
+        // Finalized OTs grow infinitely, so we only apply strict pagination there
         setIsLoading(false);
     }, (error) => {
         console.error("Error fetching OTs:", error);
         setIsLoading(false);
     });
     return unsubscribe;
-  }, [currentPage, searchQuery]);
+  }, [searchQuery]);
 
 
   useEffect(() => {
@@ -190,9 +188,8 @@ export default function OTsPage() {
     const activeStatuses = (Object.keys(statusFilter) as Array<OT['status']>)
       .filter(status => statusFilter[status]);
     
-    if (activeStatuses.length < 3) {
+    if (activeStatuses.length < 4) {
         result = result.filter(ot => {
-            // Fallback for cases where status might be missing
             const currentStatus = ot.status || 'Ingresado';
             return activeStatuses.includes(currentStatus);
         });
@@ -208,7 +205,9 @@ export default function OTsPage() {
 
     // 4. Pagination (Local)
     const startIndex = (currentPage - 1) * OTS_PER_PAGE;
-    return result.slice(startIndex, startIndex + OTS_PER_PAGE);
+    const paginated = result.slice(startIndex, startIndex + OTS_PER_PAGE);
+    setIsLastPage(result.length <= startIndex + OTS_PER_PAGE);
+    return paginated;
   }, [ots, statusFilter, priorityFilter, currentPage]);
 
   const handleNextPage = () => { if (!isLastPage) setCurrentPage(prev => prev + 1); };
@@ -255,7 +254,7 @@ export default function OTsPage() {
     startTransition(async () => {
       try {
         await deleteOtWithTasks(otId);
-        toast({ title: "OT Eliminada", description: `La OT ${otId} y sus tareas han sido borradas.` });
+        toast({ title: "OT Elimorada", description: `La OT ${otId} y sus tareas han sido borradas.` });
       } catch (error) {
         toast({ title: "Error al Eliminar", description: "No se pudo completar la operación.", variant: "destructive" });
       }
@@ -308,6 +307,7 @@ export default function OTsPage() {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
         case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
+        case 'Sin Reparar': return "bg-red-700 text-white hover:bg-red-700";
         default: return "bg-gray-400";
     }
   };
@@ -333,12 +333,12 @@ export default function OTsPage() {
     return <Wrench className={cn("h-4 w-4", status === 'Completo' ? 'text-primary' : 'text-muted-foreground opacity-50')} />;
   };
 
-  const getHitoActual = (ot: OT) => {
-    if (ot.milestones?.retiro) return { label: 'Retirado', date: ot.milestones.retiro, color: 'bg-indigo-600' };
-    if (ot.milestones?.reparacion) return { label: 'Reparado', date: ot.milestones.reparacion, color: 'bg-green-600' };
-    if (ot.milestones?.aprobacion) return { label: 'Aprobado', date: ot.milestones.aprobacion, color: 'bg-emerald-500' };
-    if (ot.milestones?.cotizacion) return { label: 'Cotizado', date: ot.milestones.cotizacion, color: 'bg-purple-500' };
-    return { label: 'Ingresado', date: ot.milestones?.ingreso || 0, color: 'bg-gray-500' };
+  const getAdminStatusLabel = (ot: OT) => {
+    if (ot.milestones?.retiro) return { label: 'Retirado', color: 'bg-indigo-600' };
+    if (ot.milestones?.aprobacion) return { label: 'Aprobado', color: 'bg-emerald-500' };
+    if (ot.montoCotizado) return { label: 'Cotizado', color: 'bg-purple-500' };
+    if (ot.status === 'Finalizado' && !ot.milestones?.cotizacion) return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
+    return { label: 'Ingresado', color: 'bg-gray-500' };
   };
 
   const canCreateAndImport = user?.role === 'Administrador' || user?.role === 'Coordinador';
@@ -422,11 +422,20 @@ export default function OTsPage() {
                     <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
                 ) : displayOts.length > 0 ? (
                     displayOts.map((ot) => {
-                        const hito = getHitoActual(ot);
+                        const adminStatus = getAdminStatusLabel(ot);
                         const isAdmin = user?.role === 'Administrador' || user?.role === 'Comprador';
                         return (
                         <TableRow key={ot.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setSelectedOt(ot); setDetailSheetOpen(true); }}>
-                            <TableCell className="font-mono font-semibold">{ot.id}</TableCell>
+                            <TableCell>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <span className="font-mono font-semibold hover:underline decoration-primary/30 underline-offset-4">{ot.id}</span>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <MilestoneTimeline milestones={ot.milestones || {}} />
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TableCell>
                             <TableCell>{ot.cliente}</TableCell>
                             <TableCell className="max-w-[200px] truncate">
                                 {ot.workType === 'external_service' ? ot.serviceDescription : `${ot.type} / ${ot.power} / ${ot.rpm}`}
@@ -436,16 +445,9 @@ export default function OTsPage() {
                                 {isAdmin ? (ot.montoCotizado ? `$${ot.montoCotizado.toLocaleString('es-AR')}` : '-') : '***'}
                             </TableCell>
                             <TableCell>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Badge variant="secondary" className={cn("text-white", hito.color)}>
-                                            {hito.label} {hito.date ? format(new Date(hito.date), 'dd/MM') : ''}
-                                        </Badge>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <MilestoneTimeline milestones={ot.milestones || {}} />
-                                    </TooltipContent>
-                                </Tooltip>
+                                <Badge variant="secondary" className={cn("text-white", adminStatus.color)}>
+                                    {adminStatus.label}
+                                </Badge>
                             </TableCell>
                             <TableCell>
                                 <div className="flex items-center gap-2">
@@ -548,7 +550,7 @@ export default function OTsPage() {
           <div className="space-y-4 py-4">
             <Select value={forceStatusData.newStatus} onValueChange={(v: any) => setForceStatusData(p => ({ ...p, newStatus: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="Ingresado">Ingresado</SelectItem><SelectItem value="En Proceso">En Proceso</SelectItem><SelectItem value="Finalizado">Finalizado</SelectItem></SelectContent>
+                <SelectContent><SelectItem value="Ingresado">Ingresado</SelectItem><SelectItem value="En Proceso">En Proceso</SelectItem><SelectItem value="Finalizado">Finalizado</SelectItem><SelectItem value="Sin Reparar">Sin Reparar</SelectItem></SelectContent>
             </Select>
             <Textarea value={forceStatusData.justification} onChange={e => setForceStatusData(p => ({...p, justification: e.target.value}))} placeholder="Justificación..." />
           </div>
@@ -568,14 +570,19 @@ function MilestoneTimeline({ milestones }: { milestones: OTMilestones }) {
         { key: 'ingreso', label: 'Ingreso' },
         { key: 'cotizacion', label: 'Cotización' },
         { key: 'aprobacion', label: 'Aprobación' },
-        { key: 'reparacion', label: 'Reparación' },
+        { key: 'rechazo', label: 'Rechazado' },
+        { key: 'reparacion', label: 'Reparado' },
         { key: 'retiro', label: 'Retiro' },
     ];
     return (
         <div className="p-2 space-y-2 min-w-[150px]">
-            <p className="font-bold border-b pb-1 text-xs">Línea de Tiempo</p>
+            <p className="font-bold border-b pb-1 text-xs">Historial de Fechas</p>
             {list.map(m => {
                 const date = milestones[m.key as keyof OTMilestones];
+                // Conditional logic for Approval vs Rejection
+                if (m.key === 'aprobacion' && milestones.rechazo && !date) return null;
+                if (m.key === 'rechazo' && !date) return null;
+
                 return (
                     <div key={m.key} className="flex justify-between items-center gap-4 text-xs">
                         <span className={cn(date ? "font-medium" : "text-muted-foreground")}>{m.label}:</span>
@@ -595,6 +602,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
     onUpdate: () => void
 }) {
     const [isSaving, setIsSaving] = useState(false);
+    const [tasks, setTasks] = useState<CurrentTaskInfo[]>([]);
     const [formData, setFormData] = useState({
         monto: '',
         nroCot: '',
@@ -604,11 +612,12 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
         obs: '',
         fechaApro: undefined as Date | undefined,
         fechaRetiro: undefined as Date | undefined,
+        fechaRechazo: undefined as Date | undefined,
     });
     const { toast } = useToast();
 
     useEffect(() => {
-        if (ot) {
+        if (ot && open) {
             setFormData({
                 monto: ot.montoCotizado?.toString() || '',
                 nroCot: ot.nroCotizacion || '',
@@ -618,9 +627,11 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                 obs: ot.observaciones || '',
                 fechaApro: ot.milestones?.aprobacion ? new Date(ot.milestones.aprobacion) : undefined,
                 fechaRetiro: ot.milestones?.retiro ? new Date(ot.milestones.retiro) : undefined,
+                fechaRechazo: ot.milestones?.rechazo ? new Date(ot.milestones.rechazo) : undefined,
             });
+            getTasksForOt(ot.id).then(setTasks);
         }
-    }, [ot]);
+    }, [ot, open]);
 
     const handleSave = async () => {
         if (!ot) return;
@@ -635,6 +646,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                 observaciones: formData.obs || firestoreDeleteField(),
                 'milestones.aprobacion': formData.fechaApro ? formData.fechaApro.getTime() : firestoreDeleteField(),
                 'milestones.retiro': formData.fechaRetiro ? formData.fechaRetiro.getTime() : firestoreDeleteField(),
+                'milestones.rechazo': formData.fechaRechazo ? formData.fechaRechazo.getTime() : firestoreDeleteField(),
             };
             await updateOtAdministrativeData(ot.id, updates);
             toast({ title: "Datos guardados", description: "La información administrativa ha sido actualizada." });
@@ -646,6 +658,26 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
             setIsSaving(false);
         }
     };
+
+    const groupedTasks = useMemo(() => {
+        const groups: Record<string, { label: string, instances: CurrentTaskInfo[] }> = {};
+        tasks.forEach(t => {
+            const type = t.details.task;
+            if (!groups[type]) groups[type] = { label: t.taskName || 'Tarea', instances: [] };
+            groups[type].instances.push(t);
+        });
+        return Object.values(groups).map(g => {
+            // Sort instances by some metric to get the "latest" one. uniqueId suffix or a timestamp.
+            // Assuming latest uniqueId is most recent if generated with crypto.randomUUID or just use alphabetical.
+            const latest = g.instances.sort((a,b) => b.uniqueId.localeCompare(a.uniqueId))[0];
+            return {
+                label: g.label,
+                count: g.instances.length,
+                status: latest.status,
+                assignedTo: latest.userId ? userDatabase.users.find(u => u.id === latest.userId)?.name : 'Sin asignar'
+            };
+        });
+    }, [tasks]);
 
     if (!ot) return null;
     const isAdmin = userRole === 'Administrador' || userRole === 'Comprador';
@@ -668,6 +700,26 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
 
                     <Separator />
 
+                    {/* Task Summary List */}
+                    <div className="space-y-4">
+                        <h4 className="text-sm font-bold flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Resumen de Taller</h4>
+                        <div className="space-y-2">
+                            {groupedTasks.length > 0 ? groupedTasks.map((t, i) => (
+                                <div key={i} className="flex items-center justify-between text-xs p-2 border rounded bg-card">
+                                    <div className="flex-1">
+                                        <p className="font-semibold">{t.label} {t.count > 1 && <span className="text-primary font-bold">({t.count})</span>}</p>
+                                        <p className="text-muted-foreground">{t.assignedTo}</p>
+                                    </div>
+                                    <Badge variant="outline" className={cn("text-[10px] h-5", t.status === 'Finalizada' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800')}>
+                                        {t.status}
+                                    </Badge>
+                                </div>
+                            )) : <p className="text-xs text-muted-foreground text-center py-2 italic">No hay tareas definidas.</p>}
+                        </div>
+                    </div>
+
+                    <Separator />
+
                     <div className="space-y-4">
                         <h4 className="text-sm font-bold flex items-center gap-2"><DollarSign className="h-4 w-4" /> Información Comercial</h4>
                         <div className="grid grid-cols-2 gap-4">
@@ -680,17 +732,31 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                                 <Input value={formData.nroCot} onChange={e => setFormData(p => ({...p, nroCot: e.target.value}))} disabled={!isAdmin} />
                             </div>
                         </div>
-                        <div className="space-y-1.5">
-                            <Label>Fecha de Aprobación</Label>
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <Button variant="outline" className={cn("w-full justify-start text-left", !formData.fechaApro && "text-muted-foreground")} disabled={!isAdmin}>
-                                        <CalendarIcon className="mr-2 h-4 w-4" />
-                                        {formData.fechaApro ? format(formData.fechaApro, 'dd/MM/yyyy') : 'Pendiente de aprobación'}
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaApro} onSelect={d => setFormData(p => ({...p, fechaApro: d}))} locale={es} /></PopoverContent>
-                            </Popover>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                                <Label>Fecha de Aprobación</Label>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" className={cn("w-full justify-start text-left px-2", !formData.fechaApro && "text-muted-foreground")} disabled={!isAdmin}>
+                                            <CalendarIcon className="mr-1 h-3 w-3" />
+                                            {formData.fechaApro ? format(formData.fechaApro, 'dd/MM/yy') : 'Pendiente'}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaApro} onSelect={d => setFormData(p => ({...p, fechaApro: d}))} locale={es} /></PopoverContent>
+                                </Popover>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label>Fecha de Rechazo</Label>
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-red-600 border-red-200 hover:bg-red-50", !formData.fechaRechazo && "text-muted-foreground opacity-50")} disabled={!isAdmin}>
+                                            <X className="mr-1 h-3 w-3" />
+                                            {formData.fechaRechazo ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaRechazo} onSelect={d => setFormData(p => ({...p, fechaRechazo: d}))} locale={es} /></PopoverContent>
+                                </Popover>
+                            </div>
                         </div>
                     </div>
 

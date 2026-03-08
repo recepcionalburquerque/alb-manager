@@ -391,7 +391,7 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
     // Now, create the OT with the list of unique task IDs and initial operational status
     const otWithTaskIds = { 
         ...ot, 
-        status: 'Ingresado' as const, // Fix: Explicitly set initial operational status
+        status: 'Ingresado' as const, // Force initial operational status
         tasks: newPendingTaskIds, 
         milestones, 
         keywords 
@@ -484,8 +484,6 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
 
         if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
             newStatus = 'Finalizado';
-            // Automatic Milestone: Reparacion
-            // (Assuming this might be needed here too if not handled elsewhere)
         } else if (activeCount > 0 || completedCount > 0) {
             newStatus = 'En Proceso';
         } else if (completedCount < totalAssignedTasks && activeCount === 0) {
@@ -735,6 +733,11 @@ export async function updateOtAdministrativeData(otId: string, data: Partial<OT>
         // Triggered when both monto and nro exist and cotizacion milestone doesn't
         if (data.montoCotizado && data.nroCotizacion && !otData.milestones?.cotizacion) {
             updates['milestones.cotizacion'] = Date.now();
+        }
+
+        // Customer Rejection
+        if (data.milestones?.rechazo) {
+            updates.status = 'Sin Reparar';
         }
         
         transaction.update(otRef, updates);
@@ -2374,7 +2377,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         
         const otData = otSnap.data() as OT;
 
-        if (otData.isOutsourced) {
+        if (otData.status === 'Sin Reparar' || otData.isOutsourced) {
             return;
         }
 
@@ -2399,7 +2402,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
 
         if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
             newStatus = 'Finalizado';
-            // Automatic Milestone: Reparacion
+            // Automatic Milestone: Reparacion (Only set if not present)
             if (!otData.milestones?.reparacion) {
                 transaction.update(otRef, { 'milestones.reparacion': Date.now() });
             }

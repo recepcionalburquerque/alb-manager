@@ -22,6 +22,7 @@ export interface OTMilestones {
   ingreso?: number;
   cotizacion?: number;
   aprobacion?: number;
+  rechazo?: number; // New: Milestone for customer rejection
   reparacion?: number;
   retiro?: number;
 }
@@ -32,7 +33,7 @@ export interface OT {
   power: string;
   rpm: string;
   tension: string;
-  status: 'Ingresado' | 'En Proceso' | 'Finalizado';
+  status: 'Ingresado' | 'En Proceso' | 'Finalizado' | 'Sin Reparar'; // Updated with 'Sin Reparar'
   workType?: WorkType;
   serviceDescription?: string;
   tasks?: string[]; // Now stores unique task IDs
