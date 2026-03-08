@@ -11,7 +11,6 @@ import {
   where,
   writeBatch,
   getDoc,
-  id,
   Timestamp,
   addDoc,
   collection as firestoreCollection,
