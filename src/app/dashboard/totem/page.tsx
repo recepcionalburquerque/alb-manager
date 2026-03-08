@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef, useTransition } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench, Edit, Timer, AlertCircle, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { db, auth } from '@/lib/firebase';
@@ -24,7 +24,8 @@ import {
     completeTask, 
     createAuthorizationRequest, 
     getCurrentTaskForUser,
-    startTask
+    startTask,
+    onUserMetadataChange
 } from '@/lib/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,11 +76,22 @@ type AggregatedTask = CurrentTaskInfo & {
     isVarnish: boolean;
 };
 
+type CollaborationGroup = {
+    isGroup: true;
+    leader: AggregatedTask;
+    collaborators: AggregatedTask[];
+    groupId: string; // Unique ID for the group, e.g., leader's task ID
+};
+
+type DisplayItem = AggregatedTask | CollaborationGroup;
+
+
 export default function TotemKioskPage() {
     const { logout, tabId } = useTabSession();
     const { toast } = useToast();
     const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [ots, setOts] = useState<OT[]>([]);
+    const [userMetadata, setUserMetadata] = useState<Record<string, any>>({});
     const [isLoading, setIsLoading] = useState(true);
     
     const [actingAsUser, setActingAsUser] = useState<User | null>(null);
@@ -106,7 +118,7 @@ export default function TotemKioskPage() {
     const [selectedEntryTaskId, setSelectedEntryTaskId] = useState('');
 
     const operators = useMemo(() => {
-        return userDatabase.users.filter(u => u.role === 'Operario' && u.visibleEnTotem);
+        return userDatabase.users.filter(u => u.role === 'Operario');
     }, []);
 
     // Global Listeners
@@ -125,9 +137,14 @@ export default function TotemKioskPage() {
             setOts(snapshot.docs.map(doc => doc.data() as OT));
         });
 
+        const metadataUnsub = onUserMetadataChange((metadata) => {
+            setUserMetadata(metadata);
+        });
+
         return () => {
             tasksUnsub();
             otsUnsub();
+            metadataUnsub();
         };
     }, []);
 
@@ -428,7 +445,7 @@ export default function TotemKioskPage() {
                     status: 'Finalizada',
                     accumulatedTime: operativeTime,
                     actualTime: operativeTime - (activeTask.elapsedTime || 0),
-                    date: new Date().toLocaleDateString('es-AR'),
+                    date: new Date(now).toLocaleDateString('es-AR'),
                     userId: actingAsUser.id,
                     taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
                     completionStatus: activeTask.completionStatus || 'Finalizada',
@@ -479,9 +496,20 @@ export default function TotemKioskPage() {
         }
     };
 
+    const filteredOperators = useMemo(() => {
+        return operators.filter(op => {
+            // Priority 1: Metadata from Firestore
+            if (userMetadata[op.id]?.visibleEnTotem !== undefined) {
+                return userMetadata[op.id].visibleEnTotem;
+            }
+            // Priority 2: Fallback to mock data field
+            return op.visibleEnTotem ?? false;
+        });
+    }, [operators, userMetadata]);
+
     const aggregatedWallData = useMemo(() => {
         const otsMap = new Map(ots.map(ot => [ot.id, ot]));
-        return operators.map(op => {
+        return filteredOperators.map(op => {
             const task = liveTasks.find(t => t.userId === op.id);
             if (!task) return { user: op, task: null };
             const ot = otsMap.get(task.otId);
@@ -498,7 +526,7 @@ export default function TotemKioskPage() {
                 } as AggregatedTask
             };
         });
-    }, [operators, liveTasks, ots]);
+    }, [filteredOperators, liveTasks, ots]);
 
     const confirmIdentity = async () => {
         if (!isConfirmingIdentity) return;

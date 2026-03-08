@@ -19,6 +19,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { userDatabase } from '@/lib/mock-data';
 import { SESSIONS_KEY, useTabSession } from '@/hooks/use-tab-session';
 import type { User } from '@/lib/types';
+import { Switch } from '@/components/ui/switch';
+import { toggleUserTotemVisibility, onUserMetadataChange } from '@/lib/firestore';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
@@ -26,6 +28,7 @@ export default function UsersPage() {
     const { user: loggedInUser } = useTabSession();
     const [users, setUsers] = useState<User[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
+    const [userMetadata, setUserMetadata] = useState<Record<string, any>>({});
     const [editUser, setEditUser] = useState<User | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const { toast } = useToast();
@@ -34,6 +37,13 @@ export default function UsersPage() {
     useEffect(() => {
         setIsClient(true);
         setUsers(userDatabase.users);
+        
+        // Listen to metadata changes (including Totem visibility)
+        const unsubMetadata = onUserMetadataChange((metadata) => {
+            setUserMetadata(metadata);
+        });
+        
+        return () => unsubMetadata();
     }, []);
 
     const loadAvatars = () => {
@@ -106,6 +116,18 @@ export default function UsersPage() {
         }
     };
 
+    const handleToggleTotem = async (userId: string, currentVisible: boolean) => {
+        try {
+            await toggleUserTotemVisibility(userId, !currentVisible);
+            toast({
+                title: !currentVisible ? "Usuario Visible" : "Usuario Oculto",
+                description: `La visibilidad en el Tótem ha sido actualizada.`
+            });
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo actualizar la visibilidad.", variant: "destructive" });
+        }
+    }
+
     const getBadgeVariant = (role: User['role']): 'default' | 'secondary' | 'outline' => {
         switch (role) {
             case 'Administrador': return 'default';
@@ -175,13 +197,14 @@ export default function UsersPage() {
                                      <TableHead>$/hora</TableHead>
                                 )}
                                 <TableHead>Rol</TableHead>
-                                <TableHead>Especialidades</TableHead>
+                                <TableHead>Tótem</TableHead>
                                 <TableHead><span className="sr-only">Acciones</span></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {filteredAndSortedUsers.map((user) => {
                                 const fallback = user.name.substring(0, 2).toUpperCase();
+                                const isVisibleInTotem = userMetadata[user.id]?.visibleEnTotem ?? user.visibleEnTotem ?? false;
                                 return (
                                 <TableRow key={user.id}>
                                     <TableCell>
@@ -210,12 +233,17 @@ export default function UsersPage() {
                                         </TableCell>
                                     )}
                                     <TableCell>
-                                        <Badge variant={getBadgeVariant(user.role)}>
+                                        <Badge variant={getBadgeVariant(role: user.role)}>
                                             {user.role}
                                         </Badge>
                                     </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        N/A
+                                    <TableCell>
+                                        {user.role === 'Operario' && (
+                                            <Switch 
+                                                checked={isVisibleInTotem}
+                                                onCheckedChange={() => handleToggleTotem(user.id, isVisibleInTotem)}
+                                            />
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right">
                                          {user.id !== 'admin01' && (

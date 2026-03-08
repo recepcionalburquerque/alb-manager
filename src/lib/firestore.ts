@@ -11,6 +11,7 @@ import {
   where,
   writeBatch,
   getDoc,
+  id,
   Timestamp,
   addDoc,
   collection as firestoreCollection,
@@ -894,7 +895,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     await waitForAuth();
     const batch = writeBatch(db);
     const now = Date.now();
-    const timeWorkedByPreviousUser = task.accumulatedTime || 0;
+    const time workedByPreviousUser = task.accumulatedTime || 0;
     const transferId = task.transferId || `${task.uniqueId}-transfer-${now}`;
 
     // 1. Mark the original task segment as 'Transferida'
@@ -927,7 +928,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         completionStatus: 'Recibida',
         transferId: transferId,
         transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
-        elapsedTime: timeWorkedByPreviousUser, // This is the inherited time.
+        elapsedTime: time workedByPreviousUser, // This is the inherited time.
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
     };
     const newTaskRef = doc(TasksCollection, newTaskId);
@@ -3213,3 +3214,22 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
     // if (label.includes('impulsor')) return 'almacen_impulsores';
     return null;
 };
+
+// --- User Metadata (Totem Visibility, etc.) ---
+
+export async function toggleUserTotemVisibility(userId: string, isVisible: boolean): Promise<void> {
+    await waitForAuth();
+    const docRef = doc(db, 'user_metadata', userId);
+    await setDoc(docRef, { visibleEnTotem: isVisible }, { merge: true });
+}
+
+export function onUserMetadataChange(callback: (metadata: Record<string, any>) => void): () => void {
+    const q = query(collection(db, 'user_metadata'));
+    return onSnapshot(q, (snapshot) => {
+        const metadata: Record<string, any> = {};
+        snapshot.forEach(doc => {
+            metadata[doc.id] = doc.data();
+        });
+        callback(metadata);
+    });
+}
