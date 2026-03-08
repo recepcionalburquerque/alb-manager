@@ -104,7 +104,7 @@ import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
-import { calculateEffectiveTime } from './utils';
+import { calculateEffectiveTime, normalizeText } from './utils';
 
 
 // --- Auth Helper ---
@@ -160,9 +160,8 @@ const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimien
 // --- Search Helper ---
 export function generateKeywords(text: string): string[] {
     if (!text) return [];
-    const words = text.toLowerCase()
-        .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // Remove accents
-        .split(/\s+/)
+    const normalized = normalizeText(text);
+    const words = normalized.split(/\s+/)
         .filter(word => word.length > 1);
     
     const keywords = new Set<string>();
@@ -473,6 +472,8 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
 
         if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
             newStatus = 'Finalizado';
+            // Automatic Milestone: Reparacion
+            // (Assuming this might be needed here too if not handled elsewhere)
         } else if (activeCount > 0 || completedCount > 0) {
             newStatus = 'En Proceso';
         } else if (completedCount < totalAssignedTasks && activeCount === 0) {

@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PlusCircle, MoreHorizontal, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
+import { SparePartsForm } from '@/components/spare-parts-form';
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
@@ -31,12 +32,10 @@ import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
 import { ServiceForm } from '@/components/service-form';
-import { SparePartsForm } from '@/components/spare-parts-form';
 import { SparePartsVoucher } from '@/lib/types';
 import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
-import { cn } from '@/lib/utils';
+import { cn, normalizeText } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { ImageGalleryDialog } from '@/components/ImageGalleryDialog';
 import { Calendar } from '@/components/ui/calendar';
 import type { OT, Priority, IdealTime, CurrentTaskInfo, OTMilestones } from '@/lib/types';
 
@@ -145,9 +144,10 @@ export default function OTsPage() {
 
     if (searchQuery) {
         const queryUpper = searchQuery.toUpperCase();
+        const normalizedQuery = normalizeText(searchQuery);
         q = query(q, or(
             and(where('id', '>=', queryUpper), where('id', '<=', queryUpper + '\uf8ff')),
-            where('keywords', 'array-contains', searchQuery.toLowerCase())
+            where('keywords', 'array-contains', normalizedQuery)
         ));
     } else {
         if (priorityFilter !== 'all') {
@@ -702,7 +702,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                             <Label>Fecha de Retiro</Label>
                             <Popover>
                                 <PopoverTrigger asChild>
-                                    <Button variant="outline" className={cn("w-full justify-start text-left", !formData.fechaRetiro && "text-muted-foreground")}>
+                                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !formData.fechaRetiro && "text-muted-foreground")}>
                                         <CalendarIcon className="mr-2 h-4 w-4" />
                                         {formData.fechaRetiro ? format(formData.fechaRetiro, 'dd/MM/yyyy') : 'No retirado'}
                                     </Button>

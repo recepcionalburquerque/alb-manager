@@ -7,6 +7,17 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Normaliza una cadena de texto: a minúsculas, elimina acentos y normaliza caracteres especiales como la ñ.
+ */
+export function normalizeText(text: string): string {
+  if (!text) return "";
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+/**
  * Formats a decimal number of hours into a string like "Xh Ymin".
  * @param hours - The total hours in decimal format (e.g., 4.75).
  * @returns A formatted string (e.g., "4h 45min").
