@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -244,7 +245,7 @@ export default function OTsPage() {
     startTransition(async () => {
       try {
         await deleteOtWithTasks(otId);
-        toast({ title: "OT Eliminada", description: `La OT ${otId} y sus tareas han sido borradas.` });
+        toast({ title: "OT Eliminar", description: `La OT ${otId} y sus tareas han sido borradas.` });
       } catch (error) {
         toast({ title: "Error al Eliminar", description: "No se pudo completar la operación.", variant: "destructive" });
       }
@@ -515,7 +516,7 @@ export default function OTsPage() {
       <OtDetailSheet 
         ot={selectedOt} 
         open={detailSheetOpen} 
-        onOpenChange={setDetailSheetOpen} 
+        onOpenChange={onOpenChange} 
         userRole={user?.role}
         onUpdate={fetchOts}
       />

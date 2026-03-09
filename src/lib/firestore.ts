@@ -2353,12 +2353,6 @@ export const deleteField = firestoreDeleteField;
 export { collection, addDoc, doc, setDoc };
 
 export async function reEvaluateOtStatus(otId: string): Promise<void> {
-    // 1. READS (Outside transaction to allow queries)
-    const tasksQuery = query(TasksCollection, where('otId', '==', otId));
-    const tasksSnap = await getDocs(tasksQuery);
-    const allTasksForOt = tasksSnap.docs.map(doc => doc.data() as CurrentTaskInfo);
-    
-    // 2. TRANSACTION FOR ATOMIC UPDATE
     await runTransaction(db, async (transaction) => {
         const otRef = doc(OTsCollection, otId);
         const otSnap = await transaction.get(otRef);
@@ -2367,6 +2361,11 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
 
         if (otData.status === 'Sin Reparar') return;
 
+        // Fetch all tasks by ID inside the transaction to avoid index delay issues
+        const taskIds = otData.tasks || [];
+        const taskSnaps = await Promise.all(taskIds.map(id => transaction.get(doc(TasksCollection, id))));
+        const allTasksForOt = taskSnaps.map(snap => snap.data() as CurrentTaskInfo);
+
         const totalAssignedTasks = allTasksForOt.length;
         if (totalAssignedTasks === 0 && otData.workType !== 'external_service') {
             transaction.update(otRef, { status: 'Ingresado' });
@@ -2374,7 +2373,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         }
 
         const completedCount = allTasksForOt.filter(task => task.status === 'Finalizada').length;
-        const activeCount = allTasksForOt.filter(task => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(task.status)).length;
+        const pendingOrActiveCount = allTasksForOt.filter(task => ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(task.status)).length;
         
         let newStatus: OT['status'] = otData.status;
         const updates: any = {};
@@ -2395,15 +2394,15 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
                 newStatus = 'Esperando Oficina';
             }
         } else {
-            // TASKS REMAINING
-            if (activeCount > 0 || completedCount > 0) {
+            // TASKS REMAINING or NEW TASKS ADDED
+            if (pendingOrActiveCount > 0) {
                 newStatus = 'En Proceso';
             } else {
                 newStatus = 'Ingresado';
             }
             
             // SECURITY: If we reverted from Finalizado to En Proceso (e.g. by adding tasks),
-            // remove the reparacion milestone.
+            // remove the reparacion milestone to ensure accurate final dates.
             if (otData.milestones?.reparacion) {
                 updates['milestones.reparacion'] = firestoreDeleteField();
             }
@@ -3300,4 +3299,3 @@ export function onUserMetadataChange(callback: (metadata: Record<string, any>) =
         callback(metadata);
     });
 }
-
