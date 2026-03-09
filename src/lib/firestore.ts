@@ -2391,7 +2391,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
                 newStatus = 'Sin Reparar';
             } else {
                 // Done with tasks but NO approval/rejection yet
-                newStatus = 'Esperando Oficina';
+                newStatus = 'En Espera';
             }
         } else {
             // TASKS REMAINING or NEW TASKS ADDED
@@ -2427,7 +2427,7 @@ export async function getOtForEditor(otId: string): Promise<OT | null> {
 
         if (docSnap.exists()) {
             const otData = docSnap.data() as OT;
-            if (otData.status === 'En Proceso' || otData.status === 'Finalizado' || otData.status === 'Esperando Oficina') {
+            if (otData.status === 'En Proceso' || otData.status === 'Finalizado' || otData.status === 'En Espera') {
                 return otData;
             }
         }

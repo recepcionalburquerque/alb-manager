@@ -108,7 +108,7 @@ export default function OTsPage() {
   const [statusFilter, setStatusFilter] = useState<Record<OT['status'], boolean>>({
     Ingresado: true,
     'En Proceso': true,
-    'Esperando Oficina': true,
+    'En Espera': true,
     Finalizado: false,
     'Sin Reparar': false,
   });
@@ -296,7 +296,7 @@ export default function OTsPage() {
     const finalStatus = status || 'Ingresado';
     switch (finalStatus) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
-        case 'Esperando Oficina': return "bg-orange-500 text-white hover:bg-orange-500";
+        case 'En Espera': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
         case 'Sin Reparar': return "bg-red-700 text-white hover:bg-red-700";
@@ -363,7 +363,7 @@ export default function OTsPage() {
     if (ot.milestones?.aprobacion) return { label: 'Aprobado', color: 'bg-emerald-500' };
     if (ot.milestones?.rechazo) return { label: 'Rechazado', color: 'bg-red-600' };
     if (ot.montoCotizado) return { label: 'Cotizado', color: 'bg-purple-500' };
-    if ((ot.status === 'Finalizado' || ot.status === 'Esperando Oficina') && !ot.milestones?.aprobacion && !ot.milestones?.rechazo) return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
+    if (ot.status === 'En Espera') return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
     return { label: 'Ingresado', color: 'bg-gray-500' };
   };
 
@@ -578,7 +578,7 @@ export default function OTsPage() {
           <div className="space-y-4 py-4">
             <Select value={forceStatusData.newStatus} onValueChange={(v: any) => setForceStatusData(p => ({ ...p, newStatus: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="Ingresado">Ingresado</SelectItem><SelectItem value="En Proceso">En Proceso</SelectItem><SelectItem value="Esperando Oficina">Esperando Oficina</SelectItem><SelectItem value="Finalizado">Finalizado</SelectItem><SelectItem value="Sin Reparar">Sin Reparar</SelectItem></SelectContent>
+                <SelectContent><SelectItem value="Ingresado">Ingresado</SelectItem><SelectItem value="En Proceso">En Proceso</SelectItem><SelectItem value="En Espera">En Espera</SelectItem><SelectItem value="Finalizado">Finalizado</SelectItem><SelectItem value="Sin Reparar">Sin Reparar</SelectItem></SelectContent>
             </Select>
             <Textarea value={forceStatusData.justification} onChange={e => setForceStatusData(p => ({...p, justification: e.target.value}))} placeholder="Justificación..." />
           </div>
@@ -670,8 +670,8 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                 nroCotizacion: formData.nroCot || firestoreDeleteField(),
                 contactoNombre: formData.contactoNombre || firestoreDeleteField(),
                 contactoTel: formData.contactoTel || firestoreDeleteField(),
-                fallaAparente: formData.falla || firestoreDeleteField(),
-                observaciones: formData.obs || firestoreDeleteField(),
+                falla: formData.falla || firestoreDeleteField(),
+                obs: formData.obs || firestoreDeleteField(),
                 'milestones.aprobacion': formData.fechaApro ? formData.fechaApro.getTime() : firestoreDeleteField(),
                 'milestones.retiro': formData.fechaRetiro ? formData.fechaRetiro.getTime() : firestoreDeleteField(),
                 'milestones.rechazo': formData.fechaRechazo ? formData.fechaRechazo.getTime() : firestoreDeleteField(),

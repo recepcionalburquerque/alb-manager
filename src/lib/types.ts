@@ -33,7 +33,7 @@ export interface OT {
   power: string;
   rpm: string;
   tension: string;
-  status: 'Ingresado' | 'En Proceso' | 'Esperando Oficina' | 'Finalizado' | 'Sin Reparar'; 
+  status: 'Ingresado' | 'En Proceso' | 'En Espera' | 'Finalizado' | 'Sin Reparar'; 
   workType?: WorkType;
   serviceDescription?: string;
   tasks?: string[]; // Now stores unique task IDs
@@ -288,7 +288,7 @@ export interface HistorialMovimientoAlmacen {
   };
   userId: string;
   userName: string;
-  notes?: string;
+  notas?: string;
 }
 
 export interface StockItem {
