@@ -2365,7 +2365,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         if (!otSnap.exists()) return;
         const otData = otSnap.data() as OT;
 
-        if (otData.status === 'Sin Reparar' || otData.isOutsourced) return;
+        if (otData.status === 'Sin Reparar') return;
 
         const totalAssignedTasks = allTasksForOt.length;
         if (totalAssignedTasks === 0 && otData.workType !== 'external_service') {
@@ -2392,12 +2392,21 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
                 newStatus = 'Sin Reparar';
             } else {
                 // Done with tasks but NO approval/rejection yet
-                newStatus = 'Aguardando Admin';
+                newStatus = 'Esperando Oficina';
             }
-        } else if (activeCount > 0 || (completedCount > 0 && completedCount < totalAssignedTasks)) {
-            newStatus = 'En Proceso';
-        } else if (completedCount < totalAssignedTasks && activeCount === 0) {
-            newStatus = 'Ingresado';
+        } else {
+            // TASKS REMAINING
+            if (activeCount > 0 || completedCount > 0) {
+                newStatus = 'En Proceso';
+            } else {
+                newStatus = 'Ingresado';
+            }
+            
+            // SECURITY: If we reverted from Finalizado to En Proceso (e.g. by adding tasks),
+            // remove the reparacion milestone.
+            if (otData.milestones?.reparacion) {
+                updates['milestones.reparacion'] = firestoreDeleteField();
+            }
         }
 
         if (newStatus !== otData.status) {
@@ -2419,7 +2428,7 @@ export async function getOtForEditor(otId: string): Promise<OT | null> {
 
         if (docSnap.exists()) {
             const otData = docSnap.data() as OT;
-            if (otData.status === 'En Proceso' || otData.status === 'Finalizado') {
+            if (otData.status === 'En Proceso' || otData.status === 'Finalizado' || otData.status === 'Esperando Oficina') {
                 return otData;
             }
         }
@@ -3291,3 +3300,4 @@ export function onUserMetadataChange(callback: (metadata: Record<string, any>) =
         callback(metadata);
     });
 }
+

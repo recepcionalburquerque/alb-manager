@@ -4,7 +4,6 @@
 import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
@@ -108,7 +107,7 @@ export default function OTsPage() {
   const [statusFilter, setStatusFilter] = useState<Record<OT['status'], boolean>>({
     Ingresado: true,
     'En Proceso': true,
-    'Aguardando Admin': true,
+    'Esperando Oficina': true,
     Finalizado: false,
     'Sin Reparar': false,
   });
@@ -296,7 +295,7 @@ export default function OTsPage() {
     const finalStatus = status || 'Ingresado';
     switch (finalStatus) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
-        case 'Aguardando Admin': return "bg-cyan-500 text-white hover:bg-cyan-500";
+        case 'Esperando Oficina': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
         case 'Sin Reparar': return "bg-red-700 text-white hover:bg-red-700";
@@ -344,12 +343,26 @@ export default function OTsPage() {
     );
   };
 
+  const OutsourceStatusIcon = ({ ot }: { ot: OT }) => {
+    if (!ot.isOutsourced) return null;
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <Handshake className="h-4 w-4 text-primary" />
+            </TooltipTrigger>
+            <TooltipContent>
+                <p>Esta OT tiene tareas tercerizadas.</p>
+            </TooltipContent>
+        </Tooltip>
+    );
+  };
+
   const getAdminStatusLabel = (ot: OT) => {
     if (ot.milestones?.retiro) return { label: 'Retirado', color: 'bg-indigo-600' };
     if (ot.milestones?.aprobacion) return { label: 'Aprobado', color: 'bg-emerald-500' };
     if (ot.milestones?.rechazo) return { label: 'Rechazado', color: 'bg-red-600' };
     if (ot.montoCotizado) return { label: 'Cotizado', color: 'bg-purple-500' };
-    if ((ot.status === 'Finalizado' || ot.status === 'Aguardando Admin') && !ot.milestones?.aprobacion && !ot.milestones?.rechazo) return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
+    if ((ot.status === 'Finalizado' || ot.status === 'Esperando Oficina') && !ot.milestones?.aprobacion && !ot.milestones?.rechazo) return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
     return { label: 'Ingresado', color: 'bg-gray-500' };
   };
 
@@ -466,6 +479,7 @@ export default function OTsPage() {
                                     <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status || 'Ingresado'}</Badge>
                                     <SparePartStatusIcon otId={ot.id} />
                                     <PhotoStatusIcon otId={ot.id} />
+                                    <OutsourceStatusIcon ot={ot} />
                                 </div>
                             </TableCell>
                             <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
@@ -563,7 +577,7 @@ export default function OTsPage() {
           <div className="space-y-4 py-4">
             <Select value={forceStatusData.newStatus} onValueChange={(v: any) => setForceStatusData(p => ({ ...p, newStatus: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="Ingresado">Ingresado</SelectItem><SelectItem value="En Proceso">En Proceso</SelectItem><SelectItem value="Finalizado">Finalizado</SelectItem><SelectItem value="Sin Reparar">Sin Reparar</SelectItem></SelectContent>
+                <SelectContent><SelectItem value="Ingresado">Ingresado</SelectItem><SelectItem value="En Proceso">En Proceso</SelectItem><SelectItem value="Esperando Oficina">Esperando Oficina</SelectItem><SelectItem value="Finalizado">Finalizado</SelectItem><SelectItem value="Sin Reparar">Sin Reparar</SelectItem></SelectContent>
             </Select>
             <Textarea value={forceStatusData.justification} onChange={e => setForceStatusData(p => ({...p, justification: e.target.value}))} placeholder="Justificación..." />
           </div>
@@ -685,7 +699,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                 label: g.label,
                 count: g.instances.length,
                 status: latest.status,
-                assignedTo: latest.userId ? userDatabase.users.find(u => u.id === latest.userId)?.name : 'Sin asignar'
+                assignedTo: latest.userId ? (latest.userId === 'tercerizado' ? 'Tercerizado' : userDatabase.users.find(u => u.id === latest.userId)?.name) : 'Sin asignar'
             };
         });
     }, [tasks]);
@@ -809,7 +823,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
 
                 <SheetFooter className="pt-4">
                     <Button className="w-full" onClick={handleSave} disabled={isSaving}>
-                        {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Check className="h-4 w-4 mr-2" />}
+                        {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Check className="mr-2 h-4 w-4" />}
                         Guardar Cambios
                     </Button>
                 </SheetFooter>

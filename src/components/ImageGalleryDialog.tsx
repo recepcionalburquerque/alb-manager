@@ -100,11 +100,13 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   };
 
 
-  const handleImageClick = (src: string, index: number, section: 'before' | 'after') => {
+  const handleImageClick = (src: string, index: number, section: 'before' | 'after', e: React.MouseEvent) => {
+    e.stopPropagation();
     setSelectedImage({ src, index, section });
   };
 
-  const navigateImages = (direction: 'next' | 'prev') => {
+  const navigateImages = (direction: 'next' | 'prev', e: React.MouseEvent) => {
+    e.stopPropagation();
     if (!selectedImage) return;
 
     const currentSectionImages = images[selectedImage.section];
@@ -124,16 +126,16 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
       {imageList.map((src, index) => (
         <div key={src} className="group relative aspect-square rounded-md overflow-hidden">
-            <button className="aspect-square w-full relative focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2 rounded-md" onClick={() => handleImageClick(src, index, section)}>
+            <button className="aspect-square w-full relative focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2 rounded-md" onClick={(e) => handleImageClick(src, index, section, e)}>
                 <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
             </button>
             <AlertDialog>
                 <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="icon" className="absolute bottom-2 right-2 h-7 w-7 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button variant="destructive" size="icon" className="absolute bottom-2 right-2 h-7 w-7 md:opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
                         <Trash2 className="h-4 w-4" />
                     </Button>
                 </AlertDialogTrigger>
-                <AlertDialogContent>
+                <AlertDialogContent onClick={(e) => e.stopPropagation()}>
                     <AlertDialogHeader>
                         <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
                         <AlertDialogDescription>Esta acción no se puede deshacer. Se eliminará permanentemente la imagen del registro.</AlertDialogDescription>
@@ -155,16 +157,16 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
         {imageList.map((src, index) => (
           <CarouselItem key={src} className="basis-1/2 pl-2">
             <div className="group relative aspect-square rounded-md overflow-hidden">
-                <button className="aspect-square w-full relative focus:outline-none focus:ring-2 focus:ring-ring ring-offset-1 rounded-md" onClick={() => handleImageClick(src, index, section)}>
+                <button className="aspect-square w-full relative focus:outline-none focus:ring-2 focus:ring-ring ring-offset-1 rounded-md" onClick={(e) => handleImageClick(src, index, section, e)}>
                     <Image src={src} alt={`Imagen de ${section} ${index + 1}`} fill className="object-cover" data-ai-hint="equipment photo" />
                 </button>
                  <AlertDialog>
                     <AlertDialogTrigger asChild>
-                        <Button variant="destructive" size="icon" className="absolute bottom-2 right-2 h-7 w-7">
+                        <Button variant="destructive" size="icon" className="absolute bottom-2 right-2 h-7 w-7" onClick={(e) => e.stopPropagation()}>
                             <Trash2 className="h-4 w-4" />
                         </Button>
                     </AlertDialogTrigger>
-                    <AlertDialogContent>
+                    <AlertDialogContent onClick={(e) => e.stopPropagation()}>
                         <AlertDialogHeader>
                             <AlertDialogTitle>¿Está seguro?</AlertDialogTitle>
                             <AlertDialogDescription>Esta acción no se puede deshacer. Se eliminará permanentemente la imagen del registro.</AlertDialogDescription>
@@ -219,7 +221,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col">
+      <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <DialogHeader>
           <DialogTitle>Registro Fotográfico: {ot.id}</DialogTitle>
           <DialogDescription>Cliente: {ot.cliente}</DialogDescription>
@@ -237,7 +239,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
 
         {selectedImage && (
           <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
-            <DialogContent className="max-w-[90vw] w-auto max-h-[90vh] h-auto flex items-center justify-center p-2 sm:p-4">
+            <DialogContent className="max-w-[90vw] w-auto max-h-[90vh] h-auto flex items-center justify-center p-2 sm:p-4" onClick={(e) => e.stopPropagation()}>
                 <DialogHeader className="sr-only">
                   <DialogTitle>Vista Ampliada de Imagen</DialogTitle>
                   <DialogDescription>Imagen del registro fotográfico en tamaño completo.</DialogDescription>
@@ -251,9 +253,9 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
                       className="object-contain max-w-full max-h-[80vh] rounded-lg"
                     />
                 </div>
-                <Button variant="ghost" size="icon" className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => setSelectedImage(null)}><X /></Button>
-                <Button variant="ghost" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => navigateImages('prev')}><ChevronLeft /></Button>
-                <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={() => navigateImages('next')}><ChevronRight /></Button>
+                <Button variant="ghost" size="icon" className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={(e) => { e.stopPropagation(); setSelectedImage(null); }}><X /></Button>
+                <Button variant="ghost" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={(e) => navigateImages('prev', e)}><ChevronLeft /></Button>
+                <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={(e) => navigateImages('next', e)}><ChevronRight /></Button>
             </DialogContent>
           </Dialog>
         )}
