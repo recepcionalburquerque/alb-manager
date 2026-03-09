@@ -33,7 +33,7 @@ export interface OT {
   power: string;
   rpm: string;
   tension: string;
-  status: 'Ingresado' | 'En Proceso' | 'Finalizado' | 'Sin Reparar'; // Updated with 'Sin Reparar'
+  status: 'Ingresado' | 'En Proceso' | 'Aguardando Admin' | 'Finalizado' | 'Sin Reparar'; 
   workType?: WorkType;
   serviceDescription?: string;
   tasks?: string[]; // Now stores unique task IDs

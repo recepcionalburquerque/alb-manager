@@ -1,4 +1,3 @@
-
 // src/app/dashboard/ots/page.tsx
 'use client';
 
@@ -7,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal } from "lucide-react";
+import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { SparePartsForm } from '@/components/spare-parts-form';
@@ -108,6 +107,7 @@ export default function OTsPage() {
   const [statusFilter, setStatusFilter] = useState<Record<OT['status'], boolean>>({
     Ingresado: true,
     'En Proceso': true,
+    'Aguardando Admin': true,
     Finalizado: false,
     'Sin Reparar': false,
   });
@@ -126,7 +126,6 @@ export default function OTsPage() {
   const [detailSheetOpen, setDetailSheetOpen] = useState(false);
   
   const [internalTaskData, setInternalTaskData] = useState({ task: '', userId: '', destination: '' });
-  const [reworkData, setReworkData] = useState({ taskId: '', userId: '' });
   const [busyOperators, setBusyOperators] = useState<string[]>([]);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
@@ -140,19 +139,15 @@ export default function OTsPage() {
     let q;
 
     if (searchQuery) {
-        // Search hybrid: fetch all possible matches first
         const normalized = normalizeText(searchQuery).split(/\s+/)[0];
         q = query(collection(db, 'ots'), where('keywords', 'array-contains', normalized), limit(100));
     } else {
-        // Standard view: pagination with large limit to allow local filtering of active OTs
         q = query(collection(db, 'ots'), orderBy('id', 'desc'), limit(500));
     }
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const newOts = snapshot.docs.map(doc => doc.data() as OT);
         setOts(newOts);
-        
-        // Finalized OTs grow infinitely, so we only apply strict pagination there
         setIsLoading(false);
     }, (error) => {
         console.error("Error fetching OTs:", error);
@@ -180,30 +175,25 @@ export default function OTsPage() {
     return () => { tasksUnsubscribe(); vouchersUnsubscribe(); };
   }, []);
 
-  // Filter and Sort in Memory
   const displayOts = useMemo(() => {
     let result = [...ots];
 
-    // 1. Filter by Status (Local)
     const activeStatuses = (Object.keys(statusFilter) as Array<OT['status']>)
       .filter(status => statusFilter[status]);
     
-    if (activeStatuses.length < 4) {
+    if (activeStatuses.length < 5) {
         result = result.filter(ot => {
             const currentStatus = ot.status || 'Ingresado';
             return activeStatuses.includes(currentStatus);
         });
     }
 
-    // 2. Filter by Priority (Local)
     if (priorityFilter !== 'all') {
         result = result.filter(ot => ot.prioridad === priorityFilter);
     }
 
-    // 3. Final Sort by ID Descending (Local)
     result.sort((a, b) => b.id.localeCompare(a.id));
 
-    // 4. Pagination (Local)
     const startIndex = (currentPage - 1) * OTS_PER_PAGE;
     const paginated = result.slice(startIndex, startIndex + OTS_PER_PAGE);
     setIsLastPage(result.length <= startIndex + OTS_PER_PAGE);
@@ -254,7 +244,7 @@ export default function OTsPage() {
     startTransition(async () => {
       try {
         await deleteOtWithTasks(otId);
-        toast({ title: "OT Elimorada", description: `La OT ${otId} y sus tareas han sido borradas.` });
+        toast({ title: "OT Eliminada", description: `La OT ${otId} y sus tareas han sido borradas.` });
       } catch (error) {
         toast({ title: "Error al Eliminar", description: "No se pudo completar la operación.", variant: "destructive" });
       }
@@ -305,6 +295,7 @@ export default function OTsPage() {
     const finalStatus = status || 'Ingresado';
     switch (finalStatus) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
+        case 'Aguardando Admin': return "bg-cyan-500 text-white hover:bg-cyan-500";
         case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
         case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
         case 'Sin Reparar': return "bg-red-700 text-white hover:bg-red-700";
@@ -336,8 +327,9 @@ export default function OTsPage() {
   const getAdminStatusLabel = (ot: OT) => {
     if (ot.milestones?.retiro) return { label: 'Retirado', color: 'bg-indigo-600' };
     if (ot.milestones?.aprobacion) return { label: 'Aprobado', color: 'bg-emerald-500' };
+    if (ot.milestones?.rechazo) return { label: 'Rechazado', color: 'bg-red-600' };
     if (ot.montoCotizado) return { label: 'Cotizado', color: 'bg-purple-500' };
-    if (ot.status === 'Finalizado' && !ot.milestones?.cotizacion) return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
+    if ((ot.status === 'Finalizado' || ot.status === 'Aguardando Admin') && !ot.milestones?.aprobacion && !ot.milestones?.rechazo) return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
     return { label: 'Ingresado', color: 'bg-gray-500' };
   };
 
@@ -579,7 +571,7 @@ function MilestoneTimeline({ milestones }: { milestones: OTMilestones }) {
             <p className="font-bold border-b pb-1 text-xs">Historial de Fechas</p>
             {list.map(m => {
                 const date = milestones[m.key as keyof OTMilestones];
-                // Conditional logic for Approval vs Rejection
+                // Point of decision: Approval vs Rejection
                 if (m.key === 'aprobacion' && milestones.rechazo && !date) return null;
                 if (m.key === 'rechazo' && !date) return null;
 
@@ -667,8 +659,6 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
             groups[type].instances.push(t);
         });
         return Object.values(groups).map(g => {
-            // Sort instances by some metric to get the "latest" one. uniqueId suffix or a timestamp.
-            // Assuming latest uniqueId is most recent if generated with crypto.randomUUID or just use alphabetical.
             const latest = g.instances.sort((a,b) => b.uniqueId.localeCompare(a.uniqueId))[0];
             return {
                 label: g.label,
@@ -700,7 +690,6 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
 
                     <Separator />
 
-                    {/* Task Summary List */}
                     <div className="space-y-4">
                         <h4 className="text-sm font-bold flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Resumen de Taller</h4>
                         <div className="space-y-2">
@@ -750,7 +739,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                                 <Popover>
                                     <PopoverTrigger asChild>
                                         <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-red-600 border-red-200 hover:bg-red-50", !formData.fechaRechazo && "text-muted-foreground opacity-50")} disabled={!isAdmin}>
-                                            <X className="mr-1 h-3 w-3" />
+                                            <Ban className="mr-1 h-3 w-3" />
                                             {formData.fechaRechazo ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
                                         </Button>
                                     </PopoverTrigger>
@@ -832,7 +821,10 @@ function OtActionsMenu({ ot, user, onEdit, onSpareParts, onForceStatus, onHistor
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
                                     <AlertDialogHeader><AlertDialogTitle>Eliminar OT {ot.id}</AlertDialogTitle></AlertDialogHeader>
-                                    <AlertDialogFooter><AlertDialogCancel>No</AlertDialogCancel><AlertDialogAction onClick={onDelete} className="bg-destructive">Sí, eliminar</AlertDialogAction></AlertDialogFooter>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>No</AlertDialogCancel>
+                                        <AlertDialogAction onClick={onDelete} className="bg-destructive">Sí, eliminar</AlertDialogAction>
+                                    </AlertDialogFooter>
                                 </AlertDialogContent>
                             </AlertDialog>
                         </>

@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -483,7 +482,13 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
         const totalAssignedTasks = finalTaskIds.length;
 
         if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
-            newStatus = 'Finalizado';
+            if (updatedOtData.milestones?.aprobacion) {
+                newStatus = 'Finalizado';
+            } else if (updatedOtData.milestones?.rechazo) {
+                newStatus = 'Sin Reparar';
+            } else {
+                newStatus = 'Aguardando Admin';
+            }
         } else if (activeCount > 0 || completedCount > 0) {
             newStatus = 'En Proceso';
         } else if (completedCount < totalAssignedTasks && activeCount === 0) {
@@ -742,6 +747,9 @@ export async function updateOtAdministrativeData(otId: string, data: Partial<OT>
         
         transaction.update(otRef, updates);
     });
+    
+    // Re-evaluate to handle state changes (like approval enabling 'Finalizado' status)
+    await reEvaluateOtStatus(otId);
 }
 
 export async function generateKeywordsForExistingOts(): Promise<number> {
@@ -2401,10 +2409,18 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         let newStatus: OT['status'] = otData.status;
 
         if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
-            newStatus = 'Finalizado';
-            // Automatic Milestone: Reparacion (Only set if not present)
-            if (!otData.milestones?.reparacion) {
-                transaction.update(otRef, { 'milestones.reparacion': Date.now() });
+            // Guard: All tasks finished. What's the next step?
+            if (otData.milestones?.aprobacion) {
+                newStatus = 'Finalizado';
+                // Only set Reparacion milestone if approved work is finished
+                if (!otData.milestones?.reparacion) {
+                    transaction.update(otRef, { 'milestones.reparacion': Date.now() });
+                }
+            } else if (otData.milestones?.rechazo) {
+                newStatus = 'Sin Reparar';
+            } else {
+                // If disassembly is done but no quote decision yet
+                newStatus = 'Aguardando Admin';
             }
         } else if (activeCount > 0 || completedCount > 0) {
             newStatus = 'En Proceso';
