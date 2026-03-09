@@ -1,3 +1,4 @@
+
 // src/app/dashboard/ots/page.tsx
 'use client';
 
@@ -43,6 +44,38 @@ import { useIsMobile } from '@/hooks/use-mobile';
 
 const OTS_PER_PAGE = 10;
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
+
+// --- Helper Functions (Moved to top-level for accessibility) ---
+
+const getStatusColor = (status: string) => {
+    const finalStatus = status || 'Ingresado';
+    switch (finalStatus) {
+        case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
+        case 'En Espera': return "bg-orange-500 text-white hover:bg-orange-500";
+        case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
+        case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
+        case 'Sin Reparar': return "bg-red-700 text-white hover:bg-red-700";
+        default: return "bg-gray-400";
+    }
+};
+
+const getPriorityColor = (priority?: Priority) => {
+    switch (priority) {
+        case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
+        case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
+        case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
+        default: return "bg-gray-400";
+    }
+};
+
+const getAdminStatusLabel = (ot: OT) => {
+    if (ot.milestones?.retiro) return { label: 'Retirado', color: 'bg-indigo-600' };
+    if (ot.milestones?.aprobacion) return { label: 'Aprobado', color: 'bg-emerald-500' };
+    if (ot.milestones?.rechazo) return { label: 'Rechazado', color: 'bg-red-600' };
+    if (ot.montoCotizado) return { label: 'Cotizado', color: 'bg-purple-500' };
+    if (ot.status === 'En Espera') return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
+    return { label: 'Ingresado', color: 'bg-gray-500' };
+};
 
 
 function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNewInternalTask }: {
@@ -297,27 +330,6 @@ export default function OTsPage() {
     });
   };
 
-  const getStatusColor = (status: string) => {
-    const finalStatus = status || 'Ingresado';
-    switch (finalStatus) {
-        case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
-        case 'En Espera': return "bg-orange-500 text-white hover:bg-orange-500";
-        case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
-        case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
-        case 'Sin Reparar': return "bg-red-700 text-white hover:bg-red-700";
-        default: return "bg-gray-400";
-    }
-  };
-
-  const getPriorityColor = (priority?: Priority) => {
-      switch (priority) {
-          case 'Urgente': return "bg-red-500 text-white hover:bg-red-500";
-          case 'Alto': return "bg-yellow-500 text-white hover:bg-yellow-500";
-          case 'Normal': return "bg-gray-500 text-white hover:bg-gray-500";
-          default: return "bg-gray-400";
-      }
-  };
-
   const vouchersMap = useMemo(() => {
     const map = new Map<string, SparePartsVoucher['status']>();
     sparePartsVouchers.forEach(v => { map.set(v.otId, v.status); });
@@ -363,15 +375,6 @@ export default function OTsPage() {
             </TooltipContent>
         </Tooltip>
     );
-  };
-
-  const getAdminStatusLabel = (ot: OT) => {
-    if (ot.milestones?.retiro) return { label: 'Retirado', color: 'bg-indigo-600' };
-    if (ot.milestones?.aprobacion) return { label: 'Aprobado', color: 'bg-emerald-500' };
-    if (ot.milestones?.rechazo) return { label: 'Rechazado', color: 'bg-red-600' };
-    if (ot.montoCotizado) return { label: 'Cotizado', color: 'bg-purple-500' };
-    if (ot.status === 'En Espera') return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
-    return { label: 'Ingresado', color: 'bg-gray-500' };
   };
 
   const canCreateAndImport = user?.role === 'Administrador' || user?.role === 'Coordinador';
