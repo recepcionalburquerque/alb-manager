@@ -127,6 +127,7 @@ export default function OTsPage() {
   const [detailSheetOpen, setDetailSheetOpen] = useState(false);
   
   const [internalTaskData, setInternalTaskData] = useState({ task: '', userId: '', destination: '' });
+  const [reworkData, setReworkData] = useState({ taskId: '', userId: '' });
   const [busyOperators, setBusyOperators] = useState<string[]>([]);
   const [selectedOt, setSelectedOt] = useState<OT | null>(null);
   const [editingOt, setEditingOt] = useState<OT | null>(null);
@@ -588,6 +589,69 @@ export default function OTsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={reworkDialogOpen} onOpenChange={setReworkDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader><DialogTitle>Añadir Re-trabajo: {selectedOt?.id}</DialogTitle></DialogHeader>
+            <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                    <Label>Tarea a Repetir</Label>
+                    <Select value={reworkData.taskId} onValueChange={(v) => setReworkData(p => ({...p, taskId: v}))}>
+                        <SelectTrigger><SelectValue placeholder="Seleccione tarea..." /></SelectTrigger>
+                        <SelectContent>
+                            {allAvailableTasks.filter(t => selectedOt?.tasks?.includes(t.id)).map(t => (
+                                <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid gap-2">
+                    <Label>Asignar a Operario</Label>
+                    <Select value={reworkData.userId} onValueChange={(v) => setReworkData(p => ({...p, userId: v}))}>
+                        <SelectTrigger><SelectValue placeholder="Seleccione operario..." /></SelectTrigger>
+                        <SelectContent>
+                            {operators.map(op => (
+                                <SelectItem key={op.id} value={op.id}>{op.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <Button onClick={async () => {
+                    if (!selectedOt || !reworkData.taskId || !reworkData.userId) return;
+                    try {
+                        await addReworkTask(selectedOt, reworkData.taskId, reworkData.userId);
+                        toast({ title: "Re-trabajo añadido", description: "Se ha creado una nueva instancia de la tarea." });
+                        setReworkDialogOpen(false);
+                    } catch (e) {
+                        toast({ title: "Error", description: "No se pudo añadir el re-trabajo.", variant: "destructive" });
+                    }
+                }}>Confirmar Re-trabajo</Button>
+            </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={historyDialogOpen} onOpenChange={setHistoryDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader><DialogTitle>Historial Administrativo: {selectedOt?.id}</DialogTitle></DialogHeader>
+            <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto">
+                {selectedOt?.history && selectedOt.history.length > 0 ? (
+                    selectedOt.history.sort((a,b) => b.timestamp - a.timestamp).map((entry, idx) => (
+                        <div key={idx} className="p-3 border rounded-lg space-y-1 bg-muted/30">
+                            <div className="flex justify-between items-center text-xs font-bold">
+                                <span>{entry.newStatus}</span>
+                                <span>{format(new Date(entry.timestamp), 'dd/MM/yy HH:mm')}</span>
+                            </div>
+                            <p className="text-sm italic">"{entry.justification}"</p>
+                            <p className="text-[10px] text-muted-foreground uppercase text-right">Por: {userDatabase.users.find(u => u.id === entry.adminId)?.name || 'Admin'}</p>
+                        </div>
+                    ))
+                ) : (
+                    <p className="text-center text-muted-foreground text-sm py-8">No hay registros de cambios manuales para esta OT.</p>
+                )}
+            </div>
+        </DialogContent>
+      </Dialog>
+
     </div>
     </TooltipProvider>
   );
