@@ -385,7 +385,7 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
 
     // Initial Milestone: Ingreso
     const milestones = { ingreso: Date.now() };
-    const keywords = generateKeywords(ot.cliente || '');
+    const keywords = generateKeywords(`${ot.id} ${ot.cliente || ''}`);
 
     // Now, create the OT with the list of unique task IDs and initial operational status
     const otWithTaskIds = { 
@@ -432,10 +432,8 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
 
         const taskTypesToAdd = [...updatedTaskTypes].filter(taskType => !existingTaskTypes.has(taskType));
         
-        // Update keywords if client changed
-        const keywords = (originalOt.cliente !== updatedOtData.cliente) 
-            ? generateKeywords(updatedOtData.cliente || '') 
-            : (originalOt.keywords || generateKeywords(updatedOtData.cliente || ''));
+        // Update keywords: Include ID and Client
+        const keywords = generateKeywords(`${updatedOtData.id} ${updatedOtData.cliente || ''}`);
 
         // --- 3. WRITES ---
         tasksToDelete.forEach(task => {
@@ -614,7 +612,7 @@ export async function addExternalService(data: { id: string, cliente: string, se
         tension: 'N/A',
         tasks: taskIds,
         milestones: { ingreso: Date.now() },
-        keywords: generateKeywords(data.cliente),
+        keywords: generateKeywords(`${data.id} ${data.cliente}`),
     };
     batch.set(otRef, serviceOt);
 
@@ -740,7 +738,7 @@ export async function generateKeywordsForExistingOts(): Promise<number> {
     
     snapshot.docs.forEach(doc => {
         const data = doc.data() as OT;
-        const keywords = generateKeywords(data.cliente || '');
+        const keywords = generateKeywords(`${data.id} ${data.cliente || ''}`);
         batch.update(doc.ref, { keywords });
         count++;
     });
@@ -785,7 +783,7 @@ export async function getCompletedTasks(): Promise<CompletedTask[]> {
 
 export async function getSuspendedTasks(): Promise<CurrentTaskInfo[]> {
     await waitForAuth();
-    const q = query(TasksCollection, where("status", "==", "Suspendida"));
+    const q = query(TasksCollection, where("status", "==", "Suspension"));
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
 }
@@ -846,7 +844,7 @@ export async function getCompletedTasksForUser(userId: string): Promise<Complete
 
 export async function getSuspendedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
     await waitForAuth();
-    const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Suspendida"));
+    const q = query(TasksCollection, where("userId", "==", userId), where("status", "==", "Suspension"));
     const snapshot = await getDocs(q);
     return snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
 }
@@ -2364,7 +2362,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         // Fetch all tasks by ID inside the transaction to avoid index delay issues
         const taskIds = otData.tasks || [];
         const taskSnaps = await Promise.all(taskIds.map(id => transaction.get(doc(TasksCollection, id))));
-        const allTasksForOt = taskSnaps.map(snap => snap.data() as CurrentTaskInfo);
+        const allTasksForOt = taskSnaps.map(snap => snap.data() as CurrentTaskInfo).filter(Boolean);
 
         const totalAssignedTasks = allTasksForOt.length;
         if (totalAssignedTasks === 0 && otData.workType !== 'external_service') {

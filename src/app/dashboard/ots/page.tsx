@@ -141,8 +141,10 @@ export default function OTsPage() {
     let q;
 
     if (searchQuery) {
-        const normalized = normalizeText(searchQuery).split(/\s+/)[0];
-        q = query(collection(db, 'ots'), where('keywords', 'array-contains', normalized), limit(100));
+        const normalized = normalizeText(searchQuery);
+        // We use the first word for array-contains, but the generator now includes OT IDs
+        const queryTerm = normalized.split(/\s+/)[0];
+        q = query(collection(db, 'ots'), where('keywords', 'array-contains', queryTerm), limit(100));
     } else {
         q = query(collection(db, 'ots'), orderBy('id', 'desc'), limit(500));
     }
