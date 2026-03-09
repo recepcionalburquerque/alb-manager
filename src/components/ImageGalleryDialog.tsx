@@ -24,6 +24,7 @@ interface ImageGalleryDialogProps {
 }
 
 interface ImageData {
+  recepcion: string[];
   before: string[];
   after: string[];
 }
@@ -31,12 +32,12 @@ interface ImageData {
 interface SelectedImage {
   src: string;
   index: number;
-  section: 'before' | 'after';
+  section: keyof ImageData;
 }
 
 export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [images, setImages] = useState<ImageData>({ before: [], after: [] });
+  const [images, setImages] = useState<ImageData>({ recepcion: [], before: [], after: [] });
   const [tasksWithImages, setTasksWithImages] = useState<TaskWithImages[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<SelectedImage | null>(null);
@@ -68,7 +69,11 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
         .filter(t => t.taskName === afterTaskName && t.imageUrls)
         .flatMap(t => t.imageUrls!);
 
-      setImages({ before: beforeImages, after: afterImages });
+      setImages({ 
+        recepcion: ot.entryImageUrls || [],
+        before: beforeImages, 
+        after: afterImages 
+      });
     } catch (error) {
       console.error("Error fetching task images:", error);
     } finally {
@@ -79,19 +84,22 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   useEffect(() => {
     fetchImages();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, ot.id]);
+  }, [isOpen, ot.id, ot.entryImageUrls]);
 
-  const handleRemovePhoto = async (urlToRemove: string) => {
-    const taskContainingImage = tasksWithImages.find(t => t.imageUrls?.includes(urlToRemove));
-    if (!taskContainingImage) {
-        toast({ title: "Error", description: "No se encontró la tarea asociada a la imagen.", variant: "destructive" });
-        return;
-    }
-
+  const handleRemovePhoto = async (urlToRemove: string, section: keyof ImageData) => {
     try {
-        await deleteImageAndUpdateDoc(urlToRemove, 'tasks', taskContainingImage.uniqueId);
+        if (section === 'recepcion') {
+            await deleteImageAndUpdateDoc(urlToRemove, 'ots', ot.id);
+        } else {
+            const taskContainingImage = tasksWithImages.find(t => t.imageUrls?.includes(urlToRemove));
+            if (!taskContainingImage) {
+                toast({ title: "Error", description: "No se encontró la tarea asociada a la imagen.", variant: "destructive" });
+                return;
+            }
+            await deleteImageAndUpdateDoc(urlToRemove, 'tasks', taskContainingImage.uniqueId);
+        }
+        
         toast({ title: "Imagen Eliminada", description: "El registro fotográfico ha sido actualizado." });
-        // Refresh images after deletion
         await fetchImages();
     } catch (error) {
         console.error("Failed to delete image:", error);
@@ -100,7 +108,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   };
 
 
-  const handleImageClick = (src: string, index: number, section: 'before' | 'after', e: React.MouseEvent) => {
+  const handleImageClick = (src: string, index: number, section: keyof ImageData, e: React.MouseEvent) => {
     e.stopPropagation();
     setSelectedImage({ src, index, section });
   };
@@ -122,7 +130,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
     });
   };
 
-  const renderImageGrid = (imageList: string[], section: 'before' | 'after') => (
+  const renderImageGrid = (imageList: string[], section: keyof ImageData) => (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
       {imageList.map((src, index) => (
         <div key={src} className="group relative aspect-square rounded-md overflow-hidden">
@@ -142,7 +150,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => handleRemovePhoto(src)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                        <AlertDialogAction onClick={() => handleRemovePhoto(src, section)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -151,7 +159,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
     </div>
   );
 
-  const renderImageCarousel = (imageList: string[], section: 'before' | 'after') => (
+  const renderImageCarousel = (imageList: string[], section: keyof ImageData) => (
     <Carousel opts={{ align: "start" }} className="w-full">
       <CarouselContent className="-ml-2">
         {imageList.map((src, index) => (
@@ -173,7 +181,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleRemovePhoto(src)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
+                            <AlertDialogAction onClick={() => handleRemovePhoto(src, section)} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
@@ -188,7 +196,6 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
   
   const renderContent = () => {
     if (!isClient) {
-      // Render a placeholder or skeleton on the server
       return (
         <div className="flex-grow flex items-center justify-center">
           <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -198,6 +205,14 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
 
     return (
       <div className="flex-grow overflow-y-auto pr-4 space-y-6">
+        <div className="space-y-3">
+          <h3 className="font-semibold text-lg">Recepción (Ingreso al Taller)</h3>
+          {images.recepcion.length > 0 ? (
+            isMobile ? renderImageCarousel(images.recepcion, 'recepcion') : renderImageGrid(images.recepcion, 'recepcion')
+          ) : (
+            <p className="text-sm text-muted-foreground">No hay imágenes de recepción.</p>
+          )}
+        </div>
         <div className="space-y-3">
           <h3 className="font-semibold text-lg">Antes (Desarmado y Presupuesto)</h3>
           {images.before.length > 0 ? (

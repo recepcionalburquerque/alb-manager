@@ -716,7 +716,6 @@ export async function updateOtAdministrativeData(otId: string, data: Partial<OT>
         const updates: any = { ...data };
         
         // Automatic Milestone: Cotizacion
-        // Triggered when both monto and nro exist and cotizacion milestone doesn't
         if (data.montoCotizado && data.nroCotizacion && !otData.milestones?.cotizacion) {
             updates['milestones.cotizacion'] = Date.now();
         }
@@ -816,18 +815,16 @@ export async function completeTask(completedTaskData: CompletedTask): Promise<vo
         const taskRef = doc(TasksCollection, completedTaskData.uniqueId);
 
         // CORRECTED LOGIC: Calculate individual contribution.
-        // `actualTime` will now store only the time this user worked in this task segment.
         const individualContribution = (completedTaskData.accumulatedTime || 0) - (completedTaskData.elapsedTime || 0);
         
         const finalTaskRecord = {
             ...completedTaskData,
-            actualTime: Math.max(0, individualContribution) // Ensure it's not negative
+            actualTime: Math.max(0, individualContribution)
         };
         
         transaction.set(taskRef, finalTaskRecord, { merge: true });
     });
     
-    // Run the OT status evaluation in a separate, new transaction.
     await reEvaluateOtStatus(completedTaskData.otId);
 }
 
@@ -2357,9 +2354,13 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         if (!otSnap.exists()) return;
         const otData = otSnap.data() as OT;
 
-        if (otData.status === 'Sin Reparar') return;
+        // 1. RECHAZO FULMINANTE: Si hay fecha de rechazo, el estado operativo es "Sin Reparar" siempre.
+        if (otData.milestones?.rechazo) {
+            transaction.update(otRef, { status: 'Sin Reparar' });
+            return;
+        }
 
-        // Fetch all tasks by ID inside the transaction to avoid index delay issues
+        // Fetch all tasks by ID inside the transaction
         const taskIds = otData.tasks || [];
         const taskSnaps = await Promise.all(taskIds.map(id => transaction.get(doc(TasksCollection, id))));
         const allTasksForOt = taskSnaps.map(snap => snap.data() as CurrentTaskInfo).filter(Boolean);
@@ -2379,28 +2380,24 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
             // ALL TASKS FINISHED
             if (otData.milestones?.aprobacion) {
-                // If there is approval, we can finalize
+                // Approved by client -> Finalizado
                 newStatus = 'Finalizado';
-                // Only set Reparacion milestone IF it's not set yet
                 if (!otData.milestones?.reparacion) {
                     updates['milestones.reparacion'] = Date.now();
                 }
-            } else if (otData.milestones?.rechazo) {
-                newStatus = 'Sin Reparar';
             } else {
-                // Done with tasks but NO approval/rejection yet
+                // Tasks done but NO decision yet (or rejection already handled above)
                 newStatus = 'En Espera';
             }
         } else {
-            // TASKS REMAINING or NEW TASKS ADDED
+            // TASKS REMAINING
             if (pendingOrActiveCount > 0) {
                 newStatus = 'En Proceso';
             } else {
                 newStatus = 'Ingresado';
             }
             
-            // SECURITY: If we reverted from Finalizado to En Proceso (e.g. by adding tasks),
-            // remove the reparacion milestone to ensure accurate final dates.
+            // SECURITY: If we reverted from Finalizado to En Proceso, remove the reparacion milestone
             if (otData.milestones?.reparacion) {
                 updates['milestones.reparacion'] = firestoreDeleteField();
             }
@@ -2494,7 +2491,7 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
                 startTime: data.startTime,
                 endTime: data.endTime,
                 duration: data.duration,
-                reason: data.reason,
+                notas: data.reason,
             } as TimelineEvent);
         });
 
@@ -2819,7 +2816,7 @@ export async function guardarDatosInforme(otId: string, informeData: DatosInform
 export async function uploadImageAndUpdateDoc(
     file: File,
     path: string,
-    collectionName: 'tasks' | 'requirements',
+    collectionName: 'tasks' | 'requirements' | 'ots',
     docId: string,
     onProgress: (progress: number) => void,
     onComplete: (url: string) => void,
@@ -2847,38 +2844,59 @@ export async function uploadImageAndUpdateDoc(
         },
         async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+            const arrayField = collectionName === 'ots' ? 'entryImageUrls' : 'imageUrls';
             await updateDoc(doc(db, collectionName, docId), {
-                imageUrls: arrayUnion(downloadURL)
+                [arrayField]: arrayUnion(downloadURL)
             });
             onComplete(downloadURL);
         }
     );
 }
 
+export async function uploadEntryImageToOt(otId: string, file: File, onProgress: (p: number) => void): Promise<string> {
+    await waitForAuth();
+    const storage = getStorage();
+    const filePath = `ots/${otId}/recepcion/${Date.now()}_${file.name}`;
+    const storageRef = ref(storage, filePath);
+
+    const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+    const compressedFile = await imageCompression(file, options);
+    const uploadTask = uploadBytesResumable(storageRef, compressedFile);
+
+    return new Promise((resolve, reject) => {
+        uploadTask.on('state_changed', 
+            (snap) => onProgress((snap.bytesTransferred / snap.totalBytes) * 100),
+            (err) => reject(err),
+            async () => {
+                const url = await getDownloadURL(uploadTask.snapshot.ref);
+                await updateDoc(doc(db, 'ots', otId), { entryImageUrls: arrayUnion(url) });
+                resolve(url);
+            }
+        );
+    });
+}
+
 export async function deleteImageAndUpdateDoc(
     imageUrl: string,
-    collectionName: 'tasks' | 'requirements',
+    collectionName: 'tasks' | 'requirements' | 'ots',
     docId: string
 ): Promise<void> {
     await waitForAuth();
     const storage = getStorage();
-    
-    // Create a reference to the file to delete
     const imageRef = ref(storage, imageUrl);
 
     try {
         await deleteObject(imageRef);
     } catch (error: any) {
-        // We can ignore 'object-not-found' errors, as it means the file is already gone.
         if (error.code !== 'storage/object-not-found') {
-            console.error("Error deleting from storage, but proceeding with Firestore update:", error);
+            console.error("Error deleting from storage:", error);
         }
     }
     
-    // Now, remove the URL from the Firestore document
     const docRef = doc(db, collectionName, docId);
+    const arrayField = collectionName === 'ots' ? 'entryImageUrls' : 'imageUrls';
     await updateDoc(docRef, {
-        imageUrls: arrayRemove(imageUrl)
+        [arrayField]: arrayRemove(imageUrl)
     });
 }
 
@@ -3248,7 +3266,7 @@ export async function reserveStockItem(collectionName: string, stockId: string):
 
         const currentStock = itemDoc.data().cantidad;
         if (currentStock < 1) {
-            throw new Error(`Stock insuficiente para "${stockId}".`);
+            throw new Error(`Stock insuficiente for "${stockId}".`);
         }
 
         transaction.update(stockCollectionRef, { cantidad: currentStock - 1 });

@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo, useTransition, useCallback } from 'react'
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban } from "lucide-react";
+import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban, UserCircle, LayoutGrid, List } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
@@ -24,7 +24,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetFo
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt, uploadEntryImageToOt } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, deleteField as firestoreDeleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -38,6 +38,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Calendar } from '@/components/ui/calendar';
 import { ImageGalleryDialog } from '@/components/ImageGalleryDialog';
 import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 
 const OTS_PER_PAGE = 10;
@@ -60,18 +61,19 @@ function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNe
 
     return (
         <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => onImport(true)}>
+            <Button variant="outline" onClick={() => onImport(true)} className="hidden md:flex">
                 <FileUp className="mr-2 h-4 w-4" />
                 Importar
             </Button>
-            <Button variant="outline" >
+            <Button variant="outline" className="hidden md:flex">
                 <FileDown className="mr-2 h-4 w-4" />
                 Exportar
             </Button>
             <div className="flex rounded-md shadow-sm">
                 <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-r-none" onClick={onNewOt}>
                     <PlusCircle className="mr-2 h-4 w-4" />
-                    Crear Nueva OT
+                    <span className="hidden sm:inline">Nueva OT</span>
+                    <span className="sm:hidden">OT</span>
                 </Button>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -82,11 +84,11 @@ function PageActions({ canCreateAndImport, onImport, onNewOt, onNewService, onNe
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={onNewService}>
                             <Truck className="mr-2 h-4 w-4" />
-                            <span>Crear Servicio Externo</span>
+                            <span>Servicio Externo</span>
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={onNewInternalTask}>
                             <PenSquare className="mr-2 h-4 w-4" />
-                            <span>Asignar Tarea Interna</span>
+                            <span>Tarea Interna</span>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -135,6 +137,7 @@ export default function OTsPage() {
 
   const { toast } = useToast();
   const { user } = useTabSession();
+  const isMobile = useIsMobile();
 
   const fetchOts = useCallback(() => {
     setIsLoading(true);
@@ -142,7 +145,6 @@ export default function OTsPage() {
 
     if (searchQuery) {
         const normalized = normalizeText(searchQuery);
-        // We use the first word for array-contains, but the generator now includes OT IDs
         const queryTerm = normalized.split(/\s+/)[0];
         q = query(collection(db, 'ots'), where('keywords', 'array-contains', queryTerm), limit(100));
     } else {
@@ -329,11 +331,13 @@ export default function OTsPage() {
   };
 
   const PhotoStatusIcon = ({ otId }: { otId: string }) => {
-    const hasImages = allTasks.some(t => t.otId === otId && t.imageUrls && t.imageUrls.length > 0);
-    if (!hasImages) return null;
-    
     const ot = ots.find(o => o.id === otId);
     if (!ot) return null;
+
+    const hasEntryImages = ot.entryImageUrls && ot.entryImageUrls.length > 0;
+    const hasTaskImages = allTasks.some(t => t.otId === otId && t.imageUrls && t.imageUrls.length > 0);
+    
+    if (!hasEntryImages && !hasTaskImages) return null;
 
     return (
         <ImageGalleryDialog 
@@ -432,61 +436,25 @@ export default function OTsPage() {
             </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="hidden md:block overflow-x-auto">
-            <Table>
-                <TableHeader>
-                <TableRow>
-                    <TableHead>OT Nº</TableHead>
-                    <TableHead>Cliente</TableHead>
-                    <TableHead>Especificaciones</TableHead>
-                    <TableHead>Prioridad</TableHead>
-                    <TableHead>Monto</TableHead>
-                    <TableHead>Estado Admin</TableHead>
-                    <TableHead>Estado Taller</TableHead>
-                    <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
-                </TableRow>
-                </TableHeader>
-                <TableBody>
+          {isMobile ? (
+            <div className="grid gap-4 p-4">
                 {isLoading ? (
-                    <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
+                    <div className="h-40 flex flex-col items-center justify-center gap-2">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <p className="text-sm text-muted-foreground">Cargando...</p>
+                    </div>
                 ) : displayOts.length > 0 ? (
-                    displayOts.map((ot) => {
-                        const adminStatus = getAdminStatusLabel(ot);
-                        const isAdmin = user?.role === 'Administrador' || user?.role === 'Comprador';
-                        return (
-                        <TableRow key={ot.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setSelectedOt(ot); setDetailSheetOpen(true); }}>
-                            <TableCell>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <span className="font-mono font-semibold hover:underline decoration-primary/30 underline-offset-4">{ot.id}</span>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <MilestoneTimeline milestones={ot.milestones || {}} />
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TableCell>
-                            <TableCell>{ot.cliente}</TableCell>
-                            <TableCell className="max-w-[200px] truncate">
-                                {ot.workType === 'external_service' ? ot.serviceDescription : `${ot.type} / ${ot.power} / ${ot.rpm}`}
-                            </TableCell>
-                            <TableCell><Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge></TableCell>
-                            <TableCell className="font-medium">
-                                {isAdmin ? (ot.montoCotizado ? `$${ot.montoCotizado.toLocaleString('es-AR')}` : '-') : '***'}
-                            </TableCell>
-                            <TableCell>
-                                <Badge variant="secondary" className={cn("text-white", adminStatus.color)}>
-                                    {adminStatus.label}
-                                </Badge>
-                            </TableCell>
-                            <TableCell>
-                                <div className="flex items-center gap-2">
-                                    <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status || 'Ingresado'}</Badge>
-                                    <SparePartStatusIcon otId={ot.id} />
-                                    <PhotoStatusIcon otId={ot.id} />
-                                    <OutsourceStatusIcon ot={ot} />
-                                </div>
-                            </TableCell>
-                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                    displayOts.map((ot) => (
+                        <MobileOtCard 
+                            key={ot.id} 
+                            ot={ot} 
+                            user={user}
+                            adminLabel={getAdminStatusLabel(ot)}
+                            onOpenDetails={() => { setSelectedOt(ot); setDetailSheetOpen(true); }}
+                            sparePartIcon={<SparePartStatusIcon otId={ot.id} />}
+                            photoIcon={<PhotoStatusIcon otId={ot.id} />}
+                            outsourceIcon={<OutsourceStatusIcon ot={ot} />}
+                            actions={
                                 <OtActionsMenu 
                                     ot={ot} 
                                     user={user} 
@@ -498,15 +466,90 @@ export default function OTsPage() {
                                     onDelete={() => handleDeleteOt(ot.id)}
                                     onOutsource={() => handleMarkAsOutsourced(ot)}
                                 />
-                            </TableCell>
-                        </TableRow>
-                    )})
+                            }
+                        />
+                    ))
                 ) : (
-                    <TableRow><TableCell colSpan={8} className="h-24 text-center">No hay órdenes de trabajo.</TableCell></TableRow>
+                    <div className="text-center py-10 text-muted-foreground">No hay órdenes de trabajo.</div>
                 )}
-                </TableBody>
-            </Table>
-          </div>
+            </div>
+          ) : (
+            <div className="hidden md:block overflow-x-auto">
+                <Table>
+                    <TableHeader>
+                    <TableRow>
+                        <TableHead>OT Nº</TableHead>
+                        <TableHead>Cliente</TableHead>
+                        <TableHead>Especificaciones</TableHead>
+                        <TableHead>Prioridad</TableHead>
+                        <TableHead>Monto</TableHead>
+                        <TableHead>Estado Admin</TableHead>
+                        <TableHead>Estado Taller</TableHead>
+                        <TableHead className="text-right"><span className="sr-only">Acciones</span></TableHead>
+                    </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                    {isLoading ? (
+                        <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
+                    ) : displayOts.length > 0 ? (
+                        displayOts.map((ot) => {
+                            const adminStatus = getAdminStatusLabel(ot);
+                            const isAdmin = user?.role === 'Administrador' || user?.role === 'Comprador';
+                            return (
+                            <TableRow key={ot.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setSelectedOt(ot); setDetailSheetOpen(true); }}>
+                                <TableCell>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <span className="font-mono font-semibold hover:underline decoration-primary/30 underline-offset-4">{ot.id}</span>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <MilestoneTimeline milestones={ot.milestones || {}} />
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TableCell>
+                                <TableCell>{ot.cliente}</TableCell>
+                                <TableCell className="max-w-[200px] truncate">
+                                    {ot.workType === 'external_service' ? ot.serviceDescription : `${ot.type} / ${ot.power} / ${ot.rpm}`}
+                                </TableCell>
+                                <TableCell><Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge></TableCell>
+                                <TableCell className="font-medium">
+                                    {isAdmin ? (ot.montoCotizado ? `$${ot.montoCotizado.toLocaleString('es-AR')}` : '-') : '***'}
+                                </TableCell>
+                                <TableCell>
+                                    <Badge variant="secondary" className={cn("text-white", adminStatus.color)}>
+                                        {adminStatus.label}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell>
+                                    <div className="flex items-center gap-2">
+                                        <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status || 'Ingresado'}</Badge>
+                                        <SparePartStatusIcon otId={ot.id} />
+                                        <PhotoStatusIcon otId={ot.id} />
+                                        <OutsourceStatusIcon ot={ot} />
+                                    </div>
+                                </TableCell>
+                                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                    <OtActionsMenu 
+                                        ot={ot} 
+                                        user={user} 
+                                        onEdit={() => { setEditingOt(ot); setEditDialogOpen(true); }}
+                                        onSpareParts={() => { setSelectedOt(ot); setSparePartsDialogOpen(true); }}
+                                        onForceStatus={() => { setSelectedOt(ot); setForceStatusData({ newStatus: ot.status || 'Ingresado', justification: '' }); setForceStatusDialogOpen(true); }}
+                                        onHistory={() => { setSelectedOt(ot); setHistoryDialogOpen(true); }}
+                                        onRework={() => { setSelectedOt(ot); setReworkData({ taskId: '', userId: '' }); setReworkDialogOpen(true); }}
+                                        onDelete={() => handleDeleteOt(ot.id)}
+                                        onOutsource={() => handleMarkAsOutsourced(ot)}
+                                    />
+                                </TableCell>
+                            </TableRow>
+                        )})
+                    ) : (
+                        <TableRow><TableCell colSpan={8} className="h-24 text-center">No hay órdenes de trabajo.</TableCell></TableRow>
+                    )}
+                    </TableBody>
+                </Table>
+            </div>
+          )}
         </CardContent>
          <div className="flex items-center justify-end space-x-2 p-4 border-t">
             <Button variant="outline" size="sm" onClick={handlePrevPage} disabled={currentPage === 1 || isLoading}>Anterior</Button>
@@ -654,9 +697,61 @@ export default function OTsPage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+        <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+            <DialogHeader><DialogTitle>Importar OTs desde Excel</DialogTitle></DialogHeader>
+            <OtImporter onImport={async (importedOts) => {
+                let successCount = 0;
+                for (const ot of importedOts) {
+                    try {
+                        await addOtToDb(ot as any, idealTimes);
+                        successCount++;
+                    } catch (e) { console.error(e); }
+                }
+                setImportDialogOpen(false);
+                toast({ title: "Importación Completada", description: `${successCount} OTs procesadas con éxito.` });
+            }} />
+        </DialogContent>
+      </Dialog>
+
     </div>
     </TooltipProvider>
   );
+}
+
+function MobileOtCard({ ot, adminLabel, onOpenDetails, sparePartIcon, photoIcon, outsourceIcon, actions }: any) {
+    return (
+        <Card onClick={onOpenDetails} className="cursor-pointer active:scale-[0.98] transition-transform">
+            <CardHeader className="p-4 pb-2">
+                <div className="flex justify-between items-start">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-lg">{ot.id}</span>
+                            <Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge>
+                        </div>
+                        <p className="font-semibold text-sm">{ot.cliente}</p>
+                    </div>
+                    <div onClick={(e) => e.stopPropagation()}>{actions}</div>
+                </div>
+            </CardHeader>
+            <CardContent className="p-4 pt-0 space-y-3">
+                <div className="flex flex-wrap gap-2 text-xs">
+                    <Badge variant="secondary" className={cn("text-white", adminLabel.color)}>{adminLabel.label}</Badge>
+                    <Badge variant="outline" className={getStatusColor(ot.status)}>{ot.status || 'Ingresado'}</Badge>
+                </div>
+                <div className="flex items-center gap-4 border-t pt-3">
+                    <div className="flex items-center gap-2">
+                        {sparePartIcon}
+                        {photoIcon}
+                        {outsourceIcon}
+                    </div>
+                    <div className="flex-1 text-right text-xs text-muted-foreground truncate">
+                        {ot.type} / {ot.power} / {ot.rpm}
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    );
 }
 
 function MilestoneTimeline({ milestones }: { milestones: OTMilestones }) {
@@ -696,10 +791,13 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
     onUpdate: () => void
 }) {
     const [isSaving, setIsSaving] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
     const [tasks, setTasks] = useState<CurrentTaskInfo[]>([]);
     const [formData, setFormData] = useState({
         monto: '',
         nroCot: '',
+        nroRemito: '',
+        nroOC: '',
         contactoNombre: '',
         contactoTel: '',
         falla: '',
@@ -715,6 +813,8 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
             setFormData({
                 monto: ot.montoCotizado?.toString() || '',
                 nroCot: ot.nroCotizacion || '',
+                nroRemito: ot.nroRemito || '',
+                nroOC: ot.nroOC || '',
                 contactoNombre: ot.contactoNombre || '',
                 contactoTel: ot.contactoTel || '',
                 falla: ot.fallaAparente || '',
@@ -734,6 +834,8 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
             const updates: any = {
                 montoCotizado: formData.monto ? parseFloat(formData.monto) : firestoreDeleteField(),
                 nroCotizacion: formData.nroCot || firestoreDeleteField(),
+                nroRemito: formData.nroRemito || firestoreDeleteField(),
+                nroOC: formData.nroOC || firestoreDeleteField(),
                 contactoNombre: formData.contactoNombre || firestoreDeleteField(),
                 contactoTel: formData.contactoTel || firestoreDeleteField(),
                 falla: formData.falla || firestoreDeleteField(),
@@ -753,6 +855,28 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
         }
     };
 
+    const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (!ot || !e.target.files?.[0]) return;
+        setIsUploading(true);
+        try {
+            await uploadEntryImageToOt(ot.id, e.target.files[0], () => {});
+            toast({ title: "Foto guardada", description: "La imagen de recepción ha sido añadida correctamente." });
+            onUpdate();
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo subir la imagen.", variant: "destructive" });
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    const getTaskStatusColor = (status: string) => {
+        switch (status) {
+            case 'Finalizada': return "bg-green-100 text-green-800 border-green-200";
+            case 'Pendiente': return "bg-slate-100 text-slate-600 border-slate-200";
+            default: return "bg-blue-100 text-blue-800 border-blue-200"; // En Proceso, Pausada, etc.
+        }
+    };
+
     const groupedTasks = useMemo(() => {
         const groups: Record<string, { label: string, instances: CurrentTaskInfo[] }> = {};
         tasks.forEach(t => {
@@ -760,15 +884,20 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
             if (!groups[type]) groups[type] = { label: t.taskName || 'Tarea', instances: [] };
             groups[type].instances.push(t);
         });
-        return Object.values(groups).map(g => {
-            const latest = g.instances.sort((a,b) => b.uniqueId.localeCompare(a.uniqueId))[0];
-            return {
-                label: g.label,
-                count: g.instances.length,
-                status: latest.status,
-                assignedTo: latest.userId ? (latest.userId === 'tercerizado' ? 'Tercerizado' : userDatabase.users.find(u => u.id === latest.userId)?.name) : 'Sin asignar'
-            };
-        });
+
+        // Ordenar según availableTasks
+        return allAvailableTasks
+            .filter(at => groups[at.id])
+            .map(at => {
+                const g = groups[at.id];
+                const latest = g.instances.sort((a,b) => b.uniqueId.localeCompare(a.uniqueId))[0];
+                return {
+                    label: g.label,
+                    count: g.instances.length,
+                    status: latest.status,
+                    assignedTo: latest.userId ? (latest.userId === 'tercerizado' ? 'Tercerizado' : userDatabase.users.find(u => u.id === latest.userId)?.name) : 'Sin asignar'
+                };
+            });
     }, [tasks]);
 
     if (!ot) return null;
@@ -778,34 +907,56 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent className="sm:max-w-md overflow-y-auto">
                 <SheetHeader>
-                    <SheetTitle className="font-mono">{ot.id}</SheetTitle>
+                    <div className="flex justify-between items-center pr-6">
+                        <SheetTitle className="font-mono text-xl">{ot.id}</SheetTitle>
+                        <div className="flex items-center gap-2">
+                            <Label htmlFor="entry-photo" className="cursor-pointer">
+                                <div className="p-2 rounded-full hover:bg-muted transition-colors text-primary">
+                                    {isUploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
+                                </div>
+                                <input id="entry-photo" type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={isUploading} />
+                            </Label>
+                        </div>
+                    </div>
                     <SheetDescription>Ficha de Detalle Administrativo - {ot.cliente}</SheetDescription>
                 </SheetHeader>
                 
                 <div className="space-y-6 py-6">
-                    <div className="grid grid-cols-2 gap-4 text-sm bg-muted/50 p-3 rounded-lg">
-                        <div><Label className="text-xs opacity-70">Equipo</Label><p className="font-medium">{ot.type}</p></div>
+                    <div className="grid grid-cols-2 gap-4 text-sm bg-muted/50 p-3 rounded-lg border">
+                        <div><Label className="text-xs opacity-70">Equipo</Label><p className="font-medium truncate">{ot.type}</p></div>
                         <div><Label className="text-xs opacity-70">Potencia</Label><p className="font-medium">{ot.power}</p></div>
                         <div><Label className="text-xs opacity-70">RPM</Label><p className="font-medium">{ot.rpm}</p></div>
-                        <div><Label className="text-xs opacity-70">Marca</Label><p className="font-medium">{ot.marca}</p></div>
+                        <div><Label className="text-xs opacity-70">Marca</Label><p className="font-medium truncate">{ot.marca}</p></div>
+                    </div>
+
+                    <div className="space-y-4">
+                        <h4 className="text-sm font-bold flex items-center gap-2"><Tag className="h-4 w-4" /> Recepción</h4>
+                        <div className="space-y-1.5">
+                            <Label>Nro de Remito de Ingreso</Label>
+                            <Input value={formData.nroRemito} onChange={e => setFormData(p => ({...p, nroRemito: e.target.value}))} placeholder="Ej: 0001-00004523" />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1.5"><Label>Contacto</Label><Input value={formData.contactoNombre} onChange={e => setFormData(p => ({...p, contactoNombre: e.target.value}))} placeholder="Nombre" /></div>
+                            <div className="space-y-1.5"><Label>Teléfono</Label><Input value={formData.contactoTel} onChange={e => setFormData(p => ({...p, contactoTel: e.target.value}))} placeholder="Tel" /></div>
+                        </div>
                     </div>
 
                     <Separator />
 
                     <div className="space-y-4">
-                        <h4 className="text-sm font-bold flex items-center gap-2"><CheckCircle className="h-4 w-4" /> Resumen de Taller</h4>
-                        <div className="space-y-2">
+                        <h4 className="text-sm font-bold flex items-center gap-2"><Clock className="h-4 w-4" /> Estado del Taller (Flujo Lógico)</h4>
+                        <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2">
                             {groupedTasks.length > 0 ? groupedTasks.map((t, i) => (
-                                <div key={i} className="flex items-center justify-between text-xs p-2 border rounded bg-card">
+                                <div key={i} className="flex items-center justify-between text-xs p-2 border rounded bg-card shadow-sm">
                                     <div className="flex-1">
                                         <p className="font-semibold">{t.label} {t.count > 1 && <span className="text-primary font-bold">({t.count})</span>}</p>
-                                        <p className="text-muted-foreground">{t.assignedTo}</p>
+                                        <p className="text-muted-foreground text-[10px]">{t.assignedTo}</p>
                                     </div>
-                                    <Badge variant="outline" className={cn("text-[10px] h-5", t.status === 'Finalizada' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800')}>
-                                        {t.status}
+                                    <Badge variant="outline" className={cn("text-[10px] h-5 border", getTaskStatusColor(t.status))}>
+                                        {t.status === 'Finalizada' ? 'Listo' : t.status === 'Pendiente' ? 'Pendiente' : 'En Curso'}
                                     </Badge>
                                 </div>
-                            )) : <p className="text-xs text-muted-foreground text-center py-2 italic">No hay tareas definidas.</p>}
+                            )) : <p className="text-xs text-muted-foreground text-center py-4 italic">No hay tareas definidas.</p>}
                         </div>
                     </div>
 
@@ -823,12 +974,16 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                                 <Input value={formData.nroCot} onChange={e => setFormData(p => ({...p, nroCot: e.target.value}))} disabled={!isAdmin} />
                             </div>
                         </div>
+                        <div className="space-y-1.5">
+                            <Label>Nro de Orden de Compra (OC)</Label>
+                            <Input value={formData.nroOC} onChange={e => setFormData(p => ({...p, nroOC: e.target.value}))} disabled={!isAdmin} placeholder="Documento de aprobación" />
+                        </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                                 <Label>Fecha de Aprobación</Label>
                                 <Popover>
                                     <PopoverTrigger asChild>
-                                        <Button variant="outline" className={cn("w-full justify-start text-left px-2", !formData.fechaApro && "text-muted-foreground")} disabled={!isAdmin}>
+                                        <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-xs", !formData.fechaApro && "text-muted-foreground")} disabled={!isAdmin}>
                                             <CalendarIcon className="mr-1 h-3 w-3" />
                                             {formData.fechaApro ? format(formData.fechaApro, 'dd/MM/yy') : 'Pendiente'}
                                         </Button>
@@ -840,7 +995,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                                 <Label>Fecha de Rechazo</Label>
                                 <Popover>
                                     <PopoverTrigger asChild>
-                                        <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-red-600 border-red-200 hover:bg-red-50", !formData.fechaRechazo && "text-muted-foreground opacity-50")} disabled={!isAdmin}>
+                                        <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-xs text-red-600 border-red-200 hover:bg-red-50", !formData.fechaRechazo && "text-muted-foreground opacity-50")} disabled={!isAdmin}>
                                             <Ban className="mr-1 h-3 w-3" />
                                             {formData.fechaRechazo ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
                                         </Button>
@@ -848,16 +1003,6 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                                     <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaRechazo} onSelect={d => setFormData(p => ({...p, fechaRechazo: d}))} locale={es} /></PopoverContent>
                                 </Popover>
                             </div>
-                        </div>
-                    </div>
-
-                    <Separator />
-
-                    <div className="space-y-4">
-                        <h4 className="text-sm font-bold flex items-center gap-2"><User className="h-4 w-4" /> Contacto de Entrega</h4>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1.5"><Label>Nombre</Label><Input value={formData.contactoNombre} onChange={e => setFormData(p => ({...p, contactoNombre: e.target.value}))} /></div>
-                            <div className="space-y-1.5"><Label>Teléfono</Label><Input value={formData.contactoTel} onChange={e => setFormData(p => ({...p, contactoTel: e.target.value}))} /></div>
                         </div>
                     </div>
 
@@ -882,13 +1027,13 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
                     <Separator />
 
                     <div className="space-y-4">
-                        <h4 className="text-sm font-bold flex items-center gap-2"><Tag className="h-4 w-4" /> Observaciones</h4>
+                        <h4 className="text-sm font-bold flex items-center gap-2"><Tag className="h-4 w-4" /> Observaciones Técnicas</h4>
                         <div className="space-y-1.5"><Label>Falla Aparente</Label><Textarea value={formData.falla} onChange={e => setFormData(p => ({...p, falla: e.target.value}))} /></div>
-                        <div className="space-y-1.5"><Label>Observaciones</Label><Textarea value={formData.obs} onChange={e => setFormData(p => ({...p, obs: e.target.value}))} /></div>
+                        <div className="space-y-1.5"><Label>Observaciones Internas</Label><Textarea value={formData.obs} onChange={e => setFormData(p => ({...p, obs: e.target.value}))} /></div>
                     </div>
                 </div>
 
-                <SheetFooter className="pt-4">
+                <SheetFooter className="pt-4 border-t sticky bottom-0 bg-background">
                     <Button className="w-full" onClick={handleSave} disabled={isSaving}>
                         {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Check className="mr-2 h-4 w-4" />}
                         Guardar Cambios

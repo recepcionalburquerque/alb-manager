@@ -60,6 +60,9 @@ export interface OT {
   nroCotizacion?: string;
   contactoNombre?: string;
   contactoTel?: string;
+  nroRemito?: string; // New: Delivery note from client
+  nroOC?: string; // New: Purchase order from client
+  entryImageUrls?: string[]; // New: Photos taken at reception
   milestones?: OTMilestones;
   keywords?: string[]; // For hybrid search
 }
@@ -638,7 +641,7 @@ export interface RepuestoInforme {
 
 export interface ImagenInforme {
     src: string;
-    type: 'antes' | 'despues';
+    type: 'recepcion' | 'antes' | 'despues';
 }
 
 export interface DatosInformeTecnico {
