@@ -4,13 +4,13 @@ import {
   collection,
   getDocs,
   doc,
+  getDoc,
   setDoc,
   updateDoc,
   deleteDoc,
   query,
   where,
   writeBatch,
-  getDoc,
   Timestamp,
   addDoc,
   collection as firestoreCollection,
@@ -475,28 +475,11 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
 
         const finalOtData = { ...updatedOtData, tasks: finalTaskIds, keywords };
         
-        const completedCount = existingTasks.filter(t => t.status === 'Finalizada' && finalTaskIds.includes(t.uniqueId)).length;
-        const activeCount = existingTasks.filter(t => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(t.status) && finalTaskIds.includes(t.uniqueId)).length;
-        
-        let newStatus: OT['status'] = 'Ingresado';
-        const totalAssignedTasks = finalTaskIds.length;
-
-        if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
-            if (updatedOtData.milestones?.aprobacion) {
-                newStatus = 'Finalizado';
-            } else if (updatedOtData.milestones?.rechazo) {
-                newStatus = 'Sin Reparar';
-            } else {
-                newStatus = 'Aguardando Admin';
-            }
-        } else if (activeCount > 0 || completedCount > 0) {
-            newStatus = 'En Proceso';
-        } else if (completedCount < totalAssignedTasks && activeCount === 0) {
-            newStatus = 'Ingresado';
-        }
-
-        transaction.update(otRef, { ...finalOtData, status: newStatus });
+        transaction.update(otRef, finalOtData);
     });
+    
+    // Evaluate status change based on tasks and administrative decision
+    await reEvaluateOtStatus(originalOt.id);
 }
 
 
@@ -740,10 +723,7 @@ export async function updateOtAdministrativeData(otId: string, data: Partial<OT>
             updates['milestones.cotizacion'] = Date.now();
         }
 
-        // Customer Rejection
-        if (data.milestones?.rechazo) {
-            updates.status = 'Sin Reparar';
-        }
+        // Customer Rejection handled in reEvaluateOtStatus logic through Sin Reparar
         
         transaction.update(otRef, updates);
     });
@@ -2373,64 +2353,59 @@ export const deleteField = firestoreDeleteField;
 export { collection, addDoc, doc, setDoc };
 
 export async function reEvaluateOtStatus(otId: string): Promise<void> {
+    // 1. READS (Outside transaction to allow queries)
+    const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+    const tasksSnap = await getDocs(tasksQuery);
+    const allTasksForOt = tasksSnap.docs.map(doc => doc.data() as CurrentTaskInfo);
+    
+    // 2. TRANSACTION FOR ATOMIC UPDATE
     await runTransaction(db, async (transaction) => {
         const otRef = doc(OTsCollection, otId);
-        
-        // --- READS ---
         const otSnap = await transaction.get(otRef);
-        if (!otSnap.exists()) {
-            console.error(`reEvaluateOtStatus: OT ${otId} not found.`);
-            return;
-        }
-        
+        if (!otSnap.exists()) return;
         const otData = otSnap.data() as OT;
 
-        if (otData.status === 'Sin Reparar' || otData.isOutsourced) {
-            return;
-        }
+        if (otData.status === 'Sin Reparar' || otData.isOutsourced) return;
 
-        const tasksQuery = query(TasksCollection, where('otId', '==', otId));
-        const tasksSnap = await getDocs(tasksQuery); // Non-transactional read inside a transaction is ok for this use case
-        const allTasksForOt = tasksSnap.docs.map(doc => doc.data());
-        
         const totalAssignedTasks = allTasksForOt.length;
-        
         if (totalAssignedTasks === 0 && otData.workType !== 'external_service') {
-            if (otData.status !== 'Ingresado') {
-                transaction.update(otRef, { status: 'Ingresado' });
-            }
+            transaction.update(otRef, { status: 'Ingresado' });
             return;
         }
 
-        // --- LOGIC ---
         const completedCount = allTasksForOt.filter(task => task.status === 'Finalizada').length;
         const activeCount = allTasksForOt.filter(task => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(task.status)).length;
         
         let newStatus: OT['status'] = otData.status;
+        const updates: any = {};
 
         if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
-            // Guard: All tasks finished. What's the next step?
+            // ALL TASKS FINISHED
             if (otData.milestones?.aprobacion) {
+                // If there is approval, we can finalize
                 newStatus = 'Finalizado';
-                // Only set Reparacion milestone if approved work is finished
+                // Only set Reparacion milestone IF it's not set yet
                 if (!otData.milestones?.reparacion) {
-                    transaction.update(otRef, { 'milestones.reparacion': Date.now() });
+                    updates['milestones.reparacion'] = Date.now();
                 }
             } else if (otData.milestones?.rechazo) {
                 newStatus = 'Sin Reparar';
             } else {
-                // If disassembly is done but no quote decision yet
+                // Done with tasks but NO approval/rejection yet
                 newStatus = 'Aguardando Admin';
             }
-        } else if (activeCount > 0 || completedCount > 0) {
+        } else if (activeCount > 0 || (completedCount > 0 && completedCount < totalAssignedTasks)) {
             newStatus = 'En Proceso';
         } else if (completedCount < totalAssignedTasks && activeCount === 0) {
             newStatus = 'Ingresado';
         }
 
-        // --- WRITE ---
         if (newStatus !== otData.status) {
-            transaction.update(otRef, { status: newStatus });
+            updates.status = newStatus;
+        }
+
+        if (Object.keys(updates).length > 0) {
+            transaction.update(otRef, updates);
         }
     });
 }

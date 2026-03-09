@@ -37,6 +37,7 @@ import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/consta
 import { cn, normalizeText } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Calendar } from '@/components/ui/calendar';
+import { ImageGalleryDialog } from '@/components/ImageGalleryDialog';
 
 
 const OTS_PER_PAGE = 10;
@@ -324,6 +325,25 @@ export default function OTsPage() {
     return <Wrench className={cn("h-4 w-4", status === 'Completo' ? 'text-primary' : 'text-muted-foreground opacity-50')} />;
   };
 
+  const PhotoStatusIcon = ({ otId }: { otId: string }) => {
+    const hasImages = allTasks.some(t => t.otId === otId && t.imageUrls && t.imageUrls.length > 0);
+    if (!hasImages) return null;
+    
+    const ot = ots.find(o => o.id === otId);
+    if (!ot) return null;
+
+    return (
+        <ImageGalleryDialog 
+            ot={ot} 
+            trigger={
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" onClick={(e) => e.stopPropagation()}>
+                    <Camera className="h-4 w-4" />
+                </Button>
+            } 
+        />
+    );
+  };
+
   const getAdminStatusLabel = (ot: OT) => {
     if (ot.milestones?.retiro) return { label: 'Retirado', color: 'bg-indigo-600' };
     if (ot.milestones?.aprobacion) return { label: 'Aprobado', color: 'bg-emerald-500' };
@@ -445,6 +465,7 @@ export default function OTsPage() {
                                 <div className="flex items-center gap-2">
                                     <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status || 'Ingresado'}</Badge>
                                     <SparePartStatusIcon otId={ot.id} />
+                                    <PhotoStatusIcon otId={ot.id} />
                                 </div>
                             </TableCell>
                             <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
@@ -562,7 +583,7 @@ function MilestoneTimeline({ milestones }: { milestones: OTMilestones }) {
         { key: 'ingreso', label: 'Ingreso' },
         { key: 'cotizacion', label: 'Cotización' },
         { key: 'aprobacion', label: 'Aprobación' },
-        { key: 'rechazo', label: 'Rechazado' },
+        { key: 'rechazo', label: 'Rechazo' },
         { key: 'reparacion', label: 'Reparado' },
         { key: 'retiro', label: 'Retiro' },
     ];
