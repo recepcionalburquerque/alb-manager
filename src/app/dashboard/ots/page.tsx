@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
+import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
 import { SparePartsForm } from '@/components/spare-parts-form';
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -24,7 +25,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import * as XLSX from 'xlsx';
 import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt } from '@/lib/firestore';
-import { onSnapshot, collection, query, where, orderBy, limit, getDocs, DocumentData, or, and, deleteField as firestoreDeleteField } from 'firebase/firestore';
+import { onSnapshot, collection, query, where, orderBy, limit, getDocs, deleteField as firestoreDeleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { format } from 'date-fns';
@@ -32,12 +33,11 @@ import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
 import { ServiceForm } from '@/components/service-form';
-import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
-import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
 import { cn, normalizeText } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Calendar } from '@/components/ui/calendar';
 import { ImageGalleryDialog } from '@/components/ImageGalleryDialog';
+import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
 
 
 const OTS_PER_PAGE = 10;
@@ -516,7 +516,7 @@ export default function OTsPage() {
       <OtDetailSheet 
         ot={selectedOt} 
         open={detailSheetOpen} 
-        onOpenChange={onOpenChange} 
+        onOpenChange={setDetailSheetOpen} 
         userRole={user?.role}
         onUpdate={fetchOts}
       />
