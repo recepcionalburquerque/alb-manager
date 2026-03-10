@@ -10,6 +10,7 @@ import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDo
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
+import { SparePartsVoucher as SparePartsVoucherType } from '@/lib/types'; // Alias to avoid confusion
 import { SparePartsForm } from '@/components/spare-parts-form';
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -45,7 +46,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 const OTS_PER_PAGE = 10;
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
-// --- Helper Functions ---
+// --- Helper Functions Moved to Global Level to Fix Reference Errors ---
 
 const getStatusColor = (status: string) => {
     const finalStatus = status || 'Ingresado';
@@ -135,7 +136,7 @@ export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
   const [allTasks, setAllTasks] = useState<(CurrentTaskInfo)[]>([]);
-  const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
+  const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucherType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
@@ -206,10 +207,10 @@ export default function OTsPage() {
     const tasksUnsubscribe = onSnapshot(query(collection(db, 'tasks')), (snapshot) => {
         const tasks = snapshot.docs.map(doc => doc.data() as CurrentTaskInfo);
         setAllTasks(tasks);
-        setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo'].includes(t.status)).map(t => t.userId));
+        setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo', 'Pausada', 'Esperando Autorización'].includes(t.status)).map(t => t.userId));
     });
     const vouchersUnsubscribe = onSnapshot(collection(db, 'valesRepuestos'), (snapshot) => {
-        setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucher));
+        setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucherType));
     });
     return () => { tasksUnsubscribe(); vouchersUnsubscribe(); };
   }, []);
@@ -331,7 +332,7 @@ export default function OTsPage() {
   };
 
   const vouchersMap = useMemo(() => {
-    const map = new Map<string, SparePartsVoucher['status']>();
+    const map = new Map<string, SparePartsVoucherType['status']>();
     sparePartsVouchers.forEach(v => { map.set(v.otId, v.status); });
     return map;
   }, [sparePartsVouchers]);
@@ -603,20 +604,69 @@ export default function OTsPage() {
         <DialogContent className="sm:max-w-md">
             <DialogHeader><DialogTitle>Asignar Tarea Interna</DialogTitle></DialogHeader>
             <div className="grid gap-4 py-4">
-                <Select value={internalTaskData.task} onValueChange={(v) => setInternalTaskData(p => ({...p, task: v}))}>
-                    <SelectTrigger><SelectValue placeholder="Tarea..." /></SelectTrigger>
-                    <SelectContent>{internalTasks.map(t => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent>
-                </Select>
-                <Select value={internalTaskData.userId} onValueChange={(v) => setInternalTaskData(p => ({...p, userId: v}))}>
-                    <SelectTrigger><SelectValue placeholder="Operario..." /></SelectTrigger>
-                    <SelectContent>{operators.map(op => <SelectItem key={op.id} value={op.id}>{op.name}</SelectItem>)}</SelectContent>
-                </Select>
-                <Button onClick={async () => {
-                    const t = internalTasks.find(it => it.id === internalTaskData.task);
-                    const taskRef = doc(firestoreCollection(db, 'tasks'));
-                    await setDoc(taskRef, { uniqueId: taskRef.id, otId: 'TAREA-INTERNA', taskName: t?.label, userId: internalTaskData.userId, status: 'Pendiente', details: { cliente: 'ALB Taller', task: internalTaskData.task } });
-                    setInternalTaskDialogOpen(false);
-                }}>Confirmar</Button>
+                <div className="grid gap-2">
+                    <Label>Tarea a Realizar</Label>
+                    <Select value={internalTaskData.task} onValueChange={(v) => setInternalTaskData(p => ({...p, task: v}))}>
+                        <SelectTrigger><SelectValue placeholder="Tarea..." /></SelectTrigger>
+                        <SelectContent>{internalTasks.map(t => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                </div>
+
+                { (internalTaskData.task === 'retiro_materiales_equipos' || internalTaskData.task === 'tareas_generales') && (
+                    <div className="grid gap-2 animate-in fade-in-50">
+                        <Label htmlFor="internal-dest">Destino / Detalle</Label>
+                        <Input 
+                            id="internal-dest"
+                            placeholder="Ej: Retirar en SKF / Cambio de tapas..."
+                            value={internalTaskData.destination}
+                            onChange={(e) => setInternalTaskData(p => ({...p, destination: e.target.value}))}
+                        />
+                    </div>
+                )}
+
+                <div className="grid gap-2">
+                    <Label>Asignar a Operario</Label>
+                    <Select value={internalTaskData.userId} onValueChange={(v) => setInternalTaskData(p => ({...p, userId: v}))}>
+                        <SelectTrigger><SelectValue placeholder="Operario..." /></SelectTrigger>
+                        <SelectContent>
+                            {operators.map(op => (
+                                <SelectItem key={op.id} value={op.id}>
+                                    <div className="flex items-center justify-between w-full">
+                                        <span>{op.name}</span>
+                                        {busyOperators.includes(op.id) && <Badge variant="destructive" className="ml-2">Ocupado</Badge>}
+                                    </div>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+
+                <Button 
+                    disabled={!internalTaskData.task || !internalTaskData.userId || ((internalTaskData.task === 'retiro_materiales_equipos' || internalTaskData.task === 'tareas_generales') && !internalTaskData.destination)}
+                    onClick={async () => {
+                        const t = internalTasks.find(it => it.id === internalTaskData.task);
+                        const taskRef = doc(firestoreCollection(db, 'tasks'));
+                        const displayName = internalTaskData.destination ? `${t?.label}: ${internalTaskData.destination}` : t?.label;
+                        
+                        await setDoc(taskRef, { 
+                            uniqueId: taskRef.id, 
+                            otId: 'TAREA-INTERNA', 
+                            taskName: displayName, 
+                            userId: internalTaskData.userId, 
+                            status: 'Pendiente', 
+                            details: { 
+                                cliente: 'ALB Taller', 
+                                task: internalTaskData.task,
+                                destination: internalTaskData.destination 
+                            } 
+                        });
+                        setInternalTaskDialogOpen(false);
+                        setInternalTaskData({ task: '', userId: '', destination: '' });
+                        toast({ title: "Tarea asignada" });
+                    }}
+                >
+                    Confirmar
+                </Button>
             </div>
         </DialogContent>
       </Dialog>
@@ -648,7 +698,6 @@ export default function OTsPage() {
                         <SelectTrigger><SelectValue placeholder="Seleccione tarea..." /></SelectTrigger>
                         <SelectContent>
                             {allAvailableTasks.filter(t => {
-                                // Buscamos en todas las tareas si existe al menos una de este tipo para la OT
                                 return allTasks.some(at => at.otId === selectedOt?.id && at.details.task === t.id);
                             }).map(t => (
                                 <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
@@ -662,7 +711,9 @@ export default function OTsPage() {
                         <SelectTrigger><SelectValue placeholder="Seleccione operario..." /></SelectTrigger>
                         <SelectContent>
                             {operators.map(op => (
-                                <SelectItem key={op.id} value={op.id}>{op.name}</SelectItem>
+                                <SelectItem key={op.id} value={op.id}>
+                                    {op.name}
+                                </SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
@@ -774,7 +825,6 @@ function MilestoneTimeline({ milestones }: { milestones: OTMilestones }) {
             <p className="font-bold border-b pb-1 text-xs">Historial de Fechas</p>
             {list.map(m => {
                 const date = milestones[m.key as keyof OTMilestones];
-                // Point of decision: Approval vs Rejection
                 if (m.key === 'aprobacion' && milestones.rechazo && !date) return null;
                 if (m.key === 'rechazo' && !date) return null;
 
@@ -879,7 +929,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
         switch (status) {
             case 'Finalizada': return "bg-green-100 text-green-800 border-green-200";
             case 'Pendiente': return "bg-slate-100 text-slate-600 border-slate-200";
-            default: return "bg-blue-100 text-blue-800 border-blue-200"; // En Proceso, Pausada, etc.
+            default: return "bg-blue-100 text-blue-800 border-blue-200";
         }
     };
 
@@ -891,7 +941,6 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
             groups[type].instances.push(t);
         });
 
-        // Ordenar según availableTasks
         return allAvailableTasks
             .filter(at => groups[at.id])
             .map(at => {
