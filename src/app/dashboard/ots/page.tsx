@@ -45,7 +45,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 const OTS_PER_PAGE = 10;
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
-// --- Helper Functions (Moved to top-level for accessibility) ---
+// --- Helper Functions ---
 
 const getStatusColor = (status: string) => {
     const finalStatus = status || 'Ingresado';
@@ -647,7 +647,10 @@ export default function OTsPage() {
                     <Select value={reworkData.taskId} onValueChange={(v) => setReworkData(p => ({...p, taskId: v}))}>
                         <SelectTrigger><SelectValue placeholder="Seleccione tarea..." /></SelectTrigger>
                         <SelectContent>
-                            {allAvailableTasks.filter(t => selectedOt?.tasks?.includes(t.id)).map(t => (
+                            {allAvailableTasks.filter(t => {
+                                // Buscamos en todas las tareas si existe al menos una de este tipo para la OT
+                                return allTasks.some(at => at.otId === selectedOt?.id && at.details.task === t.id);
+                            }).map(t => (
                                 <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
                             ))}
                         </SelectContent>
