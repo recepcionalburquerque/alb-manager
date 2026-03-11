@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Building, Briefcase, User, Search, Users, Wrench, Loader2, Link as LinkIcon, ChevronsUpDown } from 'lucide-react';
+import { Building, Briefcase, User, Search, Users, Wrench, Loader2, Link as LinkIcon, ChevronsUpDown, Clock } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
@@ -38,7 +38,7 @@ const getStatusColor = (status: string) => {
     }
 };
 
-type LiveViewFilter = 'general' | 'sector' | 'ot' | 'usuario';
+type LiveViewFilter = 'all' | 'active' | 'suspended';
 
 type AggregatedTask = CurrentTaskInfo & { 
     userName: string, 
@@ -46,19 +46,22 @@ type AggregatedTask = CurrentTaskInfo & {
     clientName: string, 
     sector: string,
     isVarnishSession: boolean;
+    priorityWeight: number;
 };
 
 type CollaborationGroup = {
     isGroup: true;
     leader: AggregatedTask;
     collaborators: AggregatedTask[];
-    groupId: string; // Unique ID for the group, e.g., leader's task ID
+    groupId: string;
+    priorityWeight: number;
 };
 
 type DisplayItem = AggregatedTask | CollaborationGroup;
 
 
 const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string | null }) => {
+    const isSuspended = task.status === 'Suspendida';
     const subtitle = task.isVarnishSession
         ? `Lote de ${task.varnishBatchOtIds?.length || 0} OTs`
         : `${task.otId} - ${task.clientName}`;
@@ -67,7 +70,7 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
     const fallback = task.userName.substring(0, 2).toUpperCase();
 
     return (
-        <Card className="flex flex-col h-full">
+        <Card className={cn("flex flex-col h-full transition-opacity", isSuspended && "opacity-60 grayscale-[0.5] border-dashed")}>
             <CardHeader className="flex flex-row items-start gap-4 pb-2">
                  <Avatar>
                     <AvatarImage src={avatar || dbUser?.avatarUrl || `https://placehold.co/150x150/CCCCCC/FFFFFF.png?text=${fallback}`} data-ai-hint="user avatar" />
@@ -88,7 +91,7 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                         <div className="text-right">
                            <LiveTaskTimer task={task}/>
                            <div className="text-xs text-muted-foreground font-mono min-h-[16px]">
-                               { !task.isVarnishSession && `Sugerido: ${formatHoursAndMinutes(task.suggestedTime)}` }
+                               { !task.isVarnishSession && task.suggestedTime !== null && `Sugerido: ${formatHoursAndMinutes(task.suggestedTime)}` }
                            </div>
                         </div>
                     </div>
@@ -100,11 +103,10 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
 const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avatars: Record<string, string> }) => {
     const { leader, collaborators } = group;
     const allParticipants = [leader, ...collaborators];
+    const isSuspended = leader.status === 'Suspendida';
     
-    // Any participant in "En Proceso" makes the whole group active for the timer.
     const isAnyParticipantActive = allParticipants.some(p => p.status === 'En Proceso');
 
-    // Correctly calculate the total time by summing up each participant's contribution.
     const totalElapsedTime = useMemo(() => {
         return allParticipants.reduce((sum, p) => {
             const theirTime = (p.accumulatedTime || 0) + 
@@ -120,7 +122,7 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
     };
 
     return (
-        <Card className="flex flex-col h-full">
+        <Card className={cn("flex flex-col h-full transition-opacity", isSuspended && "opacity-60 grayscale-[0.5] border-dashed")}>
             <Collapsible>
                 <div className="flex flex-col h-full">
                     <CollapsibleTrigger asChild>
@@ -154,7 +156,7 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                     <Badge variant="default" className={cn(getStatusColor(leader.status))}>{leader.status}</Badge>
                                     <div className="text-right">
                                         <LiveTaskTimer task={{
-                                            ...leader, // Pass all properties from leader to satisfy TypeScript
+                                            ...leader,
                                             status: isAnyParticipantActive ? 'En Proceso' : 'Pausada', 
                                             accumulatedTime: totalElapsedTime,
                                             lastStartTime: isAnyParticipantActive ? Date.now() : null 
@@ -274,7 +276,7 @@ export function LiveViewPanel() {
     const [liveTasks, setLiveTasks] = useState<CurrentTaskInfo[]>([]);
     const [allOts, setAllOts] = useState<OT[]>([]);
     const [avatars, setAvatars] = useState<Record<string, string>>({});
-    const [filter, setFilter] = useState<LiveViewFilter>('general');
+    const [filter, setFilter] = useState<LiveViewFilter>('all');
     const [liveSearchQuery, setLiveSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(true);
 
@@ -321,6 +323,13 @@ export function LiveViewPanel() {
         };
     }, [loadAvatars, isLoading]);
 
+    const getPriorityWeight = (priority?: 'Normal' | 'Alto' | 'Urgente') => {
+        if (priority === 'Urgente') return 3;
+        if (priority === 'Alto') return 2;
+        if (priority === 'Normal') return 1;
+        return 0;
+    };
+
     const aggregatedLiveTasks = useMemo(() => {
         const otsMap = new Map(allOts.map(ot => [ot.id, ot]));
 
@@ -328,6 +337,7 @@ export function LiveViewPanel() {
             const user = userDatabase.users.find(u => u.id === taskInfo.userId);
             const otDetails = otsMap.get(taskInfo.otId);
             const isVarnishSession = taskInfo.details.task === VARNISH_SESSION_TASK_ID;
+            const priority = otDetails?.prioridad || taskInfo.details.prioridad;
             
             let taskLabel;
             if (isVarnishSession) {
@@ -347,12 +357,12 @@ export function LiveViewPanel() {
                 taskName: taskLabel,
                 sector: taskLabel.includes('Bobinado') || taskLabel.includes('Cortado') || isVarnishSession ? 'Bobinado' : 'Mecánica',
                 isVarnishSession,
+                priorityWeight: getPriorityWeight(priority),
             };
         });
     }, [liveTasks, allOts]);
     
     const inactiveUsers = useMemo(() => {
-        // Define which statuses mean a user is "occupied"
         const occupiedStatuses: CurrentTaskInfo['status'][] = ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'];
         const activeUserIds = new Set(liveTasks.filter(task => occupiedStatuses.includes(task.status)).map(task => task.userId));
         
@@ -367,20 +377,27 @@ export function LiveViewPanel() {
 
 
     const groupedAndFilteredTasks: DisplayItem[] = useMemo(() => {
-        const query = liveSearchQuery.toLowerCase();
+        const queryTerm = liveSearchQuery.toLowerCase();
+        const activeStatuses = ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'];
         
         const filteredTasks = aggregatedLiveTasks.filter(task => {
-            if (!liveSearchQuery) return true;
-            return (
-                task.otId.toLowerCase().includes(query) ||
-                task.userName.toLowerCase().includes(query) ||
-                task.clientName?.toLowerCase().includes(query)
+            // Search filter
+            const searchMatch = !liveSearchQuery || (
+                task.otId.toLowerCase().includes(queryTerm) ||
+                task.userName.toLowerCase().includes(queryTerm) ||
+                task.clientName?.toLowerCase().includes(queryTerm)
             );
+            if (!searchMatch) return false;
+
+            // Status filter
+            if (filter === 'active') return activeStatuses.includes(task.status);
+            if (filter === 'suspended') return task.status === 'Suspendida';
+            
+            return true; // 'all'
         });
 
-        const leaders = new Map<string, CollaborationGroup>();
-        const collaboratorsByLeader = new Map<string, AggregatedTask[]>();
         const collaboratorTaskIds = new Set<string>();
+        const collaboratorsByLeader = new Map<string, AggregatedTask[]>();
 
         filteredTasks.forEach(task => {
             const leaderId = task.collaborationInfo?.leaderTaskId;
@@ -393,29 +410,29 @@ export function LiveViewPanel() {
             }
         });
 
-        const displayItems: DisplayItem[] = [];
+        const items: DisplayItem[] = [];
 
         filteredTasks.forEach(task => {
-            if (collaboratorTaskIds.has(task.uniqueId)) {
-                return;
-            }
+            if (collaboratorTaskIds.has(task.uniqueId)) return;
 
             const collaborators = collaboratorsByLeader.get(task.uniqueId) || [];
             if (collaborators.length > 0) {
-                displayItems.push({
+                items.push({
                     isGroup: true,
                     leader: task,
                     collaborators: collaborators,
                     groupId: task.uniqueId,
+                    priorityWeight: task.priorityWeight
                 });
             } else {
-                displayItems.push(task);
+                items.push(task);
             }
         });
         
-        return displayItems;
+        // Final Sort: Priority Weight (Descending)
+        return items.sort((a, b) => b.priorityWeight - a.priorityWeight);
 
-    }, [aggregatedLiveTasks, liveSearchQuery]);
+    }, [aggregatedLiveTasks, liveSearchQuery, filter]);
 
 
     const renderDisplayItem = (item: DisplayItem) => {
@@ -430,7 +447,7 @@ export function LiveViewPanel() {
              return (
                 <Dialog>
                     <DialogTrigger asChild>
-                        <div className="cursor-pointer">
+                        <div className="cursor-pointer h-full">
                             <LiveTaskCard task={task} avatar={avatars[task.userId]} />
                         </div>
                     </DialogTrigger>
@@ -443,7 +460,7 @@ export function LiveViewPanel() {
             return (
                 <Dialog>
                     <DialogTrigger asChild>
-                        <div className="cursor-pointer">
+                        <div className="cursor-pointer h-full">
                             <LiveTaskCard task={task} avatar={avatars[task.userId]} />
                         </div>
                     </DialogTrigger>
@@ -466,14 +483,6 @@ export function LiveViewPanel() {
             );
         }
         
-        if (filter !== 'general') {
-            return (
-                <div className="text-center text-muted-foreground py-10">
-                    <p>Las vistas agrupadas estarán disponibles en futuras actualizaciones.</p>
-                </div>
-            );
-        }
-        
         if (groupedAndFilteredTasks.length === 0 && inactiveUsers.length === 0) {
             return (
                 <div className="text-center text-muted-foreground py-10">
@@ -487,14 +496,14 @@ export function LiveViewPanel() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {groupedAndFilteredTasks.map(item => <div key={'groupId' in item ? item.groupId : item.uniqueId}>{renderDisplayItem(item)}</div>)}
                 </div>
-                {inactiveUsers.length > 0 && liveSearchQuery === '' && (
+                {inactiveUsers.length > 0 && liveSearchQuery === '' && filter !== 'suspended' && (
                      <Collapsible>
                         <CollapsibleTrigger asChild>
-                           <Card className="cursor-pointer hover:bg-muted/50">
-                               <CardHeader>
+                           <Card className="cursor-pointer hover:bg-muted/50 border-dashed">
+                               <CardHeader className="py-4">
                                    <div className="flex justify-between items-center">
                                        <CardTitle className="text-lg flex items-center gap-2">
-                                           <Users className="text-green-600"/>
+                                           <Users className="text-green-600 h-5 w-5"/>
                                            Operarios Libres ({inactiveUsers.length})
                                        </CardTitle>
                                        <ChevronsUpDown className="h-5 w-5 text-muted-foreground" />
@@ -503,7 +512,7 @@ export function LiveViewPanel() {
                            </Card>
                         </CollapsibleTrigger>
                         <CollapsibleContent>
-                            <Card className="border-t-0 rounded-t-none">
+                            <Card className="border-t-0 rounded-t-none border-dashed bg-muted/20">
                                 <CardContent className="pt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                                      {inactiveUsers.map(user => (
                                          <div key={user.id} className="flex flex-col items-center text-center gap-2">
@@ -542,15 +551,14 @@ export function LiveViewPanel() {
                                 onChange={(e) => setLiveSearchQuery(e.target.value)}
                             />
                         </div>
-                        <Select onValueChange={(value) => setFilter(value as LiveViewFilter)} defaultValue="general">
+                        <Select onValueChange={(value) => setFilter(value as LiveViewFilter)} defaultValue="all">
                             <SelectTrigger className="w-full md:w-[200px]">
                                 <SelectValue placeholder="Filtrar vista..." />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="general"><Building className="inline h-4 w-4 mr-2"/>Vista General</SelectItem>
-                                <SelectItem value="sector" disabled><Briefcase className="inline h-4 w-4 mr-2"/>Por Sector</SelectItem>
-                                <SelectItem value="ot" disabled><Briefcase className="inline h-4 w-4 mr-2"/>Por OT</SelectItem>
-                                <SelectItem value="usuario" disabled><User className="inline h-4 w-4 mr-2"/>Por Usuario</SelectItem>
+                                <SelectItem value="all"><Building className="inline h-4 w-4 mr-2"/>Vista General</SelectItem>
+                                <SelectItem value="active"><Clock className="inline h-4 w-4 mr-2 text-blue-600"/>Solo en Curso</SelectItem>
+                                <SelectItem value="suspended"><LinkIcon className="inline h-4 w-4 mr-2 text-purple-600"/>Solo Suspendidas</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
