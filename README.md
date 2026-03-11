@@ -1,40 +1,50 @@
-# Firebase Studio
+# ALB Manager - Sistema de Gestión de Taller
 
-This is a NextJS starter in Firebase Studio.
+Este es el sistema de control de órdenes de trabajo y gestión de taller para Alburquerque S.R.L.
 
-To get started, take a look at src/app/page.tsx.
+## 🚀 Ejecución en Local
 
-## Connecting to a New Firebase Project
+Para correr este proyecto en tu computadora personal, sigue estos pasos:
 
-If you are facing authentication issues, the recommended solution is to create a new Firebase project and connect this application to it.
+### 1. Requisitos Previos
+*   **Node.js**: Versión 18.0 o superior.
+*   **NPM**: Incluido con Node.js.
 
-### Step 1: Create a new Firebase Project
+### 2. Instalación
+1.  Clona el repositorio o descarga el código.
+2.  Abre una terminal en la carpeta raíz del proyecto.
+3.  Instala las dependencias necesarias:
+    ```bash
+    npm install
+    ```
 
-1.  Go to the [Firebase Console](https://console.firebase.google.com/).
-2.  Click on **"Add project"** and follow the on-screen instructions to create a new project. You do not need to enable Google Analytics.
+### 3. Configuración de Firebase
+Este proyecto utiliza Firebase (Firestore, Auth y Storage).
+1.  Crea un archivo llamado `.env.local` en la raíz del proyecto.
+2.  Copia el contenido de `.env.example` en tu nuevo archivo.
+3.  Ve a la [Consola de Firebase](https://console.firebase.google.com/).
+4.  Crea un nuevo proyecto (o usa uno existente).
+5.  Registra una "Web App" para obtener tus credenciales.
+6.  Copia los valores (`apiKey`, `authDomain`, etc.) en tu archivo `.env.local`.
 
-### Step 2: Create a Web App within your new project
+### 4. Configuración de Base de Datos
+1.  En la Consola de Firebase, activa **Cloud Firestore** en modo producción o prueba.
+2.  Activa **Firebase Authentication** y habilita el método "Correo electrónico/contraseña".
+3.  Activa **Firebase Storage** para permitir la subida de fotos.
 
-1.  Inside your new project, click the **Web icon (</>)** to add a new web app.
-2.  Give your app a nickname and click **"Register app"**.
-3.  Firebase will show you your configuration credentials (apiKey, authDomain, etc.). **Keep this page open.**
+### 5. Iniciar el Servidor de Desarrollo
+Ejecuta el siguiente comando:
+```bash
+npm run dev
+```
+Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 
-### Step 3: Update Environment Variables in Firebase Studio
+## 🔑 Usuarios por Defecto
+El sistema utiliza una base de datos de usuarios simulada en `src/lib/mock-data.ts`. Para ingresar por primera vez, crea un usuario en Firebase Authentication con uno de los correos listados en ese archivo (ej: `albur1987@gmail.com`) y la contraseña que elijas.
 
-1.  In Firebase Studio, go to the **"Environment variables"** panel.
-2.  Update each of the `NEXT_PUBLIC_FIREBASE_*` variables with the corresponding values from the Firebase configuration you just created.
-3.  **Save** the changes. The development environment will restart automatically.
-
-### Step 4: Enable Authentication in the new project
-
-1.  In your new Firebase project console, go to the **Authentication** section.
-2.  Click **"Get started"**.
-3.  Under "Sign-in method", select **Email/Password** and enable it.
-
-### Step 5: Create an Admin User
-
-1.  In the **Authentication -> Users** tab, click **"Add user"**.
-2.  Enter the email `albur1987@gmail.com` and a secure password.
-3.  The application is already configured to recognize this email as an Administrator.
-
-After completing these steps, your app will be connected to a fresh Firebase project, and authentication should work correctly in the deployed version.
+## 🛠 Tecnologías Utilizadas
+*   **Framework**: Next.js 14 (App Router)
+*   **Lenguaje**: TypeScript
+*   **Estilos**: Tailwind CSS + Shadcn UI
+*   **Backend**: Firebase (Firestore, Auth, Storage)
+*   **IA**: Google Genkit (Gemini 2.0 Flash)
