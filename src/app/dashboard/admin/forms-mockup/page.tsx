@@ -1,11 +1,10 @@
-
 'use client';
 
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, Gauge } from "lucide-react";
+import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, Gauge, Loader2 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 
@@ -129,7 +128,8 @@ const ModernInspectionSheet = () => {
                     <div className="flex-1 border-2 border-dashed border-gray-200 rounded-lg p-2 text-[9px] text-muted-foreground italic">
                         Sin faltantes externos. Caja de conexión con pernos oxidados.
                     </div>
-                </div> section>
+                </div>
+            </section>
 
             {/* 4. Presupuesto y Mediciones */}
             <section className="mb-6">
@@ -137,10 +137,19 @@ const ModernInspectionSheet = () => {
                 <div className="flex gap-4">
                     <div className="flex-1 space-y-2">
                         <div className="grid grid-cols-2 gap-2">
-                            <div className="p-2 border rounded bg-white flex justify-between items-center"><span className="text-[9px] font-bold">DESARMADO</span> <div className="w-12 h-3 border-b"></div></div>
-                            <div className="p-2 border rounded bg-white flex justify-between items-center"><span className="text-[9px] font-bold">LIMPIEZA</span> <div className="w-12 h-3 border-b"></div></div>
+                            <div className="p-2 border rounded bg-white flex justify-between items-center">
+                                <span className="text-[9px] font-bold">DESARMADO</span>
+                                <div className="w-12 h-3 border-b"></div>
+                            </div>
+                            <div className="p-2 border rounded bg-white flex justify-between items-center">
+                                <span className="text-[9px] font-bold">LIMPIEZA</span>
+                                <div className="w-12 h-3 border-b"></div>
+                            </div>
                         </div>
-                        <div className="p-2 border rounded bg-white"><span className="text-[9px] font-bold block mb-1">CONTROL DE BOBINADO</span> <div className="h-8 border-b"></div></div>
+                        <div className="p-2 border rounded bg-white">
+                            <span className="text-[9px] font-bold block mb-1">CONTROL DE BOBINADO</span>
+                            <div className="h-8 border-b"></div>
+                        </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 w-[350px]">
                         <ModernMeasurementTable title="Aislación entre fases" />
@@ -213,8 +222,13 @@ const ModernInspectionSheet = () => {
                     <div className="flex-1 grid grid-cols-2 gap-4">
                         <div className="border rounded-lg p-3 space-y-2">
                             <p className="text-[9px] font-bold uppercase text-primary">Terminación</p>
-                            <div className="flex items-center gap-2 text-[9px]"><span>Pintura:</span> <div className="w-4 h-4 rounded border"></div> <span>Arenado:</span> <div className="w-4 h-4 rounded border"></div></div>
-                            <div className="flex items-center gap-2 text-[9px]"><span>RESP:</span> <div className="flex-1 border-b"></div></div>
+                            <div className="flex items-center gap-2 text-[9px]">
+                                <span>Pintura:</span> <div className="w-4 h-4 rounded border"></div>
+                                <span>Arenado:</span> <div className="w-4 h-4 rounded border"></div>
+                            </div>
+                            <div className="flex items-center gap-2 text-[9px]">
+                                <span>RESP:</span> <div className="flex-1 border-b"></div>
+                            </div>
                         </div>
                         <div className="border-2 border-dashed border-primary/20 rounded-lg flex flex-col items-center justify-center text-center p-2">
                             <span className="text-[8px] font-bold text-primary/40 uppercase mb-4">Firma Responsable de Calidad</span>
