@@ -18,6 +18,21 @@ const DataField = ({ label, value, className }: { label: string, value?: string 
     </div>
 );
 
+const WorksheetField = ({ label, value, className, span = 1 }: { label: string, value?: string, className?: string, span?: number }) => (
+    <div 
+        className={cn(
+            "border-r border-b border-gray-200 p-1 flex flex-col min-h-[32px]", 
+            span === 2 && "col-span-2",
+            span === 3 && "col-span-3",
+            span === 4 && "col-span-4",
+            className
+        )}
+    >
+        <span className="text-[6px] font-black text-muted-foreground uppercase tracking-tighter leading-none mb-0.5">{label}</span>
+        <span className="text-[9px] font-bold text-primary truncate leading-tight">{value}</span>
+    </div>
+);
+
 const ModernSectionHeader = ({ title, icon: Icon }: { title: string, icon: any }) => (
     <div className="flex items-center gap-2 mb-1 border-b-2 border-primary/10 pb-0.5">
         <div className="bg-primary text-white p-0.5 rounded">
@@ -158,19 +173,16 @@ const ModernInspectionSheet = () => {
                 <div className="flex gap-4">
                     <div className="flex-1 space-y-2">
                         {/* DESARMADO ANCHO COMPLETO */}
-                        <div className="p-2 border rounded bg-white flex justify-between items-center">
+                        <div className="p-2 border rounded bg-white flex justify-between items-center min-h-[32px]">
                             <span className="text-[9px] font-bold uppercase">DESARMADO</span>
-                            <div className="flex-1 ml-4 border-b"></div>
                         </div>
                         {/* CONTROL DE BOBINADO */}
-                        <div className="p-2 border rounded bg-white">
+                        <div className="p-2 border rounded bg-white min-h-[48px]">
                             <span className="text-[9px] font-bold block mb-1 uppercase">CONTROL DE BOBINADO</span>
-                            <div className="h-8 border-b"></div>
                         </div>
                         {/* BALANCEO (NUEVA SECCIÓN) */}
-                        <div className="p-2 border rounded bg-white flex justify-between items-center">
+                        <div className="p-2 border rounded bg-white flex justify-between items-center min-h-[32px]">
                             <span className="text-[9px] font-bold uppercase">BALANCEO</span>
-                            <div className="flex-1 ml-4 border-b"></div>
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 w-[350px]">
@@ -182,59 +194,75 @@ const ModernInspectionSheet = () => {
                 </div>
             </section>
 
-            {/* 5. Bloques Técnicos (Bobinado / Mecanizado / Repuestos) */}
-            <div className="grid grid-cols-3 gap-4 mb-2">
-                {/* Bobinado */}
-                <div className="bg-yellow-50/50 rounded-xl border border-yellow-200 p-3">
+            {/* 5. Secciones Técnicas Ancho Completo */}
+            <div className="space-y-2 mb-2">
+                {/* Bobinado - Matriz 4x4 */}
+                <div className="rounded-xl border border-yellow-200 bg-yellow-50/20 p-3">
                     <ModernSectionHeader title="Bobinado" icon={Zap} />
-                    <div className="grid gap-2 text-[9px]">
-                        <div className="flex justify-between border-b border-yellow-200 pb-1"><b>TIPO:</b> <span className="w-20 border-b border-dotted"></span></div>
-                        <div className="flex justify-between border-b border-yellow-200 pb-1"><b>CLASE:</b> <span className="w-20 border-b border-dotted"></span></div>
-                        <div className="flex justify-between border-b border-yellow-200 pb-1"><b>PESO:</b> <span className="w-20 border-b border-dotted"></span></div>
-                        <div className="mt-2 space-y-1">
-                            <div className="flex items-center gap-2"><b>RESP:</b> <div className="flex-1 border-b border-dotted"></div></div>
-                            <div className="flex items-center gap-2"><b>TIEMPO:</b> <div className="w-16 border-b border-dotted"></div></div>
-                        </div>
+                    <div className="grid grid-cols-4 gap-0 border-t border-l border-gray-200 overflow-hidden rounded mt-1 bg-white">
+                        {/* Fila 1 */}
+                        <WorksheetField label="Bobinado" />
+                        <WorksheetField label="Clase" />
+                        <WorksheetField label="Aluminio" />
+                        <WorksheetField label="Aislante y Cuña" />
+                        
+                        {/* Fila 2 */}
+                        <WorksheetField label="Falla" span={3} />
+                        <WorksheetField label="Reparar ranura" />
+                        
+                        {/* Fila 3 */}
+                        <WorksheetField label="Protec. Term." />
+                        <WorksheetField label="Klixon" />
+                        <WorksheetField label="PTC" />
+                        <WorksheetField label="PT100" />
+
+                        {/* Fila 4 */}
+                        <WorksheetField label="Peso Cobre" />
+                        <WorksheetField label="Tipo Alambre" />
+                        <WorksheetField label="RESPONSABLE" />
+                        <WorksheetField label="TIEMPO EMPLEADO" />
                     </div>
                 </div>
 
-                {/* Mecanizados */}
-                <div className="rounded-xl border border-gray-200 overflow-hidden">
-                    <div className="bg-gray-100 px-3 py-1 flex items-center gap-2">
-                        <Wrench className="h-3 w-3" />
-                        <h3 className="text-[9px] font-bold uppercase">Mecanizados</h3>
-                    </div>
-                    <div className="bg-white">
-                        <ModernCheckItem label="Encamizar Tapa" showExtra />
-                        <ModernCheckItem label="Rellenar Eje" showExtra />
-                        <ModernCheckItem label="Ajuste Polea" />
-                        <ModernCheckItem label="Soldadura" />
-                        <div className="p-2 flex items-center gap-2 border-t">
-                            <b className="text-[8px]">RESP:</b> <div className="flex-1 border-b"></div>
+                <div className="grid grid-cols-2 gap-4">
+                    {/* Mecanizados */}
+                    <div className="rounded-xl border border-gray-200 overflow-hidden">
+                        <div className="bg-gray-100 px-3 py-1 flex items-center gap-2">
+                            <Wrench className="h-3 w-3" />
+                            <h3 className="text-[9px] font-bold uppercase">Mecanizados</h3>
+                        </div>
+                        <div className="bg-white">
+                            <ModernCheckItem label="Encamizar Tapa" showExtra />
+                            <ModernCheckItem label="Rellenar Eje" showExtra />
+                            <ModernCheckItem label="Ajuste Polea" />
+                            <ModernCheckItem label="Soldadura" />
+                            <div className="p-2 flex items-center gap-2 border-t">
+                                <b className="text-[8px]">RESP:</b> <div className="flex-1 border-b"></div>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                {/* Repuestos */}
-                <div className="rounded-xl border border-gray-200 overflow-hidden">
-                    <div className="bg-gray-100 px-3 py-1 flex items-center gap-2">
-                        <ShieldCheck className="h-3 w-3" />
-                        <h3 className="text-[9px] font-bold uppercase">Repuestos</h3>
-                    </div>
-                    <div className="bg-white">
-                        <ModernCheckItem label="Rodamiento LM" />
-                        <ModernCheckItem label="Rodamiento LOM" />
-                        <ModernCheckItem label="Sello Mecánico" />
-                        <ModernCheckItem label="Ventilador" />
-                        <div className="p-2 flex items-center gap-2 border-t">
-                            <b className="text-[8px]">RESP:</b> <div className="flex-1 border-b"></div>
+                    {/* Repuestos */}
+                    <div className="rounded-xl border border-gray-200 overflow-hidden">
+                        <div className="bg-gray-100 px-3 py-1 flex items-center gap-2">
+                            <ShieldCheck className="h-3 w-3" />
+                            <h3 className="text-[9px] font-bold uppercase">Repuestos</h3>
+                        </div>
+                        <div className="bg-white">
+                            <ModernCheckItem label="Rodamiento LM" />
+                            <ModernCheckItem label="Rodamiento LOM" />
+                            <ModernCheckItem label="Sello Mecánico" />
+                            <ModernCheckItem label="Ventilador" />
+                            <div className="p-2 flex items-center gap-2 border-t">
+                                <b className="text-[8px]">RESP:</b> <div className="flex-1 border-b"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
             {/* 6. Salida y Calidad */}
-            <section className="mt-auto pt-2">
+            <section className="mt-auto pt-2 border-t-2 border-gray-100">
                 <ModernSectionHeader title="Armado, Ensayo Final y Calidad" icon={CheckCircle2} />
                 <div className="flex gap-4">
                     <div className="grid grid-cols-2 gap-2 w-[350px]">
