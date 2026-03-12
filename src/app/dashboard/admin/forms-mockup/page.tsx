@@ -96,15 +96,22 @@ const ModernInspectionSheet = () => {
             <section className="mb-2">
                 <ModernSectionHeader title="Datos del Equipo" icon={ClipboardList} />
                 <div className="flex gap-4">
-                    {/* Datos técnicos (Izquierda) */}
+                    {/* Datos técnicos (Izquierda) - Grilla 3x3 */}
                     <div className="flex-1 grid grid-cols-3 gap-x-4 gap-y-2 bg-gray-50/50 p-3 rounded-lg border border-gray-100">
-                        <DataField label="CLIENTE" value="ACINDAR S.A." className="col-span-2" />
+                        {/* Fila 1 */}
+                        <DataField label="CLIENTE" value="ACINDAR S.A." />
                         <DataField label="EQUIPO" value="MOTOR ELÉCTRICO" />
                         <DataField label="MARCA" value="WEG" />
+                        
+                        {/* Fila 2 */}
                         <DataField label="MODELO" value="W22 PREMIUM" />
                         <DataField label="POTENCIA" value="75 HP / 55 KW" />
-                        <DataField label="RPM" value="1500" />
+                        <DataField label="VELOCIDAD" value="1500 RPM" />
+                        
+                        {/* Fila 3 */}
                         <DataField label="TENSIÓN" value="380/660 V" />
+                        <DataField label="COD. CLIENTE" value="AC-99" />
+                        <DataField label="HZ" value="50 Hz" />
                     </div>
                     
                     {/* Zona de Control (Derecha) */}
