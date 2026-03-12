@@ -239,13 +239,11 @@ const ModernInspectionSheet = () => {
                             <ModernCheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
                             <ModernCheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
                             <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
-                            <ModernCheckItem label="OTROS" />
+                            <div className="flex items-center justify-between px-2 py-1 border-b border-gray-50 last:border-b-0 flex-1">
+                                <span className="text-[8px] font-medium text-gray-700 uppercase leading-tight">OTROS:</span>
+                                <div className="flex-1 ml-2 border-b border-dashed border-gray-200 h-3"></div>
+                            </div>
                         </div>
-                    </div>
-                    {/* Responsable de Mecanizado */}
-                    <div className="p-1 px-3 flex items-center gap-2 border-t bg-gray-50/30">
-                        <b className="text-[7px] uppercase text-muted-foreground">Responsable Mecanizado:</b> 
-                        <div className="flex-1 border-b border-dashed border-gray-300"></div>
                     </div>
                 </div>
 
