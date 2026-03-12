@@ -21,7 +21,7 @@ const DataField = ({ label, value, className }: { label: string, value?: string 
 const WorksheetField = ({ label, value, className, span = 1 }: { label: string, value?: string, className?: string, span?: number }) => (
     <div 
         className={cn(
-            "border-r border-b border-gray-200 p-1 flex flex-col min-h-[32px]", 
+            "border-r border-b border-gray-200 p-1 flex flex-col min-h-[28px]", 
             span === 2 && "col-span-2",
             span === 3 && "col-span-3",
             span === 4 && "col-span-4",
@@ -196,8 +196,8 @@ const ModernInspectionSheet = () => {
 
             {/* 5. Secciones Técnicas Ancho Completo */}
             <div className="space-y-2 mb-2">
-                {/* Bobinado - Matriz 4x4 */}
-                <div className="rounded-xl border border-yellow-200 bg-yellow-50/20 p-3">
+                {/* Bobinado - Matriz 4x3 */}
+                <div className="rounded-xl border border-yellow-200 bg-yellow-50/20 p-2">
                     <ModernSectionHeader title="Bobinado" icon={Zap} />
                     <div className="grid grid-cols-4 gap-0 border-t border-l border-gray-200 overflow-hidden rounded mt-1 bg-white">
                         {/* Fila 1 */}
@@ -215,12 +215,6 @@ const ModernInspectionSheet = () => {
                         <WorksheetField label="Klixon" />
                         <WorksheetField label="PTC" />
                         <WorksheetField label="PT100" />
-
-                        {/* Fila 4 */}
-                        <WorksheetField label="Peso Cobre" />
-                        <WorksheetField label="Tipo Alambre" />
-                        <WorksheetField label="RESPONSABLE" />
-                        <WorksheetField label="TIEMPO EMPLEADO" />
                     </div>
                 </div>
 
