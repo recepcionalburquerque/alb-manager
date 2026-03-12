@@ -1,28 +1,29 @@
+// src/app/dashboard/admin/forms-mockup/page.tsx
 'use client';
 
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, Gauge, Loader2 } from "lucide-react";
+import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, Gauge, AlertTriangle } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 
 // --- Sub-componentes Modernos ---
 
 const DataField = ({ label, value, className }: { label: string, value?: string | number, className?: string }) => (
-    <div className={cn("flex flex-col gap-0.5 border-b border-gray-100 pb-1", className)}>
-        <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-wider">{label}</span>
-        <span className="text-xs font-semibold text-primary truncate">{value || '—'}</span>
+    <div className={cn("flex flex-col gap-0 border-b border-gray-100 pb-0.5", className)}>
+        <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-wider">{label}</span>
+        <span className="text-[11px] font-semibold text-primary truncate leading-none">{value || '—'}</span>
     </div>
 );
 
 const ModernSectionHeader = ({ title, icon: Icon }: { title: string, icon: any }) => (
-    <div className="flex items-center gap-2 mb-3 border-b-2 border-primary/10 pb-1">
-        <div className="bg-primary text-white p-1 rounded">
-            <Icon className="h-3 w-3" />
+    <div className="flex items-center gap-2 mb-2 border-b-2 border-primary/10 pb-0.5">
+        <div className="bg-primary text-white p-0.5 rounded">
+            <Icon className="h-2.5 w-2.5" />
         </div>
-        <h2 className="font-headline font-bold text-[11px] text-primary uppercase tracking-tight">{title}</h2>
+        <h2 className="font-headline font-bold text-[10px] text-primary uppercase tracking-tight">{title}</h2>
     </div>
 );
 
@@ -53,16 +54,16 @@ const ModernMiniTable = ({ title, labels }: { title: string, labels: string[] })
 );
 
 const ModernCheckItem = ({ label, showExtra = false }: { label: string, showExtra?: boolean }) => (
-    <div className="flex items-center justify-between px-2 py-1.5 border-b border-gray-50 last:border-b-0">
-        <span className="text-[9px] font-medium text-gray-700 uppercase">{label}</span>
+    <div className="flex items-center justify-between px-2 py-1 border-b border-gray-50 last:border-b-0">
+        <span className="text-[8px] font-medium text-gray-700 uppercase">{label}</span>
         <div className="flex items-center gap-2">
             {showExtra ? (
                 <>
-                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LM</span><div className="w-3.5 h-3.5 rounded border border-gray-300 bg-white"></div></div>
-                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LOM</span><div className="w-3.5 h-3.5 rounded border border-gray-300 bg-white"></div></div>
+                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LM</span><div className="w-3 h-3 rounded border border-gray-300 bg-white"></div></div>
+                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LOM</span><div className="w-3 h-3 rounded border border-gray-300 bg-white"></div></div>
                 </>
             ) : (
-                <div className="w-3.5 h-3.5 rounded border border-gray-300 bg-white"></div>
+                <div className="w-3 h-3 rounded border border-gray-300 bg-white"></div>
             )}
         </div>
     </div>
@@ -73,81 +74,78 @@ const ModernCheckItem = ({ label, showExtra = false }: { label: string, showExtr
 const ModernInspectionSheet = () => {
     return (
         <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
-            {/* 1. Header Premium */}
-            <header className="flex justify-between items-start mb-6 border-b-4 border-accent pb-4">
+            {/* 1. Header Premium Compacto */}
+            <header className="flex justify-between items-start mb-4 border-b-4 border-accent pb-2">
                 <div className="flex items-center gap-4">
-                    <Logo className="h-16 w-16 text-primary" />
+                    <Logo className="h-14 w-14 text-primary" />
                     <div className="flex flex-col">
-                        <h1 className="font-headline font-black text-2xl text-primary tracking-tighter">ALBURQUERQUE S.R.L.</h1>
-                        <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest">Planilla de Presupuesto Interno</p>
+                        <h1 className="font-headline font-black text-xl text-primary tracking-tighter">ALBURQUERQUE S.R.L.</h1>
+                        <p className="text-[8px] text-muted-foreground font-bold uppercase tracking-widest leading-none">Planilla de Presupuesto Interno</p>
                     </div>
                 </div>
                 <div className="text-right">
-                    <div className="bg-primary text-white px-4 py-1 rounded-bl-xl">
-                        <p className="text-[8px] font-bold uppercase opacity-80">Orden de Trabajo</p>
-                        <p className="text-xl font-mono font-black">26-4690</p>
+                    <div className="bg-primary text-white px-4 py-1 rounded-bl-xl flex flex-col items-end">
+                        <div className="flex items-center gap-1 mb-0.5 opacity-90">
+                            <AlertTriangle className="h-2.5 w-2.5 text-accent fill-accent" />
+                            <span className="text-[7px] font-bold uppercase tracking-tighter">Prioridad: URGENTE</span>
+                        </div>
+                        <p className="text-[8px] font-bold uppercase opacity-80 leading-none">Orden de Trabajo</p>
+                        <p className="text-xl font-mono font-black leading-none">26-4690</p>
                     </div>
                     <p className="text-[9px] font-bold mt-1 text-muted-foreground">FECHA: 20/05/2026</p>
                 </div>
             </header>
 
-            {/* 2. Ficha Técnica (Grilla Moderna) */}
-            <section className="mb-6">
+            {/* 2. Ficha Técnica Compacta (Sin Remito) */}
+            <section className="mb-4">
                 <ModernSectionHeader title="Datos del Equipo" icon={ClipboardList} />
-                <div className="grid grid-cols-4 gap-x-6 gap-y-4 bg-gray-50/50 p-4 rounded-xl border border-gray-100">
+                <div className="grid grid-cols-4 gap-x-6 gap-y-3 bg-gray-50/50 p-3 rounded-lg border border-gray-100">
                     <DataField label="CLIENTE" value="ACINDAR S.A." className="col-span-2" />
                     <DataField label="EQUIPO" value="MOTOR ELÉCTRICO" />
-                    <DataField label="REMITO" value="0001-0004521" />
-                    
                     <DataField label="MARCA" value="WEG" />
+                    
                     <DataField label="MODELO" value="W22 PREMIUM" />
                     <DataField label="POTENCIA" value="75 HP / 55 KW" />
                     <DataField label="RPM" value="1500" />
-                    
                     <DataField label="TENSIÓN" value="380/660 V" />
-                    <DataField label="CÓDIGO CLIENTE" value="12345-AC" />
-                    <DataField label="SOLICITUD" value="RECEPCIÓN" className="col-span-2" />
                 </div>
             </section>
 
-            {/* 3. Diagnóstico y Observaciones */}
-            <section className="mb-6 grid grid-cols-2 gap-4">
-                <div className="space-y-3">
-                    <ModernSectionHeader title="Diagnóstico Inicial" icon={Gauge} />
-                    <div className="p-3 bg-accent/5 border border-accent/20 rounded-lg">
-                        <p className="text-[8px] font-bold text-accent uppercase mb-1">Falla Aparente</p>
-                        <p className="text-xs font-bold">RUIDO EXCESIVO Y VIBRACIÓN EN CARGA</p>
+            {/* 3. Diagnóstico Horizontal (Formato Renglón) */}
+            <section className="mb-4 space-y-2">
+                <div className="flex gap-4">
+                    <div className="flex-1 p-2 bg-accent/5 border border-accent/20 rounded flex items-center gap-3">
+                        <span className="text-[7px] font-bold text-accent uppercase whitespace-nowrap">Falla Aparente:</span>
+                        <span className="text-[10px] font-bold">RUIDO EXCESIVO Y VIBRACIÓN EN CARGA</span>
                     </div>
-                    <div className="p-3 bg-primary/5 border border-primary/10 rounded-lg">
-                        <p className="text-[8px] font-bold text-primary uppercase mb-1">Trabajo Solicitado</p>
-                        <p className="text-xs font-bold">REPARACIÓN INTEGRAL Y ENSAYOS DINÁMICOS</p>
+                    <div className="flex-1 p-2 bg-primary/5 border border-primary/10 rounded flex items-center gap-3">
+                        <span className="text-[7px] font-bold text-primary uppercase whitespace-nowrap">Trabajo Solicitado:</span>
+                        <span className="text-[10px] font-bold">REPARACIÓN INTEGRAL</span>
                     </div>
                 </div>
-                <div className="flex flex-col">
-                    <ModernSectionHeader title="Observaciones de Entrada" icon={FileText} />
-                    <div className="flex-1 border-2 border-dashed border-gray-200 rounded-lg p-2 text-[9px] text-muted-foreground italic">
-                        Sin faltantes externos. Caja de conexión con pernos oxidados.
-                    </div>
+                <div className="p-2 border border-dashed border-gray-200 rounded flex items-start gap-3 min-h-[32px]">
+                    <span className="text-[7px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Observaciones:</span>
+                    <span className="text-[9px] text-muted-foreground italic leading-tight">Sin faltantes externos. Caja de conexión con pernos oxidados. Se requiere limpieza profunda previa al desarmado.</span>
                 </div>
             </section>
 
-            {/* 4. Presupuesto y Mediciones */}
-            <section className="mb-6">
+            {/* 4. Presupuesto e Inspección */}
+            <section className="mb-4">
                 <ModernSectionHeader title="Presupuesto e Inspección" icon={Wrench} />
                 <div className="flex gap-4">
                     <div className="flex-1 space-y-2">
                         <div className="grid grid-cols-2 gap-2">
                             <div className="p-2 border rounded bg-white flex justify-between items-center">
-                                <span className="text-[9px] font-bold">DESARMADO</span>
+                                <span className="text-[9px] font-bold uppercase">DESARMADO</span>
                                 <div className="w-12 h-3 border-b"></div>
                             </div>
                             <div className="p-2 border rounded bg-white flex justify-between items-center">
-                                <span className="text-[9px] font-bold">LIMPIEZA</span>
+                                <span className="text-[9px] font-bold uppercase">LIMPIEZA</span>
                                 <div className="w-12 h-3 border-b"></div>
                             </div>
                         </div>
                         <div className="p-2 border rounded bg-white">
-                            <span className="text-[9px] font-bold block mb-1">CONTROL DE BOBINADO</span>
+                            <span className="text-[9px] font-bold block mb-1 uppercase">CONTROL DE BOBINADO</span>
                             <div className="h-8 border-b"></div>
                         </div>
                     </div>
@@ -161,7 +159,7 @@ const ModernInspectionSheet = () => {
             </section>
 
             {/* 5. Bloques Técnicos (Bobinado / Mecanizado / Repuestos) */}
-            <div className="grid grid-cols-3 gap-4 mb-6">
+            <div className="grid grid-cols-3 gap-4 mb-4">
                 {/* Bobinado */}
                 <div className="bg-yellow-50/50 rounded-xl border border-yellow-200 p-3">
                     <ModernSectionHeader title="Bobinado" icon={Zap} />
