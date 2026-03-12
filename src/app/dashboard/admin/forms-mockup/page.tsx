@@ -75,7 +75,7 @@ const ModernInspectionSheet = () => {
     return (
         <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
             {/* 1. Header Premium Compacto */}
-            <header className="flex justify-between items-start mb-4 border-b-4 border-accent pb-2">
+            <header className="flex justify-between items-start mb-2 border-b-4 border-accent pb-2">
                 <div className="flex items-center gap-4">
                     <Logo className="h-14 w-14 text-primary" />
                     <div className="flex flex-col">
@@ -96,8 +96,8 @@ const ModernInspectionSheet = () => {
                 </div>
             </header>
 
-            {/* 2. Ficha Técnica Compacta (Sin Remito) */}
-            <section className="mb-4">
+            {/* 2. Ficha Técnica Compacta */}
+            <section className="mb-2">
                 <ModernSectionHeader title="Datos del Equipo" icon={ClipboardList} />
                 <div className="grid grid-cols-4 gap-x-6 gap-y-3 bg-gray-50/50 p-3 rounded-lg border border-gray-100">
                     <DataField label="CLIENTE" value="ACINDAR S.A." className="col-span-2" />
@@ -111,8 +111,8 @@ const ModernInspectionSheet = () => {
                 </div>
             </section>
 
-            {/* 3. Diagnóstico Horizontal (Formato Renglón) */}
-            <section className="mb-4 space-y-2">
+            {/* 3. Diagnóstico Horizontal */}
+            <section className="mb-2 space-y-2">
                 <div className="flex gap-4">
                     <div className="flex-1 p-2 bg-accent/5 border border-accent/20 rounded flex items-center gap-3">
                         <span className="text-[7px] font-bold text-accent uppercase whitespace-nowrap">Falla Aparente:</span>
@@ -130,7 +130,7 @@ const ModernInspectionSheet = () => {
             </section>
 
             {/* 4. Presupuesto e Inspección */}
-            <section className="mb-4">
+            <section className="mb-2">
                 <ModernSectionHeader title="Presupuesto e Inspección" icon={Wrench} />
                 <div className="flex gap-4">
                     <div className="flex-1 space-y-2">
@@ -159,7 +159,7 @@ const ModernInspectionSheet = () => {
             </section>
 
             {/* 5. Bloques Técnicos (Bobinado / Mecanizado / Repuestos) */}
-            <div className="grid grid-cols-3 gap-4 mb-4">
+            <div className="grid grid-cols-3 gap-4 mb-2">
                 {/* Bobinado */}
                 <div className="bg-yellow-50/50 rounded-xl border border-yellow-200 p-3">
                     <ModernSectionHeader title="Bobinado" icon={Zap} />
@@ -210,7 +210,7 @@ const ModernInspectionSheet = () => {
             </div>
 
             {/* 6. Salida y Calidad */}
-            <section className="mt-auto pt-4">
+            <section className="mt-auto pt-2">
                 <ModernSectionHeader title="Armado, Ensayo Final y Calidad" icon={CheckCircle2} />
                 <div className="flex gap-4">
                     <div className="grid grid-cols-2 gap-2 w-[350px]">
@@ -237,7 +237,7 @@ const ModernInspectionSheet = () => {
             </section>
 
             {/* Footer Institucional */}
-            <footer className="mt-8 flex justify-between items-end border-t pt-2 text-muted-foreground">
+            <footer className="mt-4 flex justify-between items-end border-t pt-2 text-muted-foreground">
                 <div className="text-[8px] font-medium">
                     Av. de Circunvalación y Lavalle, San Miguel de Tucumán • (0381) 427-6831
                 </div>
