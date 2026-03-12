@@ -157,19 +157,20 @@ const ModernInspectionSheet = () => {
                 <ModernSectionHeader title="Presupuesto e Inspección" icon={Wrench} />
                 <div className="flex gap-4">
                     <div className="flex-1 space-y-2">
-                        <div className="grid grid-cols-2 gap-2">
-                            <div className="p-2 border rounded bg-white flex justify-between items-center">
-                                <span className="text-[9px] font-bold uppercase">DESARMADO</span>
-                                <div className="w-12 h-3 border-b"></div>
-                            </div>
-                            <div className="p-2 border rounded bg-white flex justify-between items-center">
-                                <span className="text-[9px] font-bold uppercase">LIMPIEZA</span>
-                                <div className="w-12 h-3 border-b"></div>
-                            </div>
+                        {/* DESARMADO ANCHO COMPLETO */}
+                        <div className="p-2 border rounded bg-white flex justify-between items-center">
+                            <span className="text-[9px] font-bold uppercase">DESARMADO</span>
+                            <div className="flex-1 ml-4 border-b"></div>
                         </div>
+                        {/* CONTROL DE BOBINADO */}
                         <div className="p-2 border rounded bg-white">
                             <span className="text-[9px] font-bold block mb-1 uppercase">CONTROL DE BOBINADO</span>
                             <div className="h-8 border-b"></div>
+                        </div>
+                        {/* BALANCEO (NUEVA SECCIÓN) */}
+                        <div className="p-2 border rounded bg-white flex justify-between items-center">
+                            <span className="text-[9px] font-bold uppercase">BALANCEO</span>
+                            <div className="flex-1 ml-4 border-b"></div>
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 w-[350px]">
