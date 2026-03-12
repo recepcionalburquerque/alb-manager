@@ -70,7 +70,7 @@ const ModernMiniTable = ({ title, labels }: { title: string, labels: string[] })
 
 const ModernCheckItem = ({ label, showExtra = false }: { label: string, showExtra?: boolean }) => (
     <div className="flex items-center justify-between px-2 py-1 border-b border-gray-50 last:border-b-0">
-        <span className="text-[8px] font-medium text-gray-700 uppercase">{label}</span>
+        <span className="text-[8px] font-medium text-gray-700 uppercase leading-tight max-w-[70%]">{label}</span>
         <div className="flex items-center gap-2">
             {showExtra ? (
                 <>
@@ -218,39 +218,54 @@ const ModernInspectionSheet = () => {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                    {/* Mecanizados */}
-                    <div className="rounded-xl border border-gray-200 overflow-hidden">
-                        <div className="bg-gray-100 px-3 py-1 flex items-center gap-2">
-                            <Wrench className="h-3 w-3" />
-                            <h3 className="text-[9px] font-bold uppercase">Mecanizados</h3>
+                {/* Mecanizados - Ancho Completo, 2 Columnas */}
+                <div className="rounded-xl border border-gray-200 overflow-hidden">
+                    <div className="bg-gray-100 px-3 py-1 flex items-center gap-2 border-b">
+                        <Wrench className="h-3 w-3" />
+                        <h3 className="text-[9px] font-bold uppercase">Mecanizados</h3>
+                    </div>
+                    <div className="grid grid-cols-2 bg-white divide-x divide-gray-100">
+                        {/* Columna Izquierda */}
+                        <div className="flex flex-col">
+                            <ModernCheckItem label="ENCAMIZAR TAPA/ROD." showExtra />
+                            <ModernCheckItem label="RELLENAR EJE/ROD" showExtra />
+                            <ModernCheckItem label="REPARAR EJE/RETEN" showExtra />
+                            <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
+                            <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                         </div>
-                        <div className="bg-white">
-                            <ModernCheckItem label="Encamizar Tapa" showExtra />
-                            <ModernCheckItem label="Rellenar Eje" showExtra />
-                            <ModernCheckItem label="Ajuste Polea" />
-                            <ModernCheckItem label="Soldadura" />
-                            <div className="p-2 flex items-center gap-2 border-t">
-                                <b className="text-[8px]">RESP:</b> <div className="flex-1 border-b"></div>
-                            </div>
+                        {/* Columna Derecha */}
+                        <div className="flex flex-col">
+                            <ModernCheckItem label="SOLDAR PATA" />
+                            <ModernCheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
+                            <ModernCheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
+                            <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
+                            <ModernCheckItem label="OTROS" />
                         </div>
                     </div>
+                    {/* Responsable de Mecanizado */}
+                    <div className="p-1 px-3 flex items-center gap-2 border-t bg-gray-50/30">
+                        <b className="text-[7px] uppercase text-muted-foreground">Responsable Mecanizado:</b> 
+                        <div className="flex-1 border-b border-dashed border-gray-300"></div>
+                    </div>
+                </div>
 
-                    {/* Repuestos */}
-                    <div className="rounded-xl border border-gray-200 overflow-hidden">
-                        <div className="bg-gray-100 px-3 py-1 flex items-center gap-2">
-                            <ShieldCheck className="h-3 w-3" />
-                            <h3 className="text-[9px] font-bold uppercase">Repuestos</h3>
-                        </div>
-                        <div className="bg-white">
-                            <ModernCheckItem label="Rodamiento LM" />
-                            <ModernCheckItem label="Rodamiento LOM" />
-                            <ModernCheckItem label="Sello Mecánico" />
-                            <ModernCheckItem label="Ventilador" />
-                            <div className="p-2 flex items-center gap-2 border-t">
-                                <b className="text-[8px]">RESP:</b> <div className="flex-1 border-b"></div>
-                            </div>
-                        </div>
+                {/* Repuestos - Ancho Completo */}
+                <div className="rounded-xl border border-gray-200 overflow-hidden">
+                    <div className="bg-gray-100 px-3 py-1 flex items-center gap-2 border-b">
+                        <ShieldCheck className="h-3 w-3" />
+                        <h3 className="text-[9px] font-bold uppercase">Repuestos</h3>
+                    </div>
+                    <div className="grid grid-cols-3 bg-white p-1 gap-x-2">
+                        <ModernCheckItem label="Rodamiento LM" />
+                        <ModernCheckItem label="Rodamiento LOM" />
+                        <ModernCheckItem label="Retén LM" />
+                        <ModernCheckItem label="Retén LOM" />
+                        <ModernCheckItem label="Sello Mecánico" />
+                        <ModernCheckItem label="Ventilador" />
+                    </div>
+                    <div className="p-1 px-3 flex items-center gap-2 border-t bg-gray-50/30">
+                        <b className="text-[7px] uppercase text-muted-foreground">Responsable Repuestos:</b> 
+                        <div className="flex-1 border-b border-dashed border-gray-300"></div>
                     </div>
                 </div>
             </div>
