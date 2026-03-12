@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, Gauge, AlertTriangle } from "lucide-react";
+import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, Gauge, AlertTriangle, Calendar } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 
@@ -14,16 +14,16 @@ import { Logo } from '@/components/logo';
 const DataField = ({ label, value, className }: { label: string, value?: string | number, className?: string }) => (
     <div className={cn("flex flex-col gap-0 border-b border-gray-100 pb-0.5", className)}>
         <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-wider">{label}</span>
-        <span className="text-[11px] font-semibold text-primary truncate leading-none">{value || '—'}</span>
+        <span className="text-[10px] font-semibold text-primary truncate leading-none">{value || '—'}</span>
     </div>
 );
 
 const ModernSectionHeader = ({ title, icon: Icon }: { title: string, icon: any }) => (
-    <div className="flex items-center gap-2 mb-2 border-b-2 border-primary/10 pb-0.5">
+    <div className="flex items-center gap-2 mb-1 border-b-2 border-primary/10 pb-0.5">
         <div className="bg-primary text-white p-0.5 rounded">
             <Icon className="h-2.5 w-2.5" />
         </div>
-        <h2 className="font-headline font-bold text-[10px] text-primary uppercase tracking-tight">{title}</h2>
+        <h2 className="font-headline font-bold text-[9px] text-primary uppercase tracking-tight">{title}</h2>
     </div>
 );
 
@@ -85,45 +85,61 @@ const ModernInspectionSheet = () => {
                 </div>
                 <div className="text-right">
                     <div className="bg-primary text-white px-4 py-1 rounded-bl-xl flex flex-col items-end">
-                        <div className="flex items-center gap-1 mb-0.5 opacity-90">
-                            <AlertTriangle className="h-2.5 w-2.5 text-accent fill-accent" />
-                            <span className="text-[7px] font-bold uppercase tracking-tighter">Prioridad: URGENTE</span>
-                        </div>
                         <p className="text-[8px] font-bold uppercase opacity-80 leading-none">Orden de Trabajo</p>
                         <p className="text-xl font-mono font-black leading-none">26-4690</p>
                     </div>
-                    <p className="text-[9px] font-bold mt-1 text-muted-foreground">FECHA: 20/05/2026</p>
+                    <p className="text-[9px] font-bold mt-1 text-muted-foreground">INGRESADO: 20/05/2026</p>
                 </div>
             </header>
 
-            {/* 2. Ficha Técnica Compacta */}
+            {/* 2. Ficha Técnica Compacta con Prioridad a la Derecha */}
             <section className="mb-2">
                 <ModernSectionHeader title="Datos del Equipo" icon={ClipboardList} />
-                <div className="grid grid-cols-4 gap-x-6 gap-y-3 bg-gray-50/50 p-3 rounded-lg border border-gray-100">
-                    <DataField label="CLIENTE" value="ACINDAR S.A." className="col-span-2" />
-                    <DataField label="EQUIPO" value="MOTOR ELÉCTRICO" />
-                    <DataField label="MARCA" value="WEG" />
+                <div className="flex gap-4">
+                    {/* Datos técnicos (Izquierda) */}
+                    <div className="flex-1 grid grid-cols-3 gap-x-4 gap-y-2 bg-gray-50/50 p-3 rounded-lg border border-gray-100">
+                        <DataField label="CLIENTE" value="ACINDAR S.A." className="col-span-2" />
+                        <DataField label="EQUIPO" value="MOTOR ELÉCTRICO" />
+                        <DataField label="MARCA" value="WEG" />
+                        <DataField label="MODELO" value="W22 PREMIUM" />
+                        <DataField label="POTENCIA" value="75 HP / 55 KW" />
+                        <DataField label="RPM" value="1500" />
+                        <DataField label="TENSIÓN" value="380/660 V" />
+                    </div>
                     
-                    <DataField label="MODELO" value="W22 PREMIUM" />
-                    <DataField label="POTENCIA" value="75 HP / 55 KW" />
-                    <DataField label="RPM" value="1500" />
-                    <DataField label="TENSIÓN" value="380/660 V" />
+                    {/* Zona de Control (Derecha) */}
+                    <div className="w-[180px] flex flex-col justify-between bg-accent/5 p-3 rounded-lg border border-accent/20">
+                        <div className="flex flex-col gap-1">
+                            <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-widest">Prioridad</span>
+                            <div className="flex items-center gap-2 text-accent">
+                                <AlertTriangle className="h-4 w-4 fill-accent/20" />
+                                <span className="text-xs font-black uppercase tracking-tighter">URGENTE</span>
+                            </div>
+                        </div>
+                        <div className="flex flex-col gap-1 border-t border-accent/10 pt-2">
+                            <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-widest">Fecha Entrega</span>
+                            <div className="flex items-center gap-2 text-primary">
+                                <Calendar className="h-3 w-3 opacity-70" />
+                                <span className="text-[10px] font-bold font-mono">28/05/2026</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </section>
 
             {/* 3. Diagnóstico Horizontal */}
-            <section className="mb-2 space-y-2">
+            <section className="mb-2 space-y-1">
                 <div className="flex gap-4">
-                    <div className="flex-1 p-2 bg-accent/5 border border-accent/20 rounded flex items-center gap-3">
-                        <span className="text-[7px] font-bold text-accent uppercase whitespace-nowrap">Falla Aparente:</span>
-                        <span className="text-[10px] font-bold">RUIDO EXCESIVO Y VIBRACIÓN EN CARGA</span>
+                    <div className="flex-1 p-1.5 bg-gray-50 border border-gray-100 rounded flex items-center gap-3">
+                        <span className="text-[7px] font-bold text-muted-foreground uppercase whitespace-nowrap">Falla Aparente:</span>
+                        <span className="text-[9px] font-bold">RUIDO EXCESIVO Y VIBRACIÓN EN CARGA</span>
                     </div>
-                    <div className="flex-1 p-2 bg-primary/5 border border-primary/10 rounded flex items-center gap-3">
+                    <div className="flex-1 p-1.5 bg-primary/5 border border-primary/10 rounded flex items-center gap-3">
                         <span className="text-[7px] font-bold text-primary uppercase whitespace-nowrap">Trabajo Solicitado:</span>
-                        <span className="text-[10px] font-bold">REPARACIÓN INTEGRAL</span>
+                        <span className="text-[9px] font-bold">REPARACIÓN INTEGRAL</span>
                     </div>
                 </div>
-                <div className="p-2 border border-dashed border-gray-200 rounded flex items-start gap-3 min-h-[32px]">
+                <div className="p-1.5 border border-dashed border-gray-200 rounded flex items-start gap-3 min-h-[30px]">
                     <span className="text-[7px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Observaciones:</span>
                     <span className="text-[9px] text-muted-foreground italic leading-tight">Sin faltantes externos. Caja de conexión con pernos oxidados. Se requiere limpieza profunda previa al desarmado.</span>
                 </div>
