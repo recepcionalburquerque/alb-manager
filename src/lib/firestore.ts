@@ -332,6 +332,45 @@ export async function getOts(): Promise<OT[]> {
   }
 }
 
+/**
+ * Lógica de numeración automática sugerida.
+ * Busca la última OT registrada cuyo prefijo de año sea menor o igual al actual
+ * para evitar que OTs de prueba (ej: 29-9999) contaminen la secuencia real.
+ */
+export async function getNextOtNumber(): Promise<string> {
+    await waitForAuth();
+    const now = new Date();
+    const currentYearPrefix = now.getFullYear().toString().slice(-2); // "26"
+    
+    // Consultamos las últimas OTs. Traemos 50 para filtrar con seguridad en memoria.
+    const q = query(OTsCollection, orderBy('id', 'desc'), limit(50));
+    const snapshot = await getDocs(q);
+    
+    let maxSequence = 0;
+    
+    snapshot.forEach(doc => {
+        const id = doc.id;
+        // Buscamos el patrón YY-NNNN
+        const match = id.match(/^(\d{2})-(\d+)$/);
+        if (match) {
+            const prefix = match[1];
+            const sequence = parseInt(match[2], 10);
+            
+            // Regla de Oro: Solo consideramos OTs cuyo año sea menor o igual al actual.
+            // Esto deja fuera a la OT 29-9999 si estamos en el 2026.
+            if (prefix <= currentYearPrefix) {
+                if (sequence > maxSequence) {
+                    maxSequence = sequence;
+                }
+            }
+        }
+    });
+
+    // Si no hay OTs que cumplan la regla, empezamos en 1.
+    const nextSequence = maxSequence > 0 ? maxSequence + 1 : 1;
+    return `${currentYearPrefix}-${nextSequence}`;
+}
+
 // Helper function to create pending tasks and return their unique IDs
 async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], idealTimes: IdealTime[], clientSpecifications: Specification[] | undefined): Promise<string[]> {
     const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));

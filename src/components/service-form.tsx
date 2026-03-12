@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { getClients } from '@/lib/firestore';
+import { getClients, getNextOtNumber } from '@/lib/firestore';
 import { debounce } from 'lodash';
 import { type ClientWithId, type Priority } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -18,6 +18,7 @@ import { Badge } from './ui/badge';
 import { ScrollArea } from './ui/scroll-area';
 import { Checkbox } from './ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Loader2 } from 'lucide-react';
 
 
 interface ServiceFormProps {
@@ -54,10 +55,25 @@ export function ServiceForm({ onSubmit, busyOperators }: ServiceFormProps) {
     const [allClients, setAllClients] = useState<ClientWithId[]>([]);
     const [clientSearch, setClientSearch] = useState('');
     const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
+    const [isAutoNumbering, setIsAutoNumbering] = useState(false);
 
     useEffect(() => {
-        getClients().then(setAllClients);
-    }, []);
+        const fetchInitialData = async () => {
+            getClients().then(setAllClients);
+            
+            // Numeración automática sugerida
+            setIsAutoNumbering(true);
+            try {
+                const suggestedId = await getNextOtNumber();
+                setValue('id', suggestedId);
+            } catch (error) {
+                console.error("Failed to suggest OT number:", error);
+            } finally {
+                setIsAutoNumbering(false);
+            }
+        };
+        fetchInitialData();
+    }, [setValue]);
 
     const debouncedClientSearch = useCallback(
         debounce((query: string) => {
@@ -90,11 +106,19 @@ export function ServiceForm({ onSubmit, busyOperators }: ServiceFormProps) {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pt-4">
              <div className="grid gap-2">
                 <Label htmlFor="ot-id-service">Número de OT</Label>
-                <Input 
-                    id="ot-id-service" 
-                    {...register('id')}
-                    placeholder="Ej: 25-0123" 
-                />
+                <div className="relative">
+                    <Input 
+                        id="ot-id-service" 
+                        {...register('id')}
+                        placeholder="Ej: 26-4691" 
+                        disabled={isAutoNumbering}
+                    />
+                    {isAutoNumbering && (
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                        </div>
+                    )}
+                </div>
                 {errors.id && <p className="text-sm text-destructive">{errors.id.message}</p>}
             </div>
             <div className="grid gap-2 relative">

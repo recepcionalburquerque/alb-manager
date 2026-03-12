@@ -11,11 +11,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState, useCallback } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake, User, Phone } from 'lucide-react';
+import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake, User, Phone, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import { Checkbox } from './ui/checkbox';
-import { getClients, getIdealTimes, getTasksForOt } from '@/lib/firestore';
+import { getClients, getIdealTimes, getTasksForOt, getNextOtNumber } from '@/lib/firestore';
 import { debounce } from 'lodash';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
@@ -114,6 +114,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const [hpOptions, setHpOptions] = useState<string[]>([]);
     const [isCalendarOpen, setIsCalendarOpen] = useState(false);
     const [otTasks, setOtTasks] = useState<CurrentTaskInfo[]>([]);
+    const [isAutoNumbering, setIsAutoNumbering] = useState(false);
 
     useEffect(() => {
         const fetchInitialData = async () => {
@@ -130,9 +131,22 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 return numA - numB;
             });
             setHpOptions(allHps);
+
+            // Numeración automática sugerida para nuevas OTs
+            if (!initialData) {
+                setIsAutoNumbering(true);
+                try {
+                    const suggestedId = await getNextOtNumber();
+                    setValue('id', suggestedId);
+                } catch (error) {
+                    console.error("Failed to suggest OT number:", error);
+                } finally {
+                    setIsAutoNumbering(false);
+                }
+            }
         };
         fetchInitialData();
-    }, []);
+    }, [initialData, setValue]);
 
     const watchRpm = watch('rpm');
     const watchTasks = watch('tasks') || [];
@@ -194,8 +208,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 });
                 setClientSearch(initialData.cliente || '');
             } else {
-                reset(defaultFormValues);
-                setClientSearch('');
+                // If not editing, let the global data fetch handle getNextOtNumber
                 setOtTasks([]);
             }
         };
@@ -274,7 +287,14 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="ot-number">Número de OT</Label>
-                    <Input id="ot-number" {...register('id')} placeholder="Ej: OT-12345" />
+                    <div className="relative">
+                        <Input id="ot-number" {...register('id')} placeholder="Ej: 26-4691" disabled={isAutoNumbering} />
+                        {isAutoNumbering && (
+                            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                            </div>
+                        )}
+                    </div>
                     {errors.id && <p className="text-sm text-destructive">{errors.id.message}</p>}
                 </div>
                 <div className="grid gap-2 relative">
