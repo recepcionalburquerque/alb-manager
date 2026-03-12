@@ -84,6 +84,14 @@ const ModernCheckItem = ({ label, showExtra = false }: { label: string, showExtr
     </div>
 );
 
+const ModernSparePartRow = ({ label }: { label: string }) => (
+    <div className="flex items-center gap-2 px-2 py-1 border-b border-gray-50 last:border-b-0">
+        <div className="w-3 h-3 rounded border border-gray-300 bg-white flex-shrink-0"></div>
+        <span className="text-[7px] font-medium text-gray-700 uppercase leading-tight min-w-[85px]">{label}:</span>
+        <div className="flex-1 border-b border-dotted border-gray-300 h-3"></div>
+    </div>
+);
+
 // --- Diseño Final Modernizado ---
 
 const ModernInspectionSheet = () => {
@@ -173,15 +181,15 @@ const ModernInspectionSheet = () => {
                 <div className="flex gap-4">
                     <div className="flex-1 space-y-2">
                         {/* DESARMADO ANCHO COMPLETO */}
-                        <div className="p-2 border rounded bg-white flex justify-between items-center min-h-[32px]">
+                        <div className="p-2 border rounded bg-white flex justify-between items-center">
                             <span className="text-[9px] font-bold uppercase">DESARMADO</span>
                         </div>
                         {/* CONTROL DE BOBINADO */}
-                        <div className="p-2 border rounded bg-white min-h-[48px]">
+                        <div className="p-2 border rounded bg-white">
                             <span className="text-[9px] font-bold block mb-1 uppercase">CONTROL DE BOBINADO</span>
                         </div>
                         {/* BALANCEO (NUEVA SECCIÓN) */}
-                        <div className="p-2 border rounded bg-white flex justify-between items-center min-h-[32px]">
+                        <div className="p-2 border rounded bg-white flex justify-between items-center">
                             <span className="text-[9px] font-bold uppercase">BALANCEO</span>
                         </div>
                     </div>
@@ -247,23 +255,33 @@ const ModernInspectionSheet = () => {
                     </div>
                 </div>
 
-                {/* Repuestos - Ancho Completo */}
+                {/* Repuestos - Ancho Completo, 2 Columnas con Modelo */}
                 <div className="rounded-xl border border-gray-200 overflow-hidden">
                     <div className="bg-gray-100 px-3 py-1 flex items-center gap-2 border-b">
                         <ShieldCheck className="h-3 w-3" />
                         <h3 className="text-[9px] font-bold uppercase">Repuestos</h3>
                     </div>
-                    <div className="grid grid-cols-3 bg-white p-1 gap-x-2">
-                        <ModernCheckItem label="Rodamiento LM" />
-                        <ModernCheckItem label="Rodamiento LOM" />
-                        <ModernCheckItem label="Retén LM" />
-                        <ModernCheckItem label="Retén LOM" />
-                        <ModernCheckItem label="Sello Mecánico" />
-                        <ModernCheckItem label="Ventilador" />
-                    </div>
-                    <div className="p-1 px-3 flex items-center gap-2 border-t bg-gray-50/30">
-                        <b className="text-[7px] uppercase text-muted-foreground">Responsable Repuestos:</b> 
-                        <div className="flex-1 border-b border-dashed border-gray-300"></div>
+                    <div className="grid grid-cols-2 bg-white divide-x divide-gray-100">
+                        {/* Columna Izquierda */}
+                        <div className="flex flex-col">
+                            <ModernSparePartRow label="CAMBIO BORNERA" />
+                            <ModernSparePartRow label="CAMBIO CAJA CONEX" />
+                            <ModernSparePartRow label="RODAMIENTO LM" />
+                            <ModernSparePartRow label="RODAMIENTO LOM" />
+                            <ModernSparePartRow label="VENTILADOR" />
+                            <ModernSparePartRow label="RETEN/ VRING LM" />
+                            <ModernSparePartRow label="RETEN/ VRING LOM" />
+                        </div>
+                        {/* Columna Derecha */}
+                        <div className="flex flex-col">
+                            <ModernSparePartRow label="CANCAMO" />
+                            <ModernSparePartRow label="CAPUCHON" />
+                            <ModernSparePartRow label="ALEMITES" />
+                            <ModernSparePartRow label="SELLO" />
+                            <ModernSparePartRow label="IMPULSOR" />
+                            <ModernSparePartRow label="DIFUSOR" />
+                            <ModernSparePartRow label="SUPLEMENTO SELLO" />
+                        </div>
                     </div>
                 </div>
             </div>
