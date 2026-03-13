@@ -340,8 +340,7 @@ const ModernInspectionSheet = () => {
             </section>
 
             {/* Footer Institucional */}
-            <footer className="mt-1 flex justify-between items-end border-t border-gray-800 pt-1 text-muted-foreground">
-                <div className="text-[7px] font-medium">Av. Circunvalación y Lavalle, Tucumán • (0381) 427-6831</div>
+            <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • SISTEMA DE GESTIÓN TÉCNICA</div>
             </footer>
         </div>
@@ -406,8 +405,7 @@ const ModernWindingVoucher = () => {
             </div>
 
             {/* Footer Institucional */}
-            <footer className="mt-2 flex justify-between items-end border-t border-gray-800 pt-1 text-muted-foreground">
-                <div className="text-[7px] font-medium">Av. Circunvalación y Lavalle, Tucumán • (0381) 427-6831</div>
+            <footer className="mt-2 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE BOBINADO</div>
             </footer>
             
@@ -453,8 +451,7 @@ const ModernMachiningVoucher = () => {
             </div>
 
             {/* Footer Institucional */}
-            <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-1 text-muted-foreground">
-                <div className="text-[7px] font-medium">Av. Circunvalación y Lavalle, Tucumán • (0381) 427-6831</div>
+            <footer className="mt-auto flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE MECANIZADO</div>
             </footer>
             
