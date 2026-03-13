@@ -12,7 +12,7 @@ import { Logo } from '@/components/logo';
 // --- Sub-componentes Modernos con Bordes Reforzados ---
 
 const DataField = ({ label, value, className }: { label: string, value?: string | number, className?: string }) => (
-    <div className={cn("flex flex-col gap-0 border-b border-gray-400 pb-0.5", className)}>
+    <div className={cn("flex flex-col gap-0 border-b border-gray-800 pb-0.5", className)}>
         <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-wider">{label}</span>
         <span className="text-[10px] font-semibold text-primary truncate leading-none">{value || '—'}</span>
     </div>
@@ -21,7 +21,7 @@ const DataField = ({ label, value, className }: { label: string, value?: string 
 const WorksheetField = ({ label, value, className, span = 1, large = false }: { label: string, value?: string, className?: string, span?: number, large?: boolean }) => (
     <div 
         className={cn(
-            "border-r border-b border-gray-400 p-1 flex flex-col min-h-[24px]", 
+            "border-r border-b border-gray-800 p-1 flex flex-col min-h-[24px]", 
             span === 2 && "col-span-2",
             span === 3 && "col-span-3",
             span === 4 && "col-span-4",
@@ -40,7 +40,7 @@ const WorksheetField = ({ label, value, className, span = 1, large = false }: { 
 );
 
 const ModernSectionHeader = ({ title, icon: Icon }: { title: string, icon: any }) => (
-    <div className="flex items-center gap-2 mb-1 border-b-2 border-gray-800 pb-0.5">
+    <div className="flex items-center gap-2 mb-1 border-b-2 border-gray-900 pb-0.5">
         <div className="bg-primary text-white p-0.5 rounded">
             <Icon className="h-2.5 w-2.5" />
         </div>
@@ -49,147 +49,152 @@ const ModernSectionHeader = ({ title, icon: Icon }: { title: string, icon: any }
 );
 
 const ModernMeasurementTable = ({ title }: { title: string }) => (
-    <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-400 overflow-hidden">
-        <div className="bg-primary/10 text-center font-bold text-[8px] py-0.5 border-b border-gray-400 text-primary uppercase">{title}</div>
+    <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
+        <div className="bg-primary/10 text-center font-bold text-[8px] py-0.5 border-b border-gray-800 text-primary uppercase">{title}</div>
         <div className="grid grid-cols-3 text-center text-[8px]">
-            <div className="border-r border-gray-400 font-bold py-0.5 text-muted-foreground">L1/L2</div>
-            <div className="border-r border-gray-400 font-bold py-0.5 text-muted-foreground">L1/L3</div>
+            <div className="border-r border-gray-800 font-bold py-0.5 text-muted-foreground">L1/L2</div>
+            <div className="border-r border-gray-800 font-bold py-0.5 text-muted-foreground">L1/L3</div>
             <div className="py-0.5 text-muted-foreground">L3/L2</div>
-            <div className="border-t border-r border-gray-400 h-5 bg-white"></div>
-            <div className="border-t border-r border-gray-400 h-5 bg-white"></div>
-            <div className="border-t border-gray-400 h-5 bg-white"></div>
+            <div className="border-t border-r border-gray-800 h-5 bg-white"></div>
+            <div className="border-t border-r border-gray-800 h-5 bg-white"></div>
+            <div className="border-t border-gray-800 h-5 bg-white"></div>
         </div>
     </div>
 );
 
 const ModernMiniTable = ({ title, labels }: { title: string, labels: string[] }) => (
-    <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-400 overflow-hidden">
-        <div className="bg-primary/10 text-center font-bold text-[8px] py-0.5 border-b border-gray-400 text-primary uppercase">{title}</div>
+    <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
+        <div className="bg-primary/10 text-center font-bold text-[8px] py-0.5 border-b border-gray-800 text-primary uppercase">{title}</div>
         <div className="grid grid-cols-3 text-center text-[8px]">
-            {labels.map(l => <div key={l} className="border-r last:border-r-0 border-gray-400 font-bold py-0.5 text-muted-foreground">{l}</div>)}
-            <div className="border-t border-r border-gray-400 h-5 bg-white"></div>
-            <div className="border-t border-r border-gray-400 h-5 bg-white"></div>
-            <div className="border-t border-gray-400 h-5 bg-white"></div>
+            {labels.map(l => <div key={l} className="border-r last:border-r-0 border-gray-800 font-bold py-0.5 text-muted-foreground">{l}</div>)}
+            <div className="border-t border-r border-gray-800 h-5 bg-white"></div>
+            <div className="border-t border-r border-gray-800 h-5 bg-white"></div>
+            <div className="border-t border-gray-800 h-5 bg-white"></div>
         </div>
     </div>
 );
 
 const ModernCheckItem = ({ label, showExtra = false }: { label: string, showExtra?: boolean }) => (
-    <div className="flex items-center justify-between px-2 py-0.5 border-b border-gray-300 last:border-b-0">
+    <div className="flex items-center justify-between px-2 py-0.5 border-b border-gray-400 last:border-b-0">
         <span className="text-[8px] font-medium text-gray-700 uppercase leading-tight max-w-[70%]">{label}</span>
         <div className="flex items-center gap-2">
             {showExtra ? (
                 <>
-                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LM</span><div className="w-3.5 h-3.5 rounded border border-gray-500 bg-white"></div></div>
-                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LOM</span><div className="w-3.5 h-3.5 rounded border border-gray-500 bg-white"></div></div>
+                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LM</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div></div>
+                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LOM</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div></div>
                 </>
             ) : (
-                <div className="w-3.5 h-3.5 rounded border border-gray-500 bg-white"></div>
+                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
             )}
         </div>
     </div>
 );
 
 const ModernSparePartRow = ({ label }: { label: string }) => (
-    <div className="flex items-center gap-2 px-2 py-0.5 border-b border-gray-300 last:border-b-0">
-        <div className="w-3.5 h-3.5 rounded border border-gray-500 bg-white flex-shrink-0"></div>
+    <div className="flex items-center gap-2 px-2 py-0.5 border-b border-gray-400 last:border-b-0">
+        <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex-shrink-0"></div>
         <span className="text-[7px] font-medium text-gray-700 uppercase leading-tight min-w-[85px]">{label}:</span>
         <div className="flex-1 border-b border-dotted border-gray-400 h-2.5"></div>
     </div>
 );
 
-// --- Diseño Final Modernizado ---
+// --- Componentes de Rótulo Reutilizables ---
+
+const VoucherHeader = ({ title }: { title: string }) => (
+    <header className="flex justify-between items-start mb-1.5 border-b-4 border-gray-900 pb-1.5">
+        <div className="flex items-center gap-4">
+            <Logo className="h-12 w-12 text-primary" />
+            <div className="flex flex-col">
+                <h1 className="font-headline font-black text-lg text-primary tracking-tighter">ALBURQUERQUE S.R.L.</h1>
+                <p className="text-[7px] text-muted-foreground font-bold uppercase tracking-widest leading-none">{title}</p>
+            </div>
+        </div>
+        <div className="text-right">
+            <div className="bg-primary text-white px-3 py-0.5 rounded-bl-xl flex flex-col items-end">
+                <p className="text-[7px] font-bold uppercase opacity-80 leading-none">Orden de Trabajo</p>
+                <p className="text-lg font-mono font-black leading-none">26-4690</p>
+            </div>
+            <p className="text-[8px] font-bold mt-0.5 text-muted-foreground">INGRESADO: 20/05/2026</p>
+        </div>
+    </header>
+);
+
+const EquipmentDataBlock = () => (
+    <section className="mb-1.5">
+        <ModernSectionHeader title="Datos del Equipo" icon={ClipboardList} />
+        <div className="flex gap-3">
+            <div className="flex-1 grid grid-cols-3 gap-x-3 gap-y-1.5 bg-gray-50/50 p-2 rounded-lg border border-gray-800">
+                <DataField label="CLIENTE" value="ACINDAR S.A." />
+                <DataField label="EQUIPO" value="MOTOR ELÉCTRICO" />
+                <DataField label="MARCA" value="WEG" />
+                <DataField label="MODELO" value="W22 PREMIUM" />
+                <DataField label="POTENCIA" value="75 HP / 55 KW" />
+                <DataField label="VELOCIDAD" value="1500 RPM" />
+                <DataField label="TENSIÓN" value="380/660 V" />
+                <DataField label="COD. CLIENTE" value="AC-99" />
+                <DataField label="HZ" value="50 Hz" />
+            </div>
+            
+            <div className="w-[150px] flex flex-col justify-between bg-accent/5 p-2 rounded-lg border border-accent/40">
+                <div className="flex flex-col gap-0.5">
+                    <span className="text-[6px] font-bold text-muted-foreground uppercase tracking-widest">Prioridad</span>
+                    <div className="flex items-center gap-1.5 text-accent">
+                        <AlertTriangle className="h-3.5 w-3.5 fill-accent/20" />
+                        <span className="text-[10px] font-black uppercase tracking-tighter">URGENTE</span>
+                    </div>
+                </div>
+                <div className="flex flex-col gap-0.5 border-t border-accent/30 pt-1.5">
+                    <span className="text-[6px] font-bold text-muted-foreground uppercase tracking-widest">Fecha Entrega</span>
+                    <div className="flex items-center gap-1.5 text-primary">
+                        <Calendar className="h-3 w-3 opacity-70" />
+                        <span className="text-[9px] font-bold font-mono">28/05/2026</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+);
+
+const DiagnosisBlock = () => (
+    <section className="mb-1.5 space-y-1">
+        <div className="flex gap-3">
+            <div className="flex-1 p-1 bg-gray-50 border border-gray-800 rounded flex items-center gap-2">
+                <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap">Falla Aparente:</span>
+                <span className="text-[8px] font-bold">RUIDO EXCESIVO Y VIBRACIÓN EN CARGA</span>
+            </div>
+            <div className="flex-1 p-1 bg-primary/5 border border-primary/20 rounded flex items-center gap-2">
+                <span className="text-[6px] font-bold text-primary uppercase whitespace-nowrap">Trabajo Solicitado:</span>
+                <span className="text-[8px] font-bold">REPARACIÓN INTEGRAL</span>
+            </div>
+        </div>
+        <div className="p-1 border border-dashed border-gray-800 rounded flex items-start gap-2 min-h-[24px]">
+            <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Observaciones:</span>
+            <span className="text-[8px] text-muted-foreground italic leading-tight">Sin faltantes externos. Caja de conexión con pernos oxidados. Se requiere limpieza profunda previa al desarmado.</span>
+        </div>
+    </section>
+);
+
+// --- Diseños de Planillas ---
 
 const ModernInspectionSheet = () => {
     return (
         <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
-            {/* 1. Header Premium Compacto */}
-            <header className="flex justify-between items-start mb-1.5 border-b-4 border-gray-900 pb-1.5">
-                <div className="flex items-center gap-4">
-                    <Logo className="h-12 w-12 text-primary" />
-                    <div className="flex flex-col">
-                        <h1 className="font-headline font-black text-lg text-primary tracking-tighter">ALBURQUERQUE S.R.L.</h1>
-                        <p className="text-[7px] text-muted-foreground font-bold uppercase tracking-widest leading-none">Planilla de Inspección General</p>
-                    </div>
-                </div>
-                <div className="text-right">
-                    <div className="bg-primary text-white px-3 py-0.5 rounded-bl-xl flex flex-col items-end">
-                        <p className="text-[7px] font-bold uppercase opacity-80 leading-none">Orden de Trabajo</p>
-                        <p className="text-lg font-mono font-black leading-none">26-4690</p>
-                    </div>
-                    <p className="text-[8px] font-bold mt-0.5 text-muted-foreground">INGRESADO: 20/05/2026</p>
-                </div>
-            </header>
-
-            {/* 2. Ficha Técnica 3x3 */}
-            <section className="mb-1.5">
-                <ModernSectionHeader title="Datos del Equipo" icon={ClipboardList} />
-                <div className="flex gap-3">
-                    <div className="flex-1 grid grid-cols-3 gap-x-3 gap-y-1.5 bg-gray-50/50 p-2 rounded-lg border border-gray-400">
-                        {/* Fila 1 */}
-                        <DataField label="CLIENTE" value="ACINDAR S.A." />
-                        <DataField label="EQUIPO" value="MOTOR ELÉCTRICO" />
-                        <DataField label="MARCA" value="WEG" />
-                        {/* Fila 2 */}
-                        <DataField label="MODELO" value="W22 PREMIUM" />
-                        <DataField label="POTENCIA" value="75 HP / 55 KW" />
-                        <DataField label="VELOCIDAD" value="1500 RPM" />
-                        {/* Fila 3 */}
-                        <DataField label="TENSIÓN" value="380/660 V" />
-                        <DataField label="COD. CLIENTE" value="AC-99" />
-                        <DataField label="HZ" value="50 Hz" />
-                    </div>
-                    
-                    <div className="w-[150px] flex flex-col justify-between bg-accent/5 p-2 rounded-lg border border-accent/40">
-                        <div className="flex flex-col gap-0.5">
-                            <span className="text-[6px] font-bold text-muted-foreground uppercase tracking-widest">Prioridad</span>
-                            <div className="flex items-center gap-1.5 text-accent">
-                                <AlertTriangle className="h-3.5 w-3.5 fill-accent/20" />
-                                <span className="text-[10px] font-black uppercase tracking-tighter">URGENTE</span>
-                            </div>
-                        </div>
-                        <div className="flex flex-col gap-0.5 border-t border-accent/30 pt-1.5">
-                            <span className="text-[6px] font-bold text-muted-foreground uppercase tracking-widest">Fecha Entrega</span>
-                            <div className="flex items-center gap-1.5 text-primary">
-                                <Calendar className="h-3 w-3 opacity-70" />
-                                <span className="text-[9px] font-bold font-mono">28/05/2026</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* 3. Diagnóstico */}
-            <section className="mb-1.5 space-y-1">
-                <div className="flex gap-3">
-                    <div className="flex-1 p-1 bg-gray-50 border border-gray-400 rounded flex items-center gap-2">
-                        <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap">Falla Aparente:</span>
-                        <span className="text-[8px] font-bold">RUIDO EXCESIVO Y VIBRACIÓN EN CARGA</span>
-                    </div>
-                    <div className="flex-1 p-1 bg-primary/5 border border-primary/20 rounded flex items-center gap-2">
-                        <span className="text-[6px] font-bold text-primary uppercase whitespace-nowrap">Trabajo Solicitado:</span>
-                        <span className="text-[8px] font-bold">REPARACIÓN INTEGRAL</span>
-                    </div>
-                </div>
-                <div className="p-1 border border-dashed border-gray-400 rounded flex items-start gap-2 min-h-[24px]">
-                    <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Observaciones:</span>
-                    <span className="text-[8px] text-muted-foreground italic leading-tight">Sin faltantes externos. Caja de conexión con pernos oxidados. Se requiere limpieza profunda previa al desarmado.</span>
-                </div>
-            </section>
+            <VoucherHeader title="Planilla de Inspección General" />
+            <EquipmentDataBlock />
+            <DiagnosisBlock />
 
             {/* 4. Presupuesto e Inspección */}
             <section className="mb-1.5">
                 <ModernSectionHeader title="Presupuesto e Inspección" icon={Wrench} />
                 <div className="flex gap-3 items-start">
                     <div className="flex-1 space-y-1.5">
-                        <div className="p-2 border border-gray-400 rounded bg-white h-8 flex items-center">
+                        <div className="p-2 border border-gray-800 rounded bg-white h-8 flex items-center">
                             <span className="text-[8px] font-bold uppercase">DESARMADO</span>
                         </div>
-                        <div className="p-2 border border-gray-400 rounded bg-white">
+                        <div className="p-2 border border-gray-800 rounded bg-white flex items-center">
                             <span className="text-[8px] font-bold block uppercase">CONTROL DE BOBINADO</span>
-                            <div className="h-6"></div>
                         </div>
-                        <div className="p-2 border border-gray-400 rounded bg-white h-8 flex items-center">
+                        <div className="p-2 border border-gray-800 rounded bg-white h-8 flex items-center">
                             <span className="text-[8px] font-bold uppercase">BALANCEO</span>
                         </div>
                     </div>
@@ -207,7 +212,7 @@ const ModernInspectionSheet = () => {
                 {/* Bobinado 4x3 */}
                 <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-1.5">
                     <ModernSectionHeader title="Bobinado" icon={Zap} />
-                    <div className="grid grid-cols-4 border-t border-l border-gray-400 overflow-hidden rounded mt-1 bg-white">
+                    <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded mt-1 bg-white">
                         <WorksheetField label="Bobinado" large />
                         <WorksheetField label="Clase" large />
                         <WorksheetField label="Aluminio" large />
@@ -222,12 +227,12 @@ const ModernInspectionSheet = () => {
                 </div>
 
                 {/* Mecanizados */}
-                <div className="rounded-lg border border-gray-400 overflow-hidden">
-                    <div className="bg-gray-100 px-2 py-0.5 flex items-center gap-2 border-b border-gray-400">
+                <div className="rounded-lg border border-gray-800 overflow-hidden">
+                    <div className="bg-gray-100 px-2 py-0.5 flex items-center gap-2 border-b border-gray-800">
                         <Wrench className="h-2.5 w-2.5" />
                         <h3 className="text-[8px] font-bold uppercase">Mecanizados</h3>
                     </div>
-                    <div className="grid grid-cols-2 bg-white divide-x divide-gray-400">
+                    <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
                             <ModernCheckItem label="ENCAMIZAR TAPA/ROD." showExtra />
                             <ModernCheckItem label="RELLENAR EJE/ROD" showExtra />
@@ -242,19 +247,19 @@ const ModernInspectionSheet = () => {
                             <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
                             <div className="flex items-center justify-between px-2 py-0.5 flex-1">
                                 <span className="text-[7px] font-bold text-gray-700 uppercase">OTROS:</span>
-                                <div className="flex-1 ml-2 border-b border-dashed border-gray-400 h-2.5"></div>
+                                <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-2.5"></div>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Repuestos */}
-                <div className="rounded-lg border border-gray-400 overflow-hidden">
-                    <div className="bg-gray-100 px-2 py-0.5 flex items-center gap-2 border-b border-gray-400">
+                <div className="rounded-lg border border-gray-800 overflow-hidden">
+                    <div className="bg-gray-100 px-2 py-0.5 flex items-center gap-2 border-b border-gray-800">
                         <ShieldCheck className="h-2.5 w-2.5" />
                         <h3 className="text-[8px] font-bold uppercase">Repuestos</h3>
                     </div>
-                    <div className="grid grid-cols-2 bg-white divide-x divide-gray-400">
+                    <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
                             <ModernSparePartRow label="CAMBIO BORNERA" />
                             <ModernSparePartRow label="CAMBIO CAJA CONEX" />
@@ -274,7 +279,7 @@ const ModernInspectionSheet = () => {
                             <ModernSparePartRow label="SUPLEMENTO SELLO" />
                         </div>
                     </div>
-                    <div className="bg-white border-t border-gray-400">
+                    <div className="bg-white border-t border-gray-800">
                         <div className="flex items-center gap-2 px-2 py-1">
                             <span className="text-[7px] font-bold text-gray-700 uppercase leading-tight min-w-[85px]">OTROS:</span>
                             <div className="flex-1 border-b border-dotted border-gray-400 h-2.5"></div>
@@ -284,36 +289,36 @@ const ModernInspectionSheet = () => {
             </div>
 
             {/* 6. Armado, Ensayo y Calidad */}
-            <section className="flex-grow flex flex-col border-t-2 border-gray-400 pt-1.5">
+            <section className="flex-grow flex flex-col border-t-2 border-gray-800 pt-1.5">
                 <ModernSectionHeader title="Armado, Ensayo y Control de Calidad" icon={CheckCircle2} />
                 <div className="flex gap-3 items-start">
                     {/* Procesos Finales */}
                     <div className="flex-1 space-y-1">
-                        <div className="p-1 border border-gray-400 rounded bg-white flex justify-between items-center h-6">
+                        <div className="p-1 border border-gray-800 rounded bg-white flex justify-between items-center h-6">
                             <span className="text-[8px] font-bold uppercase">LIMPIEZA Y ARMADO</span>
                         </div>
-                        <div className="p-1 border border-gray-400 rounded bg-white flex justify-between items-center h-6">
+                        <div className="p-1 border border-gray-800 rounded bg-white flex justify-between items-center h-6">
                             <span className="text-[8px] font-bold uppercase">LAVADO Y SECADO AL HORNO</span>
                         </div>
-                        <div className="p-1 border border-gray-400 rounded bg-white flex justify-between items-center h-6">
+                        <div className="p-1 border border-gray-800 rounded bg-white flex justify-between items-center h-6">
                             <span className="text-[8px] font-bold uppercase">SELLADO TAPAS/SALIDA CABLES</span>
                         </div>
-                        <div className="flex items-center gap-4 px-2 h-6 border border-gray-400 rounded bg-gray-50/50">
+                        <div className="flex items-center gap-4 px-2 h-6 border border-gray-800 rounded bg-gray-50/50">
                             <div className="flex items-center gap-2">
                                 <span className="text-[8px] font-bold uppercase">ARENADO:</span>
-                                <div className="w-3.5 h-3.5 rounded border border-gray-500 bg-white"></div>
+                                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
                             </div>
                             <div className="flex items-center gap-2">
                                 <span className="text-[8px] font-bold uppercase">PINTURA:</span>
-                                <div className="w-3.5 h-3.5 rounded border border-gray-500 bg-white"></div>
+                                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
                             </div>
                         </div>
                         {/* CAMPOS ADICIONALES */}
-                        <div className="p-1 border border-gray-400 rounded bg-white flex items-center gap-2 h-6">
+                        <div className="p-1 border border-gray-800 rounded bg-white flex items-center gap-2 h-6">
                             <span className="text-[8px] font-bold uppercase">TIPO PINTURA:</span>
                             <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
                         </div>
-                        <div className="p-1 border border-gray-400 rounded bg-white flex items-start gap-2 h-10">
+                        <div className="p-1 border border-gray-800 rounded bg-white flex items-start gap-2 h-10">
                             <span className="text-[8px] font-bold uppercase mt-0.5">NOTA:</span>
                             <div className="flex-1 border-b border-dotted border-gray-400 h-8"></div>
                         </div>
@@ -327,17 +332,83 @@ const ModernInspectionSheet = () => {
                     </div>
                 </div>
                 <div className="mt-auto pt-2 flex justify-end">
-                    <div className="border-2 border-dashed border-gray-400 rounded-lg w-[200px] py-1 text-center">
+                    <div className="border-2 border-dashed border-gray-800 rounded-lg w-[200px] py-1 text-center">
                         <span className="text-[7px] font-bold text-gray-500 uppercase block mb-3">Firma Responsable Calidad</span>
-                        <div className="w-32 border-b border-gray-400 mx-auto"></div>
+                        <div className="w-32 border-b border-gray-800 mx-auto"></div>
                     </div>
                 </div>
             </section>
 
             {/* Footer Institucional */}
-            <footer className="mt-1 flex justify-between items-end border-t border-gray-400 pt-1 text-muted-foreground">
+            <footer className="mt-1 flex justify-between items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-medium">Av. Circunvalación y Lavalle, Tucumán • (0381) 427-6831</div>
                 <div className="text-[7px] font-black italic">ALB MANAGER • SISTEMA DE GESTIÓN TÉCNICA</div>
+            </footer>
+        </div>
+    );
+};
+
+const ModernWindingVoucher = () => {
+    return (
+        <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
+            <VoucherHeader title="Vale de Autorización: BOBINADO" />
+            <EquipmentDataBlock />
+            <DiagnosisBlock />
+
+            {/* Política de Trabajo */}
+            <div className="mb-1.5 p-1 bg-gray-50 border border-gray-800 rounded flex items-start gap-2 min-h-[30px]">
+                <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Política de Trabajo:</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-5"></div>
+            </div>
+
+            {/* Datos Técnicos de Bobinado */}
+            <section className="mb-1.5">
+                <ModernSectionHeader title="Datos de Bobinado" icon={Zap} />
+                <div className="grid grid-cols-3 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
+                    {/* Fila 1 */}
+                    <WorksheetField label="Paso de Bobina" large />
+                    <WorksheetField label="Ranura (Llena/Media)" large />
+                    <WorksheetField label="Espesor Aislante" large />
+                    
+                    {/* Fila 2 */}
+                    <WorksheetField label="N° Vueltas" large />
+                    <WorksheetField label="Clase Aislación (F/H)" large />
+                    <WorksheetField label="Aluminio" large />
+                    
+                    {/* Fila 3 */}
+                    <WorksheetField label="Ø Alambre" large />
+                    <WorksheetField label="Tipo Aislante" large />
+                    <WorksheetField label="N° Ranura" large />
+                    
+                    {/* Fila 4 */}
+                    <WorksheetField label="Sección Alambre" large />
+                    <WorksheetField label="Peso (Cobre)" large />
+                    <WorksheetField label="Ø Ranura" large />
+                    
+                    {/* Fila 5 */}
+                    <WorksheetField label="Conexión" large />
+                    <WorksheetField label="Prot. Térmica (Cant/Tipo)" large />
+                    <div className="border-r border-b border-gray-800 p-1 bg-gray-50"></div>
+                </div>
+            </section>
+
+            {/* Dimensiones y Cierre */}
+            <div className="grid grid-cols-3 border-t border-l border-gray-800 overflow-hidden rounded mb-1.5 bg-white">
+                <WorksheetField label="Largo Bobina" large />
+                <WorksheetField label="Largo Ranura" large />
+                <WorksheetField label="Salida de Cables" large />
+            </div>
+
+            {/* Notas Finales */}
+            <div className="p-1 border border-gray-800 rounded flex items-start gap-2 flex-grow min-h-[60px]">
+                <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Notas:</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-16"></div>
+            </div>
+
+            {/* Footer Institucional */}
+            <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-1 text-muted-foreground">
+                <div className="text-[7px] font-medium">Av. Circunvalación y Lavalle, Tucumán • (0381) 427-6831</div>
+                <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE BOBINADO</div>
             </footer>
         </div>
     );
@@ -388,6 +459,8 @@ export default function FormsMockupPage() {
                     <div className="bg-white w-[210mm] min-h-[297mm] shadow-2xl p-8 relative overflow-hidden flex flex-col print:shadow-none print:p-0 print:m-0 print:w-full">
                         {activeForm === 'inspeccion' ? (
                             <ModernInspectionSheet />
+                        ) : activeForm === 'bobinado' ? (
+                            <ModernWindingVoucher />
                         ) : (
                             <div className="flex-1 w-full border-2 border-dashed border-gray-200 rounded-lg flex items-center justify-center text-center">
                                 <div className="space-y-4">
@@ -395,10 +468,8 @@ export default function FormsMockupPage() {
                                         <FileText className="h-10 w-10 text-muted-foreground" />
                                     </div>
                                     <div className="space-y-2">
-                                        <h3 className="text-xl font-bold text-gray-400">Diseño Pendiente: {
-                                            activeForm === 'bobinado' ? 'Vale de Bobinado' : 'Vale de Mecanizado'
-                                        }</h3>
-                                        <p className="text-gray-400 max-w-sm mx-auto text-sm">Seleccione el formulario de Inspección para ver la propuesta moderna.</p>
+                                        <h3 className="text-xl font-bold text-gray-400">Diseño Pendiente: Vale de Mecanizado</h3>
+                                        <p className="text-gray-400 max-w-sm mx-auto text-sm">Seleccione el formulario de Inspección o Bobinado para ver la propuesta moderna.</p>
                                     </div>
                                 </div>
                             </div>
