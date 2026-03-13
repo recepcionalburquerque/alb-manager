@@ -1,4 +1,4 @@
-// src/app/dashboard/admin/forms-mockup/page.tsx
+
 'use client';
 
 import { useState } from 'react';
@@ -350,7 +350,7 @@ const ModernInspectionSheet = () => {
 
 const ModernWindingVoucher = () => {
     return (
-        <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
+        <div className="flex flex-col w-full text-black leading-tight bg-white p-1 border-b-2 border-dashed border-gray-300 pb-6 mb-6">
             <VoucherHeader title="Vale de Autorización: BOBINADO" />
             <EquipmentDataBlock />
             <DiagnosisBlock />
@@ -399,14 +399,14 @@ const ModernWindingVoucher = () => {
                 <WorksheetField label="Salida de Cables" large />
             </div>
 
-            {/* Notas Finales */}
-            <div className="p-1 border border-gray-800 rounded flex items-start gap-2 flex-grow min-h-[60px]">
+            {/* Notas Finales - Ajustado para no crecer infinitamente */}
+            <div className="p-1 border border-gray-800 rounded flex items-start gap-2 min-h-[80px] mb-4">
                 <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Notas:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-16"></div>
             </div>
 
             {/* Footer Institucional */}
-            <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-1 text-muted-foreground">
+            <footer className="mt-2 flex justify-between items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-medium">Av. Circunvalación y Lavalle, Tucumán • (0381) 427-6831</div>
                 <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE BOBINADO</div>
             </footer>
