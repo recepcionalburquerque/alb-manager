@@ -49,7 +49,7 @@ const ModernSectionHeader = ({ title, icon: Icon }: { title: string, icon: any }
 );
 
 const ModernMeasurementTable = ({ title }: { title: string }) => (
-    <div className="flex flex-col flex-1 bg-gray-50/50 rounded-lg border border-gray-200 overflow-hidden">
+    <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-200 overflow-hidden">
         <div className="bg-primary/5 text-center font-bold text-[8px] py-0.5 border-b border-gray-200 text-primary uppercase">{title}</div>
         <div className="grid grid-cols-3 text-center text-[8px]">
             <div className="border-r border-gray-200 font-bold py-0.5 text-muted-foreground">L1/L2</div>
@@ -63,7 +63,7 @@ const ModernMeasurementTable = ({ title }: { title: string }) => (
 );
 
 const ModernMiniTable = ({ title, labels }: { title: string, labels: string[] }) => (
-    <div className="flex flex-col flex-1 bg-gray-50/50 rounded-lg border border-gray-200 overflow-hidden">
+    <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-200 overflow-hidden">
         <div className="bg-primary/5 text-center font-bold text-[8px] py-0.5 border-b border-gray-200 text-primary uppercase">{title}</div>
         <div className="grid grid-cols-3 text-center text-[8px]">
             {labels.map(l => <div key={l} className="border-r last:border-r-0 border-gray-200 font-bold py-0.5 text-muted-foreground">{l}</div>)}
@@ -193,7 +193,7 @@ const ModernInspectionSheet = () => {
                             <span className="text-[8px] font-bold uppercase">BALANCEO</span>
                         </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 w-[350px]">
+                    <div className="grid grid-cols-2 gap-2 w-[350px] items-start">
                         <ModernMeasurementTable title="Aislación entre fases" />
                         <ModernMiniTable title="Aislación a masa" labels={['U', 'V', 'W']} />
                         <ModernMiniTable title="Consumo" labels={['L1', 'L2', 'L3']} />
@@ -284,7 +284,7 @@ const ModernInspectionSheet = () => {
             </div>
 
             {/* 6. Armado, Ensayo y Calidad */}
-            <section className="flex-grow flex flex-col justify-end border-t-2 border-gray-100 pt-1.5">
+            <section className="flex-grow flex flex-col border-t-2 border-gray-100 pt-1.5">
                 <ModernSectionHeader title="Armado, Ensayo y Control de Calidad" icon={CheckCircle2} />
                 <div className="flex gap-3">
                     {/* Procesos Finales */}
@@ -319,14 +319,14 @@ const ModernInspectionSheet = () => {
                         </div>
                     </div>
                     {/* Medición de Salida */}
-                    <div className="grid grid-cols-2 gap-2 w-[350px]">
+                    <div className="grid grid-cols-2 gap-2 w-[350px] items-start">
                         <ModernMeasurementTable title="Aislación Salida" />
                         <ModernMiniTable title="Aislación a masa" labels={['U', 'V', 'W']} />
                         <ModernMiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} />
                         <ModernMiniTable title="Resistencia Salida" labels={['U-V', 'V-W', 'W-U']} />
                     </div>
                 </div>
-                <div className="mt-2 flex justify-end">
+                <div className="mt-auto pt-2 flex justify-end">
                     <div className="border-2 border-dashed border-primary/20 rounded-lg w-[200px] py-1 text-center">
                         <span className="text-[7px] font-bold text-primary/40 uppercase block mb-3">Firma Responsable Calidad</span>
                         <div className="w-32 border-b border-primary/20 mx-auto"></div>
