@@ -18,7 +18,7 @@ const DataField = ({ label, value, className }: { label: string, value?: string 
     </div>
 );
 
-const WorksheetField = ({ label, value, className, span = 1 }: { label: string, value?: string, className?: string, span?: number }) => (
+const WorksheetField = ({ label, value, className, span = 1, large = false }: { label: string, value?: string, className?: string, span?: number, large?: boolean }) => (
     <div 
         className={cn(
             "border-r border-b border-gray-200 p-1 flex flex-col min-h-[24px]", 
@@ -28,8 +28,14 @@ const WorksheetField = ({ label, value, className, span = 1 }: { label: string, 
             className
         )}
     >
-        <span className="text-[6px] font-black text-muted-foreground uppercase tracking-tighter leading-none mb-0.5">{label}</span>
-        <span className="text-[9px] font-bold text-primary truncate leading-tight">{value}</span>
+        <span className={cn(
+            "font-black text-muted-foreground uppercase tracking-tighter leading-none mb-0.5",
+            large ? "text-[7px]" : "text-[6px]"
+        )}>{label}</span>
+        <span className={cn(
+            "font-bold text-primary truncate leading-tight",
+            large ? "text-[10px]" : "text-[9px]"
+        )}>{value}</span>
     </div>
 );
 
@@ -176,14 +182,14 @@ const ModernInspectionSheet = () => {
                 <ModernSectionHeader title="Presupuesto e Inspección" icon={Wrench} />
                 <div className="flex gap-3">
                     <div className="flex-1 space-y-1.5">
-                        <div className="p-2 border rounded bg-white h-8">
+                        <div className="p-2 border rounded bg-white h-8 flex items-center">
                             <span className="text-[8px] font-bold uppercase">DESARMADO</span>
                         </div>
                         <div className="p-2 border rounded bg-white">
                             <span className="text-[8px] font-bold block uppercase">CONTROL DE BOBINADO</span>
                             <div className="h-6"></div>
                         </div>
-                        <div className="p-2 border rounded bg-white h-8">
+                        <div className="p-2 border rounded bg-white h-8 flex items-center">
                             <span className="text-[8px] font-bold uppercase">BALANCEO</span>
                         </div>
                     </div>
@@ -202,16 +208,16 @@ const ModernInspectionSheet = () => {
                 <div className="rounded-lg border border-yellow-200 bg-yellow-50/20 p-1.5">
                     <ModernSectionHeader title="Bobinado" icon={Zap} />
                     <div className="grid grid-cols-4 border-t border-l border-gray-200 overflow-hidden rounded mt-1 bg-white">
-                        <WorksheetField label="Bobinado" />
-                        <WorksheetField label="Clase" />
-                        <WorksheetField label="Aluminio" />
-                        <WorksheetField label="Aislante y Cuña" />
-                        <WorksheetField label="Falla" span={3} />
-                        <WorksheetField label="Reparar ranura" />
-                        <WorksheetField label="Protec. Term." />
-                        <WorksheetField label="Klixon" />
-                        <WorksheetField label="PTC" />
-                        <WorksheetField label="PT100" />
+                        <WorksheetField label="Bobinado" large />
+                        <WorksheetField label="Clase" large />
+                        <WorksheetField label="Aluminio" large />
+                        <WorksheetField label="Aislante y Cuña" large />
+                        <WorksheetField label="Falla" span={3} large />
+                        <WorksheetField label="Reparar ranura" large />
+                        <WorksheetField label="Protec. Term." large />
+                        <WorksheetField label="Klixon" large />
+                        <WorksheetField label="PTC" large />
+                        <WorksheetField label="PT100" large />
                     </div>
                 </div>
 
@@ -301,6 +307,15 @@ const ModernInspectionSheet = () => {
                                 <span className="text-[8px] font-bold uppercase">PINTURA:</span>
                                 <div className="w-3 h-3 rounded border border-gray-300 bg-white"></div>
                             </div>
+                        </div>
+                        {/* NUEVOS CAMPOS */}
+                        <div className="p-1 border rounded bg-white flex items-center gap-2 h-6">
+                            <span className="text-[8px] font-bold uppercase">TIPO PINTURA:</span>
+                            <div className="flex-1 border-b border-dotted border-gray-300 h-3"></div>
+                        </div>
+                        <div className="p-1 border rounded bg-white flex items-start gap-2 h-10">
+                            <span className="text-[8px] font-bold uppercase mt-0.5">NOTA:</span>
+                            <div className="flex-1 border-b border-dotted border-gray-300 h-8"></div>
                         </div>
                     </div>
                     {/* Medición de Salida */}
