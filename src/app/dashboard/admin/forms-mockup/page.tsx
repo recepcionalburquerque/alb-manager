@@ -1,11 +1,11 @@
-
+// src/app/dashboard/admin/forms-mockup/page.tsx
 'use client';
 
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, Gauge, AlertTriangle, Calendar } from "lucide-react";
+import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, AlertTriangle, Calendar } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 
@@ -350,7 +350,7 @@ const ModernInspectionSheet = () => {
 
 const ModernWindingVoucher = () => {
     return (
-        <div className="flex flex-col w-full text-black leading-tight bg-white p-1 border-b-2 border-dashed border-gray-300 pb-6 mb-6">
+        <div className="flex flex-col w-full text-black leading-tight bg-white p-1 pb-6 mb-6">
             <VoucherHeader title="Vale de Autorización: BOBINADO" />
             <EquipmentDataBlock />
             <DiagnosisBlock />
@@ -399,7 +399,7 @@ const ModernWindingVoucher = () => {
                 <WorksheetField label="Salida de Cables" large />
             </div>
 
-            {/* Notas Finales - Ajustado para no crecer infinitamente */}
+            {/* Notas Finales */}
             <div className="p-1 border border-gray-800 rounded flex items-start gap-2 min-h-[80px] mb-4">
                 <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Notas:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-16"></div>
@@ -410,6 +410,58 @@ const ModernWindingVoucher = () => {
                 <div className="text-[7px] font-medium">Av. Circunvalación y Lavalle, Tucumán • (0381) 427-6831</div>
                 <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE BOBINADO</div>
             </footer>
+            
+            {/* Línea de corte para media hoja */}
+            <div className="mt-4 border-t border-dashed border-gray-400 w-full relative">
+                <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-white px-2 text-[8px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
+            </div>
+        </div>
+    );
+};
+
+const ModernMachiningVoucher = () => {
+    return (
+        <div className="flex flex-col w-full text-black leading-tight bg-white p-1 pb-6 mb-6">
+            <VoucherHeader title="Vale de Autorización: MECANIZADO" />
+            <EquipmentDataBlock />
+            <DiagnosisBlock />
+
+            {/* Sección de Mecanizados (Heredada de la planilla pero optimizada) */}
+            <section className="mb-1.5 mt-2">
+                <ModernSectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
+                <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
+                    <div className="flex flex-col">
+                        <ModernCheckItem label="ENCAMIZAR TAPA/ROD." showExtra />
+                        <ModernCheckItem label="RELLENAR EJE/ROD" showExtra />
+                        <ModernCheckItem label="REPARAR EJE/RETEN" showExtra />
+                        <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
+                        <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
+                    </div>
+                    <div className="flex flex-col">
+                        <ModernCheckItem label="SOLDAR PATA" />
+                        <ModernCheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
+                        <ModernCheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
+                        <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
+                    </div>
+                </div>
+            </section>
+
+            {/* Sección OTROS Expandida (estilo Notas del Vale de Bobinado) */}
+            <div className="mt-4 p-1 border border-gray-800 rounded flex items-start gap-2 min-h-[100px] mb-4 bg-gray-50/30">
+                <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Otros / Pedidos No Convencionales:</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-20"></div>
+            </div>
+
+            {/* Footer Institucional */}
+            <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-1 text-muted-foreground">
+                <div className="text-[7px] font-medium">Av. Circunvalación y Lavalle, Tucumán • (0381) 427-6831</div>
+                <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE MECANIZADO</div>
+            </footer>
+            
+            {/* Línea de corte para media hoja */}
+            <div className="mt-4 border-t border-dashed border-gray-400 w-full relative">
+                <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-white px-2 text-[8px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
+            </div>
         </div>
     );
 };
@@ -461,6 +513,8 @@ export default function FormsMockupPage() {
                             <ModernInspectionSheet />
                         ) : activeForm === 'bobinado' ? (
                             <ModernWindingVoucher />
+                        ) : activeForm === 'mecanizado' ? (
+                            <ModernMachiningVoucher />
                         ) : (
                             <div className="flex-1 w-full border-2 border-dashed border-gray-200 rounded-lg flex items-center justify-center text-center">
                                 <div className="space-y-4">
@@ -468,8 +522,8 @@ export default function FormsMockupPage() {
                                         <FileText className="h-10 w-10 text-muted-foreground" />
                                     </div>
                                     <div className="space-y-2">
-                                        <h3 className="text-xl font-bold text-gray-400">Diseño Pendiente: Vale de Mecanizado</h3>
-                                        <p className="text-gray-400 max-w-sm mx-auto text-sm">Seleccione el formulario de Inspección o Bobinado para ver la propuesta moderna.</p>
+                                        <h3 className="text-xl font-bold text-gray-400">Diseño Pendiente</h3>
+                                        <p className="text-gray-400 max-w-sm mx-auto text-sm">Seleccione un formulario disponible.</p>
                                     </div>
                                 </div>
                             </div>
