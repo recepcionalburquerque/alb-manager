@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Briefcase, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, Building2, Smartphone, Group, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Tablet, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock, Camera, LucideProps, Newspaper, AudioWaveform, Voicemail } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Building2, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock, Newspaper, AudioWaveform, Voicemail, Tablet } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarContent } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -11,7 +11,7 @@ import { useNotificationCounts } from '@/hooks/use-notification-counts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import { useEffect, useState, ForwardRefExoticComponent, RefAttributes, ElementType } from 'react';
 import { SpoolIcon } from '@/components/icons/spool-icon';
-import type { UserRole } from '@/lib/types';
+import type { UserRole, LucideProps } from '@/lib/types';
 
 // Define explicit types for navigation items
 type NavIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> | ElementType;
@@ -124,6 +124,7 @@ const navItems: {
       subItems: [
         { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
         { href: '/dashboard/admin/forms-mockup', label: 'Simulador de Documentos', icon: FileText },
+        { href: '/dashboard/admin/bench-terminal', label: 'Terminal de Banco', icon: Tablet },
       ]
     },
   ],
