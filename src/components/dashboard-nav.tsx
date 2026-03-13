@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ClipboardCheck, LayoutDashboard, FileText, Users, Building2, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock, Newspaper, AudioWaveform, Voicemail, Tablet } from 'lucide-react';
+import { ClipboardCheck, LayoutDashboard, FileText, Users, Building2, Eye, PauseCircle, CheckCircle, PlusCircle, Bug, PackageSearch, PenSquare, TestTube2, Calendar, Settings, ChevronDown, Clock, Wrench, Warehouse, Torus, CircleDotDashed, Dice6, LoaderPinwheel, Fan, Shell, Cable, ZapOff, SmartphoneCharging, Activity, FileClock, Newspaper, AudioWaveform, Voicemail, Tablet, Briefcase } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarContent } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
