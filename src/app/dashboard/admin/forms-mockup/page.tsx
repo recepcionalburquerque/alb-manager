@@ -283,6 +283,13 @@ const ModernInspectionSheet = () => {
                             <ModernSparePartRow label="SUPLEMENTO SELLO" />
                         </div>
                     </div>
+                    {/* Campo OTROS - Ancho Completo */}
+                    <div className="bg-white border-t border-gray-100">
+                        <div className="flex items-center gap-2 px-2 py-1.5">
+                            <span className="text-[7px] font-bold text-gray-700 uppercase leading-tight min-w-[85px]">OTROS:</span>
+                            <div className="flex-1 border-b border-dotted border-gray-300 h-3"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
