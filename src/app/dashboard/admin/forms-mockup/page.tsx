@@ -393,6 +393,7 @@ const ModernGeneratorSheet = () => {
         <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
             <VoucherHeader title="Planilla de Presupuesto Interno: GENERADOR" />
             <EquipmentDataBlock type="GENERADOR / ALTERNADOR" />
+            <DiagnosisBlock />
             
             <div className="mb-1.5 p-1 border border-gray-800 rounded bg-gray-50 flex items-center gap-2">
                 <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
@@ -504,6 +505,7 @@ const ModernWeldingSheet = () => {
         <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
             <VoucherHeader title="Planilla de Presupuesto Interno: MÁQUINA DE SOLDAR" />
             <EquipmentDataBlock type="MÁQUINA DE SOLDAR" />
+            <DiagnosisBlock />
             
             <div className="mb-1.5 p-1 border border-gray-800 rounded bg-gray-50 flex items-center gap-2">
                 <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
@@ -649,6 +651,7 @@ const ModernWeldingSheet = () => {
                 </div>
             </div>
 
+            {/* Footer Institucional */}
             <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • SERVICIO TÉCNICO SOLDADURA</div>
             </footer>

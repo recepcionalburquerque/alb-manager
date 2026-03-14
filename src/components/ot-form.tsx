@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState, useCallback } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake, User, Phone, Loader2, ChevronDown, Settings2 } from 'lucide-react';
+import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake, User, Phone, Loader2, ChevronDown, Settings2, ClipboardList } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import { Checkbox } from './ui/checkbox';
@@ -49,6 +49,7 @@ const otFormSchema = z.object({
         invalid_type_error: "Debe seleccionar una fecha válida.",
     }),
     fallaAparente: z.string().optional(),
+    trabajoSolicitado: z.string().optional(),
     observaciones: z.string().optional(),
     tasks: z.array(z.string()).optional(),
     mecanizadoSubTasks: z.array(z.string()).optional(),
@@ -99,6 +100,7 @@ const defaultFormValues: Partial<OtFormData> = {
     modelo: '',
     codCliente: '',
     fallaAparente: '',
+    trabajoSolicitado: '',
     observaciones: '',
     contactoNombre: '',
     contactoTel: '',
@@ -219,7 +221,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 setClientSearch(initialData.cliente || '');
                 
                 // Si hay datos avanzados, abrir el colapsable
-                if (initialData.contactoNombre || initialData.contactoTel || initialData.modelo || initialData.codCliente) {
+                if (initialData.contactoNombre || initialData.contactoTel || initialData.modelo || initialData.codCliente || initialData.trabajoSolicitado) {
                     setIsAdvancedOpen(true);
                 }
             } else {
@@ -373,6 +375,13 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         <div className="grid gap-2">
                             <Label htmlFor="ot-cod-cliente">Cod. Interno Cliente</Label>
                             <Input id="ot-cod-cliente" {...register('codCliente')} placeholder="Ej: AC-99" />
+                        </div>
+                        <div className="grid gap-2 md:col-span-2">
+                            <Label htmlFor="trabajo-solicitado">Trabajo Solicitado</Label>
+                            <div className="relative">
+                                <ClipboardList className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                                <Textarea id="trabajo-solicitado" {...register('trabajoSolicitado')} placeholder="Ej: Reparación integral / Cambio de rodamientos y bobinado..." className="pl-10" rows={2} />
+                            </div>
                         </div>
                     </div>
                 </CollapsibleContent>

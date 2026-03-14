@@ -47,6 +47,7 @@ export interface OT {
   codCliente?: string; // New field
   observaciones?: string;
   fallaAparente?: string;
+  trabajoSolicitado?: string; // New: Requested work field
   prioridad?: Priority;
   deliveryDate?: number; // Timestamp
   history?: {
@@ -124,6 +125,7 @@ export interface CurrentTaskInfo {
 
   // Suspension fields
   suspensionReason?: string;
+  suspensionCountdown?: number | null; // To store countdown status
   suspensionTimestamp?: number;
   origin?: 'rework' | 'outsourced';
   imageUrls?: string[];
