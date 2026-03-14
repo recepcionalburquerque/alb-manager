@@ -33,6 +33,7 @@ export interface OT {
   power: string;
   rpm: string;
   tension: string;
+  hz: string; // New field
   status: 'Ingresado' | 'En Proceso' | 'En Espera' | 'Finalizado' | 'Sin Reparar'; 
   workType?: WorkType;
   serviceDescription?: string;
@@ -42,6 +43,8 @@ export interface OT {
   customRpm?: string;
   cliente?: string;
   marca?: string;
+  modelo?: string; // New field
+  codCliente?: string; // New field
   observaciones?: string;
   fallaAparente?: string;
   prioridad?: Priority;

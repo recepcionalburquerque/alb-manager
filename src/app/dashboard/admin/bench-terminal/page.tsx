@@ -1,3 +1,4 @@
+// src/app/dashboard/admin/bench-terminal/page.tsx
 'use client';
 
 import { useState } from 'react';
@@ -22,7 +23,8 @@ import {
     Search,
     ChevronRight,
     ChevronLeft,
-    Terminal
+    Terminal,
+    Info
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -71,7 +73,7 @@ export default function BenchTerminalPage() {
 
     return (
         <div className="p-4 md:p-8 space-y-6 bg-muted/30 min-h-screen">
-            {/* Header de la Terminal */}
+            {/* Header de la Terminal con Información Técnica Actualizada */}
             <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     <div className="bg-primary p-3 rounded-2xl text-white shadow-lg">
@@ -88,6 +90,11 @@ export default function BenchTerminalPage() {
                     <div className="text-right px-2">
                         <p className="text-[10px] font-bold text-muted-foreground uppercase leading-none">OT Actual</p>
                         <p className="text-xl font-mono font-black text-primary leading-none">26-4690</p>
+                    </div>
+                    <Separator orientation="vertical" className="h-10" />
+                    <div className="px-2">
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase leading-none">Cód. Cliente</p>
+                        <p className="text-base font-bold text-primary leading-tight">AC-99</p>
                     </div>
                     <Separator orientation="vertical" className="h-10" />
                     <Badge variant="destructive" className="h-10 px-4 text-sm font-black uppercase tracking-tighter">
@@ -118,20 +125,32 @@ export default function BenchTerminalPage() {
 
                     <CardContent className="p-6 md:p-10">
                         
-                        {/* 1. RECEPCION */}
+                        {/* 1. RECEPCION - ACTUALIZADO CON NUEVOS CAMPOS */}
                         <TabsContent value="recepcion" className="space-y-8 mt-0 focus-visible:outline-none">
                             <div className="grid md:grid-cols-2 gap-8">
                                 <div className="space-y-6">
                                     <div className="p-6 border rounded-2xl bg-muted/20 space-y-4">
-                                        <h3 className="font-bold text-lg border-b pb-2">Información del Cliente</h3>
-                                        <div className="grid gap-4">
-                                            <div className="space-y-1.5">
-                                                <Label className="uppercase text-xs opacity-70">Cliente</Label>
+                                        <h3 className="font-bold text-lg border-b pb-2">Información del Cliente y Equipo</h3>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="space-y-1.5 col-span-2">
+                                                <Label className="uppercase text-[10px] font-bold opacity-70">Cliente</Label>
                                                 <p className="text-xl font-black">ACINDAR S.A.</p>
                                             </div>
                                             <div className="space-y-1.5">
-                                                <Label className="uppercase text-xs opacity-70">Equipo</Label>
-                                                <p className="text-lg font-bold">MOTOR WEG W22 PREMIUM</p>
+                                                <Label className="uppercase text-[10px] font-bold opacity-70">Equipo</Label>
+                                                <p className="text-base font-bold">MOTOR ELÉCTRICO</p>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="uppercase text-[10px] font-bold opacity-70">Marca / Modelo</Label>
+                                                <p className="text-base font-bold">WEG / W22 PREMIUM</p>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="uppercase text-[10px] font-bold opacity-70">Potencia / RPM</Label>
+                                                <p className="text-base font-bold">75 HP / 1500 RPM</p>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="uppercase text-[10px] font-bold opacity-70">Tensión / Freq</Label>
+                                                <p className="text-base font-bold">380/660V / 50 Hz</p>
                                             </div>
                                         </div>
                                     </div>
@@ -157,6 +176,13 @@ export default function BenchTerminalPage() {
                                         </div>
                                         <Button size="lg" className="rounded-xl">Tomar Foto</Button>
                                     </div>
+                                    <Alert variant="default" className="bg-blue-50 border-blue-200">
+                                        <Info className="h-4 w-4 text-blue-600" />
+                                        <AlertTitle className="text-blue-800 font-bold uppercase text-[10px]">Condiciones Especiales</AlertTitle>
+                                        <AlertDescription className="text-blue-700 text-xs">
+                                            Este cliente requiere siempre el cambio de rodamientos por marca SKF originales.
+                                        </AlertDescription>
+                                    </Alert>
                                 </div>
                             </div>
                         </TabsContent>

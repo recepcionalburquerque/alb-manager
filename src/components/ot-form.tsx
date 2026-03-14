@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState, useCallback } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake, User, Phone, Loader2 } from 'lucide-react';
+import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake, User, Phone, Loader2, ChevronDown, Settings2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
 import { Checkbox } from './ui/checkbox';
@@ -22,6 +22,8 @@ import { Calendar } from './ui/calendar';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Separator } from "@/components/ui/separator";
 import type { OT, Priority, ClientWithId, Specification, CurrentTaskInfo, IdealTime } from '@/lib/types';
 
 interface OtFormProps {
@@ -33,11 +35,14 @@ const otFormSchema = z.object({
     id: z.string().min(1, 'El número de OT es requerido.'),
     cliente: z.string().min(1, 'El cliente es requerido.'),
     marca: z.string().min(1, 'La marca es requerida.'),
+    modelo: z.string().optional(),
+    codCliente: z.string().optional(),
     type: z.string().min(1, 'El tipo es requerido.'),
     power: z.string().min(1, 'La potencia es requerida.'),
     rpm: z.string().min(1, 'Las RPM son requeridas.'),
     customRpm: z.string().optional(),
     tension: z.string().min(1, 'La tensión es requerida.'),
+    hz: z.string().min(1, 'La frecuencia es requerida.'),
     prioridad: z.enum(['Normal', 'Alto', 'Urgente']).default('Normal'),
     deliveryDate: z.date({
         required_error: "La fecha de entrega es obligatoria.",
@@ -83,6 +88,7 @@ const defaultFormValues: Partial<OtFormData> = {
     rpm: '',
     customRpm: '',
     tension: '',
+    hz: '50 Hz',
     prioridad: 'Normal',
     deliveryDate: undefined,
     tasks: [],
@@ -90,6 +96,8 @@ const defaultFormValues: Partial<OtFormData> = {
     mecanizadoOtros: '',
     cliente: '',
     marca: '',
+    modelo: '',
+    codCliente: '',
     fallaAparente: '',
     observaciones: '',
     contactoNombre: '',
@@ -115,6 +123,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const [isCalendarOpen, setIsCalendarOpen] = useState(false);
     const [otTasks, setOtTasks] = useState<CurrentTaskInfo[]>([]);
     const [isAutoNumbering, setIsAutoNumbering] = useState(false);
+    const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
 
     useEffect(() => {
         const fetchInitialData = async () => {
@@ -204,11 +213,16 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 reset({ 
                     ...initialData, 
                     tasks: taskTypes,
-                    deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : undefined
+                    deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : undefined,
+                    hz: initialData.hz || '50 Hz'
                 });
                 setClientSearch(initialData.cliente || '');
+                
+                // Si hay datos avanzados, abrir el colapsable
+                if (initialData.contactoNombre || initialData.contactoTel || initialData.modelo || initialData.codCliente) {
+                    setIsAdvancedOpen(true);
+                }
             } else {
-                // If not editing, let the global data fetch handle getNextOtNumber
                 setOtTasks([]);
             }
         };
@@ -308,7 +322,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         autoComplete="off"
                     />
                     {showSuggestions && (
-                        <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg">
+                        <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-48 overflow-y-auto">
                             {clientSuggestions.map(client => (
                                 <div 
                                     key={client.id}
@@ -322,22 +336,49 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                     )}
                     {errors.cliente && <p className="text-sm text-destructive">{errors.cliente.message}</p>}
                 </div>
-                
-                <div className="grid gap-2">
-                    <Label htmlFor="contacto-nombre">Nombre de Contacto (Opcional)</Label>
-                    <div className="relative">
-                        <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="contacto-nombre" {...register('contactoNombre')} placeholder="Nombre de quien entrega" className="pl-10" />
-                    </div>
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="contacto-tel">Teléfono de Contacto (Opcional)</Label>
-                    <div className="relative">
-                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input id="contacto-tel" {...register('contactoTel')} placeholder="Teléfono" className="pl-10" />
-                    </div>
-                </div>
+            </div>
 
+            {/* SECCIÓN AVANZADA COLAPSABLE */}
+            <Collapsible open={isAdvancedOpen} onOpenChange={setIsAdvancedOpen} className="border rounded-lg bg-muted/20">
+                <CollapsibleTrigger asChild>
+                    <Button variant="ghost" className="w-full flex items-center justify-between p-4 h-auto hover:bg-transparent">
+                        <div className="flex items-center gap-2">
+                            <Settings2 className="h-4 w-4 text-primary" />
+                            <span className="text-sm font-bold uppercase tracking-tight">Información Avanzada</span>
+                        </div>
+                        <ChevronDown className={cn("h-4 w-4 transition-transform", isAdvancedOpen ? "rotate-180" : "")} />
+                    </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="px-4 pb-4">
+                    <Separator className="mb-4" />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="contacto-nombre">Nombre de Contacto</Label>
+                            <div className="relative">
+                                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input id="contacto-nombre" {...register('contactoNombre')} placeholder="Nombre de quien entrega" className="pl-10" />
+                            </div>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="contacto-tel">Teléfono de Contacto</Label>
+                            <div className="relative">
+                                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input id="contacto-tel" {...register('contactoTel')} placeholder="Teléfono" className="pl-10" />
+                            </div>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="ot-modelo">Modelo del Equipo</Label>
+                            <Input id="ot-modelo" {...register('modelo')} placeholder="Ej: W22 Premium / Carcasa 132M" />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="ot-cod-cliente">Cod. Interno Cliente</Label>
+                            <Input id="ot-cod-cliente" {...register('codCliente')} placeholder="Ej: AC-99" />
+                        </div>
+                    </div>
+                </CollapsibleContent>
+            </Collapsible>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="marca">Marca</Label>
                     <Input id="marca" {...register('marca')} placeholder="Marca del equipo" />
@@ -405,6 +446,24 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         {tensionOptions.map(tension => <option key={tension} value={tension} />)}
                     </datalist>
                     {errors.tension && <p className="text-sm text-destructive">{errors.tension.message}</p>}
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="ot-hz">Frecuencia (Hz)</Label>
+                    <Controller
+                        name="hz"
+                        control={control}
+                        render={({ field }) => (
+                            <Select onValueChange={field.onChange} value={field.value}>
+                                <SelectTrigger id="ot-hz"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="50 Hz">50 Hz</SelectItem>
+                                    <SelectItem value="60 Hz">60 Hz</SelectItem>
+                                    <SelectItem value="Otra">Otra</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                    {errors.hz && <p className="text-sm text-destructive">{errors.hz.message}</p>}
                 </div>
                  <div className="grid gap-2">
                     <Label htmlFor="ot-priority">Prioridad</Label>

@@ -424,7 +424,11 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
 
     // Initial Milestone: Ingreso
     const milestones = { ingreso: Date.now() };
-    const keywords = generateKeywords(`${ot.id} ${ot.cliente || ''}`);
+    
+    // --- BÚSQUEDA HÍBRIDA PASO 1 ---
+    // Incluimos ID, Nombre del Cliente y Código del Cliente (si existe)
+    const searchString = `${ot.id} ${ot.cliente || ''} ${ot.codCliente || ''}`;
+    const keywords = generateKeywords(searchString);
 
     // Now, create the OT with the list of unique task IDs and initial operational status
     const otWithTaskIds = { 
@@ -471,8 +475,9 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
 
         const taskTypesToAdd = [...updatedTaskTypes].filter(taskType => !existingTaskTypes.has(taskType));
         
-        // Update keywords: Include ID and Client
-        const keywords = generateKeywords(`${updatedOtData.id} ${updatedOtData.cliente || ''}`);
+        // --- BÚSQUEDA HÍBRIDA PASO 1 ---
+        const searchString = `${updatedOtData.id} ${updatedOtData.cliente || ''} ${updatedOtData.codCliente || ''}`;
+        const keywords = generateKeywords(searchString);
 
         // --- 3. WRITES ---
         tasksToDelete.forEach(task => {
@@ -626,6 +631,7 @@ export async function addExternalService(data: { id: string, cliente: string, se
                 power: 'N/A',
                 rpm: 'N/A',
                 tension: 'N/A',
+                hz: '50 Hz',
                 task: taskId 
             } as OTDetails,
             taskName: data.serviceDescription,
@@ -649,6 +655,7 @@ export async function addExternalService(data: { id: string, cliente: string, se
         power: 'N/A',
         rpm: 'N/A',
         tension: 'N/A',
+        hz: '50 Hz',
         tasks: taskIds,
         milestones: { ingreso: Date.now() },
         keywords: generateKeywords(`${data.id} ${data.cliente}`),
@@ -776,7 +783,9 @@ export async function generateKeywordsForExistingOts(): Promise<number> {
     
     snapshot.docs.forEach(doc => {
         const data = doc.data() as OT;
-        const keywords = generateKeywords(`${data.id} ${data.cliente || ''}`);
+        // INCLUIMOS ID, CLIENTE Y COD CLIENTE EN LAS KEYWORDS
+        const searchString = `${data.id} ${data.cliente || ''} ${data.codCliente || ''}`;
+        const keywords = generateKeywords(searchString);
         batch.update(doc.ref, { keywords });
         count++;
     });
@@ -2366,7 +2375,7 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
         const logData: Partial<HistorialMovimientoAlmacen> = {
             id: logRef.id,
             fecha: data.fecha,
-            itemId: data.impulsorId,
+            itemId: data.borneraId,
             itemLabel: `${impulsorData.codigoInterno} (${impulsorData.marca || 'Genérico'})`,
             categoria: 'impulsor',
             tipoMovimiento: 'Ingreso por Compra',
@@ -2820,9 +2829,9 @@ export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'c
     return docRef.id;
 }
 
-export async function deleteCalendarEvent(eventId: string): Promise<void> {
+export async function deleteCalendarEvent(eventDataId: string): Promise<void> {
     await waitForAuth();
-    const eventRef = doc(CalendarEventsCollection, eventId);
+    const eventRef = doc(CalendarEventsCollection, eventDataId);
     await deleteDoc(eventRef);
 }
 
@@ -2904,7 +2913,7 @@ export async function uploadEntryImageToOt(otId: string, file: File, onProgress:
 
     return new Promise((resolve, reject) => {
         uploadTask.on('state_changed', 
-            (snap) => onProgress((snap.bytesTransferred / snap.totalBytes) * 100),
+            (snap) => onProgress((snap.bytesTransferred / snapshot.totalBytes) * 100),
             (err) => reject(err),
             async () => {
                 const url = await getDownloadURL(uploadTask.snapshot.ref);
