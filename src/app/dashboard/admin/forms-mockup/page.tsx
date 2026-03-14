@@ -501,68 +501,113 @@ const ModernGeneratorSheet = () => {
 const ModernWeldingSheet = () => {
     return (
         <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
-            <VoucherHeader title="Planilla de Inspección: MÁQUINA DE SOLDAR" />
+            <VoucherHeader title="Planilla de Presupuesto Interno: MÁQUINA DE SOLDAR" />
             <EquipmentDataBlock type="MÁQUINA DE SOLDAR" />
-            <DiagnosisBlock />
+            
+            <div className="mb-1.5 p-1 border border-gray-800 rounded bg-gray-50 flex items-center gap-2">
+                <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+            </div>
 
-            {/* Sección Específica: Etapa de Potencia */}
+            {/* Inspección de Entrada */}
             <section className="mb-1.5">
-                <ModernSectionHeader title="Etapa de Potencia y Control" icon={ZapOff} />
-                <div className="grid grid-cols-2 gap-3 items-start">
-                    <div className="flex-1 grid grid-cols-2 border-t border-l border-gray-800 overflow-hidden rounded bg-white h-fit">
-                        <WorksheetField label="Tecnología" value="Inverter / Transformador" large />
-                        <WorksheetField label="V. Entrada (U1)" large />
-                        <WorksheetField label="Amp. Máximo (I2)" large />
-                        <WorksheetField label="Ciclo de Trabajo (%)" large />
+                <ModernSectionHeader title="Presupuesto / Inspección de Entrada" icon={Wrench} />
+                <div className="flex gap-3 items-start">
+                    <div className="flex-1 space-y-0.5 border border-gray-800 rounded-lg overflow-hidden bg-white">
+                        <div className="grid grid-cols-2 divide-x divide-gray-800">
+                            <div className="flex flex-col">
+                                <ModernCheckItem label="Desarmado Completo" />
+                                <ModernCheckItem label="Control de Bobinado" />
+                                <ModernCheckItem label="Lavado y Secado al Horno" />
+                                <ModernCheckItem label="Control de Transformador" />
+                                <ModernCheckItem label="Desconexión, Desm. y Montaje" />
+                                <ModernCheckItem label="Bobinado" showExtra />
+                                <ModernCheckItem label="Control Puente Rectificador" />
+                                <ModernCheckItem label="Cambio Puente Rectificador" />
+                                <ModernCheckItem label="Reparación Puente (Diodos)" />
+                            </div>
+                            <div className="flex flex-col">
+                                <ModernCheckItem label="Control Forzador de Aire" />
+                                <ModernCheckItem label="Reparación Forzador de Aire" />
+                                <div className="flex flex-col px-2 py-0.5 border-b border-gray-400">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-[8px] font-medium text-gray-700 uppercase">Control Cable Alim.</span>
+                                        <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
+                                    </div>
+                                    <div className="flex gap-2 mt-0.5">
+                                        <div className="flex items-center gap-1"><span className="text-[6px] text-muted-foreground">MTS:</span><div className="w-8 border-b border-dotted border-gray-400 h-2"></div></div>
+                                        <div className="flex items-center gap-1"><span className="text-[6px] text-muted-foreground">FICHA:</span><div className="w-12 border-b border-dotted border-gray-400 h-2"></div></div>
+                                    </div>
+                                </div>
+                                <ModernCheckItem label="Reparar Cable Alim." />
+                                <ModernCheckItem label="Control Cable Pinza y Maza" />
+                                <ModernCheckItem label="Control Llaves Interruptoras" />
+                                <ModernCheckItem label="Control Llaves Conmutadoras" />
+                                <ModernCheckItem label="Control Llaves Varias" />
+                                <ModernCheckItem label="Control Ruedas" />
+                                <ModernCheckItem label="Control Chasis y Chapas" />
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 divide-x divide-gray-800 border-t border-gray-800">
+                            <ModernCheckItem label="Limpieza General" />
+                            <div className="flex items-center justify-between px-2 py-0.5">
+                                <span className="text-[8px] font-medium text-gray-700 uppercase">Armado / Prueba / Pintura</span>
+                                <div className="flex gap-1">
+                                    <div className="w-3 h-3 rounded-sm border border-gray-800"></div>
+                                    <div className="w-3 h-3 rounded-sm border border-gray-800"></div>
+                                    <div className="w-3 h-3 rounded-sm border border-gray-800"></div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
+                    <div className="w-[300px] space-y-1.5">
+                        <ModernMeasurementTable title="Aislación entre fases" />
+                        <ModernMiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} />
+                        <ModernMiniTable title="Consumo" labels={['L1', 'L2', 'L3']} />
+                    </div>
+                </div>
+            </section>
+
+            {/* Armado y Ensayo (Salida) */}
+            <section className="flex-grow flex flex-col mt-1.5">
+                <ModernSectionHeader title="Armado, Ensayo y Salida" icon={Activity} />
+                <div className="flex gap-3 items-start flex-grow">
                     <div className="flex-1 space-y-1">
-                        <ModernCheckItem label="ESTADO DE PLACAS ELECTRÓNICAS" />
-                        <ModernCheckItem label="PUENTE RECTIFICADOR / IGBTs" />
-                        <ModernCheckItem label="SISTEMA DE VENTILACIÓN FORZADA" />
-                        <ModernCheckItem label="AISLACIÓN DE TRANSFORMADOR" />
-                    </div>
-                </div>
-            </section>
-
-            {/* Protocolo de Ensayos de Soldadura */}
-            <section className="mb-1.5">
-                <ModernSectionHeader title="Protocolo de Ensayos" icon={Activity} />
-                <div className="grid grid-cols-3 gap-2">
-                    <div className="col-span-1 border-t border-l border-gray-800 overflow-hidden rounded bg-white h-fit">
-                        <WorksheetField label="V. en Vacío (U0)" large />
-                        <WorksheetField label="V. de Arco" large />
-                        <WorksheetField label="Estabilidad de Arco" large />
-                    </div>
-                    <div className="col-span-2 space-y-1">
-                        <div className="p-1 border border-gray-800 rounded bg-gray-50 h-8 flex items-center gap-2">
-                            <span className="text-[7px] font-bold uppercase">PRUEBA DE ARRANQUE EN CALIENTE:</span>
-                            <div className="w-3 h-3 border border-gray-800 bg-white rounded-sm"></div>
+                        <div className="grid grid-cols-2 gap-1">
+                            <div className="p-1 border border-gray-800 rounded bg-white h-6 flex items-center justify-between px-2">
+                                <span className="text-[7px] font-bold uppercase">CONTROL Y PRUEBA</span>
+                                <div className="w-3 h-3 border border-gray-800"></div>
+                            </div>
+                            <div className="p-1 border border-gray-800 rounded bg-white h-6 flex items-center justify-between px-2">
+                                <span className="text-[7px] font-bold uppercase">PRUEBA VACÍO</span>
+                                <div className="w-3 h-3 border border-gray-800"></div>
+                            </div>
+                            <div className="p-1 border border-gray-800 rounded bg-white h-6 flex items-center justify-between px-2">
+                                <span className="text-[7px] font-bold uppercase">PRUEBA CARGA</span>
+                                <div className="w-3 h-3 border border-gray-800"></div>
+                            </div>
+                            <div className="p-1 border border-gray-800 rounded bg-white h-6 flex items-center justify-between px-2">
+                                <span className="text-[7px] font-bold uppercase">CONTROL FINAL</span>
+                                <div className="w-3 h-3 border border-gray-800"></div>
+                            </div>
                         </div>
-                        <div className="p-1 border border-gray-800 rounded bg-gray-50 h-8 flex items-center gap-2">
-                            <span className="text-[7px] font-bold uppercase">CORTE POR TEMPERATURA:</span>
-                            <div className="w-3 h-3 border border-gray-800 bg-white rounded-sm"></div>
+                        <div className="p-1 border border-gray-800 rounded bg-white flex-grow min-h-[60px]">
+                            <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA ENSAYO:</span>
                         </div>
                     </div>
-                </div>
-            </section>
-
-            {/* Conectores y Cables */}
-            <section className="mb-1.5">
-                <ModernSectionHeader title="Accesorios y Periféricos" icon={Cable} />
-                <div className="grid grid-cols-2 bg-white border border-gray-800 rounded-lg overflow-hidden divide-x divide-gray-800">
-                    <div className="flex flex-col">
-                        <ModernCheckItem label="CONECTORES RÁPOVOS (DINS)" />
-                        <ModernCheckItem label="CABLE DE ALIMENTACIÓN Y FICHA" />
-                    </div>
-                    <div className="flex flex-col">
-                        <ModernCheckItem label="SELECTOR DE FUNCIÓN / POTENCIÓMETRO" />
-                        <ModernCheckItem label="ESTADO DE CARCASA Y MANIJAS" />
+                    <div className="w-[300px] space-y-1.5">
+                        <ModernMeasurementTable title="Aislación Salida" />
+                        <ModernMiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} />
+                        <ModernMiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} />
                     </div>
                 </div>
             </section>
 
-            <div className="p-1 border border-gray-800 rounded bg-white flex-grow min-h-[80px] mb-1">
-                <span className="text-[6px] font-bold text-muted-foreground uppercase">Informe de Reparación / Componentes Reemplazados:</span>
+            <div className="mt-2 pt-2 flex justify-end border-t border-gray-200">
+                <div className="border border-dashed border-gray-400 rounded p-1 w-[180px] text-center">
+                    <span className="text-[6px] font-bold text-gray-400 uppercase block mb-2">Firma Responsable Calidad</span>
+                    <div className="w-24 border-b border-gray-300 mx-auto"></div>
+                </div>
             </div>
 
             <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
