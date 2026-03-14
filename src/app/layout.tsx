@@ -10,11 +10,11 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'ALB Manager',
     description: 'Sistema de Gestión de Órdenes de Trabajo para Taller Electromecánico.',
-    url: 'https://alb-manager.web.app', // Reemplazar con la URL real de producción si es diferente
+    url: 'https://alb-manager.web.app',
     siteName: 'ALB Manager',
     images: [
       {
-        url: 'https://alb-manager.web.app/og-image.png', // URL de una imagen representativa
+        url: 'https://alb-manager.web.app/og-image.png',
         width: 1200,
         height: 630,
         alt: 'Logo de ALB Manager',

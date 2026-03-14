@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useCallback } from 'react';
@@ -19,7 +18,7 @@ const BRAND_CATALOG_KEY = 'brand_catalog_data';
 const requiredHeaders = ['OT', 'CLIENTE', 'MARCA', 'EQUIPO', 'HP', 'RPM', 'TENSION', 'FALLA', 'OBSERVACION'];
 const allPossibleHeaders = [
     'OT', 'FECHA', 'CLIENTE', 'CONTACTO', 'REMITO', 'CODIGO CLIENTE', 'SOLICITO', 'EQUIPO', 'MARCA', 'MODELO', 'HP', 'RPM', 
-    'KW', 'TENSION', 'Nº SERIE', 'OBSERVACION', 'FALLA', 'ESTADO DE TRABAJO', 
+    'KW', 'TENSION', 'HZ', 'Nº SERIE', 'OBSERVACION', 'FALLA', 'ESTADO DE TRABAJO', 
     'Presup Nº', 'ORDEN', 'Fecha entrega', 'PRECIO FINAL', 'SEÑA'
 ];
 
@@ -59,7 +58,7 @@ export function OtImporter({ onImport }: OtImporterProps) {
         }
         
         const newBrands: string[] = [];
-        const formattedData = json.map(row => {
+        const formattedData: Omit<OT, 'status'>[] = json.map(row => {
           const marca = String(row['MARCA'] || '').trim();
           if (marca && !newBrands.includes(marca)) {
               newBrands.push(marca);
@@ -72,8 +71,11 @@ export function OtImporter({ onImport }: OtImporterProps) {
             power: String(row['HP']),
             rpm: String(row['RPM']),
             tension: String(row['TENSION']),
+            hz: String(row['HZ'] || '50 Hz'),
             fallaAparente: String(row['FALLA'] || ''),
             observaciones: String(row['OBSERVACION'] || ''),
+            modelo: String(row['MODELO'] || ''),
+            codCliente: String(row['CODIGO CLIENTE'] || ''),
           }
         });
         
@@ -130,6 +132,7 @@ export function OtImporter({ onImport }: OtImporterProps) {
             case 'HP': templateData[header] = '10 HP'; break;
             case 'RPM': templateData[header] = '1500'; break;
             case 'TENSION': templateData[header] = '380V'; break;
+            case 'HZ': templateData[header] = '50 Hz'; break;
             case 'FALLA': templateData[header] = 'No arranca'; break;
             case 'OBSERVACION': templateData[header] = 'Revisar rodamientos'; break;
             default: templateData[header] = '';
