@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, AlertTriangle, Calendar } from "lucide-react";
+import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, AlertTriangle, Calendar, Activity, ZapOff } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 
@@ -119,13 +119,13 @@ const VoucherHeader = ({ title }: { title: string }) => (
     </header>
 );
 
-const EquipmentDataBlock = () => (
+const EquipmentDataBlock = ({ type = "MOTOR ELÉCTRICO" }: { type?: string }) => (
     <section className="mb-1.5">
         <ModernSectionHeader title="Datos del Equipo" icon={ClipboardList} />
         <div className="flex gap-3">
             <div className="flex-1 grid grid-cols-3 gap-x-3 gap-y-1.5 bg-gray-50/50 p-2 rounded-lg border border-gray-800">
                 <DataField label="CLIENTE" value="ACINDAR S.A." />
-                <DataField label="EQUIPO" value="MOTOR ELÉCTRICO" />
+                <DataField label="EQUIPO" value={type} />
                 <DataField label="MARCA" value="WEG" />
                 <DataField label="MODELO" value="W22 PREMIUM" />
                 <DataField label="POTENCIA" value="75 HP / 55 KW" />
@@ -282,7 +282,7 @@ const ModernInspectionSheet = () => {
                     <div className="bg-white border-t border-gray-800">
                         <div className="flex items-center gap-2 px-2 py-1">
                             <span className="text-[7px] font-bold text-gray-700 uppercase leading-tight min-w-[85px]">OTROS:</span>
-                            <div className="flex-1 border-b border-dotted border-gray-400 h-2.5"></div>
+                            <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-2.5"></div>
                         </div>
                     </div>
                 </div>
@@ -342,6 +342,147 @@ const ModernInspectionSheet = () => {
             {/* Footer Institucional */}
             <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • SISTEMA DE GESTIÓN TÉCNICA</div>
+            </footer>
+        </div>
+    );
+};
+
+const ModernGeneratorSheet = () => {
+    return (
+        <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
+            <VoucherHeader title="Planilla de Inspección: GENERADOR" />
+            <EquipmentDataBlock type="GENERADOR / ALTERNADOR" />
+            <DiagnosisBlock />
+
+            {/* Sección Específica: Excitación y AVR */}
+            <section className="mb-1.5">
+                <ModernSectionHeader title="Sistema de Excitación y Regulación" icon={Zap} />
+                <div className="grid grid-cols-3 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
+                    <WorksheetField label="Tipo Excitación" value="Brushless / Escobillas" large />
+                    <WorksheetField label="Modelo AVR" large />
+                    <WorksheetField label="Diodos / Puente" large />
+                    <WorksheetField label="Resistencia Rotor Principal" large />
+                    <WorksheetField label="Resistencia Estator Excitatriz" large />
+                    <WorksheetField label="Resistencia Rotor Excitatriz" large />
+                </div>
+            </section>
+
+            {/* Ensayos en Vacío y Carga */}
+            <section className="mb-1.5">
+                <ModernSectionHeader title="Protocolo de Pruebas de Salida" icon={Activity} />
+                <div className="grid grid-cols-2 gap-3 items-start">
+                    <div className="grid grid-cols-2 border-t border-l border-gray-800 overflow-hidden rounded bg-white h-fit">
+                        <WorksheetField label="V. Salida (Vacío)" large />
+                        <WorksheetField label="Frecuencia (Hz)" large />
+                        <WorksheetField label="V. Excitatriz (Vacío)" large />
+                        <WorksheetField label="Amp. Excitatriz (Vacío)" large />
+                    </div>
+                    <div className="grid grid-cols-1 gap-2">
+                        <ModernMeasurementTable title="Tensión de Salida por Fase" />
+                        <ModernMiniTable title="Corriente en Carga" labels={['L1', 'L2', 'L3']} />
+                    </div>
+                </div>
+            </section>
+
+            {/* Mecánica y Cierre (Simplificado) */}
+            <section className="flex-grow flex flex-col space-y-1.5">
+                <div className="rounded-lg border border-gray-800 overflow-hidden">
+                    <div className="bg-gray-100 px-2 py-0.5 flex items-center gap-2 border-b border-gray-800">
+                        <Wrench className="h-2.5 w-2.5" />
+                        <h3 className="text-[8px] font-bold uppercase">Mecanizados y Rodamientos</h3>
+                    </div>
+                    <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
+                        <div className="flex flex-col">
+                            <ModernCheckItem label="CONTROL DE RODAMIENTO LM" showExtra />
+                            <ModernCheckItem label="CONTROL DE RODAMIENTO LOM" showExtra />
+                        </div>
+                        <div className="flex flex-col">
+                            <ModernCheckItem label="CONTROL DE ACOPLE / DISCO" />
+                            <ModernCheckItem label="LIMPIEZA DE CANALES DE VENTILACIÓN" />
+                        </div>
+                    </div>
+                </div>
+                <div className="p-1 border border-gray-800 rounded bg-white flex-grow min-h-[60px]">
+                    <span className="text-[6px] font-bold text-muted-foreground uppercase">Observaciones Técnicas Finales:</span>
+                </div>
+            </section>
+
+            <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
+                <div className="text-[7px] font-black italic">ALB MANAGER • PROTOCOLO GENERADORES</div>
+            </footer>
+        </div>
+    );
+};
+
+const ModernWeldingSheet = () => {
+    return (
+        <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
+            <VoucherHeader title="Planilla de Inspección: MÁQUINA DE SOLDAR" />
+            <EquipmentDataBlock type="MÁQUINA DE SOLDAR" />
+            <DiagnosisBlock />
+
+            {/* Sección Específica: Etapa de Potencia */}
+            <section className="mb-1.5">
+                <ModernSectionHeader title="Etapa de Potencia y Control" icon={ZapOff} />
+                <div className="grid grid-cols-2 gap-3 items-start">
+                    <div className="flex-1 grid grid-cols-2 border-t border-l border-gray-800 overflow-hidden rounded bg-white h-fit">
+                        <WorksheetField label="Tecnología" value="Inverter / Transformador" large />
+                        <WorksheetField label="V. Entrada (U1)" large />
+                        <WorksheetField label="Amp. Máximo (I2)" large />
+                        <WorksheetField label="Ciclo de Trabajo (%)" large />
+                    </div>
+                    <div className="flex-1 space-y-1">
+                        <ModernCheckItem label="ESTADO DE PLACAS ELECTRÓNICAS" />
+                        <ModernCheckItem label="PUENTE RECTIFICADOR / IGBTs" />
+                        <ModernCheckItem label="SISTEMA DE VENTILACIÓN FORZADA" />
+                        <ModernCheckItem label="AISLACIÓN DE TRANSFORMADOR" />
+                    </div>
+                </div>
+            </section>
+
+            {/* Protocolo de Ensayos de Soldadura */}
+            <section className="mb-1.5">
+                <ModernSectionHeader title="Protocolo de Ensayos" icon={Activity} />
+                <div className="grid grid-cols-3 gap-2">
+                    <div className="col-span-1 border-t border-l border-gray-800 overflow-hidden rounded bg-white h-fit">
+                        <WorksheetField label="V. en Vacío (U0)" large />
+                        <WorksheetField label="V. de Arco" large />
+                        <WorksheetField label="Estabilidad de Arco" large />
+                    </div>
+                    <div className="col-span-2 space-y-1">
+                        <div className="p-1 border border-gray-800 rounded bg-gray-50 h-8 flex items-center gap-2">
+                            <span className="text-[7px] font-bold uppercase">PRUEBA DE ARRANQUE EN CALIENTE:</span>
+                            <div className="w-3 h-3 border border-gray-800 bg-white rounded-sm"></div>
+                        </div>
+                        <div className="p-1 border border-gray-800 rounded bg-gray-50 h-8 flex items-center gap-2">
+                            <span className="text-[7px] font-bold uppercase">CORTE POR TEMPERATURA:</span>
+                            <div className="w-3 h-3 border border-gray-800 bg-white rounded-sm"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* Conectores y Cables */}
+            <section className="mb-1.5">
+                <ModernSectionHeader title="Accesorios y Periféricos" icon={Cable} />
+                <div className="grid grid-cols-2 bg-white border border-gray-800 rounded-lg overflow-hidden divide-x divide-gray-800">
+                    <div className="flex flex-col">
+                        <ModernCheckItem label="CONECTORES RÁPIDOS (DINS)" />
+                        <ModernCheckItem label="CABLE DE ALIMENTACIÓN Y FICHA" />
+                    </div>
+                    <div className="flex flex-col">
+                        <ModernCheckItem label="SELECTOR DE FUNCIÓN / POTENCIÓMETRO" />
+                        <ModernCheckItem label="ESTADO DE CARCASA Y MANIJAS" />
+                    </div>
+                </div>
+            </section>
+
+            <div className="p-1 border border-gray-800 rounded bg-white flex-grow min-h-[80px] mb-1">
+                <span className="text-[6px] font-bold text-muted-foreground uppercase">Informe de Reparación / Componentes Reemplazados:</span>
+            </div>
+
+            <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
+                <div className="text-[7px] font-black italic">ALB MANAGER • SERVICIO TÉCNICO SOLDADURA</div>
             </footer>
         </div>
     );
@@ -497,6 +638,8 @@ export default function FormsMockupPage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="inspeccion">Planilla de Inspección General</SelectItem>
+                                    <SelectItem value="generador">Planilla de Inspección: Generador</SelectItem>
+                                    <SelectItem value="soldadora">Planilla de Inspección: Máquina de Soldar</SelectItem>
                                     <SelectItem value="bobinado">Vale de Autorización de Bobinado</SelectItem>
                                     <SelectItem value="mecanizado">Vale de Autorización de Mecanizado</SelectItem>
                                 </SelectContent>
@@ -508,6 +651,10 @@ export default function FormsMockupPage() {
                     <div className="bg-white w-[210mm] min-h-[297mm] shadow-2xl p-8 relative overflow-hidden flex flex-col print:shadow-none print:p-0 print:m-0 print:w-full">
                         {activeForm === 'inspeccion' ? (
                             <ModernInspectionSheet />
+                        ) : activeForm === 'generador' ? (
+                            <ModernGeneratorSheet />
+                        ) : activeForm === 'soldadora' ? (
+                            <ModernWeldingSheet />
                         ) : activeForm === 'bobinado' ? (
                             <ModernWindingVoucher />
                         ) : activeForm === 'mecanizado' ? (
