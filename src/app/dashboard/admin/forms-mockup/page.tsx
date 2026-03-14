@@ -1,4 +1,3 @@
-
 // src/app/dashboard/admin/forms-mockup/page.tsx
 'use client';
 
@@ -98,6 +97,36 @@ const ModernCheckItem = ({ label, showExtra = false, extraLabel = "BOBINAR" }: {
             ) : (
                 <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
             )}
+        </div>
+    </div>
+);
+
+const ModernMultiCheckItem = ({ label, options = ['LM', 'LOM'] }: { label: string, options?: string[] }) => (
+    <div className="flex items-center justify-between px-2 py-0.5 border-b border-gray-400 last:border-b-0">
+        <span className="text-[8px] font-medium text-gray-700 uppercase leading-tight max-w-[60%]">{label}</span>
+        <div className="flex items-center gap-2">
+            {options.map(opt => (
+                <div key={opt} className="flex items-center gap-1">
+                    <span className="text-[7px] text-muted-foreground">{opt}</span>
+                    <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
+                </div>
+            ))}
+        </div>
+    </div>
+);
+
+const ModernBearingItem = ({ label }: { label: string }) => (
+    <div className="flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0">
+        <div className="flex items-center justify-between">
+            <span className="text-[8px] font-bold text-gray-700 uppercase">{label}</span>
+            <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LM</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div></div>
+                <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LOM</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div></div>
+            </div>
+        </div>
+        <div className="flex items-center gap-1 mt-0.5">
+            <span className="text-[6px] text-muted-foreground uppercase">CÓDIGO:</span>
+            <div className="flex-1 border-b border-dotted border-gray-400 h-2"></div>
         </div>
     </div>
 );
@@ -383,15 +412,15 @@ const ModernGeneratorSheet = () => {
                                 <ModernCheckItem label="Bobinado Rotor" showExtra />
                                 <ModernCheckItem label="Tablero" />
                                 <ModernCheckItem label="Control Diodos" />
-                                <ModernCheckItem label="AVR" showExtra extraLabel="CAMBIAR" />
-                                <ModernCheckItem label="Limpieza General" />
+                                <ModernBearingItem label="Rodamientos" />
+                                <ModernCheckItem label="Control Ajustes Mec" />
                             </div>
                             <div>
-                                <ModernCheckItem label="Rodamientos" showExtra extraLabel="LM/LOM" />
-                                <ModernCheckItem label="Control Ajustes Mec" />
-                                <ModernCheckItem label="Encamizar Tapa/Rod" showExtra extraLabel="LM/LOM" />
-                                <ModernCheckItem label="Rellenar Eje/Rod" showExtra extraLabel="LM/LOM" />
+                                <ModernMultiCheckItem label="Encamizar Tapa/Rod" />
+                                <ModernMultiCheckItem label="Rellenar Eje/Rod" />
                                 <ModernCheckItem label="Balanceo" showExtra extraLabel="BALANCEAR" />
+                                <ModernCheckItem label="AVR" showExtra extraLabel="CAMBIAR" />
+                                <ModernCheckItem label="Limpieza General" />
                                 <ModernCheckItem label="Bornera" showExtra extraLabel="CAMBIAR" />
                                 <ModernCheckItem label="Armado y Prueba" />
                                 <ModernCheckItem label="Pintura" />
@@ -455,8 +484,8 @@ const ModernGeneratorSheet = () => {
                         </div>
                     </div>
                     <div className="w-[300px] space-y-1.5">
-                        <ModernMeasurementTable title="Aislación entre fases (Salida)" />
-                        <ModernMiniTable title="Aislación a masa (Salida)" labels={['L1', 'L2', 'L3']} />
+                        <ModernMeasurementTable title="Aislación Salida" />
+                        <ModernMiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} />
                         <ModernMiniTable title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} />
                     </div>
                 </div>
@@ -522,7 +551,7 @@ const ModernWeldingSheet = () => {
                 <ModernSectionHeader title="Accesorios y Periféricos" icon={Cable} />
                 <div className="grid grid-cols-2 bg-white border border-gray-800 rounded-lg overflow-hidden divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <ModernCheckItem label="CONECTORES RÁPIDOS (DINS)" />
+                        <ModernCheckItem label="CONECTORES RÁPOVOS (DINS)" />
                         <ModernCheckItem label="CABLE DE ALIMENTACIÓN Y FICHA" />
                     </div>
                     <div className="flex flex-col">
@@ -625,9 +654,9 @@ const ModernMachiningVoucher = () => {
                 <ModernSectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
                 <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <ModernCheckItem label="ENCAMIZAR TAPA/ROD." showExtra extraLabel="LM/LOM" />
-                        <ModernCheckItem label="RELLENAR EJE/ROD" showExtra extraLabel="LM/LOM" />
-                        <ModernCheckItem label="REPARAR EJE/RETEN" showExtra extraLabel="LM/LOM" />
+                        <ModernMultiCheckItem label="ENCAMIZAR TAPA/ROD." />
+                        <ModernMultiCheckItem label="RELLENAR EJE/ROD" />
+                        <ModernMultiCheckItem label="REPARAR EJE/RETEN" />
                         <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
                         <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                     </div>
