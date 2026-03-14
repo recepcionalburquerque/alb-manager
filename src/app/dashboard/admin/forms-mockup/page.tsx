@@ -1,3 +1,4 @@
+
 // src/app/dashboard/admin/forms-mockup/page.tsx
 'use client';
 
@@ -62,13 +63,11 @@ const ModernSectionHeader = ({ title, icon: Icon }: { title: string, icon: any }
     </div>
 );
 
-const ModernMeasurementTable = ({ title }: { title: string }) => (
+const ModernMeasurementTable = ({ title, labels = ['L1/L2', 'L1/L3', 'L3/L2'] }: { title: string, labels?: string[] }) => (
     <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
         <div className="bg-primary/10 text-center font-bold text-[8px] py-0.5 border-b border-gray-800 text-primary uppercase">{title}</div>
         <div className="grid grid-cols-3 text-center text-[8px]">
-            <div className="border-r border-gray-800 font-bold py-0.5 text-muted-foreground">L1/L2</div>
-            <div className="border-r border-gray-800 font-bold py-0.5 text-muted-foreground">L1/L3</div>
-            <div className="py-0.5 text-muted-foreground">L3/L2</div>
+            {labels.map(l => <div key={l} className="border-r border-gray-800 font-bold py-0.5 text-muted-foreground">{l}</div>)}
             <div className="border-t border-r border-gray-800 h-5 bg-white"></div>
             <div className="border-t border-r border-gray-800 h-5 bg-white"></div>
             <div className="border-t border-gray-800 h-5 bg-white"></div>
@@ -88,14 +87,13 @@ const ModernMiniTable = ({ title, labels }: { title: string, labels: string[] })
     </div>
 );
 
-const ModernCheckItem = ({ label, showExtra = false }: { label: string, showExtra?: boolean }) => (
+const ModernCheckItem = ({ label, showExtra = false, extraLabel = "BOBINAR" }: { label: string, showExtra?: boolean, extraLabel?: string }) => (
     <div className="flex items-center justify-between px-2 py-0.5 border-b border-gray-400 last:border-b-0">
         <span className="text-[8px] font-medium text-gray-700 uppercase leading-tight max-w-[70%]">{label}</span>
         <div className="flex items-center gap-2">
             {showExtra ? (
                 <>
-                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LM</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div></div>
-                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">LOM</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div></div>
+                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">{extraLabel}</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div></div>
                 </>
             ) : (
                 <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
@@ -248,9 +246,9 @@ const ModernInspectionSheet = () => {
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <ModernCheckItem label="ENCAMIZAR TAPA/ROD." showExtra />
-                            <ModernCheckItem label="RELLENAR EJE/ROD" showExtra />
-                            <ModernCheckItem label="REPARAR EJE/RETEN" showExtra />
+                            <ModernCheckItem label="ENCAMIZAR TAPA/ROD." showExtra extraLabel="LM/LOM" />
+                            <ModernCheckItem label="RELLENAR EJE/ROD" showExtra extraLabel="LM/LOM" />
+                            <ModernCheckItem label="REPARAR EJE/RETEN" showExtra extraLabel="LM/LOM" />
                             <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
                             <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                         </div>
@@ -364,60 +362,103 @@ const ModernInspectionSheet = () => {
 const ModernGeneratorSheet = () => {
     return (
         <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
-            <VoucherHeader title="Planilla de Inspección: GENERADOR" />
+            <VoucherHeader title="Planilla de Presupuesto Interno: GENERADOR" />
             <EquipmentDataBlock type="GENERADOR / ALTERNADOR" />
-            <DiagnosisBlock />
+            
+            <div className="mb-1.5 p-1 border border-gray-800 rounded bg-gray-50 flex items-center gap-2">
+                <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+            </div>
 
-            {/* Sección Específica: Excitación y AVR */}
+            {/* Inspección de Entrada */}
             <section className="mb-1.5">
-                <ModernSectionHeader title="Sistema de Excitación y Regulación" icon={Zap} />
-                <div className="grid grid-cols-3 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
-                    <WorksheetField label="Tipo Excitación" value="Brushless / Escobillas" large />
-                    <WorksheetField label="Modelo AVR" large />
-                    <WorksheetField label="Diodos / Puente" large />
-                    <WorksheetField label="Resistencia Rotor Principal" large />
-                    <WorksheetField label="Resistencia Estator Excitatriz" large />
-                    <WorksheetField label="Resistencia Rotor Excitatriz" large />
+                <ModernSectionHeader title="Presupuesto / Inspección de Entrada" icon={Wrench} />
+                <div className="flex gap-3 items-start">
+                    <div className="flex-1 space-y-0.5 border border-gray-800 rounded-lg overflow-hidden bg-white">
+                        <div className="grid grid-cols-2 divide-x divide-gray-800">
+                            <div>
+                                <ModernCheckItem label="Desarmado Completo" />
+                                <ModernCheckItem label="Bobinado Campo" showExtra />
+                                <ModernCheckItem label="Bobinado Excitatriz" showExtra />
+                                <ModernCheckItem label="Bobinado Rotor" showExtra />
+                                <ModernCheckItem label="Tablero" />
+                                <ModernCheckItem label="Control Diodos" />
+                                <ModernCheckItem label="AVR" showExtra extraLabel="CAMBIAR" />
+                                <ModernCheckItem label="Limpieza General" />
+                            </div>
+                            <div>
+                                <ModernCheckItem label="Rodamientos" showExtra extraLabel="LM/LOM" />
+                                <ModernCheckItem label="Control Ajustes Mec" />
+                                <ModernCheckItem label="Encamizar Tapa/Rod" showExtra extraLabel="LM/LOM" />
+                                <ModernCheckItem label="Rellenar Eje/Rod" showExtra extraLabel="LM/LOM" />
+                                <ModernCheckItem label="Balanceo" showExtra extraLabel="BALANCEAR" />
+                                <ModernCheckItem label="Bornera" showExtra extraLabel="CAMBIAR" />
+                                <ModernCheckItem label="Armado y Prueba" />
+                                <ModernCheckItem label="Pintura" />
+                            </div>
+                        </div>
+                        <div className="p-1 border-t border-gray-800 flex items-center gap-2">
+                            <span className="text-[7px] font-bold uppercase">OTROS:</span>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+                        </div>
+                    </div>
+                    <div className="w-[300px] space-y-1.5">
+                        <ModernMeasurementTable title="Aislación entre fases (Entrada)" />
+                        <ModernMiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} />
+                        <ModernMiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} />
+                    </div>
                 </div>
             </section>
 
-            {/* Ensayos en Vacío y Carga */}
-            <section className="mb-1.5">
-                <ModernSectionHeader title="Protocolo de Pruebas de Salida" icon={Activity} />
-                <div className="grid grid-cols-2 gap-3 items-start">
-                    <div className="grid grid-cols-2 border-t border-l border-gray-800 overflow-hidden rounded bg-white h-fit">
-                        <WorksheetField label="V. Salida (Vacío)" large />
-                        <WorksheetField label="Frecuencia (Hz)" large />
-                        <WorksheetField label="V. Excitatriz (Vacío)" large />
-                        <WorksheetField label="Amp. Excitatriz (Vacío)" large />
-                    </div>
-                    <div className="grid grid-cols-1 gap-2">
-                        <ModernMeasurementTable title="Tensión de Salida por Fase" />
-                        <ModernMiniTable title="Corriente en Carga" labels={['L1', 'L2', 'L3']} />
-                    </div>
+            {/* Sección Técnica Bobinado */}
+            <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-1.5 mb-1.5">
+                <ModernSectionHeader title="Datos Técnicos de Bobinado" icon={Zap} />
+                <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
+                    <WorksheetField label="Tipo Bobinado" large />
+                    <WorksheetField label="Falla Detectada" span={2} large />
+                    <WorksheetField label="Prot. Térmica (PTC/Klixon)" large />
+                    <WorksheetField label="Sacar Datos y Aislar" large />
+                    <WorksheetField label="Reparar Ranuras" large />
+                    <WorksheetField label="Cambio Salida Cables" large />
+                    <WorksheetField label="Cantidad Prot. Térmica" large />
                 </div>
-            </section>
+                <div className="mt-1 p-1 bg-white border border-gray-800 rounded flex items-center gap-2">
+                    <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA BOBINADO:</span>
+                    <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+                </div>
+            </div>
 
-            {/* Mecánica y Cierre (Simplificado) */}
-            <section className="flex-grow flex flex-col space-y-1.5">
-                <div className="rounded-lg border border-gray-800 overflow-hidden">
-                    <div className="bg-gray-100 px-2 py-0.5 flex items-center gap-2 border-b border-gray-800">
-                        <Wrench className="h-2.5 w-2.5" />
-                        <h3 className="text-[8px] font-bold uppercase">Mecanizados y Rodamientos</h3>
-                    </div>
-                    <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
-                        <div className="flex flex-col">
-                            <ModernCheckItem label="CONTROL DE RODAMIENTO LM" showExtra />
-                            <ModernCheckItem label="CONTROL DE RODAMIENTO LOM" showExtra />
+            {/* Ensayos de Salida */}
+            <section className="flex-grow flex flex-col">
+                <ModernSectionHeader title="Armado, Ensayo y Salida" icon={Activity} />
+                <div className="flex gap-3 items-start flex-grow">
+                    <div className="flex-1 space-y-1">
+                        <div className="p-1 border border-gray-800 rounded bg-white flex justify-between items-center h-6">
+                            <span className="text-[8px] font-bold uppercase">CONTROL Y PRUEBA FINAL</span>
                         </div>
-                        <div className="flex flex-col">
-                            <ModernCheckItem label="CONTROL DE ACOPLE / DISCO" />
-                            <ModernCheckItem label="LIMPIEZA DE CANALES DE VENTILACIÓN" />
+                        <div className="grid grid-cols-2 gap-1">
+                            <div className="p-1 border border-gray-800 rounded bg-white h-6 flex items-center justify-between px-2">
+                                <span className="text-[7px] font-bold uppercase">PRUEBA VACÍO</span>
+                                <div className="w-3 h-3 border border-gray-800"></div>
+                            </div>
+                            <div className="p-1 border border-gray-800 rounded bg-white h-6 flex items-center justify-between px-2">
+                                <span className="text-[7px] font-bold uppercase">PRUEBA CARGA</span>
+                                <div className="w-3 h-3 border border-gray-800"></div>
+                            </div>
+                        </div>
+                        <div className="p-1 border border-gray-800 rounded bg-white flex items-center gap-2 h-6">
+                            <span className="text-[7px] font-bold uppercase">CONTROL FINAL:</span>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+                        </div>
+                        <div className="p-1 border border-gray-800 rounded bg-white flex-grow min-h-[40px]">
+                            <span className="text-[7px] font-bold uppercase opacity-70">NOTA ENSAYO:</span>
                         </div>
                     </div>
-                </div>
-                <div className="p-1 border border-gray-800 rounded bg-white flex-grow min-h-[60px]">
-                    <span className="text-[6px] font-bold text-muted-foreground uppercase">Observaciones Técnicas Finales:</span>
+                    <div className="w-[300px] space-y-1.5">
+                        <ModernMeasurementTable title="Aislación entre fases (Salida)" />
+                        <ModernMiniTable title="Aislación a masa (Salida)" labels={['L1', 'L2', 'L3']} />
+                        <ModernMiniTable title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} />
+                    </div>
                 </div>
             </section>
 
@@ -584,9 +625,9 @@ const ModernMachiningVoucher = () => {
                 <ModernSectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
                 <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <ModernCheckItem label="ENCAMIZAR TAPA/ROD." showExtra />
-                        <ModernCheckItem label="RELLENAR EJE/ROD" showExtra />
-                        <ModernCheckItem label="REPARAR EJE/RETEN" showExtra />
+                        <ModernCheckItem label="ENCAMIZAR TAPA/ROD." showExtra extraLabel="LM/LOM" />
+                        <ModernCheckItem label="RELLENAR EJE/ROD" showExtra extraLabel="LM/LOM" />
+                        <ModernCheckItem label="REPARAR EJE/RETEN" showExtra extraLabel="LM/LOM" />
                         <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
                         <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                     </div>
