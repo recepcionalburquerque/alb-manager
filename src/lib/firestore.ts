@@ -69,6 +69,7 @@ import type {
     EventType,
     TaskHistoryDetail,
     RequirementFormData,
+    Requirement as RequirementType,
     NuevoPedidoData,
     EditarPedidoData,
     TimelineEvent,
@@ -1418,7 +1419,7 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
     const description = `Adquisición desde Pedido ${pedido.numeroPedido}: ` +
         pedido.items.map(item => `(${item.quantity}) ${item.description}`).join(', ');
 
-    const newRequirement: Omit<Requirement, 'id'> = {
+    const newRequirement: Omit<RequirementType, 'id'> = {
         type: 'Adquisición',
         description: description,
         status: 'Solicitado',
@@ -2375,7 +2376,7 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
         const logData: Partial<HistorialMovimientoAlmacen> = {
             id: logRef.id,
             fecha: data.fecha,
-            itemId: data.borneraId,
+            itemId: data.impulsorId,
             itemLabel: `${impulsorData.codigoInterno} (${impulsorData.marca || 'Genérico'})`,
             categoria: 'impulsor',
             tipoMovimiento: 'Ingreso por Compra',
@@ -3272,7 +3273,7 @@ export async function addRequirement(data: RequirementFormData, user: UserInfo, 
     await waitForAuth();
     const newDocRef = doc(RequirementsCollection);
 
-    const newRequirement: Requirement = {
+    const newRequirement: RequirementType = {
         id: newDocRef.id,
         type: data.type,
         description: data.description,
@@ -3290,7 +3291,7 @@ export async function addRequirement(data: RequirementFormData, user: UserInfo, 
     return newDocRef.id;
 }
 
-export async function updateRequirement(originalData: Requirement, newData: RequirementFormData): Promise<void> {
+export async function updateRequirement(originalData: RequirementType, newData: RequirementFormData): Promise<void> {
     await waitForAuth();
     const docRef = doc(RequirementsCollection, originalData.id);
     const updates = { ...newData };
