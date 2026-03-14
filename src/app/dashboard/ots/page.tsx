@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo, useTransition, useCallback } from 'react'
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban, UserCircle, LayoutGrid, List } from "lucide-react";
+import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban, UserCircle, LayoutGrid, List, Printer, Zap } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
@@ -46,7 +46,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 const OTS_PER_PAGE = 10;
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
-// --- Helper Functions Moved to Global Level to Fix Reference Errors ---
+// --- Helper Functions ---
 
 const getStatusColor = (status: string) => {
     const finalStatus = status || 'Ingresado';
@@ -569,6 +569,7 @@ export default function OTsPage() {
         onOpenChange={setDetailSheetOpen} 
         userRole={user?.role}
         onUpdate={fetchOts}
+        allTasks={allTasks}
       />
 
       {/* Dialogs */}
@@ -839,12 +840,13 @@ function MilestoneTimeline({ milestones }: { milestones: OTMilestones }) {
     );
 }
 
-function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: { 
+function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }: { 
     ot: OT | null, 
     open: boolean, 
     onOpenChange: (open: boolean) => void, 
     userRole?: string,
-    onUpdate: () => void
+    onUpdate: () => void,
+    allTasks: CurrentTaskInfo[]
 }) {
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
@@ -925,6 +927,11 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
         }
     };
 
+    const handlePrint = (docType: string) => {
+        if (!ot) return;
+        window.open(`/print/ot/${ot.id}/${docType}`, '_blank');
+    };
+
     const getTaskStatusColor = (status: string) => {
         switch (status) {
             case 'Finalizada': return "bg-green-100 text-green-800 border-green-200";
@@ -958,13 +965,39 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate }: {
     if (!ot) return null;
     const isAdmin = userRole === 'Administrador' || userRole === 'Comprador';
 
+    const hasWinding = tasks.some(t => t.details.task === 'bobinado');
+    const hasMachining = tasks.some(t => t.details.task === 'mecanizado_torneria');
+    const isApproved = !!ot.milestones?.aprobacion;
+
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent className="sm:max-w-md overflow-y-auto">
                 <SheetHeader>
                     <div className="flex justify-between items-center pr-6">
                         <SheetTitle className="font-mono text-xl">{ot.id}</SheetTitle>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-10 w-10 text-primary">
+                                        <Printer className="h-6 w-6" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem onClick={() => handlePrint('inspeccion')}>
+                                        <FileText className="mr-2 h-4 w-4" /> Planilla de Inspección
+                                    </DropdownMenuItem>
+                                    {hasWinding && isApproved && (
+                                        <DropdownMenuItem onClick={() => handlePrint('bobinado')}>
+                                            <Zap className="mr-2 h-4 w-4 text-yellow-600" /> Vale de Bobinado
+                                        </DropdownMenuItem>
+                                    )}
+                                    {hasMachining && isApproved && (
+                                        <DropdownMenuItem onClick={() => handlePrint('mecanizado')}>
+                                            <Wrench className="mr-2 h-4 w-4 text-blue-600" /> Vale de Mecanizado
+                                        </DropdownMenuItem>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                             <Label htmlFor="entry-photo" className="cursor-pointer">
                                 <div className="p-2 rounded-full hover:bg-muted transition-colors text-primary">
                                     {isUploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
