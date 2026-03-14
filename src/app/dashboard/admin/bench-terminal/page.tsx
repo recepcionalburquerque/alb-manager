@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from '@/components/ui/separator';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { 
     ClipboardList, 
     Wrench, 
@@ -292,7 +293,7 @@ export default function BenchTerminalPage() {
                             <Button variant="outline" className="rounded-xl h-12 px-6 border-2 font-bold">
                                 Guardar Borrador
                             </Button>
-                            {activeTab === "calidad" ? (
+                            {activeTab === 'calidad' ? (
                                 <Button className="rounded-xl h-12 px-8 font-black bg-green-600 hover:bg-green-700 text-lg shadow-lg shadow-green-200">
                                     <Save className="mr-2 h-5 w-5" /> FINALIZAR INSPECCIÓN
                                 </Button>
