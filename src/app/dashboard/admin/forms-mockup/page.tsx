@@ -5,7 +5,21 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { FileText, Printer, FileDown, CheckCircle2, Wrench, Zap, ClipboardList, ShieldCheck, AlertTriangle, Calendar, Activity, ZapOff } from "lucide-react";
+import { 
+    FileText, 
+    Printer, 
+    FileDown, 
+    CheckCircle2, 
+    Wrench, 
+    Zap, 
+    ClipboardList, 
+    ShieldCheck, 
+    AlertTriangle, 
+    Calendar, 
+    Activity, 
+    ZapOff,
+    Cable
+} from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
 
