@@ -491,6 +491,7 @@ const ModernGeneratorSheet = () => {
                 </div>
             </section>
 
+            {/* Footer Institucional */}
             <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • PROTOCOLO GENERADORES</div>
             </footer>
@@ -524,11 +525,29 @@ const ModernWeldingSheet = () => {
                                 <ModernCheckItem label="Bobinado" showExtra />
                                 <ModernCheckItem label="Control Puente Rectificador" />
                                 <ModernCheckItem label="Cambio Puente Rectificador" />
-                                <ModernCheckItem label="Reparación Puente (Diodos)" />
+                                <div className="flex flex-col px-2 py-0.5 border-b border-gray-400">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-[8px] font-medium text-gray-700 uppercase">Reparación Puente (Diodos)</span>
+                                        <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
+                                    </div>
+                                    <div className="flex items-center gap-1 mt-0.5">
+                                        <span className="text-[6px] text-muted-foreground uppercase">DETALLE:</span>
+                                        <div className="flex-1 border-b border-dotted border-gray-400 h-2"></div>
+                                    </div>
+                                </div>
                             </div>
                             <div className="flex flex-col">
                                 <ModernCheckItem label="Control Forzador de Aire" />
-                                <ModernCheckItem label="Reparación Forzador de Aire" />
+                                <div className="flex flex-col px-2 py-0.5 border-b border-gray-400">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-[8px] font-medium text-gray-700 uppercase">Reparación Forzador de Aire</span>
+                                        <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
+                                    </div>
+                                    <div className="flex items-center gap-1 mt-0.5">
+                                        <span className="text-[6px] text-muted-foreground uppercase">TRABAJO:</span>
+                                        <div className="flex-1 border-b border-dotted border-gray-400 h-2"></div>
+                                    </div>
+                                </div>
                                 <div className="flex flex-col px-2 py-0.5 border-b border-gray-400">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[8px] font-medium text-gray-700 uppercase">Control Cable Alim.</span>
@@ -550,14 +569,20 @@ const ModernWeldingSheet = () => {
                         </div>
                         <div className="grid grid-cols-2 divide-x divide-gray-800 border-t border-gray-800">
                             <ModernCheckItem label="Limpieza General" />
-                            <div className="flex items-center justify-between px-2 py-0.5">
-                                <span className="text-[8px] font-medium text-gray-700 uppercase">Armado / Prueba / Pintura</span>
-                                <div className="flex gap-1">
-                                    <div className="w-3 h-3 rounded-sm border border-gray-800"></div>
-                                    <div className="w-3 h-3 rounded-sm border border-gray-800"></div>
-                                    <div className="w-3 h-3 rounded-sm border border-gray-800"></div>
+                            <div className="flex flex-col">
+                                <div className="flex items-center justify-between px-2 py-0.5 border-b border-gray-400">
+                                    <span className="text-[8px] font-medium text-gray-700 uppercase">Armado y Prueba</span>
+                                    <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
+                                </div>
+                                <div className="flex items-center justify-between px-2 py-0.5">
+                                    <span className="text-[8px] font-medium text-gray-700 uppercase">Pintura</span>
+                                    <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
                                 </div>
                             </div>
+                        </div>
+                        <div className="p-1 border-t border-gray-800 flex items-center gap-2 bg-gray-50/50">
+                            <span className="text-[7px] font-bold uppercase text-primary">OTROS / MODIFICACIONES:</span>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
                         </div>
                     </div>
                     <div className="w-[300px] space-y-1.5">
@@ -567,6 +592,20 @@ const ModernWeldingSheet = () => {
                     </div>
                 </div>
             </section>
+
+            {/* Sección Técnica Bobinado para Soldadora */}
+            <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-1.5 mb-1.5">
+                <ModernSectionHeader title="Datos Técnicos de Bobinado (Si requiere)" icon={Zap} />
+                <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
+                    <WorksheetField label="Primario / Secundario" large />
+                    <WorksheetField label="Falla Detectada" span={2} large />
+                    <WorksheetField label="Prot. Térmica" large />
+                    <WorksheetField label="Sección Alambre" large />
+                    <WorksheetField label="N° Vueltas" large />
+                    <WorksheetField label="Tipo Aislante" large />
+                    <WorksheetField label="Peso Cobre (KG)" large />
+                </div>
+            </div>
 
             {/* Armado y Ensayo (Salida) */}
             <section className="flex-grow flex flex-col mt-1.5">
