@@ -291,7 +291,8 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                         <div className="flex flex-col">
                             <SparePartRow label="CAMBIO BORNERA" />
                             <SparePartRow label="CAMBIO CAJA CONEX" />
-                            <BearingItem label="RODAMIENTOS" />
+                            <SparePartRow label="RODAMIENTO LM" />
+                            <SparePartRow label="RODAMIENTO LOM" />
                             <SparePartRow label="VENTILADOR" />
                             <SparePartRow label="RETEN/ VRING LM" />
                             <SparePartRow label="RETEN/ VRING LOM" />
@@ -538,7 +539,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
             </section>
 
             <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-2 mb-2">
-                <SectionHeader title="Datos Técnicos de Bobinado" icon={Zap} />
+                <SectionHeader title="Datos Técnicos de Bobinado (Si requiere)" icon={Zap} />
                 <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
                     <WorksheetField label="Primario / Secundario" large />
                     <WorksheetField label="Falla Detectada" span={2} large />
@@ -556,11 +557,19 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                     <div className="flex-1 space-y-1">
                         <div className="grid grid-cols-2 gap-2">
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
+                                <span className="text-[8px] font-bold uppercase">CONTROL Y PRUEBA</span>
+                                <div className="w-4 h-4 border border-gray-800"></div>
+                            </div>
+                            <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA VACÍO</span>
                                 <div className="w-4 h-4 border border-gray-800"></div>
                             </div>
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA CARGA</span>
+                                <div className="w-4 h-4 border border-gray-800"></div>
+                            </div>
+                            <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
+                                <span className="text-[8px] font-bold uppercase">CONTROL FINAL</span>
                                 <div className="w-4 h-4 border border-gray-800"></div>
                             </div>
                         </div>

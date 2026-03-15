@@ -1,3 +1,4 @@
+
 // src/app/dashboard/admin/forms-mockup/page.tsx
 'use client';
 
@@ -275,9 +276,9 @@ const ModernInspectionSheet = () => {
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <ModernCheckItem label="ENCAMIZAR TAPA/ROD." showExtra extraLabel="LM/LOM" />
-                            <ModernCheckItem label="RELLENAR EJE/ROD" showExtra extraLabel="LM/LOM" />
-                            <ModernCheckItem label="REPARAR EJE/RETEN" showExtra extraLabel="LM/LOM" />
+                            <ModernMultiCheckItem label="ENCAMIZAR TAPA/ROD." showExtra extraLabel="LM/LOM" />
+                            <ModernMultiCheckItem label="RELLENAR EJE/ROD" showExtra extraLabel="LM/LOM" />
+                            <ModernMultiCheckItem label="REPARAR EJE/RETEN" showExtra extraLabel="LM/LOM" />
                             <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
                             <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                         </div>
@@ -523,7 +524,7 @@ const ModernWeldingSheet = () => {
                                 <ModernCheckItem label="Control de Bobinado" />
                                 <ModernCheckItem label="Lavado y Secado al Horno" />
                                 <ModernCheckItem label="Control de Transformador" />
-                                <ModernCheckItem label="Desconexión, Desm. y Montaje" />
+                                <ModernCheckItem label="DesconexIÓN, Desm. y Montaje" />
                                 <ModernCheckItem label="Bobinado" showExtra />
                                 <ModernCheckItem label="Control Puente Rectificador" />
                                 <ModernCheckItem label="Cambio Puente Rectificador" />
@@ -748,10 +749,10 @@ const ModernMachiningVoucher = () => {
                         <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                     </div>
                     <div className="flex flex-col">
-                        <ModernCheckItem label="SOLDAR PATA" />
-                        <ModernCheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
-                        <ModernCheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
-                        <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
+                        <CheckItem label="SOLDAR PATA" />
+                        <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
+                        <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
+                        <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
                     </div>
                 </div>
             </section>
