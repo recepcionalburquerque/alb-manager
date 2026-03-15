@@ -518,6 +518,19 @@ export default function BenchTerminalSimulator() {
                                                 </div>
                                             </div>
                                         </WindingGridItem>
+                                    ) : equipmentType === 'soldadora' ? (
+                                        <WindingGridItem label="Partes a Bobinar">
+                                            <div className="flex flex-col gap-1 w-full">
+                                                <div className="flex items-center justify-between px-1">
+                                                    <span className="text-[10px] font-bold uppercase">Primario</span>
+                                                    <Checkbox className="h-6 w-6 rounded border-2" />
+                                                </div>
+                                                <div className="flex items-center justify-between px-1">
+                                                    <span className="text-[10px] font-bold uppercase">Secundario</span>
+                                                    <Checkbox className="h-6 w-6 rounded border-2" />
+                                                </div>
+                                            </div>
+                                        </WindingGridItem>
                                     ) : (
                                         <WindingGridItem label="Conductor">
                                             <div className="flex items-center justify-between w-full px-2">
