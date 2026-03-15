@@ -343,12 +343,15 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             {/* SECCIÓN AVANZADA COLAPSABLE */}
             <Collapsible open={isAdvancedOpen} onOpenChange={setIsAdvancedOpen} className="border rounded-lg bg-muted/20">
                 <CollapsibleTrigger asChild>
-                    <Button variant="ghost" className="w-full flex items-center justify-between p-4 h-auto hover:bg-transparent">
+                    <Button 
+                        variant="ghost" 
+                        className="w-full flex items-center justify-between p-4 h-auto hover:bg-transparent hover:text-accent group transition-colors"
+                    >
                         <div className="flex items-center gap-2">
-                            <Settings2 className="h-4 w-4 text-primary" />
+                            <Settings2 className="h-4 w-4 text-primary group-hover:text-accent transition-colors" />
                             <span className="text-sm font-bold uppercase tracking-tight">Información Avanzada</span>
                         </div>
-                        <ChevronDown className={cn("h-4 w-4 transition-transform", isAdvancedOpen ? "rotate-180" : "")} />
+                        <ChevronDown className={cn("h-4 w-4 transition-transform group-hover:text-accent", isAdvancedOpen ? "rotate-180" : "")} />
                     </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent className="px-4 pb-4">
