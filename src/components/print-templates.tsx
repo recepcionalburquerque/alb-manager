@@ -1,4 +1,3 @@
-
 // src/components/print-templates.tsx
 'use client';
 
@@ -13,10 +12,11 @@ import {
     Calendar, 
     Activity,
     Cable,
-    ShieldCheck
+    ShieldCheck,
+    Check
 } from "lucide-react";
 import { cn } from '@/lib/utils';
-import type { OT } from '@/lib/types';
+import type { OT, RegistroBanco, RegistroBancoMediciones } from '@/lib/types';
 import { format } from 'date-fns';
 
 // --- Shared Internal UI Helpers ---
@@ -141,11 +141,11 @@ const DiagnosisBlock = ({ ot }: { ot: OT }) => (
         <div className="flex gap-3">
             <div className="flex-1 p-1.5 bg-gray-50 border border-gray-800 rounded flex items-center gap-2">
                 <span className="text-[7px] font-bold text-muted-foreground uppercase whitespace-nowrap">Falla Aparente:</span>
-                <span className="text-[9px] font-bold uppercase truncate">{ot.fallaAparente || 'N/A'}</span>
+                <span className="text-[9px] font-bold uppercase truncate">{ot.registroBanco?.recepcion.fallaAparente || ot.fallaAparente || 'N/A'}</span>
             </div>
             <div className="flex-1 p-1.5 bg-primary/5 border border-primary/20 rounded flex items-center gap-2">
                 <span className="text-[7px] font-bold text-primary uppercase whitespace-nowrap">Trabajo Solicitado:</span>
-                <span className="text-[9px] font-bold uppercase truncate">{ot.trabajoSolicitado || 'REPARACIÓN INTEGRAL'}</span>
+                <span className="text-[9px] font-bold uppercase truncate">{ot.registroBanco?.recepcion.trabajoSolicitado || ot.trabajoSolicitado || 'REPARACIÓN INTEGRAL'}</span>
             </div>
         </div>
         <div className="p-1.5 border border-dashed border-gray-800 rounded flex items-start gap-2 min-h-[32px]">
@@ -155,84 +155,89 @@ const DiagnosisBlock = ({ ot }: { ot: OT }) => (
     </section>
 );
 
-const MeasurementTable = ({ title, labels = ['L1/L2', 'L1/L3', 'L3/L2'] }: { title: string, labels?: string[] }) => (
+const MeasurementTable = ({ title, data, labels = ['L1/L2', 'L1/L3', 'L3/L2'] }: { title: string, data?: RegistroBancoMediciones, labels?: string[] }) => (
     <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
         <div className="bg-primary/10 text-center font-bold text-[9px] py-1 border-b border-gray-800 text-primary uppercase">{title}</div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
-            <div className="border-t border-r border-gray-800 h-6 bg-white"></div>
-            <div className="border-t border-r border-gray-800 h-6 bg-white"></div>
-            <div className="border-t border-gray-800 h-6 bg-white"></div>
+            {/* Values */}
+            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.uv || data?.u || data?.l1 || ''}</div>
+            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.vw || data?.v || data?.l2 || ''}</div>
+            <div className="border-t border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.wu || data?.w || data?.l3 || ''}</div>
         </div>
     </div>
 );
 
-const MiniTable = ({ title, labels }: { title: string, labels: string[] }) => (
+const MiniTable = ({ title, data, labels }: { title: string, data?: RegistroBancoMediciones, labels: string[] }) => (
     <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
         <div className="bg-primary/10 text-center font-bold text-[9px] py-1 border-b border-gray-800 text-primary uppercase">{title}</div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r last:border-r-0 border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
-            <div className="border-t border-r border-gray-800 h-6 bg-white"></div>
-            <div className="border-t border-r border-gray-800 h-6 bg-white"></div>
-            <div className="border-t border-gray-800 h-6 bg-white"></div>
+            {/* Values */}
+            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.u || data?.uv || data?.l1 || ''}</div>
+            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.v || data?.vw || data?.l2 || ''}</div>
+            <div className="border-t border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.w || data?.wu || data?.l3 || ''}</div>
         </div>
     </div>
 );
 
-const CheckItem = ({ label, showExtra = false, extraLabel = "BOBINAR" }: { label: string, showExtra?: boolean, extraLabel?: string }) => (
+const CheckItem = ({ label, isChecked, showExtra = false, extraLabel = "BOBINAR" }: { label: string, isChecked?: boolean, showExtra?: boolean, extraLabel?: string }) => (
     <div className="flex items-center justify-between px-2 py-1 border-b border-gray-400 last:border-b-0">
         <span className="text-[9px] font-medium text-gray-700 uppercase leading-tight max-w-[75%]">{label}</span>
         <div className="flex items-center gap-3">
             {showExtra ? (
-                <div className="flex items-center gap-1.5"><span className="text-[8px] text-muted-foreground">{extraLabel}</span><div className="w-4 h-4 rounded border border-gray-800 bg-white"></div></div>
+                <div className="flex items-center gap-1.5"><span className="text-[8px] text-muted-foreground">{extraLabel}</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{isChecked && <Check className="h-3 w-3" />}</div></div>
             ) : (
-                <div className="w-4 h-4 rounded border border-gray-800 bg-white"></div>
+                <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{isChecked && <Check className="h-3 w-3" />}</div>
             )}
         </div>
     </div>
 );
 
-const MultiCheckItem = ({ label, options = ['LM', 'LOM'] }: { label: string, options?: string[] }) => (
+const MultiCheckItem = ({ label, data, options = ['LM', 'LOM'] }: { label: string, data?: any, options?: string[] }) => (
     <div className="flex items-center justify-between px-2 py-1 border-b border-gray-400 last:border-b-0">
         <span className="text-[9px] font-medium text-gray-700 uppercase leading-tight max-w-[60%]">{label}</span>
         <div className="flex items-center gap-3">
             {options.map(opt => (
                 <div key={opt} className="flex items-center gap-1.5">
                     <span className="text-[8px] text-muted-foreground">{opt}</span>
-                    <div className="w-4 h-4 rounded border border-gray-800 bg-white"></div>
+                    <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">
+                        {data?.[opt.toLowerCase()] && <Check className="h-3 w-3" />}
+                    </div>
                 </div>
             ))}
         </div>
     </div>
 );
 
-const BearingItem = ({ label }: { label: string }) => (
+const BearingItem = ({ label, data }: { label: string, data?: any }) => (
     <div className="flex flex-col px-2 py-1.5 border-b border-gray-400 last:border-b-0">
         <div className="flex items-center justify-between">
             <span className="text-[9px] font-bold text-gray-700 uppercase">{label}</span>
             <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5"><span className="text-[8px] text-muted-foreground">LM</span><div className="w-4 h-4 rounded border border-gray-800 bg-white"></div></div>
-                <div className="flex items-center gap-1.5"><span className="text-[8px] text-muted-foreground">LOM</span><div className="w-4 h-4 rounded border border-gray-800 bg-white"></div></div>
+                <div className="flex items-center gap-1.5"><span className="text-[8px] text-muted-foreground">LM</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{data?.lm && <Check className="h-3 w-3" />}</div></div>
+                <div className="flex items-center gap-1.5"><span className="text-[8px] text-muted-foreground">LOM</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{data?.lom && <Check className="h-3 w-3" />}</div></div>
             </div>
         </div>
         <div className="flex items-center gap-2 mt-1">
             <span className="text-[7px] text-muted-foreground uppercase">CÓDIGO:</span>
-            <div className="flex-1 border-b border-dotted border-gray-400 h-2.5"></div>
+            <div className="flex-1 border-b border-dotted border-gray-400 h-2.5 font-mono text-[8px] px-1">{data?.notas_lm || data?.detail || ''}</div>
         </div>
     </div>
 );
 
-const SparePartRow = ({ label }: { label: string }) => (
+const SparePartRow = ({ label, data }: { label: string, data?: any }) => (
     <div className="flex items-center gap-2 px-2 py-1 border-b border-gray-400 last:border-b-0">
-        <div className="w-4 h-4 rounded border border-gray-800 bg-white flex-shrink-0"></div>
+        <div className="w-4 h-4 rounded border border-gray-800 bg-white flex-shrink-0 flex items-center justify-center">{data?.requested && <Check className="h-3 w-3" />}</div>
         <span className="text-[8px] font-medium text-gray-700 uppercase leading-tight min-w-[90px]">{label}:</span>
-        <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+        <div className="flex-1 border-b border-dotted border-gray-400 h-3 font-mono text-[8px] px-1">{data?.detail || ''}</div>
     </div>
 );
 
 // --- Real Document Components ---
 
 export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => {
+    const reg = ot.registroBanco;
     return (
         <PrintContainer>
             <VoucherHeader title="Planilla de Inspección General" otId={ot.id} date={ot.milestones?.ingreso} />
@@ -243,15 +248,24 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                 <SectionHeader title="Presupuesto e Inspección" icon={Wrench} />
                 <div className="flex gap-4 items-start">
                     <div className="flex-1 space-y-2">
-                        <div className="p-2 border border-gray-800 rounded bg-white h-10 flex items-center"><span className="text-[9px] font-bold uppercase">DESARMADO</span></div>
-                        <div className="p-2 border border-gray-800 rounded bg-white flex items-center h-10"><span className="text-[9px] font-bold block uppercase">CONTROL DE BOBINADO</span></div>
-                        <div className="p-2 border border-gray-800 rounded bg-white h-10 flex items-center"><span className="text-[9px] font-bold uppercase">BALANCEO</span></div>
+                        <div className="p-2 border border-gray-800 rounded bg-white h-10 flex justify-between items-center px-4">
+                            <span className="text-[9px] font-bold uppercase">DESARMADO</span>
+                            {reg?.inspeccion.checklist.desarmado_completo && <Check className="h-4 w-4" />}
+                        </div>
+                        <div className="p-2 border border-gray-800 rounded bg-white flex justify-between items-center h-10 px-4">
+                            <span className="text-[9px] font-bold block uppercase">CONTROL DE BOBINADO</span>
+                            {reg?.inspeccion.checklist.control_bobinado && <Check className="h-4 w-4" />}
+                        </div>
+                        <div className="p-2 border border-gray-800 rounded bg-white h-10 flex justify-between items-center px-4">
+                            <span className="text-[9px] font-bold uppercase">BALANCEO</span>
+                            {reg?.inspeccion.checklist.balanceo_rotor && <Check className="h-4 w-4" />}
+                        </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3 w-[380px] items-start">
-                        <MeasurementTable title="Aislación entre fases" />
-                        <MiniTable title="Aislación a masa" labels={['U', 'V', 'W']} />
-                        <MiniTable title="Consumo" labels={['L1', 'L2', 'L3']} />
-                        <MiniTable title="Resistencia" labels={['U-V', 'V-W', 'W-U']} />
+                        <MeasurementTable title="Aislación entre fases" data={reg?.inspeccion.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['U', 'V', 'W']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                        <MiniTable title="Consumo" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.consumo} />
+                        <MiniTable title="Resistencia" labels={['U-V', 'V-W', 'W-U']} data={reg?.inspeccion.mediciones.resistencia} />
                     </div>
                 </div>
             </section>
@@ -260,16 +274,16 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                 <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-2">
                     <SectionHeader title="Bobinado" icon={Zap} />
                     <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded mt-1 bg-white">
-                        <WorksheetField label="Bobinado" large />
-                        <WorksheetField label="Clase" large />
-                        <WorksheetField label="Aluminio" large />
-                        <WorksheetField label="Aislante y Cuña" large />
-                        <WorksheetField label="Falla" span={3} large />
-                        <WorksheetField label="Reparar ranura" large />
-                        <WorksheetField label="Protec. Term." large />
-                        <WorksheetField label="Klixon" large />
-                        <WorksheetField label="PTC" large />
-                        <WorksheetField label="PT100" large />
+                        <WorksheetField label="Bobinado" value={reg?.bobinado.requiere ? 'SÍ' : 'NO'} large />
+                        <WorksheetField label="Clase" value={reg?.bobinado.clase || ''} large />
+                        <WorksheetField label="Aluminio" value={reg?.bobinado.aluminio ? 'SÍ' : 'NO'} large />
+                        <WorksheetField label="Aislante y Cuña" value={reg?.bobinado.aislante_cuña} large />
+                        <WorksheetField label="Falla" value={reg?.bobinado.falla} span={3} large />
+                        <WorksheetField label="Reparar ranura" value={reg?.bobinado.reparar_ranura ? 'SÍ' : 'NO'} large />
+                        <WorksheetField label="Protec. Term." value={reg?.bobinado.proteccion.enabled ? 'SÍ' : 'NO'} large />
+                        <WorksheetField label="Klixon" value={reg?.bobinado.proteccion.klixon} large />
+                        <WorksheetField label="PTC" value={reg?.bobinado.proteccion.ptc} large />
+                        <WorksheetField label="PT100" value={reg?.bobinado.proteccion.pt100} large />
                     </div>
                 </div>
 
@@ -280,20 +294,20 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <MultiCheckItem label="ENCAMIZAR TAPA/ROD." />
-                            <MultiCheckItem label="RELLENAR EJE/ROD" />
-                            <MultiCheckItem label="REPARAR EJE/RETEN" />
-                            <CheckItem label="REPARAR EJE AJUSTE POLEA" />
-                            <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
+                            <MultiCheckItem label="ENCAMIZAR TAPA/ROD." data={reg?.mecanizado.items.encamizar_tapa} />
+                            <MultiCheckItem label="RELLENAR EJE/ROD" data={reg?.mecanizado.items.rellenar_eje} />
+                            <MultiCheckItem label="REPARAR EJE/RETEN" data={reg?.mecanizado.items.reparar_eje_reten} />
+                            <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={reg?.mecanizado.items.ajuste_polea?.checked} />
+                            <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={reg?.mecanizado.items.ajuste_ventilador?.checked} />
                         </div>
                         <div className="flex flex-col">
-                            <CheckItem label="SOLDAR PATA" />
-                            <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
-                            <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
-                            <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
+                            <CheckItem label="SOLDAR PATA" isChecked={reg?.mecanizado.items.soldar_pata?.checked} />
+                            <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" isChecked={reg?.mecanizado.items.encamizar_eje_inox?.checked} />
+                            <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" isChecked={reg?.mecanizado.items.rellenar_eje_inox?.checked} />
+                            <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" isChecked={reg?.mecanizado.items.encamizar_aloj_sello?.checked} />
                             <div className="flex items-center justify-between px-2 py-1 flex-1">
                                 <span className="text-[8px] font-bold text-gray-700 uppercase">OTROS:</span>
-                                <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-3"></div>
+                                <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-3 font-mono text-[8px] px-1">{reg?.mecanizado.otros}</div>
                             </div>
                         </div>
                     </div>
@@ -306,24 +320,24 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <SparePartRow label="CAMBIO BORNERA" />
-                            <SparePartRow label="CAMBIO CAJA CONEX" />
-                            <SparePartRow label="RODAMIENTO LM" />
-                            <SparePartRow label="RODAMIENTO LOM" />
-                            <SparePartRow label="VENTILADOR" />
-                            <SparePartRow label="RETEN/ VRING LM" />
-                            <SparePartRow label="RETEN/ VRING LOM" />
+                            <SparePartRow label="CAMBIO BORNERA" data={reg?.repuestos.bornera} />
+                            <SparePartRow label="CAMBIO CAJA CONEX" data={reg?.repuestos.caja_conex} />
+                            <SparePartRow label="RODAMIENTO LM" data={reg?.repuestos.rod_lm} />
+                            <SparePartRow label="RODAMIENTO LOM" data={reg?.repuestos.rod_lom} />
+                            <SparePartRow label="VENTILADOR" data={reg?.repuestos.ventilador} />
+                            <SparePartRow label="RETEN/ VRING LM" data={reg?.repuestos.reten_lm} />
+                            <SparePartRow label="RETEN/ VRING LOM" data={reg?.repuestos.reten_lom} />
                         </div>
                         <div className="flex flex-col">
-                            <SparePartRow label="CANCAMO" />
-                            <SparePartRow label="CAPUCHON" />
-                            <SparePartRow label="ALEMITES" />
+                            <SparePartRow label="CANCAMO" data={reg?.repuestos.cancamo} />
+                            <SparePartRow label="CAPUCHON" data={reg?.repuestos.capuchon} />
+                            <SparePartRow label="ALEMITES" data={reg?.repuestos.alemites} />
                             {isPump ? (
                                 <>
-                                    <SparePartRow label="SELLO" />
-                                    <SparePartRow label="IMPULSOR" />
-                                    <SparePartRow label="DIFUSOR" />
-                                    <SparePartRow label="SUPLEMENTO SELLO" />
+                                    <SparePartRow label="SELLO" data={reg?.repuestos.sello} />
+                                    <SparePartRow label="IMPULSOR" data={reg?.repuestos.impulsor} />
+                                    <SparePartRow label="DIFUSOR" data={reg?.repuestos.difusor} />
+                                    <SparePartRow label="SUPLEMENTO SELLO" data={reg?.repuestos.suplemento} />
                                 </>
                             ) : (
                                 <>
@@ -339,20 +353,29 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                 <SectionHeader title="Armado, Ensayo y Control de Calidad" icon={CheckCircle2} />
                 <div className="flex gap-4 items-start">
                     <div className="flex-1 space-y-1.5">
-                        <div className="p-1.5 border border-gray-800 rounded bg-white flex justify-between items-center h-8"><span className="text-[9px] font-bold uppercase">LIMPIEZA Y ARMADO</span></div>
-                        <div className="p-1.5 border border-gray-800 rounded bg-white flex justify-between items-center h-8"><span className="text-[9px] font-bold uppercase">LAVADO Y SECADO AL HORNO</span></div>
-                        <div className="p-1.5 border border-gray-800 rounded bg-white flex justify-between items-center h-8"><span className="text-[9px] font-bold uppercase">SELLADO TAPAS/SALIDA CABLES</span></div>
-                        <div className="flex items-center gap-6 px-3 h-8 border border-gray-800 rounded bg-gray-50/50">
-                            <div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase">ARENADO:</span><div className="w-4 h-4 rounded border border-gray-800 bg-white"></div></div>
-                            <div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase">PINTURA:</span><div className="w-4 h-4 rounded border border-gray-800 bg-white"></div></div>
+                        <div className="p-1.5 border border-gray-800 rounded bg-white flex justify-between items-center h-8 px-4">
+                            <span className="text-[9px] font-bold uppercase">LIMPIEZA Y ARMADO</span>
+                            {reg?.calidad.checklist.limpieza_armado && <Check className="h-4 w-4" />}
                         </div>
-                        <div className="p-1.5 border border-gray-800 rounded bg-white flex items-center gap-2 h-8"><span className="text-[9px] font-bold uppercase">TIPO PINTURA:</span><div className="flex-1 border-b border-dotted border-gray-400 h-4"></div></div>
+                        <div className="p-1.5 border border-gray-800 rounded bg-white flex justify-between items-center h-8 px-4">
+                            <span className="text-[9px] font-bold uppercase">LAVADO Y SECADO AL HORNO</span>
+                            {reg?.calidad.checklist.lavado_secado && <Check className="h-4 w-4" />}
+                        </div>
+                        <div className="p-1.5 border border-gray-800 rounded bg-white flex justify-between items-center h-8 px-4">
+                            <span className="text-[9px] font-bold uppercase">SELLADO TAPAS/SALIDA CABLES</span>
+                            {reg?.calidad.checklist.sellado_tapas && <Check className="h-4 w-4" />}
+                        </div>
+                        <div className="flex items-center gap-6 px-3 h-8 border border-gray-800 rounded bg-gray-50/50">
+                            <div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase">ARENADO:</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{reg?.calidad.checklist.arenado && <Check className="h-3 w-3" />}</div></div>
+                            <div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase">PINTURA:</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{reg?.calidad.pintura.enabled && <Check className="h-3 w-3" />}</div></div>
+                        </div>
+                        <div className="p-1.5 border border-gray-800 rounded bg-white flex items-center gap-2 h-8"><span className="text-[9px] font-bold uppercase">TIPO PINTURA:</span><div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[9px]">{reg?.calidad.pintura.enabled ? reg?.calidad.pintura.tipo : ''}</div></div>
                     </div>
                     <div className="grid grid-cols-2 gap-3 w-[380px] items-start">
-                        <MeasurementTable title="Aislación Salida" />
-                        <MiniTable title="Aislación a masa" labels={['U', 'V', 'W']} />
-                        <MiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} />
-                        <MiniTable title="Resistencia Salida" labels={['U-V', 'V-W', 'W-U']} />
+                        <MeasurementTable title="Aislación Salida" data={reg?.calidad.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['U', 'V', 'W']} data={reg?.calidad.mediciones.aislacion_masa} />
+                        <MiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.consumo} />
+                        <MiniTable title="Resistencia Salida" labels={['U-V', 'V-W', 'W-U']} data={reg?.calidad.mediciones.resistencia} />
                     </div>
                 </div>
                 <div className="mt-auto pt-4 flex justify-between items-end border-t border-gray-800">
@@ -675,24 +698,24 @@ export const MachiningVoucher = ({ ot }: { ot: OT }) => {
                 <SectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
                 <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <MultiCheckItem label="ENCAMIZAR TAPA/ROD." />
-                        <MultiCheckItem label="RELLENAR EJE/ROD" />
-                        <MultiCheckItem label="REPARAR EJE/RETEN" />
-                        <CheckItem label="REPARAR EJE AJUSTE POLEA" />
-                        <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
+                        <MultiCheckItem label="ENCAMIZAR TAPA/ROD." data={ot.registroBanco?.mecanizado.items.encamizar_tapa} />
+                        <MultiCheckItem label="RELLENAR EJE/ROD" data={ot.registroBanco?.mecanizado.items.rellenar_eje} />
+                        <MultiCheckItem label="REPARAR EJE/RETEN" data={ot.registroBanco?.mecanizado.items.reparar_eje_reten} />
+                        <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={ot.registroBanco?.mecanizado.items.ajuste_polea?.checked} />
+                        <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={ot.registroBanco?.mecanizado.items.ajuste_ventilador?.checked} />
                     </div>
                     <div className="flex flex-col">
-                        <CheckItem label="SOLDAR PATA" />
-                        <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
-                        <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
-                        <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
+                        <CheckItem label="SOLDAR PATA" isChecked={ot.registroBanco?.mecanizado.items.soldar_pata?.checked} />
+                        <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" isChecked={ot.registroBanco?.mecanizado.items.encamizar_eje_inox?.checked} />
+                        <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" isChecked={ot.registroBanco?.mecanizado.items.rellenar_eje_inox?.checked} />
+                        <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" isChecked={ot.registroBanco?.mecanizado.items.encamizar_aloj_sello?.checked} />
                     </div>
                 </div>
             </section>
 
             <div className="mt-4 p-2 border border-gray-800 rounded flex items-start gap-3 min-h-[150px] mb-8 bg-gray-50/30">
                 <span className="text-[8px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-1">Otros / Pedidos No Convencionales:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-28"></div>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-28 font-mono text-[9px] px-2">{ot.registroBanco?.mecanizado.otros}</div>
             </div>
 
             <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-2 text-muted-foreground">

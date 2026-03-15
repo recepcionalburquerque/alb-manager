@@ -100,6 +100,7 @@ import type {
     VentiladorIngresoData,
     ImpulsorIngresoData,
     Impulsor,
+    RegistroBanco,
 } from './types';
 import { availableTasks } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -2807,6 +2808,26 @@ export async function addTaskSession(data: {
         await reEvaluateOtStatus(otId);
     }
 }
+
+// --- Bench Terminal Diagnosis ---
+
+export async function saveBenchDiagnosis(otId: string, data: RegistroBanco): Promise<void> {
+    await waitForAuth();
+    const otRef = doc(OTsCollection, otId);
+    await updateDoc(otRef, { registroBanco: data });
+}
+
+export async function getBenchDiagnosis(otId: string): Promise<RegistroBanco | null> {
+    await waitForAuth();
+    const otRef = doc(OTsCollection, otId);
+    const snap = await getDoc(otRef);
+    if (snap.exists()) {
+        const otData = snap.data() as OT;
+        return otData.registroBanco || null;
+    }
+    return null;
+}
+
 
 // --- Calendar Event Management ---
 export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'createdBy' | 'createdAt'>, eventId?: string): Promise<string> {

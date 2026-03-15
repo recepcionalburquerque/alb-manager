@@ -1,7 +1,7 @@
 // src/app/dashboard/admin/bench-terminal/page.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,20 +26,44 @@ import {
     Activity,
     Edit,
     AlertTriangle,
-    X
+    X,
+    Loader2,
+    Search
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useTabSession } from '@/hooks/use-tab-session';
+import { useToast } from '@/hooks/use-toast';
+import { getOts, saveBenchDiagnosis } from '@/lib/firestore';
+import type { OT, RegistroBanco, RegistroBancoMediciones } from '@/lib/types';
 
 // --- Sub-componentes para el Simulador ---
 
-const MeasurementGrid = ({ title, labels, units, defaultUnit }: { title: string, labels: string[], units?: string[], defaultUnit?: string }) => (
+const MeasurementGrid = ({ 
+    title, 
+    labels, 
+    values, 
+    onValueChange,
+    units, 
+    defaultUnit,
+    unitValue,
+    onUnitChange
+}: { 
+    title: string, 
+    labels: string[], 
+    values: RegistroBancoMediciones,
+    onValueChange: (field: string, value: string) => void,
+    units?: string[], 
+    defaultUnit?: string,
+    unitValue?: string,
+    onUnitChange?: (unit: string) => void
+}) => (
     <div className="space-y-3 p-4 border rounded-xl bg-card shadow-sm">
         <div className="flex justify-between items-center">
             <h4 className="text-[10px] font-bold uppercase tracking-tight text-primary">{title}</h4>
             {units ? (
-                <Select defaultValue={defaultUnit}>
+                <Select value={unitValue || defaultUnit} onValueChange={onUnitChange}>
                     <SelectTrigger className="h-6 w-16 text-[10px] font-mono border-none bg-muted/50 p-1">
                         <SelectValue />
                     </SelectTrigger>
@@ -48,61 +72,125 @@ const MeasurementGrid = ({ title, labels, units, defaultUnit }: { title: string,
                     </SelectContent>
                 </Select>
             ) : (
-                <Badge variant="outline" className="text-[10px] font-mono h-6">{defaultUnit}</Badge>
+                <Badge variant="outline" className="text-[10px] font-mono h-6">{unitValue || defaultUnit}</Badge>
             )}
         </div>
         <div className="grid grid-cols-3 gap-2">
-            {labels.map(label => (
-                <div key={label} className="space-y-1">
-                    <Label className="text-[9px] uppercase opacity-70 font-bold block truncate">{label}</Label>
-                    <Input placeholder="—" className="text-center font-mono h-8 text-sm border-2" />
-                </div>
-            ))}
+            {labels.map(label => {
+                const fieldKey = label.toLowerCase().replace('-', '');
+                return (
+                    <div key={label} className="space-y-1">
+                        <Label className="text-[9px] uppercase opacity-70 font-bold block truncate">{label}</Label>
+                        <Input 
+                            placeholder="—" 
+                            className="text-center font-mono h-8 text-sm border-2" 
+                            value={(values as any)[fieldKey] || ''}
+                            onChange={(e) => onValueChange(fieldKey, e.target.value)}
+                        />
+                    </div>
+                );
+            })}
         </div>
     </div>
 );
 
-const MachiningCard = ({ label, hasExtremes = true }: { label: string, hasExtremes?: boolean }) => (
-    <div className="p-4 border-2 rounded-2xl bg-background space-y-3 shadow-sm hover:border-primary/30 transition-colors">
-        <div className="flex items-start justify-between gap-4">
-            <span className="text-xs font-black uppercase leading-tight flex-1">{label}</span>
-            {!hasExtremes && <Checkbox className="h-6 w-6 rounded-md" />}
+const MachiningCard = ({ 
+    label, 
+    fieldId,
+    data,
+    onDataChange,
+    hasExtremes = true 
+}: { 
+    label: string, 
+    fieldId: string,
+    data: any,
+    onDataChange: (id: string, updates: any) => void,
+    hasExtremes?: boolean 
+}) => {
+    const itemData = data[fieldId] || {};
+    return (
+        <div className="p-4 border-2 rounded-2xl bg-background space-y-3 shadow-sm hover:border-primary/30 transition-colors">
+            <div className="flex items-start justify-between gap-4">
+                <span className="text-xs font-black uppercase leading-tight flex-1">{label}</span>
+                {!hasExtremes && (
+                    <Checkbox 
+                        className="h-6 w-6 rounded-md" 
+                        checked={itemData.checked || false}
+                        onCheckedChange={(v) => onDataChange(fieldId, { ...itemData, checked: !!v })}
+                    />
+                )}
+            </div>
+            
+            {hasExtremes ? (
+                <div className="space-y-3">
+                    <div className="flex items-center gap-3">
+                        <div className="flex flex-col items-center gap-1">
+                            <span className="text-[8px] font-bold text-muted-foreground">LM</span>
+                            <Checkbox 
+                                className="h-6 w-6 rounded-md" 
+                                checked={itemData.lm || false}
+                                onCheckedChange={(v) => onDataChange(fieldId, { ...itemData, lm: !!v })}
+                            />
+                        </div>
+                        <div className="relative flex-1">
+                            <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
+                            <Input 
+                                placeholder="Notas LM..." 
+                                className="pl-8 h-9 text-xs bg-muted/30 border-none italic" 
+                                value={itemData.notas_lm || ''}
+                                onChange={(e) => onDataChange(fieldId, { ...itemData, notas_lm: e.target.value })}
+                            />
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <div className="flex flex-col items-center gap-1">
+                            <span className="text-[8px] font-bold text-muted-foreground">LOM</span>
+                            <Checkbox 
+                                className="h-6 w-6 rounded-md" 
+                                checked={itemData.lom || false}
+                                onCheckedChange={(v) => onDataChange(fieldId, { ...itemData, lom: !!v })}
+                            />
+                        </div>
+                        <div className="relative flex-1">
+                            <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
+                            <Input 
+                                placeholder="Notas LOM..." 
+                                className="pl-8 h-9 text-xs bg-muted/30 border-none italic" 
+                                value={itemData.notas_lom || ''}
+                                onChange={(e) => onDataChange(fieldId, { ...itemData, notas_lom: e.target.value })}
+                            />
+                        </div>
+                    </div>
+                </div>
+            ) : (
+                <div className="relative">
+                    <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
+                    <Input 
+                        placeholder="Medidas / Tolerancia / Notas..." 
+                        className="pl-8 h-9 text-xs bg-muted/30 border-none italic" 
+                        value={itemData.notas || ''}
+                        onChange={(e) => onDataChange(fieldId, { ...itemData, notas: e.target.value })}
+                    />
+                </div>
+            )}
         </div>
-        
-        {hasExtremes ? (
-            <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                    <div className="flex flex-col items-center gap-1">
-                        <span className="text-[8px] font-bold text-muted-foreground">LM</span>
-                        <Checkbox className="h-6 w-6 rounded-md" />
-                    </div>
-                    <div className="relative flex-1">
-                        <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
-                        <Input placeholder="Notas LM..." className="pl-8 h-9 text-xs bg-muted/30 border-none italic" />
-                    </div>
-                </div>
-                <div className="flex items-center gap-3">
-                    <div className="flex flex-col items-center gap-1">
-                        <span className="text-[8px] font-bold text-muted-foreground">LOM</span>
-                        <Checkbox className="h-6 w-6 rounded-md" />
-                    </div>
-                    <div className="relative flex-1">
-                        <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
-                        <Input placeholder="Notas LOM..." className="pl-8 h-9 text-xs bg-muted/30 border-none italic" />
-                    </div>
-                </div>
-            </div>
-        ) : (
-            <div className="relative">
-                <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
-                <Input placeholder="Medidas / Tolerancia / Notas..." className="pl-8 h-9 text-xs bg-muted/30 border-none italic" />
-            </div>
-        )}
-    </div>
-);
+    );
+};
 
-const DualActionCheckItem = ({ label }: { label: string }) => {
-    const [status, setStatus] = useState<'ok' | 'change' | null>(null);
+const DualActionCheckItem = ({ 
+    label, 
+    fieldId, 
+    data, 
+    onDataChange 
+}: { 
+    label: string, 
+    fieldId: string, 
+    data: any, 
+    onDataChange: (id: string, updates: any) => void 
+}) => {
+    const itemData = data[fieldId] || { status: null, detail: '' };
+    const status = itemData.status;
+
     return (
         <div className="p-4 border-2 rounded-2xl bg-background space-y-3 shadow-sm">
             <span className="text-xs font-black uppercase leading-tight block">{label}</span>
@@ -112,13 +200,12 @@ const DualActionCheckItem = ({ label }: { label: string }) => {
                         "flex items-center gap-3 p-2 rounded-xl flex-1 justify-center transition-colors cursor-pointer border-2",
                         status === 'ok' ? "bg-primary/10 border-primary" : "bg-muted/20 border-transparent"
                     )}
-                    onClick={() => setStatus(status === 'ok' ? null : 'ok')}
+                    onClick={() => onDataChange(fieldId, { ...itemData, status: status === 'ok' ? null : 'ok' })}
                 >
                     <span className="text-[9px] font-black">OK</span>
                     <Checkbox 
-                        className="h-6 w-6 rounded-md" 
+                        className="h-6 w-6 rounded-md pointer-events-none" 
                         checked={status === 'ok'} 
-                        onCheckedChange={() => setStatus(status === 'ok' ? null : 'ok')}
                     />
                 </div>
                 <div 
@@ -126,45 +213,91 @@ const DualActionCheckItem = ({ label }: { label: string }) => {
                         "flex items-center gap-3 p-2 rounded-xl flex-1 justify-center transition-colors cursor-pointer border-2",
                         status === 'change' ? "bg-destructive/10 border-destructive" : "bg-muted/20 border-transparent"
                     )}
-                    onClick={() => setStatus(status === 'change' ? null : 'change')}
+                    onClick={() => onDataChange(fieldId, { ...itemData, status: status === 'change' ? null : 'change' })}
                 >
                     <span className="text-[9px] font-black text-destructive">CAMBIAR</span>
                     <Checkbox 
-                        className="h-6 w-6 rounded-md border-destructive data-[state=checked]:bg-destructive" 
+                        className="h-6 w-6 rounded-md border-destructive data-[state=checked]:bg-destructive pointer-events-none" 
                         checked={status === 'change'} 
-                        onCheckedChange={() => setStatus(status === 'change' ? null : 'change')}
                     />
                 </div>
             </div>
             {status === 'change' && (
                 <div className="relative animate-in fade-in slide-in-from-top-1">
                     <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
-                    <Input placeholder="Indique qué requiere cambio..." className="pl-8 h-9 text-xs bg-muted/30 border-none italic" />
+                    <Input 
+                        placeholder="Indique qué requiere cambio..." 
+                        className="pl-8 h-9 text-xs bg-muted/30 border-none italic" 
+                        value={itemData.detail || ''}
+                        onChange={(e) => onDataChange(fieldId, { ...itemData, detail: e.target.value })}
+                    />
                 </div>
             )}
         </div>
     );
 };
 
-const SparePartRow = ({ label, showCode = true }: { label: string, showCode?: boolean }) => (
-    <div className="flex flex-col gap-2 p-4 border rounded-xl bg-card">
-        <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-                <Checkbox className="h-6 w-6 rounded-md" />
-                <span className="text-[10px] font-bold uppercase tracking-tight text-primary leading-none">{label}</span>
+const SparePartRow = ({ 
+    label, 
+    fieldId, 
+    data, 
+    onDataChange, 
+    showCode = true 
+}: { 
+    label: string, 
+    fieldId: string, 
+    data: any, 
+    onDataChange: (id: string, updates: any) => void,
+    showCode?: boolean 
+}) => {
+    const itemData = data[fieldId] || { requested: false, detail: '' };
+    return (
+        <div className="flex flex-col gap-2 p-4 border rounded-xl bg-card">
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <Checkbox 
+                        className="h-6 w-6 rounded-md" 
+                        checked={itemData.requested} 
+                        onCheckedChange={(v) => onDataChange(fieldId, { ...itemData, requested: !!v })}
+                    />
+                    <span className="text-[10px] font-bold uppercase tracking-tight text-primary leading-none">{label}</span>
+                </div>
             </div>
+            {showCode && (
+                <Input 
+                    placeholder="Detalle..." 
+                    className="h-8 bg-muted/20 border-dashed text-[10px]" 
+                    value={itemData.detail || ''}
+                    onChange={(e) => onDataChange(fieldId, { ...itemData, detail: e.target.value })}
+                />
+            )}
         </div>
-        {showCode && <Input placeholder="Detalle..." className="h-8 bg-muted/20 border-dashed text-[10px]" />}
-    </div>
-);
+    );
+};
 
-const CheckItem = ({ label, extraLabel }: { label: string, extraLabel?: string }) => (
+const CheckItem = ({ 
+    label, 
+    fieldId, 
+    data, 
+    onDataChange, 
+    extraLabel 
+}: { 
+    label: string, 
+    fieldId: string, 
+    data: any, 
+    onDataChange: (id: string, val: boolean) => void, 
+    extraLabel?: string 
+}) => (
     <div className="flex items-center justify-between p-4 border rounded-xl hover:bg-muted/50 transition-colors bg-background">
         <div className="flex flex-col">
             <span className="text-xs font-bold uppercase tracking-tight leading-tight">{label}</span>
             {extraLabel && <span className="text-[10px] text-muted-foreground font-medium">{extraLabel}</span>}
         </div>
-        <Checkbox className="h-8 w-8 rounded-lg" />
+        <Checkbox 
+            className="h-8 w-8 rounded-lg" 
+            checked={data[fieldId] || false}
+            onCheckedChange={(v) => onDataChange(fieldId, !!v)}
+        />
     </div>
 );
 
@@ -182,23 +315,130 @@ const WindingGridItem = ({ label, children, className, span = 1 }: { label: stri
     </div>
 );
 
+// --- Componente Principal ---
+
+const initialDiagnosisState: Partial<RegistroBanco> = {
+    recepcion: { fallaAparente: '', trabajoSolicitado: '' },
+    inspeccion: { checklist: {}, observaciones: '', mediciones: { aislacion_fases: { unidad: 'GΩ' }, aislacion_masa: { unidad: 'GΩ' }, consumo: { unidad: 'A' }, resistencia: { unidad: 'Ω' } } },
+    bobinado: { requiere: false, clase: null, aluminio: false, partes: [], aislante_cuña: '', falla: '', reparar_ranura: false, proteccion: { klixon: '0', ptc: '0', pt100: '0', enabled: false } },
+    mecanizado: { requiere: false, items: {}, otros: '' },
+    repuestos: {},
+    calidad: { checklist: {}, pintura: { enabled: false, tipo: 'sintetica' }, notas: '', mediciones: { aislacion_fases: { unidad: 'GΩ' }, aislacion_masa: { unidad: 'GΩ' }, consumo: { unidad: 'A' }, resistencia: { unidad: 'Ω' } } }
+};
+
 export default function BenchTerminalSimulator() {
+    const { user } = useTabSession();
+    const { toast } = useToast();
     const [activeTab, setActiveTab] = useState("recepcion");
-    const [equipmentType, setEquipmentType] = useState("motor");
     
-    // Winding States
-    const [requiresWinding, setRequiresWinding] = useState(false);
-    const [windingClass, setWindingClass] = useState<'F' | 'H' | null>(null);
-    const [isAluminium, setIsAluminium] = useState(false);
-    const [hasThermalProtection, setHasThermalProtection] = useState(false);
+    // OT Data States
+    const [otSearch, setOtSearch] = useState('');
+    const [allOts, setAllOts] = useState<OT[]>([]);
+    const [selectedOt, setSelectedOt] = useState<OT | null>(null);
+    const [isSearching, setIsSearching] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
 
-    // Machining States
-    const [requiresMachining, setRequiresMachining] = useState(false);
+    // Diagnosis State Maestro
+    const [diagnosis, setDiagnosis] = useState<RegistroBanco>(initialDiagnosisState as RegistroBanco);
 
-    // Calidad States
-    const [pinturaEnabled, setPinturaEnabled] = useState(false);
+    useEffect(() => {
+        getOts().then(setAllOts);
+    }, []);
 
+    const handleOtSelect = (ot: OT) => {
+        setSelectedOt(ot);
+        setOtSearch(ot.id);
+        if (ot.registroBanco) {
+            setDiagnosis(ot.registroBanco);
+        } else {
+            setDiagnosis({
+                ...initialDiagnosisState as RegistroBanco,
+                metadata: {
+                    operarioId: user?.id || 'unknown',
+                    operarioName: user?.name || 'unknown',
+                    lastUpdate: Date.now(),
+                    mode: (ot.type.toLowerCase().includes('bomba') ? 'bomba' : 'motor') as any
+                }
+            });
+        }
+    };
+
+    const handleSave = async () => {
+        if (!selectedOt || !user) {
+            toast({ title: "Error", description: "Seleccione una OT primero.", variant: "destructive" });
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const updatedDiagnosis = {
+                ...diagnosis,
+                metadata: {
+                    ...diagnosis.metadata,
+                    operarioId: user.id,
+                    operarioName: user.name,
+                    lastUpdate: Date.now(),
+                    mode: diagnosis.metadata.mode
+                }
+            };
+            await saveBenchDiagnosis(selectedOt.id, updatedDiagnosis);
+            toast({ title: "Avance Guardado", description: `Registro de OT ${selectedOt.id} actualizado en la nube.` });
+        } catch (error) {
+            toast({ title: "Error al guardar", variant: "destructive" });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const updateDiagnosis = (section: keyof RegistroBanco, field: string, value: any) => {
+        setDiagnosis(prev => ({
+            ...prev,
+            [section]: {
+                ...(prev[section] as any),
+                [field]: value
+            }
+        }));
+    };
+
+    const updateChecklist = (section: 'inspeccion' | 'calidad', fieldId: string, value: any) => {
+        setDiagnosis(prev => ({
+            ...prev,
+            [section]: {
+                ...(prev[section] as any),
+                checklist: {
+                    ...(prev[section] as any).checklist,
+                    [fieldId]: value
+                }
+            }
+        }));
+    };
+
+    const updateMedicion = (section: 'inspeccion' | 'calidad', table: string, field: string, value: string) => {
+        setDiagnosis(prev => {
+            const currentSection = prev[section] as any;
+            return {
+                ...prev,
+                [section]: {
+                    ...currentSection,
+                    mediciones: {
+                        ...currentSection.mediciones,
+                        [table]: {
+                            ...currentSection.mediciones[table],
+                            [field]: value
+                        }
+                    }
+                }
+            };
+        });
+    };
+
+    const equipmentType = diagnosis.metadata?.mode || 'motor';
     const tabs = ["recepcion", "inspeccion", "bobinado", "mecanizados", "repuestos", "calidad"];
+
+    const otFiltered = allOts.filter(ot => 
+        ot.status !== 'Finalizado' && 
+        (ot.id.toUpperCase().includes(otSearch.toUpperCase()) || 
+         ot.cliente?.toUpperCase().includes(otSearch.toUpperCase()))
+    ).slice(0, 5);
 
     return (
         <div className="p-4 md:p-8 space-y-6 bg-muted/30 min-h-screen pb-24">
@@ -209,32 +449,54 @@ export default function BenchTerminalSimulator() {
                         <Terminal className="h-8 w-8" />
                     </div>
                     <div>
-                        <h1 className="text-2xl font-headline font-black tracking-tight uppercase">Simulador de Terminal</h1>
+                        <h1 className="text-2xl font-headline font-black tracking-tight uppercase">Terminal de Banco</h1>
                         <p className="text-muted-foreground text-sm font-medium flex items-center gap-2">
-                            <Settings2 className="h-4 w-4" /> Mapeo Digital 1:1 con Planillas
+                            <Settings2 className="h-4 w-4" /> Registro de Diagnóstico y Ensayos
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3 bg-white p-3 rounded-2xl shadow-sm border-2 border-primary/10">
-                    <div className="grid gap-1">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground px-1">Modo de Terminal</Label>
-                        <Select value={equipmentType} onValueChange={setEquipmentType}>
-                            <SelectTrigger className="h-10 w-[220px] font-bold border-none bg-muted/20">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="motor">Motor</SelectItem>
-                                <SelectItem value="bomba">Bomba</SelectItem>
-                                <SelectItem value="generador">Generador / Alternador</SelectItem>
-                                <SelectItem value="soldadora">Máquina de Soldar</SelectItem>
-                            </SelectContent>
-                        </Select>
+                <div className="flex flex-col gap-2 w-full md:w-[400px]">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground px-1">Cargar Orden de Trabajo</Label>
+                    <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                            placeholder="Nº OT o Cliente..." 
+                            className="pl-10 h-12 bg-white font-bold"
+                            value={otSearch}
+                            onChange={(e) => {
+                                setOtSearch(e.target.value);
+                                if (selectedOt) setSelectedOt(null);
+                            }}
+                        />
+                        {otSearch.length > 1 && !selectedOt && (
+                            <div className="absolute z-50 top-full mt-1 w-full bg-card border rounded-md shadow-xl max-h-48 overflow-y-auto">
+                                {otFiltered.map(ot => (
+                                    <div 
+                                        key={ot.id} 
+                                        className="p-3 hover:bg-muted cursor-pointer flex justify-between items-center border-b last:border-b-0"
+                                        onClick={() => handleOtSelect(ot)}
+                                    >
+                                        <div>
+                                            <p className="font-bold text-sm font-mono">{ot.id}</p>
+                                            <p className="text-xs text-muted-foreground">{ot.cliente}</p>
+                                        </div>
+                                        <Badge variant="outline">{ot.type}</Badge>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
 
-            <Card className="max-w-6xl mx-auto border-none shadow-2xl rounded-[2rem] overflow-hidden bg-background">
+            {!selectedOt ? (
+                <div className="max-w-6xl mx-auto py-20 text-center space-y-4 opacity-40">
+                    <ClipboardList className="h-20 w-20 mx-auto" />
+                    <h2 className="text-2xl font-black uppercase">Seleccione una OT para comenzar</h2>
+                </div>
+            ) : (
+            <Card className="max-w-6xl mx-auto border-none shadow-2xl rounded-[2rem] overflow-hidden bg-background animate-in fade-in zoom-in-95 duration-300">
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                     <TabsList className="w-full justify-start h-16 bg-muted/50 p-2 gap-2 rounded-none overflow-x-auto no-scrollbar">
                         <TabsTrigger value="recepcion" className="rounded-xl h-full px-6 data-[state=active]:shadow-md">
@@ -270,26 +532,36 @@ export default function BenchTerminalSimulator() {
                                         <div className="grid grid-cols-2 gap-6">
                                             <div className="col-span-2 space-y-1.5">
                                                 <Label className="uppercase text-[10px] font-black opacity-60">Cliente</Label>
-                                                <p className="text-2xl font-black text-primary">ACINDAR S.A.</p>
+                                                <p className="text-2xl font-black text-primary">{selectedOt.cliente}</p>
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label className="uppercase text-[10px] font-black opacity-60">Marca / Modelo</Label>
-                                                <p className="text-base font-bold">WEG / W22 PREMIUM</p>
+                                                <p className="text-base font-bold">{selectedOt.marca} / {selectedOt.modelo || 'N/A'}</p>
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label className="uppercase text-[10px] font-black opacity-60">Potencia / RPM</Label>
-                                                <p className="text-base font-bold">75 HP / 1500 RPM</p>
+                                                <p className="text-base font-bold">{selectedOt.power} / {selectedOt.rpm} RPM</p>
                                             </div>
                                         </div>
                                     </div>
                                     <div className="grid gap-4">
                                         <div className="grid gap-2">
                                             <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Falla Aparente</Label>
-                                            <Textarea className="bg-muted/10 border-2 rounded-2xl h-24" placeholder="Describa lo observado en la recepción..." />
+                                            <Textarea 
+                                                className="bg-muted/10 border-2 rounded-2xl h-24" 
+                                                placeholder="Describa lo observado en la recepción..." 
+                                                value={diagnosis.recepcion.fallaAparente}
+                                                onChange={(e) => updateDiagnosis('recepcion', 'fallaAparente', e.target.value)}
+                                            />
                                         </div>
                                         <div className="grid gap-2">
                                             <Label className="font-black uppercase text-[10px] text-primary px-1">Trabajo Solicitado</Label>
-                                            <Textarea className="bg-primary/5 border-primary/20 border-2 rounded-2xl h-24" placeholder="Indique la instrucción del cliente..." />
+                                            <Textarea 
+                                                className="bg-primary/5 border-primary/20 border-2 rounded-2xl h-24" 
+                                                placeholder="Indique la instrucción del cliente..." 
+                                                value={diagnosis.recepcion.trabajoSolicitado}
+                                                onChange={(e) => updateDiagnosis('recepcion', 'trabajoSolicitado', e.target.value)}
+                                            />
                                         </div>
                                     </div>
                                 </div>
@@ -299,10 +571,12 @@ export default function BenchTerminalSimulator() {
                                             <Camera className="h-12 w-12" />
                                         </div>
                                         <div>
-                                            <h4 className="text-2xl font-black uppercase tracking-tighter">Capturar Ingreso</h4>
-                                            <p className="text-sm text-muted-foreground max-w-[200px] mx-auto">Registre fotos del equipo tal cual llega al taller</p>
+                                            <h4 className="text-2xl font-black uppercase tracking-tighter">Fotos de Ingreso</h4>
+                                            <p className="text-sm text-muted-foreground max-w-[200px] mx-auto">
+                                                {selectedOt.entryImageUrls?.length || 0} fotos registradas
+                                            </p>
                                         </div>
-                                        <Button size="lg" className="rounded-xl h-14 px-10 text-lg font-bold">ABRIR CÁMARA</Button>
+                                        <Button size="lg" className="rounded-xl h-14 px-10 text-lg font-bold">VER / SUBIR</Button>
                                     </div>
                                     <div className="p-4 bg-blue-50 border-2 border-blue-100 rounded-2xl">
                                         <div className="flex items-center gap-2 text-blue-700 font-black text-[10px] uppercase mb-1">
@@ -316,218 +590,176 @@ export default function BenchTerminalSimulator() {
                             </div>
                         </TabsContent>
 
-                        {/* 2. INSPECCION Y MEDICIONES UNIFICADAS */}
+                        {/* 2. INSPECCION */}
                         <TabsContent value="inspeccion" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
                             {equipmentType === 'generador' ? (
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                                    {/* Columna 1: Desarme y Mecánica */}
                                     <div className="space-y-6">
-                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                            <Wrench className="h-5 w-5 text-primary" /> Diagnóstico
-                                        </h3>
+                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Wrench className="h-5 w-5 text-primary" /> Diagnóstico</h3>
                                         <div className="space-y-3">
-                                            <CheckItem label="Desarmado Completo" />
-                                            <DualActionCheckItem label="Control Tablero" />
-                                            <CheckItem label="Balanceo" />
+                                            <CheckItem label="Desarmado Completo" fieldId="desarmado_completo" data={diagnosis.inspeccion.checklist} onDataChange={(f, v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="Control Tablero" fieldId="control_tablero" data={diagnosis.inspeccion.checklist} onDataChange={(f, v) => updateChecklist('inspeccion', f, v)} />
+                                            <CheckItem label="Balanceo" fieldId="balanceo" data={diagnosis.inspeccion.checklist} onDataChange={(f, v) => updateChecklist('inspeccion', f, v)} />
                                         </div>
                                     </div>
-
-                                    {/* Columna 2: Electrónica y Notas */}
                                     <div className="space-y-6">
-                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                            <Zap className="h-5 w-5 text-primary" /> Electrónica
-                                        </h3>
+                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Zap className="h-5 w-5 text-primary" /> Electrónica</h3>
                                         <div className="space-y-3">
-                                            <DualActionCheckItem label="Control de Diodos" />
-                                            <DualActionCheckItem label="Control de AVR" />
+                                            <DualActionCheckItem label="Control de Diodos" fieldId="control_diodos" data={diagnosis.inspeccion.checklist} onDataChange={(f, v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="Control de AVR" fieldId="control_avr" data={diagnosis.inspeccion.checklist} onDataChange={(f, v) => updateChecklist('inspeccion', f, v)} />
                                             <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
                                                 <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Observaciones del Desarme</Label>
-                                                <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Hallazgos durante la inspección..." />
+                                                <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" value={diagnosis.inspeccion.observaciones} onChange={(e) => updateDiagnosis('inspeccion', 'observaciones', e.target.value)} />
                                             </div>
                                         </div>
                                     </div>
-
-                                    {/* Columna 3: Mediciones */}
                                     <div className="space-y-6">
-                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                            <Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada
-                                        </h3>
+                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada</h3>
                                         <div className="space-y-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} defaultUnit="V" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.genera || {}} onValueChange={(f, v) => updateMedicion('inspeccion', 'genera', f, v)} defaultUnit="V" />
                                         </div>
                                     </div>
                                 </div>
                             ) : equipmentType === 'soldadora' ? (
                                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                                    {/* Columna 1: Acción Simple */}
                                     <div className="space-y-4">
-                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
-                                            <Wrench className="h-4 w-4" /> Mecánica
-                                        </h3>
+                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2"><Wrench className="h-4 w-4" /> Mecánica</h3>
                                         <div className="space-y-2">
-                                            <CheckItem label="DESARMADO COMPLETO" />
-                                            <CheckItem label="CONTROL DE BOBINADO" />
-                                            <CheckItem label="LAVADO Y SECADO AL HORNO" />
-                                            <CheckItem label="CONTROL DE TRANSFORMADOR" />
-                                            <CheckItem label="DESCONEXIÓN, DESM. Y MONTAJE" />
+                                            <CheckItem label="DESARMADO COMPLETO" fieldId="desarmado_completo" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <CheckItem label="CONTROL DE BOBINADO" fieldId="control_bobinado" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <CheckItem label="LAVADO Y SECADO AL HORNO" fieldId="lavado_secado" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <CheckItem label="CONTROL DE TRANSFORMADOR" fieldId="control_transformador" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <CheckItem label="DESCONEXIÓN, DESM. Y MONTAJE" fieldId="desconexion_montaje" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
                                         </div>
                                     </div>
-
-                                    {/* Columna 2: Dual Check Electrónica */}
                                     <div className="space-y-4">
-                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
-                                            <Zap className="h-4 w-4" /> Potencia
-                                        </h3>
+                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2"><Zap className="h-4 w-4" /> Potencia</h3>
                                         <div className="space-y-2">
-                                            <DualActionCheckItem label="CONTROL PUENTE RECTIFICADOR" />
-                                            <DualActionCheckItem label="CONTROL PUENTE (DIODOS)" />
-                                            <DualActionCheckItem label="CONTROL FORZADOR DE AIRE" />
-                                            <DualActionCheckItem label="CONTROL CABLE ALIMENTACION" />
-                                            <DualActionCheckItem label="CONTROL CABLE PINZA Y MAZA" />
+                                            <DualActionCheckItem label="CONTROL PUENTE RECTIFICADOR" fieldId="puente_rect" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="CONTROL PUENTE (DIODOS)" fieldId="puente_diodos" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="CONTROL FORZADOR DE AIRE" fieldId="forzador" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="CONTROL CABLE ALIMENTACION" fieldId="cable_alim" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="CONTROL CABLE PINZA Y MAZA" fieldId="cable_pinza" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
                                         </div>
                                     </div>
-
-                                    {/* Columna 3: Dual Check Accesorios */}
                                     <div className="space-y-4">
-                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
-                                            <Settings2 className="h-4 w-4" /> Accesorios
-                                        </h3>
+                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2"><Settings2 className="h-4 w-4" /> Accesorios</h3>
                                         <div className="space-y-2">
-                                            <DualActionCheckItem label="CONTROL LLAVES INTERRUPTORAS" />
-                                            <DualActionCheckItem label="CONTROL LLAVES CONMUTADORAS" />
-                                            <DualActionCheckItem label="CONTROL LLAVES VARIAS" />
-                                            <DualActionCheckItem label="CONTROL RUEDAS" />
-                                            <DualActionCheckItem label="CONTROL CHASIS Y CHAPAS" />
+                                            <DualActionCheckItem label="CONTROL LLAVES INTERRUPTORAS" fieldId="llaves_interr" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="CONTROL LLAVES CONMUTADORAS" fieldId="llaves_conmut" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="CONTROL LLAVES VARIAS" fieldId="llaves_varias" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="CONTROL RUEDAS" fieldId="ruedas" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
+                                            <DualActionCheckItem label="CONTROL CHASIS Y CHAPAS" fieldId="chasis" data={diagnosis.inspeccion.checklist} onDataChange={(f,v) => updateChecklist('inspeccion', f, v)} />
                                         </div>
                                     </div>
-
-                                    {/* Columna 4: Mediciones y Otros */}
                                     <div className="space-y-4">
-                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
-                                            <Activity className="h-4 w-4" /> Ensayos
-                                        </h3>
+                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2"><Activity className="h-4 w-4" /> Ensayos</h3>
                                         <div className="space-y-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onValueChange={(f,v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onValueChange={(f,v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onValueChange={(f,v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
                                             <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
                                                 <Label className="font-black uppercase text-[9px] text-muted-foreground px-1">Otros Hallazgos</Label>
-                                                <Textarea className="bg-background border-2 rounded-xl h-24 text-xs" placeholder="Tareas especiales o notas no contempladas..." />
+                                                <Textarea className="bg-background border-2 rounded-xl h-24 text-xs" value={diagnosis.inspeccion.observaciones} onChange={(e) => updateDiagnosis('inspeccion', 'observaciones', e.target.value)} />
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="grid lg:grid-cols-12 gap-8">
-                                    {/* Columna Izquierda: Checklist y Observaciones */}
                                     <div className="lg:col-span-4 space-y-6">
                                         <div className="space-y-3">
-                                            <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                                <Wrench className="h-5 w-5 text-primary" /> Checklist
-                                            </h3>
-                                            
-                                            {(equipmentType === 'motor' || equipmentType === 'bomba') && (
-                                                <>
-                                                    <CheckItem label="Desarmado Completo" />
-                                                    <CheckItem label="Control de Bobinado" />
-                                                    <CheckItem label="Balanceo de Rotor" />
-                                                </>
-                                            )}
+                                            <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Wrench className="h-5 w-5 text-primary" /> Checklist</h3>
+                                            <CheckItem label="Desarmado Completo" fieldId="desarmado_completo" data={diagnosis.inspeccion.checklist} onDataChange={(f, v) => updateChecklist('inspeccion', f, v)} />
+                                            <CheckItem label="Control de Bobinado" fieldId="control_bobinado" data={diagnosis.inspeccion.checklist} onDataChange={(f, v) => updateChecklist('inspeccion', f, v)} />
+                                            <CheckItem label="Balanceo de Rotor" fieldId="balanceo_rotor" data={diagnosis.inspeccion.checklist} onDataChange={(f, v) => updateChecklist('inspeccion', f, v)} />
                                         </div>
                                         <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
                                             <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Observaciones del Desarme</Label>
-                                            <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Hallazgos durante la inspección..." />
+                                            <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" value={diagnosis.inspeccion.observaciones} onChange={(e) => updateDiagnosis('inspeccion', 'observaciones', e.target.value)} />
                                         </div>
                                     </div>
-
-                                    {/* Columna Derecha: Mediciones */}
                                     <div className="lg:col-span-8">
-                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                            <Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada
-                                        </h3>
-                                        
+                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada</h3>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
-                                            <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onValueChange={(f, v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
+                                            <MeasurementGrid title="Resistencia Óhmica" labels={['UV', 'VW', 'WU']} values={diagnosis.inspeccion.mediciones.resistencia} onValueChange={(f, v) => updateMedicion('inspeccion', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.inspeccion.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'resistencia', 'unidad', u)} />
                                         </div>
                                     </div>
                                 </div>
                             )}
                         </TabsContent>
 
-                        {/* 3. BOBINADO (DISEÑO MATRIZ COMPACTA) */}
+                        {/* 3. BOBINADO */}
                         <TabsContent value="bobinado" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
                             <div className="space-y-8">
                                 <div className="flex items-center justify-between p-6 border-2 border-primary/10 rounded-[2rem] bg-primary/5">
                                     <div className="flex items-center gap-4">
-                                        <div className={cn("p-3 rounded-2xl shadow-lg transition-colors", requiresWinding ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
+                                        <div className={cn("p-3 rounded-2xl shadow-lg transition-colors", diagnosis.bobinado.requiere ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
                                             <Zap className="h-8 w-8" />
                                         </div>
                                         <div>
                                             <h3 className="text-xl font-black uppercase tracking-tighter">¿Requiere Bobinado a Nuevo?</h3>
-                                            <p className="text-sm text-muted-foreground font-medium">Active esta option para detallar las especificaciones técnicas</p>
+                                            <p className="text-sm text-muted-foreground font-medium">Active esta opción para detallar las especificaciones técnicas</p>
                                         </div>
                                     </div>
-                                    <Switch checked={requiresWinding} onCheckedChange={setRequiresWinding} className="scale-150 data-[state=checked]:bg-primary" />
+                                    <Switch checked={diagnosis.bobinado.requiere} onCheckedChange={(v) => updateDiagnosis('bobinado', 'requiere', v)} className="scale-150 data-[state=checked]:bg-primary" />
                                 </div>
 
-                                <div className={cn("grid grid-cols-1 md:grid-cols-3 gap-4 transition-all duration-500", !requiresWinding && "opacity-30 pointer-events-none grayscale select-none")}>
-                                    
-                                    {/* FILA 1 */}
+                                <div className={cn("grid grid-cols-1 md:grid-cols-3 gap-4 transition-all duration-500", !diagnosis.bobinado.requiere && "opacity-30 pointer-events-none grayscale select-none")}>
                                     <WindingGridItem label="Clase Térmica">
                                         <div className="flex items-center justify-around w-full">
-                                            <div className="flex items-center gap-3">
-                                                <span className="text-lg font-black text-primary">F</span>
-                                                <Checkbox 
-                                                    className="h-8 w-8 rounded-lg border-2" 
-                                                    checked={windingClass === 'F'} 
-                                                    onCheckedChange={() => setWindingClass(windingClass === 'F' ? null : 'F')}
-                                                />
-                                            </div>
-                                            <div className="h-10 w-px bg-muted mx-2" />
-                                            <div className="flex items-center gap-3">
-                                                <span className="text-lg font-black text-primary">H</span>
-                                                <Checkbox 
-                                                    className="h-8 w-8 rounded-lg border-2" 
-                                                    checked={windingClass === 'H'} 
-                                                    onCheckedChange={() => setWindingClass(windingClass === 'H' ? null : 'H')}
-                                                />
-                                            </div>
+                                            {['F', 'H'].map(c => (
+                                                <div key={c} className="flex items-center gap-3">
+                                                    <span className="text-lg font-black text-primary">{c}</span>
+                                                    <Checkbox 
+                                                        className="h-8 w-8 rounded-lg border-2" 
+                                                        checked={diagnosis.bobinado.clase === c} 
+                                                        onCheckedChange={() => updateDiagnosis('bobinado', 'clase', diagnosis.bobinado.clase === c ? null : c)}
+                                                    />
+                                                </div>
+                                            ))}
                                         </div>
                                     </WindingGridItem>
 
                                     {equipmentType === 'generador' ? (
                                         <WindingGridItem label="Partes a Bobinar">
                                             <div className="flex flex-col gap-1 w-full">
-                                                <div className="flex items-center justify-between px-1">
-                                                    <span className="text-[9px] font-bold uppercase">Campo</span>
-                                                    <Checkbox className="h-5 w-5 rounded border-2" />
-                                                </div>
-                                                <div className="flex items-center justify-between px-1">
-                                                    <span className="text-[9px] font-bold uppercase">Excitatriz</span>
-                                                    <Checkbox className="h-5 w-5 rounded border-2" />
-                                                </div>
-                                                <div className="flex items-center justify-between px-1">
-                                                    <span className="text-[9px] font-bold uppercase">Rotor</span>
-                                                    <Checkbox className="h-5 w-5 rounded border-2" />
-                                                </div>
+                                                {['Campo', 'Excitatriz', 'Rotor'].map(p => (
+                                                    <div key={p} className="flex items-center justify-between px-1">
+                                                        <span className="text-[9px] font-bold uppercase">{p}</span>
+                                                        <Checkbox 
+                                                            className="h-5 w-5 rounded border-2" 
+                                                            checked={diagnosis.bobinado.partes.includes(p.toLowerCase())}
+                                                            onCheckedChange={(v) => {
+                                                                const current = diagnosis.bobinado.partes;
+                                                                updateDiagnosis('bobinado', 'partes', v ? [...current, p.toLowerCase()] : current.filter(x => x !== p.toLowerCase()));
+                                                            }}
+                                                        />
+                                                    </div>
+                                                ))}
                                             </div>
                                         </WindingGridItem>
                                     ) : equipmentType === 'soldadora' ? (
                                         <WindingGridItem label="Partes a Bobinar">
                                             <div className="flex flex-col gap-1 w-full">
-                                                <div className="flex items-center justify-between px-1">
-                                                    <span className="text-[10px] font-bold uppercase">Primario</span>
-                                                    <Checkbox className="h-6 w-6 rounded border-2" />
-                                                </div>
-                                                <div className="flex items-center justify-between px-1">
-                                                    <span className="text-[10px] font-bold uppercase">Secundario</span>
-                                                    <Checkbox className="h-6 w-6 rounded border-2" />
-                                                </div>
+                                                {['Primario', 'Secundario'].map(p => (
+                                                    <div key={p} className="flex items-center justify-between px-1">
+                                                        <span className="text-[10px] font-bold uppercase">{p}</span>
+                                                        <Checkbox 
+                                                            className="h-6 w-6 rounded border-2" 
+                                                            checked={diagnosis.bobinado.partes.includes(p.toLowerCase())}
+                                                            onCheckedChange={(v) => {
+                                                                const current = diagnosis.bobinado.partes;
+                                                                updateDiagnosis('bobinado', 'partes', v ? [...current, p.toLowerCase()] : current.filter(x => x !== p.toLowerCase()));
+                                                            }}
+                                                        />
+                                                    </div>
+                                                ))}
                                             </div>
                                         </WindingGridItem>
                                     ) : (
@@ -536,52 +768,44 @@ export default function BenchTerminalSimulator() {
                                                 <span className="text-xs font-black uppercase text-primary">¿Es de Aluminio?</span>
                                                 <Checkbox 
                                                     className="h-10 w-10 rounded-xl border-2" 
-                                                    checked={isAluminium}
-                                                    onCheckedChange={(v) => setIsAluminium(!!v)}
+                                                    checked={diagnosis.bobinado.aluminio}
+                                                    onCheckedChange={(v) => updateDiagnosis('bobinado', 'aluminio', !!v)}
                                                 />
                                             </div>
                                         </WindingGridItem>
                                     )}
 
                                     <WindingGridItem label="Aislante y Cuña">
-                                        <Input className="h-12 font-bold border-2 rounded-xl border-none bg-muted/20 text-sm" placeholder="Tipo / Material..." />
+                                        <Input className="h-12 font-bold border-2 rounded-xl border-none bg-muted/20 text-sm" placeholder="Tipo / Material..." value={diagnosis.bobinado.aislante_cuña} onChange={(e) => updateDiagnosis('bobinado', 'aislante_cuña', e.target.value)} />
                                     </WindingGridItem>
 
-                                    {/* FILA 2 */}
                                     <WindingGridItem label="Descripción de la Falla" span={2}>
-                                        <Textarea className="min-h-[60px] bg-muted/20 border-none rounded-xl font-medium text-sm" placeholder="Detalle el estado del bobinado quemado..." />
+                                        <Textarea className="min-h-[60px] bg-muted/20 border-none rounded-xl font-medium text-sm" placeholder="Detalle el estado del bobinado quemado..." value={diagnosis.bobinado.falla} onChange={(e) => updateDiagnosis('bobinado', 'falla', e.target.value)} />
                                     </WindingGridItem>
 
                                     <WindingGridItem label="Mecánica de Estator">
                                         <div className="flex items-center justify-between w-full px-2">
                                             <span className="text-xs font-black uppercase text-primary">¿Reparar Ranura?</span>
-                                            <Checkbox className="h-10 w-10 rounded-xl border-2" />
+                                            <Checkbox className="h-10 w-10 rounded-xl border-2" checked={diagnosis.bobinado.reparar_ranura} onCheckedChange={(v) => updateDiagnosis('bobinado', 'reparar_ranura', !!v)} />
                                         </div>
                                     </WindingGridItem>
 
-                                    {/* FILA 3: PROTECCION TERMICA */}
                                     <div className="md:col-span-3 p-6 border-2 border-primary/10 rounded-[2rem] bg-muted/5 space-y-6">
                                         <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-3">
-                                                <ShieldCheck className={cn("h-6 w-6 transition-colors", hasThermalProtection ? "text-primary" : "text-muted-foreground")} />
+                                                <ShieldCheck className={cn("h-6 w-6 transition-colors", diagnosis.bobinado.proteccion.enabled ? "text-primary" : "text-muted-foreground")} />
                                                 <h4 className="font-black text-sm uppercase tracking-widest text-primary">Protección Térmica</h4>
                                             </div>
-                                            <Switch checked={hasThermalProtection} onCheckedChange={setHasThermalProtection} className="data-[state=checked]:bg-primary" />
+                                            <Switch checked={diagnosis.bobinado.proteccion.enabled} onCheckedChange={(v) => updateDiagnosis('bobinado', 'proteccion', { ...diagnosis.bobinado.proteccion, enabled: v })} className="data-[state=checked]:bg-primary" />
                                         </div>
                                         
-                                        <div className={cn("grid grid-cols-3 gap-6 transition-all", !hasThermalProtection && "opacity-20 grayscale pointer-events-none")}>
-                                            <div className="space-y-2 text-center">
-                                                <Label className="text-[10px] font-black uppercase opacity-60">Klixon (Cant.)</Label>
-                                                <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl bg-background" />
-                                            </div>
-                                            <div className="space-y-2 text-center">
-                                                <Label className="text-[10px] font-black uppercase opacity-60">PTC (Cant.)</Label>
-                                                <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl bg-background" />
-                                            </div>
-                                            <div className="space-y-2 text-center">
-                                                <Label className="text-[10px] font-black uppercase opacity-60">PT100 (Cant.)</Label>
-                                                <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl bg-background" />
-                                            </div>
+                                        <div className={cn("grid grid-cols-3 gap-6 transition-all", !diagnosis.bobinado.proteccion.enabled && "opacity-20 grayscale pointer-events-none")}>
+                                            {['klixon', 'ptc', 'pt100'].map(p => (
+                                                <div key={p} className="space-y-2 text-center">
+                                                    <Label className="text-[10px] font-black uppercase opacity-60">{p} (Cant.)</Label>
+                                                    <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl bg-background" value={(diagnosis.bobinado.proteccion as any)[p]} onChange={(e) => updateDiagnosis('bobinado', 'proteccion', { ...diagnosis.bobinado.proteccion, [p]: e.target.value })} />
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
                                 </div>
@@ -593,7 +817,7 @@ export default function BenchTerminalSimulator() {
                             <div className="space-y-8">
                                 <div className="flex items-center justify-between p-6 border-2 border-primary/10 rounded-[2rem] bg-primary/5">
                                     <div className="flex items-center gap-4">
-                                        <div className={cn("p-3 rounded-2xl shadow-lg transition-colors", requiresMachining ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
+                                        <div className={cn("p-3 rounded-2xl shadow-lg transition-colors", diagnosis.mecanizado.requiere ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
                                             <Settings2 className="h-8 w-8" />
                                         </div>
                                         <div>
@@ -601,182 +825,138 @@ export default function BenchTerminalSimulator() {
                                             <p className="text-sm text-muted-foreground font-medium">Active esta opción para detallar los trabajos de precisión requeridos</p>
                                         </div>
                                     </div>
-                                    <Switch checked={requiresMachining} onCheckedChange={setRequiresMachining} className="scale-150 data-[state=checked]:bg-primary" />
+                                    <Switch checked={diagnosis.mecanizado.requiere} onCheckedChange={(v) => updateDiagnosis('mecanizado', 'requiere', v)} className="scale-150 data-[state=checked]:bg-primary" />
                                 </div>
 
-                                <div className={cn("space-y-6 transition-all duration-500", !requiresMachining && "opacity-30 pointer-events-none grayscale select-none")}>
-                                    <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                        <Settings2 className="h-6 w-6 text-primary" /> Control de Tornería
-                                    </h3>
+                                <div className={cn("space-y-6 transition-all duration-500", !diagnosis.mecanizado.requiere && "opacity-30 pointer-events-none grayscale select-none")}>
+                                    <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Settings2 className="h-6 w-6 text-primary" /> Control de Tornería</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                        <MachiningCard label="Encamizar Tapa / Rodamiento" />
-                                        <MachiningCard label="Rellenar Eje / Rodamiento" />
-                                        <MachiningCard label="Reparar Eje / Retén" />
-                                        <MachiningCard label="Reparar Eje Ajuste Polea" hasExtremes={false} />
-                                        <MachiningCard label="Reparar Eje Ajuste Ventilador" hasExtremes={false} />
-                                        <MachiningCard label="Soldar Pata" hasExtremes={false} />
-                                        <MachiningCard label="Encamizar Pta Eje Inox Ajuste Sello" hasExtremes={false} />
-                                        <MachiningCard label="Encamizar Alojamiento Sello Tapa" hasExtremes={false} />
-                                        <MachiningCard label="Rellenar y Rec Pta Eje Inox Ajuste Sello" hasExtremes={false} />
-                                        
+                                        <MachiningCard label="Encamizar Tapa / Rodamiento" fieldId="encamizar_tapa" data={diagnosis.mecanizado.items} onDataChange={(f, v) => updateDiagnosis('mecanizado', 'items', { ...diagnosis.mecanizado.items, [f]: v })} />
+                                        <MachiningCard label="Rellenar Eje / Rodamiento" fieldId="rellenar_eje" data={diagnosis.mecanizado.items} onDataChange={(f, v) => updateDiagnosis('mecanizado', 'items', { ...diagnosis.mecanizado.items, [f]: v })} />
+                                        <MachiningCard label="Reparar Eje / Retén" fieldId="reparar_eje_reten" data={diagnosis.mecanizado.items} onDataChange={(f, v) => updateDiagnosis('mecanizado', 'items', { ...diagnosis.mecanizado.items, [f]: v })} />
+                                        <MachiningCard label="Reparar Eje Ajuste Polea" fieldId="ajuste_polea" data={diagnosis.mecanizado.items} onDataChange={(f, v) => updateDiagnosis('mecanizado', 'items', { ...diagnosis.mecanizado.items, [f]: v })} hasExtremes={false} />
+                                        <MachiningCard label="Reparar Eje Ajuste Ventilador" fieldId="ajuste_ventilador" data={diagnosis.mecanizado.items} onDataChange={(f, v) => updateDiagnosis('mecanizado', 'items', { ...diagnosis.mecanizado.items, [f]: v })} hasExtremes={false} />
+                                        <MachiningCard label="Soldar Pata" fieldId="soldar_pata" data={diagnosis.mecanizado.items} onDataChange={(f, v) => updateDiagnosis('mecanizado', 'items', { ...diagnosis.mecanizado.items, [f]: v })} hasExtremes={false} />
+                                        <MachiningCard label="Encamizar Pta Eje Inox Ajuste Sello" fieldId="encamizar_eje_inox" data={diagnosis.mecanizado.items} onDataChange={(f, v) => updateDiagnosis('mecanizado', 'items', { ...diagnosis.mecanizado.items, [f]: v })} hasExtremes={false} />
+                                        <MachiningCard label="Encamizar Alojamiento Sello Tapa" fieldId="encamizar_aloj_sello" data={diagnosis.mecanizado.items} onDataChange={(f, v) => updateDiagnosis('mecanizado', 'items', { ...diagnosis.mecanizado.items, [f]: v })} hasExtremes={false} />
+                                        <MachiningCard label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" fieldId="rellenar_eje_inox" data={diagnosis.mecanizado.items} onDataChange={(f, v) => updateDiagnosis('mecanizado', 'items', { ...diagnosis.mecanizado.items, [f]: v })} hasExtremes={false} />
                                         <div className="p-4 border-2 border-dashed rounded-2xl flex items-center gap-4 bg-muted/10 md:col-span-2 lg:col-span-3">
                                             <div className="flex flex-col gap-1 min-w-[120px]">
                                                 <span className="text-[10px] font-black uppercase text-muted-foreground">Otras Tareas</span>
                                                 <p className="text-[8px] text-muted-foreground italic">Especiales de torno</p>
                                             </div>
-                                            <Textarea placeholder="Describa tareas especiales de tornería no contempladas anteriormente..." className="bg-transparent border-none text-xs flex-1 min-h-[48px] resize-none" />
+                                            <Textarea placeholder="Describa tareas especiales..." className="bg-transparent border-none text-xs flex-1 min-h-[48px] resize-none" value={diagnosis.mecanizado.otros} onChange={(e) => updateDiagnosis('mecanizado', 'otros', e.target.value)} />
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </TabsContent>
 
-                        {/* 5. REPUESTOS (DISEÑO MATRIZ 4x4) */}
+                        {/* 5. REPUESTOS */}
                         <TabsContent value="repuestos" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
                             <div className="space-y-6">
-                                <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                    <ShieldCheck className="h-6 w-6 text-primary" /> Necesidad de Repuestos
-                                </h3>
-                                
+                                <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2"><ShieldCheck className="h-6 w-6 text-primary" /> Necesidad de Repuestos</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    {/* FILA 1: CONEXION Y CHASIS */}
-                                    <SparePartRow label="CAMBIO BORNERA" />
-                                    <SparePartRow label="CAMBIO CAJA CONEX." />
-                                    <SparePartRow label="CANCAMO" />
-                                    <SparePartRow label="CAPUCHON" />
-
-                                    {/* FILA 2: RODAMIENTOS Y SELLOS DE EJE */}
-                                    <SparePartRow label="RODAMIENTO LM" />
-                                    <SparePartRow label="RODAMIENTO LOM" />
-                                    <SparePartRow label="RETEN/ VRING LM" />
-                                    <SparePartRow label="RETEN/ VRING LOM" />
-
-                                    {/* FILA 3: ETAPA HIDRÁULICA (SOLO BOMBAS) */}
-                                    {(equipmentType === 'bomba' || equipmentType === 'motor') && (
+                                    <SparePartRow label="CAMBIO BORNERA" fieldId="bornera" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="CAMBIO CAJA CONEX." fieldId="caja_conex" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="CANCAMO" fieldId="cancamo" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="CAPUCHON" fieldId="capuchon" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="RODAMIENTO LM" fieldId="rod_lm" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="RODAMIENTO LOM" fieldId="rod_lom" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="RETEN/ VRING LM" fieldId="reten_lm" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="RETEN/ VRING LOM" fieldId="reten_lom" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    {equipmentType === 'bomba' && (
                                         <>
-                                            <div className={cn("contents", equipmentType === 'motor' && "hidden")}>
-                                                <SparePartRow label="SELLO" />
-                                                <SparePartRow label="IMPULSOR" />
-                                                <SparePartRow label="DIFUSOR" />
-                                                <SparePartRow label="SUPLEMENTO SELLO" />
-                                            </div>
+                                            <SparePartRow label="SELLO" fieldId="sello" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                            <SparePartRow label="IMPULSOR" fieldId="impulsor" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                            <SparePartRow label="DIFUSOR" fieldId="difusor" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                            <SparePartRow label="SUPLEMENTO SELLO" fieldId="suplemento" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
                                         </>
                                     )}
-
-                                    {/* FILA 4: ACCESORIOS Y OTROS */}
-                                    <SparePartRow label="VENTILADOR" />
-                                    <SparePartRow label="ALEMITES" />
+                                    <SparePartRow label="VENTILADOR" fieldId="ventilador" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="ALEMITES" fieldId="alemites" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
                                     <div className="flex flex-col gap-2 p-4 border-2 border-dashed rounded-xl bg-muted/10 lg:col-span-2 h-full">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-[10px] font-black uppercase text-muted-foreground">Otros Materiales</span>
-                                        </div>
-                                        <Textarea placeholder="Indique pernos, juntas, etc..." className="flex-1 bg-transparent border-none text-xs min-h-[38px] resize-none" />
+                                        <span className="text-[10px] font-black uppercase text-muted-foreground">Otros Materiales</span>
+                                        <Textarea placeholder="Indique pernos, juntas, etc..." className="flex-1 bg-transparent border-none text-xs min-h-[38px] resize-none" value={diagnosis.repuestos.otros?.detail || ''} onChange={(e) => updateDiagnosis('repuestos', 'otros', { requested: true, detail: e.target.value })} />
                                     </div>
                                 </div>
                             </div>
                         </TabsContent>
 
-                        {/* 6. CALIDAD (REDISEÑO UNIFICADO POR EQUIPO) */}
+                        {/* 6. CALIDAD */}
                         <TabsContent value="calidad" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
                             {equipmentType === 'soldadora' ? (
                                 <div className="space-y-6">
-                                    <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                        <CheckCircle2 className="h-5 w-5 text-primary" /> Certificación de Salida
-                                    </h3>
+                                    <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Certificación de Salida</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                        {/* Columna Izquierda + Centro: Procesos y Notas */}
                                         <div className="md:col-span-2 space-y-6">
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                                                {/* Columna 1: Procesos Finales */}
                                                 <div className="space-y-3">
-                                                    <CheckItem label="LIMPIEZA GENERAL" />
-                                                    <CheckItem label="ARMADO" />
-                                                    <CheckItem label="PINTURA" />
+                                                    <CheckItem label="LIMPIEZA GENERAL" fieldId="limpieza" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
+                                                    <CheckItem label="ARMADO" fieldId="armado" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
+                                                    <CheckItem label="PINTURA" fieldId="pintura" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
                                                 </div>
-                                                {/* Columna 2: Pruebas Dinámicas */}
                                                 <div className="space-y-3">
-                                                    <CheckItem label="CONTROL Y PRUEBA" />
-                                                    <CheckItem label="PRUEBA VACÍO" />
-                                                    <CheckItem label="PRUEBA CARGA" />
+                                                    <CheckItem label="CONTROL Y PRUEBA" fieldId="control" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
+                                                    <CheckItem label="PRUEBA VACÍO" fieldId="vacio" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
+                                                    <CheckItem label="PRUEBA CARGA" fieldId="carga" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
                                                 </div>
                                             </div>
-                                            {/* Notas reubicadas en el espacio sobrante con altura controlada */}
-                                            <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
+                                            <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 h-28 shadow-inner">
                                                 <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Notas / Observaciones Adicionales</Label>
-                                                <Textarea className="bg-background border-2 rounded-xl h-28 text-sm" placeholder="Detalle cualquier hallazgo relevante durante las pruebas de carga o el armado final..." />
+                                                <Textarea className="bg-background border-2 rounded-xl text-sm h-full" value={diagnosis.calidad.notas} onChange={(e) => updateDiagnosis('calidad', 'notas', e.target.value)} />
                                             </div>
                                         </div>
-                                        {/* Columna Derecha: Mediciones de Salida */}
                                         <div className="space-y-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Aislación a masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.calidad.mediciones.aislacion_fases} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a masa" labels={['U', 'V', 'W']} values={diagnosis.calidad.mediciones.aislacion_masa} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onValueChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
                                         </div>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="grid lg:grid-cols-12 gap-8">
-                                    {/* Columna Izquierda: Checklist Final */}
                                     <div className="lg:col-span-4 space-y-6">
                                         <div className="space-y-3">
-                                            <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                                <CheckCircle2 className="h-5 w-5 text-primary" /> Procesos Finales
-                                            </h3>
-                                            
-                                            <CheckItem label="Limpieza y Armado" />
-                                            <CheckItem label="LAVADO Y SECADO AL HORNO" />
-                                            <CheckItem label="SELLADO TAPAS/SALIDA CABLES" />
-                                            <CheckItem label="ARENADO" />
-                                            
+                                            <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Procesos Finales</h3>
+                                            <CheckItem label="Limpieza y Armado" fieldId="limpieza_armado" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
+                                            <CheckItem label="LAVADO Y SECADO AL HORNO" fieldId="lavado_secado" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
+                                            <CheckItem label="SELLADO TAPAS/SALIDA CABLES" fieldId="sellado_tapas" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
+                                            <CheckItem label="ARENADO" fieldId="arenado" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
                                             <div className="p-4 border rounded-xl space-y-3 bg-muted/50 shadow-sm">
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-xs font-bold uppercase tracking-tight">Pintura</span>
-                                                    <Checkbox 
-                                                        className="h-8 w-8 rounded-lg" 
-                                                        checked={pinturaEnabled} 
-                                                        onCheckedChange={(v) => setPinturaEnabled(!!v)} 
-                                                    />
+                                                    <Checkbox className="h-8 w-8 rounded-lg" checked={diagnosis.calidad.pintura.enabled} onCheckedChange={(v) => updateDiagnosis('calidad', 'pintura', { ...diagnosis.calidad.pintura, enabled: !!v })} />
                                                 </div>
-                                                {pinturaEnabled && (
+                                                {diagnosis.calidad.pintura.enabled && (
                                                     <div className="animate-in slide-in-from-top-2 duration-200">
                                                         <Label className="text-[10px] font-black uppercase text-muted-foreground mb-1.5 block px-1">Tipo de Pintura</Label>
-                                                        <Select defaultValue="sintetica">
-                                                            <SelectTrigger className="h-10 bg-background border-2 font-bold">
-                                                                <SelectValue />
-                                                            </SelectTrigger>
-                                                            <SelectContent>
-                                                                <SelectItem value="sintetica">Sintética</SelectItem>
-                                                                <SelectItem value="epoxi">Epoxi</SelectItem>
-                                                            </SelectContent>
+                                                        <Select value={diagnosis.calidad.pintura.tipo} onValueChange={(v) => updateDiagnosis('calidad', 'pintura', { ...diagnosis.calidad.pintura, tipo: v })}>
+                                                            <SelectTrigger className="h-10 bg-background border-2 font-bold"><SelectValue /></SelectTrigger>
+                                                            <SelectContent><SelectItem value="sintetica">Sintética</SelectItem><SelectItem value="epoxi">Epoxi</SelectItem></SelectContent>
                                                         </Select>
                                                     </div>
                                                 )}
                                             </div>
                                         </div>
                                     </div>
-
-                                    {/* Columna Derecha: Mediciones de Salida */}
                                     <div className="lg:col-span-8 space-y-6">
-                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                            <Activity className="h-5 w-5 text-primary" /> Ensayos de Salida
-                                        </h3>
-                                        
+                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Ensayos de Salida</h3>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.calidad.mediciones.aislacion_fases} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.calidad.mediciones.aislacion_masa} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
                                             {equipmentType === 'generador' ? (
-                                                <MeasurementGrid title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} defaultUnit="V" />
+                                                <MeasurementGrid title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.genera || {}} onValueChange={(f,v) => updateMedicion('calidad', 'genera', f, v)} defaultUnit="V" />
                                             ) : (
-                                                <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
-                                            )}
-                                            {equipmentType !== 'generador' && (
-                                                <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
+                                                <>
+                                                    <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onValueChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
+                                                    <MeasurementGrid title="Resistencia Óhmica" labels={['UV', 'VW', 'WU']} values={diagnosis.calidad.mediciones.resistencia} onValueChange={(f,v) => updateMedicion('calidad', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.calidad.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('calidad', 'resistencia', 'unidad', u)} />
+                                                </>
                                             )}
                                         </div>
-                                        
                                         <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
                                             <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Nota / Observación Adicional</Label>
-                                            <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Detalle cualquier observación final de los ensayos o armado..." />
+                                            <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" value={diagnosis.calidad.notas} onChange={(e) => updateDiagnosis('calidad', 'notas', e.target.value)} />
                                         </div>
                                     </div>
                                 </div>
@@ -794,15 +974,17 @@ export default function BenchTerminalSimulator() {
                         </Button>
                         
                         <div className="flex items-center gap-4">
-                            <Button variant="outline" className="rounded-2xl h-14 px-8 border-2 font-black text-primary hover:bg-primary/5">
+                            <Button 
+                                variant="outline" 
+                                className="rounded-2xl h-14 px-8 border-2 font-black text-primary hover:bg-primary/5"
+                                onClick={handleSave}
+                                disabled={isSaving}
+                            >
+                                {isSaving ? <Loader2 className="h-6 w-6 animate-spin mr-2" /> : <Save className="mr-2 h-6 w-6" />}
                                 GUARDAR AVANCE
                             </Button>
                             
-                            {activeTab === 'calidad' ? (
-                                <Button className="rounded-2xl h-14 px-10 font-black bg-green-600 hover:bg-green-700 text-lg shadow-xl shadow-green-200">
-                                    <Save className="mr-2 h-6 w-6" /> FINALIZAR INSPECCIÓN
-                                </Button>
-                            ) : (
+                            {activeTab !== 'calidad' && (
                                 <Button onClick={() => {
                                     const currentIndex = tabs.indexOf(activeTab);
                                     if (currentIndex < tabs.length - 1) setActiveTab(tabs[currentIndex + 1]);
@@ -814,11 +996,12 @@ export default function BenchTerminalSimulator() {
                     </CardFooter>
                 </Tabs>
             </Card>
+            )}
 
             {/* Status Bar */}
             <div className="max-w-6xl mx-auto flex items-center justify-center gap-4 py-6 opacity-60">
                 <div className="h-3 w-3 rounded-full bg-green-500 animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.8)]" />
-                <p className="text-xs font-black uppercase tracking-[0.2em]">Conexión Activa • Base de Datos Centralizada • Terminal 01-B</p>
+                <p className="text-xs font-black uppercase tracking-[0.2em]">Conexión Activa • Base de Datos Centralizada • Terminal {user?.name}</p>
             </div>
         </div>
     );

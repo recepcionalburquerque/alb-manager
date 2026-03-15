@@ -27,6 +27,86 @@ export interface OTMilestones {
   retiro?: number;
 }
 
+// --- Bench Terminal Diagnosis Structure ---
+
+export interface RegistroBancoMediciones {
+  u?: string;
+  v?: string;
+  w?: string;
+  uv?: string;
+  uw?: string;
+  vw?: string;
+  wu?: string;
+  l1?: string;
+  l2?: string;
+  l3?: string;
+  unidad?: string;
+}
+
+export interface RegistroBanco {
+  metadata: {
+    operarioId: string;
+    operarioName: string;
+    lastUpdate: number;
+    mode: 'motor' | 'bomba' | 'generador' | 'soldadora';
+  };
+  recepcion: {
+    fallaAparente: string;
+    trabajoSolicitado: string;
+  };
+  inspeccion: {
+    checklist: Record<string, boolean | { status: 'ok' | 'change' | null, detail?: string }>;
+    observaciones: string;
+    mediciones: {
+      aislacion_fases: RegistroBancoMediciones;
+      aislacion_masa: RegistroBancoMediciones;
+      consumo: RegistroBancoMediciones;
+      resistencia: RegistroBancoMediciones;
+      genera?: RegistroBancoMediciones;
+    };
+  };
+  bobinado: {
+    requiere: boolean;
+    clase: 'F' | 'H' | null;
+    aluminio: boolean;
+    partes: string[]; // ['campo', 'excitatriz', 'rotor'] or ['primario', 'secundario']
+    aislante_cuña: string;
+    falla: string;
+    reparar_ranura: boolean;
+    proteccion: {
+      klixon: string;
+      ptc: string;
+      pt100: string;
+      enabled: boolean;
+    };
+  };
+  mecanizado: {
+    requiere: boolean;
+    items: Record<string, { 
+      lm?: boolean; 
+      lom?: boolean; 
+      notas_lm?: string; 
+      notas_lom?: string; 
+      checked?: boolean; 
+      notas?: string; 
+    }>;
+    otros: string;
+  };
+  repuestos: Record<string, { requested: boolean; detail: string }>;
+  calidad: {
+    checklist: Record<string, boolean>;
+    pintura: { enabled: boolean; tipo: string };
+    notas: string;
+    mediciones: {
+      aislacion_fases: RegistroBancoMediciones;
+      aislacion_masa: RegistroBancoMediciones;
+      consumo: RegistroBancoMediciones;
+      resistencia: RegistroBancoMediciones;
+      genera?: RegistroBancoMediciones;
+    };
+  };
+}
+
 export interface OT {
   id: string;
   type: string;
@@ -59,6 +139,9 @@ export interface OT {
   isOutsourced?: boolean;
   informe?: Partial<DatosInformeTecnico>;
   
+  // Bench Terminal Data
+  registroBanco?: RegistroBanco;
+
   // Phase 1: Administrative Data
   montoCotizado?: number;
   nroCotizacion?: string;
