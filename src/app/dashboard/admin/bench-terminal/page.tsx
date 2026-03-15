@@ -685,29 +685,34 @@ export default function BenchTerminalSimulator() {
                                         <CheckCircle2 className="h-5 w-5 text-primary" /> Certificación de Salida
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                        {/* Columna 1: Procesos Finales */}
-                                        <div className="space-y-3">
-                                            <CheckItem label="LIMPIEZA GENERAL" />
-                                            <CheckItem label="ARMADO" />
-                                            <CheckItem label="PINTURA" />
+                                        {/* Columna Izquierda + Centro: Procesos y Notas */}
+                                        <div className="md:col-span-2 space-y-6">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                                {/* Columna 1: Procesos Finales */}
+                                                <div className="space-y-3">
+                                                    <CheckItem label="LIMPIEZA GENERAL" />
+                                                    <CheckItem label="ARMADO" />
+                                                    <CheckItem label="PINTURA" />
+                                                </div>
+                                                {/* Columna 2: Pruebas Dinámicas */}
+                                                <div className="space-y-3">
+                                                    <CheckItem label="CONTROL Y PRUEBA" />
+                                                    <CheckItem label="PRUEBA VACÍO" />
+                                                    <CheckItem label="PRUEBA CARGA" />
+                                                </div>
+                                            </div>
+                                            {/* Notas reubicadas en el espacio sobrante */}
+                                            <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner h-full">
+                                                <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Notas / Observaciones Adicionales</Label>
+                                                <Textarea className="bg-background border-2 rounded-xl h-full min-h-[120px] text-sm" placeholder="Detalle cualquier hallazgo relevante durante las pruebas de carga o el armado final..." />
+                                            </div>
                                         </div>
-                                        {/* Columna 2: Pruebas Dinámicas */}
-                                        <div className="space-y-3">
-                                            <CheckItem label="CONTROL Y PRUEBA" />
-                                            <CheckItem label="PRUEBA VACÍO" />
-                                            <CheckItem label="PRUEBA CARGA" />
-                                        </div>
-                                        {/* Columna 3: Mediciones de Salida */}
+                                        {/* Columna Derecha: Mediciones de Salida */}
                                         <div className="space-y-4">
                                             <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Aislación a masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
                                             <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
                                         </div>
-                                    </div>
-                                    {/* Renglón Final: Notas */}
-                                    <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
-                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Notas / Observaciones Adicionales</Label>
-                                        <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Detalle cualquier hallazgo relevante durante las pruebas de carga o el armado final..." />
                                     </div>
                                 </div>
                             ) : (
