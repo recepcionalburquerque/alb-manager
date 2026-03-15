@@ -24,7 +24,8 @@ import {
     ChevronLeft,
     Terminal,
     Settings2,
-    Activity
+    Activity,
+    Edit
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -379,7 +380,7 @@ export default function BenchTerminalSimulator() {
                     </CardContent>
 
                     <CardFooter className="bg-muted/20 p-6 flex justify-between items-center border-t">
-                        <Button variant="ghost" onClick={() => {
+                        <Button variant="outline" onClick={() => {
                             const tabs = ["recepcion", "inspeccion", "mediciones", "mecanizados", "repuestos", "calidad"];
                             const currentIndex = tabs.indexOf(activeTab);
                             if (currentIndex > 0) setActiveTab(tabs[currentIndex - 1]);
