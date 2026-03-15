@@ -667,8 +667,14 @@ export default function BenchTerminalSimulator() {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
                                         <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                        <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
-                                        <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
+                                        {equipmentType === 'generador' ? (
+                                            <MeasurementGrid title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} defaultUnit="V" />
+                                        ) : (
+                                            <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
+                                        )}
+                                        {equipmentType !== 'generador' && (
+                                            <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
+                                        )}
                                     </div>
                                     
                                     <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
