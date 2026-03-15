@@ -560,15 +560,10 @@ export default function BenchTerminalSimulator() {
                                             )}
                                         </div>
                                     </div>
-                                    
-                                    <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
-                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Nota / Observación Adicional</Label>
-                                        <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Detalle cualquier observación final de los ensayos o armado..." />
-                                    </div>
                                 </div>
 
                                 {/* Columna Derecha: Mediciones de Salida */}
-                                <div className="lg:col-span-8">
+                                <div className="lg:col-span-8 space-y-6">
                                     <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
                                         <Activity className="h-5 w-5 text-primary" /> Ensayos de Salida
                                     </h3>
@@ -580,12 +575,9 @@ export default function BenchTerminalSimulator() {
                                         <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
                                     </div>
                                     
-                                    <div className="mt-6 p-6 border-2 border-green-100 rounded-3xl bg-green-50 space-y-4">
-                                        <h4 className="text-xs font-black uppercase text-green-700 tracking-widest text-center">Validación de Seguridad de Salida</h4>
-                                        <div className="flex items-center justify-between p-4 bg-white rounded-2xl border-2 border-green-200 shadow-sm">
-                                            <span className="text-sm font-bold text-green-800">ENSAIO DE HIPOT / ALTA TENSIÓN FINAL</span>
-                                            <Badge className="bg-green-600 px-6 py-1.5 text-xs font-black">APROBADO</Badge>
-                                        </div>
+                                    <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
+                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Nota / Observación Adicional</Label>
+                                        <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Detalle cualquier observación final de los ensayos o armado..." />
                                     </div>
                                 </div>
                             </div>
