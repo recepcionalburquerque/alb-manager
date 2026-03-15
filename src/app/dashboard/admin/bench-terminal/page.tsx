@@ -274,7 +274,7 @@ export default function BenchTerminalSimulator() {
                                                 <CheckItem label="Desarmado Completo" />
                                                 <CheckItem label="Control Bobinado Campo" extraLabel="Incluye Excitatriz" />
                                                 <CheckItem label="Control Bobinado Rotor" />
-                                                <CheckItem label="Control Placa AVR / Diodos" />
+                                                <CheckItem label="Control Diodos / AVR" />
                                                 <CheckItem label="Control de Tablero" />
                                             </>
                                         )}
@@ -408,17 +408,6 @@ export default function BenchTerminalSimulator() {
                                                 <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl bg-background" />
                                             </div>
                                         </div>
-                                    </div>
-                                </div>
-
-                                {/* TIP TÉCNICO */}
-                                <div className={cn("p-6 bg-yellow-50 border-2 border-yellow-100 rounded-[2rem] flex items-start gap-4 transition-opacity", !requiresWinding && "opacity-0")}>
-                                    <AlertTriangle className="h-8 w-8 text-yellow-600 flex-shrink-0" />
-                                    <div className="space-y-1">
-                                        <p className="text-yellow-800 font-black text-xs uppercase tracking-tight">Recordatorio de Ingeniería</p>
-                                        <p className="text-yellow-700 text-sm font-medium leading-tight">
-                                            Si se realiza cambio de material (Aluminio a Cobre), verifique la sección del conductor para no alterar la curva de torque del motor.
-                                        </p>
                                     </div>
                                 </div>
                             </div>
