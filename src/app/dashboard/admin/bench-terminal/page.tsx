@@ -453,16 +453,35 @@ export default function BenchTerminalSimulator() {
                                         </div>
                                     </WindingGridItem>
 
-                                    <WindingGridItem label="Conductor">
-                                        <div className="flex items-center justify-between w-full px-2">
-                                            <span className="text-xs font-black uppercase text-primary">¿Es de Aluminio?</span>
-                                            <Checkbox 
-                                                className="h-10 w-10 rounded-xl border-2" 
-                                                checked={isAluminium}
-                                                onCheckedChange={(v) => setIsAluminium(!!v)}
-                                            />
-                                        </div>
-                                    </WindingGridItem>
+                                    {equipmentType === 'generador' ? (
+                                        <WindingGridItem label="Partes a Bobinar">
+                                            <div className="flex flex-col gap-1 w-full">
+                                                <div className="flex items-center justify-between px-1">
+                                                    <span className="text-[9px] font-bold uppercase">Campo</span>
+                                                    <Checkbox className="h-5 w-5 rounded border-2" />
+                                                </div>
+                                                <div className="flex items-center justify-between px-1">
+                                                    <span className="text-[9px] font-bold uppercase">Excitatriz</span>
+                                                    <Checkbox className="h-5 w-5 rounded border-2" />
+                                                </div>
+                                                <div className="flex items-center justify-between px-1">
+                                                    <span className="text-[9px] font-bold uppercase">Rotor</span>
+                                                    <Checkbox className="h-5 w-5 rounded border-2" />
+                                                </div>
+                                            </div>
+                                        </WindingGridItem>
+                                    ) : (
+                                        <WindingGridItem label="Conductor">
+                                            <div className="flex items-center justify-between w-full px-2">
+                                                <span className="text-xs font-black uppercase text-primary">¿Es de Aluminio?</span>
+                                                <Checkbox 
+                                                    className="h-10 w-10 rounded-xl border-2" 
+                                                    checked={isAluminium}
+                                                    onCheckedChange={(v) => setIsAluminium(!!v)}
+                                                />
+                                            </div>
+                                        </WindingGridItem>
+                                    )}
 
                                     <WindingGridItem label="Aislante y Cuña">
                                         <Input className="h-12 font-bold border-2 rounded-xl border-none bg-muted/20 text-sm" placeholder="Tipo / Material..." />
