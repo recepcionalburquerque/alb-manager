@@ -151,6 +151,9 @@ export default function BenchTerminalSimulator() {
     // Machining States
     const [requiresMachining, setRequiresMachining] = useState(false);
 
+    // Calidad States
+    const [pinturaEnabled, setPinturaEnabled] = useState(false);
+
     const tabs = ["recepcion", "inspeccion", "bobinado", "mecanizados", "repuestos", "calidad"];
 
     return (
@@ -517,32 +520,72 @@ export default function BenchTerminalSimulator() {
                             </div>
                         </TabsContent>
 
-                        {/* 6. CALIDAD */}
+                        {/* 6. CALIDAD (REDISEÑO UNIFICADO) */}
                         <TabsContent value="calidad" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
-                            <div className="grid lg:grid-cols-2 gap-10">
-                                <div className="space-y-4">
-                                    <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                        <CheckCircle2 className="h-6 w-6 text-primary" /> Procesos de Salida
-                                    </h3>
-                                    <CheckItem label="Limpieza Final y Armado" />
-                                    <CheckItem label="Lavado y Secado al Horno" />
-                                    <CheckItem label="Sellado de Tapas / Salida" />
-                                    <CheckItem label="Control de Pintura" />
-                                    <div className="p-6 border-2 border-green-100 rounded-3xl bg-green-50 space-y-4">
-                                        <h4 className="text-xs font-black uppercase text-green-700">Validación de Seguridad</h4>
-                                        <div className="flex items-center justify-between p-4 bg-white rounded-2xl border-2 border-green-200">
-                                            <span className="text-sm font-bold text-green-800">ENSAIO DE HIPOT / ALTA TENSIÓN</span>
-                                            <Badge className="bg-green-600 px-4 py-1 text-xs">APROBADO</Badge>
+                            <div className="grid lg:grid-cols-12 gap-8">
+                                {/* Columna Izquierda: Checklist Final */}
+                                <div className="lg:col-span-4 space-y-6">
+                                    <div className="space-y-3">
+                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
+                                            <CheckCircle2 className="h-5 w-5 text-primary" /> Procesos Finales
+                                        </h3>
+                                        
+                                        <CheckItem label="Limpieza y Armado" />
+                                        <CheckItem label="Lavado y Secado al Horno" />
+                                        <CheckItem label="Sellado de Tapas / Salida" />
+                                        <CheckItem label="Arenado" />
+                                        
+                                        <div className="p-4 border rounded-xl space-y-3 bg-muted/5 shadow-sm">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-bold uppercase tracking-tight">Pintura</span>
+                                                <Checkbox 
+                                                    className="h-8 w-8 rounded-lg" 
+                                                    checked={pinturaEnabled} 
+                                                    onCheckedChange={(v) => setPinturaEnabled(!!v)} 
+                                                />
+                                            </div>
+                                            {pinturaEnabled && (
+                                                <div className="animate-in slide-in-from-top-2 duration-200">
+                                                    <Label className="text-[10px] font-black uppercase text-muted-foreground mb-1.5 block px-1">Tipo de Pintura</Label>
+                                                    <Select defaultValue="sintetica">
+                                                        <SelectTrigger className="h-10 bg-background border-2 font-bold">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="sintetica">Sintética</SelectItem>
+                                                            <SelectItem value="epoxi">Epoxi</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
+                                    
+                                    <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
+                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Nota / Observación Adicional</Label>
+                                        <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Detalle cualquier observación final de los ensayos o armado..." />
+                                    </div>
                                 </div>
-                                <div className="space-y-4">
-                                    <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                        <Activity className="h-5 w-5 text-primary" /> Mediciones Finales
+
+                                {/* Columna Derecha: Mediciones de Salida */}
+                                <div className="lg:col-span-8">
+                                    <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
+                                        <Activity className="h-5 w-5 text-primary" /> Ensayos de Salida
                                     </h3>
+                                    
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <MeasurementGrid title="Aislación de Salida" labels={['U', 'V', 'W']} defaultUnit="GΩ" />
+                                        <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                        <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
                                         <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
+                                        <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
+                                    </div>
+                                    
+                                    <div className="mt-6 p-6 border-2 border-green-100 rounded-3xl bg-green-50 space-y-4">
+                                        <h4 className="text-xs font-black uppercase text-green-700 tracking-widest text-center">Validación de Seguridad de Salida</h4>
+                                        <div className="flex items-center justify-between p-4 bg-white rounded-2xl border-2 border-green-200 shadow-sm">
+                                            <span className="text-sm font-bold text-green-800">ENSAIO DE HIPOT / ALTA TENSIÓN FINAL</span>
+                                            <Badge className="bg-green-600 px-6 py-1.5 text-xs font-black">APROBADO</Badge>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
