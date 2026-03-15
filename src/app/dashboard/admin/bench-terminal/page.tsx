@@ -67,24 +67,38 @@ const MachiningCard = ({ label, hasExtremes = true }: { label: string, hasExtrem
     <div className="p-4 border-2 rounded-2xl bg-background space-y-3 shadow-sm hover:border-primary/30 transition-colors">
         <div className="flex items-start justify-between gap-4">
             <span className="text-xs font-black uppercase leading-tight flex-1">{label}</span>
-            {hasExtremes && (
-                <div className="flex gap-3">
+            {!hasExtremes && <Checkbox className="h-6 w-6 rounded-md" />}
+        </div>
+        
+        {hasExtremes ? (
+            <div className="space-y-3">
+                <div className="flex items-center gap-3">
                     <div className="flex flex-col items-center gap-1">
                         <span className="text-[8px] font-bold text-muted-foreground">LM</span>
                         <Checkbox className="h-6 w-6 rounded-md" />
                     </div>
+                    <div className="relative flex-1">
+                        <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
+                        <Input placeholder="Notas LM..." className="pl-8 h-9 text-xs bg-muted/30 border-none italic" />
+                    </div>
+                </div>
+                <div className="flex items-center gap-3">
                     <div className="flex flex-col items-center gap-1">
                         <span className="text-[8px] font-bold text-muted-foreground">LOM</span>
                         <Checkbox className="h-6 w-6 rounded-md" />
                     </div>
+                    <div className="relative flex-1">
+                        <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
+                        <Input placeholder="Notas LOM..." className="pl-8 h-9 text-xs bg-muted/30 border-none italic" />
+                    </div>
                 </div>
-            )}
-            {!hasExtremes && <Checkbox className="h-6 w-6 rounded-md" />}
-        </div>
-        <div className="relative">
-            <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
-            <Input placeholder="Medidas / Tolerancia / Notas..." className="pl-8 h-9 text-xs bg-muted/30 border-none italic" />
-        </div>
+            </div>
+        ) : (
+            <div className="relative">
+                <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
+                <Input placeholder="Medidas / Tolerancia / Notas..." className="pl-8 h-9 text-xs bg-muted/30 border-none italic" />
+            </div>
+        )}
     </div>
 );
 
@@ -133,6 +147,9 @@ export default function BenchTerminalSimulator() {
     const [windingClass, setWindingClass] = useState<'F' | 'H' | null>(null);
     const [isAluminium, setIsAluminium] = useState(false);
     const [hasThermalProtection, setHasThermalProtection] = useState(false);
+
+    // Machining States
+    const [requiresMachining, setRequiresMachining] = useState(false);
 
     const tabs = ["recepcion", "inspeccion", "bobinado", "mecanizados", "repuestos", "calidad"];
 
@@ -415,22 +432,37 @@ export default function BenchTerminalSimulator() {
 
                         {/* 4. MECANIZADOS */}
                         <TabsContent value="mecanizados" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
-                            <div className="space-y-6">
-                                <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                    <Settings2 className="h-6 w-6 text-primary" /> Control de Tornería
-                                </h3>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    <MachiningCard label="Encamizar Tapa / Rodamiento" />
-                                    <MachiningCard label="Rellenar Eje / Rodamiento" />
-                                    <MachiningCard label="Reparar Eje / Retén" />
-                                    <MachiningCard label="Reparar Eje Ajuste Polea" hasExtremes={false} />
-                                    <MachiningCard label="Reparar Eje Ajuste Ventilador" hasExtremes={false} />
-                                    <MachiningCard label="Soldar Pata" hasExtremes={false} />
-                                    <MachiningCard label="Encamizar Pta Eje Inox Ajuste Sello" hasExtremes={false} />
-                                    <MachiningCard label="Encamizar Alojamiento Sello Tapa" hasExtremes={false} />
-                                    <div className="p-4 border-2 border-dashed rounded-2xl flex flex-col gap-2 bg-muted/10">
-                                        <span className="text-[10px] font-black uppercase text-muted-foreground">Otras Tareas</span>
-                                        <Textarea placeholder="Describa tareas especiales de torno..." className="bg-transparent border-none text-xs flex-1" />
+                            <div className="space-y-8">
+                                <div className="flex items-center justify-between p-6 border-2 border-primary/10 rounded-[2rem] bg-primary/5">
+                                    <div className="flex items-center gap-4">
+                                        <div className={cn("p-3 rounded-2xl shadow-lg transition-colors", requiresMachining ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
+                                            <Settings2 className="h-8 w-8" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-xl font-black uppercase tracking-tighter">¿Requiere Mecanizado / Tornería?</h3>
+                                            <p className="text-sm text-muted-foreground font-medium">Active esta opción para detallar los trabajos de precisión requeridos</p>
+                                        </div>
+                                    </div>
+                                    <Switch checked={requiresMachining} onCheckedChange={setRequiresMachining} className="scale-150 data-[state=checked]:bg-primary" />
+                                </div>
+
+                                <div className={cn("space-y-6 transition-all duration-500", !requiresMachining && "opacity-30 pointer-events-none grayscale select-none")}>
+                                    <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2">
+                                        <Settings2 className="h-6 w-6 text-primary" /> Control de Tornería
+                                    </h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                        <MachiningCard label="Encamizar Tapa / Rodamiento" />
+                                        <MachiningCard label="Rellenar Eje / Rodamiento" />
+                                        <MachiningCard label="Reparar Eje / Retén" />
+                                        <MachiningCard label="Reparar Eje Ajuste Polea" hasExtremes={false} />
+                                        <MachiningCard label="Reparar Eje Ajuste Ventilador" hasExtremes={false} />
+                                        <MachiningCard label="Soldar Pata" hasExtremes={false} />
+                                        <MachiningCard label="Encamizar Pta Eje Inox Ajuste Sello" hasExtremes={false} />
+                                        <MachiningCard label="Encamizar Alojamiento Sello Tapa" hasExtremes={false} />
+                                        <div className="p-4 border-2 border-dashed rounded-2xl flex flex-col gap-2 bg-muted/10">
+                                            <span className="text-[10px] font-black uppercase text-muted-foreground">Otras Tareas</span>
+                                            <Textarea placeholder="Describa tareas especiales de torno..." className="bg-transparent border-none text-xs flex-1" />
+                                        </div>
                                     </div>
                                 </div>
                             </div>
