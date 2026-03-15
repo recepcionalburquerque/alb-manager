@@ -107,10 +107,10 @@ const SparePartRow = ({ label, showCode = true }: { label: string, showCode?: bo
         <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
                 <Checkbox className="h-6 w-6 rounded-md" />
-                <span className="text-sm font-bold uppercase tracking-tight text-primary">{label}</span>
+                <span className="text-[10px] font-bold uppercase tracking-tight text-primary leading-none">{label}</span>
             </div>
         </div>
-        {showCode && <Input placeholder="Indicar Modelo / Medida / Código..." className="h-9 bg-muted/20 border-dashed text-xs" />}
+        {showCode && <Input placeholder="Detalle..." className="h-8 bg-muted/20 border-dashed text-[10px]" />}
     </div>
 );
 
@@ -177,7 +177,8 @@ export default function BenchTerminalSimulator() {
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="motor">Motor / Bomba</SelectItem>
+                                <SelectItem value="motor">Motor</SelectItem>
+                                <SelectItem value="bomba">Bomba</SelectItem>
                                 <SelectItem value="generador">Generador / Alternador</SelectItem>
                                 <SelectItem value="soldadora">Máquina de Soldar</SelectItem>
                             </SelectContent>
@@ -278,7 +279,7 @@ export default function BenchTerminalSimulator() {
                                             <Wrench className="h-5 w-5 text-primary" /> Checklist
                                         </h3>
                                         
-                                        {equipmentType === 'motor' && (
+                                        {(equipmentType === 'motor' || equipmentType === 'bomba') && (
                                             <>
                                                 <CheckItem label="Desarmado Completo" />
                                                 <CheckItem label="Control de Bobinado" />
@@ -309,7 +310,7 @@ export default function BenchTerminalSimulator() {
                                         )}
                                     </div>
                                     <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
-                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Observaciones Técnicas</Label>
+                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Observaciones del Desarme</Label>
                                         <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Hallazgos durante la inspección..." />
                                     </div>
                                 </div>
@@ -386,12 +387,12 @@ export default function BenchTerminalSimulator() {
                                     </WindingGridItem>
 
                                     <WindingGridItem label="Aislante y Cuña">
-                                        <Input className="h-12 font-bold border-2 rounded-xl border-none bg-muted/20" placeholder="Tipo / Material..." />
+                                        <Input className="h-12 font-bold border-2 rounded-xl border-none bg-muted/20 text-sm" placeholder="Tipo / Material..." />
                                     </WindingGridItem>
 
                                     {/* FILA 2 */}
                                     <WindingGridItem label="Descripción de la Falla" span={2}>
-                                        <Textarea className="min-h-[60px] bg-muted/20 border-none rounded-xl font-medium" placeholder="Detalle el estado del bobinado quemado..." />
+                                        <Textarea className="min-h-[60px] bg-muted/20 border-none rounded-xl font-medium text-sm" placeholder="Detalle el estado del bobinado quemado..." />
                                     </WindingGridItem>
 
                                     <WindingGridItem label="Mecánica de Estator">
@@ -473,45 +474,44 @@ export default function BenchTerminalSimulator() {
                             </div>
                         </TabsContent>
 
-                        {/* 5. REPUESTOS */}
+                        {/* 5. REPUESTOS (DISEÑO MATRIZ 4x4) */}
                         <TabsContent value="repuestos" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
                             <div className="space-y-6">
                                 <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2">
                                     <ShieldCheck className="h-6 w-6 text-primary" /> Necesidad de Repuestos
                                 </h3>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    <SparePartRow label="Rodamiento LM" />
-                                    <SparePartRow label="Rodamiento LOM" />
-                                    <SparePartRow label="Retén LM" />
-                                    <SparePartRow label="Ventilador" />
-                                    <SparePartRow label="Bornera" />
-                                    <SparePartRow label="Condensador" />
-                                    
-                                    {equipmentType === 'motor' && (
+                                
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                    {/* FILA 1: CONEXION Y CHASIS */}
+                                    <SparePartRow label="CAMBIO BORNERA" />
+                                    <SparePartRow label="CAMBIO CAJA CONEX." />
+                                    <SparePartRow label="CANCAMO" />
+                                    <SparePartRow label="CAPUCHON" />
+
+                                    {/* FILA 2: RODAMIENTOS Y SELLOS DE EJE */}
+                                    <SparePartRow label="RODAMIENTO LM" />
+                                    <SparePartRow label="RODAMIENTO LOM" />
+                                    <SparePartRow label="RETEN/ VRING LM" />
+                                    <SparePartRow label="RETEN/ VRING LOM" />
+
+                                    {/* FILA 3: ETAPA HIDRÁULICA (SOLO BOMBAS) */}
+                                    {equipmentType === 'bomba' && (
                                         <>
-                                            <SparePartRow label="Sello Mecánico" />
-                                            <SparePartRow label="Impulsor" />
+                                            <SparePartRow label="SELLO" />
+                                            <SparePartRow label="IMPULSOR" />
+                                            <SparePartRow label="DIFUSOR" />
+                                            <SparePartRow label="SUPLEMENTO SELLO" />
                                         </>
                                     )}
 
-                                    {equipmentType === 'generador' && (
-                                        <>
-                                            <SparePartRow label="Placa AVR" />
-                                            <SparePartRow label="Diodos (Kit)" />
-                                        </>
-                                    )}
-
-                                    {equipmentType === 'soldadora' && (
-                                        <>
-                                            <SparePartRow label="Puente Rectificador" />
-                                            <SparePartRow label="Llave Conmutadora" />
-                                            <SparePartRow label="Cable / Ficha" />
-                                        </>
-                                    )}
-
-                                    <div className="flex flex-col gap-2 p-4 border-2 border-dashed rounded-xl bg-muted/10">
-                                        <span className="text-[10px] font-black uppercase text-muted-foreground">Otros Materiales</span>
-                                        <Textarea placeholder="Indique pernos, juntas, etc..." className="flex-1 bg-transparent border-none text-xs" />
+                                    {/* FILA 4: ACCESORIOS Y OTROS */}
+                                    <SparePartRow label="VENTILADOR" />
+                                    <SparePartRow label="ALEMITES" />
+                                    <div className="flex flex-col gap-2 p-4 border-2 border-dashed rounded-xl bg-muted/10 lg:col-span-2 h-full">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-[10px] font-black uppercase text-muted-foreground">Otros Materiales</span>
+                                        </div>
+                                        <Textarea placeholder="Indique pernos, juntas, etc..." className="flex-1 bg-transparent border-none text-xs min-h-[38px] resize-none" />
                                     </div>
                                 </div>
                             </div>
