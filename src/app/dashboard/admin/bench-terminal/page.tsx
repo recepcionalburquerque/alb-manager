@@ -1,4 +1,3 @@
-
 // src/app/dashboard/admin/bench-terminal/page.tsx
 'use client';
 
@@ -701,10 +700,10 @@ export default function BenchTerminalSimulator() {
                                                     <CheckItem label="PRUEBA CARGA" />
                                                 </div>
                                             </div>
-                                            {/* Notas reubicadas en el espacio sobrante */}
-                                            <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner h-full">
+                                            {/* Notas reubicadas en el espacio sobrante con altura controlada */}
+                                            <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
                                                 <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Notas / Observaciones Adicionales</Label>
-                                                <Textarea className="bg-background border-2 rounded-xl h-full min-h-[120px] text-sm" placeholder="Detalle cualquier hallazgo relevante durante las pruebas de carga o el armado final..." />
+                                                <Textarea className="bg-background border-2 rounded-xl h-28 text-sm" placeholder="Detalle cualquier hallazgo relevante durante las pruebas de carga o el armado final..." />
                                             </div>
                                         </div>
                                         {/* Columna Derecha: Mediciones de Salida */}
