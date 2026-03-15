@@ -156,7 +156,7 @@ const VoucherHeader = ({ title }: { title: string }) => (
                 <p className="text-[7px] font-bold uppercase opacity-80 leading-none">Orden de Trabajo</p>
                 <p className="text-lg font-mono font-black leading-none">26-4690</p>
             </div>
-            <p className="text-[8px] font-bold mt-0.5 text-muted-foreground">INGRESADO: 20/05/2026</p>
+            <p className="text-[8px] font-bold mt-0.5 text-muted-foreground uppercase">INGRESADO: 20/05/2026</p>
         </div>
     </header>
 );
@@ -276,9 +276,9 @@ const ModernInspectionSheet = () => {
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <ModernMultiCheckItem label="ENCAMIZAR TAPA/ROD." showExtra extraLabel="LM/LOM" />
-                            <ModernMultiCheckItem label="RELLENAR EJE/ROD" showExtra extraLabel="LM/LOM" />
-                            <ModernMultiCheckItem label="REPARAR EJE/RETEN" showExtra extraLabel="LM/LOM" />
+                            <ModernMultiCheckItem label="ENCAMIZAR TAPA/ROD." />
+                            <ModernMultiCheckItem label="RELLENAR EJE/ROD" />
+                            <ModernMultiCheckItem label="REPARAR EJE/RETEN" />
                             <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
                             <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                         </div>
@@ -749,10 +749,10 @@ const ModernMachiningVoucher = () => {
                         <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                     </div>
                     <div className="flex flex-col">
-                        <CheckItem label="SOLDAR PATA" />
-                        <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
-                        <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
-                        <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
+                        <ModernCheckItem label="SOLDAR PATA" />
+                        <ModernCheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
+                        <ModernCheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
+                        <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
                     </div>
                 </div>
             </section>

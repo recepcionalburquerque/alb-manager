@@ -2,7 +2,7 @@
 // src/components/print-templates.tsx
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Logo } from '@/components/logo';
 import { 
     ClipboardList, 
@@ -27,7 +27,20 @@ const PrintContainer = ({ children }: { children: React.ReactNode }) => (
     </div>
 );
 
-const VoucherHeader = ({ title, otId, date }: { title: string, otId: string, date: number | string }) => (
+/**
+ * Helper component to avoid Hydration Mismatch on dates
+ */
+const SafeDateDisplay = ({ timestamp }: { timestamp?: number | string }) => {
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => setMounted(true), []);
+
+    if (!mounted) return <span className="font-mono">--/--/----</span>;
+
+    const dateToFormat = timestamp ? new Date(timestamp) : new Date();
+    return <span className="font-mono">{format(dateToFormat, 'dd/MM/yyyy')}</span>;
+};
+
+const VoucherHeader = ({ title, otId, date }: { title: string, otId: string, date?: number | string }) => (
     <header className="flex justify-between items-start mb-2 border-b-4 border-gray-900 pb-2">
         <div className="flex items-center gap-4">
             <Logo className="h-14 w-14 text-primary" />
@@ -41,7 +54,9 @@ const VoucherHeader = ({ title, otId, date }: { title: string, otId: string, dat
                 <p className="text-[8px] font-bold uppercase opacity-80 leading-none">Orden de Trabajo</p>
                 <p className="text-xl font-mono font-black leading-none">{otId}</p>
             </div>
-            <p className="text-[9px] font-bold mt-1 text-muted-foreground">FECHA: {typeof date === 'number' ? format(new Date(date), 'dd/MM/yyyy') : date}</p>
+            <p className="text-[9px] font-bold mt-1 text-muted-foreground uppercase">
+                FECHA: <SafeDateDisplay timestamp={date} />
+            </p>
         </div>
     </header>
 );
@@ -111,7 +126,9 @@ const EquipmentDataBlock = ({ ot }: { ot: OT }) => (
                     <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-widest">Fecha Entrega</span>
                     <div className="flex items-center gap-2 text-primary">
                         <Calendar className="h-4 w-4 opacity-70" />
-                        <span className="text-[10px] font-bold font-mono">{ot.deliveryDate ? format(new Date(ot.deliveryDate), 'dd/MM/yyyy') : '--/--/----'}</span>
+                        <span className="text-[10px] font-bold">
+                            <SafeDateDisplay timestamp={ot.deliveryDate} />
+                        </span>
                     </div>
                 </div>
             </div>
@@ -218,7 +235,7 @@ const SparePartRow = ({ label }: { label: string }) => (
 export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => {
     return (
         <PrintContainer>
-            <VoucherHeader title="Planilla de Inspección General" otId={ot.id} date={ot.milestones?.ingreso || Date.now()} />
+            <VoucherHeader title="Planilla de Inspección General" otId={ot.id} date={ot.milestones?.ingreso} />
             <EquipmentDataBlock ot={ot} />
             <DiagnosisBlock ot={ot} />
 
@@ -341,7 +358,7 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                 <div className="mt-auto pt-4 flex justify-between items-end border-t border-gray-800">
                     <div className="text-[8px] font-black italic">ALB MANAGER • SISTEMA DE GESTIÓN TÉCNICA</div>
                     <div className="border-2 border-dashed border-gray-800 rounded-lg w-[220px] py-2 text-center">
-                        <span className="text-[8px] font-bold text-gray-500 uppercase block mb-4">Firma Responsable Calidad</span>
+                        <span className="text-[8px] font-bold text-gray-400 uppercase block mb-4">Firma Responsable Calidad</span>
                         <div className="w-36 border-b border-gray-800 mx-auto"></div>
                     </div>
                 </div>
@@ -353,7 +370,7 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
 export const GeneratorSheet = ({ ot }: { ot: OT }) => {
     return (
         <PrintContainer>
-            <VoucherHeader title="Planilla de Presupuesto Interno: GENERADOR" otId={ot.id} date={ot.milestones?.ingreso || Date.now()} />
+            <VoucherHeader title="Planilla de Presupuesto Interno: GENERADOR" otId={ot.id} date={ot.milestones?.ingreso} />
             <EquipmentDataBlock ot={ot} />
             <DiagnosisBlock ot={ot} />
             
@@ -459,7 +476,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
 export const WeldingSheet = ({ ot }: { ot: OT }) => {
     return (
         <PrintContainer>
-            <VoucherHeader title="Planilla de Presupuesto Interno: MÁQUINA DE SOLDAR" otId={ot.id} date={ot.milestones?.ingreso || Date.now()} />
+            <VoucherHeader title="Planilla de Presupuesto Interno: MÁQUINA DE SOLDAR" otId={ot.id} date={ot.milestones?.ingreso} />
             <EquipmentDataBlock ot={ot} />
             <DiagnosisBlock ot={ot} />
             
@@ -554,7 +571,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
             <section className="flex-grow flex flex-col pt-2 border-t border-gray-800">
                 <SectionHeader title="Armado, Ensayo y Salida" icon={Activity} />
                 <div className="flex gap-4 items-start flex-grow">
-                    <div className="flex-1 space-y-1">
+                    <div className="flex-1 space-y-1.5">
                         <div className="grid grid-cols-2 gap-2">
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">CONTROL Y PRUEBA</span>
@@ -594,7 +611,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
 export const WindingVoucher = ({ ot }: { ot: OT }) => {
     return (
         <PrintContainer>
-            <VoucherHeader title="Vale de Autorización: BOBINADO" otId={ot.id} date={ot.milestones?.aprobacion || Date.now()} />
+            <VoucherHeader title="Vale de Autorización: BOBINADO" otId={ot.id} date={ot.milestones?.aprobacion} />
             <EquipmentDataBlock ot={ot} />
             <DiagnosisBlock ot={ot} />
 
@@ -650,7 +667,7 @@ export const WindingVoucher = ({ ot }: { ot: OT }) => {
 export const MachiningVoucher = ({ ot }: { ot: OT }) => {
     return (
         <PrintContainer>
-            <VoucherHeader title="Vale de Autorización: MECANIZADO" otId={ot.id} date={ot.milestones?.aprobacion || Date.now()} />
+            <VoucherHeader title="Vale de Autorización: MECANIZADO" otId={ot.id} date={ot.milestones?.aprobacion} />
             <EquipmentDataBlock ot={ot} />
             <DiagnosisBlock ot={ot} />
 
