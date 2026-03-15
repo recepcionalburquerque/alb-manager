@@ -102,6 +102,51 @@ const MachiningCard = ({ label, hasExtremes = true }: { label: string, hasExtrem
     </div>
 );
 
+const DualActionCheckItem = ({ label }: { label: string }) => {
+    const [status, setStatus] = useState<'ok' | 'change' | null>(null);
+    return (
+        <div className="p-4 border-2 rounded-2xl bg-background space-y-3 shadow-sm">
+            <span className="text-xs font-black uppercase leading-tight block">{label}</span>
+            <div className="flex items-center justify-between gap-2">
+                <div 
+                    className={cn(
+                        "flex items-center gap-3 p-2 rounded-xl flex-1 justify-center transition-colors cursor-pointer border-2",
+                        status === 'ok' ? "bg-primary/10 border-primary" : "bg-muted/20 border-transparent"
+                    )}
+                    onClick={() => setStatus(status === 'ok' ? null : 'ok')}
+                >
+                    <span className="text-[9px] font-black">OK</span>
+                    <Checkbox 
+                        className="h-6 w-6 rounded-md" 
+                        checked={status === 'ok'} 
+                        onCheckedChange={() => setStatus(status === 'ok' ? null : 'ok')}
+                    />
+                </div>
+                <div 
+                    className={cn(
+                        "flex items-center gap-3 p-2 rounded-xl flex-1 justify-center transition-colors cursor-pointer border-2",
+                        status === 'change' ? "bg-destructive/10 border-destructive" : "bg-muted/20 border-transparent"
+                    )}
+                    onClick={() => setStatus(status === 'change' ? null : 'change')}
+                >
+                    <span className="text-[9px] font-black text-destructive">CAMBIAR</span>
+                    <Checkbox 
+                        className="h-6 w-6 rounded-md border-destructive data-[state=checked]:bg-destructive" 
+                        checked={status === 'change'} 
+                        onCheckedChange={() => setStatus(status === 'change' ? null : 'change')}
+                    />
+                </div>
+            </div>
+            {status === 'change' && (
+                <div className="relative animate-in fade-in slide-in-from-top-1">
+                    <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
+                    <Input placeholder="Indique qué requiere cambio..." className="pl-8 h-9 text-xs bg-muted/30 border-none italic" />
+                </div>
+            )}
+        </div>
+    );
+};
+
 const SparePartRow = ({ label, showCode = true }: { label: string, showCode?: boolean }) => (
     <div className="flex flex-col gap-2 p-4 border rounded-xl bg-card">
         <div className="flex items-center justify-between">
@@ -115,7 +160,7 @@ const SparePartRow = ({ label, showCode = true }: { label: string, showCode?: bo
 );
 
 const CheckItem = ({ label, extraLabel }: { label: string, extraLabel?: string }) => (
-    <div className="flex items-center justify-between p-4 border rounded-xl hover:bg-muted/50 transition-colors">
+    <div className="flex items-center justify-between p-4 border rounded-xl hover:bg-muted/50 transition-colors bg-background">
         <div className="flex flex-col">
             <span className="text-xs font-bold uppercase tracking-tight leading-tight">{label}</span>
             {extraLabel && <span className="text-[10px] text-muted-foreground font-medium">{extraLabel}</span>}
@@ -293,10 +338,10 @@ export default function BenchTerminalSimulator() {
                                         {equipmentType === 'generador' && (
                                             <>
                                                 <CheckItem label="Desarmado Completo" />
-                                                <CheckItem label="Control Bobinado Campo" extraLabel="Incluye Excitatriz" />
-                                                <CheckItem label="Control Bobinado Rotor" />
-                                                <CheckItem label="Control Diodos / AVR" />
-                                                <CheckItem label="Control de Tablero" />
+                                                <DualActionCheckItem label="Control de Diodos" />
+                                                <DualActionCheckItem label="Control AVR" />
+                                                <DualActionCheckItem label="Control Tablero" />
+                                                <CheckItem label="Balanceo" />
                                             </>
                                         )}
 
@@ -498,12 +543,14 @@ export default function BenchTerminalSimulator() {
                                     <SparePartRow label="RETEN/ VRING LOM" />
 
                                     {/* FILA 3: ETAPA HIDRÁULICA (SOLO BOMBAS) */}
-                                    {equipmentType === 'bomba' && (
+                                    {(equipmentType === 'bomba' || equipmentType === 'motor') && (
                                         <>
-                                            <SparePartRow label="SELLO" />
-                                            <SparePartRow label="IMPULSOR" />
-                                            <SparePartRow label="DIFUSOR" />
-                                            <SparePartRow label="SUPLEMENTO SELLO" />
+                                            <div className={cn("contents", equipmentType === 'motor' && "hidden")}>
+                                                <SparePartRow label="SELLO" />
+                                                <SparePartRow label="IMPULSOR" />
+                                                <SparePartRow label="DIFUSOR" />
+                                                <SparePartRow label="SUPLEMENTO SELLO" />
+                                            </div>
                                         </>
                                     )}
 
@@ -531,9 +578,9 @@ export default function BenchTerminalSimulator() {
                                         </h3>
                                         
                                         <CheckItem label="Limpieza y Armado" />
-                                        <CheckItem label="Lavado y Secado al Horno" />
-                                        <CheckItem label="Sellado de Tapas / Salida" />
-                                        <CheckItem label="Arenado" />
+                                        <CheckItem label="LAVADO Y SECADO AL HORNO" />
+                                        <CheckItem label="SELLADO TAPAS/SALIDA CABLES" />
+                                        <CheckItem label="ARENADO" />
                                         
                                         <div className="p-4 border rounded-xl space-y-3 bg-muted/5 shadow-sm">
                                             <div className="flex items-center justify-between">
