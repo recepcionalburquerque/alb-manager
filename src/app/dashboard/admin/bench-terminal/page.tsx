@@ -459,9 +459,14 @@ export default function BenchTerminalSimulator() {
                                         <MachiningCard label="Soldar Pata" hasExtremes={false} />
                                         <MachiningCard label="Encamizar Pta Eje Inox Ajuste Sello" hasExtremes={false} />
                                         <MachiningCard label="Encamizar Alojamiento Sello Tapa" hasExtremes={false} />
-                                        <div className="p-4 border-2 border-dashed rounded-2xl flex flex-col gap-2 bg-muted/10">
-                                            <span className="text-[10px] font-black uppercase text-muted-foreground">Otras Tareas</span>
-                                            <Textarea placeholder="Describa tareas especiales de torno..." className="bg-transparent border-none text-xs flex-1" />
+                                        <MachiningCard label="Rellenar y Rec Pta Eje Inox Ajuste Sello" hasExtremes={false} />
+                                        
+                                        <div className="p-4 border-2 border-dashed rounded-2xl flex items-center gap-4 bg-muted/10 md:col-span-2 lg:col-span-3">
+                                            <div className="flex flex-col gap-1 min-w-[120px]">
+                                                <span className="text-[10px] font-black uppercase text-muted-foreground">Otras Tareas</span>
+                                                <p className="text-[8px] text-muted-foreground italic">Especiales de torno</p>
+                                            </div>
+                                            <Textarea placeholder="Describa tareas especiales de tornería no contempladas anteriormente..." className="bg-transparent border-none text-xs flex-1 min-h-[48px] resize-none" />
                                         </div>
                                     </div>
                                 </div>
@@ -533,7 +538,7 @@ export default function BenchTerminalSimulator() {
                                 </div>
                                 <div className="space-y-4">
                                     <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                        <Activity className="h-6 w-6 text-primary" /> Mediciones Finales
+                                        <Activity className="h-5 w-5 text-primary" /> Mediciones Finales
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <MeasurementGrid title="Aislación de Salida" labels={['U', 'V', 'W']} defaultUnit="GΩ" />
