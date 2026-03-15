@@ -360,6 +360,66 @@ export default function BenchTerminalSimulator() {
                                         </div>
                                     </div>
                                 </div>
+                            ) : equipmentType === 'soldadora' ? (
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                                    {/* Columna 1: Acción Simple */}
+                                    <div className="space-y-4">
+                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
+                                            <Wrench className="h-4 w-4" /> Mecánica
+                                        </h3>
+                                        <div className="space-y-2">
+                                            <CheckItem label="DESARMADO COMPLETO" />
+                                            <CheckItem label="CONTROL DE BOBINADO" />
+                                            <CheckItem label="LAVADO Y SECADO AL HORNO" />
+                                            <CheckItem label="CONTROL DE TRANSFORMADOR" />
+                                            <CheckItem label="DESCONEXIÓN, DESM. Y MONTAJE" />
+                                        </div>
+                                    </div>
+
+                                    {/* Columna 2: Dual Check Electrónica */}
+                                    <div className="space-y-4">
+                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
+                                            <Zap className="h-4 w-4" /> Potencia
+                                        </h3>
+                                        <div className="space-y-2">
+                                            <DualActionCheckItem label="CONTROL PUENTE RECTIFICADOR" />
+                                            <DualActionCheckItem label="CONTROL PUENTE (DIODOS)" />
+                                            <DualActionCheckItem label="CONTROL FORZADOR DE AIRE" />
+                                            <DualActionCheckItem label="CONTROL CABLE ALIMENTACION" />
+                                            <DualActionCheckItem label="CONTROL CABLE PINZA Y MAZA" />
+                                        </div>
+                                    </div>
+
+                                    {/* Columna 3: Dual Check Accesorios */}
+                                    <div className="space-y-4">
+                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
+                                            <Settings2 className="h-4 w-4" /> Accesorios
+                                        </h3>
+                                        <div className="space-y-2">
+                                            <DualActionCheckItem label="CONTROL LLAVES INTERRUPTORAS" />
+                                            <DualActionCheckItem label="CONTROL LLAVES CONMUTADORAS" />
+                                            <DualActionCheckItem label="CONTROL LLAVES VARIAS" />
+                                            <DualActionCheckItem label="CONTROL RUEDAS" />
+                                            <DualActionCheckItem label="CONTROL CHASIS Y CHAPAS" />
+                                        </div>
+                                    </div>
+
+                                    {/* Columna 4: Mediciones y Otros */}
+                                    <div className="space-y-4">
+                                        <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2">
+                                            <Activity className="h-4 w-4" /> Ensayos
+                                        </h3>
+                                        <div className="space-y-4">
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
+                                            <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
+                                                <Label className="font-black uppercase text-[9px] text-muted-foreground px-1">Otros Hallazgos</Label>
+                                                <Textarea className="bg-background border-2 rounded-xl h-24 text-xs" placeholder="Tareas especiales o notas no contempladas..." />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             ) : (
                                 <div className="grid lg:grid-cols-12 gap-8">
                                     {/* Columna Izquierda: Checklist y Observaciones */}
@@ -374,18 +434,6 @@ export default function BenchTerminalSimulator() {
                                                     <CheckItem label="Desarmado Completo" />
                                                     <CheckItem label="Control de Bobinado" />
                                                     <CheckItem label="Balanceo de Rotor" />
-                                                </>
-                                            )}
-
-                                            {equipmentType === 'soldadora' && (
-                                                <>
-                                                    <CheckItem label="Desarmado Completo" />
-                                                    <CheckItem label="Control de Bobinado" />
-                                                    <CheckItem label="Lavado y Secado al Horno" />
-                                                    <CheckItem label="Control de Transformador" />
-                                                    <CheckItem label="Control Puente Rectificador" />
-                                                    <CheckItem label="Control Forzador de Aire" />
-                                                    <CheckItem label="Control de Cables y Fichas" />
                                                 </>
                                             )}
                                         </div>
