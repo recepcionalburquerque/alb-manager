@@ -18,7 +18,6 @@ import { onSnapshot, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { upsertIdealTime } from '@/lib/firestore';
 import type { IdealTime, TaskAverage } from '@/lib/types';
-import * as XLSX from 'xlsx';
 import { useToast } from '@/hooks/use-toast';
 
 const IDEAL_TIMES_PER_PAGE = 15;
@@ -207,7 +206,7 @@ export default function IdealTimesPage() {
 
     const isAnyTimeEdited = Object.keys(editedTimes).length > 0;
 
-    const handleExportIdealTimes = () => {
+    const handleExportIdealTimes = async () => {
         if (filteredIdealTimes.length === 0) {
             toast({
                 title: "No hay datos para exportar",
@@ -216,6 +215,8 @@ export default function IdealTimesPage() {
             });
             return;
         }
+
+        const XLSX = await import('xlsx');
 
         const dataToExport = filteredIdealTimes.map(item => ({
             'Potencia': item.hp,

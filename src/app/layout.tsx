@@ -34,12 +34,14 @@ export const metadata: Metadata = {
 const fontBody = Inter({ 
   subsets: ['latin'],
   variable: '--font-body',
+  display: 'swap',
 });
 
 const fontHeadline = Montserrat({
   subsets: ['latin'],
   variable: '--font-headline',
   weight: ['400', '700'],
+  display: 'swap',
 });
 
 
@@ -50,6 +52,19 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.addEventListener('error', (event) => {
+                if (event.message && event.message.includes('ChunkLoadError')) {
+                  window.location.reload();
+                }
+              }, true);
+            `,
+          }}
+        />
+      </head>
       <body className={cn("font-body antialiased", fontBody.variable, fontHeadline.variable)}>
         {children}
         <Toaster />

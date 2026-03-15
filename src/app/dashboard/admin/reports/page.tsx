@@ -16,9 +16,6 @@ import type { DateRange } from "react-day-picker";
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
 import Link from 'next/link';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { availableTasks } from '@/lib/constants';
 import { Input } from '@/components/ui/input';
@@ -360,7 +357,10 @@ export default function ReportsPage() {
         });
     };
 
-    const handleExportPDF = () => {
+    const handleExportPDF = async () => {
+        const { default: jsPDF } = await import('jspdf');
+        const { default: autoTable } = await import('jspdf-autotable');
+        
         const doc = new jsPDF();
         
         const fromDate = operatorDateRange?.from ? format(operatorDateRange.from, "dd/MM/yyyy") : 'N/A';
@@ -520,7 +520,7 @@ export default function ReportsPage() {
 
     const totalCostPages = Math.ceil(costAnalysisData.length / COST_OTS_PER_PAGE);
 
-    const handleExportCosts = () => {
+    const handleExportCosts = async () => {
         if (costAnalysisData.length === 0) {
             toast({
                 title: "No hay datos para exportar",
@@ -528,6 +528,8 @@ export default function ReportsPage() {
             });
             return;
         }
+
+        const XLSX = await import('xlsx');
 
         const dataToExport = costAnalysisData.flatMap(ot => 
             ot.breakdown.map(task => ({
