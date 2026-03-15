@@ -26,7 +26,8 @@ import {
     Settings2,
     Activity,
     Edit,
-    AlertTriangle
+    AlertTriangle,
+    X
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -109,10 +110,28 @@ const CheckItem = ({ label, extraLabel }: { label: string, extraLabel?: string }
     </div>
 );
 
+const WindingGridItem = ({ label, children, className, span = 1 }: { label: string, children: React.ReactNode, className?: string, span?: number }) => (
+    <div className={cn(
+        "flex flex-col p-4 border rounded-xl bg-card shadow-sm h-full",
+        span === 2 && "md:col-span-2",
+        span === 3 && "md:col-span-3",
+        className
+    )}>
+        <span className="text-[10px] font-black uppercase tracking-tight text-muted-foreground mb-2 block">{label}</span>
+        <div className="flex-1 flex items-center">
+            {children}
+        </div>
+    </div>
+);
+
 export default function BenchTerminalSimulator() {
     const [activeTab, setActiveTab] = useState("recepcion");
     const [equipmentType, setEquipmentType] = useState("motor");
+    
+    // Winding States
     const [requiresWinding, setRequiresWinding] = useState(false);
+    const [windingClass, setWindingClass] = useState<'F' | 'H' | null>(null);
+    const [isAluminium, setIsAluminium] = useState(false);
     const [hasThermalProtection, setHasThermalProtection] = useState(false);
 
     const tabs = ["recepcion", "inspeccion", "bobinado", "mecanizados", "repuestos", "calidad"];
@@ -232,14 +251,14 @@ export default function BenchTerminalSimulator() {
                             </div>
                         </TabsContent>
 
-                        {/* 2. INSPECCION Y MEDICIONES */}
+                        {/* 2. INSPECCION Y MEDICIONES UNIFICADAS */}
                         <TabsContent value="inspeccion" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
                             <div className="grid lg:grid-cols-12 gap-8">
                                 {/* Columna Izquierda: Checklist y Observaciones */}
                                 <div className="lg:col-span-4 space-y-6">
                                     <div className="space-y-3">
                                         <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                            <Wrench className="h-5 w-5 text-primary" /> Checklist de Entrada
+                                            <Wrench className="h-5 w-5 text-primary" /> Checklist
                                         </h3>
                                         
                                         {equipmentType === 'motor' && (
@@ -273,15 +292,15 @@ export default function BenchTerminalSimulator() {
                                         )}
                                     </div>
                                     <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
-                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Observaciones del Desarme</Label>
-                                        <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Hallazgos técnicos..." />
+                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Observaciones Técnicas</Label>
+                                        <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Hallazgos durante la inspección..." />
                                     </div>
                                 </div>
 
                                 {/* Columna Derecha: Mediciones */}
                                 <div className="lg:col-span-8">
                                     <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                        <Activity className="h-5 w-5 text-primary" /> Ensayos de Recepción
+                                        <Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada
                                     </h3>
                                     
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -289,12 +308,15 @@ export default function BenchTerminalSimulator() {
                                         <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
                                         <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
                                         <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
+                                        {equipmentType === 'generador' && (
+                                            <MeasurementGrid title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} defaultUnit="V" />
+                                        )}
                                     </div>
                                 </div>
                             </div>
                         </TabsContent>
 
-                        {/* 3. BOBINADO (NUEVA SECCIÓN) */}
+                        {/* 3. BOBINADO (DISEÑO MATRIZ COMPACTA) */}
                         <TabsContent value="bobinado" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
                             <div className="space-y-8">
                                 <div className="flex items-center justify-between p-6 border-2 border-primary/10 rounded-[2rem] bg-primary/5">
@@ -304,91 +326,99 @@ export default function BenchTerminalSimulator() {
                                         </div>
                                         <div>
                                             <h3 className="text-xl font-black uppercase tracking-tighter">¿Requiere Bobinado a Nuevo?</h3>
-                                            <p className="text-sm text-muted-foreground font-medium">Active esta opción si el equipo debe ser rebobinado</p>
+                                            <p className="text-sm text-muted-foreground font-medium">Active esta opción para detallar las especificaciones técnicas</p>
                                         </div>
                                     </div>
                                     <Switch checked={requiresWinding} onCheckedChange={setRequiresWinding} className="scale-150 data-[state=checked]:bg-primary" />
                                 </div>
 
-                                <div className={cn("grid lg:grid-cols-2 gap-10 transition-all duration-500", !requiresWinding && "opacity-30 pointer-events-none grayscale select-none")}>
-                                    {/* Bloque 1: Datos Técnicos */}
-                                    <div className="space-y-6">
-                                        <div className="p-6 border-2 rounded-[2rem] space-y-6">
-                                            <h4 className="font-black text-sm uppercase tracking-widest text-primary border-b pb-2">Especificaciones de Bobinado</h4>
-                                            <div className="grid grid-cols-2 gap-6">
-                                                <div className="space-y-2">
-                                                    <Label className="text-[10px] font-black uppercase opacity-60">Clase de Aislación</Label>
-                                                    <Select defaultValue="F">
-                                                        <SelectTrigger className="h-12 font-bold text-lg rounded-xl border-2">
-                                                            <SelectValue />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            <SelectItem value="F">CLASE F (155°C)</SelectItem>
-                                                            <SelectItem value="H">CLASE H (180°C)</SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-                                                <div className="flex flex-col justify-center items-center p-2 border-2 rounded-xl bg-muted/5 gap-2">
-                                                    <Label className="text-[10px] font-black uppercase opacity-60">Conductor</Label>
-                                                    <div className="flex items-center gap-3">
-                                                        <span className="text-sm font-bold">COBRE</span>
-                                                        <Checkbox className="h-6 w-6 rounded-md" />
-                                                        <span className="text-sm font-bold">ALUMINIO</span>
-                                                    </div>
-                                                </div>
-                                                <div className="col-span-2 space-y-2">
-                                                    <Label className="text-[10px] font-black uppercase opacity-60">Aislante y Cuña (Tipo/Material)</Label>
-                                                    <Input className="h-12 font-bold border-2 rounded-xl" placeholder="Ej: NPN 0.25 / Fibra Roja..." />
-                                                </div>
-                                                <div className="col-span-2 flex items-center justify-between p-4 border-2 rounded-xl bg-muted/5">
-                                                    <span className="text-sm font-bold uppercase">¿Reparar Ranura?</span>
-                                                    <Checkbox className="h-8 w-8 rounded-lg" />
-                                                </div>
+                                <div className={cn("grid grid-cols-1 md:grid-cols-3 gap-4 transition-all duration-500", !requiresWinding && "opacity-30 pointer-events-none grayscale select-none")}>
+                                    
+                                    {/* FILA 1 */}
+                                    <WindingGridItem label="Clase Térmica">
+                                        <div className="flex items-center justify-around w-full">
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-lg font-black text-primary">F</span>
+                                                <Checkbox 
+                                                    className="h-8 w-8 rounded-lg border-2" 
+                                                    checked={windingClass === 'F'} 
+                                                    onCheckedChange={() => setWindingClass(windingClass === 'F' ? null : 'F')}
+                                                />
+                                            </div>
+                                            <div className="h-10 w-px bg-muted mx-2" />
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-lg font-black text-primary">H</span>
+                                                <Checkbox 
+                                                    className="h-8 w-8 rounded-lg border-2" 
+                                                    checked={windingClass === 'H'} 
+                                                    onCheckedChange={() => setWindingClass(windingClass === 'H' ? null : 'H')}
+                                                />
                                             </div>
                                         </div>
+                                    </WindingGridItem>
 
-                                        <div className="p-6 border-2 border-dashed rounded-[2rem] space-y-3">
-                                            <Label className="font-black uppercase text-[10px] text-primary px-1">Descripción de la Falla Detectada</Label>
-                                            <Textarea className="bg-primary/5 border-none rounded-xl h-32 font-medium" placeholder="Detalle el estado del bobinado quemado..." />
+                                    <WindingGridItem label="Conductor">
+                                        <div className="flex items-center justify-between w-full px-2">
+                                            <span className="text-xs font-black uppercase text-primary">¿Es de Aluminio?</span>
+                                            <Checkbox 
+                                                className="h-10 w-10 rounded-xl border-2" 
+                                                checked={isAluminium}
+                                                onCheckedChange={(v) => setIsAluminium(!!v)}
+                                            />
+                                        </div>
+                                    </WindingGridItem>
+
+                                    <WindingGridItem label="Aislante y Cuña">
+                                        <Input className="h-12 font-bold border-2 rounded-xl border-none bg-muted/20" placeholder="Tipo / Material..." />
+                                    </WindingGridItem>
+
+                                    {/* FILA 2 */}
+                                    <WindingGridItem label="Descripción de la Falla" span={2}>
+                                        <Textarea className="min-h-[60px] bg-muted/20 border-none rounded-xl font-medium" placeholder="Detalle el estado del bobinado quemado..." />
+                                    </WindingGridItem>
+
+                                    <WindingGridItem label="Mecánica de Estator">
+                                        <div className="flex items-center justify-between w-full px-2">
+                                            <span className="text-xs font-black uppercase text-primary">¿Reparar Ranura?</span>
+                                            <Checkbox className="h-10 w-10 rounded-xl border-2" />
+                                        </div>
+                                    </WindingGridItem>
+
+                                    {/* FILA 3: PROTECCION TERMICA */}
+                                    <div className="md:col-span-3 p-6 border-2 border-primary/10 rounded-[2rem] bg-muted/5 space-y-6">
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-3">
+                                                <ShieldCheck className={cn("h-6 w-6 transition-colors", hasThermalProtection ? "text-primary" : "text-muted-foreground")} />
+                                                <h4 className="font-black text-sm uppercase tracking-widest text-primary">Protección Térmica</h4>
+                                            </div>
+                                            <Switch checked={hasThermalProtection} onCheckedChange={setHasThermalProtection} className="data-[state=checked]:bg-primary" />
+                                        </div>
+                                        
+                                        <div className={cn("grid grid-cols-3 gap-6 transition-all", !hasThermalProtection && "opacity-20 grayscale pointer-events-none")}>
+                                            <div className="space-y-2 text-center">
+                                                <Label className="text-[10px] font-black uppercase opacity-60">Klixon (Cant.)</Label>
+                                                <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl bg-background" />
+                                            </div>
+                                            <div className="space-y-2 text-center">
+                                                <Label className="text-[10px] font-black uppercase opacity-60">PTC (Cant.)</Label>
+                                                <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl bg-background" />
+                                            </div>
+                                            <div className="space-y-2 text-center">
+                                                <Label className="text-[10px] font-black uppercase opacity-60">PT100 (Cant.)</Label>
+                                                <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl bg-background" />
+                                            </div>
                                         </div>
                                     </div>
+                                </div>
 
-                                    {/* Bloque 2: Protecciones Térmicas */}
-                                    <div className="space-y-6">
-                                        <div className="p-6 border-2 rounded-[2rem] space-y-6 bg-muted/5">
-                                            <div className="flex items-center justify-between">
-                                                <h4 className="font-black text-sm uppercase tracking-widest text-primary">Protección Térmica</h4>
-                                                <Checkbox checked={hasThermalProtection} onCheckedChange={(v) => setHasThermalProtection(!!v)} className="h-8 w-8 rounded-lg" />
-                                            </div>
-                                            
-                                            <div className={cn("space-y-4 transition-all", !hasThermalProtection && "opacity-20 grayscale pointer-events-none")}>
-                                                <div className="grid grid-cols-3 gap-4">
-                                                    <div className="space-y-2 text-center">
-                                                        <Label className="text-[10px] font-black uppercase opacity-60">Klixon</Label>
-                                                        <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl" />
-                                                    </div>
-                                                    <div className="space-y-2 text-center">
-                                                        <Label className="text-[10px] font-black uppercase opacity-60">PTC</Label>
-                                                        <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl" />
-                                                    </div>
-                                                    <div className="space-y-2 text-center">
-                                                        <Label className="text-[10px] font-black uppercase opacity-60">PT100</Label>
-                                                        <Input type="number" placeholder="0" className="h-14 text-2xl font-mono text-center border-2 rounded-2xl" />
-                                                    </div>
-                                                </div>
-                                                <p className="text-[10px] text-center text-muted-foreground font-bold uppercase italic">Indique cantidad de elementos por tipo</p>
-                                            </div>
-                                        </div>
-
-                                        <div className="p-6 bg-yellow-50 border-2 border-yellow-100 rounded-[2rem] flex items-start gap-4">
-                                            <AlertTriangle className="h-8 w-8 text-yellow-600 flex-shrink-0" />
-                                            <div className="space-y-1">
-                                                <p className="text-yellow-800 font-black text-xs uppercase tracking-tight">Recordatorio Técnico</p>
-                                                <p className="text-yellow-700 text-sm font-medium leading-tight">
-                                                    Si el equipo es de Aluminio y se pasa a Cobre, asegúrese de ajustar la sección del conductor para mantener la potencia original.
-                                                </p>
-                                            </div>
-                                        </div>
+                                {/* TIP TÉCNICO */}
+                                <div className={cn("p-6 bg-yellow-50 border-2 border-yellow-100 rounded-[2rem] flex items-start gap-4 transition-opacity", !requiresWinding && "opacity-0")}>
+                                    <AlertTriangle className="h-8 w-8 text-yellow-600 flex-shrink-0" />
+                                    <div className="space-y-1">
+                                        <p className="text-yellow-800 font-black text-xs uppercase tracking-tight">Recordatorio de Ingeniería</p>
+                                        <p className="text-yellow-700 text-sm font-medium leading-tight">
+                                            Si se realiza cambio de material (Aluminio a Cobre), verifique la sección del conductor para no alterar la curva de torque del motor.
+                                        </p>
                                     </div>
                                 </div>
                             </div>
