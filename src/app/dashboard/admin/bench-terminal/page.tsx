@@ -470,7 +470,7 @@ export default function BenchTerminalSimulator() {
                                         </div>
                                         <div>
                                             <h3 className="text-xl font-black uppercase tracking-tighter">¿Requiere Bobinado a Nuevo?</h3>
-                                            <p className="text-sm text-muted-foreground font-medium">Active esta opción para detallar las especificaciones técnicas</p>
+                                            <p className="text-sm text-muted-foreground font-medium">Active esta option para detallar las especificaciones técnicas</p>
                                         </div>
                                     </div>
                                     <Switch checked={requiresWinding} onCheckedChange={setRequiresWinding} className="scale-150 data-[state=checked]:bg-primary" />
@@ -677,73 +677,106 @@ export default function BenchTerminalSimulator() {
                             </div>
                         </TabsContent>
 
-                        {/* 6. CALIDAD (REDISEÑO UNIFICADO) */}
+                        {/* 6. CALIDAD (REDISEÑO UNIFICADO POR EQUIPO) */}
                         <TabsContent value="calidad" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
-                            <div className="grid lg:grid-cols-12 gap-8">
-                                {/* Columna Izquierda: Checklist Final */}
-                                <div className="lg:col-span-4 space-y-6">
-                                    <div className="space-y-3">
+                            {equipmentType === 'soldadora' ? (
+                                <div className="space-y-6">
+                                    <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
+                                        <CheckCircle2 className="h-5 w-5 text-primary" /> Certificación de Salida
+                                    </h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                        {/* Columna 1: Procesos Finales */}
+                                        <div className="space-y-3">
+                                            <CheckItem label="LIMPIEZA GENERAL" />
+                                            <CheckItem label="ARMADO" />
+                                            <CheckItem label="PINTURA" />
+                                        </div>
+                                        {/* Columna 2: Pruebas Dinámicas */}
+                                        <div className="space-y-3">
+                                            <CheckItem label="CONTROL Y PRUEBA" />
+                                            <CheckItem label="PRUEBA VACÍO" />
+                                            <CheckItem label="PRUEBA CARGA" />
+                                        </div>
+                                        {/* Columna 3: Mediciones de Salida */}
+                                        <div className="space-y-4">
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
+                                        </div>
+                                    </div>
+                                    {/* Renglón Final: Notas */}
+                                    <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
+                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Notas / Observaciones Adicionales</Label>
+                                        <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Detalle cualquier hallazgo relevante durante las pruebas de carga o el armado final..." />
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="grid lg:grid-cols-12 gap-8">
+                                    {/* Columna Izquierda: Checklist Final */}
+                                    <div className="lg:col-span-4 space-y-6">
+                                        <div className="space-y-3">
+                                            <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
+                                                <CheckCircle2 className="h-5 w-5 text-primary" /> Procesos Finales
+                                            </h3>
+                                            
+                                            <CheckItem label="Limpieza y Armado" />
+                                            <CheckItem label="LAVADO Y SECADO AL HORNO" />
+                                            <CheckItem label="SELLADO TAPAS/SALIDA CABLES" />
+                                            <CheckItem label="ARENADO" />
+                                            
+                                            <div className="p-4 border rounded-xl space-y-3 bg-muted/50 shadow-sm">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-bold uppercase tracking-tight">Pintura</span>
+                                                    <Checkbox 
+                                                        className="h-8 w-8 rounded-lg" 
+                                                        checked={pinturaEnabled} 
+                                                        onCheckedChange={(v) => setPinturaEnabled(!!v)} 
+                                                    />
+                                                </div>
+                                                {pinturaEnabled && (
+                                                    <div className="animate-in slide-in-from-top-2 duration-200">
+                                                        <Label className="text-[10px] font-black uppercase text-muted-foreground mb-1.5 block px-1">Tipo de Pintura</Label>
+                                                        <Select defaultValue="sintetica">
+                                                            <SelectTrigger className="h-10 bg-background border-2 font-bold">
+                                                                <SelectValue />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                <SelectItem value="sintetica">Sintética</SelectItem>
+                                                                <SelectItem value="epoxi">Epoxi</SelectItem>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Columna Derecha: Mediciones de Salida */}
+                                    <div className="lg:col-span-8 space-y-6">
                                         <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                            <CheckCircle2 className="h-5 w-5 text-primary" /> Procesos Finales
+                                            <Activity className="h-5 w-5 text-primary" /> Ensayos de Salida
                                         </h3>
                                         
-                                        <CheckItem label="Limpieza y Armado" />
-                                        <CheckItem label="LAVADO Y SECADO AL HORNO" />
-                                        <CheckItem label="SELLADO TAPAS/SALIDA CABLES" />
-                                        <CheckItem label="ARENADO" />
-                                        
-                                        <div className="p-4 border rounded-xl space-y-3 bg-muted/50 shadow-sm">
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-xs font-bold uppercase tracking-tight">Pintura</span>
-                                                <Checkbox 
-                                                    className="h-8 w-8 rounded-lg" 
-                                                    checked={pinturaEnabled} 
-                                                    onCheckedChange={(v) => setPinturaEnabled(!!v)} 
-                                                />
-                                            </div>
-                                            {pinturaEnabled && (
-                                                <div className="animate-in slide-in-from-top-2 duration-200">
-                                                    <Label className="text-[10px] font-black uppercase text-muted-foreground mb-1.5 block px-1">Tipo de Pintura</Label>
-                                                    <Select defaultValue="sintetica">
-                                                        <SelectTrigger className="h-10 bg-background border-2 font-bold">
-                                                            <SelectValue />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            <SelectItem value="sintetica">Sintética</SelectItem>
-                                                            <SelectItem value="epoxi">Epoxi</SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            {equipmentType === 'generador' ? (
+                                                <MeasurementGrid title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} defaultUnit="V" />
+                                            ) : (
+                                                <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
                                             )}
+                                            {equipmentType !== 'generador' && (
+                                                <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
+                                            )}
+                                        </div>
+                                        
+                                        <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
+                                            <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Nota / Observación Adicional</Label>
+                                            <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Detalle cualquier observación final de los ensayos o armado..." />
                                         </div>
                                     </div>
                                 </div>
-
-                                {/* Columna Derecha: Mediciones de Salida */}
-                                <div className="lg:col-span-8 space-y-6">
-                                    <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                        <Activity className="h-5 w-5 text-primary" /> Ensayos de Salida
-                                    </h3>
-                                    
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                        <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                        {equipmentType === 'generador' ? (
-                                            <MeasurementGrid title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} defaultUnit="V" />
-                                        ) : (
-                                            <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
-                                        )}
-                                        {equipmentType !== 'generador' && (
-                                            <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
-                                        )}
-                                    </div>
-                                    
-                                    <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 shadow-inner">
-                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Nota / Observación Adicional</Label>
-                                        <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Detalle cualquier observación final de los ensayos o armado..." />
-                                    </div>
-                                </div>
-                            </div>
+                            )}
                         </TabsContent>
 
                     </CardContent>
