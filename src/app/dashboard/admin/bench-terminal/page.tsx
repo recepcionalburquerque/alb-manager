@@ -319,67 +319,97 @@ export default function BenchTerminalSimulator() {
 
                         {/* 2. INSPECCION Y MEDICIONES UNIFICADAS */}
                         <TabsContent value="inspeccion" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
-                            <div className="grid lg:grid-cols-12 gap-8">
-                                {/* Columna Izquierda: Checklist y Observaciones */}
-                                <div className="lg:col-span-4 space-y-6">
-                                    <div className="space-y-3">
+                            {equipmentType === 'generador' ? (
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                                    {/* Columna 1: Desarme y Mecánica */}
+                                    <div className="space-y-6">
                                         <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                            <Wrench className="h-5 w-5 text-primary" /> Checklist
+                                            <Wrench className="h-5 w-5 text-primary" /> Diagnóstico
+                                        </h3>
+                                        <div className="space-y-3">
+                                            <CheckItem label="Desarmado Completo" />
+                                            <DualActionCheckItem label="Control Tablero" />
+                                            <CheckItem label="Balanceo" />
+                                        </div>
+                                    </div>
+
+                                    {/* Columna 2: Electrónica y Notas */}
+                                    <div className="space-y-6">
+                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
+                                            <Zap className="h-5 w-5 text-primary" /> Electrónica
+                                        </h3>
+                                        <div className="space-y-3">
+                                            <DualActionCheckItem label="Control de Diodos" />
+                                            <DualActionCheckItem label="Control de AVR" />
+                                            <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
+                                                <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Observaciones del Desarme</Label>
+                                                <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Hallazgos durante la inspección..." />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Columna 3: Mediciones */}
+                                    <div className="space-y-6">
+                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
+                                            <Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada
+                                        </h3>
+                                        <div className="space-y-4">
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} defaultUnit="V" />
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="grid lg:grid-cols-12 gap-8">
+                                    {/* Columna Izquierda: Checklist y Observaciones */}
+                                    <div className="lg:col-span-4 space-y-6">
+                                        <div className="space-y-3">
+                                            <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
+                                                <Wrench className="h-5 w-5 text-primary" /> Checklist
+                                            </h3>
+                                            
+                                            {(equipmentType === 'motor' || equipmentType === 'bomba') && (
+                                                <>
+                                                    <CheckItem label="Desarmado Completo" />
+                                                    <CheckItem label="Control de Bobinado" />
+                                                    <CheckItem label="Balanceo de Rotor" />
+                                                </>
+                                            )}
+
+                                            {equipmentType === 'soldadora' && (
+                                                <>
+                                                    <CheckItem label="Desarmado Completo" />
+                                                    <CheckItem label="Control de Bobinado" />
+                                                    <CheckItem label="Lavado y Secado al Horno" />
+                                                    <CheckItem label="Control de Transformador" />
+                                                    <CheckItem label="Control Puente Rectificador" />
+                                                    <CheckItem label="Control Forzador de Aire" />
+                                                    <CheckItem label="Control de Cables y Fichas" />
+                                                </>
+                                            )}
+                                        </div>
+                                        <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
+                                            <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Observaciones del Desarme</Label>
+                                            <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Hallazgos durante la inspección..." />
+                                        </div>
+                                    </div>
+
+                                    {/* Columna Derecha: Mediciones */}
+                                    <div className="lg:col-span-8">
+                                        <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
+                                            <Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada
                                         </h3>
                                         
-                                        {(equipmentType === 'motor' || equipmentType === 'bomba') && (
-                                            <>
-                                                <CheckItem label="Desarmado Completo" />
-                                                <CheckItem label="Control de Bobinado" />
-                                                <CheckItem label="Balanceo de Rotor" />
-                                            </>
-                                        )}
-
-                                        {equipmentType === 'generador' && (
-                                            <>
-                                                <CheckItem label="Desarmado Completo" />
-                                                <DualActionCheckItem label="Control de Diodos" />
-                                                <DualActionCheckItem label="Control AVR" />
-                                                <DualActionCheckItem label="Control Tablero" />
-                                                <CheckItem label="Balanceo" />
-                                            </>
-                                        )}
-
-                                        {equipmentType === 'soldadora' && (
-                                            <>
-                                                <CheckItem label="Desarmado Completo" />
-                                                <CheckItem label="Control de Bobinado" />
-                                                <CheckItem label="Lavado y Secado al Horno" />
-                                                <CheckItem label="Control de Transformador" />
-                                                <CheckItem label="Control Puente Rectificador" />
-                                                <CheckItem label="Control Forzador de Aire" />
-                                                <CheckItem label="Control de Cables y Fichas" />
-                                            </>
-                                        )}
-                                    </div>
-                                    <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
-                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Observaciones del Desarme</Label>
-                                        <Textarea className="bg-background border-2 rounded-xl h-24 text-sm" placeholder="Hallazgos durante la inspección..." />
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
+                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
+                                            <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
+                                        </div>
                                     </div>
                                 </div>
-
-                                {/* Columna Derecha: Mediciones */}
-                                <div className="lg:col-span-8">
-                                    <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2">
-                                        <Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada
-                                    </h3>
-                                    
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                        <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} units={['GΩ', 'MΩ']} defaultUnit="GΩ" />
-                                        <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} defaultUnit="A" />
-                                        <MeasurementGrid title="Resistencia Óhmica" labels={['U-V', 'V-W', 'W-U']} units={['Ω', 'mΩ', 'kΩ']} defaultUnit="Ω" />
-                                        {equipmentType === 'generador' && (
-                                            <MeasurementGrid title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} defaultUnit="V" />
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
+                            )}
                         </TabsContent>
 
                         {/* 3. BOBINADO (DISEÑO MATRIZ COMPACTA) */}
@@ -582,7 +612,7 @@ export default function BenchTerminalSimulator() {
                                         <CheckItem label="SELLADO TAPAS/SALIDA CABLES" />
                                         <CheckItem label="ARENADO" />
                                         
-                                        <div className="p-4 border rounded-xl space-y-3 bg-muted/5 shadow-sm">
+                                        <div className="p-4 border rounded-xl space-y-3 bg-muted/50 shadow-sm">
                                             <div className="flex items-center justify-between">
                                                 <span className="text-xs font-bold uppercase tracking-tight">Pintura</span>
                                                 <Checkbox 
