@@ -4,7 +4,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardFooter, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +28,8 @@ import {
     Activity,
     Edit,
     Loader2,
-    ArrowLeft
+    ArrowLeft,
+    AlertTriangle
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -364,7 +365,7 @@ export default function BenchTerminalPage() {
                             operarioId: user?.id || 'unknown',
                             operarioName: user?.name || 'unknown',
                             lastUpdate: Date.now(),
-                            mode: (otData.type.toLowerCase().includes('bomba') ? 'bomba' : 'motor') as any
+                            mode: (otData.type.toLowerCase().includes('generador') ? 'generador' : otData.type.toLowerCase().includes('soldar') ? 'soldadora' : otData.type.toLowerCase().includes('bomba') ? 'bomba' : 'motor') as any
                         }
                     });
                 }
@@ -897,7 +898,7 @@ export default function BenchTerminalPage() {
                                 <div className="space-y-6">
                                     <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Certificación de Salida</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                        <div className="md:col-span-2 space-y-6">
+                                        <div className="md:col-span-2 space-y-6 flex flex-col">
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                                                 <div className="space-y-3">
                                                     <CheckItem label="LIMPIEZA GENERAL" fieldId="limpieza" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
@@ -910,7 +911,7 @@ export default function BenchTerminalPage() {
                                                     <CheckItem label="PRUEBA CARGA" fieldId="carga" data={diagnosis.calidad.checklist} onDataChange={(f,v) => updateChecklist('calidad', f, v)} />
                                                 </div>
                                             </div>
-                                            <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 h-28 shadow-inner">
+                                            <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2 h-28 shadow-inner mt-4">
                                                 <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Notas / Observaciones Adicionales</Label>
                                                 <Textarea className="bg-background border-2 rounded-xl text-sm h-full" value={diagnosis.calidad.notas} onChange={(e) => updateDiagnosis('calidad', 'notas', e.target.value)} />
                                             </div>
