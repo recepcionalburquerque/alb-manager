@@ -58,15 +58,13 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
       const tasks = snapshot.docs.map(doc => doc.data() as TaskWithImages);
       setTasksWithImages(tasks);
       
-      const beforeTaskName = availableTasks.find(t => t.id === 'desarmado_presupuesto')?.label;
-      const afterTaskName = availableTasks.find(t => t.id === 'armado_ensayos')?.label;
-
+      // Usar IDs técnicos internos para filtrar, no nombres visibles
       const beforeImages = tasks
-        .filter(t => t.taskName === beforeTaskName && t.imageUrls)
+        .filter(t => t.details.task === 'desarmado_presupuesto' && t.imageUrls)
         .flatMap(t => t.imageUrls!);
         
       const afterImages = tasks
-        .filter(t => t.taskName === afterTaskName && t.imageUrls)
+        .filter(t => t.details.task === 'armado_ensayos' && t.imageUrls)
         .flatMap(t => t.imageUrls!);
 
       setImages({ 
@@ -270,7 +268,7 @@ export function ImageGalleryDialog({ ot, trigger }: ImageGalleryDialogProps) {
                 </div>
                 <Button variant="ghost" size="icon" className="absolute top-2 right-2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={(e) => { e.stopPropagation(); setSelectedImage(null); }}><X /></Button>
                 <Button variant="ghost" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={(e) => navigateImages('prev', e)}><ChevronLeft /></Button>
-                <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:text-white" onClick={(e) => navigateImages('next', e)}><ChevronRight /></Button>
+                <Button variant="ghost" size="icon" className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white hover:bg-black/70 text-white hover:text-white" onClick={(e) => navigateImages('next', e)}><ChevronRight /></Button>
             </DialogContent>
           </Dialog>
         )}

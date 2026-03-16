@@ -41,6 +41,15 @@ const SafeDateDisplay = ({ timestamp }: { timestamp?: number | string }) => {
     return <span className="font-mono">{format(dateToFormat, 'dd/MM/yyyy')}</span>;
 };
 
+// Helper to safely determine if an item is checked (supports boolean or object with status)
+const isItemChecked = (val: any): boolean => {
+    if (typeof val === 'boolean') return val;
+    if (val && typeof val === 'object') {
+        return val.status === 'ok' || val.status === 'change';
+    }
+    return false;
+};
+
 const VoucherHeader = ({ title, otId, date }: { title: string, otId: string, date?: number | string }) => (
     <header className="flex justify-between items-start mb-2 border-b-4 border-gray-900 pb-2">
         <div className="flex items-center gap-4">
@@ -255,15 +264,15 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                     <div className="flex-1 space-y-2">
                         <div className="p-2 border border-gray-800 rounded bg-white h-10 flex justify-between items-center px-4">
                             <span className="text-[9px] font-bold uppercase">DESARMADO</span>
-                            {reg?.inspeccion.checklist.desarmado_completo && <Check className="h-4 w-4" />}
+                            {isItemChecked(reg?.inspeccion.checklist.desarmado_completo) && <Check className="h-4 w-4" />}
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex justify-between items-center h-10 px-4">
                             <span className="text-[9px] font-bold block uppercase">CONTROL DE BOBINADO</span>
-                            {reg?.inspeccion.checklist.control_bobinado && <Check className="h-4 w-4" />}
+                            {isItemChecked(reg?.inspeccion.checklist.control_bobinado) && <Check className="h-4 w-4" />}
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white h-10 flex justify-between items-center px-4">
                             <span className="text-[9px] font-bold uppercase">BALANCEO</span>
-                            {reg?.inspeccion.checklist.balanceo_rotor && <Check className="h-4 w-4" />}
+                            {isItemChecked(reg?.inspeccion.checklist.balanceo_rotor) && <Check className="h-4 w-4" />}
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3 w-[380px] items-start">
@@ -360,18 +369,18 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                     <div className="flex-1 space-y-1.5">
                         <div className="p-1.5 border border-gray-800 rounded bg-white flex justify-between items-center h-8 px-4">
                             <span className="text-[9px] font-bold uppercase">LIMPIEZA Y ARMADO</span>
-                            {reg?.calidad.checklist.limpieza_armado && <Check className="h-4 w-4" />}
+                            {isItemChecked(reg?.calidad.checklist.limpieza_armado) && <Check className="h-4 w-4" />}
                         </div>
                         <div className="p-1.5 border border-gray-800 rounded bg-white flex justify-between items-center h-8 px-4">
                             <span className="text-[9px] font-bold uppercase">LAVADO Y SECADO AL HORNO</span>
-                            {reg?.calidad.checklist.lavado_secado && <Check className="h-4 w-4" />}
+                            {isItemChecked(reg?.calidad.checklist.lavado_secado) && <Check className="h-4 w-4" />}
                         </div>
                         <div className="p-1.5 border border-gray-800 rounded bg-white flex justify-between items-center h-8 px-4">
                             <span className="text-[9px] font-bold uppercase">SELLADO TAPAS/SALIDA CABLES</span>
-                            {reg?.calidad.checklist.sellado_tapas && <Check className="h-4 w-4" />}
+                            {isItemChecked(reg?.calidad.checklist.sellado_tapas) && <Check className="h-4 w-4" />}
                         </div>
                         <div className="flex items-center gap-6 px-3 h-8 border border-gray-800 rounded bg-gray-50/50">
-                            <div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase">ARENADO:</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{reg?.calidad.checklist.arenado && <Check className="h-3 w-3" />}</div></div>
+                            <div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase">ARENADO:</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.arenado) && <Check className="h-3 w-3" />}</div></div>
                             <div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase">PINTURA:</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{reg?.calidad.pintura.enabled && <Check className="h-3 w-3" />}</div></div>
                         </div>
                         <div className="p-1.5 border border-gray-800 rounded bg-white flex items-center gap-2 h-8"><span className="text-[9px] font-bold uppercase">TIPO PINTURA:</span><div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[9px]">{reg?.calidad.pintura.enabled ? reg?.calidad.pintura.tipo : ''}</div></div>
@@ -414,23 +423,23 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                     <div className="flex-1 space-y-0.5 border border-gray-800 rounded-lg overflow-hidden bg-white">
                         <div className="grid grid-cols-2 divide-x divide-gray-800">
                             <div className="flex flex-col">
-                                <CheckItem label="Desarmado Completo" isChecked={reg?.inspeccion.checklist.desarmado_completo} />
+                                <CheckItem label="Desarmado Completo" isChecked={isItemChecked(reg?.inspeccion.checklist.desarmado_completo)} />
                                 <CheckItem label="Bobinado Campo" showExtra isChecked={reg?.bobinado.partes.includes('campo')} />
                                 <CheckItem label="Bobinado Excitatriz" showExtra isChecked={reg?.bobinado.partes.includes('excitatriz')} />
                                 <CheckItem label="Bobinado Rotor" showExtra isChecked={reg?.bobinado.partes.includes('rotor')} />
-                                <CheckItem label="Tablero" isChecked={!!reg?.inspeccion.checklist.control_tablero} />
-                                <CheckItem label="Control Diodos" isChecked={!!reg?.inspeccion.checklist.control_diodos} />
+                                <CheckItem label="Tablero" isChecked={isItemChecked(reg?.inspeccion.checklist.control_tablero)} />
+                                <CheckItem label="Control Diodos" isChecked={isItemChecked(reg?.inspeccion.checklist.control_diodos)} />
                                 <BearingItem label="Rodamientos" data={reg?.repuestos.rod_lm || reg?.repuestos.rod_lom} />
                                 <CheckItem label="Control Ajustes Mec" />
                             </div>
                             <div className="flex flex-col">
                                 <MultiCheckItem label="Encamizar Tapa/Rod" data={reg?.mecanizado.items.encamizar_tapa} />
                                 <MultiCheckItem label="Rellenar Eje/Rod" data={reg?.mecanizado.items.rellenar_eje} />
-                                <CheckItem label="Balanceo" showExtra extraLabel="BALANCEAR" isChecked={reg?.inspeccion.checklist.balanceo} />
-                                <CheckItem label="AVR" showExtra extraLabel="CAMBIAR" isChecked={!!reg?.inspeccion.checklist.control_avr} />
-                                <CheckItem label="Limpieza General" isChecked={reg?.calidad.checklist.limpieza_armado} />
+                                <CheckItem label="Balanceo" showExtra extraLabel="BALANCEAR" isChecked={isItemChecked(reg?.inspeccion.checklist.balanceo)} />
+                                <CheckItem label="AVR" showExtra extraLabel="CAMBIAR" isChecked={isItemChecked(reg?.inspeccion.checklist.control_avr)} />
+                                <CheckItem label="Limpieza General" isChecked={isItemChecked(reg?.calidad.checklist.limpieza_armado)} />
                                 <CheckItem label="Bornera" showExtra extraLabel="CAMBIAR" isChecked={reg?.repuestos.bornera?.requested} />
-                                <CheckItem label="Armado y Prueba" isChecked={reg?.calidad.checklist.limpieza_armado} />
+                                <CheckItem label="Armado y Prueba" isChecked={isItemChecked(reg?.calidad.checklist.limpieza_armado)} />
                                 <CheckItem label="Pintura" isChecked={reg?.calidad.pintura.enabled} />
                             </div>
                         </div>
@@ -522,13 +531,13 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                     <div className="flex-1 space-y-0.5 border border-gray-800 rounded-lg overflow-hidden bg-white">
                         <div className="grid grid-cols-2 divide-x divide-gray-800">
                             <div className="flex flex-col">
-                                <CheckItem label="Desarmado Completo" isChecked={reg?.inspeccion.checklist.desarmado_completo} />
-                                <CheckItem label="Control de Bobinado" isChecked={reg?.inspeccion.checklist.control_bobinado} />
-                                <CheckItem label="Lavado y Secado al Horno" isChecked={reg?.inspeccion.checklist.lavado_secado} />
-                                <CheckItem label="Control de Transformador" isChecked={reg?.inspeccion.checklist.control_transformador} />
-                                <CheckItem label="Desconexión, Desm. y Montaje" isChecked={reg?.inspeccion.checklist.desconexion_montaje} />
+                                <CheckItem label="Desarmado Completo" isChecked={isItemChecked(reg?.inspeccion.checklist.desarmado_completo)} />
+                                <CheckItem label="Control de Bobinado" isChecked={isItemChecked(reg?.inspeccion.checklist.control_bobinado)} />
+                                <CheckItem label="Lavado y Secado al Horno" isChecked={isItemChecked(reg?.inspeccion.checklist.lavado_secado)} />
+                                <CheckItem label="Control de Transformador" isChecked={isItemChecked(reg?.inspeccion.checklist.control_transformador)} />
+                                <CheckItem label="Desconexión, Desm. y Montaje" isChecked={isItemChecked(reg?.inspeccion.checklist.desconexion_montaje)} />
                                 <CheckItem label="Bobinado" showExtra isChecked={reg?.bobinado.requiere} />
-                                <CheckItem label="Control Puente Rectificador" isChecked={!!reg?.inspeccion.checklist.puente_rect} />
+                                <CheckItem label="Control Puente Rectificador" isChecked={isItemChecked(reg?.inspeccion.checklist.puente_rect)} />
                                 <CheckItem label="Cambio Puente Rectificador" />
                                 <div className="flex flex-col px-2 py-1 border-b border-gray-400">
                                     <div className="flex items-center justify-between">
@@ -542,7 +551,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                                 </div>
                             </div>
                             <div className="flex flex-col">
-                                <CheckItem label="Control Forzador de Aire" isChecked={!!reg?.inspeccion.checklist.forzador} />
+                                <CheckItem label="Control Forzador de Aire" isChecked={isItemChecked(reg?.inspeccion.checklist.forzador)} />
                                 <div className="flex flex-col px-2 py-1 border-b border-gray-400">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[9px] font-medium text-gray-700 uppercase">Reparación Forzador de Aire</span>
@@ -564,13 +573,13 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                                     </div>
                                 </div>
                                 <CheckItem label="Reparar Cable Alim." />
-                                <CheckItem label="Control Cable Pinza y Maza" isChecked={!!reg?.inspeccion.checklist.cable_pinza} />
-                                <CheckItem label="Control Llaves Interruptoras" isChecked={!!reg?.inspeccion.checklist.llaves_interr} />
-                                <CheckItem label="Control Llaves Conmutadoras" isChecked={!!reg?.inspeccion.checklist.llaves_conmut} />
-                                <CheckItem label="Control Ruedas" isChecked={!!reg?.inspeccion.checklist.ruedas} />
-                                <CheckItem label="Limpieza General" isChecked={reg?.calidad.checklist.limpieza} />
-                                <CheckItem label="Armado y Prueba" isChecked={reg?.calidad.checklist.armado} />
-                                <CheckItem label="Pintura" isChecked={reg?.calidad.checklist.pintura} />
+                                <CheckItem label="Control Cable Pinza y Maza" isChecked={isItemChecked(reg?.inspeccion.checklist.cable_pinza)} />
+                                <CheckItem label="Control Llaves Interruptoras" isChecked={isItemChecked(reg?.inspeccion.checklist.llaves_interr)} />
+                                <CheckItem label="Control Llaves Conmutadoras" isChecked={isItemChecked(reg?.inspeccion.checklist.llaves_conmut)} />
+                                <CheckItem label="Control Ruedas" isChecked={isItemChecked(reg?.inspeccion.checklist.ruedas)} />
+                                <CheckItem label="Limpieza General" isChecked={isItemChecked(reg?.calidad.checklist.limpieza)} />
+                                <CheckItem label="Armado y Prueba" isChecked={isItemChecked(reg?.calidad.checklist.armado)} />
+                                <CheckItem label="Pintura" isChecked={isItemChecked(reg?.calidad.checklist.pintura)} />
                             </div>
                         </div>
                         <div className="p-1.5 border-t border-gray-800 flex items-center gap-2 bg-gray-50/50">
@@ -606,19 +615,19 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                         <div className="grid grid-cols-2 gap-2">
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">CONTROL Y PRUEBA</span>
-                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{reg?.calidad.checklist.control && <Check className="h-3 w-3" />}</div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.control) && <Check className="h-3 w-3" />}</div>
                             </div>
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA VACÍO</span>
-                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{reg?.calidad.checklist.vacio && <Check className="h-3 w-3" />}</div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.vacio) && <Check className="h-3 w-3" />}</div>
                             </div>
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA CARGA</span>
-                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{reg?.calidad.checklist.carga && <Check className="h-3 w-3" />}</div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.carga) && <Check className="h-3 w-3" />}</div>
                             </div>
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">CONTROL FINAL</span>
-                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{reg?.calidad.checklist.control && <Check className="h-3 w-3" />}</div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.control) && <Check className="h-3 w-3" />}</div>
                             </div>
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex-grow min-h-[80px]">
