@@ -83,14 +83,14 @@ const SectionHeader = ({ title, icon: Icon }: { title: string, icon: any }) => (
 const DataField = ({ label, value, className }: { label: string, value?: any, className?: string }) => (
     <div className={cn("flex flex-col gap-0 border-b border-gray-800 pb-0.5", className)}>
         <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-wider">{label}</span>
-        <span className="text-[10px] font-semibold text-primary truncate leading-none">{value || '—'}</span>
+        <span className="text-[11px] font-semibold text-primary truncate leading-none">{value || '—'}</span>
     </div>
 );
 
 const WorksheetField = ({ label, value, className, span = 1, large = false }: { label: string, value?: string, className?: string, span?: number, large?: boolean }) => (
     <div 
         className={cn(
-            "border-r border-b border-gray-800 p-1 flex flex-col min-h-[28px]", 
+            "border-r border-b border-gray-800 p-1 flex flex-col min-h-[30px]", 
             span === 2 && "col-span-2",
             span === 3 && "col-span-3",
             span === 4 && "col-span-4",
@@ -103,7 +103,7 @@ const WorksheetField = ({ label, value, className, span = 1, large = false }: { 
         )}>{label}</span>
         <span className={cn(
             "font-bold text-primary truncate leading-tight",
-            large ? "text-[10px]" : "text-[9px]"
+            large ? "text-[11px]" : "text-[10px]"
         )}>{value}</span>
     </div>
 );
@@ -151,16 +151,16 @@ const DiagnosisBlock = ({ ot }: { ot: OT }) => (
         <div className="flex gap-3">
             <div className="flex-1 p-1.5 bg-gray-50 border border-gray-800 rounded flex items-center gap-2">
                 <span className="text-[7px] font-bold text-muted-foreground uppercase whitespace-nowrap">Falla Aparente:</span>
-                <span className="text-[9px] font-bold uppercase truncate">{ot.registroBanco?.recepcion.fallaAparente || ot.fallaAparente || 'N/A'}</span>
+                <span className="text-[10px] font-bold uppercase truncate">{ot.registroBanco?.recepcion.fallaAparente || ot.fallaAparente || 'N/A'}</span>
             </div>
             <div className="flex-1 p-1.5 bg-primary/5 border border-primary/20 rounded flex items-center gap-2">
                 <span className="text-[7px] font-bold text-primary uppercase whitespace-nowrap">Trabajo Solicitado:</span>
-                <span className="text-[9px] font-bold uppercase truncate">{ot.registroBanco?.recepcion.trabajoSolicitado || ot.trabajoSolicitado || 'REPARACIÓN INTEGRAL'}</span>
+                <span className="text-[10px] font-bold uppercase truncate">{ot.registroBanco?.recepcion.trabajoSolicitado || ot.trabajoSolicitado || 'REPARACIÓN INTEGRAL'}</span>
             </div>
         </div>
         <div className="p-1.5 border border-dashed border-gray-800 rounded flex items-start gap-2 min-h-[32px]">
             <span className="text-[7px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Observaciones:</span>
-            <span className="text-[9px] text-muted-foreground italic leading-tight">{ot.observaciones || 'Sin observaciones adicionales registradas.'}</span>
+            <span className="text-[10px] text-muted-foreground italic leading-tight">{ot.observaciones || 'Sin observaciones adicionales registradas.'}</span>
         </div>
     </section>
 );
@@ -173,9 +173,9 @@ const MeasurementTable = ({ title, data, labels = ['L1/L2', 'L1/L3', 'L3/L2'] }:
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
             {/* Values */}
-            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.uv || data?.u || data?.l1 || ''}</div>
-            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.uw || data?.v || data?.l2 || ''}</div>
-            <div className="border-t border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.vw || data?.wu || data?.w || data?.l3 || ''}</div>
+            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uv || data?.u || data?.l1 || ''}</div>
+            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uw || data?.v || data?.l2 || ''}</div>
+            <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.vw || data?.wu || data?.w || data?.l3 || ''}</div>
         </div>
     </div>
 );
@@ -188,9 +188,9 @@ const MiniTable = ({ title, data, labels }: { title: string, data?: RegistroBanc
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r last:border-r-0 border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
             {/* Values */}
-            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.u || data?.uv || data?.l1 || ''}</div>
-            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.v || data?.vw || data?.l2 || ''}</div>
-            <div className="border-t border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.w || data?.wu || data?.l3 || ''}</div>
+            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.u || data?.uv || data?.l1 || ''}</div>
+            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.v || data?.vw || data?.l2 || ''}</div>
+            <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.w || data?.wu || data?.l3 || ''}</div>
         </div>
     </div>
 );
@@ -235,7 +235,7 @@ const BearingItem = ({ label, data }: { label: string, data?: any }) => (
         </div>
         <div className="flex items-center gap-2 mt-1">
             <span className="text-[7px] text-muted-foreground uppercase">CÓDIGO:</span>
-            <div className="flex-1 border-b border-dotted border-gray-400 h-2.5 font-mono text-[8px] px-1">{data?.notas_lm || data?.detail || ''}</div>
+            <div className="flex-1 border-b border-dotted border-gray-400 h-3 font-mono text-[10px] px-1">{data?.notas_lm || data?.detail || ''}</div>
         </div>
     </div>
 );
@@ -244,7 +244,7 @@ const SparePartRow = ({ label, data }: { label: string, data?: any }) => (
     <div className="flex items-center gap-2 px-2 py-1 border-b border-gray-400 last:border-b-0">
         <div className="w-4 h-4 rounded border border-gray-800 bg-white flex-shrink-0 flex items-center justify-center">{data?.requested && <Check className="h-3 w-3" />}</div>
         <span className="text-[8px] font-medium text-gray-700 uppercase leading-tight min-w-[90px]">{label}:</span>
-        <div className="flex-1 border-b border-dotted border-gray-400 h-3 font-mono text-[8px] px-1">{data?.detail || ''}</div>
+        <div className="flex-1 border-b border-dotted border-gray-400 h-4 font-mono text-[10px] px-1">{data?.detail || ''}</div>
     </div>
 );
 
@@ -321,7 +321,7 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                             <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" isChecked={reg?.mecanizado.items.encamizar_aloj_sello?.checked} />
                             <div className="flex items-center justify-between px-2 py-1 flex-1">
                                 <span className="text-[8px] font-bold text-gray-700 uppercase">OTROS:</span>
-                                <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-3 font-mono text-[8px] px-1">{reg?.mecanizado.otros}</div>
+                                <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-3 font-mono text-[10px] px-1">{reg?.mecanizado.otros}</div>
                             </div>
                         </div>
                     </div>
@@ -383,7 +383,7 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                             <div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase">ARENADO:</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.arenado) && <Check className="h-3 w-3" />}</div></div>
                             <div className="flex items-center gap-2"><span className="text-[9px] font-bold uppercase">PINTURA:</span><div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center">{reg?.calidad.pintura.enabled && <Check className="h-3 w-3" />}</div></div>
                         </div>
-                        <div className="p-1.5 border border-gray-800 rounded bg-white flex items-center gap-2 h-8"><span className="text-[9px] font-bold uppercase">TIPO PINTURA:</span><div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[9px]">{reg?.calidad.pintura.enabled ? reg?.calidad.pintura.tipo : ''}</div></div>
+                        <div className="p-1.5 border border-gray-800 rounded bg-white flex items-center gap-2 h-8"><span className="text-[9px] font-bold uppercase">TIPO PINTURA:</span><div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.calidad.pintura.enabled ? reg?.calidad.pintura.tipo : ''}</div></div>
                     </div>
                     <div className="grid grid-cols-2 gap-3 w-[380px] items-start">
                         <MeasurementTable title="Aislación Salida" data={reg?.calidad.mediciones.aislacion_fases} />
@@ -445,7 +445,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="p-1.5 border-t border-gray-800 flex items-center gap-2">
                             <span className="text-[8px] font-bold uppercase">OTROS:</span>
-                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[8px]">{reg?.inspeccion.observaciones}</div>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.inspeccion.observaciones}</div>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
@@ -494,7 +494,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex-grow min-h-[60px]">
                             <span className="text-[8px] font-bold uppercase opacity-70">NOTA ENSAYO:</span>
-                            <p className="text-[9px] px-2 font-mono">{reg?.calidad.notas}</p>
+                            <p className="text-[10px] px-2 font-mono">{reg?.calidad.notas}</p>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
@@ -542,11 +542,11 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                                 <div className="flex flex-col px-2 py-1 border-b border-gray-400">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[9px] font-medium text-gray-700 uppercase">Reparación Puente (Diodos)</span>
-                                        <div className="w-4 h-4 rounded border border-gray-800 bg-white"></div>
+                                        <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center"></div>
                                     </div>
                                     <div className="flex items-center gap-2 mt-1">
                                         <span className="text-[7px] text-muted-foreground uppercase">DETALLE:</span>
-                                        <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+                                        <div className="flex-1 border-b border-dotted border-gray-400 h-3 font-mono text-[10px] px-1"></div>
                                     </div>
                                 </div>
                             </div>
@@ -555,21 +555,21 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                                 <div className="flex flex-col px-2 py-1 border-b border-gray-400">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[9px] font-medium text-gray-700 uppercase">Reparación Forzador de Aire</span>
-                                        <div className="w-4 h-4 rounded border border-gray-800 bg-white"></div>
+                                        <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center"></div>
                                     </div>
                                     <div className="flex items-center gap-2 mt-1">
                                         <span className="text-[7px] text-muted-foreground uppercase">TRABAJO:</span>
-                                        <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+                                        <div className="flex-1 border-b border-dotted border-gray-400 h-3 font-mono text-[10px] px-1"></div>
                                     </div>
                                 </div>
                                 <div className="flex flex-col px-2 py-1 border-b border-gray-400">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[9px] font-medium text-gray-700 uppercase">Control Cable Alim.</span>
-                                        <div className="w-4 h-4 rounded border border-gray-800 bg-white"></div>
+                                        <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center"></div>
                                     </div>
                                     <div className="flex gap-3 mt-1">
-                                        <div className="flex items-center gap-1.5"><span className="text-[7px] text-muted-foreground">MTS:</span><div className="w-10 border-b border-dotted border-gray-400 h-3"></div></div>
-                                        <div className="flex items-center gap-1.5"><span className="text-[7px] text-muted-foreground">FICHA:</span><div className="w-16 border-b border-dotted border-gray-400 h-3"></div></div>
+                                        <div className="flex items-center gap-1.5"><span className="text-[7px] text-muted-foreground">MTS:</span><div className="w-10 border-b border-dotted border-gray-400 h-3 font-mono text-[10px] px-1"></div></div>
+                                        <div className="flex items-center gap-1.5"><span className="text-[7px] text-muted-foreground">FICHA:</span><div className="w-16 border-b border-dotted border-gray-400 h-3 font-mono text-[10px] px-1"></div></div>
                                     </div>
                                 </div>
                                 <CheckItem label="Reparar Cable Alim." />
@@ -584,7 +584,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="p-1.5 border-t border-gray-800 flex items-center gap-2 bg-gray-50/50">
                             <span className="text-[8px] font-bold uppercase text-primary">OTROS / MODIFICACIONES:</span>
-                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[8px]">{reg?.inspeccion.observaciones}</div>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.inspeccion.observaciones}</div>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
@@ -632,7 +632,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex-grow min-h-[80px]">
                             <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA ENSAYO:</span>
-                            <p className="text-[9px] px-2 font-mono">{reg?.calidad.notas}</p>
+                            <p className="text-[10px] px-2 font-mono">{reg?.calidad.notas}</p>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
@@ -733,7 +733,7 @@ export const MachiningVoucher = ({ ot }: { ot: OT }) => {
 
             <div className="mt-4 p-2 border border-gray-800 rounded flex items-start gap-3 min-h-[150px] mb-8 bg-gray-50/30">
                 <span className="text-[8px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-1">Otros / Pedidos No Convencionales:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-28 font-mono text-[9px] px-2">{ot.registroBanco?.mecanizado.otros}</div>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-28 font-mono text-[10px] px-2">{ot.registroBanco?.mecanizado.otros}</div>
             </div>
 
             <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-2 text-muted-foreground">
