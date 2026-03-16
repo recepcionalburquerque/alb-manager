@@ -1,7 +1,7 @@
-// src/app/dashboard/layout.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { SidebarProvider, Sidebar, SidebarInset } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { UserMenu } from '@/components/user-menu';
@@ -38,9 +38,13 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const { user } = useTabSession();
+  const pathname = usePathname();
+  
   const isTotem = user?.role === 'Totem';
+  const isBenchTerminal = pathname === '/dashboard/admin/bench-terminal';
 
-  if (isTotem) {
+  // Si es el modo Tótem o el Terminal de Banco, usamos un layout simplificado sin barra lateral
+  if (isTotem || isBenchTerminal) {
     return (
       <AppSettingsProvider>
         <div className="flex w-full flex-col min-h-screen bg-background">
