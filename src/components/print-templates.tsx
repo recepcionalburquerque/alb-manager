@@ -158,20 +158,24 @@ const DiagnosisBlock = ({ ot }: { ot: OT }) => (
 
 const MeasurementTable = ({ title, data, labels = ['L1/L2', 'L1/L3', 'L3/L2'] }: { title: string, data?: RegistroBancoMediciones, labels?: string[] }) => (
     <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
-        <div className="bg-primary/10 text-center font-bold text-[9px] py-1 border-b border-gray-800 text-primary uppercase">{title}</div>
+        <div className="bg-primary/10 text-center font-bold text-[9px] py-1 border-b border-gray-800 text-primary uppercase">
+            {title} {data?.unidad ? `(${data.unidad})` : ''}
+        </div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
             {/* Values */}
             <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.uv || data?.u || data?.l1 || ''}</div>
-            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.vw || data?.v || data?.l2 || ''}</div>
-            <div className="border-t border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.wu || data?.w || data?.l3 || ''}</div>
+            <div className="border-t border-r border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.uw || data?.v || data?.l2 || ''}</div>
+            <div className="border-t border-gray-800 h-6 bg-white flex items-center justify-center font-mono text-[10px]">{data?.vw || data?.wu || data?.w || data?.l3 || ''}</div>
         </div>
     </div>
 );
 
 const MiniTable = ({ title, data, labels }: { title: string, data?: RegistroBancoMediciones, labels: string[] }) => (
     <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
-        <div className="bg-primary/10 text-center font-bold text-[9px] py-1 border-b border-gray-800 text-primary uppercase">{title}</div>
+        <div className="bg-primary/10 text-center font-bold text-[9px] py-1 border-b border-gray-800 text-primary uppercase">
+            {title} {data?.unidad ? `(${data.unidad})` : ''}
+        </div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r last:border-r-0 border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
             {/* Values */}
@@ -392,6 +396,7 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
 };
 
 export const GeneratorSheet = ({ ot }: { ot: OT }) => {
+    const reg = ot.registroBanco;
     return (
         <PrintContainer>
             <VoucherHeader title="Planilla de Presupuesto Interno: GENERADOR" otId={ot.id} date={ot.milestones?.ingreso} />
@@ -409,35 +414,35 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                     <div className="flex-1 space-y-0.5 border border-gray-800 rounded-lg overflow-hidden bg-white">
                         <div className="grid grid-cols-2 divide-x divide-gray-800">
                             <div className="flex flex-col">
-                                <CheckItem label="Desarmado Completo" />
-                                <CheckItem label="Bobinado Campo" showExtra />
-                                <CheckItem label="Bobinado Excitatriz" showExtra />
-                                <CheckItem label="Bobinado Rotor" showExtra />
-                                <CheckItem label="Tablero" />
-                                <CheckItem label="Control Diodos" />
-                                <BearingItem label="Rodamientos" />
+                                <CheckItem label="Desarmado Completo" isChecked={reg?.inspeccion.checklist.desarmado_completo} />
+                                <CheckItem label="Bobinado Campo" showExtra isChecked={reg?.bobinado.partes.includes('campo')} />
+                                <CheckItem label="Bobinado Excitatriz" showExtra isChecked={reg?.bobinado.partes.includes('excitatriz')} />
+                                <CheckItem label="Bobinado Rotor" showExtra isChecked={reg?.bobinado.partes.includes('rotor')} />
+                                <CheckItem label="Tablero" isChecked={!!reg?.inspeccion.checklist.control_tablero} />
+                                <CheckItem label="Control Diodos" isChecked={!!reg?.inspeccion.checklist.control_diodos} />
+                                <BearingItem label="Rodamientos" data={reg?.repuestos.rod_lm || reg?.repuestos.rod_lom} />
                                 <CheckItem label="Control Ajustes Mec" />
                             </div>
                             <div className="flex flex-col">
-                                <MultiCheckItem label="Encamizar Tapa/Rod" />
-                                <MultiCheckItem label="Rellenar Eje/Rod" />
-                                <CheckItem label="Balanceo" showExtra extraLabel="BALANCEAR" />
-                                <CheckItem label="AVR" showExtra extraLabel="CAMBIAR" />
-                                <CheckItem label="Limpieza General" />
-                                <CheckItem label="Bornera" showExtra extraLabel="CAMBIAR" />
-                                <CheckItem label="Armado y Prueba" />
-                                <CheckItem label="Pintura" />
+                                <MultiCheckItem label="Encamizar Tapa/Rod" data={reg?.mecanizado.items.encamizar_tapa} />
+                                <MultiCheckItem label="Rellenar Eje/Rod" data={reg?.mecanizado.items.rellenar_eje} />
+                                <CheckItem label="Balanceo" showExtra extraLabel="BALANCEAR" isChecked={reg?.inspeccion.checklist.balanceo} />
+                                <CheckItem label="AVR" showExtra extraLabel="CAMBIAR" isChecked={!!reg?.inspeccion.checklist.control_avr} />
+                                <CheckItem label="Limpieza General" isChecked={reg?.calidad.checklist.limpieza_armado} />
+                                <CheckItem label="Bornera" showExtra extraLabel="CAMBIAR" isChecked={reg?.repuestos.bornera?.requested} />
+                                <CheckItem label="Armado y Prueba" isChecked={reg?.calidad.checklist.limpieza_armado} />
+                                <CheckItem label="Pintura" isChecked={reg?.calidad.pintura.enabled} />
                             </div>
                         </div>
                         <div className="p-1.5 border-t border-gray-800 flex items-center gap-2">
                             <span className="text-[8px] font-bold uppercase">OTROS:</span>
-                            <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[8px]">{reg?.inspeccion.observaciones}</div>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
-                        <MeasurementTable title="Aislación entre fases (Entrada)" />
-                        <MiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} />
-                        <MiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} />
+                        <MeasurementTable title="Aislación entre fases (Entrada)" data={reg?.inspeccion.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                        <MiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.genera} />
                     </div>
                 </div>
             </section>
@@ -445,13 +450,13 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
             <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-2 mb-2">
                 <SectionHeader title="Datos Técnicos de Bobinado" icon={Zap} />
                 <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
-                    <WorksheetField label="Tipo Bobinado" large />
-                    <WorksheetField label="Falla Detectada" span={2} large />
-                    <WorksheetField label="Prot. Térmica (PTC/Klixon)" large />
+                    <WorksheetField label="Tipo Bobinado" value={reg?.bobinado.clase || ''} large />
+                    <WorksheetField label="Falla Detectada" value={reg?.bobinado.falla} span={2} large />
+                    <WorksheetField label="Prot. Térmica (PTC/Klixon)" value={reg?.bobinado.proteccion.enabled ? 'SÍ' : 'NO'} large />
                     <WorksheetField label="Sacar Datos y Aislar" large />
-                    <WorksheetField label="Reparar Ranuras" large />
+                    <WorksheetField label="Reparar Ranuras" value={reg?.bobinado.reparar_ranura ? 'SÍ' : 'NO'} large />
                     <WorksheetField label="Cambio Salida Cables" large />
-                    <WorksheetField label="Cantidad Prot. Térmica" large />
+                    <WorksheetField label="Cantidad Prot. Térmica" value={reg?.bobinado.proteccion.enabled ? `${reg.bobinado.proteccion.klixon}/${reg.bobinado.proteccion.ptc}/${reg.bobinado.proteccion.pt100}` : '0'} large />
                 </div>
                 <div className="mt-1.5 p-1.5 bg-white border border-gray-800 rounded flex items-center gap-2">
                     <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA BOBINADO:</span>
@@ -480,12 +485,13 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex-grow min-h-[60px]">
                             <span className="text-[8px] font-bold uppercase opacity-70">NOTA ENSAYO:</span>
+                            <p className="text-[9px] px-2 font-mono">{reg?.calidad.notas}</p>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
-                        <MeasurementTable title="Aislación Salida" />
-                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} />
-                        <MiniTable title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} />
+                        <MeasurementTable title="Aislación Salida" data={reg?.calidad.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.aislacion_masa} />
+                        <MiniTable title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.genera} />
                     </div>
                 </div>
                 <div className="mt-4 flex justify-between items-center text-muted-foreground border-t pt-2">
@@ -498,6 +504,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
 };
 
 export const WeldingSheet = ({ ot }: { ot: OT }) => {
+    const reg = ot.registroBanco;
     return (
         <PrintContainer>
             <VoucherHeader title="Planilla de Presupuesto Interno: MÁQUINA DE SOLDAR" otId={ot.id} date={ot.milestones?.ingreso} />
@@ -515,13 +522,13 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                     <div className="flex-1 space-y-0.5 border border-gray-800 rounded-lg overflow-hidden bg-white">
                         <div className="grid grid-cols-2 divide-x divide-gray-800">
                             <div className="flex flex-col">
-                                <CheckItem label="Desarmado Completo" />
-                                <CheckItem label="Control de Bobinado" />
-                                <CheckItem label="Lavado y Secado al Horno" />
-                                <CheckItem label="Control de Transformador" />
-                                <CheckItem label="Desconexión, Desm. y Montaje" />
-                                <CheckItem label="Bobinado" showExtra />
-                                <CheckItem label="Control Puente Rectificador" />
+                                <CheckItem label="Desarmado Completo" isChecked={reg?.inspeccion.checklist.desarmado_completo} />
+                                <CheckItem label="Control de Bobinado" isChecked={reg?.inspeccion.checklist.control_bobinado} />
+                                <CheckItem label="Lavado y Secado al Horno" isChecked={reg?.inspeccion.checklist.lavado_secado} />
+                                <CheckItem label="Control de Transformador" isChecked={reg?.inspeccion.checklist.control_transformador} />
+                                <CheckItem label="Desconexión, Desm. y Montaje" isChecked={reg?.inspeccion.checklist.desconexion_montaje} />
+                                <CheckItem label="Bobinado" showExtra isChecked={reg?.bobinado.requiere} />
+                                <CheckItem label="Control Puente Rectificador" isChecked={!!reg?.inspeccion.checklist.puente_rect} />
                                 <CheckItem label="Cambio Puente Rectificador" />
                                 <div className="flex flex-col px-2 py-1 border-b border-gray-400">
                                     <div className="flex items-center justify-between">
@@ -535,7 +542,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                                 </div>
                             </div>
                             <div className="flex flex-col">
-                                <CheckItem label="Control Forzador de Aire" />
+                                <CheckItem label="Control Forzador de Aire" isChecked={!!reg?.inspeccion.checklist.forzador} />
                                 <div className="flex flex-col px-2 py-1 border-b border-gray-400">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[9px] font-medium text-gray-700 uppercase">Reparación Forzador de Aire</span>
@@ -557,24 +564,24 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                                     </div>
                                 </div>
                                 <CheckItem label="Reparar Cable Alim." />
-                                <CheckItem label="Control Cable Pinza y Maza" />
-                                <CheckItem label="Control Llaves Interruptoras" />
-                                <CheckItem label="Control Llaves Conmutadoras" />
-                                <CheckItem label="Control Ruedas" />
-                                <CheckItem label="Limpieza General" />
-                                <CheckItem label="Armado y Prueba" />
-                                <CheckItem label="Pintura" />
+                                <CheckItem label="Control Cable Pinza y Maza" isChecked={!!reg?.inspeccion.checklist.cable_pinza} />
+                                <CheckItem label="Control Llaves Interruptoras" isChecked={!!reg?.inspeccion.checklist.llaves_interr} />
+                                <CheckItem label="Control Llaves Conmutadoras" isChecked={!!reg?.inspeccion.checklist.llaves_conmut} />
+                                <CheckItem label="Control Ruedas" isChecked={!!reg?.inspeccion.checklist.ruedas} />
+                                <CheckItem label="Limpieza General" isChecked={reg?.calidad.checklist.limpieza} />
+                                <CheckItem label="Armado y Prueba" isChecked={reg?.calidad.checklist.armado} />
+                                <CheckItem label="Pintura" isChecked={reg?.calidad.checklist.pintura} />
                             </div>
                         </div>
                         <div className="p-1.5 border-t border-gray-800 flex items-center gap-2 bg-gray-50/50">
                             <span className="text-[8px] font-bold uppercase text-primary">OTROS / MODIFICACIONES:</span>
-                            <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[8px]">{reg?.inspeccion.observaciones}</div>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
-                        <MeasurementTable title="Aislación entre fases" />
-                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} />
-                        <MiniTable title="Consumo" labels={['L1', 'L2', 'L3']} />
+                        <MeasurementTable title="Aislación entre fases" data={reg?.inspeccion.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                        <MiniTable title="Consumo" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.consumo} />
                     </div>
                 </div>
             </section>
@@ -582,10 +589,10 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
             <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-2 mb-2">
                 <SectionHeader title="Datos Técnicos de Bobinado (Si requiere)" icon={Zap} />
                 <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
-                    <WorksheetField label="Primario / Secundario" large />
-                    <WorksheetField label="Falla Detectada" span={2} large />
-                    <WorksheetField label="Prot. Térmica" large />
-                    <WorksheetField label="Sección Alambre" large />
+                    <WorksheetField label="Primario / Secundario" value={reg?.bobinado.partes.join(', ') || ''} large />
+                    <WorksheetField label="Falla Detectada" value={reg?.bobinado.falla} span={2} large />
+                    <WorksheetField label="Prot. Térmica" value={reg?.bobinado.proteccion.enabled ? 'SÍ' : 'NO'} large />
+                    <WorksheetField label="Sección Alambre" value={reg?.bobinado.aislante_cuña} large />
                     <WorksheetField label="N° Vueltas" large />
                     <WorksheetField label="Tipo Aislante" large />
                     <WorksheetField label="Peso Cobre (KG)" large />
@@ -599,29 +606,30 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                         <div className="grid grid-cols-2 gap-2">
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">CONTROL Y PRUEBA</span>
-                                <div className="w-4 h-4 border border-gray-800"></div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{reg?.calidad.checklist.control && <Check className="h-3 w-3" />}</div>
                             </div>
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA VACÍO</span>
-                                <div className="w-4 h-4 border border-gray-800"></div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{reg?.calidad.checklist.vacio && <Check className="h-3 w-3" />}</div>
                             </div>
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA CARGA</span>
-                                <div className="w-4 h-4 border border-gray-800"></div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{reg?.calidad.checklist.carga && <Check className="h-3 w-3" />}</div>
                             </div>
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">CONTROL FINAL</span>
-                                <div className="w-4 h-4 border border-gray-800"></div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{reg?.calidad.checklist.control && <Check className="h-3 w-3" />}</div>
                             </div>
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex-grow min-h-[80px]">
                             <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA ENSAYO:</span>
+                            <p className="text-[9px] px-2 font-mono">{reg?.calidad.notas}</p>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
-                        <MeasurementTable title="Aislación Salida" />
-                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} />
-                        <MiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} />
+                        <MeasurementTable title="Aislación Salida" data={reg?.calidad.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.aislacion_masa} />
+                        <MiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.consumo} />
                     </div>
                 </div>
                 <div className="mt-4 text-[8px] font-black italic text-muted-foreground">

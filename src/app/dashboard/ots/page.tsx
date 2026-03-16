@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo, useTransition, useCallback } from 'react'
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban, UserCircle, LayoutGrid, List, Printer, Zap, FileText, Terminal } from "lucide-react";
+import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban, UserCircle, LayoutGrid, List, Printer, Zap, FileText, ClipboardList } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
@@ -1144,7 +1144,7 @@ function OtActionsMenu({ ot, user, onEdit, onSpareParts, onForceStatus, onHistor
                 <DropdownMenuContent align="end">
                     <DropdownMenuItem asChild>
                         <Link href={`/dashboard/admin/bench-terminal?otId=${ot.id}`}>
-                            <Terminal className="mr-2 h-4 w-4" /> Terminal de Banco
+                            <ClipboardList className="mr-2 h-4 w-4" /> Planilla de Diagnóstico
                         </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={onSpareParts}><Wrench className="mr-2 h-4 w-4" /> Vale Repuestos</DropdownMenuItem>

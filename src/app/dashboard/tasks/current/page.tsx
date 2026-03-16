@@ -1,3 +1,4 @@
+
 // src/app/dashboard/tasks/current/page.tsx
 'use client';
 
@@ -463,14 +464,26 @@ export default function CurrentTaskPage() {
             </div>
         )
     }
+
+    const showBenchTerminalButton = ['desarmado_presupuesto', 'armado_ensayos'].includes(currentTaskInfo.details.task);
     
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
-            <div>
-                <h1 className="text-3xl font-headline font-bold">Tarea en Curso</h1>
-                <p className="text-muted-foreground">
-                    Actualmente trabajando en {selectedTaskLabel}.
-                </p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-3xl font-headline font-bold">Tarea en Curso</h1>
+                    <p className="text-muted-foreground">
+                        Actualmente trabajando en {selectedTaskLabel}.
+                    </p>
+                </div>
+                {showBenchTerminalButton && (
+                    <Button asChild variant="outline" size="lg" className="bg-primary/5 border-primary/20 text-primary hover:bg-primary/10 h-14 px-8 text-base font-bold shadow-sm">
+                        <Link href={`/dashboard/admin/bench-terminal?otId=${currentTaskInfo.otId}`}>
+                            <ClipboardList className="mr-2 h-6 w-6" />
+                            Planilla de Diagnóstico
+                        </Link>
+                    </Button>
+                )}
             </div>
             <Card className='mb-4'>
                 <CardHeader>

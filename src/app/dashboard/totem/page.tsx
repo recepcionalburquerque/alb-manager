@@ -1,3 +1,4 @@
+
 // src/app/dashboard/totem/page.tsx
 'use client';
 
@@ -5,7 +6,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, useTransition } from
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench, Edit, Timer, AlertCircle, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { Loader2, LogOut, Clock, User as UserIcon, ArrowLeft, Play, PauseCircle, CheckCircle, Search, X, AlertTriangle, PlusCircle, Wrench, Edit, Timer, AlertCircle, ChevronDown, ChevronsUpDown, ClipboardList } from 'lucide-react';
 import { db, auth } from '@/lib/firebase';
 import { collection, query, onSnapshot, where, getDocs, doc, updateDoc, setDoc, addDoc, deleteField, writeBatch, Timestamp } from 'firebase/firestore';
 import { userDatabase } from '@/lib/mock-data';
@@ -342,17 +343,18 @@ export default function TotemKioskPage() {
     const resetInactivityTimer = useCallback(() => setLastActivity(Date.now()), []);
 
     useEffect(() => {
-        if (!actingAsUser) return;
-        const interval = setInterval(() => {
-            if (Date.now() - lastActivity > INACTIVITY_TIMEOUT) {
-                setActingAsUser(null);
-                setTotemView('wall');
-                setOtSearchQuery('');
-                setFoundOt(null);
-                toast({ title: "Sesión cerrada", description: "Vuelto al muro por inactividad." });
-            }
-        }, 5000);
-        return () => clearInterval(interval);
+        if (actingAsUser) {
+            const interval = setInterval(() => {
+                if (Date.now() - lastActivity > INACTIVITY_TIMEOUT) {
+                    setActingAsUser(null);
+                    setTotemView('wall');
+                    setOtSearchQuery('');
+                    setFoundOt(null);
+                    toast({ title: "Sesión cerrada", description: "Vuelto al muro por inactividad." });
+                }
+            }, 5000);
+            return () => clearInterval(interval);
+        }
     }, [actingAsUser, lastActivity, toast]);
 
     const handleResumeTask = async (taskToResume: CurrentTaskInfo) => {
@@ -694,6 +696,8 @@ export default function TotemKioskPage() {
         );
     }
 
+    const showBenchTerminalButton = activeTask && ['desarmado_presupuesto', 'armado_ensayos'].includes(activeTask.details.task);
+
     return (
         <div className="p-6 md:p-10 space-y-8 bg-background min-h-screen flex flex-col" onMouseDown={resetInactivityTimer} onTouchStart={resetInactivityTimer}>
             <header className="flex items-center justify-between">
@@ -706,9 +710,19 @@ export default function TotemKioskPage() {
                         <p className="text-muted-foreground">Consola de Operario</p>
                     </div>
                 </div>
-                <div className="text-right">
-                    <p className="text-sm font-bold text-primary animate-pulse uppercase tracking-widest">Sesión Activa</p>
-                    <p className="text-xs text-muted-foreground">Cierre en {Math.max(0, Math.ceil((INACTIVITY_TIMEOUT - (Date.now() - lastActivity)) / 1000))}s</p>
+                <div className="flex items-center gap-4">
+                    {showBenchTerminalButton && (
+                        <Button asChild variant="outline" size="lg" className="bg-primary/5 border-primary/20 text-primary hover:bg-primary/10 h-14 px-8 text-base font-bold shadow-sm">
+                            <Link href={`/dashboard/admin/bench-terminal?otId=${activeTask.otId}`}>
+                                <ClipboardList className="mr-2 h-6 w-6" />
+                                Planilla de Diagnóstico
+                            </Link>
+                        </Button>
+                    )}
+                    <div className="text-right">
+                        <p className="text-sm font-bold text-primary animate-pulse uppercase tracking-widest">Sesión Activa</p>
+                        <p className="text-xs text-muted-foreground">Cierre en {Math.max(0, Math.ceil((INACTIVITY_TIMEOUT - (Date.now() - lastActivity)) / 1000))}s</p>
+                    </div>
                 </div>
             </header>
 
