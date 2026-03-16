@@ -2,7 +2,7 @@
 // src/app/dashboard/admin/bench-terminal/page.tsx
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardFooter, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -318,7 +318,7 @@ const WindingGridItem = ({ label, children, className, span = 1 }: { label: stri
     </div>
 );
 
-// --- Componente Principal ---
+// --- Componente de Contenido (Lógica Principal) ---
 
 const initialDiagnosisState: Partial<RegistroBanco> = {
     recepcion: { fallaAparente: '', trabajoSolicitado: '' },
@@ -329,7 +329,7 @@ const initialDiagnosisState: Partial<RegistroBanco> = {
     calidad: { checklist: {}, pintura: { enabled: false, tipo: 'sintetica' }, notas: '', mediciones: { aislacion_fases: { unidad: 'GΩ' }, aislacion_masa: { unidad: 'GΩ' }, consumo: { unidad: 'A' }, resistencia: { unidad: 'Ω' } } }
 };
 
-export default function BenchTerminalPage() {
+function BenchTerminalContent() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const { user } = useTabSession();
@@ -1012,5 +1012,20 @@ export default function BenchTerminalPage() {
                 <p className="text-xs font-black uppercase tracking-[0.2em]">Consola Técnica Activa • OT {selectedOt.id} • Terminal {user?.name}</p>
             </div>
         </div>
+    );
+}
+
+export default function BenchTerminalPage() {
+    return (
+        <Suspense fallback={
+            <div className="flex h-screen w-full items-center justify-center bg-muted/30">
+                <div className="text-center space-y-4">
+                    <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
+                    <p className="font-bold uppercase tracking-widest text-muted-foreground">Inicializando terminal técnico...</p>
+                </div>
+            </div>
+        }>
+            <BenchTerminalContent />
+        </Suspense>
     );
 }
