@@ -36,3 +36,4 @@ env:
 # Forzando regeneración para el nuevo build.
 # Forzando despliegue.
 # Regeneración para depuración de producción.
+# Forzando despliegue tras restauración de operatividad.

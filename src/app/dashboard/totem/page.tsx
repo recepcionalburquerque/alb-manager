@@ -40,6 +40,7 @@ import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { toZonedTime, format as formatTz } from 'date-fns-tz';
 import type { CurrentTaskInfo, OT, User, TaskStatus, CompletedTask } from '@/lib/types';
+import Link from 'next/link';
 
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
