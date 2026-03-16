@@ -1,10 +1,11 @@
+
 // src/components/task-tracker.tsx
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2, Users, Send, Camera, PlusCircle, CheckCircle, X } from "lucide-react";
+import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2, Users, Send, Camera, PlusCircle, CheckCircle, X, Terminal } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -25,6 +26,7 @@ import { availableTasks } from "@/lib/constants";
 import dynamic from 'next/dynamic';
 import { PhotoUploader } from '@/components/photo-uploader';
 import imageCompression from "browser-image-compression";
+import Link from "next/link";
 
 
 const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data';
@@ -93,6 +95,7 @@ export function TaskTracker({
   const taskDefinition = availableTasks.find(t => t.id === taskInfo.details.task);
   const isCollaborationEnabled = taskDefinition?.allowsCollaboration || false;
   const showImageUploader = ['desarmado_presupuesto', 'armado_ensayos'].includes(taskInfo.details.task);
+  const showBenchTerminalLink = ['desarmado_presupuesto', 'armado_ensayos'].includes(taskInfo.details.task);
 
   const collaborationStatus = taskInfo.collaborationInfo?.status;
   const isCollaborator = taskInfo.collaborationInfo?.isCollaborator;
@@ -386,7 +389,7 @@ export function TaskTracker({
         <Card>
             <CardHeader>
                 <div className="flex justify-between items-start">
-                    <div>
+                    <div className="flex-1">
                         <div className="flex items-center gap-4">
                             <CardTitle className="font-headline text-xl">{taskName}</CardTitle>
                             {isCollaborationEnabled && !isCollaborator && (
@@ -444,7 +447,17 @@ export function TaskTracker({
                             </div>
                         )}
                     </div>
-                    <Badge variant={getStatusBadgeVariant()}>{taskInfo.status}</Badge>
+                    <div className="flex flex-col items-end gap-2">
+                        <Badge variant={getStatusBadgeVariant()}>{taskInfo.status}</Badge>
+                        {showBenchTerminalLink && (
+                            <Button asChild variant="outline" size="sm" className="bg-primary/5 border-primary/20 text-primary hover:bg-primary/10">
+                                <Link href={`/dashboard/admin/bench-terminal?otId=${taskInfo.otId}`}>
+                                    <Terminal className="mr-2 h-4 w-4" />
+                                    Terminal de Banco
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
                 </div>
             </CardHeader>
         <CardContent className="space-y-4">

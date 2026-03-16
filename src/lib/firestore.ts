@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -102,7 +103,7 @@ import type {
     Impulsor,
     RegistroBanco,
 } from './types';
-import { availableTasks } from './constants';
+import { availableTasks, VARNISH_SESSION_TASK_ID } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { es } from 'date-fns/locale';

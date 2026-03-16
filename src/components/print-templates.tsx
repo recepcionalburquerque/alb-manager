@@ -1,3 +1,4 @@
+
 // src/components/print-templates.tsx
 'use client';
 

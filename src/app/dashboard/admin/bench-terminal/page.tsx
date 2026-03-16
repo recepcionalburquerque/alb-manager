@@ -1,8 +1,10 @@
+
 // src/app/dashboard/admin/bench-terminal/page.tsx
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { useSearchParams, useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,17 +27,17 @@ import {
     Settings2,
     Activity,
     Edit,
-    AlertTriangle,
-    X,
     Loader2,
-    Search
+    ArrowLeft
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useToast } from '@/hooks/use-toast';
-import { getOts, saveBenchDiagnosis } from '@/lib/firestore';
+import { db } from '@/lib/firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { saveBenchDiagnosis } from '@/lib/firestore';
 import type { OT, RegistroBanco, RegistroBancoMediciones } from '@/lib/types';
 
 // --- Sub-componentes para el Simulador ---
@@ -223,7 +225,7 @@ const DualActionCheckItem = ({
                 </div>
             </div>
             {status === 'change' && (
-                <div className="relative animate-in fade-in slide-in-from-top-1">
+                <div className="relative animate-in fade-in-50">
                     <Edit className="absolute left-2.5 top-2.5 h-3 w-3 text-muted-foreground" />
                     <Input 
                         placeholder="Indique qué requiere cambio..." 
@@ -326,46 +328,59 @@ const initialDiagnosisState: Partial<RegistroBanco> = {
     calidad: { checklist: {}, pintura: { enabled: false, tipo: 'sintetica' }, notas: '', mediciones: { aislacion_fases: { unidad: 'GΩ' }, aislacion_masa: { unidad: 'GΩ' }, consumo: { unidad: 'A' }, resistencia: { unidad: 'Ω' } } }
 };
 
-export default function BenchTerminalSimulator() {
+export default function BenchTerminalPage() {
+    const searchParams = useSearchParams();
+    const router = useRouter();
     const { user } = useTabSession();
     const { toast } = useToast();
-    const [activeTab, setActiveTab] = useState("recepcion");
     
-    // OT Data States
-    const [otSearch, setOtSearch] = useState('');
-    const [allOts, setAllOts] = useState<OT[]>([]);
+    const otId = searchParams.get('otId');
+    const [activeTab, setActiveTab] = useState("recepcion");
     const [selectedOt, setSelectedOt] = useState<OT | null>(null);
-    const [isSearching, setIsSearching] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
 
     // Diagnosis State Maestro
     const [diagnosis, setDiagnosis] = useState<RegistroBanco>(initialDiagnosisState as RegistroBanco);
 
     useEffect(() => {
-        getOts().then(setAllOts);
-    }, []);
-
-    const handleOtSelect = (ot: OT) => {
-        setSelectedOt(ot);
-        setOtSearch(ot.id);
-        if (ot.registroBanco) {
-            setDiagnosis(ot.registroBanco);
-        } else {
-            setDiagnosis({
-                ...initialDiagnosisState as RegistroBanco,
-                metadata: {
-                    operarioId: user?.id || 'unknown',
-                    operarioName: user?.name || 'unknown',
-                    lastUpdate: Date.now(),
-                    mode: (ot.type.toLowerCase().includes('bomba') ? 'bomba' : 'motor') as any
-                }
-            });
+        if (!otId) {
+            setIsLoading(false);
+            return;
         }
-    };
+
+        setIsLoading(true);
+        const otRef = doc(db, 'ots', otId.toUpperCase());
+        const unsubscribe = onSnapshot(otRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const otData = docSnap.data() as OT;
+                setSelectedOt(otData);
+                if (otData.registroBanco) {
+                    setDiagnosis(otData.registroBanco);
+                } else {
+                    setDiagnosis({
+                        ...initialDiagnosisState as RegistroBanco,
+                        metadata: {
+                            operarioId: user?.id || 'unknown',
+                            operarioName: user?.name || 'unknown',
+                            lastUpdate: Date.now(),
+                            mode: (otData.type.toLowerCase().includes('bomba') ? 'bomba' : 'motor') as any
+                        }
+                    });
+                }
+            } else {
+                toast({ title: "OT no encontrada", variant: "destructive" });
+                router.back();
+            }
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [otId, user, router, toast]);
 
     const handleSave = async () => {
         if (!selectedOt || !user) {
-            toast({ title: "Error", description: "Seleccione una OT primero.", variant: "destructive" });
+            toast({ title: "Error", description: "No hay una OT cargada.", variant: "destructive" });
             return;
         }
         setIsSaving(true);
@@ -431,19 +446,41 @@ export default function BenchTerminalSimulator() {
         });
     };
 
+    if (isLoading) {
+        return (
+            <div className="flex h-screen w-full items-center justify-center bg-muted/30">
+                <div className="text-center space-y-4">
+                    <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
+                    <p className="font-bold uppercase tracking-widest text-muted-foreground">Cargando consola técnica...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (!selectedOt) {
+        return (
+            <div className="flex h-screen w-full flex-col items-center justify-center bg-muted/30 p-10">
+                <Card className="max-w-md w-full text-center">
+                    <CardHeader>
+                        <AlertTriangle className="h-12 w-12 text-destructive mx-auto" />
+                        <CardTitle>Acceso denegado</CardTitle>
+                        <CardDescription>Esta consola debe abrirse desde una tarea específica o la gestión de OTs.</CardDescription>
+                    </CardHeader>
+                    <CardFooter>
+                        <Button variant="outline" className="w-full" onClick={() => router.back()}>Volver</Button>
+                    </CardFooter>
+                </Card>
+            </div>
+        );
+    }
+
     const equipmentType = diagnosis.metadata?.mode || 'motor';
     const tabs = ["recepcion", "inspeccion", "bobinado", "mecanizados", "repuestos", "calidad"];
 
-    const otFiltered = allOts.filter(ot => 
-        ot.status !== 'Finalizado' && 
-        (ot.id.toUpperCase().includes(otSearch.toUpperCase()) || 
-         ot.cliente?.toUpperCase().includes(otSearch.toUpperCase()))
-    ).slice(0, 5);
-
     return (
         <div className="p-4 md:p-8 space-y-6 bg-muted/30 min-h-screen pb-24">
-            {/* Header del Simulador */}
-            <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Header de la Consola Técnica */}
+            <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     <div className="bg-primary p-3 rounded-2xl text-white shadow-lg">
                         <Terminal className="h-8 w-8" />
@@ -451,51 +488,22 @@ export default function BenchTerminalSimulator() {
                     <div>
                         <h1 className="text-2xl font-headline font-black tracking-tight uppercase">Terminal de Banco</h1>
                         <p className="text-muted-foreground text-sm font-medium flex items-center gap-2">
-                            <Settings2 className="h-4 w-4" /> Registro de Diagnóstico y Ensayos
+                            <Settings2 className="h-4 w-4" /> Diagnóstico y Ensayos
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-col gap-2 w-full md:w-[400px]">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground px-1">Cargar Orden de Trabajo</Label>
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                            placeholder="Nº OT o Cliente..." 
-                            className="pl-10 h-12 bg-white font-bold"
-                            value={otSearch}
-                            onChange={(e) => {
-                                setOtSearch(e.target.value);
-                                if (selectedOt) setSelectedOt(null);
-                            }}
-                        />
-                        {otSearch.length > 1 && !selectedOt && (
-                            <div className="absolute z-50 top-full mt-1 w-full bg-card border rounded-md shadow-xl max-h-48 overflow-y-auto">
-                                {otFiltered.map(ot => (
-                                    <div 
-                                        key={ot.id} 
-                                        className="p-3 hover:bg-muted cursor-pointer flex justify-between items-center border-b last:border-b-0"
-                                        onClick={() => handleOtSelect(ot)}
-                                    >
-                                        <div>
-                                            <p className="font-bold text-sm font-mono">{ot.id}</p>
-                                            <p className="text-xs text-muted-foreground">{ot.cliente}</p>
-                                        </div>
-                                        <Badge variant="outline">{ot.type}</Badge>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+                <div className="flex items-center gap-4">
+                    <div className="text-right hidden sm:block">
+                        <p className="text-sm font-black font-mono text-primary leading-none mb-1">{selectedOt.id}</p>
+                        <p className="text-[10px] uppercase font-bold text-muted-foreground">{selectedOt.cliente}</p>
                     </div>
+                    <Button variant="outline" size="icon" className="rounded-xl h-12 w-12" onClick={() => router.back()}>
+                        <ArrowLeft className="h-6 w-6" />
+                    </Button>
                 </div>
             </div>
 
-            {!selectedOt ? (
-                <div className="max-w-6xl mx-auto py-20 text-center space-y-4 opacity-40">
-                    <ClipboardList className="h-20 w-20 mx-auto" />
-                    <h2 className="text-2xl font-black uppercase">Seleccione una OT para comenzar</h2>
-                </div>
-            ) : (
             <Card className="max-w-6xl mx-auto border-none shadow-2xl rounded-[2rem] overflow-hidden bg-background animate-in fade-in zoom-in-95 duration-300">
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                     <TabsList className="w-full justify-start h-16 bg-muted/50 p-2 gap-2 rounded-none overflow-x-auto no-scrollbar">
@@ -996,12 +1004,11 @@ export default function BenchTerminalSimulator() {
                     </CardFooter>
                 </Tabs>
             </Card>
-            )}
 
             {/* Status Bar */}
             <div className="max-w-6xl mx-auto flex items-center justify-center gap-4 py-6 opacity-60">
                 <div className="h-3 w-3 rounded-full bg-green-500 animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.8)]" />
-                <p className="text-xs font-black uppercase tracking-[0.2em]">Conexión Activa • Base de Datos Centralizada • Terminal {user?.name}</p>
+                <p className="text-xs font-black uppercase tracking-[0.2em]">Consola Técnica Activa • OT {selectedOt.id} • Terminal {user?.name}</p>
             </div>
         </div>
     );

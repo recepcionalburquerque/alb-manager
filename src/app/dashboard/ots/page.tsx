@@ -6,11 +6,12 @@ import { useState, useEffect, useMemo, useTransition, useCallback } from 'react'
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban, UserCircle, LayoutGrid, List, Printer, Zap, FileText } from "lucide-react";
+import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban, UserCircle, LayoutGrid, List, Printer, Zap, FileText, Terminal } from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
 import { SparePartsVoucher as SparePartsVoucherType } from '@/lib/types'; // Alias to avoid confusion
+import { SparePartsVoucher as SparePartsVoucherT } from '@/lib/types'; // Alias to avoid confusion
 import { SparePartsForm } from '@/components/spare-parts-form';
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -41,6 +42,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { ImageGalleryDialog } from '@/components/ImageGalleryDialog';
 import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
 import { useIsMobile } from '@/hooks/use-mobile';
+import Link from 'next/link';
 
 
 const OTS_PER_PAGE = 10;
@@ -1140,6 +1142,11 @@ function OtActionsMenu({ ot, user, onEdit, onSpareParts, onForceStatus, onHistor
                     <Button size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild>
+                        <Link href={`/dashboard/admin/bench-terminal?otId=${ot.id}`}>
+                            <Terminal className="mr-2 h-4 w-4" /> Terminal de Banco
+                        </Link>
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={onSpareParts}><Wrench className="mr-2 h-4 w-4" /> Vale Repuestos</DropdownMenuItem>
                     <DropdownMenuItem onClick={onEdit}><FileEdit className="mr-2 h-4 w-4" /> Editar Estructura</DropdownMenuItem>
                     <AlertDialogTrigger asChild><DropdownMenuItem onSelect={e => e.preventDefault()}><Handshake className="mr-2 h-4 w-4" /> Tercerizado</DropdownMenuItem></AlertDialogTrigger>
