@@ -1,4 +1,3 @@
-
 // src/components/task-tracker.tsx
 'use client';
 
@@ -95,7 +94,6 @@ export function TaskTracker({
   const taskDefinition = availableTasks.find(t => t.id === taskInfo.details.task);
   const isCollaborationEnabled = taskDefinition?.allowsCollaboration || false;
   const showImageUploader = ['desarmado_presupuesto', 'armado_ensayos'].includes(taskInfo.details.task);
-  const showBenchTerminalLink = ['desarmado_presupuesto', 'armado_ensayos'].includes(taskInfo.details.task);
 
   const collaborationStatus = taskInfo.collaborationInfo?.status;
   const isCollaborator = taskInfo.collaborationInfo?.isCollaborator;
@@ -449,14 +447,6 @@ export function TaskTracker({
                     </div>
                     <div className="flex flex-col items-end gap-2">
                         <Badge variant={getStatusBadgeVariant()}>{taskInfo.status}</Badge>
-                        {showBenchTerminalLink && (
-                            <Button asChild variant="outline" size="sm" className="bg-primary/5 border-primary/20 text-primary hover:bg-primary/10">
-                                <Link href={`/dashboard/admin/bench-terminal?otId=${taskInfo.otId}`}>
-                                    <Terminal className="mr-2 h-4 w-4" />
-                                    Terminal de Banco
-                                </Link>
-                            </Button>
-                        )}
                     </div>
                 </div>
             </CardHeader>
@@ -536,7 +526,7 @@ export function TaskTracker({
                                     variant="destructive" 
                                     disabled={(isBatchTask && batchTaskCount === 0) || isUploading}
                                 >
-                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <SkipForward className="mr-2"/>} 
+                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Square className="mr-2 h-4 w-4"/>} 
                                     {isUploading ? 'Subiendo imágenes...' : (isCollaborator ? 'Finalizar Colaboración' : finishButtonText)}
                                 </Button>
                             </AlertDialogTrigger>
