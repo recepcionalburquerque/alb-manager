@@ -142,6 +142,10 @@ export interface OT {
   // Bench Terminal Data
   registroBanco?: RegistroBanco;
 
+  // New Fields for Quotations Module
+  readyForQuotation?: boolean;
+  observacionesInternas?: string;
+
   // Phase 1: Administrative Data
   montoCotizado?: number;
   nroCotizacion?: string;
