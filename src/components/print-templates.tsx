@@ -506,7 +506,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex-grow min-h-[60px]">
                             <span className="text-[8px] font-bold uppercase opacity-70">NOTA ENSAYO:</span>
-                            <p className="text-[10px] px-2 font-mono">{reg?.calidad.notes}</p>
+                            <p className="text-[10px] px-2 font-mono">{reg?.calidad.notas}</p>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
@@ -644,7 +644,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex-grow min-h-[80px]">
                             <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA ENSAYO:</span>
-                            <p className="text-[10px] px-2 font-mono">{reg?.calidad.notes}</p>
+                            <p className="text-[10px] px-2 font-mono">{reg?.calidad.notas}</p>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
