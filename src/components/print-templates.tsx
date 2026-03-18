@@ -1,4 +1,3 @@
-
 // src/components/print-templates.tsx
 'use client';
 
@@ -29,7 +28,7 @@ const PrintContainer = ({ children }: { children: React.ReactNode }) => (
 );
 
 /**
- * Helper component to avoid Hydration Mismatch on dates
+ * Helper to avoid Hydration Mismatch on dates
  */
 const SafeDateDisplay = ({ timestamp }: { timestamp?: number | string }) => {
     const [mounted, setMounted] = useState(false);
@@ -39,6 +38,18 @@ const SafeDateDisplay = ({ timestamp }: { timestamp?: number | string }) => {
 
     const dateToFormat = timestamp ? new Date(timestamp) : new Date();
     return <span className="font-mono">{format(dateToFormat, 'dd/MM/yyyy')}</span>;
+};
+
+/**
+ * Formatea valores booleanos para impresión:
+ * true -> SÍ
+ * false -> NO
+ * undefined/null -> "" (vacío)
+ */
+const formatBoolean = (val: boolean | undefined | null): string => {
+    if (val === true) return 'SÍ';
+    if (val === false) return 'NO';
+    return '';
 };
 
 // Helper to safely determine if an item is checked (supports boolean or object with status)
@@ -288,13 +299,13 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                 <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-2">
                     <SectionHeader title="Bobinado" icon={Zap} />
                     <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded mt-1 bg-white">
-                        <WorksheetField label="Bobinado" value={reg?.bobinado.requiere ? 'SÍ' : 'NO'} large />
+                        <WorksheetField label="Bobinado" value={formatBoolean(reg?.bobinado.requiere)} large />
                         <WorksheetField label="Clase" value={reg?.bobinado.clase || ''} large />
-                        <WorksheetField label="Aluminio" value={reg?.bobinado.aluminio ? 'SÍ' : 'NO'} large />
+                        <WorksheetField label="Aluminio" value={formatBoolean(reg?.bobinado.aluminio)} large />
                         <WorksheetField label="Aislante y Cuña" value={reg?.bobinado.aislante_cuña} large />
                         <WorksheetField label="Falla" value={reg?.bobinado.falla} span={3} large />
-                        <WorksheetField label="Reparar ranura" value={reg?.bobinado.reparar_ranura ? 'SÍ' : 'NO'} large />
-                        <WorksheetField label="Protec. Term." value={reg?.bobinado.proteccion.enabled ? 'SÍ' : 'NO'} large />
+                        <WorksheetField label="Reparar ranura" value={formatBoolean(reg?.bobinado.reparar_ranura)} large />
+                        <WorksheetField label="Protec. Term." value={formatBoolean(reg?.bobinado.proteccion.enabled)} large />
                         <WorksheetField label="Klixon" value={reg?.bobinado.proteccion.klixon} large />
                         <WorksheetField label="PTC" value={reg?.bobinado.proteccion.ptc} large />
                         <WorksheetField label="PT100" value={reg?.bobinado.proteccion.pt100} large />
@@ -461,9 +472,9 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                 <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
                     <WorksheetField label="Tipo Bobinado" value={reg?.bobinado.clase || ''} large />
                     <WorksheetField label="Falla Detectada" value={reg?.bobinado.falla} span={2} large />
-                    <WorksheetField label="Prot. Térmica (PTC/Klixon)" value={reg?.bobinado.proteccion.enabled ? 'SÍ' : 'NO'} large />
+                    <WorksheetField label="Prot. Térmica (PTC/Klixon)" value={formatBoolean(reg?.bobinado.proteccion.enabled)} large />
                     <WorksheetField label="Sacar Datos y Aislar" large />
-                    <WorksheetField label="Reparar Ranuras" value={reg?.bobinado.reparar_ranura ? 'SÍ' : 'NO'} large />
+                    <WorksheetField label="Reparar Ranuras" value={formatBoolean(reg?.bobinado.reparar_ranura)} large />
                     <WorksheetField label="Cambio Salida Cables" large />
                     <WorksheetField label="Cantidad Prot. Térmica" value={reg?.bobinado.proteccion.enabled ? `${reg.bobinado.proteccion.klixon}/${reg.bobinado.proteccion.ptc}/${reg.bobinado.proteccion.pt100}` : '0'} large />
                 </div>
@@ -600,7 +611,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                 <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
                     <WorksheetField label="Primario / Secundario" value={reg?.bobinado.partes.join(', ') || ''} large />
                     <WorksheetField label="Falla Detectada" value={reg?.bobinado.falla} span={2} large />
-                    <WorksheetField label="Prot. Térmica" value={reg?.bobinado.proteccion.enabled ? 'SÍ' : 'NO'} large />
+                    <WorksheetField label="Prot. Térmica" value={formatBoolean(reg?.bobinado.proteccion.enabled)} large />
                     <WorksheetField label="Sección Alambre" value={reg?.bobinado.aislante_cuña} large />
                     <WorksheetField label="N° Vueltas" large />
                     <WorksheetField label="Tipo Aislante" large />
@@ -637,7 +648,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                     </div>
                     <div className="w-[320px] space-y-2">
                         <MeasurementTable title="Aislación Salida" data={reg?.calidad.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.aislacion_masa} />
+                        <MiniTable title="Aislación a masa" labels={['U', 'V', 'W']} data={reg?.calidad.mediciones.aislacion_masa} />
                         <MiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.consumo} />
                     </div>
                 </div>
@@ -668,16 +679,16 @@ export const WindingVoucher = ({ ot }: { ot: OT }) => {
                     <WorksheetField label="Ranura (Llena/Media)" large />
                     <WorksheetField label="Espesor Aislante" large />
                     <WorksheetField label="N° Vueltas" large />
-                    <WorksheetField label="Clase Aislación (F/H)" large />
-                    <WorksheetField label="Aluminio" large />
+                    <WorksheetField label="Clase Aislación (F/H)" value={ot.registroBanco?.bobinado.clase || ''} large />
+                    <WorksheetField label="Aluminio" value={formatBoolean(ot.registroBanco?.bobinado.aluminio)} large />
                     <WorksheetField label="Ø Alambre" large />
-                    <WorksheetField label="Tipo Aislante" large />
+                    <WorksheetField label="Tipo Aislante" value={ot.registroBanco?.bobinado.aislante_cuña} large />
                     <WorksheetField label="N° Ranura" large />
                     <WorksheetField label="Sección Alambre" large />
                     <WorksheetField label="Peso (Cobre)" large />
                     <WorksheetField label="Ø Ranura" large />
                     <WorksheetField label="Conexión" large />
-                    <WorksheetField label="Prot. Térmica (Cant/Tipo)" large />
+                    <WorksheetField label="Prot. Térmica (Cant/Tipo)" value={ot.registroBanco?.bobinado.proteccion.enabled ? `${ot.registroBanco.bobinado.proteccion.klixon}/${ot.registroBanco.bobinado.proteccion.ptc}/${ot.registroBanco.bobinado.proteccion.pt100}` : ''} large />
                     <div className="border-r border-b border-gray-800 p-1 bg-gray-50"></div>
                 </div>
             </section>
