@@ -31,3 +31,6 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
+
+# ... otras entradas que ya tenga
+proyecto_alb.zip
