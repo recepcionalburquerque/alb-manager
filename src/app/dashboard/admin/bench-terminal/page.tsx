@@ -1,7 +1,7 @@
 // src/app/dashboard/admin/bench-terminal/page.tsx
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardFooter, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,10 @@ import {
     Loader2,
     ArrowLeft,
     AlertTriangle,
-    Send
+    Send,
+    Trash2,
+    PlusCircle,
+    X
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,9 +41,11 @@ import { useTabSession } from '@/hooks/use-tab-session';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { saveBenchDiagnosis, publishForQuotation } from '@/lib/firestore';
-import type { OT, RegistroBanco, RegistroBancoMediciones } from '@/lib/types';
+import { saveBenchDiagnosis, publishForQuotation, uploadImageToOtTask, uploadEntryImageToOt, deleteImageAndUpdateDoc } from '@/lib/firestore';
+import type { OT, RegistroBanco, RegistroBancoMediciones, CurrentTaskInfo } from '@/lib/types';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import Image from 'next/image';
+import imageCompression from 'browser-image-compression';
 
 // --- Sub-componentes para el Simulador ---
 
@@ -261,7 +266,7 @@ const SparePartRow = ({
                 <div className="flex items-center gap-3">
                     <Checkbox 
                         className="h-6 w-6 rounded-md" 
-                        checked={itemData.requested} 
+                        checked={itemData.requested || false} 
                         onCheckedChange={(v) => onDataChange(fieldId, { ...itemData, requested: !!v })}
                     />
                     <span className="text-[10px] font-bold uppercase tracking-tight text-primary leading-none">{label}</span>
@@ -337,14 +342,16 @@ function BenchTerminalContent() {
     const { toast } = useToast();
     
     const otId = searchParams.get('otId');
-    const taskId = searchParams.get('taskId'); // Escalón 10: Captura del ID de tarea para contexto
+    const taskId = searchParams.get('taskId');
     
     const [activeTab, setActiveTab] = useState("recepcion");
     const [selectedOt, setSelectedOt] = useState<OT | null>(null);
+    const [activeTaskData, setActiveTaskData] = useState<CurrentTaskInfo | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [isPublishing, setIsPublishing] = useState(false);
     const [isConfirmQuotationOpen, setIsConfirmQuotationOpen] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
 
     // Diagnosis State Maestro
     const [diagnosis, setDiagnosis] = useState<RegistroBanco>(initialDiagnosisState as RegistroBanco);
@@ -357,7 +364,7 @@ function BenchTerminalContent() {
 
         setIsLoading(true);
         const otRef = doc(db, 'ots', otId.toUpperCase());
-        const unsubscribe = onSnapshot(otRef, (docSnap) => {
+        const unsubscribeOt = onSnapshot(otRef, (docSnap) => {
             if (docSnap.exists()) {
                 const otData = docSnap.data() as OT;
                 setSelectedOt(otData);
@@ -378,11 +385,26 @@ function BenchTerminalContent() {
                 toast({ title: "OT no encontrada", variant: "destructive" });
                 router.back();
             }
-            setIsLoading(false);
+            if (!taskId) setIsLoading(false);
         });
 
-        return () => unsubscribe();
-    }, [otId, user, router, toast]);
+        // Listen to Task if taskId exists
+        let unsubscribeTask = () => {};
+        if (taskId) {
+            const taskRef = doc(db, 'tasks', taskId);
+            unsubscribeTask = onSnapshot(taskRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    setActiveTaskData(docSnap.data() as CurrentTaskInfo);
+                }
+                setIsLoading(false);
+            });
+        }
+
+        return () => {
+            unsubscribeOt();
+            unsubscribeTask();
+        };
+    }, [otId, taskId, user, router, toast]);
 
     const handleSave = async () => {
         if (!selectedOt || !user) {
@@ -414,7 +436,6 @@ function BenchTerminalContent() {
         if (!selectedOt || !user) return;
         setIsPublishing(true);
         try {
-            // 1. Guardar progreso actual
             const updatedDiagnosis = {
                 ...diagnosis,
                 metadata: {
@@ -425,8 +446,6 @@ function BenchTerminalContent() {
                 }
             };
             await saveBenchDiagnosis(selectedOt.id, updatedDiagnosis);
-            
-            // 2. Activar bandera de cotización
             await publishForQuotation(selectedOt.id);
             
             toast({ 
@@ -438,6 +457,45 @@ function BenchTerminalContent() {
             toast({ title: "Error", description: "No se pudo enviar a cotización.", variant: "destructive" });
         } finally {
             setIsPublishing(false);
+        }
+    };
+
+    const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (!selectedOt || !user || !e.target.files?.[0]) return;
+        
+        setIsUploading(true);
+        try {
+            const file = e.target.files[0];
+            const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+            const compressedFile = await imageCompression(file, options);
+
+            if (taskId) {
+                // Upload to Task (Before/After context)
+                await uploadImageToOtTask(selectedOt.id, user.id, taskId, compressedFile, () => {});
+                toast({ title: "Foto de Tarea Guardada" });
+            } else {
+                // Upload to OT (Reception context)
+                await uploadEntryImageToOt(selectedOt.id, compressedFile, () => {});
+                toast({ title: "Foto de Ingreso Guardada" });
+            }
+        } catch (error) {
+            toast({ title: "Error al subir", variant: "destructive" });
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    const handleRemovePhoto = async (url: string) => {
+        if (!selectedOt) return;
+        try {
+            if (taskId) {
+                await deleteImageAndUpdateDoc(url, 'tasks', taskId);
+            } else {
+                await deleteImageAndUpdateDoc(url, 'ots', selectedOt.id);
+            }
+            toast({ title: "Imagen eliminada" });
+        } catch (error) {
+            toast({ title: "Error al eliminar", variant: "destructive" });
         }
     };
 
@@ -513,6 +571,11 @@ function BenchTerminalContent() {
 
     const equipmentType = diagnosis.metadata?.mode || 'motor';
     const tabs = ["recepcion", "inspeccion", "bobinado", "mecanizados", "repuestos", "calidad"];
+    
+    // Dynamic content for Photo section based on context
+    const photoContext = taskId ? 'task' : 'reception';
+    const activePhotos = photoContext === 'task' ? (activeTaskData?.imageUrls || []) : (selectedOt.entryImageUrls || []);
+    const photoTitle = photoContext === 'task' ? `Fotos de: ${activeTaskData?.taskName || 'Tarea'}` : 'Fotos de Ingreso (Recepción)';
 
     return (
         <div className="p-4 md:p-8 space-y-6 bg-muted/30 min-h-screen pb-24">
@@ -545,7 +608,7 @@ function BenchTerminalContent() {
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                     <TabsList className="w-full justify-start h-16 bg-muted/50 p-2 gap-2 rounded-none overflow-x-auto no-scrollbar">
                         <TabsTrigger value="recepcion" className="rounded-xl h-full px-6 data-[state=active]:shadow-md">
-                            <ClipboardList className="mr-2 h-4 w-4" /> {taskId ? 'Toma de Fotos' : 'Recepción'}
+                            <ClipboardList className="mr-2 h-4 w-4" /> {photoContext === 'task' ? 'Fotos' : 'Recepción'}
                         </TabsTrigger>
                         <TabsTrigger value="inspeccion" className="rounded-xl h-full px-6 data-[state=active]:shadow-md">
                             <Wrench className="mr-2 h-4 w-4" /> Inspección
@@ -610,27 +673,61 @@ function BenchTerminalContent() {
                                         </div>
                                     </div>
                                 </div>
-                                <div className="flex flex-col gap-6">
-                                    <div className="flex-1 p-8 border-4 border-dashed rounded-[2.5rem] flex flex-col items-center justify-center text-center space-y-4 hover:bg-primary/5 hover:border-primary/20 transition-all cursor-pointer">
-                                        <div className="bg-primary text-white p-6 rounded-full shadow-xl">
-                                            <Camera className="h-12 w-12" />
-                                        </div>
-                                        <div>
-                                            <h4 className="text-2xl font-black uppercase tracking-tighter">
-                                                {taskId ? 'Fotos de Tarea' : 'Fotos de Ingreso'}
+                                <div className="space-y-6">
+                                    <div className="p-6 border-2 border-primary/10 rounded-[2.5rem] bg-background space-y-6">
+                                        <div className="flex items-center justify-between">
+                                            <h4 className="text-xl font-black uppercase tracking-tighter flex items-center gap-2">
+                                                <Camera className="h-5 w-5 text-primary" /> {photoTitle}
                                             </h4>
-                                            <p className="text-sm text-muted-foreground max-w-[200px] mx-auto italic">
-                                                {taskId ? 'Las imágenes se guardarán en el historial de la tarea activa.' : 'Las imágenes se guardarán en el registro de la OT.'}
-                                            </p>
+                                            <Label htmlFor="camera-upload" className="cursor-pointer">
+                                                <div className="h-12 w-12 rounded-2xl bg-primary text-white flex items-center justify-center shadow-lg hover:scale-105 transition-transform active:scale-95">
+                                                    {isUploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <PlusCircle className="h-6 w-6" />}
+                                                </div>
+                                                <input id="camera-upload" type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={isUploading} />
+                                            </Label>
                                         </div>
-                                        <Button size="lg" className="rounded-xl h-14 px-10 text-lg font-bold uppercase">Abrir Galería</Button>
+
+                                        <div className="grid grid-cols-2 gap-4 max-h-[400px] overflow-y-auto pr-2 no-scrollbar">
+                                            {activePhotos.map((url, idx) => (
+                                                <div key={url} className="group relative aspect-square rounded-2xl overflow-hidden border-2 border-muted shadow-sm">
+                                                    <Image src={url} alt={`Foto ${idx + 1}`} fill className="object-cover" />
+                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                                                        <AlertDialog>
+                                                            <AlertDialogTrigger asChild>
+                                                                <Button variant="destructive" size="icon" className="rounded-xl h-10 w-10">
+                                                                    <Trash2 className="h-5 w-5" />
+                                                                </Button>
+                                                            </AlertDialogTrigger>
+                                                            <AlertDialogContent>
+                                                                <AlertDialogHeader>
+                                                                    <AlertDialogTitle>¿Eliminar esta imagen?</AlertDialogTitle>
+                                                                    <AlertDialogDescription>Esta acción es permanente y la imagen desaparecerá del registro.</AlertDialogDescription>
+                                                                </AlertDialogHeader>
+                                                                <AlertDialogFooter>
+                                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                                    <AlertDialogAction onClick={() => handleRemovePhoto(url)} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction>
+                                                                </AlertDialogFooter>
+                                                            </AlertDialogContent>
+                                                        </AlertDialog>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            {activePhotos.length === 0 && (
+                                                <div className="col-span-2 py-12 border-4 border-dashed rounded-[2rem] flex flex-col items-center justify-center text-center opacity-30 grayscale">
+                                                    <Camera className="h-12 w-12 mb-2" />
+                                                    <p className="text-xs font-bold uppercase tracking-widest px-4">No hay imágenes registradas aún</p>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="p-4 bg-blue-50 border-2 border-blue-100 rounded-2xl">
                                         <div className="flex items-center gap-2 text-blue-700 font-black text-[10px] uppercase mb-1">
                                             <Smartphone className="h-3 w-3" /> Tip de Operario
                                         </div>
                                         <p className="text-blue-800 text-xs leading-relaxed font-medium">
-                                            Recuerde fotografiar la placa de características y la bornera antes de desarmar.
+                                            {photoContext === 'reception' 
+                                                ? 'Recuerde fotografiar la placa de características y la bornera antes de desarmar.'
+                                                : 'Asegúrese de capturar los detalles críticos detectados durante esta tarea.'}
                                         </p>
                                     </div>
                                 </div>
