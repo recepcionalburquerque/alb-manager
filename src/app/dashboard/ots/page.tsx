@@ -10,8 +10,6 @@ import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDo
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
-import { SparePartsVoucher as SparePartsVoucherType } from '@/lib/types'; // Alias to avoid confusion
-import { SparePartsVoucher as SparePartsVoucherT } from '@/lib/types'; // Alias to avoid confusion
 import { SparePartsForm } from '@/components/spare-parts-form';
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -27,7 +25,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetFo
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt, uploadEntryImageToOt } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt, uploadEntryImageToOt, publishForQuotation } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, deleteField as firestoreDeleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -138,7 +136,7 @@ export default function OTsPage() {
   const [ots, setOts] = useState<OT[]>([]);
   const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
   const [allTasks, setAllTasks] = useState<(CurrentTaskInfo)[]>([]);
-  const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucherType[]>([]);
+  const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState('');
@@ -212,7 +210,7 @@ export default function OTsPage() {
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo', 'Pausada', 'Esperando Autorización'].includes(t.status)).map(t => t.userId));
     });
     const vouchersUnsubscribe = onSnapshot(collection(db, 'valesRepuestos'), (snapshot) => {
-        setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucherType));
+        setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucher));
     });
     return () => { tasksUnsubscribe(); vouchersUnsubscribe(); };
   }, []);
@@ -288,7 +286,7 @@ export default function OTsPage() {
         await deleteOtWithTasks(otId);
         toast({ title: "OT Eliminar", description: `La OT ${otId} y sus tareas han sido borradas.` });
       } catch (error) {
-        toast({ title: "Error al Eliminar", description: "No se pudo completar la operación.", variant: "destructive" });
+        toast({ title: "Error al Eliminar", description: "No se pudo completar la operation.", variant: "destructive" });
       }
     });
   };
@@ -333,8 +331,20 @@ export default function OTsPage() {
     });
   };
 
+  const handleMoveToQuotation = async (otId: string) => {
+    try {
+        await publishForQuotation(otId);
+        toast({
+            title: "OT Enviada a Cotización",
+            description: `La OT ${otId} ahora aparece en la bandeja de cotizaciones.`,
+        });
+    } catch (error) {
+        toast({ title: "Error", description: "No se pudo mover la OT a la sección de cotización.", variant: "destructive" });
+    }
+  };
+
   const vouchersMap = useMemo(() => {
-    const map = new Map<string, SparePartsVoucherType['status']>();
+    const map = new Map<string, SparePartsVoucher['status']>();
     sparePartsVouchers.forEach(v => { map.set(v.otId, v.status); });
     return map;
   }, [sparePartsVouchers]);
@@ -471,6 +481,7 @@ export default function OTsPage() {
                                     onRework={() => { setSelectedOt(ot); setReworkData({ taskId: '', userId: '' }); setReworkDialogOpen(true); }}
                                     onDelete={() => handleDeleteOt(ot.id)}
                                     onOutsource={() => handleMarkAsOutsourced(ot)}
+                                    onMoveToQuotation={() => handleMoveToQuotation(ot.id)}
                                 />
                             }
                         />
@@ -545,6 +556,7 @@ export default function OTsPage() {
                                         onRework={() => { setSelectedOt(ot); setReworkData({ taskId: '', userId: '' }); setReworkDialogOpen(true); }}
                                         onDelete={() => handleDeleteOt(ot.id)}
                                         onOutsource={() => handleMarkAsOutsourced(ot)}
+                                        onMoveToQuotation={() => handleMoveToQuotation(ot.id)}
                                     />
                                 </TableCell>
                             </TableRow>
@@ -1134,7 +1146,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
     );
 }
 
-function OtActionsMenu({ ot, user, onEdit, onSpareParts, onForceStatus, onHistory, onRework, onDelete, onOutsource }: any) {
+function OtActionsMenu({ ot, user, onEdit, onSpareParts, onForceStatus, onHistory, onRework, onDelete, onOutsource, onMoveToQuotation }: any) {
     return (
         <AlertDialog>
             <DropdownMenu>
@@ -1146,6 +1158,9 @@ function OtActionsMenu({ ot, user, onEdit, onSpareParts, onForceStatus, onHistor
                         <Link href={`/dashboard/admin/bench-terminal?otId=${ot.id}`}>
                             <ClipboardList className="mr-2 h-4 w-4" /> Planilla de Diagnóstico
                         </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={onMoveToQuotation}>
+                        <DollarSign className="mr-2 h-4 w-4" /> Mover a Cotización
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={onSpareParts}><Wrench className="mr-2 h-4 w-4" /> Vale Repuestos</DropdownMenuItem>
                     <DropdownMenuItem onClick={onEdit}><FileEdit className="mr-2 h-4 w-4" /> Editar Estructura</DropdownMenuItem>
