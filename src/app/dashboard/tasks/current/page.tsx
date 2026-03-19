@@ -1,5 +1,3 @@
-
-// src/app/dashboard/tasks/current/page.tsx
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -478,7 +476,7 @@ export default function CurrentTaskPage() {
                 </div>
                 {showBenchTerminalButton && (
                     <Button asChild variant="outline" size="lg" className="bg-primary/5 border-primary/20 text-primary hover:bg-primary/10 h-14 px-8 text-base font-bold shadow-sm">
-                        <Link href={`/dashboard/admin/bench-terminal?otId=${currentTaskInfo.otId}`}>
+                        <Link href={`/dashboard/admin/bench-terminal?otId=${currentTaskInfo.otId}&taskId=${currentTaskInfo.uniqueId}`}>
                             <ClipboardList className="mr-2 h-6 w-6" />
                             Planilla de Diagnóstico
                         </Link>

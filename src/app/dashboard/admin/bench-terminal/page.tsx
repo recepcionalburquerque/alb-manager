@@ -1,4 +1,3 @@
-
 // src/app/dashboard/admin/bench-terminal/page.tsx
 'use client';
 
@@ -49,7 +48,7 @@ const MeasurementGrid = ({
     title, 
     labels, 
     values, 
-    onValueChange,
+    onDataChange,
     units, 
     defaultUnit,
     unitValue,
@@ -58,7 +57,7 @@ const MeasurementGrid = ({
     title: string, 
     labels: string[], 
     values: RegistroBancoMediciones,
-    onValueChange: (field: string, value: string) => void,
+    onDataChange: (field: string, value: string) => void,
     units?: string[], 
     defaultUnit?: string,
     unitValue?: string,
@@ -90,7 +89,7 @@ const MeasurementGrid = ({
                             placeholder="—" 
                             className="text-center font-mono h-8 text-sm border-2" 
                             value={(values as any)[fieldKey] || ''}
-                            onChange={(e) => onValueChange(fieldKey, e.target.value)}
+                            onChange={(e) => onDataChange(fieldKey, e.target.value)}
                         />
                     </div>
                 );
@@ -338,6 +337,8 @@ function BenchTerminalContent() {
     const { toast } = useToast();
     
     const otId = searchParams.get('otId');
+    const taskId = searchParams.get('taskId'); // Escalón 10: Captura del ID de tarea para contexto
+    
     const [activeTab, setActiveTab] = useState("recepcion");
     const [selectedOt, setSelectedOt] = useState<OT | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -544,7 +545,7 @@ function BenchTerminalContent() {
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                     <TabsList className="w-full justify-start h-16 bg-muted/50 p-2 gap-2 rounded-none overflow-x-auto no-scrollbar">
                         <TabsTrigger value="recepcion" className="rounded-xl h-full px-6 data-[state=active]:shadow-md">
-                            <ClipboardList className="mr-2 h-4 w-4" /> Recepción
+                            <ClipboardList className="mr-2 h-4 w-4" /> {taskId ? 'Toma de Fotos' : 'Recepción'}
                         </TabsTrigger>
                         <TabsTrigger value="inspeccion" className="rounded-xl h-full px-6 data-[state=active]:shadow-md">
                             <Wrench className="mr-2 h-4 w-4" /> Inspección
@@ -565,7 +566,7 @@ function BenchTerminalContent() {
 
                     <CardContent className="p-6 md:p-10">
                         
-                        {/* 1. RECEPCION */}
+                        {/* 1. RECEPCION / FOTOS */}
                         <TabsContent value="recepcion" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
                             <div className="grid md:grid-cols-2 gap-10">
                                 <div className="space-y-6">
@@ -615,12 +616,14 @@ function BenchTerminalContent() {
                                             <Camera className="h-12 w-12" />
                                         </div>
                                         <div>
-                                            <h4 className="text-2xl font-black uppercase tracking-tighter">Fotos de Ingreso</h4>
-                                            <p className="text-sm text-muted-foreground max-w-[200px] mx-auto">
-                                                {selectedOt.entryImageUrls?.length || 0} fotos registradas
+                                            <h4 className="text-2xl font-black uppercase tracking-tighter">
+                                                {taskId ? 'Fotos de Tarea' : 'Fotos de Ingreso'}
+                                            </h4>
+                                            <p className="text-sm text-muted-foreground max-w-[200px] mx-auto italic">
+                                                {taskId ? 'Las imágenes se guardarán en el historial de la tarea activa.' : 'Las imágenes se guardarán en el registro de la OT.'}
                                             </p>
                                         </div>
-                                        <Button size="lg" className="rounded-xl h-14 px-10 text-lg font-bold">VER / SUBIR</Button>
+                                        <Button size="lg" className="rounded-xl h-14 px-10 text-lg font-bold uppercase">Abrir Galería</Button>
                                     </div>
                                     <div className="p-4 bg-blue-50 border-2 border-blue-100 rounded-2xl">
                                         <div className="flex items-center gap-2 text-blue-700 font-black text-[10px] uppercase mb-1">
@@ -660,9 +663,9 @@ function BenchTerminalContent() {
                                     <div className="space-y-6">
                                         <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada</h3>
                                         <div className="space-y-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
-                                            <MeasurementGrid title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.genera || {}} onValueChange={(f, v) => updateMedicion('inspeccion', 'genera', f, v)} defaultUnit="V" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.genera || {}} onDataChange={(f, v) => updateMedicion('inspeccion', 'genera', f, v)} defaultUnit="V" />
                                         </div>
                                     </div>
                                 </div>
@@ -701,9 +704,9 @@ function BenchTerminalContent() {
                                     <div className="space-y-4">
                                         <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2"><Activity className="h-4 w-4" /> Ensayos</h3>
                                         <div className="space-y-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onValueChange={(f,v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onValueChange={(f,v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
-                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onValueChange={(f,v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onDataChange={(f,v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onDataChange={(f,v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onDataChange={(f,v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
                                             <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
                                                 <Label className="font-black uppercase text-[9px] text-muted-foreground px-1">Otros Hallazgos</Label>
                                                 <Textarea className="bg-background border-2 rounded-xl h-24 text-xs" value={diagnosis.inspeccion.observaciones} onChange={(e) => updateDiagnosis('inspeccion', 'observaciones', e.target.value)} />
@@ -728,10 +731,10 @@ function BenchTerminalContent() {
                                     <div className="lg:col-span-8">
                                         <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada</h3>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
-                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onValueChange={(f, v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
-                                            <MeasurementGrid title="Resistencia Óhmica" labels={['UV', 'VW', 'WU']} values={diagnosis.inspeccion.mediciones.resistencia} onValueChange={(f, v) => updateMedicion('inspeccion', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.inspeccion.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'resistencia', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onDataChange={(f, v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
+                                            <MeasurementGrid title="Resistencia Óhmica" labels={['UV', 'VW', 'WU']} values={diagnosis.inspeccion.mediciones.resistencia} onDataChange={(f, v) => updateMedicion('inspeccion', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.inspeccion.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'resistencia', 'unidad', u)} />
                                         </div>
                                     </div>
                                 </div>
@@ -952,9 +955,9 @@ function BenchTerminalContent() {
                                             </div>
                                         </div>
                                         <div className="space-y-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.calidad.mediciones.aislacion_fases} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a masa" labels={['U', 'V', 'W']} values={diagnosis.calidad.mediciones.aislacion_masa} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
-                                            <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onValueChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.calidad.mediciones.aislacion_fases} onDataChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a masa" labels={['U', 'V', 'W']} values={diagnosis.calidad.mediciones.aislacion_masa} onDataChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onDataChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
                                         </div>
                                     </div>
                                 </div>
@@ -987,14 +990,14 @@ function BenchTerminalContent() {
                                     <div className="lg:col-span-8 space-y-6">
                                         <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Ensayos de Salida</h3>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.calidad.mediciones.aislacion_fases} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.calidad.mediciones.aislacion_masa} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.calidad.mediciones.aislacion_fases} onDataChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.calidad.mediciones.aislacion_masa} onDataChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
                                             {equipmentType === 'generador' ? (
-                                                <MeasurementGrid title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.genera || {}} onValueChange={(f,v) => updateMedicion('calidad', 'genera', f, v)} defaultUnit="V" />
+                                                <MeasurementGrid title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.genera || {}} onDataChange={(f,v) => updateMedicion('calidad', 'genera', f, v)} defaultUnit="V" />
                                             ) : (
                                                 <>
-                                                    <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onValueChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
-                                                    <MeasurementGrid title="Resistencia Óhmica" labels={['UV', 'VW', 'WU']} values={diagnosis.calidad.mediciones.resistencia} onValueChange={(f,v) => updateMedicion('calidad', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.calidad.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('calidad', 'resistencia', 'unidad', u)} />
+                                                    <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onDataChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
+                                                    <MeasurementGrid title="Resistencia Óhmica" labels={['UV', 'VW', 'WU']} values={diagnosis.calidad.mediciones.resistencia} onDataChange={(f,v) => updateMedicion('calidad', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.calidad.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('calidad', 'resistencia', 'unidad', u)} />
                                                 </>
                                             )}
                                         </div>
@@ -1077,7 +1080,10 @@ function BenchTerminalContent() {
             {/* Status Bar */}
             <div className="max-w-6xl mx-auto flex items-center justify-center gap-4 py-6 opacity-60">
                 <div className="h-3 w-3 rounded-full bg-green-500 animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.8)]" />
-                <p className="text-xs font-black uppercase tracking-[0.2em]">Consola Técnica Activa • OT {selectedOt.id} • Terminal {user?.name}</p>
+                <p className="text-xs font-black uppercase tracking-[0.2em]">
+                    Consola Técnica Activa • OT {selectedOt.id} 
+                    {taskId ? ` • Tarea Contextual: ${taskId}` : ' • Modo Consulta'}
+                </p>
             </div>
         </div>
     );
