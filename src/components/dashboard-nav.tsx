@@ -40,6 +40,7 @@ import {
   Voicemail, 
   Tablet, 
   Briefcase,
+  DollarSign,
   type LucideProps
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -85,6 +86,7 @@ const navItems: {
   ],
   coordinador: [
     { href: '/dashboard/admin/calendar', label: 'Calendario', icon: Calendar },
+    { href: '/dashboard/admin/quotations', label: 'Cotizaciones', icon: DollarSign, id: 'quotations' },
     { href: '/dashboard/reports/technical-reports', label: 'Informes Técnicos', icon: Newspaper },
     { href: '/dashboard/overview', label: 'Vista General', icon: Eye },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
@@ -118,6 +120,7 @@ const navItems: {
     { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
     { href: '/dashboard/ots', label: 'Órdenes de Trabajo', icon: Briefcase },
     { href: '/dashboard/admin/calendar', label: 'Calendario', icon: Calendar },
+    { href: '/dashboard/admin/quotations', label: 'Cotizaciones', icon: DollarSign, id: 'quotations' },
     { href: '/dashboard/reports/technical-reports', label: 'Informes Técnicos', icon: Newspaper },
     { href: '/dashboard/admin/crm', label: 'CRM', icon: FileText },
     { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
@@ -188,7 +191,7 @@ export function DashboardNav() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const { user } = useTabSession();
-  const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount, incompleteVouchersCount } = useNotificationCounts();
+  const { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount, incompleteVouchersCount, pendingQuotationsCount } = useNotificationCounts();
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
@@ -210,6 +213,7 @@ export function DashboardNav() {
       if (activeRole === 'coordinador' || activeRole === 'admin') {
         if(id === 'authorizations') return pendingAuthsCount + pendingCollabsCount;
         if(id === 'suspended') return suspendedTasksCount;
+        if(id === 'quotations') return pendingQuotationsCount;
       }
       if (activeRole === 'comprador' || activeRole === 'admin' || activeRole === 'coordinador') {
         if (id === 'requirements') return pendingRequirementsCount;

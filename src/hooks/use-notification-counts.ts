@@ -14,6 +14,7 @@ export function useNotificationCounts() {
     const [pendingCollabsCount, setPendingCollabsCount] = useState(0);
     const [pendingRequirementsCount, setPendingRequirementsCount] = useState(0);
     const [incompleteVouchersCount, setIncompleteVouchersCount] = useState(0);
+    const [pendingQuotationsCount, setPendingQuotationsCount] = useState(0);   
 
     const userRole = user?.role;
 
@@ -25,6 +26,7 @@ export function useNotificationCounts() {
             setPendingCollabsCount(0);
             setPendingRequirementsCount(0);
             setIncompleteVouchersCount(0);
+            setPendingQuotationsCount(0);
             return;
         }
 
@@ -85,6 +87,19 @@ export function useNotificationCounts() {
                 setPendingCollabsCount(0);
             });
             unsubscribers.push(unsubCollabs);
+
+            // Listener for OTs ready for quotation
+            const quotesQuery = query(
+                collection(db, 'ots'), 
+                where('readyForQuotation', '==', true)
+            );
+            const unsubQuotes = onSnapshot(quotesQuery, (snapshot) => {
+                setPendingQuotationsCount(snapshot.size);
+            }, (error) => {
+                console.error("Error in quotations listener:", error);
+                setPendingQuotationsCount(0);
+            });
+            unsubscribers.push(unsubQuotes);
         }
         
         if (userRole === 'Comprador' || userRole === 'Administrador' || userRole === 'Coordinador') {
@@ -119,5 +134,13 @@ export function useNotificationCounts() {
         };
     }, [user, userRole]);
 
-    return { assignedTasksCount, pendingAuthsCount, suspendedTasksCount, pendingCollabsCount, pendingRequirementsCount, incompleteVouchersCount };
+    return { 
+        assignedTasksCount, 
+        pendingAuthsCount, 
+        suspendedTasksCount, 
+        pendingCollabsCount, 
+        pendingRequirementsCount, 
+        incompleteVouchersCount,
+        pendingQuotationsCount
+    };
 }

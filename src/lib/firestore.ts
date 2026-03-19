@@ -3386,3 +3386,25 @@ export function onUserMetadataChange(callback: (metadata: Record<string, any>) =
         callback(metadata);
     });
 }
+
+
+// --- Quotations Management ---
+
+export async function publishForQuotation(otId: string): Promise<void> {
+    await waitForAuth();
+    const otRef = doc(OTsCollection, otId);
+    await updateDoc(otRef, { readyForQuotation: true });
+}
+
+export async function saveQuotation(otId: string, amount: number, internalNotes: string): Promise<void> {
+    await waitForAuth();
+    const otRef = doc(OTsCollection, otId);
+    const now = Date.now();
+    
+    await updateDoc(otRef, {
+        montoCotizado: amount,
+        observacionesInternas: internalNotes,
+        readyForQuotation: false,
+        'milestones.cotizacion': now
+    });
+}
