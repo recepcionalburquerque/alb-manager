@@ -11,7 +11,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { 
     ClipboardList, 
     Wrench, 
@@ -38,13 +37,14 @@ import {
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { saveBenchDiagnosis, publishForQuotation, uploadImageToOtTask, uploadEntryImageToOt, deleteImageAndUpdateDoc } from '@/lib/firestore';
 import type { OT, RegistroBanco, RegistroBancoMediciones, CurrentTaskInfo } from '@/lib/types';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import Image from 'next/image';
 import imageCompression from 'browser-image-compression';
 
@@ -353,6 +353,7 @@ function BenchTerminalContent() {
     const [isPublishing, setIsPublishing] = useState(false);
     const [isConfirmQuotationOpen, setIsConfirmQuotationOpen] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
+    const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
     // Diagnosis State Maestro
     const [diagnosis, setDiagnosis] = useState<RegistroBanco>(initialDiagnosisState as RegistroBanco);
@@ -542,6 +543,13 @@ function BenchTerminalContent() {
         });
     };
 
+    const navigatePreview = (dir: number) => {
+        if (previewIndex === null) return;
+        const total = activePhotos.length;
+        const next = (previewIndex + dir + total) % total;
+        setPreviewIndex(next);
+    };
+
     if (isLoading) {
         return (
             <div className="flex h-screen w-full items-center justify-center bg-muted/30">
@@ -690,9 +698,9 @@ function BenchTerminalContent() {
 
                                         <div className="grid grid-cols-2 gap-4 max-h-[400px] overflow-y-auto pr-2 no-scrollbar">
                                             {activePhotos.map((url, idx) => (
-                                                <div key={url} className="group relative aspect-square rounded-2xl overflow-hidden border-2 border-muted shadow-sm">
-                                                    <Image src={url} alt={`Foto ${idx + 1}`} fill className="object-cover" />
-                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                                                <div key={url} className="group relative aspect-square rounded-2xl overflow-hidden border-2 border-muted shadow-sm cursor-pointer" onClick={() => setPreviewIndex(idx)}>
+                                                    <Image src={url} alt={`Foto ${idx + 1}`} fill className="object-cover transition-transform group-hover:scale-105" />
+                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
                                                         <AlertDialog>
                                                             <AlertDialogTrigger asChild>
                                                                 <Button variant="destructive" size="icon" className="rounded-xl h-10 w-10">
@@ -1174,6 +1182,58 @@ function BenchTerminalContent() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            {/* Visor de Imágenes Pantalla Completa */}
+            <Dialog open={previewIndex !== null} onOpenChange={(open) => !open && setPreviewIndex(null)}>
+                <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 border-none bg-black/90 shadow-none flex items-center justify-center">
+                    <div className="relative w-full h-full flex items-center justify-center">
+                        {previewIndex !== null && (
+                            <>
+                                <Image 
+                                    src={activePhotos[previewIndex]} 
+                                    alt="Preview" 
+                                    width={1920} 
+                                    height={1080} 
+                                    className="max-w-full max-h-[90vh] object-contain" 
+                                />
+                                <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="absolute top-4 right-4 text-white hover:bg-white/20 h-12 w-12"
+                                    onClick={() => setPreviewIndex(null)}
+                                >
+                                    <X className="h-8 w-8" />
+                                </Button>
+                                
+                                {activePhotos.length > 1 && (
+                                    <>
+                                        <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-16 w-16"
+                                            onClick={() => navigatePreview(-1)}
+                                        >
+                                            <ChevronLeft className="h-12 w-12" />
+                                        </Button>
+                                        <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-16 w-16"
+                                            onClick={() => navigatePreview(1)}
+                                        >
+                                            <ChevronRight className="h-12 w-12" />
+                                        </Button>
+                                    </>
+                                )}
+                                
+                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/50 text-white px-4 py-2 rounded-full text-sm font-mono">
+                                    {previewIndex + 1} / {activePhotos.length}
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
 
             {/* Status Bar */}
             <div className="max-w-6xl mx-auto flex items-center justify-center gap-4 py-6 opacity-60">
