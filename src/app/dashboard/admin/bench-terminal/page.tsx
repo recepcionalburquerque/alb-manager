@@ -901,24 +901,24 @@ function BenchTerminalContent() {
                             <div className="space-y-6">
                                 <h3 className="text-xl font-black uppercase tracking-tight mb-4 flex items-center gap-2"><ShieldCheck className="h-6 w-6 text-primary" /> Necesidad de Repuestos</h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                    <SparePartRow label="CAMBIO BORNERA" fieldId="bornera" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                    <SparePartRow label="CAMBIO CAJA CONEX." fieldId="caja_conex" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                    <SparePartRow label="CANCAMO" fieldId="cancamo" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                    <SparePartRow label="CAPUCHON" fieldId="capuchon" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                    <SparePartRow label="RODAMIENTO LM" fieldId="rod_lm" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                    <SparePartRow label="RODAMIENTO LOM" fieldId="rod_lom" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                    <SparePartRow label="RETEN/ VRING LM" fieldId="reten_lm" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                    <SparePartRow label="RETEN/ VRING LOM" fieldId="reten_lom" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="CAMBIO BORNERA" fieldId="bornera" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="CAMBIO CAJA CONEX." fieldId="caja_conex" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="CANCAMO" fieldId="cancamo" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="CAPUCHON" fieldId="capuchon" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="RODAMIENTO LM" fieldId="rod_lm" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="RODAMIENTO LOM" fieldId="rod_lom" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="RETEN/ VRING LM" fieldId="reten_lm" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="RETEN/ VRING LOM" fieldId="reten_lom" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
                                     {equipmentType === 'bomba' && (
                                         <>
-                                            <SparePartRow label="SELLO" fieldId="sello" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                            <SparePartRow label="IMPULSOR" fieldId="impulsor" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                            <SparePartRow label="DIFUSOR" fieldId="difusor" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                            <SparePartRow label="SUPLEMENTO SELLO" fieldId="suplemento" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                            <SparePartRow label="SELLO" fieldId="sello" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                            <SparePartRow label="IMPULSOR" fieldId="impulsor" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                            <SparePartRow label="DIFUSOR" fieldId="difusor" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                            <SparePartRow label="SUPLEMENTO SELLO" fieldId="suplemento" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
                                         </>
                                     )}
-                                    <SparePartRow label="VENTILADOR" fieldId="ventilador" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
-                                    <SparePartRow label="ALEMITES" fieldId="alemites" data={diagnosis.repuestos} onValueChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="VENTILADOR" fieldId="ventilador" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
+                                    <SparePartRow label="ALEMITES" fieldId="alemites" data={diagnosis.repuestos} onDataChange={(f, v) => updateDiagnosis('repuestos', f, v)} />
                                     <div className="flex flex-col gap-2 p-4 border-2 border-dashed rounded-xl bg-muted/10 lg:col-span-2 h-full">
                                         <span className="text-[10px] font-black uppercase text-muted-foreground">Otros Materiales</span>
                                         <Textarea placeholder="Indique pernos, juntas, etc..." className="flex-1 bg-transparent border-none text-xs min-h-[38px] resize-none" value={diagnosis.repuestos.otros?.detail || ''} onChange={(e) => updateDiagnosis('repuestos', 'otros', { requested: true, detail: e.target.value })} />
