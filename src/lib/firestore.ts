@@ -1107,79 +1107,124 @@ export async function getAggregatedActivityForUser(
     const allUserTasks = allUserTasksSnapshot.docs.map(doc => ({ ...doc.data(), uniqueId: doc.id } as CompletedTask | CurrentTaskInfo));
     const allUserActivities = allUserActivitiesSnapshot.docs.map(doc => doc.data() as DailyActivity);
 
-    // Helper to filter by date range
-    const filterByRange = (timestamp: number) => {
-        return !dateRange || isWithinInterval(new Date(timestamp), { start: dateRange.from, end: dateRange.to });
-    };
+    // Helper: build list of jornada windows per day in dateRange
+    const BUSINESS_DAY_START_HOUR = 8; // 08:00
+    const BUSINESS_DAY_END_HOUR = 18; // 18:00
+    const WORKDAY_SECONDS = 9 * 3600; // potential operativo (excluding 1h lunch)
 
-    // 2. Calculate Operative Time and Completed Tasks
-    let operativeTimeSeconds = 0;
-    const performanceRatios: number[] = [];
-    const tasksCompletedInPeriod = new Set<string>();
-    const uniqueDaysInPeriod = new Set<string>();
-
-    // A. Sum time from tasks completed within the period
-    allUserTasks.forEach(task => {
-        if (task.status === 'Finalizada' && 'completionTimestamp' in task && task.completionTimestamp && filterByRange(task.completionTimestamp)) {
-            const completedTask = task as CompletedTask;
-            tasksCompletedInPeriod.add(completedTask.uniqueId);
-            operativeTimeSeconds += completedTask.actualTime || 0;
-            uniqueDaysInPeriod.add(new Date(completedTask.completionTimestamp).toISOString().split('T')[0]);
-
-            if (completedTask.suggestedTime && completedTask.actualTime) {
-                const ratio = completedTask.actualTime / (completedTask.suggestedTime * 3600);
-                if (!isNaN(ratio)) performanceRatios.push(ratio);
-            }
-        }
-    });
-
-    // B. Sum accumulated time from tasks that are NOT finished but were worked on during the period
-    for (const task of allUserTasks) {
-        if (task.status !== 'Finalizada') {
-            const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
-            const historySnapshot = await getDocs(query(historyCollectionRef));
-            
-            historySnapshot.forEach(doc => {
-                const session = doc.data() as TaskHistoryDetail;
-                if (session.startTime && filterByRange(session.startTime)) {
-                    operativeTimeSeconds += session.duration || 0;
-                    uniqueDaysInPeriod.add(new Date(session.startTime).toISOString().split('T')[0]);
-                }
-            });
+    const days: { dayStart: number; dayEnd: number; dayKey: string }[] = [];
+    if (dateRange?.from && dateRange?.to) {
+        const startDate = new Date(dateRange.from);
+        const endDate = new Date(dateRange.to);
+        // iterate days inclusive
+        for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+            const day = new Date(d);
+            const dayKey = day.toISOString().split('T')[0];
+            const dayStart = new Date(day);
+            dayStart.setHours(BUSINESS_DAY_START_HOUR, 0, 0, 0);
+            const dayEnd = new Date(day);
+            dayEnd.setHours(BUSINESS_DAY_END_HOUR, 0, 0, 0);
+            days.push({ dayStart: dayStart.getTime(), dayEnd: dayEnd.getTime(), dayKey });
         }
     }
 
-    // 3. Calculate Pause and Lunch times from daily_activity
-    const activitiesInPeriod = allUserActivities.filter(log => log.status === 'completed' && log.startTime && filterByRange(log.startTime));
+    // helpers for clipping intervals to jornada windows
+    const clipToRange = (start: number, end: number, rangeStart: number, rangeEnd: number) => {
+        const s = Math.max(start, rangeStart);
+        const e = Math.min(end, rangeEnd);
+        return Math.max(0, e - s);
+    };
 
+    let operativeTimeSeconds = 0;
+    const performanceRatios: number[] = [];
+    const tasksCompletedInPeriod = new Set<string>();
+    const daysWithActivity = new Set<string>();
+
+    // Iterate every task and use its history sessions (if any) to sum only the portion that falls inside jornada windows.
+    for (const task of allUserTasks) {
+// collect task history sessions (both for finalized and ongoing tasks)
+const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
+const historySnapshot = await getDocs(query(historyCollectionRef));
+const sessions: TaskHistoryDetail[] = historySnapshot.docs.map(doc => doc.data() as TaskHistoryDetail);
+
+// If no history but task has startTime and completionTimestamp, create an inferred session
+if (sessions.length === 0 && 'startTime' in task && (task as CompletedTask).completionTimestamp) {
+    const inferred: TaskHistoryDetail = {
+        id: `${task.uniqueId}-inferred`,
+        type: 'session',
+        startTime: (task as any).startTime || ((task as CompletedTask).completionTimestamp - ((task as CompletedTask).actualTime || 0) * 1000),
+        endTime: (task as CompletedTask).completionTimestamp,
+        duration: (task as CompletedTask).actualTime || 0,
+    };
+    sessions.push(inferred);
+}
+
+// Sum only session slices that intersect any jornada day window
+sessions.forEach(session => {
+    if (!session.startTime || !session.endTime) return;
+    days.forEach(({ dayStart, dayEnd, dayKey }) => {
+        const clippedMs = clipToRange(session.startTime, session.endTime, dayStart, dayEnd);
+        if (clippedMs > 0) {
+            operativeTimeSeconds += Math.floor(clippedMs / 1000);
+            daysWithActivity.add(dayKey);
+        }
+    });
+});
+
+// Track completed tasks falling inside dateRange by completionTimestamp
+if (task.status === 'Finalizada' && 'completionTimestamp' in task && task.completionTimestamp) {
+    if (!dateRange || (task.completionTimestamp >= dateRange.from.getTime() && task.completionTimestamp <= dateRange.to.getTime())) {
+        tasksCompletedInPeriod.add(task.uniqueId);
+        const completed = task as CompletedTask;
+        const suggested = completed.suggestedTime;
+        const actual = completed.actualTime;
+        if (typeof suggested === 'number' && suggested > 0 && typeof actual === 'number') {
+            const ratio = actual / (suggested * 3600);
+            if (!isNaN(ratio)) performanceRatios.push(ratio);
+        }
+    }
+}
+}
+
+// 3. Calculate Pause and Lunch times from daily_activity but clipped to jornada windows as well
     let pausedTimeSeconds = 0;
     let lunchTimeSeconds = 0;
     const pausesByReason: Record<string, number> = {};
-    
-    activitiesInPeriod.forEach((log) => {
-        uniqueDaysInPeriod.add(new Date(log.startTime).toISOString().split('T')[0]);
-        if (log.type === "pause" && log.duration) {
-            pausedTimeSeconds += log.duration;
-            if (log.reason) {
-                pausesByReason[log.reason] = (pausesByReason[log.reason] || 0) + log.duration;
+
+    const activitiesSnapshot = allUserActivities; // already fetched
+    activitiesSnapshot.forEach((log) => {
+        if (log.status !== 'completed' || !log.startTime || !log.endTime) return;
+        const logStart = log.startTime as number;
+        const logEnd = log.endTime as number;
+        days.forEach(({ dayStart, dayEnd, dayKey }) => {
+            const clippedMs = clipToRange(logStart, logEnd, dayStart, dayEnd);
+            if (clippedMs > 0) {
+                const clippedSec = Math.floor(clippedMs / 1000);
+                daysWithActivity.add(dayKey);
+                if (log.type === 'pause') {
+                    pausedTimeSeconds += clippedSec;
+                    if (log.reason) pausesByReason[log.reason] = (pausesByReason[log.reason] || 0) + clippedSec;
+                } else if (log.type === 'lunch') {
+                    lunchTimeSeconds += clippedSec;
+                }
             }
-        }
-        if (log.type === "lunch" && log.duration) {
-            lunchTimeSeconds += log.duration;
-        }
+        });
     });
 
-    // 4. Calculate Dead Time
-    const totalWorkDaysInPeriod = uniqueDaysInPeriod.size;
-    const totalAccountedTimeSeconds = operativeTimeSeconds + pausedTimeSeconds + lunchTimeSeconds;
-    const theoreticalWorkSeconds = totalWorkDaysInPeriod * 9 * 3600;
-    const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - totalAccountedTimeSeconds);
+    // 4. Calculate Dead Time using the number of days in the dateRange (or daysWithActivity as fallback)
+    // Note: `WORKDAY_SECONDS` represents potential operativo per day (9h). Lunch is NOT part of potential operativo
+    // so we must subtract only operative + paused time from the theoretical potential to get dead time.
+    const daysCount = days.length > 0 ? days.length : Math.max(1, daysWithActivity.size);
+    const totalOperativeAndPausedSeconds = operativeTimeSeconds + pausedTimeSeconds;
+    const theoreticalWorkSeconds = daysCount * WORKDAY_SECONDS;
+    const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - totalOperativeAndPausedSeconds);
 
     // 5. Calculate Average Performance
     const avgRatio = performanceRatios.length > 0
         ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length
         : null;
     let avgPerformance: AggregatedActivity["avgPerformance"] = "N/A";
+    
     if (avgRatio !== null) {
         if (avgRatio < 0.9) avgPerformance = "Eficiente";
         else if (avgRatio <= 1.1) avgPerformance = "Normal";
