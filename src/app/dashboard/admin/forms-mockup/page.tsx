@@ -63,7 +63,7 @@ const ModernSectionHeader = ({ title, icon: Icon }: { title: string, icon: any }
     </div>
 );
 
-const ModernMeasurementTable = ({ title, labels = ['L1/L2', 'L1/L3', 'L3/L2'] }: { title: string, labels?: string[] }) => (
+const ModernMeasurementTable = ({ title, labels = ['U/V', 'U/W', 'V/W'] }: { title: string, labels?: string[] }) => (
     <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
         <div className="bg-primary/10 text-center font-bold text-[8px] py-0.5 border-b border-gray-800 text-primary uppercase">{title}</div>
         <div className="grid grid-cols-3 text-center text-[8px]">
