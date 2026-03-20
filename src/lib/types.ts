@@ -33,6 +33,9 @@ export interface RegistroBancoMediciones {
   umasa?: string;
   vmasa?: string;
   wmasa?: string;
+  uv?: string;
+  uw?: string;
+  vw?: string;
   ux?: string;
   vy?: string;
   wz?: string;
