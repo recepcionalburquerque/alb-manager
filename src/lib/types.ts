@@ -30,13 +30,12 @@ export interface OTMilestones {
 // --- Bench Terminal Diagnosis Structure ---
 
 export interface RegistroBancoMediciones {
-  u?: string;
-  v?: string;
-  w?: string;
-  uv?: string;
-  uw?: string;
-  vw?: string;
-  wu?: string;
+  umasa?: string;
+  vmasa?: string;
+  wmasa?: string;
+  ux?: string;
+  vy?: string;
+  wz?: string;
   l1?: string;
   l2?: string;
   l3?: string;
