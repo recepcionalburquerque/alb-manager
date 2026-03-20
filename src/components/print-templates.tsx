@@ -177,7 +177,7 @@ const DiagnosisBlock = ({ ot }: { ot: OT }) => (
     </section>
 );
 
-const MeasurementTable = ({ title, data, labels = ['L1/L2', 'L1/L3', 'L3/L2'] }: { title: string, data?: RegistroBancoMediciones, labels?: string[] }) => (
+const MeasurementTable = ({ title, data, labels = ['U/V', 'U/W', 'V/W'] }: { title: string, data?: RegistroBancoMediciones, labels?: string[] }) => (
     <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
         <div className="bg-primary/10 text-center font-bold text-[9px] py-1 border-b border-gray-800 text-primary uppercase">
             {title} {data?.unidad ? `(${data.unidad})` : ''}
@@ -289,9 +289,9 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                     </div>
                     <div className="grid grid-cols-2 gap-3 w-[380px] items-start">
                         <MeasurementTable title="Aislación entre fases" data={reg?.inspeccion.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa" labels={['U', 'V', 'W']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                        <MiniTable title="Aislación a masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.inspeccion.mediciones.aislacion_masa} />
                         <MiniTable title="Consumo" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.consumo} />
-                        <MiniTable title="Resistencia" labels={['U-V', 'V-W', 'W-U']} data={reg?.inspeccion.mediciones.resistencia} />
+                        <MiniTable title="Resistencia" labels={['U-X', 'V-Y', 'W-Z']} data={reg?.inspeccion.mediciones.resistencia} />
                     </div>
                 </div>
             </section>
