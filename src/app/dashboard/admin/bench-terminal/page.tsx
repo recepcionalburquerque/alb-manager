@@ -32,7 +32,9 @@ import {
     Send,
     Trash2,
     PlusCircle,
-    X
+    X,
+    Info,
+    Tag
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -647,10 +649,19 @@ function BenchTerminalContent() {
                                         <h3 className="font-black text-lg uppercase tracking-tight border-b pb-2 flex items-center gap-2">
                                             <ClipboardList className="h-5 w-5 text-primary" /> Datos del Ingreso
                                         </h3>
-                                        <div className="grid grid-cols-2 gap-6">
+                                        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
                                             <div className="col-span-2 space-y-1.5">
                                                 <Label className="uppercase text-[10px] font-black opacity-60">Cliente</Label>
-                                                <p className="text-2xl font-black text-primary">{selectedOt.cliente}</p>
+                                                <p className="text-2xl font-black text-primary leading-tight">
+                                                    {selectedOt.cliente}
+                                                    {selectedOt.codCliente && (
+                                                        <span className="text-muted-foreground text-sm font-bold ml-2">({selectedOt.codCliente})</span>
+                                                    )}
+                                                </p>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="uppercase text-[10px] font-black opacity-60">Equipo / Tipo</Label>
+                                                <p className="text-base font-bold capitalize">{selectedOt.type}</p>
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label className="uppercase text-[10px] font-black opacity-60">Marca / Modelo</Label>
@@ -660,6 +671,21 @@ function BenchTerminalContent() {
                                                 <Label className="uppercase text-[10px] font-black opacity-60">Potencia / RPM</Label>
                                                 <p className="text-base font-bold">{selectedOt.power} / {selectedOt.rpm} RPM</p>
                                             </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="uppercase text-[10px] font-black opacity-60">Tensión / Frecuencia</Label>
+                                                <p className="text-base font-bold">{selectedOt.tension} / {selectedOt.hz}</p>
+                                            </div>
+                                            
+                                            {selectedOt.observaciones && (
+                                                <div className="col-span-2 space-y-1.5 border-t border-primary/10 pt-4 mt-2">
+                                                    <Label className="uppercase text-[10px] font-black opacity-60 flex items-center gap-1">
+                                                        <Info className="h-3 w-3" /> Observaciones Administrativas
+                                                    </Label>
+                                                    <p className="text-xs italic text-muted-foreground leading-relaxed bg-background/50 p-2 rounded-lg border border-dashed">
+                                                        {selectedOt.observaciones}
+                                                    </p>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                     <div className="grid gap-4">
@@ -840,7 +866,7 @@ function BenchTerminalContent() {
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <MeasurementGrid title="Aislación entre fases" labels={['U/V', 'U/W', 'V/W']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
                                             <MeasurementGrid title="Aislación a Masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
-                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onDataChange={(f, v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
+                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onDataChange={(f,v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
                                             <MeasurementGrid title="Resistencia Óhmica" labels={['U-X', 'V-Y', 'W-Z']} values={diagnosis.inspeccion.mediciones.resistencia} onDataChange={(f, v) => updateMedicion('inspeccion', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.inspeccion.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'resistencia', 'unidad', u)} />
                                         </div>
                                     </div>
