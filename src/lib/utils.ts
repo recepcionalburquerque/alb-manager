@@ -37,24 +37,24 @@ export function formatHoursAndMinutes(hours: number | null | undefined): string 
 /**
  * Calculates the total effective time for a task. This is the single source of truth.
  * It uses the accumulatedTime as the base and adds the active session time if the task is running.
+ * Includes inherited time (elapsedTime) for correct UI progress visualization.
  * @param task - The full CurrentTaskInfo object.
  * @returns The total effective time in seconds.
  */
 export function calculateEffectiveTime(task: Partial<CurrentTaskInfo>): number {
   if (!task) return 0;
 
-  const { accumulatedTime = 0, lastStartTime, status } = task;
+  const { accumulatedTime = 0, lastStartTime, status, elapsedTime = 0 } = task;
 
-  // If the task is not 'En Proceso', the total time is simply what's been accumulated.
-  if (status !== 'En Proceso' || !lastStartTime) {
-    return accumulatedTime;
+  // Calculate current segment (since last start)
+  let currentSegmentDuration = 0;
+  if (status === 'En Proceso' && lastStartTime) {
+    const now = Date.now();
+    currentSegmentDuration = Math.floor((now - lastStartTime) / 1000);
   }
   
-  // If it is 'En Proceso', add the currently running timer to the accumulated time.
-  const now = Date.now();
-  const activeDuration = Math.floor((now - lastStartTime) / 1000);
-  
-  return accumulatedTime + activeDuration;
+  // Total = Current session + previously accumulated by this user + inherited time
+  return currentSegmentDuration + accumulatedTime + elapsedTime;
 }
 
 /**
