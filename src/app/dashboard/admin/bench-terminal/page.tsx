@@ -2,7 +2,7 @@
 // src/app/dashboard/admin/bench-terminal/page.tsx
 'use client';
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardFooter, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,17 +29,25 @@ import {
     Edit,
     Loader2,
     ArrowLeft,
-    AlertTriangle
+    AlertTriangle,
+    Send,
+    Trash2,
+    PlusCircle,
+    X
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { saveBenchDiagnosis } from '@/lib/firestore';
-import type { OT, RegistroBanco, RegistroBancoMediciones } from '@/lib/types';
+import { saveBenchDiagnosis, publishForQuotation, uploadImageToOtTask, uploadEntryImageToOt, deleteImageAndUpdateDoc } from '@/lib/firestore';
+import type { OT, RegistroBanco, RegistroBancoMediciones, CurrentTaskInfo } from '@/lib/types';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import Image from 'next/image';
+import imageCompression from 'browser-image-compression';
 
 // --- Sub-componentes para el Simulador ---
 
@@ -47,7 +55,7 @@ const MeasurementGrid = ({
     title, 
     labels, 
     values, 
-    onValueChange,
+    onDataChange,
     units, 
     defaultUnit,
     unitValue,
@@ -56,7 +64,7 @@ const MeasurementGrid = ({
     title: string, 
     labels: string[], 
     values: RegistroBancoMediciones,
-    onValueChange: (field: string, value: string) => void,
+    onDataChange: (field: string, value: string) => void,
     units?: string[], 
     defaultUnit?: string,
     unitValue?: string,
@@ -80,7 +88,8 @@ const MeasurementGrid = ({
         </div>
         <div className="grid grid-cols-3 gap-2">
             {labels.map(label => {
-                const fieldKey = label.toLowerCase().replace('-', '');
+                // Sanitización robusta: quita espacios, barras y guiones para generar la llave
+                const fieldKey = label.toLowerCase().replace(/[-\/\s]/g, '');
                 return (
                     <div key={label} className="space-y-1">
                         <Label className="text-[9px] uppercase opacity-70 font-bold block truncate">{label}</Label>
@@ -88,7 +97,7 @@ const MeasurementGrid = ({
                             placeholder="—" 
                             className="text-center font-mono h-8 text-sm border-2" 
                             value={(values as any)[fieldKey] || ''}
-                            onChange={(e) => onValueChange(fieldKey, e.target.value)}
+                            onChange={(e) => onDataChange(fieldKey, e.target.value)}
                         />
                     </div>
                 );
@@ -260,7 +269,7 @@ const SparePartRow = ({
                 <div className="flex items-center gap-3">
                     <Checkbox 
                         className="h-6 w-6 rounded-md" 
-                        checked={itemData.requested} 
+                        checked={itemData.requested || false} 
                         onCheckedChange={(v) => onDataChange(fieldId, { ...itemData, requested: !!v })}
                     />
                     <span className="text-[10px] font-bold uppercase tracking-tight text-primary leading-none">{label}</span>
@@ -336,10 +345,17 @@ function BenchTerminalContent() {
     const { toast } = useToast();
     
     const otId = searchParams.get('otId');
+    const taskId = searchParams.get('taskId');
+    
     const [activeTab, setActiveTab] = useState("recepcion");
     const [selectedOt, setSelectedOt] = useState<OT | null>(null);
+    const [activeTaskData, setActiveTaskData] = useState<CurrentTaskInfo | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
+    const [isPublishing, setIsPublishing] = useState(false);
+    const [isConfirmQuotationOpen, setIsConfirmQuotationOpen] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+    const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
     // Diagnosis State Maestro
     const [diagnosis, setDiagnosis] = useState<RegistroBanco>(initialDiagnosisState as RegistroBanco);
@@ -352,7 +368,7 @@ function BenchTerminalContent() {
 
         setIsLoading(true);
         const otRef = doc(db, 'ots', otId.toUpperCase());
-        const unsubscribe = onSnapshot(otRef, (docSnap) => {
+        const unsubscribeOt = onSnapshot(otRef, (docSnap) => {
             if (docSnap.exists()) {
                 const otData = docSnap.data() as OT;
                 setSelectedOt(otData);
@@ -373,11 +389,26 @@ function BenchTerminalContent() {
                 toast({ title: "OT no encontrada", variant: "destructive" });
                 router.back();
             }
-            setIsLoading(false);
+            if (!taskId) setIsLoading(false);
         });
 
-        return () => unsubscribe();
-    }, [otId, user, router, toast]);
+        // Listen to Task if taskId exists
+        let unsubscribeTask = () => {};
+        if (taskId) {
+            const taskRef = doc(db, 'tasks', taskId);
+            unsubscribeTask = onSnapshot(taskRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    setActiveTaskData(docSnap.data() as CurrentTaskInfo);
+                }
+                setIsLoading(false);
+            });
+        }
+
+        return () => {
+            unsubscribeOt();
+            unsubscribeTask();
+        };
+    }, [otId, taskId, user, router, toast]);
 
     const handleSave = async () => {
         if (!selectedOt || !user) {
@@ -402,6 +433,73 @@ function BenchTerminalContent() {
             toast({ title: "Error al guardar", variant: "destructive" });
         } finally {
             setIsSaving(false);
+        }
+    };
+
+    const handlePublishToQuotation = async () => {
+        if (!selectedOt || !user) return;
+        setIsPublishing(true);
+        try {
+            const updatedDiagnosis = {
+                ...diagnosis,
+                metadata: {
+                    ...diagnosis.metadata,
+                    operarioId: user.id,
+                    operarioName: user.name,
+                    lastUpdate: Date.now(),
+                }
+            };
+            await saveBenchDiagnosis(selectedOt.id, updatedDiagnosis);
+            await publishForQuotation(selectedOt.id);
+            
+            toast({ 
+                title: "Enviado a Cotización", 
+                description: "La oficina ha sido notificada para fijar el precio de esta OT." 
+            });
+            setIsConfirmQuotationOpen(false);
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo enviar a cotización.", variant: "destructive" });
+        } finally {
+            setIsPublishing(false);
+        }
+    };
+
+    const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (!selectedOt || !user || !e.target.files?.[0]) return;
+        
+        setIsUploading(true);
+        try {
+            const file = e.target.files[0];
+            const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
+            const compressedFile = await imageCompression(file, options);
+
+            if (taskId) {
+                // Upload to Task (Before/After context)
+                await uploadImageToOtTask(selectedOt.id, user.id, taskId, compressedFile, () => {});
+                toast({ title: "Foto de Tarea Guardada" });
+            } else {
+                // Upload to OT (Reception context)
+                await uploadEntryImageToOt(selectedOt.id, compressedFile, () => {});
+                toast({ title: "Foto de Ingreso Guardada" });
+            }
+        } catch (error) {
+            toast({ title: "Error al subir", variant: "destructive" });
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    const handleRemovePhoto = async (url: string) => {
+        if (!selectedOt) return;
+        try {
+            if (taskId) {
+                await deleteImageAndUpdateDoc(url, 'tasks', taskId);
+            } else {
+                await deleteImageAndUpdateDoc(url, 'ots', selectedOt.id);
+            }
+            toast({ title: "Imagen eliminada" });
+        } catch (error) {
+            toast({ title: "Error al eliminar", variant: "destructive" });
         }
     };
 
@@ -447,6 +545,13 @@ function BenchTerminalContent() {
         });
     };
 
+    const navigatePreview = (dir: number) => {
+        if (previewIndex === null) return;
+        const total = activePhotos.length;
+        const next = (previewIndex + dir + total) % total;
+        setPreviewIndex(next);
+    };
+
     if (isLoading) {
         return (
             <div className="flex h-screen w-full items-center justify-center bg-muted/30">
@@ -477,6 +582,11 @@ function BenchTerminalContent() {
 
     const equipmentType = diagnosis.metadata?.mode || 'motor';
     const tabs = ["recepcion", "inspeccion", "bobinado", "mecanizados", "repuestos", "calidad"];
+    
+    // Dynamic content for Photo section based on context
+    const photoContext = taskId ? 'task' : 'reception';
+    const activePhotos = photoContext === 'task' ? (activeTaskData?.imageUrls || []) : (selectedOt.entryImageUrls || []);
+    const photoTitle = photoContext === 'task' ? `Fotos de: ${activeTaskData?.taskName || 'Tarea'}` : 'Fotos de Ingreso (Recepción)';
 
     return (
         <div className="p-4 md:p-8 space-y-6 bg-muted/30 min-h-screen pb-24">
@@ -509,7 +619,7 @@ function BenchTerminalContent() {
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                     <TabsList className="w-full justify-start h-16 bg-muted/50 p-2 gap-2 rounded-none overflow-x-auto no-scrollbar">
                         <TabsTrigger value="recepcion" className="rounded-xl h-full px-6 data-[state=active]:shadow-md">
-                            <ClipboardList className="mr-2 h-4 w-4" /> Recepción
+                            <ClipboardList className="mr-2 h-4 w-4" /> {photoContext === 'task' ? 'Fotos' : 'Recepción'}
                         </TabsTrigger>
                         <TabsTrigger value="inspeccion" className="rounded-xl h-full px-6 data-[state=active]:shadow-md">
                             <Wrench className="mr-2 h-4 w-4" /> Inspección
@@ -530,7 +640,7 @@ function BenchTerminalContent() {
 
                     <CardContent className="p-6 md:p-10">
                         
-                        {/* 1. RECEPCION */}
+                        {/* 1. RECEPCION / FOTOS */}
                         <TabsContent value="recepcion" className="mt-0 focus-visible:outline-none animate-in fade-in-50">
                             <div className="grid md:grid-cols-2 gap-10">
                                 <div className="space-y-6">
@@ -574,25 +684,61 @@ function BenchTerminalContent() {
                                         </div>
                                     </div>
                                 </div>
-                                <div className="flex flex-col gap-6">
-                                    <div className="flex-1 p-8 border-4 border-dashed rounded-[2.5rem] flex flex-col items-center justify-center text-center space-y-4 hover:bg-primary/5 hover:border-primary/20 transition-all cursor-pointer">
-                                        <div className="bg-primary text-white p-6 rounded-full shadow-xl">
-                                            <Camera className="h-12 w-12" />
+                                <div className="space-y-6">
+                                    <div className="p-6 border-2 border-primary/10 rounded-[2.5rem] bg-background space-y-6">
+                                        <div className="flex items-center justify-between">
+                                            <h4 className="text-xl font-black uppercase tracking-tighter flex items-center gap-2">
+                                                <Camera className="h-5 w-5 text-primary" /> {photoTitle}
+                                            </h4>
+                                            <Label htmlFor="camera-upload" className="cursor-pointer">
+                                                <div className="h-12 w-12 rounded-2xl bg-primary text-white flex items-center justify-center shadow-lg hover:scale-105 transition-transform active:scale-95">
+                                                    {isUploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <PlusCircle className="h-6 w-6" />}
+                                                </div>
+                                                <input id="camera-upload" type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={isUploading} />
+                                            </Label>
                                         </div>
-                                        <div>
-                                            <h4 className="text-2xl font-black uppercase tracking-tighter">Fotos de Ingreso</h4>
-                                            <p className="text-sm text-muted-foreground max-w-[200px] mx-auto">
-                                                {selectedOt.entryImageUrls?.length || 0} fotos registradas
-                                            </p>
+
+                                        <div className="grid grid-cols-2 gap-4 max-h-[400px] overflow-y-auto pr-2 no-scrollbar">
+                                            {activePhotos.map((url, idx) => (
+                                                <div key={url} className="group relative aspect-square rounded-2xl overflow-hidden border-2 border-muted shadow-sm cursor-pointer" onClick={() => setPreviewIndex(idx)}>
+                                                    <Image src={url} alt={`Foto ${idx + 1}`} fill className="object-cover transition-transform group-hover:scale-105" />
+                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                                        <AlertDialog>
+                                                            <AlertDialogTrigger asChild>
+                                                                <Button variant="destructive" size="icon" className="rounded-xl h-10 w-10">
+                                                                    <Trash2 className="h-5 w-5" />
+                                                                </Button>
+                                                            </AlertDialogTrigger>
+                                                            <AlertDialogContent>
+                                                                <AlertDialogHeader>
+                                                                    <AlertDialogTitle>¿Eliminar esta imagen?</AlertDialogTitle>
+                                                                    <AlertDialogDescription>Esta acción es permanente y la imagen desaparecerá del registro.</AlertDialogDescription>
+                                                                </AlertDialogHeader>
+                                                                <AlertDialogFooter>
+                                                                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                                                    <AlertDialogAction onClick={() => handleRemovePhoto(url)} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction>
+                                                                </AlertDialogFooter>
+                                                            </AlertDialogContent>
+                                                        </AlertDialog>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            {activePhotos.length === 0 && (
+                                                <div className="col-span-2 py-12 border-4 border-dashed rounded-[2rem] flex flex-col items-center justify-center text-center opacity-30 grayscale">
+                                                    <Camera className="h-12 w-12 mb-2" />
+                                                    <p className="text-xs font-bold uppercase tracking-widest px-4">No hay imágenes registradas aún</p>
+                                                </div>
+                                            )}
                                         </div>
-                                        <Button size="lg" className="rounded-xl h-14 px-10 text-lg font-bold">VER / SUBIR</Button>
                                     </div>
                                     <div className="p-4 bg-blue-50 border-2 border-blue-100 rounded-2xl">
                                         <div className="flex items-center gap-2 text-blue-700 font-black text-[10px] uppercase mb-1">
                                             <Smartphone className="h-3 w-3" /> Tip de Operario
                                         </div>
                                         <p className="text-blue-800 text-xs leading-relaxed font-medium">
-                                            Recuerde fotografiar la placa de características y la bornera antes de desarmar.
+                                            {photoContext === 'reception' 
+                                                ? 'Recuerde fotografiar la placa de características y la bornera antes de desarmar.'
+                                                : 'Asegúrese de capturar los detalles críticos detectados durante esta tarea.'}
                                         </p>
                                     </div>
                                 </div>
@@ -625,9 +771,9 @@ function BenchTerminalContent() {
                                     <div className="space-y-6">
                                         <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada</h3>
                                         <div className="space-y-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
-                                            <MeasurementGrid title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.genera || {}} onValueChange={(f, v) => updateMedicion('inspeccion', 'genera', f, v)} defaultUnit="V" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['U/V', 'U/W', 'V/W']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.genera || {}} onDataChange={(f, v) => updateMedicion('inspeccion', 'genera', f, v)} defaultUnit="V" />
                                         </div>
                                     </div>
                                 </div>
@@ -666,9 +812,9 @@ function BenchTerminalContent() {
                                     <div className="space-y-4">
                                         <h3 className="text-sm font-black uppercase tracking-widest text-primary mb-4 flex items-center gap-2"><Activity className="h-4 w-4" /> Ensayos</h3>
                                         <div className="space-y-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onValueChange={(f,v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onValueChange={(f,v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
-                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onValueChange={(f,v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['U/V', 'U/W', 'V/W']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onDataChange={(f,v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onDataChange={(f,v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onDataChange={(f,v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
                                             <div className="p-4 border-2 border-primary/5 rounded-2xl bg-muted/5 space-y-2">
                                                 <Label className="font-black uppercase text-[9px] text-muted-foreground px-1">Otros Hallazgos</Label>
                                                 <Textarea className="bg-background border-2 rounded-xl h-24 text-xs" value={diagnosis.inspeccion.observaciones} onChange={(e) => updateDiagnosis('inspeccion', 'observaciones', e.target.value)} />
@@ -693,10 +839,10 @@ function BenchTerminalContent() {
                                     <div className="lg:col-span-8">
                                         <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Ensayos de Entrada</h3>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onValueChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
-                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onValueChange={(f, v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
-                                            <MeasurementGrid title="Resistencia Óhmica" labels={['UV', 'VW', 'WU']} values={diagnosis.inspeccion.mediciones.resistencia} onValueChange={(f, v) => updateMedicion('inspeccion', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.inspeccion.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'resistencia', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['U/V', 'U/W', 'V/W']} values={diagnosis.inspeccion.mediciones.aislacion_fases} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} values={diagnosis.inspeccion.mediciones.aislacion_masa} onDataChange={(f, v) => updateMedicion('inspeccion', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.inspeccion.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Consumo Inicial" labels={['L1', 'L2', 'L3']} values={diagnosis.inspeccion.mediciones.consumo} onDataChange={(f, v) => updateMedicion('inspeccion', 'consumo', f, v)} defaultUnit="A" />
+                                            <MeasurementGrid title="Resistencia Óhmica" labels={['U-X', 'V-Y', 'W-Z']} values={diagnosis.inspeccion.mediciones.resistencia} onDataChange={(f, v) => updateMedicion('inspeccion', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.inspeccion.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('inspeccion', 'resistencia', 'unidad', u)} />
                                         </div>
                                     </div>
                                 </div>
@@ -917,9 +1063,9 @@ function BenchTerminalContent() {
                                             </div>
                                         </div>
                                         <div className="space-y-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.calidad.mediciones.aislacion_fases} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a masa" labels={['U', 'V', 'W']} values={diagnosis.calidad.mediciones.aislacion_masa} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
-                                            <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onValueChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['U/V', 'U/W', 'V/W']} values={diagnosis.calidad.mediciones.aislacion_fases} onDataChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} values={diagnosis.calidad.mediciones.aislacion_masa} onDataChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onDataChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
                                         </div>
                                     </div>
                                 </div>
@@ -952,14 +1098,14 @@ function BenchTerminalContent() {
                                     <div className="lg:col-span-8 space-y-6">
                                         <h3 className="text-lg font-black uppercase tracking-tight mb-4 flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Ensayos de Salida</h3>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <MeasurementGrid title="Aislación entre fases" labels={['UV', 'UW', 'VW']} values={diagnosis.calidad.mediciones.aislacion_fases} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
-                                            <MeasurementGrid title="Aislación a Masa" labels={['U', 'V', 'W']} values={diagnosis.calidad.mediciones.aislacion_masa} onValueChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación entre fases" labels={['U/V', 'U/W', 'V/W']} values={diagnosis.calidad.mediciones.aislacion_fases} onDataChange={(f,v) => updateMedicion('calidad', 'aislacion_fases', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_fases.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_fases', 'unidad', u)} />
+                                            <MeasurementGrid title="Aislación a Masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} values={diagnosis.calidad.mediciones.aislacion_masa} onDataChange={(f,v) => updateMedicion('calidad', 'aislacion_masa', f, v)} units={['GΩ', 'MΩ']} unitValue={diagnosis.calidad.mediciones.aislacion_masa.unidad} onUnitChange={(u) => updateMedicion('calidad', 'aislacion_masa', 'unidad', u)} />
                                             {equipmentType === 'generador' ? (
-                                                <MeasurementGrid title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.genera || {}} onValueChange={(f,v) => updateMedicion('calidad', 'genera', f, v)} defaultUnit="V" />
+                                                <MeasurementGrid title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.genera || {}} onDataChange={(f,v) => updateMedicion('calidad', 'genera', f, v)} defaultUnit="V" />
                                             ) : (
                                                 <>
-                                                    <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onValueChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
-                                                    <MeasurementGrid title="Resistencia Óhmica" labels={['UV', 'VW', 'WU']} values={diagnosis.calidad.mediciones.resistencia} onValueChange={(f,v) => updateMedicion('calidad', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.calidad.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('calidad', 'resistencia', 'unidad', u)} />
+                                                    <MeasurementGrid title="Consumo Final" labels={['L1', 'L2', 'L3']} values={diagnosis.calidad.mediciones.consumo} onDataChange={(f,v) => updateMedicion('calidad', 'consumo', f, v)} defaultUnit="A" />
+                                                    <MeasurementGrid title="Resistencia Óhmica" labels={['U-X', 'V-Y', 'W-Z']} values={diagnosis.calidad.mediciones.resistencia} onDataChange={(f,v) => updateMedicion('calidad', 'resistencia', f, v)} units={['Ω', 'mΩ', 'kΩ']} unitValue={diagnosis.calidad.mediciones.resistencia.unidad} onUnitChange={(u) => updateMedicion('calidad', 'resistencia', 'unidad', u)} />
                                                 </>
                                             )}
                                         </div>
@@ -992,6 +1138,17 @@ function BenchTerminalContent() {
                                 {isSaving ? <Loader2 className="h-6 w-6 animate-spin mr-2" /> : <Save className="mr-2 h-6 w-6" />}
                                 GUARDAR AVANCE
                             </Button>
+
+                            {activeTab === 'calidad' && !selectedOt.montoCotizado && (
+                                <Button 
+                                    className="rounded-2xl h-14 px-8 bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-lg"
+                                    onClick={() => setIsConfirmQuotationOpen(true)}
+                                    disabled={isPublishing}
+                                >
+                                    {isPublishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin mr-2" /> : <Send className="mr-2 h-4 w-4" />}
+                                    ENVIAR A COTIZACIÓN
+                                </Button>
+                            )}
                             
                             {activeTab !== 'calidad' && (
                                 <Button onClick={() => {
@@ -1006,10 +1163,87 @@ function BenchTerminalContent() {
                 </Tabs>
             </Card>
 
+            {/* Diálogo de Confirmación para Cotización */}
+            <AlertDialog open={isConfirmQuotationOpen} onOpenChange={setIsConfirmQuotationOpen}>
+                <AlertDialogContent className="rounded-[2rem] border-none shadow-2xl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-2xl font-black uppercase tracking-tight">¿Confirmar diagnóstico?</AlertDialogTitle>
+                        <AlertDialogDescription className="text-base font-medium">
+                            Esta acción enviará la OT {selectedOt.id} a la bandeja de precios de la oficina. 
+                            Asegúrese de haber cargado todas las mediciones y fotos necesarias.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-3">
+                        <AlertDialogCancel className="rounded-xl h-12 font-bold">CANCELAR</AlertDialogCancel>
+                        <AlertDialogAction 
+                            className="rounded-xl h-12 bg-emerald-600 hover:bg-emerald-700 font-bold"
+                            onClick={handlePublishToQuotation}
+                        >
+                            SÍ, ENVIAR A COTIZAR
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Visor de Imágenes Pantalla Completa */}
+            <Dialog open={previewIndex !== null} onOpenChange={(open) => !open && setPreviewIndex(null)}>
+                <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 border-none bg-black/90 shadow-none flex items-center justify-center">
+                    <div className="relative w-full h-full flex items-center justify-center">
+                        {previewIndex !== null && (
+                            <>
+                                <Image 
+                                    src={activePhotos[previewIndex]} 
+                                    alt="Preview" 
+                                    width={1920} 
+                                    height={1080} 
+                                    className="max-w-full max-h-[90vh] object-contain" 
+                                />
+                                <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="absolute top-4 right-4 text-white hover:bg-white/20 h-12 w-12"
+                                    onClick={() => setPreviewIndex(null)}
+                                >
+                                    <X className="h-8 w-8" />
+                                </Button>
+                                
+                                {activePhotos.length > 1 && (
+                                    <>
+                                        <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-16 w-16"
+                                            onClick={() => navigatePreview(-1)}
+                                        >
+                                            <ChevronLeft className="h-12 w-12" />
+                                        </Button>
+                                        <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-16 w-16"
+                                            onClick={() => navigatePreview(1)}
+                                        >
+                                            <ChevronRight className="h-12 w-12" />
+                                        </Button>
+                                    </>
+                                )}
+                                
+                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/50 text-white px-4 py-2 rounded-full text-sm font-mono">
+                                    {previewIndex + 1} / {activePhotos.length}
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             {/* Status Bar */}
             <div className="max-w-6xl mx-auto flex items-center justify-center gap-4 py-6 opacity-60">
                 <div className="h-3 w-3 rounded-full bg-green-500 animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.8)]" />
-                <p className="text-xs font-black uppercase tracking-[0.2em]">Consola Técnica Activa • OT {selectedOt.id} • Terminal {user?.name}</p>
+                <p className="text-xs font-black uppercase tracking-[0.2em]">
+                    Consola Técnica Activa • OT {selectedOt.id} 
+                    {taskId ? ` • Tarea Contextual: ${taskId}` : ' • Modo Consulta'}
+                </p>
             </div>
         </div>
     );
@@ -1021,7 +1255,7 @@ export default function BenchTerminalPage() {
             <div className="flex h-screen w-full items-center justify-center bg-muted/30">
                 <div className="text-center space-y-4">
                     <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
-                    <p className="font-bold uppercase tracking-widest text-muted-foreground">Inicializando terminal técnico...</p>
+                    <p className="font-bold uppercase tracking-widest text-muted-foreground">Cargando datos técnicos...</p>
                 </div>
             </div>
         }>

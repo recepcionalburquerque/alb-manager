@@ -176,17 +176,17 @@ const DiagnosisBlock = ({ ot }: { ot: OT }) => (
     </section>
 );
 
-const MeasurementTable = ({ title, data, labels = ['L1/L2', 'L1/L3', 'L3/L2'] }: { title: string, data?: RegistroBancoMediciones, labels?: string[] }) => (
+const MeasurementTable = ({ title, data, labels = ['U/V', 'U/W', 'V/W'] }: { title: string, data?: RegistroBancoMediciones, labels?: string[] }) => (
     <div className="flex flex-col bg-gray-50/50 rounded-lg border border-gray-800 overflow-hidden">
         <div className="bg-primary/10 text-center font-bold text-[9px] py-1 border-b border-gray-800 text-primary uppercase">
             {title} {data?.unidad ? `(${data.unidad})` : ''}
         </div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
-            {/* Values */}
-            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uv || data?.u || data?.l1 || ''}</div>
-            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uw || data?.v || data?.l2 || ''}</div>
-            <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.vw || data?.wu || data?.w || data?.l3 || ''}</div>
+            {/* Values: mapeo inteligente basado en las llaves estandarizadas */}
+            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uv || ''}</div>
+            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uw || ''}</div>
+            <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.vw || ''}</div>
         </div>
     </div>
 );
@@ -198,10 +198,10 @@ const MiniTable = ({ title, data, labels }: { title: string, data?: RegistroBanc
         </div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r last:border-r-0 border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
-            {/* Values */}
-            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.u || data?.uv || data?.l1 || ''}</div>
-            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.v || data?.vw || data?.l2 || ''}</div>
-            <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.w || data?.wu || data?.l3 || ''}</div>
+            {/* Values: mapeo flexible para masa, consumo y resistencia */}
+            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.umasa || data?.l1 || data?.ux || ''}</div>
+            <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.vmasa || data?.l2 || data?.vy || ''}</div>
+            <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.wmasa || data?.l3 || data?.wz || ''}</div>
         </div>
     </div>
 );
@@ -287,10 +287,10 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3 w-[380px] items-start">
-                        <MeasurementTable title="Aislación entre fases" data={reg?.inspeccion.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa" labels={['U', 'V', 'W']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                        <MeasurementTable title="Aislación entre fases" labels={['U/V', 'U/W', 'V/W']} data={reg?.inspeccion.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.inspeccion.mediciones.aislacion_masa} />
                         <MiniTable title="Consumo" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.consumo} />
-                        <MiniTable title="Resistencia" labels={['U-V', 'V-W', 'W-U']} data={reg?.inspeccion.mediciones.resistencia} />
+                        <MiniTable title="Resistencia" labels={['U-X', 'V-Y', 'W-Z']} data={reg?.inspeccion.mediciones.resistencia} />
                     </div>
                 </div>
             </section>
@@ -397,10 +397,10 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                         <div className="p-1.5 border border-gray-800 rounded bg-white flex items-center gap-2 h-8"><span className="text-[9px] font-bold uppercase">TIPO PINTURA:</span><div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.calidad.pintura.enabled ? reg?.calidad.pintura.tipo : ''}</div></div>
                     </div>
                     <div className="grid grid-cols-2 gap-3 w-[380px] items-start">
-                        <MeasurementTable title="Aislación Salida" data={reg?.calidad.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa" labels={['U', 'V', 'W']} data={reg?.calidad.mediciones.aislacion_masa} />
+                        <MeasurementTable title="Aislación Salida" labels={['U/V', 'U/W', 'V/W']} data={reg?.calidad.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.calidad.mediciones.aislacion_masa} />
                         <MiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.consumo} />
-                        <MiniTable title="Resistencia Salida" labels={['U-V', 'V-W', 'W-U']} data={reg?.calidad.mediciones.resistencia} />
+                        <MiniTable title="Resistencia Salida" labels={['U-X', 'V-Y', 'W-Z']} data={reg?.calidad.mediciones.resistencia} />
                     </div>
                 </div>
                 <div className="mt-auto pt-4 flex justify-between items-end border-t border-gray-800">
@@ -460,8 +460,8 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
-                        <MeasurementTable title="Aislación entre fases (Entrada)" data={reg?.inspeccion.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                        <MeasurementTable title="Aislación entre fases (Entrada)" labels={['U/V', 'U/W', 'V/W']} data={reg?.inspeccion.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa (Entrada)" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.inspeccion.mediciones.aislacion_masa} />
                         <MiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.genera} />
                     </div>
                 </div>
@@ -509,8 +509,8 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
-                        <MeasurementTable title="Aislación Salida" data={reg?.calidad.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.aislacion_masa} />
+                        <MeasurementTable title="Aislación Salida" labels={['U/V', 'U/W', 'V/W']} data={reg?.calidad.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.calidad.mediciones.aislacion_masa} />
                         <MiniTable title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.genera} />
                     </div>
                 </div>
@@ -599,8 +599,8 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
-                        <MeasurementTable title="Aislación entre fases" data={reg?.inspeccion.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                        <MeasurementTable title="Aislación entre fases" labels={['U/V', 'U/W', 'V/W']} data={reg?.inspeccion.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.inspeccion.mediciones.aislacion_masa} />
                         <MiniTable title="Consumo" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.consumo} />
                     </div>
                 </div>
@@ -647,8 +647,8 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
-                        <MeasurementTable title="Aislación Salida" data={reg?.calidad.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa" labels={['U', 'V', 'W']} data={reg?.calidad.mediciones.aislacion_masa} />
+                        <MeasurementTable title="Aislación Salida" labels={['U/V', 'U/W', 'V/W']} data={reg?.calidad.mediciones.aislacion_fases} />
+                        <MiniTable title="Aislación a masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.calidad.mediciones.aislacion_masa} />
                         <MiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.consumo} />
                     </div>
                 </div>
