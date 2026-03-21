@@ -688,25 +688,14 @@ function BenchTerminalContent() {
                                             )}
                                         </div>
                                     </div>
-                                    <div className="grid gap-4">
-                                        <div className="grid gap-2">
-                                            <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Falla Aparente</Label>
-                                            <Textarea 
-                                                className="bg-muted/10 border-2 rounded-2xl h-24" 
-                                                placeholder="Describa lo observado en la recepción..." 
-                                                value={diagnosis.recepcion.fallaAparente}
-                                                onChange={(e) => updateDiagnosis('recepcion', 'fallaAparente', e.target.value)}
-                                            />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label className="font-black uppercase text-[10px] text-primary px-1">Trabajo Solicitado</Label>
-                                            <Textarea 
-                                                className="bg-primary/5 border-primary/20 border-2 rounded-2xl h-24" 
-                                                placeholder="Indique la instrucción del cliente..." 
-                                                value={diagnosis.recepcion.trabajoSolicitado}
-                                                onChange={(e) => updateDiagnosis('recepcion', 'trabajoSolicitado', e.target.value)}
-                                            />
-                                        </div>
+                                    <div className="grid gap-2">
+                                        <Label className="font-black uppercase text-[10px] text-muted-foreground px-1">Falla Aparente</Label>
+                                        <Textarea 
+                                            className="bg-muted/10 border-2 rounded-2xl h-24" 
+                                            placeholder="Describa lo observado en la recepción..." 
+                                            value={diagnosis.recepcion.fallaAparente}
+                                            onChange={(e) => updateDiagnosis('recepcion', 'fallaAparente', e.target.value)}
+                                        />
                                     </div>
                                 </div>
                                 <div className="space-y-6">
@@ -756,15 +745,14 @@ function BenchTerminalContent() {
                                             )}
                                         </div>
                                     </div>
-                                    <div className="p-4 bg-blue-50 border-2 border-blue-100 rounded-2xl">
-                                        <div className="flex items-center gap-2 text-blue-700 font-black text-[10px] uppercase mb-1">
-                                            <Smartphone className="h-3 w-3" /> Tip de Operario
-                                        </div>
-                                        <p className="text-blue-800 text-xs leading-relaxed font-medium">
-                                            {photoContext === 'reception' 
-                                                ? 'Recuerde fotografiar la placa de características y la bornera antes de desarmar.'
-                                                : 'Asegúrese de capturar los detalles críticos detectados durante esta tarea.'}
-                                        </p>
+                                    <div className="grid gap-2">
+                                        <Label className="font-black uppercase text-[10px] text-primary px-1">Trabajo Solicitado</Label>
+                                        <Textarea 
+                                            className="bg-primary/5 border-primary/20 border-2 rounded-2xl h-24" 
+                                            placeholder="Indique la instrucción del cliente..." 
+                                            value={diagnosis.recepcion.trabajoSolicitado}
+                                            onChange={(e) => updateDiagnosis('recepcion', 'trabajoSolicitado', e.target.value)}
+                                        />
                                     </div>
                                 </div>
                             </div>
