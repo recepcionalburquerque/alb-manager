@@ -1,3 +1,4 @@
+
 // src/app/dashboard/admin/page.tsx
 'use client';
 
@@ -7,10 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Users, Wrench, Link as LinkIcon, Search, Loader2, Info, User as UserIcon, CopyPlus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Clock, Users, Wrench, Link as LinkIcon, Search, Loader2, Info, User as UserIcon, CopyPlus, ChevronLeft, ChevronRight, Activity, SlidersHorizontal } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { formatHoursAndMinutes, normalizeText } from '@/lib/utils';
-import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
+import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, suggestedTimes, rpmOptions } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
 import { LiveViewPanel } from '@/components/live-view-panel';
@@ -90,25 +91,24 @@ function PaginatedOtSummary() {
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [priorityFilter, setPriorityFilter] = useState('all');
-    const [powerFilter, setPowerFilter] = useState('all'); // Infraestructura Escalón 13
-    const [rpmFilter, setRpmFilter] = useState('all');     // Infraestructura Escalón 13
+    const [powerFilter, setPowerFilter] = useState('all');
+    const [rpmFilter, setRpmFilter] = useState('all');
     const [currentPage, setCurrentPage] = useState(1);
 
-    // ESCALÓN 13: Lógica de Consulta Segmentada
+    const hpOptions = useMemo(() => Object.keys(suggestedTimes), []);
+
+    // ESCALÓN 13: Lógica de Consulta Segmentada Inteligente
     useEffect(() => {
         setIsLoading(true);
         let q;
 
-        // Decisión del "Motor" de consulta basado en el punto de entrada
         if (searchQuery.trim()) {
             const normalized = normalizeText(searchQuery);
-            const queryTerm = normalized.split(/\s+/)[0]; // Búsqueda híbrida por keywords
-            q = query(collection(db, 'ots'), where('keywords', 'array-contains', queryTerm), limit(500));
+            const queryTerm = normalized.split(/\s+/)[0]; 
+            q = query(collection(db, 'ots'), where('keywords', 'array-contains', queryTerm), limit(200));
         } else if (powerFilter !== 'all') {
-            // Consulta específica por potencia para comparativas
-            q = query(collection(db, 'ots'), where('power', '==', powerFilter), limit(500));
+            q = query(collection(db, 'ots'), where('power', '==', powerFilter), limit(200));
         } else {
-            // Por defecto traemos las últimas 100 registradas
             q = query(collection(db, 'ots'), orderBy('id', 'desc'), limit(100));
         }
 
@@ -124,12 +124,21 @@ function PaginatedOtSummary() {
         return () => unsubscribe();
     }, [searchQuery, powerFilter]);
 
-    // Filtrado fino en memoria (Browser Side)
+    // ESCALÓN 14: Filtrado fino en memoria (RPM, Estado, Prioridad)
     const filteredOts = useMemo(() => {
         return dbOts.filter(ot => {
             const statusMatch = statusFilter === 'all' || ot.status === statusFilter;
             const priorityMatch = priorityFilter === 'all' || ot.prioridad === priorityFilter;
-            const rpmMatch = rpmFilter === 'all' || ot.rpm === rpmFilter;
+            
+            // Speed Match (RPM)
+            let rpmMatch = true;
+            if (rpmFilter !== 'all') {
+                if (rpmFilter === 'Otras') {
+                    rpmMatch = ot.rpm === 'Otras';
+                } else {
+                    rpmMatch = ot.rpm === rpmFilter;
+                }
+            }
             
             return statusMatch && priorityMatch && rpmMatch;
         });
@@ -155,7 +164,6 @@ function PaginatedOtSummary() {
         }
     }, []);
 
-    // Carga de tareas segmentada para evitar límites de Firestore 'in' (max 30)
     useEffect(() => {
         if (paginatedOts.length === 0) {
             setTasksForOts({});
@@ -164,9 +172,6 @@ function PaginatedOtSummary() {
 
         setIsTasksLoading(true);
         const otIds = paginatedOts.map(ot => ot.id);
-        
-        // Firestore limita las queries 'in' a 30 elementos.
-        // Dado que nuestra página es de 10 OTs, estamos seguros dentro de este componente.
         const tasksQuery = query(collection(db, 'tasks'), where('otId', 'in', otIds));
         
         const unsubscribe = onSnapshot(tasksQuery, (snapshot) => {
@@ -285,41 +290,57 @@ function PaginatedOtSummary() {
                         <CardDescription>Seguimiento del progreso y rendimiento general por OT.</CardDescription>
                     </div>
                     {filteredOts.length > 0 && !isLoading && (
-                        <Badge variant="outline" className="w-fit">
+                        <Badge variant="outline" className="w-fit border-primary/30 text-primary">
                             {filteredOts.length} OTs encontradas
                         </Badge>
                     )}
                 </div>
-                <div className="flex flex-col sm:flex-row gap-2 pt-4">
-                    <div className="relative">
+                <div className="flex flex-col lg:flex-row gap-2 pt-4">
+                    <div className="relative flex-1">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input
                             type="search"
                             placeholder="Buscar por OT, Cliente o Código..."
-                            className="pl-8 sm:w-[350px]"
+                            className="pl-8 w-full"
                             value={searchQuery}
                             onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                         />
                     </div>
-                    <Select value={statusFilter} onValueChange={v => { setStatusFilter(v); setCurrentPage(1); }}>
-                        <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Estado Taller" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todos los estados</SelectItem>
-                            <SelectItem value="Ingresado">Ingresado</SelectItem>
-                            <SelectItem value="En Proceso">En Proceso</SelectItem>
-                            <SelectItem value="En Espera">En Espera</SelectItem>
-                            <SelectItem value="Finalizado">Finalizado</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <Select value={priorityFilter} onValueChange={v => { setPriorityFilter(v); setCurrentPage(1); }}>
-                        <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Prioridad" /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todas las prioridades</SelectItem>
-                            <SelectItem value="Normal">Normal</SelectItem>
-                            <SelectItem value="Alto">Alto</SelectItem>
-                            <SelectItem value="Urgente">Urgente</SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        <Select value={powerFilter} onValueChange={v => { setPowerFilter(v); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full"><SelectValue placeholder="Potencia (HP)" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas las Potencias</SelectItem>
+                                {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        <Select value={rpmFilter} onValueChange={v => { setRpmFilter(v); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full"><SelectValue placeholder="Velocidad (RPM)" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas las Velocidades</SelectItem>
+                                {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'N/A' ? 'N/A' : `${rpm} RPM`}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        <Select value={statusFilter} onValueChange={v => { setStatusFilter(v); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full"><SelectValue placeholder="Estado Taller" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos los estados</SelectItem>
+                                <SelectItem value="Ingresado">Ingresado</SelectItem>
+                                <SelectItem value="En Proceso">En Proceso</SelectItem>
+                                <SelectItem value="En Espera">En Espera</SelectItem>
+                                <SelectItem value="Finalizado">Finalizado</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Select value={priorityFilter} onValueChange={v => { setPriorityFilter(v); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full"><SelectValue placeholder="Prioridad" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas las prioridades</SelectItem>
+                                <SelectItem value="Normal">Normal</SelectItem>
+                                <SelectItem value="Alto">Alto</SelectItem>
+                                <SelectItem value="Urgente">Urgente</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </div>
             </CardHeader>
             <CardContent>
