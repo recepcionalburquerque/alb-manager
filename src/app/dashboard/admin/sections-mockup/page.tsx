@@ -1,8 +1,7 @@
-
 // src/app/dashboard/admin/sections-mockup/page.tsx
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,27 +13,20 @@ import {
     Layers, 
     AlertTriangle, 
     CheckCircle2, 
-    ArrowRight, 
     RotateCcw,
     PlusCircle,
     Trash2,
     Info,
-    SpoolIcon
+    Disc
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Separator } from '@/components/ui/separator';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 // --- Constantes de Ingeniería ---
 const TOLERANCE_MARGIN = 0.02; // 2%
 const PI = Math.PI;
-
-const STANDARD_DIAMETERS = [
-    0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 
-    0.90, 0.95, 1.00, 1.05, 1.10, 1.15, 1.20, 1.25, 1.30, 1.35, 1.40, 1.45, 1.50, 
-    1.60, 1.70, 1.80, 1.90, 2.00
-];
 
 interface ProposalItem {
     id: string;
@@ -102,7 +94,7 @@ export default function SectionsMockupPage() {
             totalArea: totalProposedArea,
             error: error * 100,
             isWithinTolerance,
-            spools
+            spools: spools as any[]
         };
     }, [originalMetrics, proposal, totalWeight]);
 
@@ -295,7 +287,7 @@ export default function SectionsMockupPage() {
                         <CardContent className="p-6">
                             <div className="space-y-4">
                                 {proposalMetrics?.spools && proposalMetrics.spools.length > 0 ? (
-                                    proposalMetrics.spools.map((spool, idx) => (
+                                    proposalMetrics.spools.map((spool: any, idx: number) => (
                                         <div key={idx} className="p-4 border-2 rounded-2xl bg-muted/10 space-y-3 relative overflow-hidden group">
                                             <div className="absolute top-0 right-0 h-full w-1 bg-primary/20" />
                                             <div className="flex justify-between items-start">
@@ -316,7 +308,7 @@ export default function SectionsMockupPage() {
                                             <Separator />
                                             <div className="bg-white p-3 rounded-xl border-2 border-dashed border-primary/20 flex justify-between items-center">
                                                 <div className="flex items-center gap-2">
-                                                    <div className="h-2 w-2 rounded-full bg-accent animate-pulse" />
+                                                    <Disc className="h-4 w-4 text-accent animate-spin" />
                                                     <span className="text-xs font-black uppercase text-accent">Peso por Carrete</span>
                                                 </div>
                                                 <span className="text-xl font-mono font-black text-primary">{spool.weightPerSpool.toFixed(3)} Kg</span>
@@ -336,7 +328,7 @@ export default function SectionsMockupPage() {
                         </CardContent>
                         {proposalMetrics && (
                             <CardFooter className="bg-muted/10 p-4">
-                                <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800 [&>svg]:text-blue-600 border-none">
+                                <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800 border-none">
                                     <Info className="h-4 w-4" />
                                     <AlertDescription className="text-[10px] font-bold uppercase leading-tight">
                                         Asegúrese de cargar los carretes con el peso indicado para evitar faltantes durante el bobinado paralelo.
