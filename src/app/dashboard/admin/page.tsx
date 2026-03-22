@@ -1,4 +1,5 @@
 
+// src/app/dashboard/admin/page.tsx
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -7,10 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Clock, Users, Wrench, Link as LinkIcon, Search, Loader2, Info, User as UserIcon, CopyPlus } from 'lucide-react';
+import { Clock, Users, Wrench, Link as LinkIcon, Search, Loader2, Info, User as UserIcon, CopyPlus, ChevronLeft, ChevronRight, Activity, SlidersHorizontal } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { formatHoursAndMinutes } from '@/lib/utils';
-import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
+import { formatHoursAndMinutes, normalizeText } from '@/lib/utils';
+import { availableTasks, mecanizadoSubTasks as allMecanizadoSubTasks, suggestedTimes, rpmOptions } from '@/lib/constants';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { userDatabase } from '@/lib/mock-data';
 import { LiveViewPanel } from '@/components/live-view-panel';
@@ -26,7 +27,7 @@ import { cn } from '@/lib/utils';
 const users = userDatabase.users;
 const OTS_PER_PAGE = 10;
 
-// --- Helper Functions for the OT Summary Component ---
+// --- Helper Functions ---
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
         case 'Eficiente': return "bg-green-500 hover:bg-green-500 text-white";
@@ -77,60 +78,80 @@ interface AggregatedTaskInfo {
     isRework: boolean;
 }
 
-// --- New Paginated OT Summary Component ---
+// --- Paginated OT Summary Component ---
 function PaginatedOtSummary() {
-    const [ots, setOts] = useState<OT[]>([]);
+    const [dbOts, setDbOts] = useState<OT[]>([]);
     const [tasksForOts, setTasksForOts] = useState<Record<string, (CompletedTask | CurrentTaskInfo)[]>>({});
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isTasksLoading, setIsTasksLoading] = useState(false);
     
+    // Filtros
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [priorityFilter, setPriorityFilter] = useState('all');
+    const [powerFilter, setPowerFilter] = useState('all');
+    const [rpmFilter, setRpmFilter] = useState('all');
     const [currentPage, setCurrentPage] = useState(1);
-    const [totalOts, setTotalOts] = useState(0);
 
-    const totalPages = Math.ceil(totalOts / OTS_PER_PAGE);
+    const hpOptions = useMemo(() => Object.keys(suggestedTimes), []);
 
-    const fetchOts = useCallback(async () => {
+    // ESCALÓN 13: Lógica de Consulta Segmentada Inteligente
+    useEffect(() => {
         setIsLoading(true);
+        let q;
 
-        let q = query(collection(db, 'ots'));
-        
-        if (statusFilter !== 'all') {
-            q = query(q, where('status', '==', statusFilter));
-        }
-        if (priorityFilter !== 'all') {
-            q = query(q, where('prioridad', '==', priorityFilter));
-        }
-         if (searchQuery) {
-            const upperQuery = searchQuery.toUpperCase();
-            q = query(q, where('id', '>=', upperQuery), where('id', '<=', upperQuery + '\uf8ff'));
+        if (searchQuery.trim()) {
+            const normalized = normalizeText(searchQuery);
+            const queryTerm = normalized.split(/\s+/)[0]; 
+            q = query(collection(db, 'ots'), where('keywords', 'array-contains', queryTerm), limit(200));
+        } else if (powerFilter !== 'all') {
+            q = query(collection(db, 'ots'), where('power', '==', powerFilter), limit(200));
+        } else {
+            q = query(collection(db, 'ots'), orderBy('id', 'desc'), limit(100));
         }
 
-        const countSnapshot = await getDocs(q);
-        setTotalOts(countSnapshot.size);
-
-        if (!searchQuery) {
-            q = query(q, orderBy('id', 'desc'));
-        }
-        q = query(q, limit(OTS_PER_PAGE * currentPage));
-        
         const unsubscribe = onSnapshot(q, (snapshot) => {
-            const newOts = snapshot.docs.map(doc => doc.data() as OT).slice((currentPage - 1) * OTS_PER_PAGE);
-            setOts(newOts);
+            const data = snapshot.docs.map(doc => doc.data() as OT);
+            setDbOts(data);
             setIsLoading(false);
         }, (error) => {
             console.error("Error fetching OTs:", error);
             setIsLoading(false);
         });
-        return unsubscribe;
-    }, [statusFilter, priorityFilter, searchQuery, currentPage]);
+
+        return () => unsubscribe();
+    }, [searchQuery, powerFilter]);
+
+    // ESCALÓN 14: Filtrado fino en memoria (RPM, Estado, Prioridad)
+    const filteredOts = useMemo(() => {
+        return dbOts.filter(ot => {
+            const statusMatch = statusFilter === 'all' || ot.status === statusFilter;
+            const priorityMatch = priorityFilter === 'all' || ot.prioridad === priorityFilter;
+            
+            // Speed Match (RPM)
+            let rpmMatch = true;
+            if (rpmFilter !== 'all') {
+                if (rpmFilter === 'Otras') {
+                    rpmMatch = ot.rpm === 'Otras';
+                } else {
+                    rpmMatch = ot.rpm === rpmFilter;
+                }
+            }
+            
+            return statusMatch && priorityMatch && rpmMatch;
+        });
+    }, [dbOts, statusFilter, priorityFilter, rpmFilter]);
+
+    const totalPages = Math.ceil(filteredOts.length / OTS_PER_PAGE);
+    
+    const paginatedOts = useMemo(() => {
+        const startIndex = (currentPage - 1) * OTS_PER_PAGE;
+        return filteredOts.slice(startIndex, startIndex + OTS_PER_PAGE);
+    }, [filteredOts, currentPage]);
 
     useEffect(() => {
-        const unsubscribe = fetchOts();
         const idealTimesUnsubscribe = onSnapshot(collection(db, 'idealTimes'), (snapshot) => {
             setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
         });
@@ -138,26 +159,21 @@ function PaginatedOtSummary() {
             setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucher));
         });
         return () => {
-            unsubscribe.then(unsub => unsub());
             idealTimesUnsubscribe();
             vouchersUnsubscribe();
         }
-    }, [fetchOts]);
+    }, []);
 
     useEffect(() => {
-        if (ots.length === 0) {
+        if (paginatedOts.length === 0) {
             setTasksForOts({});
             return;
         }
 
         setIsTasksLoading(true);
-        const otIds = ots.map(ot => ot.id);
-        if (otIds.length === 0) {
-            setIsTasksLoading(false);
-            return;
-        };
-
+        const otIds = paginatedOts.map(ot => ot.id);
         const tasksQuery = query(collection(db, 'tasks'), where('otId', 'in', otIds));
+        
         const unsubscribe = onSnapshot(tasksQuery, (snapshot) => {
             const tasksByOt: Record<string, (CompletedTask | CurrentTaskInfo)[]> = {};
             snapshot.docs.forEach(doc => {
@@ -172,11 +188,11 @@ function PaginatedOtSummary() {
         });
 
         return () => unsubscribe();
-    }, [ots]);
+    }, [paginatedOts]);
 
 
     const workOrders = useMemo(() => {
-        return ots.map(ot => {
+        return paginatedOts.map(ot => {
             const tasksForThisOt = tasksForOts[ot.id] || [];
             const completedTasks = tasksForThisOt.filter(t => t.status === 'Finalizada') as CompletedTask[];
     
@@ -195,10 +211,8 @@ function PaginatedOtSummary() {
                 const isTransfer = taskSegments.some(s => s.transferId);
                 const isRework = taskSegments.some(s => (s as any).origin === 'rework');
     
-                // NEW: Simple summation of all actual work times.
                 const totalActualTimeSeconds = taskSegments.reduce((sum, segment) => sum + (segment.actualTime || 0), 0);
     
-                // NEW: Direct contribution calculation.
                 const participantContributions: Record<string, number> = {};
                 taskSegments.forEach(segment => {
                     participantContributions[segment.userId] = (participantContributions[segment.userId] || 0) + (segment.actualTime || 0);
@@ -207,7 +221,7 @@ function PaginatedOtSummary() {
                 const participants = Object.entries(participantContributions).map(([userId, totalTime]) => ({
                     userId,
                     userName: users.find(u => u.id === userId)?.name || 'N/A',
-                    totalTime: totalTime / 3600, // convert to hours for display
+                    totalTime: totalTime / 3600, 
                 }));
     
                 const suggestedTime = firstSegment.originalSuggestedTime ?? firstSegment.suggestedTime ?? null;
@@ -215,14 +229,14 @@ function PaginatedOtSummary() {
                 return {
                     taskType: firstSegment.details.task,
                     taskLabel: firstSegment.taskName || 'N/A',
-                    totalActualTime: totalActualTimeSeconds / 3600, // convert to hours
+                    totalActualTime: totalActualTimeSeconds / 3600,
                     suggestedTime: suggestedTime,
                     performance: getPerformanceFromTimes(suggestedTime, totalActualTimeSeconds / 3600),
                     participants,
                     isMecanizado: firstSegment.details.task === 'mecanizado_torneria',
-                    isCollaboration, // Kept for visual flag
-                    isTransfer,      // Kept for visual flag
-                    isRework,        // Kept for visual flag
+                    isCollaboration,
+                    isTransfer,
+                    isRework,
                 };
             });
     
@@ -235,7 +249,7 @@ function PaginatedOtSummary() {
     
             return { ...ot, tasks: aggregatedTasks, totalExpectedTime, totalRealTime, performance, interventions };
         });
-    }, [ots, tasksForOts]);
+    }, [paginatedOts, tasksForOts]);
 
 
     const idealTimesMap = useMemo(() => {
@@ -261,9 +275,7 @@ function PaginatedOtSummary() {
     const SparePartStatusIcon = ({ otId }: { otId: string }) => {
         const status = vouchersMap.get(otId);
         if (!status) return null;
-    
         const isComplete = status === 'Completo';
-    
         return (
             <Wrench className={cn("h-4 w-4", isComplete ? 'text-primary' : 'text-muted-foreground opacity-50')} />
         );
@@ -272,47 +284,73 @@ function PaginatedOtSummary() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Resumen de Órdenes de Trabajo</CardTitle>
-                <CardDescription>Seguimiento del progreso y rendimiento general por OT.</CardDescription>
-                <div className="flex flex-col sm:flex-row gap-2 pt-4">
-                    <div className="relative">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                        <CardTitle>Resumen de Órdenes de Trabajo</CardTitle>
+                        <CardDescription>Seguimiento del progreso y rendimiento general por OT.</CardDescription>
+                    </div>
+                    {filteredOts.length > 0 && !isLoading && (
+                        <Badge variant="outline" className="w-fit border-primary/30 text-primary">
+                            {filteredOts.length} OTs encontradas
+                        </Badge>
+                    )}
+                </div>
+                <div className="flex flex-col lg:flex-row gap-2 pt-4">
+                    <div className="relative flex-1">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input
                             type="search"
-                            placeholder="Buscar por OT..."
-                            className="pl-8 sm:w-[300px]"
+                            placeholder="Buscar por OT, Cliente o Código..."
+                            className="pl-8 w-full"
                             value={searchQuery}
                             onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                         />
                     </div>
-                    <Select value={statusFilter} onValueChange={v => { setStatusFilter(v); setCurrentPage(1); }}>
-                        <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todos los estados</SelectItem>
-                            <SelectItem value="Ingresado">Ingresado</SelectItem>
-                            <SelectItem value="En Proceso">En Proceso</SelectItem>
-                            <SelectItem value="Finalizado">Finalizado</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <Select value={priorityFilter} onValueChange={v => { setPriorityFilter(v); setCurrentPage(1); }}>
-                        <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">Todas las prioridades</SelectItem>
-                            <SelectItem value="Normal">Normal</SelectItem>
-                            <SelectItem value="Alto">Alto</SelectItem>
-                            <SelectItem value="Urgente">Urgente</SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        <Select value={powerFilter} onValueChange={v => { setPowerFilter(v); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full"><SelectValue placeholder="Potencia (HP)" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas las Potencias</SelectItem>
+                                {hpOptions.map(hp => <SelectItem key={hp} value={hp}>{hp}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        <Select value={rpmFilter} onValueChange={v => { setRpmFilter(v); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full"><SelectValue placeholder="Velocidad (RPM)" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas las Velocidades</SelectItem>
+                                {rpmOptions.map(rpm => <SelectItem key={rpm} value={rpm}>{rpm === 'N/A' ? 'N/A' : `${rpm} RPM`}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        <Select value={statusFilter} onValueChange={v => { setStatusFilter(v); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full"><SelectValue placeholder="Estado Taller" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos los estados</SelectItem>
+                                <SelectItem value="Ingresado">Ingresado</SelectItem>
+                                <SelectItem value="En Proceso">En Proceso</SelectItem>
+                                <SelectItem value="En Espera">En Espera</SelectItem>
+                                <SelectItem value="Finalizado">Finalizado</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Select value={priorityFilter} onValueChange={v => { setPriorityFilter(v); setCurrentPage(1); }}>
+                            <SelectTrigger className="w-full"><SelectValue placeholder="Prioridad" /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas las prioridades</SelectItem>
+                                <SelectItem value="Normal">Normal</SelectItem>
+                                <SelectItem value="Alto">Alto</SelectItem>
+                                <SelectItem value="Urgente">Urgente</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </div>
             </CardHeader>
             <CardContent>
                  {(isLoading || isTasksLoading) ? (
                     <div className="flex justify-center items-center h-40">
-                        <Loader2 className="h-8 w-8 animate-spin" />
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     </div>
                  ) : (
                  <Accordion type="single" collapsible className="w-full">
-                    {workOrders.map(ot => ot && (
+                    {workOrders.length > 0 ? workOrders.map(ot => ot && (
                         <AccordionItem value={ot.id} key={ot.id}>
                             <AccordionTrigger className="hover:no-underline p-2 rounded-lg hover:bg-muted/50 data-[state=open]:bg-muted/50">
                                 <div className="flex flex-col text-left w-full sm:hidden">
@@ -434,29 +472,35 @@ function PaginatedOtSummary() {
                                 </Table>
                             </AccordionContent>
                         </AccordionItem>
-                    ))}
+                    )) : (
+                        <div className="text-center py-10 text-muted-foreground">
+                            No se encontraron resultados para los filtros aplicados.
+                        </div>
+                    )}
                  </Accordion>
                  )}
             </CardContent>
-            <CardFooter className="flex items-center justify-end space-x-2 p-4 border-t">
-                <Button
-                    variant="outline" size="sm"
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1 || isLoading}
-                >
-                    Anterior
-                </Button>
-                <span className="text-sm text-muted-foreground">
-                    Página {currentPage} de {totalPages > 0 ? totalPages : 1}
-                </span>
-                <Button
-                    variant="outline" size="sm"
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage >= totalPages || isLoading}
-                >
-                    Siguiente
-                </Button>
-            </CardFooter>
+            {totalPages > 1 && (
+                <CardFooter className="flex items-center justify-end space-x-2 p-4 border-t">
+                    <Button
+                        variant="outline" size="sm"
+                        onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                        disabled={currentPage === 1 || isLoading}
+                    >
+                        <ChevronLeft className="h-4 w-4 mr-1" /> Anterior
+                    </Button>
+                    <span className="text-sm text-muted-foreground">
+                        Página {currentPage} de {totalPages}
+                    </span>
+                    <Button
+                        variant="outline" size="sm"
+                        onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                        disabled={currentPage >= totalPages || isLoading}
+                    >
+                        Siguiente <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                </CardFooter>
+            )}
         </Card>
     );
 }
@@ -480,4 +524,3 @@ export default function AdminDashboardPage() {
         </div>
     );
 }
-

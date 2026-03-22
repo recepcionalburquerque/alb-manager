@@ -3270,13 +3270,9 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
           c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
         ) || [];
 
-        // Accumulate the collaborator's time into the leader's task.
-        const newAccumulatedTime = (leaderTaskData.accumulatedTime || 0) + finalCollaboratorTime;
-
         transaction.update(leaderTaskRef, {
           "collaborationInfo.collaborators": updatedCollaborators,
           "collaborationInfo.status": 'active',
-          accumulatedTime: newAccumulatedTime
         });
     });
 }
@@ -3294,15 +3290,12 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
         const collaboratorTasksPromises = activeCollaboratorIds.map(id => transaction.get(doc(TasksCollection, id)));
         const collaboratorTaskDocs = await Promise.all(collaboratorTasksPromises);
 
-        let totalTimeFromCollaborators = 0;
-
         // Finalize each collaborator
         collaboratorTaskDocs.forEach((collaboratorDoc, index) => {
             if (!collaboratorDoc.exists()) return;
             const collaboratorTask = collaboratorDoc.data() as CurrentTaskInfo;
             const collaboratorTaskRef = collaboratorDoc.ref;
             const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
-            totalTimeFromCollaborators += finalCollaboratorTime;
             
             const finalCollaboratorRecord: CompletedTask = {
                 ...(collaboratorTask as CompletedTask),
@@ -3317,7 +3310,7 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
 
         // Finalize the leader's task
         const leaderTaskRef = doc(TasksCollection, leaderTask.uniqueId);
-        const finalLeaderTime = calculateEffectiveTime(leaderTask) + totalTimeFromCollaborators;
+        const finalLeaderTime = calculateEffectiveTime(leaderTask);
 
         const finalLeaderRecord: CompletedTask = {
             ...(leaderTask as CompletedTask),
