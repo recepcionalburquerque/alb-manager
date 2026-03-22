@@ -89,7 +89,7 @@ export default function SectionsMockupPage() {
 
         originalWires.forEach(wire => {
             const d = parseDecimal(wire.diameter);
-            const q = parseInt(wire.count);
+            const q = parseInt(wire.count) || 0;
             if (d > 0 && q > 0) {
                 totalArea += calculateArea(d) * q;
                 totalCount += q;
@@ -97,7 +97,7 @@ export default function SectionsMockupPage() {
             }
         });
 
-        return hasValidData ? { totalArea, totalCount, wires: originalWires.filter(w => parseDecimal(w.diameter) > 0) } : null;
+        return hasValidData ? { totalArea, totalCount, wires: originalWires.filter(w => parseDecimal(w.diameter) > 0 && (parseInt(w.count) || 0) > 0) } : null;
     }, [originalWires]);
 
     // --- Motor de Sugerencias Técnicas Avanzado ---
@@ -122,7 +122,7 @@ export default function SectionsMockupPage() {
             // FILTRO DE IDENTIDAD: No sugerir la combinación original
             const isOriginal = originalMetrics.wires.every(ow => {
                 const od = parseDecimal(ow.diameter);
-                const oc = parseInt(ow.count);
+                const oc = parseInt(ow.count) || 0;
                 return sorted.some(sw => sw.diameter === od && sw.count === oc);
             }) && originalMetrics.wires.length === sorted.length;
 
@@ -152,8 +152,8 @@ export default function SectionsMockupPage() {
         for (let i = 0; i < stockDiameters.length; i++) {
             const d1 = stockDiameters[i];
             
-            // Solo considerar alambres razonablemente cercanos al original (+/- 0.20mm del promedio)
-            if (Math.abs(d1 - avgOriginalD) > 0.25) continue;
+            // Solo considerar alambres razonablemente cercanos al original (+/- 0.25mm del promedio)
+            if (Math.abs(d1 - avgOriginalD) > 0.30) continue;
 
             const windowMax = d1 + DISPERSION_LIMIT;
             const validNeighbors = stockDiameters.filter(d => d >= d1 && d <= windowMax);
@@ -208,7 +208,7 @@ export default function SectionsMockupPage() {
         let totalProposedArea = 0;
         proposedWires.forEach(wire => {
             const d = parseDecimal(wire.diameter);
-            const q = parseInt(wire.count);
+            const q = parseInt(wire.count) || 0;
             if (d > 0 && q > 0) {
                 totalProposedArea += calculateArea(d) * q;
             }
@@ -222,7 +222,7 @@ export default function SectionsMockupPage() {
         const weightValue = parseDecimal(totalWeight);
         const spools = proposedWires.map(wire => {
             const d = parseDecimal(wire.diameter);
-            const q = parseInt(wire.count);
+            const q = parseInt(wire.count) || 0;
             if (d <= 0 || q <= 0) return null;
             
             const areaContribution = calculateArea(d) * q;
@@ -317,13 +317,10 @@ export default function SectionsMockupPage() {
                                         {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60">Cant.</Label>}
                                         <Input 
                                             type="number" 
-                                            min="1"
+                                            min="0"
                                             className="h-12 text-lg font-mono font-bold text-center border-2 bg-background" 
                                             value={row.count}
-                                            onChange={(e) => {
-                                                const val = parseInt(e.target.value);
-                                                updateRow('original', row.id, { count: val > 0 ? e.target.value : '1' });
-                                            }}
+                                            onChange={(e) => updateRow('original', row.id, { count: e.target.value })}
                                         />
                                     </div>
                                     <Button variant="ghost" size="icon" className="h-12 w-12 text-destructive hover:bg-destructive/10" onClick={() => handleRemoveRow('original', row.id)} disabled={originalWires.length === 1}>
@@ -374,13 +371,10 @@ export default function SectionsMockupPage() {
                                         {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60">Cant.</Label>}
                                         <Input 
                                             type="number" 
-                                            min="1"
+                                            min="0"
                                             className="h-12 text-lg font-mono font-bold text-center border-2 bg-background" 
                                             value={row.count}
-                                            onChange={(e) => {
-                                                const val = parseInt(e.target.value);
-                                                updateRow('proposed', row.id, { count: val > 0 ? e.target.value : '1' });
-                                            }}
+                                            onChange={(e) => updateRow('proposed', row.id, { count: e.target.value })}
                                         />
                                     </div>
                                     <Button variant="ghost" size="icon" className="h-12 w-12 text-destructive hover:bg-destructive/10" onClick={() => handleRemoveRow('proposed', row.id)} disabled={proposedWires.length === 1}>
@@ -391,7 +385,7 @@ export default function SectionsMockupPage() {
                         </CardContent>
                     </Card>
 
-                    {/* HOJA DE FRACCIONAMIENTO (REUBICADA AQUÍ) */}
+                    {/* HOJA DE FRACCIONAMIENTO */}
                     {proposalMetrics?.spools && proposalMetrics.spools.length > 0 && (
                         <Card className="border-none shadow-lg rounded-2xl overflow-hidden animate-in slide-in-from-bottom-4">
                             <CardHeader className="border-b bg-muted/20 py-4">
