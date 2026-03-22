@@ -18,7 +18,6 @@ import {
     PlusCircle,
     Trash2,
     Info,
-    Disc,
     ArrowRight,
     Loader2,
     Trophy,
@@ -36,6 +35,7 @@ import type { Alambre } from '@/lib/types';
 // --- Constantes de Ingeniería ---
 const TOLERANCE_MARGIN = 0.02; // 2%
 const DISPERSION_LIMIT = 0.10; // Max 0.10mm entre el más chico y el más grande
+const NEGLIGIBLE_ERROR_DIFF = 0.0001; // 0.01% - Diferencia de error para priorizar simplicidad
 const PI = Math.PI;
 
 interface WireItem {
@@ -97,76 +97,106 @@ export default function SectionsMockupPage() {
             }
         });
 
-        return hasValidData ? { totalArea, totalCount } : null;
+        return hasValidData ? { totalArea, totalCount, wires: originalWires.filter(w => parseDecimal(w.diameter) > 0) } : null;
     }, [originalWires]);
 
-    // --- Motor de Sugerencias Técnicas ---
+    // --- Motor de Sugerencias Técnicas Avanzado ---
     const technicalSuggestions = useMemo(() => {
         if (!originalMetrics || isStockLoading || availableAlambres.length === 0) return [];
 
         const targetArea = originalMetrics.totalArea;
-        const maxWires = originalMetrics.totalCount * 2;
-        const stockDiameters = availableAlambres.map(a => a.diametro).sort((a, b) => a - b);
+        const maxWires = originalMetrics.totalCount * 2; // Regla: No más del doble de hilos
+        const stockDiameters = Array.from(new Set(availableAlambres.map(a => a.diametro))).sort((a, b) => a - b);
         
-        // Identificar diámetros candidatos (+/- 3 medidas comerciales del promedio original)
+        // Identificar promedio original para centrar la búsqueda
         const avgOriginalD = Math.sqrt((4 * targetArea) / (PI * originalMetrics.totalCount));
-        const closestIdx = stockDiameters.reduce((prev, curr, idx) => 
-            Math.abs(curr - avgOriginalD) < Math.abs(stockDiameters[prev] - avgOriginalD) ? idx : prev, 0);
         
-        const candidates = stockDiameters.slice(Math.max(0, closestIdx - 3), closestIdx + 4);
-        
-        const results: Suggestion[] = [];
+        const results = new Map<string, Suggestion>();
 
-        // Generar combinaciones de hasta 2 diámetros distintos (Simplicidad)
-        // Probamos combinaciones de 1 a maxWires
-        candidates.forEach(d1 => {
-            const area1 = calculateArea(d1);
-            for (let n1 = 1; n1 <= maxWires; n1++) {
-                const totalArea1 = area1 * n1;
-                const error1 = (totalArea1 / targetArea) - 1;
+        // Función para registrar sugerencia y evitar duplicados
+        const addResult = (wires: { diameter: number, count: number }[]) => {
+            // Ordenar hilos por diámetro para generar una llave única
+            const sorted = [...wires].sort((a, b) => a.diameter - b.diameter);
+            const key = sorted.map(w => `${w.diameter}:${w.count}`).join('|');
+            
+            // FILTRO DE IDENTIDAD: No sugerir la combinación original
+            const isOriginal = originalMetrics.wires.every(ow => {
+                const od = parseDecimal(ow.diameter);
+                const oc = parseInt(ow.count);
+                return sorted.some(sw => sw.diameter === od && sw.count === oc);
+            }) && originalMetrics.wires.length === sorted.length;
 
-                if (Math.abs(error1) <= TOLERANCE_MARGIN) {
-                    results.push({
-                        id: `s-${d1}-${n1}`,
-                        wires: [{ diameter: d1, count: n1 }],
-                        totalArea: totalArea1,
-                        error: error1 * 100,
-                        wireCount: n1,
-                        distinctCount: 1
-                    });
-                }
+            if (isOriginal) return;
 
-                // Intentar combinar con un segundo diámetro
-                candidates.forEach(d2 => {
-                    if (d2 <= d1) return; // Evitar duplicados y d1=d2
-                    if (Math.abs(d1 - d2) > DISPERSION_LIMIT) return; // Regla de dispersión
+            let totalArea = 0;
+            let totalCount = 0;
+            sorted.forEach(w => {
+                totalArea += calculateArea(w.diameter) * w.count;
+                totalCount += w.count;
+            });
 
-                    const area2 = calculateArea(d2);
-                    for (let n2 = 1; (n1 + n2) <= maxWires; n2++) {
-                        const totalAreaCombo = totalArea1 + (area2 * n2);
-                        const errorCombo = (totalAreaCombo / targetArea) - 1;
-
-                        if (Math.abs(errorCombo) <= TOLERANCE_MARGIN) {
-                            results.push({
-                                id: `s-${d1}-${n1}-${d2}-${n2}`,
-                                wires: [{ diameter: d1, count: n1 }, { diameter: d2, count: n2 }],
-                                totalArea: totalAreaCombo,
-                                error: errorCombo * 100,
-                                wireCount: n1 + n2,
-                                distinctCount: 2
-                            });
-                        }
-                    }
+            const error = (totalArea / targetArea) - 1;
+            if (Math.abs(error) <= TOLERANCE_MARGIN) {
+                results.set(key, {
+                    id: key,
+                    wires: sorted,
+                    totalArea,
+                    error: error * 100,
+                    wireCount: totalCount,
+                    distinctCount: sorted.length
                 });
             }
-        });
+        };
 
-        // Ranking: Error Absoluto -> Cantidad de Hilos -> Variedad de Medidas
-        return results
+        // ALGORITMO EXHAUSTIVO POR VENTANA (0.10mm)
+        for (let i = 0; i < stockDiameters.length; i++) {
+            const d1 = stockDiameters[i];
+            
+            // Solo considerar alambres razonablemente cercanos al original (+/- 0.20mm del promedio)
+            if (Math.abs(d1 - avgOriginalD) > 0.25) continue;
+
+            const windowMax = d1 + DISPERSION_LIMIT;
+            const validNeighbors = stockDiameters.filter(d => d >= d1 && d <= windowMax);
+
+            // 1 MEDIDA
+            for (let n1 = 1; n1 <= maxWires; n1++) {
+                addResult([{ diameter: d1, count: n1 }]);
+
+                // 2 MEDIDAS
+                if (validNeighbors.length > 1) {
+                    for (let j = 1; j < validNeighbors.length; j++) {
+                        const d2 = validNeighbors[j];
+                        for (let n2 = 1; (n1 + n2) <= maxWires; n2++) {
+                            addResult([{ diameter: d1, count: n1 }, { diameter: d2, count: n2 }]);
+
+                            // 3 MEDIDAS
+                            if (validNeighbors.length > 2) {
+                                for (let k = j + 1; k < validNeighbors.length; k++) {
+                                    const d3 = validNeighbors[k];
+                                    for (let n3 = 1; (n1 + n2 + n3) <= maxWires; n3++) {
+                                        addResult([{ diameter: d1, count: n1 }, { diameter: d2, count: n2 }, { diameter: d3, count: n3 }]);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // RANKING DE 3 NIVELES (Error -> Simplicidad -> Variedad)
+        return Array.from(results.values())
             .sort((a, b) => {
-                if (Math.abs(a.error) !== Math.abs(b.error)) return Math.abs(a.error) - Math.abs(b.error);
-                if (a.wireCount !== b.wireCount) return a.wireCount - b.wireCount;
-                return a.distinctCount - b.distinctCount;
+                const errA = Math.abs(a.error);
+                const errB = Math.abs(b.error);
+                
+                // Si la diferencia de error es insignificante, priorizar la que tenga menos hilos (Simplicidad)
+                if (Math.abs(errA - errB) < NEGLIGIBLE_ERROR_DIFF * 100) {
+                    if (a.wireCount !== b.wireCount) return a.wireCount - b.wireCount;
+                    return a.distinctCount - b.distinctCount;
+                }
+                
+                return errA - errB;
             })
             .slice(0, 10);
 
