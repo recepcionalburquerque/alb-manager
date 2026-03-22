@@ -288,7 +288,7 @@ export default function SectionsMockupPage() {
 
             <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8">
                 
-                {/* ENTRADA DE DATOS */}
+                {/* COLUMNA IZQUIERDA: ENTRADA DE DATOS Y HOJA DE RUTA */}
                 <div className="lg:col-span-7 space-y-6">
                     <Card className="border-none shadow-lg rounded-2xl overflow-hidden">
                         <CardHeader className="bg-primary text-primary-foreground">
@@ -307,7 +307,7 @@ export default function SectionsMockupPage() {
                                     <div className="flex-1 space-y-1.5">
                                         {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60">Ø mm</Label>}
                                         <Input 
-                                            placeholder="Ej: 1.20" 
+                                            placeholder="Ø mm" 
                                             className="h-12 text-lg font-mono font-bold text-center border-2 bg-background" 
                                             value={row.diameter}
                                             onChange={(e) => updateRow('original', row.id, { diameter: e.target.value })}
@@ -317,9 +317,13 @@ export default function SectionsMockupPage() {
                                         {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60">Cant.</Label>}
                                         <Input 
                                             type="number" 
+                                            min="1"
                                             className="h-12 text-lg font-mono font-bold text-center border-2 bg-background" 
                                             value={row.count}
-                                            onChange={(e) => updateRow('original', row.id, { count: e.target.value })}
+                                            onChange={(e) => {
+                                                const val = parseInt(e.target.value);
+                                                updateRow('original', row.id, { count: val > 0 ? e.target.value : '1' });
+                                            }}
                                         />
                                     </div>
                                     <Button variant="ghost" size="icon" className="h-12 w-12 text-destructive hover:bg-destructive/10" onClick={() => handleRemoveRow('original', row.id)} disabled={originalWires.length === 1}>
@@ -331,7 +335,7 @@ export default function SectionsMockupPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
                                 <div className="space-y-2">
                                     <Label className="text-xs font-black uppercase opacity-70">Peso Total del Cobre (kg)</Label>
-                                    <Input placeholder="Ej: 18.5" className="h-14 text-2xl font-mono font-black text-center border-2 border-primary/20 bg-primary/5" value={totalWeight} onChange={(e) => setTotalWeight(e.target.value)} />
+                                    <Input placeholder="Ingrese peso total" className="h-14 text-2xl font-mono font-black text-center border-2 border-primary/20 bg-primary/5" value={totalWeight} onChange={(e) => setTotalWeight(e.target.value)} />
                                 </div>
                                 {originalMetrics && (
                                     <div className="p-4 rounded-xl bg-muted/50 border border-dashed flex flex-col justify-center items-center h-full">
@@ -360,7 +364,7 @@ export default function SectionsMockupPage() {
                                     <div className="flex-1 space-y-1.5">
                                         {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60">Ø mm</Label>}
                                         <Input 
-                                            placeholder="Ej: 0.85" 
+                                            placeholder="Ø mm" 
                                             className="h-12 text-lg font-mono font-bold text-center border-2 bg-background" 
                                             value={row.diameter}
                                             onChange={(e) => updateRow('proposed', row.id, { diameter: e.target.value })}
@@ -370,9 +374,13 @@ export default function SectionsMockupPage() {
                                         {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60">Cant.</Label>}
                                         <Input 
                                             type="number" 
+                                            min="1"
                                             className="h-12 text-lg font-mono font-bold text-center border-2 bg-background" 
                                             value={row.count}
-                                            onChange={(e) => updateRow('proposed', row.id, { count: e.target.value })}
+                                            onChange={(e) => {
+                                                const val = parseInt(e.target.value);
+                                                updateRow('proposed', row.id, { count: val > 0 ? e.target.value : '1' });
+                                            }}
                                         />
                                     </div>
                                     <Button variant="ghost" size="icon" className="h-12 w-12 text-destructive hover:bg-destructive/10" onClick={() => handleRemoveRow('proposed', row.id)} disabled={proposedWires.length === 1}>
@@ -382,9 +390,50 @@ export default function SectionsMockupPage() {
                             ))}
                         </CardContent>
                     </Card>
+
+                    {/* HOJA DE FRACCIONAMIENTO (REUBICADA AQUÍ) */}
+                    {proposalMetrics?.spools && proposalMetrics.spools.length > 0 && (
+                        <Card className="border-none shadow-lg rounded-2xl overflow-hidden animate-in slide-in-from-bottom-4">
+                            <CardHeader className="border-b bg-muted/20 py-4">
+                                <CardTitle className="text-base flex items-center gap-2">
+                                    <Scale className="h-5 w-5 text-primary" /> Hoja de Fraccionamiento
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-0">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="bg-muted/30">
+                                            <TableHead className="text-[10px] font-black uppercase px-4 h-10">Ø mm</TableHead>
+                                            <TableHead className="text-[10px] font-black uppercase px-4 h-10 text-center">Hilos</TableHead>
+                                            <TableHead className="text-[10px] font-black uppercase px-4 h-10 text-right bg-primary/5 text-primary">P/ Carrete</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {proposalMetrics.spools.map((spool: any, idx: number) => (
+                                            <TableRow key={idx}>
+                                                <TableCell className="font-mono font-bold px-4 py-3">Ø {spool.diameter.toFixed(2)}</TableCell>
+                                                <TableCell className="text-center font-bold px-4 py-3">{spool.count}</TableCell>
+                                                <TableCell className="text-right font-mono font-black text-primary bg-primary/5 px-4 py-3">
+                                                    {spool.weightPerSpool.toFixed(3)} kg
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                            <CardFooter className="bg-muted/10 p-4 border-t">
+                                <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800 border-none py-2">
+                                    <Info className="h-4 w-4" />
+                                    <AlertDescription className="text-[9px] font-bold uppercase leading-tight">
+                                        Fraccione el cobre en carretes individuales con el peso exacto indicado para un bobinado paralelo equilibrado.
+                                    </AlertDescription>
+                                </Alert>
+                            </CardFooter>
+                        </Card>
+                    )}
                 </div>
 
-                {/* RESULTADOS Y SUGERENCIAS */}
+                {/* COLUMNA DERECHA: RESULTADOS Y SUGERENCIAS */}
                 <div className="lg:col-span-5 space-y-6">
                     
                     {/* RESULTADO ACTUAL */}
@@ -457,7 +506,7 @@ export default function SectionsMockupPage() {
                                                 </p>
                                             </div>
                                             <div className="text-right">
-                                                <div className={cn("text-sm font-black font-mono", Math.abs(s.error) < 0.5 ? 'text-emerald-600' : 'text-primary')}>
+                                                <div className={cn("text-sm font-black font-mono", s.error >= 0 ? 'text-emerald-600' : 'text-red-600')}>
                                                     {s.error > 0 ? '+' : ''}{s.error.toFixed(2)}%
                                                 </div>
                                                 <span className="text-[9px] font-black text-muted-foreground uppercase group-hover:text-primary flex items-center justify-end gap-1">
@@ -475,47 +524,6 @@ export default function SectionsMockupPage() {
                             )}
                         </CardContent>
                     </Card>
-
-                    {/* HOJA DE FRACCIONAMIENTO */}
-                    {proposalMetrics?.spools && proposalMetrics.spools.length > 0 && (
-                        <Card className="border-none shadow-lg rounded-2xl overflow-hidden animate-in slide-in-from-bottom-4">
-                            <CardHeader className="border-b bg-muted/20 py-4">
-                                <CardTitle className="text-base flex items-center gap-2">
-                                    <Scale className="h-5 w-5 text-primary" /> Hoja de Fraccionamiento
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="p-0">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow className="bg-muted/30">
-                                            <TableHead className="text-[10px] font-black uppercase px-4 h-10">Ø mm</TableHead>
-                                            <TableHead className="text-[10px] font-black uppercase px-4 h-10 text-center">Hilos</TableHead>
-                                            <TableHead className="text-[10px] font-black uppercase px-4 h-10 text-right bg-primary/5 text-primary">P/ Carrete</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {proposalMetrics.spools.map((spool: any, idx: number) => (
-                                            <TableRow key={idx}>
-                                                <TableCell className="font-mono font-bold px-4 py-3">Ø {spool.diameter.toFixed(2)}</TableCell>
-                                                <TableCell className="text-center font-bold px-4 py-3">{spool.count}</TableCell>
-                                                <TableCell className="text-right font-mono font-black text-primary bg-primary/5 px-4 py-3">
-                                                    {spool.weightPerSpool.toFixed(3)} kg
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </CardContent>
-                            <CardFooter className="bg-muted/10 p-4 border-t">
-                                <Alert variant="default" className="bg-blue-50 border-blue-200 text-blue-800 border-none py-2">
-                                    <Info className="h-4 w-4" />
-                                    <AlertDescription className="text-[9px] font-bold uppercase leading-tight">
-                                        Fraccione el cobre en carretes individuales con el peso exacto indicado.
-                                    </AlertDescription>
-                                </Alert>
-                            </CardFooter>
-                        </Card>
-                    )}
                 </div>
             </div>
 
