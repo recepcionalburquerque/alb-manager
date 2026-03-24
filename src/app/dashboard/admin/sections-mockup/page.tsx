@@ -24,17 +24,19 @@ import {
     Check,
     ChevronDown,
     PackageCheck,
-    AlertCircle
+    AlertCircle,
+    X
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
 import type { Alambre } from '@/lib/types';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 // --- Constantes de Ingeniería ---
 const TOLERANCE_MARGIN = 0.02; // 2%
@@ -111,7 +113,7 @@ export default function SectionsMockupPage() {
             totalArea, 
             totalCount, 
             weight: parseDecimal(totalWeight),
-            wires: originalWires.filter(w => parseDecimal(w.diameter) > 0 && (parseInt(w.count) || 0) > 0) 
+            wires: originalWires.filter(w => parseDecimal(w.diameter) > 0 && (parseInt(w.count) || 0) >= 0) 
         } : null;
     }, [originalWires, totalWeight]);
 
@@ -120,7 +122,7 @@ export default function SectionsMockupPage() {
         if (!originalMetrics || originalMetrics.wires.length === 0 || availableAlambres.length === 0) return null;
         
         let allAvailable = true;
-        const requirements = originalMetrics.wires.map(w => {
+        originalMetrics.wires.forEach(w => {
             const d = parseDecimal(w.diameter);
             const q = parseInt(w.count) || 0;
             const wireArea = calculateArea(d) * q;
@@ -130,7 +132,6 @@ export default function SectionsMockupPage() {
             const isAvailable = !!stockItem && stockItem.cantidad >= weightRequired;
             
             if (!isAvailable) allAvailable = false;
-            return { d, isAvailable };
         });
 
         return allAvailable ? true : false;
@@ -198,7 +199,7 @@ export default function SectionsMockupPage() {
             }
         };
 
-        // Algoritmo de Ventana
+        // Algoritmo de Ventana para 1, 2 y 3 medidas
         for (let i = 0; i < stockDiameters.length; i++) {
             const d1 = stockDiameters[i];
             if (Math.abs(d1 - avgOriginalD) > 0.30) continue;
@@ -272,11 +273,39 @@ export default function SectionsMockupPage() {
             const itemTotalWeight = weightValue > 0 ? weightValue * ratio : 0;
             const weightPerSpool = itemTotalWeight / q;
 
-            return { id: wire.id, diameter: d, count: q, totalWeight: itemTotalWeight, weightPerSpool };
+            // Stock Check por Item
+            const stockItem = availableAlambres.find(a => a.diametro === d);
+            let status: 'ok' | 'short' | 'none' = 'none';
+            let missing = 0;
+
+            if (stockItem && stockItem.cantidad > 0) {
+                if (stockItem.cantidad >= itemTotalWeight) {
+                    status = 'ok';
+                } else {
+                    status = 'short';
+                    missing = itemTotalWeight - stockItem.cantidad;
+                }
+            }
+
+            return { 
+                id: wire.id, 
+                diameter: d, 
+                count: q, 
+                totalWeight: itemTotalWeight, 
+                weightPerSpool,
+                stockStatus: status,
+                missingKg: missing,
+                section: areaContribution
+            };
         }).filter(Boolean);
 
-        return { totalArea: totalProposedArea, error: error * 100, isWithinTolerance, spools: spools as any[] };
-    }, [originalMetrics, proposedWires]);
+        return { 
+            totalArea: totalProposedArea, 
+            error: error * 100, 
+            isWithinTolerance, 
+            spools: spools as any[] 
+        };
+    }, [originalMetrics, proposedWires, availableAlambres]);
 
     // --- Handlers ---
     const handleApplySuggestion = (s: Suggestion) => {
@@ -326,6 +355,7 @@ export default function SectionsMockupPage() {
     };
 
     return (
+        <TooltipProvider>
         <div className="p-4 md:p-8 space-y-8 bg-muted/30 min-h-screen pb-24">
             <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
@@ -399,7 +429,7 @@ export default function SectionsMockupPage() {
                         </CardContent>
                     </Card>
 
-                    {/* 2. HOJA DE FRACCIONAMIENTO (CONDICIONAL) */}
+                    {/* 2. HOJA DE FRACCIONAMIENTO (DEBAJO DE ORIGINAL PARA MÓVIL) */}
                     {proposalMetrics?.spools && proposalMetrics.spools.length > 0 && (
                         <Card className="border-none shadow-xl rounded-3xl overflow-hidden animate-in zoom-in-95 duration-300">
                             <CardHeader className="bg-emerald-600 text-white py-4">
@@ -408,35 +438,64 @@ export default function SectionsMockupPage() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="p-0">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow className="bg-muted/30">
-                                            <TableHead className="text-[10px] font-black uppercase h-10 px-6">Ø mm</TableHead>
-                                            <TableHead className="text-[10px] font-black uppercase h-10 text-center">Hilos</TableHead>
-                                            <TableHead className="text-[10px] font-black uppercase h-10 text-right bg-emerald-50 text-emerald-700 px-6">P/ Carrete</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {proposalMetrics.spools.map((spool: any, idx: number) => (
-                                            <TableRow key={idx} className="border-b last:border-0">
-                                                <TableCell className="font-mono font-bold px-6 py-4">Ø {spool.diameter.toFixed(2)}</TableCell>
-                                                <TableCell className="text-center font-bold">{spool.count}</TableCell>
-                                                <TableCell className="text-right font-mono font-black text-emerald-600 bg-emerald-50/30 px-6 py-4 text-lg">
-                                                    {spool.weightPerSpool.toFixed(3)} kg
+                                <div className="overflow-x-auto">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow className="bg-muted/30">
+                                                <TableHead className="text-[9px] font-black uppercase h-10 px-4">Ø mm</TableHead>
+                                                <TableHead className="text-[9px] font-black uppercase h-10 text-center">Hilos</TableHead>
+                                                <TableHead className="text-[9px] font-black uppercase h-10 text-right">P/ Carrete</TableHead>
+                                                <TableHead className="text-[9px] font-black uppercase h-10 text-right bg-emerald-50 text-emerald-700">Total Medida</TableHead>
+                                                <TableHead className="text-[9px] font-black uppercase h-10 text-center">Stock</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {proposalMetrics.spools.map((spool: any, idx: number) => (
+                                                <TableRow key={idx} className="border-b last:border-0 hover:bg-muted/20">
+                                                    <TableCell className="font-mono font-bold px-4 py-3">Ø {spool.diameter.toFixed(2)}</TableCell>
+                                                    <TableCell className="text-center font-bold">{spool.count}</TableCell>
+                                                    <TableCell className="text-right font-mono text-xs">{spool.weightPerSpool.toFixed(3)} kg</TableCell>
+                                                    <TableCell className="text-right font-mono font-black text-emerald-600 bg-emerald-50/20 px-4">
+                                                        {spool.totalWeight.toFixed(3)} kg
+                                                    </TableCell>
+                                                    <TableCell className="text-center">
+                                                        <Tooltip>
+                                                            <TooltipTrigger asChild>
+                                                                <div className="flex justify-center">
+                                                                    {spool.stockStatus === 'ok' ? (
+                                                                        <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                                                                    ) : spool.stockStatus === 'short' ? (
+                                                                        <div className="flex items-center gap-1 text-yellow-600 font-bold text-[10px]">
+                                                                            <AlertCircle className="h-4 w-4" />
+                                                                            <span>-{spool.missingKg.toFixed(1)}kg</span>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <X className="h-5 w-5 text-red-600" />
+                                                                    )}
+                                                                </div>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                <p className="text-xs uppercase font-bold">
+                                                                    {spool.stockStatus === 'ok' ? 'Stock Suficiente' : spool.stockStatus === 'short' ? `Faltan ${spool.missingKg.toFixed(2)}kg` : 'Sin stock en sistema'}
+                                                                </p>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                        <TableFooter>
+                                            <TableRow className="bg-muted/50 font-black">
+                                                <TableCell colSpan={3} className="text-right text-[10px] uppercase">Totales Verificados:</TableCell>
+                                                <TableCell className="text-right font-mono text-emerald-700">{originalMetrics?.weight.toFixed(3)} kg</TableCell>
+                                                <TableCell className="text-center">
+                                                    {proposalMetrics.spools.every(s => s.stockStatus === 'ok') ? <Check className="h-4 w-4 mx-auto text-emerald-600" /> : <AlertTriangle className="h-4 w-4 mx-auto text-yellow-600" />}
                                                 </TableCell>
                                             </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
+                                        </TableFooter>
+                                    </Table>
+                                </div>
                             </CardContent>
-                            <CardFooter className="bg-muted/10 p-4">
-                                <Alert variant="default" className="bg-blue-50 border-none py-2">
-                                    <Info className="h-4 w-4 text-blue-600" />
-                                    <AlertDescription className="text-[10px] font-bold uppercase text-blue-800 leading-tight">
-                                        Prepare carretes individuales con el peso indicado para un paralelo equilibrado.
-                                    </AlertDescription>
-                                </Alert>
-                            </CardFooter>
                         </Card>
                     )}
                 </div>
@@ -452,10 +511,10 @@ export default function SectionsMockupPage() {
                                 <PackageCheck className="h-6 w-6" />
                                 <div className="flex-1 ml-4 flex items-center justify-between">
                                     <div>
-                                        <AlertTitle className="font-black uppercase tracking-tight">¡Stock Disponible!</AlertTitle>
-                                        <AlertDescription className="font-medium opacity-90">Se puede replicar el bobinado original con material de almacén.</AlertDescription>
+                                        <AlertTitle className="font-black uppercase tracking-tight">¡STOCK DISPONIBLE!</AlertTitle>
+                                        <AlertDescription className="font-medium opacity-90 text-sm">Se puede replicar bobinado original con material de almacén.</AlertDescription>
                                     </div>
-                                    <Button variant="secondary" onClick={handleApplyOriginal} className="font-bold">Usar Original</Button>
+                                    <Button variant="secondary" onClick={handleApplyOriginal} className="font-bold shadow-md h-10 px-6">Usar Original</Button>
                                 </div>
                             </Alert>
                         )}
@@ -539,8 +598,8 @@ export default function SectionsMockupPage() {
                         </Card>
                     </div>
 
-                    {/* 4. AJUSTE MANUAL */}
-                    <Card className="border-none shadow-xl rounded-3xl overflow-hidden">
+                    {/* 4. AJUSTE MANUAL (AL FINAL) */}
+                    <Card className="border-none shadow-xl rounded-3xl overflow-hidden opacity-80 hover:opacity-100 transition-opacity">
                         <CardHeader className="bg-muted/50 border-b flex flex-row items-center justify-between py-4">
                             <CardTitle className="text-base flex items-center gap-2">
                                 <Zap className="h-5 w-5 text-primary" /> Ajuste Manual / Verificación
@@ -590,5 +649,6 @@ export default function SectionsMockupPage() {
                 <p className="text-[10px] font-black uppercase tracking-[0.3em]">Cálculo Proporcional • ALB Manager Engineering</p>
             </div>
         </div>
+        </TooltipProvider>
     );
 }
