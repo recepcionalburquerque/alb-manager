@@ -1114,7 +1114,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         },
     };
     const oldTaskRef = doc(TasksCollection, task.uniqueId);
-    batch.set(oldTaskRef, originalTaskCompletion);
+    batch.set(oldOldTaskRef, originalTaskCompletion);
     
     // 2. Create a new task for the new user, marking it as 'Recibida'
     const newTaskId = `${task.otId}-${task.details.task}-${newUserId}-${now}`;
@@ -2699,91 +2699,44 @@ export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistory
     }
 }
 
-// --- Timeline Event Editing ---
+// --- Timeline Event Management (OPTIMIZED) ---
+
+/**
+ * Obtiene la línea de tiempo diaria de un operario consultando la colección plana 'user_sessions'.
+ */
 export async function getOperatorDailyTimeline(userId: string, dateRange: { from: Date; to: Date }): Promise<TimelineEvent[]> {
     await waitForAuth();
     
     const start = startOfDay(dateRange.from);
     const end = endOfDay(dateRange.to || dateRange.from);
 
-    const allEvents: TimelineEvent[] = [];
-    
-    const days = eachDayOfInterval({ start, end });
+    // Consulta única a la colección plana optimizada
+    const q = query(
+        collection(db, 'user_sessions'),
+        where("userId", "==", userId),
+        where("startTime", ">=", start.getTime()),
+        where("startTime", "<=", end.getTime()),
+        orderBy("startTime", "asc")
+    );
 
-    for (const day of days) {
-        const startOfLoopDay = startOfDay(day);
-        const endOfLoopDay = endOfDay(day);
+    const snapshot = await getDocs(q);
+    const allEvents: TimelineEvent[] = snapshot.docs.map(docSnap => {
+        const data = docSnap.data() as UserSession;
         
-        // 1. Fetch COMPLETED Pauses and Lunches for the day
-        const dailyActivityQuery = query(
-            DailyActivityCollection,
-            where("userId", "==", userId),
-            where("status", "==", "completed"),
-            where("startTime", ">=", startOfLoopDay.getTime()),
-            where("startTime", "<=", endOfLoopDay.getTime())
-        );
-        const activitySnapshot = await getDocs(dailyActivityQuery);
-        activitySnapshot.docs.forEach(doc => {
-            const data = doc.data() as DailyActivity;
-            allEvents.push({
-                id: data.id || doc.id,
-                type: data.type === 'pause' ? 'pause' : 'lunch',
-                startTime: data.startTime,
-                endTime: data.endTime,
-                duration: data.duration,
-                notas: data.reason,
-            } as TimelineEvent);
-        });
+        // Mapeo de UserSession a TimelineEvent para compatibilidad con la interfaz
+        return {
+            id: data.id,
+            type: data.type === 'work' ? 'task' : data.type as any,
+            startTime: data.startTime,
+            endTime: data.endTime,
+            duration: data.duration,
+            otId: data.otId || undefined,
+            taskName: data.taskName || undefined,
+            taskId: data.taskId || undefined,
+            reason: data.reason || undefined,
+        };
+    });
 
-        // 2. Fetch Task Sessions and Suspensions for the day
-        const tasksQuery = query(TasksCollection, where("userId", "==", userId));
-        const tasksSnapshot = await getDocs(tasksQuery);
-
-        for (const taskDoc of tasksSnapshot.docs) {
-            const taskData = taskDoc.data() as CurrentTaskInfo;
-            
-            if (taskData.status === 'Suspendida' && taskData.suspensionTimestamp && isWithinInterval(new Date(taskData.suspensionTimestamp), { start: startOfLoopDay, end: endOfLoopDay })) {
-                allEvents.push({
-                    id: taskData.uniqueId,
-                    type: 'suspension',
-                    startTime: taskData.suspensionTimestamp,
-                    endTime: null,
-                    duration: null,
-                    otId: taskData.otId,
-                    taskName: taskData.taskName || 'N/A',
-                    taskId: taskDoc.id,
-                    reason: taskData.suspensionReason,
-                    details: taskData.details,
-                });
-            }
-            
-            const historyCollectionRef = collection(db, 'tasks', taskDoc.id, 'history');
-            const historyQuery = query(historyCollectionRef, 
-                where("type", "==", "session"),
-                where("startTime", ">=", startOfLoopDay.getTime()),
-                where("startTime", "<=", endOfLoopDay.getTime())
-            );
-            const historySnapshot = await getDocs(historyQuery);
-            
-            historySnapshot.forEach(sessionDoc => {
-                const sessionData = sessionDoc.data() as TaskHistoryDetail;
-                allEvents.push({
-                    id: sessionDoc.id,
-                    type: 'task',
-                    startTime: sessionData.startTime,
-                    endTime: sessionData.endTime,
-                    duration: sessionData.duration,
-                    otId: taskData.otId,
-                    taskName: taskData.taskName || 'N/A',
-                    taskId: taskDoc.id,
-                    details: taskData.details,
-                });
-            });
-        }
-    }
-
-    // 3. Sort all collected events
-    allEvents.sort((a, b) => a.startTime - b.startTime);
     return allEvents;
 }
 
