@@ -24,6 +24,7 @@ export const equipmentTypes = [
   { id: 'transformador', label: 'Transformador' },
   { id: 'rotor', label: 'Rotor' },
   { id: 'tapa/s', label: 'Tapa/s' },
+  { id: 'rotor con tapas', label: 'Conjunto Rotor/Tapas' },
   { id: 'bobina/s', label: 'Bobina/s' },
 ];
 
