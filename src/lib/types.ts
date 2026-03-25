@@ -401,7 +401,7 @@ export interface HistorialMovimientoAlmacen {
   };
   userId: string;
   userName: string;
-  notes?: string;
+  notas?: string;
 }
 
 export interface StockItem {
