@@ -11,6 +11,20 @@ export const workSchedule = {
 export const rpmOptions = ['600', '750', '1000', '1500', '3000', 'Otras', 'N/A'];
 export const tensionOptions = ['220V', '380V', 'Otras'];
 
+export const equipmentTypes = [
+  { id: 'motor', label: 'Motor' },
+  { id: 'bomba', label: 'Bomba' },
+  { id: 'reductor', label: 'Reductor' },
+  { id: 'estator', label: 'Estator' },
+  { id: 'generador', label: 'Generador' },
+  { id: 'maquina de soldar', label: 'Máquina de soldar' },
+  { id: 'motor no normalizado', label: 'Motor no normalizado' },
+  { id: 'transformador', label: 'Transformador' },
+  { id: 'rotor', label: 'Rotor' },
+  { id: 'tapa/s', label: 'Tapa/s' },
+  { id: 'bobina/s', label: 'Bobina/s' },
+];
+
 export const availableTasks = [
     { id: 'desarmado_presupuesto', label: 'Desarmado y presupuesto', allowsCollaboration: false },
     { id: 'cortado_aislado', label: 'Cortado y Aislado', allowsCollaboration: true },
@@ -53,7 +67,6 @@ export const internalTasks = [
 ];
 
 
-// Re-structured to use task IDs for consistency
 export let suggestedTimes: Record<string, Record<string, number>> = {
   "0.5 HP": { "desarmado_presupuesto": 0.5, "cortado_aislado": 1.5, "bobinado": 3.5, "raspado_armado_bornera": 0.58, "barnizado": 0.25, "limpieza_partes": 0.5, "lavado_estator": 0.5, "mecanizado_torneria": 2, "armado_ensayos": 1, "pintura": 0.5, "inspeccion_ensayos_informes": 1.5, "balanceos_dinamicos": 1 },
   "0.75 HP": { "desarmado_presupuesto": 0.5, "cortado_aislado": 1.5, "bobinado": 3.5, "raspado_armado_bornera": 0.58, "barnizado": 0.25, "limpieza_partes": 0.5, "lavado_estator": 0.5, "mecanizado_torneria": 2, "armado_ensayos": 1, "pintura": 0.5, "inspeccion_ensayos_informes": 1.5, "balanceos_dinamicos": 1 },
@@ -76,9 +89,9 @@ export let suggestedTimes: Record<string, Record<string, number>> = {
   "75 HP": { "desarmado_presupuesto": 4.5, "cortado_aislado": 14, "bobinado": 36, "raspado_armado_bornera": 4.5, "barnizado": 2.25, "limpieza_partes": 4.5, "lavado_estator": 3.5, "mecanizado_torneria": 16, "armado_ensayos": 10, "pintura": 3.5, "inspeccion_ensayos_informes": 6, "balanceos_dinamicos": 7 },
   "100 HP": { "desarmado_presupuesto": 5, "cortado_aislado": 16, "bobinado": 40, "raspado_armado_bornera": 5, "barnizado": 2.5, "limpieza_partes": 5, "lavado_estator": 4, "mecanizado_torneria": 18, "armado_ensayos": 11, "pintura": 4, "inspeccion_ensayos_informes": 6.5, "balanceos_dinamicos": 8 },
   "125 HP": { "desarmado_presupuesto": 6, "cortado_aislado": 18, "bobinado": 48, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
-  "150 HP": { "desarmado_presupuesto": 6.5, "cortado_aislado": 18, "bobinado": 48, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9},
-  "175 HP": { "desarmado_presupuesto": 6.5, "cortado_aislado": 19, "bobinado": 49, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9},
-  "200 HP": { "desarmado_presupuesto": 7, "cortado_aislado": 19.5, "bobinado": 50, "raspado_armado_bornera": 6, "barnizado": 3.5, "limpieza_partes": 6.5, "lavado_estator": 5, "mecanizado_torneria": 20, "armado_ensayos": 13, "pintura": 5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9},
+  "150 HP": { "desarmado_presupuesto": 6.5, "cortado_aislado": 18, "bobinado": 48, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
+  "175 HP": { "desarmado_presupuesto": 6.5, "cortado_aislado": 19, "bobinado": 49, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
+  "200 HP": { "desarmado_presupuesto": 7, "cortado_aislado": 19.5, "bobinado": 50, "raspado_armado_bornera": 6, "barnizado": 3.5, "limpieza_partes": 6.5, "lavado_estator": 5, "mecanizado_torneria": 20, "armado_ensayos": 13, "pintura": 5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
 };
 
 export function clearSuggestedTimes() {
@@ -88,5 +101,3 @@ export function clearSuggestedTimes() {
 export const historicalDataExample = `1. Motor, Bobinado, 50HP, 1500RPM, 16h 0min.
 2. Motor, Bobinado, 60HP, 1500RPM, 18h 0min.
 3. Bomba, Armado / ensayos, 20HP, 3000RPM, 4h 0min.`;
-
-    

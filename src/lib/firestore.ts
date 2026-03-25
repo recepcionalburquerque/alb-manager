@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -102,7 +103,7 @@ import type {
     Impulsor,
     RegistroBanco,
 } from './types';
-import { availableTasks, VARNISH_SESSION_TASK_ID } from './constants';
+import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
@@ -251,6 +252,38 @@ export async function upsertIdealTime(idealTime: IdealTime): Promise<void> {
     } catch (error) {
         console.error("Error upserting ideal time: ", error);
         throw new Error("Could not save ideal time to Firestore.");
+    }
+}
+
+export async function syncIdealTimesFromCode(): Promise<number> {
+    await waitForAuth();
+    try {
+        const batch = writeBatch(db);
+        let count = 0;
+
+        for (const [power, tasks] of Object.entries(suggestedTimes)) {
+            for (const [taskId, time] of Object.entries(tasks)) {
+                const taskDef = availableTasks.find(t => t.id === taskId);
+                if (!taskDef) continue;
+
+                const id = `${power}-${taskId}`;
+                const idealTimeDoc: IdealTime = {
+                    id,
+                    power,
+                    task: taskDef.label,
+                    time: time as number,
+                };
+                const ref = doc(db, 'idealTimes', id);
+                batch.set(ref, idealTimeDoc, { merge: true });
+                count++;
+            }
+        }
+
+        await batch.commit();
+        return count;
+    } catch (error) {
+        console.error("Error syncing ideal times from code: ", error);
+        throw new Error("Could not sync ideal times to Firestore.");
     }
 }
 
@@ -1212,7 +1245,7 @@ if (task.status === 'Finalizada' && 'completionTimestamp' in task && task.comple
 
     // 4. Calculate Dead Time using the number of days in the dateRange (or daysWithActivity as fallback)
     // Note: `WORKDAY_SECONDS` represents potential operativo per day (9h). Lunch is NOT part of potential operativo
-    // so we must subtract only operative + paused time from the theoretical potential to get dead time.
+    // so we must subtract only operativo + paused time from the theoretical potential to get dead time.
     const daysCount = days.length > 0 ? days.length : Math.max(1, daysWithActivity.size);
     const totalOperativeAndPausedSeconds = operativeTimeSeconds + pausedTimeSeconds;
     const theoreticalWorkSeconds = daysCount * WORKDAY_SECONDS;

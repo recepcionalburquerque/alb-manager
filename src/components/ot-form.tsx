@@ -1,3 +1,4 @@
+
 // src/components/ot-form.tsx
 'use client';
 
@@ -13,7 +14,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake, User, Phone, Loader2, ChevronDown, Settings2, ClipboardList } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks } from '@/lib/constants';
+import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks, equipmentTypes } from '@/lib/constants';
 import { Checkbox } from './ui/checkbox';
 import { getClients, getIdealTimes, getTasksForOt, getNextOtNumber } from '@/lib/firestore';
 import { debounce } from 'lodash';
@@ -406,17 +407,9 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                              <Select onValueChange={field.onChange} value={field.value}>
                                 <SelectTrigger id="ot-type"><SelectValue placeholder="Seleccione un tipo" /></SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="motor">Motor</SelectItem>
-                                    <SelectItem value="bomba">Bomba</SelectItem>
-                                    <SelectItem value="reductor">Reductor</SelectItem>
-                                    <SelectItem value="estator">Estator</SelectItem>
-                                    <SelectItem value="generador">Generador</SelectItem>
-                                    <SelectItem value="maquina de soldar">Maquina de soldar</SelectItem>
-                                    <SelectItem value="motor no normalizado">Motor no normalizado</SelectItem>
-                                    <SelectItem value="transformador">Transformador</SelectItem>
-                                    <SelectItem value="rotor">Rotor</SelectItem>
-                                    <SelectItem value="tapa/s">Tapa/s</SelectItem>
-                                    <SelectItem value="bobina/s">Bobina/s</SelectItem>
+                                    {equipmentTypes.map(type => (
+                                        <SelectItem key={type.id} value={type.id}>{type.label}</SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                         )}
