@@ -1,3 +1,4 @@
+// src/app/dashboard/tasks/current/page.tsx
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -12,7 +13,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes, calculateEffectiveTime } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, finishCollaborativeTask, reEvaluateOtStatus, updateOt, endActivity, addDoc, collection, getTasksForOt, startActivity } from '@/lib/firestore';
+import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, finishCollaborativeTask, reEvaluateOtStatus, updateOt, endActivity, addDoc, collection, getTasksForOt, startActivity, recordWorkSession } from '@/lib/firestore';
 import { onSnapshot, doc, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAppSettings } from '@/hooks/use-app-settings';
@@ -53,9 +54,18 @@ export default function CurrentTaskPage() {
     const handleFinishTask = useCallback(async (finalTime: number, notes: string) => {
         if (!currentTaskInfo || !currentUser) return;
         
+        const now = Date.now();
         if (currentTaskInfo.lastStartTime) {
-            const historyRef = collection(db, 'tasks', currentTaskInfo.uniqueId, 'history');
-            await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
+            // Escalón 1: Dual Writing for the final work session
+            await recordWorkSession({
+                userId: currentUser.id,
+                taskId: currentTaskInfo.uniqueId,
+                otId: currentTaskInfo.otId,
+                taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
+                startTime: currentTaskInfo.lastStartTime,
+                endTime: now,
+                duration: Math.floor((now - currentTaskInfo.lastStartTime) / 1000)
+            });
         }
 
         const isLeader = !currentTaskInfo.collaborationInfo?.isCollaborator && currentTaskInfo.collaborationInfo?.collaborators;
@@ -65,28 +75,20 @@ export default function CurrentTaskPage() {
             const newCompletedTask: CompletedTask = {
                 ...currentTaskInfo,
                 status: 'Finalizada',
-                // This is the key fix: Use the final calculated time for the `accumulatedTime` field
-                // before passing it to the `completeTask` function, which uses this field to set `actualTime`.
                 accumulatedTime: finalTime,
-                actualTime: finalTime, // Also set actualTime directly for clarity, though completeTask will overwrite it.
+                actualTime: finalTime,
                 date: new Date().toLocaleDateString('es-AR'),
                 userId: currentUser.id,
                 taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
                 completionStatus: currentTaskInfo.completionStatus || 'Finalizada',
-                completionTimestamp: Date.now(),
+                completionTimestamp: now,
                 notes,
             };
             
             await completeTask(newCompletedTask);
         }
         
-        const allOts = await getOts();
-        const ot = allOts.find(o => o.id === currentTaskInfo.otId);
-        
-        if (ot && ot.tasks) {
-            await reEvaluateOtStatus(ot.id);
-        }
-        
+        await reEvaluateOtStatus(currentTaskInfo.otId);
         setCurrentTaskInfo(null);
     }, [currentTaskInfo, currentUser]);
     
@@ -94,12 +96,11 @@ export default function CurrentTaskPage() {
         if (!currentTaskInfo || !currentUser) return;
     
         const operativeTime = calculateEffectiveTime(currentTaskInfo);
+        const now = Date.now();
 
         let newStatus: CurrentTaskInfo['status'] = currentTaskInfo.status;
         let updates: Partial<CurrentTaskInfo> = {};
     
-        const historyRef = collection(db, 'tasks', currentTaskInfo.uniqueId, 'history');
-
         switch (action) {
             case 'pause':
                 newStatus = 'Pausada';
@@ -108,38 +109,56 @@ export default function CurrentTaskPage() {
                 updates.activePauseId = await startActivity({
                     userId: currentUser.id,
                     date: new Date().toISOString().split('T')[0],
-                    startTime: Date.now(),
+                    startTime: now,
                     type: 'pause'
                 });
                 if (currentTaskInfo.lastStartTime) {
-                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
+                    // Escalón 1: Dual Writing
+                    await recordWorkSession({
+                        userId: currentUser.id,
+                        taskId: currentTaskInfo.uniqueId,
+                        otId: currentTaskInfo.otId,
+                        taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
+                        startTime: currentTaskInfo.lastStartTime,
+                        endTime: now,
+                        duration: Math.floor((now - currentTaskInfo.lastStartTime) / 1000)
+                    });
                 }
                 break;
 
             case 'resume':
                 newStatus = 'En Proceso';
                 if (payload?.fromLunch && currentTaskInfo.activeLunchId) {
-                    await endActivity(currentTaskInfo.activeLunchId, Date.now());
+                    await endActivity(currentTaskInfo.activeLunchId, now);
                     updates.activeLunchId = null;
                 } else if (currentTaskInfo.activePauseId) {
-                    await endActivity(currentTaskInfo.activePauseId, Date.now(), payload?.reason);
+                    await endActivity(currentTaskInfo.activePauseId, now, payload?.reason);
                     updates.activePauseId = null;
                 }
-                updates.lastStartTime = Date.now();
+                updates.lastStartTime = now;
                 break;
 
             case 'lunch':
                 newStatus = 'En Almuerzo';
                 updates.accumulatedTime = operativeTime;
-                updates.lastStartTime = Date.now();
+                updates.lastStartTime = now;
                 updates.activeLunchId = await startActivity({
                     userId: currentUser.id,
                     date: new Date().toISOString().split('T')[0],
-                    startTime: Date.now(),
+                    startTime: now,
                     type: 'lunch'
                 });
                  if (currentTaskInfo.lastStartTime && currentTaskInfo.status === 'En Proceso') {
-                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: Date.now(), duration: Math.floor((Date.now() - currentTaskInfo.lastStartTime) / 1000) });
+                    // Escalón 1: Dual Writing
+                    await recordWorkSession({
+                        userId: currentUser.id,
+                        taskId: currentTaskInfo.uniqueId,
+                        otId: currentTaskInfo.otId,
+                        taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
+                        startTime: currentTaskInfo.lastStartTime,
+                        endTime: now,
+                        duration: Math.floor((now - currentTaskInfo.lastStartTime) / 1000)
+                    });
                 }
                 break;
 
@@ -149,19 +168,37 @@ export default function CurrentTaskPage() {
 
             case 'suspend':
                 newStatus = 'Suspendida';
-                const suspensionTimestamp = Date.now();
+                const suspensionTimestamp = now;
                 updates = { status: newStatus, suspensionReason: payload.reason, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: suspensionTimestamp };
                  if (currentTaskInfo.lastStartTime) {
-                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: suspensionTimestamp, duration: Math.floor((suspensionTimestamp - currentTaskInfo.lastStartTime) / 1000) });
+                    // Escalón 1: Dual Writing
+                    await recordWorkSession({
+                        userId: currentUser.id,
+                        taskId: currentTaskInfo.uniqueId,
+                        otId: currentTaskInfo.otId,
+                        taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
+                        startTime: currentTaskInfo.lastStartTime,
+                        endTime: now,
+                        duration: Math.floor((now - currentTaskInfo.lastStartTime) / 1000)
+                    });
                 }
                 break;
 
             case 'request_suspend':
                 newStatus = 'Esperando Autorización';
-                const requestTime = Date.now();
+                const requestTime = now;
                 updates = { status: newStatus, accumulatedTime: operativeTime, lastStartTime: null, requestTime };
                 if (currentTaskInfo.lastStartTime) {
-                    await addDoc(historyRef, { type: 'session', startTime: currentTaskInfo.lastStartTime, endTime: requestTime, duration: Math.floor((requestTime - currentTaskInfo.lastStartTime) / 1000) });
+                    // Escalón 1: Dual Writing
+                    await recordWorkSession({
+                        userId: currentUser.id,
+                        taskId: currentTaskInfo.uniqueId,
+                        otId: currentTaskInfo.otId,
+                        taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
+                        startTime: currentTaskInfo.lastStartTime,
+                        endTime: now,
+                        duration: Math.floor((now - currentTaskInfo.lastStartTime) / 1000)
+                    });
                 }
                 await createAuthorizationRequest({ ...currentTaskInfo, ...updates, accumulatedTime: operativeTime, taskName: availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A', uniqueId: currentTaskInfo.uniqueId, requestTime, suspensionReason: payload.reason, elapsedTime: currentTaskInfo.elapsedTime || 0 });
                 toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
@@ -186,15 +223,12 @@ export default function CurrentTaskPage() {
     }, [currentTaskInfo]);
 
     useEffect(() => {
-        // Set initial time immediately
         updateTimer();
-
         if (currentTaskInfo?.status === 'En Proceso') {
             intervalRef.current = setInterval(updateTimer, 1000);
         } else {
             if (intervalRef.current) clearInterval(intervalRef.current);
         }
-
         return () => {
             if (intervalRef.current) clearInterval(intervalRef.current);
         };
@@ -341,9 +375,7 @@ export default function CurrentTaskPage() {
         };
 
         checkTimeAndAct();
-
         const checkInterval = setInterval(checkTimeAndAct, 5000);
-    
         return () => clearInterval(checkInterval);
     }, [appSettings, currentTaskInfo, currentUser, handleAutomaticSuspension, suspensionCountdown]);
     

@@ -27,6 +27,22 @@ export interface OTMilestones {
   retiro?: number;
 }
 
+// --- User Sessions (Flat Collection for fast reporting) ---
+
+export interface UserSession {
+  id: string; // Same as original record ID
+  userId: string;
+  type: 'work' | 'pause' | 'lunch' | 'start_workday' | 'end_workday';
+  startTime: number;
+  endTime: number | null;
+  duration: number | null; // in seconds
+  otId?: string | null;
+  taskId?: string | null; // uniqueId of the parent task
+  taskName?: string | null;
+  reason?: string | null; // For pauses
+  processedAt: number; // Log timestamp
+}
+
 // --- Bench Terminal Diagnosis Structure ---
 
 export interface RegistroBancoMediciones {
@@ -385,7 +401,7 @@ export interface HistorialMovimientoAlmacen {
   };
   userId: string;
   userName: string;
-  notas?: string;
+  notes?: string;
 }
 
 export interface StockItem {

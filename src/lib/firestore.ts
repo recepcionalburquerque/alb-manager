@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -102,6 +101,7 @@ import type {
     ImpulsorIngresoData,
     Impulsor,
     RegistroBanco,
+    UserSession,
 } from './types';
 import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -135,6 +135,7 @@ const TasksCollection = collection(db, 'tasks');
 const AuthorizationsCollection = collection(db, 'authorizations');
 const AuthorizationHistoryCollection = collection(db, 'authorization_history');
 const DailyActivityCollection = collection(db, 'daily_activity');
+const UserSessionsCollection = collection(db, 'user_sessions'); // NEW
 const ClientsCollection = collection(db, 'clients');
 const IdealTimesCollection = collection(db, 'idealTimes');
 const CollaborationsCollection = collection(db, 'collaborations'); // New
@@ -945,6 +946,58 @@ export async function getAssignedTasksForUser(userId: string): Promise<CurrentTa
 }
 
 
+// --- User Session Recording (Dual Writing) ---
+
+/**
+ * Registra una sesión de trabajo productivo en la subcolección 'history' de la tarea
+ * y paralelamente en la colección plana 'user_sessions'.
+ */
+export async function recordWorkSession(data: {
+    userId: string;
+    taskId: string;
+    otId: string;
+    taskName: string;
+    startTime: number;
+    endTime: number;
+    duration: number;
+}): Promise<string> {
+    await waitForAuth();
+    
+    // 1. Write to task's history subcollection
+    const historyRef = collection(db, 'tasks', data.taskId, 'history');
+    const newHistoryDoc = doc(historyRef);
+    const sessionId = newHistoryDoc.id;
+    
+    const sessionData = {
+        type: 'session' as const,
+        startTime: data.startTime,
+        endTime: data.endTime,
+        duration: data.duration,
+    };
+    
+    await setDoc(newHistoryDoc, sessionData);
+
+    // 2. Dual Writing: Write to flat 'user_sessions' collection
+    const flatSessionRef = doc(db, 'user_sessions', sessionId);
+    const userSession: UserSession = {
+        id: sessionId,
+        userId: data.userId,
+        type: 'work',
+        startTime: data.startTime,
+        endTime: data.endTime,
+        duration: data.duration,
+        taskId: data.taskId,
+        otId: data.otId,
+        taskName: data.taskName,
+        processedAt: Date.now(),
+    };
+    
+    await setDoc(flatSessionRef, userSession);
+    
+    return sessionId;
+}
+
+
 // --- Authorization Management ---
 export async function createAuthorizationRequest(authRequest: AuthorizationRequest): Promise<void> {
     await waitForAuth();
@@ -1095,8 +1148,23 @@ export async function logDailyActivity(activity: Partial<DailyActivity>): Promis
 export async function startActivity(activity: Omit<DailyActivity, 'id' | 'status' | 'endTime' | 'duration'>): Promise<string> {
     await waitForAuth();
     const newActivityRef = doc(DailyActivityCollection);
-    await setDoc(newActivityRef, { ...activity, status: 'active', id: newActivityRef.id });
-    return newActivityRef.id;
+    const id = newActivityRef.id;
+    await setDoc(newActivityRef, { ...activity, status: 'active', id });
+
+    // Dual Write: user_sessions
+    const sessionRef = doc(db, 'user_sessions', id);
+    const userSession: UserSession = {
+        id,
+        userId: activity.userId,
+        type: activity.type === 'pause' ? 'pause' : activity.type === 'lunch' ? 'lunch' : activity.type,
+        startTime: activity.startTime,
+        endTime: null,
+        duration: null,
+        processedAt: Date.now(),
+    };
+    await setDoc(sessionRef, userSession);
+
+    return id;
 }
 
 export async function endActivity(activityId: string, endTime: number, reason?: string): Promise<void> {
@@ -1106,7 +1174,7 @@ export async function endActivity(activityId: string, endTime: number, reason?: 
 
     if (docSnap.exists()) {
         const activity = docSnap.data() as DailyActivity;
-        if (activity.status === 'completed') return; // Avoid double completion
+        if (activity.status === 'completed') return; 
 
         const duration = Math.floor((endTime - activity.startTime) / 1000);
         const updates: Partial<DailyActivity> = {
@@ -1118,6 +1186,10 @@ export async function endActivity(activityId: string, endTime: number, reason?: 
             updates.reason = reason;
         }
         await updateDoc(activityRef, updates);
+
+        // Dual Write: Update user_sessions
+        const sessionRef = doc(db, 'user_sessions', activityId);
+        await updateDoc(sessionRef, { endTime, duration, reason: reason || null });
     }
 }
 
@@ -1244,8 +1316,6 @@ if (task.status === 'Finalizada' && 'completionTimestamp' in task && task.comple
     });
 
     // 4. Calculate Dead Time using the number of days in the dateRange (or daysWithActivity as fallback)
-    // Note: `WORKDAY_SECONDS` represents potential operativo per day (9h). Lunch is NOT part of potential operativo
-    // so we must subtract only operativo + paused time from the theoretical potential to get dead time.
     const daysCount = days.length > 0 ? days.length : Math.max(1, daysWithActivity.size);
     const totalOperativeAndPausedSeconds = operativeTimeSeconds + pausedTimeSeconds;
     const theoreticalWorkSeconds = daysCount * WORKDAY_SECONDS;
@@ -1666,7 +1736,7 @@ export async function registerTerminalConsumption(data: TerminalConsumptionData,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -1705,7 +1775,7 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
             userName: user.name,
         };
          if (data.notas) {
-          logData.notas = data.notas;
+          logData.notes = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -1747,7 +1817,7 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -1793,7 +1863,7 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
         };
 
         if (data.notas) {
-          logData.notas = data.notas;
+          logData.notes = data.notas;
         }
 
         transaction.set(logRef, { ...logData, id: logRef.id });
@@ -1841,7 +1911,7 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
         };
 
         if (data.notas) {
-            logData.notas = data.notas;
+            logData.notes = data.notas;
         }
 
         transaction.set(logRef, { ...logData, id: logRef.id });
@@ -1885,7 +1955,7 @@ export async function registerIngresoReten(data: RetenIngresoData, user: UserInf
         };
 
         if (data.notas) {
-          logData.notas = data.notas;
+          logData.notes = data.notas;
         }
 
         transaction.set(logRef, { ...logData, id: logRef.id });
@@ -1926,7 +1996,7 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas
+            notes: data.notas
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -1969,7 +2039,7 @@ export async function registerIngresoAislante(data: AislanteIngresoData, user: U
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2010,7 +2080,7 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2050,7 +2120,7 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2090,7 +2160,7 @@ export async function registerEspaguetiConsumption(data: EspaguetiConsumptionDat
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas
+            notes: data.notas
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2124,7 +2194,7 @@ export async function registerBorneraConsumption(data: BorneraConsumptionData, u
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2164,7 +2234,7 @@ export async function registerIngresoBornera(data: BorneraIngresoData, user: Use
             userName: user.name,
         };
          if (data.notas) {
-          logData.notas = data.notas;
+          logData.notes = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -2199,7 +2269,7 @@ export async function registerCondensadorConsumption(data: CondensadorConsumptio
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2239,7 +2309,7 @@ export async function registerIngresoCondensador(data: CondensadorIngresoData, u
             userName: user.name,
         };
          if (data.notas) {
-          logData.notas = data.notas;
+          logData.notes = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -2274,7 +2344,7 @@ export async function registerVentiladorConsumption(data: VentiladorConsumptionD
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2314,7 +2384,7 @@ export async function registerIngresoVentilador(data: VentiladorIngresoData, use
             userName: user.name,
         };
          if (data.notas) {
-          logData.notas = data.notas;
+          logData.notes = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -2349,7 +2419,7 @@ export async function registerSelloConsumption(data: SelloConsumptionData, user:
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2389,7 +2459,7 @@ export async function registerIngresoSello(data: SelloIngresoData, user: UserInf
             userName: user.name,
         };
          if (data.notas) {
-          logData.notas = data.notas;
+          logData.notes = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -2424,7 +2494,7 @@ export async function registerImpulsorConsumption(data: ImpulsorConsumptionData,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
+            notes: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2464,7 +2534,7 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
             userName: user.name,
         };
          if (data.notas) {
-          logData.notas = data.notas;
+          logData.notes = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -2721,6 +2791,14 @@ export async function updateTimelineEvent(
                 duration: newDuration,
             });
 
+            // Dual write update
+            const flatSessionRef = doc(db, 'user_sessions', event.id);
+            transaction.update(flatSessionRef, {
+                startTime: newStartTime,
+                endTime: newEndTime,
+                duration: newDuration,
+            });
+
             // Recalculate total task time
             const taskRef = doc(TasksCollection, event.taskId!);
             const historyCollectionRef = collection(db, 'tasks', event.taskId!, 'history');
@@ -2744,6 +2822,13 @@ export async function updateTimelineEvent(
                 endTime: newEndTime,
                 duration: newDuration,
             });
+
+            const flatSessionRef = doc(db, 'user_sessions', event.id);
+            transaction.update(flatSessionRef, {
+                startTime: newStartTime,
+                endTime: newEndTime,
+                duration: newDuration,
+            });
         }
     });
 
@@ -2760,9 +2845,12 @@ export async function deleteTimelineEvent(event: TimelineEvent): Promise<void> {
         // This reuses the robust logic from deleteTaskSession
         await deleteTaskSession(event.taskId, event.id);
     } else if (event.type === 'pause' || event.type === 'lunch') {
-        // This is new logic for daily_activity
         const activityRef = doc(DailyActivityCollection, event.id);
-        await deleteDoc(activityRef);
+        const flatSessionRef = doc(db, 'user_sessions', event.id);
+        const batch = writeBatch(db);
+        batch.delete(activityRef);
+        batch.delete(flatSessionRef);
+        await batch.commit();
     } else {
         throw new Error("Tipo de evento no válido o datos insuficientes para eliminar.");
     }
@@ -2778,10 +2866,12 @@ export async function deleteTaskSession(taskId: string, sessionId: string): Prom
     await runTransaction(db, async (transaction) => {
         const taskRef = doc(TasksCollection, taskId);
         const sessionRef = doc(collection(db, 'tasks', taskId, 'history'), sessionId);
+        const flatSessionRef = doc(db, 'user_sessions', sessionId);
         const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
 
-        // 1. Delete the session
+        // 1. Delete the session from both places
         transaction.delete(sessionRef);
+        transaction.delete(flatSessionRef);
 
         // 2. Recalculate total time
         const allSessionsSnap = await getDocs(query(historyCollectionRef));
@@ -2843,13 +2933,32 @@ export async function addTaskSession(data: {
         if (type === 'task') {
             if (!taskId) throw new Error("Se requiere un ID de tarea para la sesión de tarea.");
             const taskRef = doc(TasksCollection, taskId);
-            const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
-            const newSessionRef = doc(historyCollectionRef);
-            
             const taskSnap = await transaction.get(taskRef);
             if (!taskSnap.exists()) throw new Error("La tarea principal no existe.");
+            const taskData = taskSnap.data() as CurrentTaskInfo;
+
+            const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
+            const newSessionRef = doc(historyCollectionRef);
+            const sessionId = newSessionRef.id;
             
+            // Subcollection write
             transaction.set(newSessionRef, { type: 'session', startTime, endTime, duration: newDuration });
+
+            // Flat collection write
+            const flatSessionRef = doc(db, 'user_sessions', sessionId);
+            const userSession: UserSession = {
+                id: sessionId,
+                userId,
+                type: 'work',
+                startTime,
+                endTime,
+                duration: newDuration,
+                taskId,
+                otId: taskData.otId,
+                taskName: taskData.taskName,
+                processedAt: Date.now(),
+            };
+            transaction.set(flatSessionRef, userSession);
 
             const allSessionsSnap = await getDocs(query(historyCollectionRef));
             let totalAccumulatedTime = newDuration + allSessionsSnap.docs.reduce((acc, doc) => acc + (doc.data().duration || 0), 0);
@@ -2869,16 +2978,31 @@ export async function addTaskSession(data: {
             transaction.update(taskRef, updates);
         } else { // pause or lunch
             const newActivityRef = doc(DailyActivityCollection);
-            transaction.set(newActivityRef, {
-                id: newActivityRef.id,
+            const id = newActivityRef.id;
+            const activityData = {
+                id,
                 userId,
                 date: new Date(startTime).toISOString().split('T')[0],
                 type,
                 startTime,
                 endTime,
                 duration: newDuration,
-                status: 'completed',
-            });
+                status: 'completed' as const,
+            };
+            transaction.set(newActivityRef, activityData);
+
+            // Flat collection write
+            const flatSessionRef = doc(db, 'user_sessions', id);
+            const userSession: UserSession = {
+                id,
+                userId,
+                type,
+                startTime,
+                endTime,
+                duration: newDuration,
+                processedAt: Date.now(),
+            };
+            transaction.set(flatSessionRef, userSession);
         }
     });
 
@@ -3317,17 +3441,15 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
         const now = Date.now();
         const activeCollaboratorIds = leaderTask.collaborationInfo!.collaborators!
             .filter(c => c.status === 'active')
-            .map(c => c.taskId);
+            .map(c => ({ taskId: c.taskId, userId: c.userId }));
 
-        // Fetch all collaborator tasks in one go
-        const collaboratorTasksPromises = activeCollaboratorIds.map(id => transaction.get(doc(TasksCollection, id)));
-        const collaboratorTaskDocs = await Promise.all(collaboratorTasksPromises);
+        // Fetch all collaborator tasks
+        const collaboratorTaskDocs = await Promise.all(activeCollaboratorIds.map(c => transaction.get(doc(TasksCollection, c.taskId))));
 
         // Finalize each collaborator
         collaboratorTaskDocs.forEach((collaboratorDoc, index) => {
             if (!collaboratorDoc.exists()) return;
             const collaboratorTask = collaboratorDoc.data() as CurrentTaskInfo;
-            const collaboratorTaskRef = collaboratorDoc.ref;
             const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
             
             const finalCollaboratorRecord: CompletedTask = {
@@ -3338,7 +3460,22 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
                 completionTimestamp: now,
                 date: new Date(now).toLocaleDateString('es-AR'),
             };
-            transaction.set(collaboratorTaskRef, finalCollaboratorRecord);
+            transaction.set(collaboratorDoc.ref, finalCollaboratorRecord);
+            
+            // DUAL WRITE: Participant work session
+            const sessionRef = doc(collection(db, 'user_sessions'));
+            transaction.set(sessionRef, {
+                id: sessionRef.id,
+                userId: activeCollaboratorIds[index].userId,
+                type: 'work',
+                startTime: collaboratorTask.lastStartTime || collaboratorTask.startTime,
+                endTime: now,
+                duration: Math.floor((now - (collaboratorTask.lastStartTime || collaboratorTask.startTime)) / 1000),
+                taskId: collaboratorTask.uniqueId,
+                otId: collaboratorTask.otId,
+                taskName: collaboratorTask.taskName || 'Colaboración',
+                processedAt: now
+            });
         });
 
         // Finalize the leader's task
@@ -3355,6 +3492,21 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
             notes: notes
         };
         transaction.set(leaderTaskRef, finalLeaderRecord);
+        
+        // DUAL WRITE: Leader work session
+        const leaderSessionRef = doc(collection(db, 'user_sessions'));
+        transaction.set(leaderSessionRef, {
+            id: leaderSessionRef.id,
+            userId: leaderTask.userId,
+            type: 'work',
+            startTime: leaderTask.lastStartTime || leaderTask.startTime,
+            endTime: now,
+            duration: Math.floor((now - (leaderTask.lastStartTime || leaderTask.startTime)) / 1000),
+            taskId: leaderTask.uniqueId,
+            otId: leaderTask.otId,
+            taskName: leaderTask.taskName || 'Tarea Liderada',
+            processedAt: now
+        });
     });
 
     await reEvaluateOtStatus(leaderTask.otId);
