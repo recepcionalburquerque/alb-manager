@@ -14,6 +14,8 @@ export const tensionOptions = ['220V', '380V', 'Otras'];
 export const equipmentTypes = [
   { id: 'motor', label: 'Motor' },
   { id: 'bomba', label: 'Bomba' },
+  { id: 'bomba multietapa', label: 'Bomba Multietapa' },
+  { id: 'motorreductor', label: 'Motorreductor' },
   { id: 'reductor', label: 'Reductor' },
   { id: 'estator', label: 'Estator' },
   { id: 'generador', label: 'Generador' },
