@@ -1736,7 +1736,7 @@ export async function registerTerminalConsumption(data: TerminalConsumptionData,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -1775,7 +1775,7 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
             userName: user.name,
         };
          if (data.notas) {
-          logData.notes = data.notas;
+          logData.notas = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -1817,7 +1817,7 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -1863,7 +1863,7 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
         };
 
         if (data.notas) {
-          logData.notes = data.notas;
+          logData.notas = data.notas;
         }
 
         transaction.set(logRef, { ...logData, id: logRef.id });
@@ -1911,7 +1911,7 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
         };
 
         if (data.notas) {
-            logData.notes = data.notas;
+            logData.notas = data.notas;
         }
 
         transaction.set(logRef, { ...logData, id: logRef.id });
@@ -1955,7 +1955,7 @@ export async function registerIngresoReten(data: RetenIngresoData, user: UserInf
         };
 
         if (data.notas) {
-          logData.notes = data.notas;
+          logData.notas = data.notas;
         }
 
         transaction.set(logRef, { ...logData, id: logRef.id });
@@ -1996,7 +1996,7 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas
+            notas: data.notas
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2039,7 +2039,7 @@ export async function registerIngresoAislante(data: AislanteIngresoData, user: U
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2080,7 +2080,7 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2120,7 +2120,7 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
             cantidad: data.cantidad,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2160,7 +2160,7 @@ export async function registerEspaguetiConsumption(data: EspaguetiConsumptionDat
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas
+            notas: data.notas
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2194,7 +2194,7 @@ export async function registerBorneraConsumption(data: BorneraConsumptionData, u
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2234,7 +2234,7 @@ export async function registerIngresoBornera(data: BorneraIngresoData, user: Use
             userName: user.name,
         };
          if (data.notas) {
-          logData.notes = data.notas;
+          logData.notas = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -2269,7 +2269,7 @@ export async function registerCondensadorConsumption(data: CondensadorConsumptio
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2309,7 +2309,7 @@ export async function registerIngresoCondensador(data: CondensadorIngresoData, u
             userName: user.name,
         };
          if (data.notas) {
-          logData.notes = data.notas;
+          logData.notas = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -2344,7 +2344,7 @@ export async function registerVentiladorConsumption(data: VentiladorConsumptionD
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2384,7 +2384,7 @@ export async function registerIngresoVentilador(data: VentiladorIngresoData, use
             userName: user.name,
         };
          if (data.notas) {
-          logData.notes = data.notas;
+          logData.notas = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -2419,7 +2419,7 @@ export async function registerSelloConsumption(data: SelloConsumptionData, user:
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2459,7 +2459,7 @@ export async function registerIngresoSello(data: SelloIngresoData, user: UserInf
             userName: user.name,
         };
          if (data.notas) {
-          logData.notes = data.notas;
+          logData.notas = data.notas;
         }
 
         transaction.set(logRef, logData);
@@ -2494,7 +2494,7 @@ export async function registerImpulsorConsumption(data: ImpulsorConsumptionData,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notes: data.notas,
+            notas: data.notas,
         };
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2534,7 +2534,7 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
             userName: user.name,
         };
          if (data.notas) {
-          logData.notes = data.notas;
+          logData.notas = data.notas;
         }
 
         transaction.set(logRef, logData);
