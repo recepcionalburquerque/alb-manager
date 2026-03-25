@@ -76,7 +76,7 @@ export let suggestedTimes: Record<string, Record<string, number>> = {
   "75 HP": { "desarmado_presupuesto": 4.5, "cortado_aislado": 14, "bobinado": 36, "raspado_armado_bornera": 4.5, "barnizado": 2.25, "limpieza_partes": 4.5, "lavado_estator": 3.5, "mecanizado_torneria": 16, "armado_ensayos": 10, "pintura": 3.5, "inspeccion_ensayos_informes": 6, "balanceos_dinamicos": 7 },
   "100 HP": { "desarmado_presupuesto": 5, "cortado_aislado": 16, "bobinado": 40, "raspado_armado_bornera": 5, "barnizado": 2.5, "limpieza_partes": 5, "lavado_estator": 4, "mecanizado_torneria": 18, "armado_ensayos": 11, "pintura": 4, "inspeccion_ensayos_informes": 6.5, "balanceos_dinamicos": 8 },
   "125 HP": { "desarmado_presupuesto": 6, "cortado_aislado": 18, "bobinado": 48, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
-  "150 HP": { }
+  "150 HP": { "desarmado_presupuesto": 6.5, "cortado_aislado": 18, "bobinado": 48, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9}
 };
 
 export function clearSuggestedTimes() {
