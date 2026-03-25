@@ -1,4 +1,3 @@
-
 // src/app/dashboard/admin/debug/page.tsx
 'use client';
 
@@ -6,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History, Calendar as CalendarIcon, Eraser, Settings, Save, Search, Database } from "lucide-react";
+import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History, Calendar as CalendarIcon, Eraser, Settings, Save, Search, Database, Layers } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -18,7 +17,7 @@ import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo, AppSettings, User } from '@/lib/types';
 import { format, toZonedTime } from 'date-fns-tz';
-import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration, findAndRemoveAnomalousPauses, getAppSettings, saveAppSettings, generateKeywordsForExistingOts, syncIdealTimesFromCode } from '@/lib/firestore';
+import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration, findAndRemoveAnomalousPauses, getAppSettings, saveAppSettings, generateKeywordsForExistingOts, syncIdealTimesFromCode, runUserSessionsMigration } from '@/lib/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -27,10 +26,9 @@ import { es } from 'date-fns/locale';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
 const CONFIRMATION_TEXT_SYNC_TIMES = 'SINCRONIZAR';
-const CONFIRMATION_TEXT_RESET_TIMES = 'REINICIAR TIEMPOS';
 const CONFIRMATION_TEXT_MIGRATE_AVG = 'MIGRAR PROMEDIOS';
-const CONFIRMATION_TEXT_CORRECT_PAUSE = 'CORREGIR PAUSA';
 const CONFIRMATION_TEXT_REINDEX_OTS = 'REINDEXAR';
+const CONFIRMATION_TEXT_MIGRATE_SESSIONS = 'MIGRAR SESIONES';
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -40,31 +38,26 @@ export default function DebugToolsPage() {
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const [isClearTaskAlertOpen, setIsClearTaskAlertOpen] = useState(false);
     const [isSyncTimesAlertOpen, setIsSyncTimesAlertOpen] = useState(false);
-    const [isResetTimesAlertOpen, setIsResetTimesAlertOpen] = useState(false);
     const [isMigrateAvgAlertOpen, setIsMigrateAvgAlertOpen] = useState(false);
-    const [isCorrectPauseAlertOpen, setIsCorrectPauseAlertOpen] = useState(false);
     const [isReindexAlertOpen, setIsReindexAlertOpen] = useState(false);
+    const [isMigrateSessionsAlertOpen, setIsMigrateSessionsAlertOpen] = useState(false);
 
     const [confirmationInput, setConfirmationInput] = useState('');
     const [avatars, setAvatars] = useState<Record<string, string>>({});
     const [liveTasks, setLiveTasks] = useState<Record<string, CurrentTaskInfo>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSyncing, setIsSyncing] = useState(false);
-    const [isResetting, setIsResetting] = useState(false);
     const [isMigrating, setIsMigrating] = useState(false);
-    const [isCorrecting, setIsCorrecting] = useState(false);
     const [isReindexing, setIsReindexing] = useState(false);
+    const [isMigratingSessions, setIsMigratingSessions] = useState(false);
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
     
-    const [correctionUserId, setCorrectionUserId] = useState<string>(''); 
-    const [correctionDate, setCorrectionDate] = useState<Date | undefined>(undefined);
     const [appSettings, setAppSettings] = useState<AppSettings | null>(null);
     const [isSavingSettings, setIsSavingSettings] = useState(false);
 
 
     useEffect(() => {
         setCurrentTime(new Date());
-        setCorrectionDate(new Date());
         const timer = setInterval(() => setCurrentTime(new Date()), 1000);
         getAppSettings().then(settings => setAppSettings(settings));
         return () => clearInterval(timer);
@@ -141,6 +134,23 @@ export default function DebugToolsPage() {
         }
     };
 
+    const handleMigrateSessions = async () => {
+        setIsMigratingSessions(true);
+        try {
+            const result = await runUserSessionsMigration();
+            toast({ 
+                title: "Migración Exitosa", 
+                description: `Se procesaron ${result.activityCount} actividades y ${result.sessionCount} sesiones de trabajo.` 
+            });
+        } catch (e) {
+            console.error(e);
+            toast({ title: "Error de Migración", description: "Ocurrió un error al aplanar los datos.", variant: "destructive" });
+        } finally {
+            setIsMigratingSessions(false);
+            setIsMigrateSessionsAlertOpen(false);
+        }
+    };
+
     const handleSaveSettings = async () => {
         if (!appSettings) return;
         setIsSavingSettings(true);
@@ -199,6 +209,14 @@ export default function DebugToolsPage() {
                     <CardDescription>Acciones para sincronizar y actualizar la base de datos.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                    <div className="flex items-center justify-between p-4 bg-orange-500/5 border border-orange-200 rounded-lg">
+                        <div className="space-y-1">
+                            <h4 className="font-bold flex items-center gap-2 text-orange-700"><Layers className="h-4 w-4" /> Migrar Historial a Sesiones Planas</h4>
+                            <p className="text-sm text-muted-foreground">Copia todos los registros de tareas y actividades a la nueva tabla unificada para optimizar reportes.</p>
+                        </div>
+                        <Button variant="outline" className="border-orange-200 text-orange-700 hover:bg-orange-50" onClick={() => { setConfirmationInput(''); setIsMigrateSessionsAlertOpen(true); }}>Migrar</Button>
+                    </div>
+
                     <div className="flex items-center justify-between p-4 bg-blue-500/5 border rounded-lg">
                         <div className="space-y-1">
                             <h4 className="font-bold flex items-center gap-2"><Database className="h-4 w-4 text-blue-600" /> Sincronizar Tiempos desde Código</h4>
@@ -247,6 +265,24 @@ export default function DebugToolsPage() {
             </Card>
 
             {/* Alert Dialogs */}
+            <AlertDialog open={isMigrateSessionsAlertOpen} onOpenChange={setIsMigrateSessionsAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Confirmar Migración de Historial</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción copiará todos los datos históricos a la nueva estructura de alta velocidad. Es un proceso seguro y retroactivo que no borra información existente.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="py-2"><Label>Escriba <strong>{CONFIRMATION_TEXT_MIGRATE_SESSIONS}</strong> para continuar:</Label><Input value={confirmationInput} onChange={e => setConfirmationInput(e.target.value)} /></div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction disabled={confirmationInput !== CONFIRMATION_TEXT_MIGRATE_SESSIONS || isMigratingSessions} onClick={handleMigrateSessions}>
+                            {isMigratingSessions ? <Loader2 className="animate-spin h-4 w-4" /> : "Empezar Migración"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
             <AlertDialog open={isSyncTimesAlertOpen} onOpenChange={setIsSyncTimesAlertOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>Confirmar Sincronización</AlertDialogTitle><AlertDialogDescription>Se sobreescribirán los tiempos ideales en Firestore con los valores definidos en el código (constants.ts).</AlertDialogDescription></AlertDialogHeader>

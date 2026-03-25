@@ -135,16 +135,16 @@ const TasksCollection = collection(db, 'tasks');
 const AuthorizationsCollection = collection(db, 'authorizations');
 const AuthorizationHistoryCollection = collection(db, 'authorization_history');
 const DailyActivityCollection = collection(db, 'daily_activity');
-const UserSessionsCollection = collection(db, 'user_sessions'); // NEW
+const UserSessionsCollection = collection(db, 'user_sessions'); 
 const ClientsCollection = collection(db, 'clients');
 const IdealTimesCollection = collection(db, 'idealTimes');
-const CollaborationsCollection = collection(db, 'collaborations'); // New
-const CollaborationHistoryCollection = collection(db, 'collaboration_history'); // New
+const CollaborationsCollection = collection(db, 'collaborations'); 
+const CollaborationHistoryCollection = collection(db, 'collaboration_history'); 
 const RequirementsCollection = collection(db, 'requirements');
 const TaskAveragesCollection = collection(db, 'taskAverages');
-const SettingsCollection = collection(db, 'settings'); // New
-const PedidosCollection = collection(db, 'pedidos'); // CRM Collection
-const ValesRepuestosCollection = collection(db, 'valesRepuestos'); // Spare Parts Collection
+const SettingsCollection = collection(db, 'settings'); 
+const PedidosCollection = collection(db, 'pedidos'); 
+const ValesRepuestosCollection = collection(db, 'valesRepuestos'); 
 const AlmacenAlambresCollection = collection(db, 'almacen_alambres');
 const AlmacenAislantesCollection = collection(db, 'almacen_aislantes');
 const AlmacenCablesCollection = collection(db, 'almacen_cables');
@@ -157,8 +157,8 @@ const AlmacenCondensadoresCollection = collection(db, 'almacen_condensadores');
 const AlmacenVentiladoresCollection = collection(db, 'almacen_ventiladores');
 const AlmacenSellosCollection = collection(db, 'almacen_sellos');
 const AlmacenImpulsoresCollection = collection(db, 'almacen_impulsores');
-const CalendarEventsCollection = collection(db, 'calendarEvents'); // New Calendar Collection
-const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); // NEW
+const CalendarEventsCollection = collection(db, 'calendarEvents'); 
+const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); 
 
 
 // --- Search Helper ---
@@ -1199,28 +1199,40 @@ export async function getAggregatedActivityForUser(
 ): Promise<AggregatedActivity> {
     await waitForAuth();
 
-    // 1. Fetch all tasks and activity logs for the user.
-    const allUserTasksQuery = query(collection(db, 'tasks'), where("userId", "==", userId));
-    const allUserActivitiesQuery = query(collection(db, 'daily_activity'), where("userId", "==", userId));
+    // 1. Fetch sessions from flat collection 'user_sessions'.
+    const sessionsQuery = dateRange 
+        ? query(collection(db, 'user_sessions'), 
+            where("userId", "==", userId),
+            where("startTime", ">=", dateRange.from.getTime()),
+            where("startTime", "<=", dateRange.to.getTime())
+          )
+        : query(collection(db, 'user_sessions'), where("userId", "==", userId));
     
-    const [allUserTasksSnapshot, allUserActivitiesSnapshot] = await Promise.all([
-        getDocs(allUserTasksQuery),
-        getDocs(allUserActivitiesQuery),
-    ]);
+    const sessionsSnapshot = await getDocs(sessionsQuery);
+    const allSessions = sessionsSnapshot.docs.map(doc => doc.data() as UserSession);
 
-    const allUserTasks = allUserTasksSnapshot.docs.map(doc => ({ ...doc.data(), uniqueId: doc.id } as CompletedTask | CurrentTaskInfo));
-    const allUserActivities = allUserActivitiesSnapshot.docs.map(doc => doc.data() as DailyActivity);
+    // 2. Fetch completed tasks for performance calculation (keep this as is for now)
+    const completedTasksQuery = dateRange 
+        ? query(collection(db, 'tasks'), 
+            where("userId", "==", userId),
+            where("status", "==", "Finalizada"),
+            where("completionTimestamp", ">=", dateRange.from.getTime()),
+            where("completionTimestamp", "<=", dateRange.to.getTime())
+          )
+        : query(collection(db, 'tasks'), where("userId", "==", userId), where("status", "==", "Finalizada"));
+    
+    const completedTasksSnapshot = await getDocs(completedTasksQuery);
+    const completedTasks = completedTasksSnapshot.docs.map(doc => doc.data() as CompletedTask);
 
     // Helper: build list of jornada windows per day in dateRange
-    const BUSINESS_DAY_START_HOUR = 8; // 08:00
-    const BUSINESS_DAY_END_HOUR = 18; // 18:00
-    const WORKDAY_SECONDS = 9 * 3600; // potential operativo (excluding 1h lunch)
+    const BUSINESS_DAY_START_HOUR = 8; 
+    const BUSINESS_DAY_END_HOUR = 18; 
+    const WORKDAY_SECONDS = 9 * 3600; 
 
     const days: { dayStart: number; dayEnd: number; dayKey: string }[] = [];
     if (dateRange?.from && dateRange?.to) {
         const startDate = new Date(dateRange.from);
         const endDate = new Date(dateRange.to);
-        // iterate days inclusive
         for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
             const day = new Date(d);
             const dayKey = day.toISOString().split('T')[0];
@@ -1232,7 +1244,6 @@ export async function getAggregatedActivityForUser(
         }
     }
 
-    // helpers for clipping intervals to jornada windows
     const clipToRange = (start: number, end: number, rangeStart: number, rangeEnd: number) => {
         const s = Math.max(start, rangeStart);
         const e = Math.min(end, rangeEnd);
@@ -1240,102 +1251,60 @@ export async function getAggregatedActivityForUser(
     };
 
     let operativeTimeSeconds = 0;
-    const performanceRatios: number[] = [];
-    const tasksCompletedInPeriod = new Set<string>();
-    const daysWithActivity = new Set<string>();
-
-    // Iterate every task and use its history sessions (if any) to sum only the portion that falls inside jornada windows.
-    for (const task of allUserTasks) {
-// collect task history sessions (both for finalized and ongoing tasks)
-const historyCollectionRef = collection(db, 'tasks', task.uniqueId, 'history');
-const historySnapshot = await getDocs(query(historyCollectionRef));
-const sessions: TaskHistoryDetail[] = historySnapshot.docs.map(doc => doc.data() as TaskHistoryDetail);
-
-// If no history but task has startTime and completionTimestamp, create an inferred session
-if (sessions.length === 0 && 'startTime' in task && (task as CompletedTask).completionTimestamp) {
-    const inferred: TaskHistoryDetail = {
-        id: `${task.uniqueId}-inferred`,
-        type: 'session',
-        startTime: (task as any).startTime || ((task as CompletedTask).completionTimestamp - ((task as CompletedTask).actualTime || 0) * 1000),
-        endTime: (task as CompletedTask).completionTimestamp,
-        duration: (task as CompletedTask).actualTime || 0,
-    };
-    sessions.push(inferred);
-}
-
-// Sum only session slices that intersect any jornada day window
-sessions.forEach(session => {
-    if (!session.startTime || !session.endTime) return;
-    days.forEach(({ dayStart, dayEnd, dayKey }) => {
-        const clippedMs = clipToRange(session.startTime, session.endTime, dayStart, dayEnd);
-        if (clippedMs > 0) {
-            operativeTimeSeconds += Math.floor(clippedMs / 1000);
-            daysWithActivity.add(dayKey);
-        }
-    });
-});
-
-// Track completed tasks falling inside dateRange by completionTimestamp
-if (task.status === 'Finalizada' && 'completionTimestamp' in task && task.completionTimestamp) {
-    if (!dateRange || (task.completionTimestamp >= dateRange.from.getTime() && task.completionTimestamp <= dateRange.to.getTime())) {
-        tasksCompletedInPeriod.add(task.uniqueId);
-        const completed = task as CompletedTask;
-        const suggested = completed.suggestedTime;
-        const actual = completed.actualTime;
-        if (typeof suggested === 'number' && suggested > 0 && typeof actual === 'number') {
-            const ratio = actual / (suggested * 3600);
-            if (!isNaN(ratio)) performanceRatios.push(ratio);
-        }
-    }
-}
-}
-
-// 3. Calculate Pause and Lunch times from daily_activity but clipped to jornada windows as well
     let pausedTimeSeconds = 0;
     let lunchTimeSeconds = 0;
     const pausesByReason: Record<string, number> = {};
+    const daysWithActivity = new Set<string>();
 
-    const activitiesSnapshot = allUserActivities; // already fetched
-    activitiesSnapshot.forEach((log) => {
-        if (log.status !== 'completed' || !log.startTime || !log.endTime) return;
-        const logStart = log.startTime as number;
-        const logEnd = log.endTime as number;
+    allSessions.forEach(session => {
+        if (!session.startTime || !session.endTime) return;
+        
         days.forEach(({ dayStart, dayEnd, dayKey }) => {
-            const clippedMs = clipToRange(logStart, logEnd, dayStart, dayEnd);
+            const clippedMs = clipToRange(session.startTime, session.endTime!, dayStart, dayEnd);
             if (clippedMs > 0) {
                 const clippedSec = Math.floor(clippedMs / 1000);
                 daysWithActivity.add(dayKey);
-                if (log.type === 'pause') {
+                
+                if (session.type === 'work') {
+                    operativeTimeSeconds += clippedSec;
+                } else if (session.type === 'pause') {
                     pausedTimeSeconds += clippedSec;
-                    if (log.reason) pausesByReason[log.reason] = (pausesByReason[log.reason] || 0) + clippedSec;
-                } else if (log.type === 'lunch') {
+                    if (session.reason) pausesByReason[session.reason] = (pausesByReason[session.reason] || 0) + clippedSec;
+                } else if (session.type === 'lunch') {
                     lunchTimeSeconds += clippedSec;
                 }
             }
         });
     });
 
-    // 4. Calculate Dead Time using the number of days in the dateRange (or daysWithActivity as fallback)
-    const daysCount = days.length > 0 ? days.length : Math.max(1, daysWithActivity.size);
-    const totalOperativeAndPausedSeconds = operativeTimeSeconds + pausedTimeSeconds;
-    const theoreticalWorkSeconds = daysCount * WORKDAY_SECONDS;
-    const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - totalOperativeAndPausedSeconds);
+    const performanceRatios = completedTasks
+        .map(t => {
+            const actual = t.actualTime;
+            const suggested = t.suggestedTime;
+            if (typeof suggested === 'number' && suggested > 0 && typeof actual === 'number') {
+                return actual / (suggested * 3600);
+            }
+            return null;
+        })
+        .filter((r): r is number => r !== null);
 
-    // 5. Calculate Average Performance
+    const daysCount = days.length > 0 ? days.length : Math.max(1, daysWithActivity.size);
+    const theoreticalWorkSeconds = daysCount * WORKDAY_SECONDS;
+    const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - (operativeTimeSeconds + pausedTimeSeconds));
+
     const avgRatio = performanceRatios.length > 0
         ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length
         : null;
-    let avgPerformance: AggregatedActivity["avgPerformance"] = "N/A";
     
+    let avgPerformance: AggregatedActivity["avgPerformance"] = "N/A";
     if (avgRatio !== null) {
         if (avgRatio < 0.9) avgPerformance = "Eficiente";
         else if (avgRatio <= 1.1) avgPerformance = "Normal";
         else avgPerformance = "Lento";
     }
 
-    // 6. Return aggregated data
     return {
-        totalTasks: tasksCompletedInPeriod.size,
+        totalTasks: completedTasks.length,
         operativeTimeHours: operativeTimeSeconds / 3600,
         pausedTimeHours: pausedTimeSeconds / 3600,
         lunchTimeHours: lunchTimeSeconds / 3600,
@@ -1345,6 +1314,79 @@ if (task.status === 'Finalizada' && 'completionTimestamp' in task && task.comple
     };
 }
 
+/**
+ * Script de migración masiva para alimentar la colección plana 'user_sessions'
+ * a partir de los datos históricos fragmentados.
+ */
+export async function runUserSessionsMigration(): Promise<{ activityCount: number; sessionCount: number }> {
+    await waitForAuth();
+    let activityCount = 0;
+    let sessionCount = 0;
+
+    // 1. Migrar daily_activity (Pausas y Almuerzos)
+    const activitiesSnapshot = await getDocs(collection(db, 'daily_activity'));
+    const activityBatch = writeBatch(db);
+    activitiesSnapshot.forEach(docSnap => {
+        const data = docSnap.data() as DailyActivity;
+        if (data.status !== 'completed' || !data.startTime || !data.endTime) return;
+
+        const sessionRef = doc(db, 'user_sessions', docSnap.id);
+        const userSession: UserSession = {
+            id: docSnap.id,
+            userId: data.userId,
+            type: data.type === 'pause' ? 'pause' : data.type === 'lunch' ? 'lunch' : 'work',
+            startTime: data.startTime,
+            endTime: data.endTime,
+            duration: data.duration || Math.floor((data.endTime - data.startTime) / 1000),
+            reason: data.reason || null,
+            processedAt: Date.now(),
+        };
+        activityBatch.set(sessionRef, userSession, { merge: true });
+        activityCount++;
+    });
+    if (activityCount > 0) await activityBatch.commit();
+
+    // 2. Migrar historiales de tareas (Sesiones de trabajo)
+    const tasksSnapshot = await getDocs(collection(db, 'tasks'));
+    for (const taskDoc of tasksSnapshot.docs) {
+        const taskData = taskDoc.data() as CurrentTaskInfo;
+        const historyRef = collection(db, 'tasks', taskDoc.id, 'history');
+        const historySnapshot = await getDocs(historyRef);
+        
+        if (historySnapshot.empty) continue;
+
+        const taskBatch = writeBatch(db);
+        let batchSize = 0;
+        
+        historySnapshot.forEach(historyDoc => {
+            const hData = historyDoc.data() as TaskHistoryDetail;
+            if (hData.type !== 'session' || !hData.startTime || !hData.endTime) return;
+
+            const sessionRef = doc(db, 'user_sessions', historyDoc.id);
+            const userSession: UserSession = {
+                id: historyDoc.id,
+                userId: taskData.userId,
+                type: 'work',
+                startTime: hData.startTime,
+                endTime: hData.endTime,
+                duration: hData.duration,
+                taskId: taskDoc.id,
+                otId: taskData.otId,
+                taskName: taskData.taskName || availableTasks.find(t => t.id === taskData.details.task)?.label || null,
+                processedAt: Date.now(),
+            };
+            taskBatch.set(sessionRef, userSession, { merge: true });
+            sessionCount++;
+            batchSize++;
+        });
+        
+        if (batchSize > 0) {
+            await taskBatch.commit();
+        }
+    }
+
+    return { activityCount, sessionCount };
+}
 
 
 export async function deleteAllIdealTimes(): Promise<void> {
