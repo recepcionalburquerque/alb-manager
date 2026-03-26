@@ -165,7 +165,7 @@ const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Alambre | null, i
                                             <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
                                         </TableCell>
                                         <TableCell>{mov.userName}</TableCell>
-                                        <TableCell className="text-xs text-muted-foreground">{mov.notas}</TableCell>
+                                        <TableCell className="text-xs text-muted-foreground">{mov.notes}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
