@@ -1207,7 +1207,7 @@ export async function getAggregatedActivityForUser(
     const sessionsSnapshot = await getDocs(sessionsQuery);
     const allSessions = sessionsSnapshot.docs.map(doc => doc.data() as UserSession);
 
-    // 2. Fetch completed tasks for performance calculation (keep this as is for now)
+    // 2. Fetch completed tasks for performance calculation
     const completedTasksQuery = dateRange 
         ? query(collection(db, 'tasks'), 
             where("userId", "==", userId),
@@ -1221,24 +1221,7 @@ export async function getAggregatedActivityForUser(
     const completedTasks = completedTasksSnapshot.docs.map(doc => doc.data() as CompletedTask);
 
     // Helper: build list of jornada windows per day in dateRange
-    const BUSINESS_DAY_START_HOUR = 8; 
-    const BUSINESS_DAY_END_HOUR = 18; 
     const WORKDAY_SECONDS = 9 * 3600; 
-
-    const days: { dayStart: number; dayEnd: number; dayKey: string }[] = [];
-    if (dateRange?.from && dateRange?.to) {
-        const startDate = new Date(dateRange.from);
-        const endDate = new Date(dateRange.to);
-        for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-            const day = new Date(d);
-            const dayKey = day.toISOString().split('T')[0];
-            const dayStart = new Date(day);
-            dayStart.setHours(BUSINESS_DAY_START_HOUR, 0, 0, 0);
-            const dayEnd = new Date(day);
-            dayEnd.setHours(BUSINESS_DAY_END_HOUR, 0, 0, 0);
-            days.push({ dayStart: dayStart.getTime(), dayEnd: dayEnd.getTime(), dayKey });
-        }
-    }
 
     const clipToRange = (start: number, end: number, rangeStart: number, rangeEnd: number) => {
         const s = Math.max(start, rangeStart);
@@ -1255,22 +1238,27 @@ export async function getAggregatedActivityForUser(
     allSessions.forEach(session => {
         if (!session.startTime || !session.endTime) return;
         
-        days.forEach(({ dayStart, dayEnd, dayKey }) => {
-            const clippedMs = clipToRange(session.startTime, session.endTime!, dayStart, dayEnd);
-            if (clippedMs > 0) {
-                const clippedSec = Math.floor(clippedMs / 1000);
-                daysWithActivity.add(dayKey);
-                
-                if (session.type === 'work') {
-                    operativeTimeSeconds += clippedSec;
-                } else if (session.type === 'pause') {
-                    pausedTimeSeconds += clippedSec;
-                    if (session.reason) pausesByReason[session.reason] = (pausesByReason[session.reason] || 0) + clippedSec;
-                } else if (session.type === 'lunch') {
-                    lunchTimeSeconds += clippedSec;
-                }
+        // Determinar el día de esta sesión (en zona horaria local)
+        const dateKey = new Date(session.startTime).toISOString().split('T')[0];
+        daysWithActivity.add(dateKey);
+
+        // Crear la ventana teórica de jornada para ese día específico
+        const dayStart = new Date(dateKey + 'T08:00:00').getTime();
+        const dayEnd = new Date(dateKey + 'T18:00:00').getTime();
+
+        const clippedMs = clipToRange(session.startTime, session.endTime!, dayStart, dayEnd);
+        if (clippedMs > 0) {
+            const clippedSec = Math.floor(clippedMs / 1000);
+            
+            if (session.type === 'work') {
+                operativeTimeSeconds += clippedSec;
+            } else if (session.type === 'pause') {
+                pausedTimeSeconds += clippedSec;
+                if (session.reason) pausesByReason[session.reason] = (pausesByReason[session.reason] || 0) + clippedSec;
+            } else if (session.type === 'lunch') {
+                lunchTimeSeconds += clippedSec;
             }
-        });
+        }
     });
 
     const performanceRatios = completedTasks
@@ -1284,7 +1272,8 @@ export async function getAggregatedActivityForUser(
         })
         .filter((r): r is number => r !== null);
 
-    const daysCount = days.length > 0 ? days.length : Math.max(1, daysWithActivity.size);
+    // ESCALÓN FINAL: Lógica de Tiempo Muerto basada solo en días activos
+    const daysCount = daysWithActivity.size;
     const theoreticalWorkSeconds = daysCount * WORKDAY_SECONDS;
     const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - (operativeTimeSeconds + pausedTimeSeconds));
 
@@ -3483,9 +3472,9 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
                 endTime: now,
                 duration: Math.floor((now - (collaboratorTask.lastStartTime || collaboratorTask.startTime)) / 1000),
                 taskId: collaboratorTask.uniqueId,
-                otId: collaboratorTask.otId,
-                otCliente: collaboratorTask.details?.cliente || null,
-                otEquipo: collaboratorTask.details?.type ? `${collaboratorTask.details.type} ${collaboratorTask.details.power} ${collaboratorTask.details.rpm} RPM` : null,
+                otId: leaderTask.otId,
+                otCliente: leaderTask.details?.cliente || null,
+                otEquipo: leaderTask.details?.type ? `${leaderTask.details.type} ${leaderTask.details.power} ${leaderTask.details.rpm} RPM` : null,
                 taskName: collaboratorTask.taskName || 'Colaboración',
                 processedAt: now
             });

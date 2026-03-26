@@ -1,29 +1,23 @@
 // src/app/dashboard/admin/reports/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { 
-    ArrowUp, 
-    ArrowDown, 
-    TrendingUp, 
-    TrendingDown, 
-    Star, 
-    Trophy, 
-    Clock, 
     Calendar as CalendarIcon, 
-    ServerCrash, 
-    ChevronsUpDown, 
-    FileDown, 
-    DollarSign, 
-    Search, 
     Loader2,
     PieChart,
     Download,
-    RefreshCw
+    RefreshCw,
+    CheckCircle,
+    Timer,
+    Coffee,
+    Skull,
+    Trophy,
+    ChevronsUpDown,
+    Search
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -34,22 +28,13 @@ import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import Link from 'next/link';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { availableTasks } from '@/lib/constants';
-import { Input } from '@/components/ui/input';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, getDocs } from 'firebase/firestore';
-import { getAggregatedActivityForUser } from '@/lib/firestore';
-import type { OT, CompletedTask, AggregatedActivity, UserSession } from '@/lib/types';
+import { getAggregatedActivityForUser, onUserMetadataChange } from '@/lib/firestore';
+import type { OT, CompletedTask, AggregatedActivity } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
-const AVATAR_STORAGE_KEY = 'user_avatars_data';
-const COST_OTS_PER_PAGE = 10;
-
-const operators = userDatabase.users.filter(u => u.role === 'Operario');
-
-type SortableColumn = 'tasksCompleted' | 'operativeTimeHours' | 'deadTimeHours' | 'avgPerformance';
+type SortableColumn = 'operativeTimeHours' | 'deadTimeHours' | 'avgPerformance';
 type SortDirection = 'asc' | 'desc';
 
 const getPerformanceColor = (performance: string) => {
@@ -110,8 +95,7 @@ const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRang
 
 export default function ReportsPage() {
     const [allOts, setAllOts] = useState<OT[]>([]);
-    const [avatars, setAvatars] = useState<Record<string, string>>({});
-    const [isPending, startTransition] = useTransition();
+    const [userMetadata, setUserMetadata] = useState<Record<string, any>>({});
     const { toast } = useToast();
 
     // Data State
@@ -137,13 +121,25 @@ export default function ReportsPage() {
             setAllOts(snapshot.docs.map(doc => doc.data() as OT));
         });
 
-        try {
-            const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
-            if (storedAvatars) setAvatars(JSON.parse(storedAvatars));
-        } catch (e) { console.error(e); }
+        const metadataUnsub = onUserMetadataChange((metadata) => {
+            setUserMetadata(metadata);
+        });
 
-        return () => otsUnsubscribe();
+        return () => {
+            otsUnsubscribe();
+            metadataUnsub();
+        };
     }, []);
+
+    // Sincronización de Operarios Activos (Filtro Tótem)
+    const activeOperators = useMemo(() => {
+        return userDatabase.users.filter(user => {
+            if (user.role !== 'Operario') return false;
+            const meta = userMetadata[user.id];
+            if (meta?.visibleEnTotem !== undefined) return meta.visibleEnTotem;
+            return user.visibleEnTotem ?? false;
+        });
+    }, [userMetadata]);
 
     // Main Data Fetcher
     const fetchData = useCallback(async () => {
@@ -154,7 +150,7 @@ export default function ReportsPage() {
         const to = endOfDay(reportDateRange.to || reportDateRange.from);
 
         try {
-            // 1. Fetch all finalized tasks in period for OT/KPI metrics
+            // 1. Fetch all finalized tasks in period
             const tasksQuery = query(collection(db, 'tasks'), 
                 where('completionTimestamp', '>=', from.getTime()),
                 where('completionTimestamp', '<=', to.getTime()),
@@ -164,18 +160,17 @@ export default function ReportsPage() {
             const finalizedTasks = tasksSnap.docs.map(doc => doc.data() as CompletedTask);
             setKpiTasks(finalizedTasks);
 
-            // 2. Fetch Aggregated Activity for ALL operators in parallel
-            const operatorIds = operators.map(op => op.id);
-            const activityPromises = operatorIds.map(id => getAggregatedActivityForUser(id, reportDateRange as { from: Date, to: Date }));
+            // 2. Fetch activity for filtered active operators
+            const activityPromises = activeOperators.map(op => getAggregatedActivityForUser(op.id, reportDateRange as { from: Date, to: Date }));
             const activityResults = await Promise.all(activityPromises);
             
             const activityMap: Record<string, AggregatedActivity> = {};
             activityResults.forEach((res, index) => {
-                activityMap[operatorIds[index]] = res;
+                activityMap[activeOperators[index].id] = res;
             });
             setOperatorActivityData(activityMap);
 
-            // 3. Prepare Cost Analysis data
+            // 3. Cost Analysis data
             const otIdsInPeriod = [...new Set(finalizedTasks.map(t => t.otId))];
             if (otIdsInPeriod.length > 0) {
                 const otsInPeriod = allOts.filter(ot => otIdsInPeriod.includes(ot.id));
@@ -198,29 +193,27 @@ export default function ReportsPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [reportDateRange, allOts, toast]);
+    }, [reportDateRange, allOts, activeOperators, toast]);
 
     useEffect(() => {
-        if (reportDateRange?.from) {
+        if (reportDateRange?.from && activeOperators.length > 0) {
             fetchData();
         }
-    }, [fetchData, reportDateRange]);
+    }, [fetchData, reportDateRange, activeOperators.length]);
 
-    // Sorting and Filtering logic
+    // Sorting and Filtering
     const operatorPerformance = useMemo(() => {
-        const performanceByOperator = operators.map(user => {
+        const performanceByOperator = activeOperators.map(user => {
             const activity = operatorActivityData[user.id];
             if (!activity) {
-                return { id: user.id, name: user.name, tasksCompleted: 0, avgPerformance: 'N/A' as const, operativeTimeHours: 0, pausedTimeHours: 0, deadTimeHours: 0 };
+                return { id: user.id, name: user.name, avgPerformance: 'N/A' as const, operativeTimeHours: 0, deadTimeHours: 0 };
             }
 
             return { 
                 id: user.id, 
                 name: user.name, 
-                tasksCompleted: activity.totalTasks, 
                 avgPerformance: activity.avgPerformance, 
                 operativeTimeHours: activity.operativeTimeHours, 
-                pausedTimeHours: activity.pausedTimeHours, 
                 deadTimeHours: activity.deadTimeHours 
             };
         });
@@ -241,7 +234,7 @@ export default function ReportsPage() {
                 if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
                 return 0;
             });
-    }, [operatorActivityData, performanceFilter, sortConfig]);
+    }, [operatorActivityData, performanceFilter, sortConfig, activeOperators]);
 
     // Summary KPIs
     const summaryData = useMemo(() => {
@@ -266,30 +259,6 @@ export default function ReportsPage() {
         return { performance, completedOts: completedOtsCount, laborCost: totalLaborCost, efficiency: avgRatio > 0 ? (1 / avgRatio) * 100 : 0 };
     }, [kpiTasks]);
 
-    const costAnalysisData = useMemo(() => {
-        return costOts
-            .filter(ot => {
-                if (!costSearchQuery) return true;
-                const q = costSearchQuery.toLowerCase();
-                return ot.id.toLowerCase().includes(q) || ot.cliente?.toLowerCase().includes(q);
-            })
-            .map(ot => {
-                const tasks = costTasksForOts[ot.id] || [];
-                const totals = tasks.reduce((acc, task) => {
-                    const user = userDatabase.users.find(u => u.id === task.userId);
-                    const rate = user?.ratePerHour || 0;
-                    acc.realTime += task.actualTime / 3600;
-                    acc.idealTime += task.suggestedTime || 0;
-                    acc.realCost += (task.actualTime / 3600) * rate;
-                    acc.idealCost += (task.suggestedTime || 0) * rate;
-                    return acc;
-                }, { realTime: 0, idealTime: 0, realCost: 0, idealCost: 0 });
-
-                return { ...ot, ...totals, tasksCount: tasks.length };
-            });
-    }, [costOts, costTasksForOts, costSearchQuery]);
-
-    // Handlers
     const handleSort = (key: SortableColumn) => {
         setSortConfig(prev => ({ key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc' }));
     };
@@ -306,10 +275,9 @@ export default function ReportsPage() {
 
         autoTable(doc, {
             startY: 35,
-            head: [['Operario', 'Tareas', 'T. Operativo', 'T. Muerto', 'Calificación']],
+            head: [['Operario', 'T. Operativo', 'T. Muerto', 'Calificación']],
             body: operatorPerformance.map(op => [
                 op.name,
-                op.tasksCompleted,
                 formatHoursAndMinutes(op.operativeTimeHours),
                 formatHoursAndMinutes(op.deadTimeHours),
                 op.avgPerformance
@@ -317,25 +285,6 @@ export default function ReportsPage() {
         });
 
         doc.save(`rendimiento_planta_${format(new Date(), 'yyyyMMdd')}.pdf`);
-    };
-
-    const handleExportExcel = async () => {
-        const XLSX = await import('xlsx');
-        const data = costAnalysisData.map(ot => ({
-            'OT Nº': ot.id,
-            'Cliente': ot.cliente,
-            'Tareas': ot.tasksCount,
-            'Tiempo Real (hs)': ot.realTime.toFixed(2),
-            'Tiempo Ideal (hs)': ot.idealTime.toFixed(2),
-            'Costo Real ($)': ot.realCost.toFixed(2),
-            'Costo Ideal ($)': ot.idealCost.toFixed(2),
-            'Desviación ($)': (ot.realCost - ot.idealCost).toFixed(2)
-        }));
-
-        const ws = XLSX.utils.json_to_sheet(data);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Costos");
-        XLSX.writeFile(wb, `analisis_costos_${format(new Date(), 'yyyyMMdd')}.xlsx`);
     };
 
     return (
@@ -346,7 +295,7 @@ export default function ReportsPage() {
                         <PieChart className="h-8 w-8 text-primary" />
                         Reportes de Rendimiento Planta
                     </h1>
-                    <p className="text-muted-foreground">Analítica avanzada basada en sesiones planas de actividad.</p>
+                    <p className="text-muted-foreground">Analítica de eficiencia basada en días con actividad registrada.</p>
                 </div>
                 <div className="flex items-center gap-2">
                     <DateRangePicker dateRange={reportDateRange} onDateRangeChange={setReportDateRange} />
@@ -374,7 +323,7 @@ export default function ReportsPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <Trophy className="h-3 w-3" /> {kpiTasks.length} tareas procesadas
+                            <Trophy className="h-3 w-3" /> {kpiTasks.length} tareas finalizadas
                         </div>
                     </CardContent>
                 </Card>
@@ -405,8 +354,8 @@ export default function ReportsPage() {
                 <CardHeader className="border-b bg-muted/10">
                     <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                         <div>
-                            <CardTitle>Rendimiento por Operario</CardTitle>
-                            <CardDescription>Comparativa de tiempos productivos y eficiencia.</CardDescription>
+                            <CardTitle>Rendimiento por Operario (Días Activos)</CardTitle>
+                            <CardDescription>El tiempo muerto solo se computa en días con actividad marcada.</CardDescription>
                         </div>
                         <div className="flex gap-2">
                             <Select value={performanceFilter} onValueChange={setPerformanceFilter}>
@@ -428,8 +377,7 @@ export default function ReportsPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Operario</TableHead>
-                                <TableHead className="cursor-pointer" onClick={() => handleSort('tasksCompleted')}>Tareas <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
+                                <TableHead className="pl-6">Operario</TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('operativeTimeHours')}>T. Operativo <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('deadTimeHours')}>T. Muerto <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('avgPerformance')}>Rendimiento <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
@@ -437,99 +385,23 @@ export default function ReportsPage() {
                         </TableHeader>
                         <TableBody>
                             {isLoading ? (
-                                <TableRow><TableCell colSpan={5} className="h-48 text-center"><Loader2 className="animate-spin mx-auto" /></TableCell></TableRow>
-                            ) : operatorPerformance.map(op => (
-                                <TableRow key={op.id} className="hover:bg-muted/30">
-                                    <TableCell className="font-bold">{op.name}</TableCell>
-                                    <TableCell>{op.tasksCompleted}</TableCell>
-                                    <TableCell>{formatHoursAndMinutes(op.operativeTimeHours)}</TableCell>
-                                    <TableCell className="text-destructive font-medium">{formatHoursAndMinutes(op.deadTimeHours)}</TableCell>
-                                    <TableCell><Badge className={cn(getPerformanceColor(op.avgPerformance))}>{op.avgPerformance}</Badge></TableCell>
-                                </TableRow>
-                            ))}
+                                <TableRow><TableCell colSpan={4} className="h-48 text-center"><Loader2 className="animate-spin mx-auto text-primary" /></TableCell></TableRow>
+                            ) : operatorPerformance.length > 0 ? (
+                                operatorPerformance.map(op => (
+                                    <TableRow key={op.id} className="hover:bg-muted/30 h-16">
+                                        <TableCell className="font-bold pl-6 text-base">{op.name}</TableCell>
+                                        <TableCell>{formatHoursAndMinutes(op.operativeTimeHours)}</TableCell>
+                                        <TableCell className={cn("font-medium", op.deadTimeHours > 1 ? "text-destructive" : "text-muted-foreground")}>
+                                            {formatHoursAndMinutes(op.deadTimeHours)}
+                                        </TableCell>
+                                        <TableCell><Badge className={cn("h-7 px-4", getPerformanceColor(op.avgPerformance))}>{op.avgPerformance}</Badge></TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground">No hay operarios activos en este período.</TableCell></TableRow>
+                            )}
                         </TableBody>
                     </Table>
-                </CardContent>
-            </Card>
-
-            {/* Análisis de Costos por OT */}
-            <Card>
-                <CardHeader>
-                    <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-                        <div>
-                            <CardTitle>Análisis de Desviación de Costos</CardTitle>
-                            <CardDescription>Comparativa de costo real de mano de obra vs. presupuesto ideal.</CardDescription>
-                        </div>
-                        <div className="flex gap-2">
-                            <div className="relative">
-                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input placeholder="Buscar OT o Cliente..." className="pl-8 w-[250px]" value={costSearchQuery} onChange={e => setCostSearchQuery(e.target.value)} />
-                            </div>
-                            <Button variant="outline" onClick={handleExportExcel}>
-                                <Download className="mr-2 h-4 w-4" /> Excel
-                            </Button>
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <Accordion type="single" collapsible className="w-full">
-                        {costAnalysisData.length > 0 ? costAnalysisData.slice(0, 20).map(ot => {
-                            const deviation = ot.realCost - ot.idealCost;
-                            return (
-                                <AccordionItem key={ot.id} value={ot.id}>
-                                    <AccordionTrigger className="hover:no-underline">
-                                        <div className="grid grid-cols-2 md:grid-cols-4 w-full pr-4 text-left gap-4">
-                                            <div className="space-y-1">
-                                                <p className="font-mono font-bold text-primary">{ot.id}</p>
-                                                <p className="text-xs text-muted-foreground truncate">{ot.cliente}</p>
-                                            </div>
-                                            <div className="hidden md:block">
-                                                <p className="text-[10px] uppercase font-black opacity-50">Costo Real</p>
-                                                <p className="font-bold">{formatCurrency(ot.realCost)}</p>
-                                            </div>
-                                            <div className="hidden md:block">
-                                                <p className="text-[10px] uppercase font-black opacity-50">Costo Ideal</p>
-                                                <p className="font-bold text-muted-foreground">{formatCurrency(ot.idealCost)}</p>
-                                            </div>
-                                            <div className="text-right md:text-left">
-                                                <p className="text-[10px] uppercase font-black opacity-50">Desviación</p>
-                                                <Badge className={cn("font-bold", deviation > 0 ? "bg-red-500" : "bg-green-600")}>
-                                                    {deviation > 0 ? "+" : ""}{formatCurrency(deviation)}
-                                                </Badge>
-                                            </div>
-                                        </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent className="bg-muted/30 p-4 rounded-lg">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Operario</TableHead>
-                                                    <TableHead>T. Real</TableHead>
-                                                    <TableHead>T. Ideal</TableHead>
-                                                    <TableHead>Costo Real</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {(costTasksForOts[ot.id] || []).map((task, idx) => {
-                                                    const user = userDatabase.users.find(u => u.id === task.userId);
-                                                    return (
-                                                        <TableRow key={idx}>
-                                                            <TableCell className="text-xs">{user?.name || 'N/A'}</TableCell>
-                                                            <TableCell className="text-xs">{formatHoursAndMinutes(task.actualTime / 3600)}</TableCell>
-                                                            <TableCell className="text-xs">{formatHoursAndMinutes(task.suggestedTime)}</TableCell>
-                                                            <TableCell className="text-xs font-mono">{formatCurrency((task.actualTime / 3600) * (user?.ratePerHour || 0))}</TableCell>
-                                                        </TableRow>
-                                                    );
-                                                })}
-                                            </TableBody>
-                                        </Table>
-                                    </AccordionContent>
-                                </AccordionItem>
-                            );
-                        }) : (
-                            <div className="py-12 text-center text-muted-foreground italic">No hay datos de costos para el período seleccionado.</div>
-                        )}
-                    </Accordion>
                 </CardContent>
             </Card>
         </div>
