@@ -19,7 +19,8 @@ import {
     ChevronsUpDown,
     Search,
     Info,
-    History
+    History,
+    ExternalLink
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -36,6 +37,7 @@ import { collection, onSnapshot, query, where, getDocs } from 'firebase/firestor
 import { getAggregatedActivityForUser, onUserMetadataChange } from '@/lib/firestore';
 import type { OT, CompletedTask, AggregatedActivity, DailyBreakdownEntry } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 type SortableColumn = 'operativeTimeHours' | 'deadTimeHours' | 'avgPerformance';
 type SortDirection = 'asc' | 'desc';
@@ -110,7 +112,7 @@ export default function ReportsPage() {
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
     const [sortConfig, setSortConfig] = useState<{ key: SortableColumn, direction: SortDirection }>({ key: 'avgPerformance', direction: 'asc' });
     const [isLoading, setIsLoading] = useState(true);
-    const [selectedOperatorDetail, setSelectedOperatorDetail] = useState<{ name: string, breakdown: DailyBreakdownEntry[] } | null>(null);
+    const [selectedOperatorDetail, setSelectedOperatorDetail] = useState<{ id: string, name: string, breakdown: DailyBreakdownEntry[] } | null>(null);
 
     // Initial setup
     useEffect(() => {
@@ -407,7 +409,7 @@ export default function ReportsPage() {
                                             <TableCell className="font-bold pl-6 text-base">{op.name}</TableCell>
                                             <TableCell 
                                                 className="cursor-pointer hover:text-primary transition-colors font-mono"
-                                                onClick={() => setSelectedOperatorDetail({ name: op.name, breakdown: activity?.dailyBreakdown || [] })}
+                                                onClick={() => setSelectedOperatorDetail({ id: op.id, name: op.name, breakdown: activity?.dailyBreakdown || [] })}
                                             >
                                                 <div className="flex items-center gap-2">
                                                     {formatHoursAndMinutes(op.operativeTimeHours)}
@@ -419,7 +421,7 @@ export default function ReportsPage() {
                                                     "font-mono cursor-pointer hover:text-destructive transition-colors", 
                                                     op.deadTimeHours > 1 ? "text-destructive" : "text-muted-foreground"
                                                 )}
-                                                onClick={() => setSelectedOperatorDetail({ name: op.name, breakdown: activity?.dailyBreakdown || [] })}
+                                                onClick={() => setSelectedOperatorDetail({ id: op.id, name: op.name, breakdown: activity?.dailyBreakdown || [] })}
                                             >
                                                 <div className="flex items-center gap-2">
                                                     {formatHoursAndMinutes(op.deadTimeHours)}
@@ -440,7 +442,7 @@ export default function ReportsPage() {
 
             {/* Diálogo de Auditoría Diaria */}
             <Dialog open={!!selectedOperatorDetail} onOpenChange={(open) => !open && setSelectedOperatorDetail(null)}>
-                <DialogContent className="sm:max-w-2xl">
+                <DialogContent className="sm:max-w-3xl">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <History className="h-5 w-5 text-primary" />
@@ -458,6 +460,7 @@ export default function ReportsPage() {
                                     <TableHead>T. Operativo</TableHead>
                                     <TableHead>T. Muerto</TableHead>
                                     <TableHead>Calificación</TableHead>
+                                    <TableHead className="text-right">Análisis</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -472,6 +475,14 @@ export default function ReportsPage() {
                                             <Badge variant="outline" className={cn(getPerformanceColor(day.performance), "bg-transparent")}>
                                                 {day.performance}
                                             </Badge>
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <Button asChild variant="ghost" size="sm" className="h-8 gap-2 text-primary hover:text-primary hover:bg-primary/10">
+                                                <Link href={`/dashboard/admin/records-editor-operator?operatorId=${selectedOperatorDetail.id}&date=${day.date}`}>
+                                                    <ExternalLink className="h-3 w-3" />
+                                                    Línea de Tiempo
+                                                </Link>
+                                            </Button>
                                         </TableCell>
                                     </TableRow>
                                 ))}
