@@ -1,7 +1,7 @@
 // src/app/dashboard/admin/reports/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useTransition } from 'react';
+import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +22,8 @@ import {
     Search, 
     Loader2,
     PieChart,
-    Download
+    Download,
+    RefreshCw
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -40,7 +41,7 @@ import { Input } from '@/components/ui/input';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, getDocs } from 'firebase/firestore';
 import { getAggregatedActivityForUser } from '@/lib/firestore';
-import type { OT, CompletedTask, AggregatedActivity } from '@/lib/types';
+import type { OT, CompletedTask, AggregatedActivity, UserSession } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
@@ -56,15 +57,6 @@ const getPerformanceColor = (performance: string) => {
         case 'Eficiente': return "bg-green-500 hover:bg-green-500 text-white";
         case 'Normal': return "bg-yellow-500 hover:bg-yellow-500 text-white";
         case 'Lento': return "bg-red-500 hover:bg-red-500 text-white";
-        default: return "bg-gray-400";
-    }
-};
-
-const getStatusColor = (status: string) => {
-    switch (status) {
-        case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
-        case 'Finalizado': return "bg-green-700 text-white hover:bg-green-700";
-        case 'Ingresado': return "bg-gray-700 text-white hover:bg-gray-700";
         default: return "bg-gray-400";
     }
 };
@@ -133,7 +125,6 @@ export default function ReportsPage() {
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
     const [sortConfig, setSortConfig] = useState<{ key: SortableColumn, direction: SortDirection }>({ key: 'avgPerformance', direction: 'asc' });
     const [costSearchQuery, setCostSearchQuery] = useState('');
-    const [costCurrentPage, setCostCurrentPage] = useState(1);
     const [isLoading, setIsLoading] = useState(true);
 
     // Initial setup
@@ -154,7 +145,7 @@ export default function ReportsPage() {
         return () => otsUnsubscribe();
     }, []);
 
-    // Main Data Fetcher (Escalón 5: Parallel High-Speed fetching from user_sessions)
+    // Main Data Fetcher
     const fetchData = useCallback(async () => {
         if (!reportDateRange?.from) return;
         setIsLoading(true);
@@ -173,7 +164,7 @@ export default function ReportsPage() {
             const finalizedTasks = tasksSnap.docs.map(doc => doc.data() as CompletedTask);
             setKpiTasks(finalizedTasks);
 
-            // 2. Fetch Aggregated Activity for ALL operators in parallel (Using optimized user_sessions)
+            // 2. Fetch Aggregated Activity for ALL operators in parallel
             const operatorIds = operators.map(op => op.id);
             const activityPromises = operatorIds.map(id => getAggregatedActivityForUser(id, reportDateRange as { from: Date, to: Date }));
             const activityResults = await Promise.all(activityPromises);
@@ -210,15 +201,17 @@ export default function ReportsPage() {
     }, [reportDateRange, allOts, toast]);
 
     useEffect(() => {
-        fetchData();
-    }, [fetchData]);
+        if (reportDateRange?.from) {
+            fetchData();
+        }
+    }, [fetchData, reportDateRange]);
 
     // Sorting and Filtering logic
     const operatorPerformance = useMemo(() => {
         const performanceByOperator = operators.map(user => {
             const activity = operatorActivityData[user.id];
             if (!activity) {
-                return { id: user.id, name: user.name, tasksCompleted: 0, avgPerformance: 'N/A', operativeTimeHours: 0, pausedTimeHours: 0, deadTimeHours: 0 };
+                return { id: user.id, name: user.name, tasksCompleted: 0, avgPerformance: 'N/A' as const, operativeTimeHours: 0, pausedTimeHours: 0, deadTimeHours: 0 };
             }
 
             return { 
@@ -542,7 +535,3 @@ export default function ReportsPage() {
         </div>
     );
 }
-
-const RefreshCw = ({ className }: { className?: string }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
-);
