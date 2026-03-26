@@ -91,7 +91,7 @@ const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Aislante | null, 
                                             {mov.cantidad > 0 ? `+${mov.cantidad.toFixed(3)}` : mov.cantidad.toFixed(3)} Kg
                                         </TableCell>
                                         <TableCell>
-                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notas || 'N/A'}</p>
+                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notes || 'N/A'}</p>
                                             <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
                                         </TableCell>
                                         <TableCell>{mov.userName}</TableCell>
@@ -166,7 +166,7 @@ const RegistrarIngresoDialog = ({ isOpen, onOpenChange, aislantes }: { isOpen: b
                 fecha: finalDate.getTime(),
                 costoUnitario: costo ? parseFloat(costo) : undefined,
                 proveedor: proveedor || undefined,
-                notas: remito || undefined,
+                notes: remito || undefined,
             };
             await registerIngresoAislante(data, user);
             toast({ title: "Ingreso Registrado", description: "El stock ha sido actualizado correctamente."});
