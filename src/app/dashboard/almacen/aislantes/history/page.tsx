@@ -143,7 +143,7 @@ export default function AislantesHistoryPage() {
             'OT Asociada': item.otInfo?.id || 'N/A',
             'Cliente OT': item.otInfo?.cliente || 'N/A',
             'Usuario': item.userName,
-            'Notas': item.notes || '',
+            'Notes': item.notes || '',
         }));
         
         const ws = XLSX.utils.json_to_sheet(dataToExport);
