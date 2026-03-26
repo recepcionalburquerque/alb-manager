@@ -85,7 +85,7 @@ const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Bornera | null, i
                                             {mov.tipoMovimiento === 'Ingreso por Compra' ? `+${mov.cantidad}` : mov.cantidad} ud.
                                         </TableCell>
                                         <TableCell>
-                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notes || 'N/A'}</p>
+                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notas || 'N/A'}</p>
                                             <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
                                         </TableCell>
                                         <TableCell>{mov.userName}</TableCell>
