@@ -77,7 +77,7 @@ import type {
     OtForReport,
     CollaborationRequest,
     CollaborationRecord,
-    HistorialMovimientoAlmacen,
+    HistorialMovimientosAlmacen,
     AlambreConsumptionData,
     AislanteConsumptionData,
     CableConsumptionData,
@@ -102,6 +102,7 @@ import type {
     Impulsor,
     RegistroBanco,
     UserSession,
+    DailyBreakdownEntry,
 } from './types';
 import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -994,149 +995,7 @@ export async function recordWorkSession(data: {
 }
 
 
-// --- Authorization Management ---
-export async function createAuthorizationRequest(authRequest: AuthorizationRequest): Promise<void> {
-    await waitForAuth();
-    const authRef = doc(AuthorizationsCollection, authRequest.uniqueId);
-    await setDoc(authRef, authRequest);
-}
-
-export async function getPendingAuthorizations(): Promise<AuthorizationRequest[]> {
-    await waitForAuth();
-    const snapshot = await getDocs(AuthorizationsCollection);
-    return snapshot.docs.map(doc => doc.data() as AuthorizationRequest);
-}
-
-export async function getAuthorizationHistory(): Promise<AuthorizationRecord[]> {
-    await waitForAuth();
-    const q = query(AuthorizationHistoryCollection);
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a,b) => b.processedAt - a.processedAt);
-}
-
-export async function approveSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
-    await waitForAuth();
-    const batch = writeBatch(db);
-    
-    // 1. Update the task to 'Suspended'
-    const taskRef = doc(TasksCollection, request.uniqueId);
-    batch.update(taskRef, {
-        status: 'Suspendida',
-        suspensionReason: request.suspensionReason,
-        accumulatedTime: request.accumulatedTime, // Use the already calculated time
-        lastStartTime: null,
-        suspensionTimestamp: Date.now(),
-    });
-
-    // 2. Delete the pending authorization
-    const authRef = doc(AuthorizationsCollection, request.uniqueId);
-    batch.delete(authRef);
-
-    // 3. Create a history record
-    const historyRef = doc(AuthorizationHistoryCollection);
-    const historyRecord: Omit<AuthorizationRecord, 'id'> = {
-        status: 'Aprobada' as const,
-        processedBy: coordinatorId,
-        processedAt: Date.now(),
-        // Copy relevant fields from the original request:
-        uniqueId: request.uniqueId,
-        userId: request.userId,
-        otId: request.otId,
-        taskName: request.taskName,
-        requestTime: request.requestTime,
-        suspensionReason: request.suspensionReason,
-    };
-    batch.set(historyRef, historyRecord);
-
-
-    await batch.commit();
-}
-
-export async function rejectSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
-    await waitForAuth();
-    const batch = writeBatch(db);
-
-    // 1. Revert the task status to 'En Proceso'
-    const taskRef = doc(TasksCollection, request.uniqueId);
-    batch.update(taskRef, {
-        status: 'En Proceso', // Reverted by client-side logic
-        requestTime: null, // Clear the request time
-    });
-
-    // 2. Delete the pending authorization
-    const authRef = doc(AuthorizationsCollection, request.uniqueId);
-    batch.delete(authRef);
-
-    // 3. Create a history record
-    const historyRef = doc(AuthorizationHistoryCollection); // Auto-generates a unique ID
-    const historyRecord: Omit<AuthorizationRecord, 'id'> = {
-        status: 'Rechazada' as const,
-        processedBy: coordinatorId,
-        processedAt: Date.now(),
-        // Copy relevant fields from the original request
-        uniqueId: request.uniqueId,
-        userId: request.userId,
-        otId: request.otId,
-        taskName: request.taskName,
-        requestTime: request.requestTime,
-        suspensionReason: request.suspensionReason,
-    };
-    batch.set(historyRef, historyRecord);
-
-    await batch.commit();
-}
-
-
-// --- Reassignment ---
-export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Promise<void> {
-    await waitForAuth();
-    const batch = writeBatch(db);
-    const now = Date.now();
-    const timeWorkedByPreviousUser = task.accumulatedTime || 0;
-    const transferId = task.transferId || `${task.uniqueId}-transfer-${now}`;
-
-    // 1. Mark the original task segment as 'Transferida'
-    const originalTaskCompletion: CompletedTask = {
-        ...(task as CompletedTask),
-        status: 'Finalizada',
-        completionStatus: 'Transferida',
-        actualTime: timeWorkedByPreviousUser, // This segment's contribution
-        completionTimestamp: now,
-        date: new Date(now).toLocaleDateString('es-AR'),
-        transferId: transferId,
-        transferInfo: {
-            ...task.transferInfo,
-            toUserId: newUserId,
-        },
-    };
-    const oldTaskRef = doc(TasksCollection, task.uniqueId);
-    batch.set(oldTaskRef, originalTaskCompletion);
-    
-    // 2. Create a new task for the new user, marking it as 'Recibida'
-    const newTaskId = `${task.otId}-${task.details.task}-${newUserId}-${now}`;
-    const newTask: CurrentTaskInfo = {
-        ...task,
-        uniqueId: newTaskId,
-        userId: newUserId,
-        status: 'Pendiente',
-        startTime: now,
-        lastStartTime: null,
-        accumulatedTime: 0, 
-        completionStatus: 'Recibida',
-        transferId: transferId,
-        transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
-        elapsedTime: timeWorkedByPreviousUser, // This is the inherited time.
-        originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
-    };
-    const newTaskRef = doc(TasksCollection, newTaskId);
-    batch.set(newTaskRef, newTask);
-
-    await batch.commit();
-}
-
-
-
-// --- Daily Activity Logging ---
+// --- Daily Activity Management ---
 export async function logDailyActivity(activity: Partial<DailyActivity>): Promise<void> {
     await addDoc(DailyActivityCollection, activity);
 }
@@ -1152,7 +1011,7 @@ export async function startActivity(activity: Omit<DailyActivity, 'id' | 'status
     const userSession: UserSession = {
         id,
         userId: activity.userId,
-        type: activity.type === 'pause' ? 'pause' : activity.type === 'lunch' ? 'lunch' : activity.type,
+        type: activity.type === 'pause' ? 'pause' : activity.type === 'lunch' ? 'lunch' : activity.type as any,
         startTime: activity.startTime,
         endTime: null,
         duration: null,
@@ -1220,7 +1079,6 @@ export async function getAggregatedActivityForUser(
     const completedTasksSnapshot = await getDocs(completedTasksQuery);
     const completedTasks = completedTasksSnapshot.docs.map(doc => doc.data() as CompletedTask);
 
-    // Helper: build list of jornada windows per day in dateRange
     const WORKDAY_SECONDS = 9 * 3600; 
 
     const clipToRange = (start: number, end: number, rangeStart: number, rangeEnd: number) => {
@@ -1233,16 +1091,16 @@ export async function getAggregatedActivityForUser(
     let pausedTimeSeconds = 0;
     let lunchTimeSeconds = 0;
     const pausesByReason: Record<string, number> = {};
-    const daysWithActivity = new Set<string>();
+    
+    // Stats map for daily breakdown
+    const dayStats: Record<string, { operative: number, paused: number, lunch: number, taskRatios: number[] }> = {};
 
     allSessions.forEach(session => {
         if (!session.startTime || !session.endTime) return;
         
-        // Determinar el día de esta sesión (en zona horaria local)
         const dateKey = new Date(session.startTime).toISOString().split('T')[0];
-        daysWithActivity.add(dateKey);
+        if (!dayStats[dateKey]) dayStats[dateKey] = { operative: 0, paused: 0, lunch: 0, taskRatios: [] };
 
-        // Crear la ventana teórica de jornada para ese día específico
         const dayStart = new Date(dateKey + 'T08:00:00').getTime();
         const dayEnd = new Date(dateKey + 'T18:00:00').getTime();
 
@@ -1252,14 +1110,52 @@ export async function getAggregatedActivityForUser(
             
             if (session.type === 'work') {
                 operativeTimeSeconds += clippedSec;
+                dayStats[dateKey].operative += clippedSec;
             } else if (session.type === 'pause') {
                 pausedTimeSeconds += clippedSec;
+                dayStats[dateKey].paused += clippedSec;
                 if (session.reason) pausesByReason[session.reason] = (pausesByReason[session.reason] || 0) + clippedSec;
             } else if (session.type === 'lunch') {
                 lunchTimeSeconds += clippedSec;
+                dayStats[dateKey].lunch += clippedSec;
             }
         }
     });
+
+    completedTasks.forEach(t => {
+        const dateKey = new Date(t.completionTimestamp).toISOString().split('T')[0];
+        if (dayStats[dateKey]) {
+            const actual = t.actualTime;
+            const suggested = t.suggestedTime;
+            if (typeof suggested === 'number' && suggested > 0 && typeof actual === 'number') {
+                dayStats[dateKey].taskRatios.push(actual / (suggested * 3600));
+            }
+        }
+    });
+
+    const dailyBreakdown: DailyBreakdownEntry[] = Object.entries(dayStats).map(([date, stats]) => {
+        const dead = Math.max(0, WORKDAY_SECONDS - (stats.operative + stats.paused));
+        const avgRatio = stats.taskRatios.length > 0
+            ? stats.taskRatios.reduce((a, b) => a + b, 0) / stats.taskRatios.length
+            : null;
+        
+        let perf: "Eficiente" | "Normal" | "Lento" | "N/A" = "N/A";
+        if (avgRatio !== null) {
+            if (avgRatio < 0.9) perf = "Eficiente";
+            else if (avgRatio <= 1.1) perf = "Normal";
+            else perf = "Lento";
+        }
+
+        return {
+            date,
+            operativeHours: stats.operative / 3600,
+            deadHours: dead / 3600,
+            performance: perf
+        };
+    }).sort((a, b) => b.date.localeCompare(a.date));
+
+    // Global dead time is sum of daily dead times for active days
+    const deadTimeSeconds = dailyBreakdown.reduce((sum, d) => sum + (d.deadHours * 3600), 0);
 
     const performanceRatios = completedTasks
         .map(t => {
@@ -1271,11 +1167,6 @@ export async function getAggregatedActivityForUser(
             return null;
         })
         .filter((r): r is number => r !== null);
-
-    // ESCALÓN FINAL: Lógica de Tiempo Muerto basada solo en días activos
-    const daysCount = daysWithActivity.size;
-    const theoreticalWorkSeconds = daysCount * WORKDAY_SECONDS;
-    const deadTimeSeconds = Math.max(0, theoreticalWorkSeconds - (operativeTimeSeconds + pausedTimeSeconds));
 
     const avgRatio = performanceRatios.length > 0
         ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length
@@ -1296,6 +1187,7 @@ export async function getAggregatedActivityForUser(
         deadTimeHours: deadTimeSeconds / 3600,
         avgPerformance,
         pausesByReason,
+        dailyBreakdown
     };
 }
 
@@ -2887,7 +2779,10 @@ export async function deleteTaskSession(taskId: string, sessionId: string): Prom
         });
     });
 
-     await reEvaluateOtStatus((await getDoc(doc(TasksCollection, taskId))).data()?.otId);
+     const taskSnap = await getDoc(doc(TasksCollection, taskId));
+     if (taskSnap.exists()) {
+        await reEvaluateOtStatus(taskSnap.data().otId);
+     }
 }
 
 export async function addTaskSession(data: {
@@ -2996,7 +2891,7 @@ export async function addTaskSession(data: {
             const userSession: UserSession = {
                 id,
                 userId,
-                type,
+                type: type === 'pause' ? 'pause' : 'lunch',
                 startTime,
                 endTime,
                 duration: newDuration,

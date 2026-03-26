@@ -17,12 +17,15 @@ import {
     Skull,
     Trophy,
     ChevronsUpDown,
-    Search
+    Search,
+    Info,
+    History
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { format, startOfMonth, startOfToday, endOfDay, startOfDay } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
@@ -31,7 +34,7 @@ import { userDatabase } from '@/lib/mock-data';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, getDocs } from 'firebase/firestore';
 import { getAggregatedActivityForUser, onUserMetadataChange } from '@/lib/firestore';
-import type { OT, CompletedTask, AggregatedActivity } from '@/lib/types';
+import type { OT, CompletedTask, AggregatedActivity, DailyBreakdownEntry } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
 type SortableColumn = 'operativeTimeHours' | 'deadTimeHours' | 'avgPerformance';
@@ -101,15 +104,13 @@ export default function ReportsPage() {
     // Data State
     const [kpiTasks, setKpiTasks] = useState<CompletedTask[]>([]);
     const [operatorActivityData, setOperatorActivityData] = useState<Record<string, AggregatedActivity>>({});
-    const [costOts, setCostOts] = useState<OT[]>([]);
-    const [costTasksForOts, setCostTasksForOts] = useState<Record<string, CompletedTask[]>>({});
     
     // UI State
     const [reportDateRange, setReportDateRange] = useState<DateRange | undefined>(undefined);
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
     const [sortConfig, setSortConfig] = useState<{ key: SortableColumn, direction: SortDirection }>({ key: 'avgPerformance', direction: 'asc' });
-    const [costSearchQuery, setCostSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(true);
+    const [selectedOperatorDetail, setSelectedOperatorDetail] = useState<{ name: string, breakdown: DailyBreakdownEntry[] } | null>(null);
 
     // Initial setup
     useEffect(() => {
@@ -170,30 +171,13 @@ export default function ReportsPage() {
             });
             setOperatorActivityData(activityMap);
 
-            // 3. Cost Analysis data
-            const otIdsInPeriod = [...new Set(finalizedTasks.map(t => t.otId))];
-            if (otIdsInPeriod.length > 0) {
-                const otsInPeriod = allOts.filter(ot => otIdsInPeriod.includes(ot.id));
-                setCostOts(otsInPeriod);
-
-                const tasksByOt: Record<string, CompletedTask[]> = {};
-                finalizedTasks.forEach(t => {
-                    if (!tasksByOt[t.otId]) tasksByOt[t.otId] = [];
-                    tasksByOt[t.otId].push(t);
-                });
-                setCostTasksForOts(tasksByOt);
-            } else {
-                setCostOts([]);
-                setCostTasksForOts({});
-            }
-
         } catch (error) {
             console.error("Error loading reports data:", error);
             toast({ title: "Error", description: "No se pudieron cargar los datos del reporte.", variant: "destructive" });
         } finally {
             setIsLoading(false);
         }
-    }, [reportDateRange, allOts, activeOperators, toast]);
+    }, [reportDateRange, activeOperators, toast]);
 
     useEffect(() => {
         if (reportDateRange?.from && activeOperators.length > 0) {
@@ -271,8 +255,10 @@ export default function ReportsPage() {
         doc.setFontSize(18);
         doc.text("Informe de Rendimiento Global - ALB Manager", 14, 20);
         doc.setFontSize(10);
-        doc.text(`Período: ${format(reportDateRange?.from || new Date(), 'dd/MM/yyyy')} - ${format(reportDateRange?.to || new Date(), 'dd/MM/yyyy')}`, 14, 28);
+        const dateRangeStr = `${format(reportDateRange?.from || new Date(), 'dd/MM/yyyy')} - ${format(reportDateRange?.to || new Date(), 'dd/MM/yyyy')}`;
+        doc.text(`Período: ${dateRangeStr}`, 14, 28);
 
+        // Main Summary Table
         autoTable(doc, {
             startY: 35,
             head: [['Operario', 'T. Operativo', 'T. Muerto', 'Calificación']],
@@ -281,7 +267,34 @@ export default function ReportsPage() {
                 formatHoursAndMinutes(op.operativeTimeHours),
                 formatHoursAndMinutes(op.deadTimeHours),
                 op.avgPerformance
-            ])
+            ]),
+            headStyles: { fillColor: [58, 68, 74] }
+        });
+
+        // Audit Annexes: One page per operator
+        operatorPerformance.forEach(op => {
+            const activity = operatorActivityData[op.id];
+            if (!activity || activity.dailyBreakdown.length === 0) return;
+            
+            doc.addPage();
+            doc.setFontSize(14);
+            doc.text(`Anexo de Auditoría: ${op.name}`, 14, 20);
+            doc.setFontSize(10);
+            doc.text(`Período: ${dateRangeStr}`, 14, 28);
+            doc.text(`Total Acumulado: ${formatHoursAndMinutes(op.operativeTimeHours)} Operativo | ${formatHoursAndMinutes(op.deadTimeHours)} Muerto`, 14, 34);
+
+            autoTable(doc, {
+                startY: 40,
+                head: [['Fecha', 'T. Operativo', 'T. Muerto', 'Calificación']],
+                body: activity.dailyBreakdown.map(d => [
+                    format(new Date(d.date + 'T12:00:00'), 'dd/MM/yyyy'),
+                    formatHoursAndMinutes(d.operativeHours),
+                    formatHoursAndMinutes(d.deadHours),
+                    d.performance
+                ]),
+                styles: { fontSize: 8 },
+                headStyles: { fillColor: [58, 68, 74] }
+            });
         });
 
         doc.save(`rendimiento_planta_${format(new Date(), 'yyyyMMdd')}.pdf`);
@@ -355,7 +368,7 @@ export default function ReportsPage() {
                     <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                         <div>
                             <CardTitle>Rendimiento por Operario (Días Activos)</CardTitle>
-                            <CardDescription>El tiempo muerto solo se computa en días con actividad marcada.</CardDescription>
+                            <CardDescription>Haga clic en los tiempos para ver el respaldo día por día.</CardDescription>
                         </div>
                         <div className="flex gap-2">
                             <Select value={performanceFilter} onValueChange={setPerformanceFilter}>
@@ -368,7 +381,7 @@ export default function ReportsPage() {
                                 </SelectContent>
                             </Select>
                             <Button variant="outline" onClick={handleExportPDF}>
-                                <Download className="mr-2 h-4 w-4" /> PDF
+                                <Download className="mr-2 h-4 w-4" /> PDF con Auditoría
                             </Button>
                         </div>
                     </div>
@@ -387,16 +400,36 @@ export default function ReportsPage() {
                             {isLoading ? (
                                 <TableRow><TableCell colSpan={4} className="h-48 text-center"><Loader2 className="animate-spin mx-auto text-primary" /></TableCell></TableRow>
                             ) : operatorPerformance.length > 0 ? (
-                                operatorPerformance.map(op => (
-                                    <TableRow key={op.id} className="hover:bg-muted/30 h-16">
-                                        <TableCell className="font-bold pl-6 text-base">{op.name}</TableCell>
-                                        <TableCell>{formatHoursAndMinutes(op.operativeTimeHours)}</TableCell>
-                                        <TableCell className={cn("font-medium", op.deadTimeHours > 1 ? "text-destructive" : "text-muted-foreground")}>
-                                            {formatHoursAndMinutes(op.deadTimeHours)}
-                                        </TableCell>
-                                        <TableCell><Badge className={cn("h-7 px-4", getPerformanceColor(op.avgPerformance))}>{op.avgPerformance}</Badge></TableCell>
-                                    </TableRow>
-                                ))
+                                operatorPerformance.map(op => {
+                                    const activity = operatorActivityData[op.id];
+                                    return (
+                                        <TableRow key={op.id} className="hover:bg-muted/30 h-16 group">
+                                            <TableCell className="font-bold pl-6 text-base">{op.name}</TableCell>
+                                            <TableCell 
+                                                className="cursor-pointer hover:text-primary transition-colors font-mono"
+                                                onClick={() => setSelectedOperatorDetail({ name: op.name, breakdown: activity?.dailyBreakdown || [] })}
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    {formatHoursAndMinutes(op.operativeTimeHours)}
+                                                    <Info className="h-3 w-3 opacity-0 group-hover:opacity-50" />
+                                                </div>
+                                            </TableCell>
+                                            <TableCell 
+                                                className={cn(
+                                                    "font-mono cursor-pointer hover:text-destructive transition-colors", 
+                                                    op.deadTimeHours > 1 ? "text-destructive" : "text-muted-foreground"
+                                                )}
+                                                onClick={() => setSelectedOperatorDetail({ name: op.name, breakdown: activity?.dailyBreakdown || [] })}
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    {formatHoursAndMinutes(op.deadTimeHours)}
+                                                    <Info className="h-3 w-3 opacity-0 group-hover:opacity-50" />
+                                                </div>
+                                            </TableCell>
+                                            <TableCell><Badge className={cn("h-7 px-4", getPerformanceColor(op.avgPerformance))}>{op.avgPerformance}</Badge></TableCell>
+                                        </TableRow>
+                                    )
+                                })
                             ) : (
                                 <TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground">No hay operarios activos en este período.</TableCell></TableRow>
                             )}
@@ -404,6 +437,52 @@ export default function ReportsPage() {
                     </Table>
                 </CardContent>
             </Card>
+
+            {/* Diálogo de Auditoría Diaria */}
+            <Dialog open={!!selectedOperatorDetail} onOpenChange={(open) => !open && setSelectedOperatorDetail(null)}>
+                <DialogContent className="sm:max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <History className="h-5 w-5 text-primary" />
+                            Detalle de Auditoría: {selectedOperatorDetail?.name}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Respaldo de actividad diaria del período seleccionado.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-[60vh] overflow-y-auto pr-2">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead>T. Operativo</TableHead>
+                                    <TableHead>T. Muerto</TableHead>
+                                    <TableHead>Calificación</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {selectedOperatorDetail?.breakdown.map((day) => (
+                                    <TableRow key={day.date}>
+                                        <TableCell className="font-medium capitalize">{format(new Date(day.date + 'T12:00:00'), 'EEE dd/MM', { locale: es })}</TableCell>
+                                        <TableCell className="font-mono">{formatHoursAndMinutes(day.operativeHours)}</TableCell>
+                                        <TableCell className={cn("font-mono", day.deadHours > 1 ? "text-destructive" : "text-muted-foreground")}>
+                                            {formatHoursAndMinutes(day.deadHours)}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge variant="outline" className={cn(getPerformanceColor(day.performance), "bg-transparent")}>
+                                                {day.performance}
+                                            </Badge>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setSelectedOperatorDetail(null)}>Cerrar Detalle</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

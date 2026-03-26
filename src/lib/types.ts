@@ -403,7 +403,7 @@ export interface HistorialMovimientoAlmacen {
   };
   userId: string;
   userName: string;
-  notas?: string;
+  notes?: string;
 }
 
 export interface StockItem {
@@ -503,7 +503,7 @@ export interface Impulsor extends StockItem {
 
 interface MovimientoBase {
     fecha: number;
-    notas?: string;
+    notes?: string;
 }
 
 export interface ImpulsorConsumptionData extends MovimientoBase {
@@ -685,6 +685,26 @@ export interface TimelineEvent {
     details?: OTDetails;
 }
 
+// --- Performance and Audit Trail ---
+
+export interface DailyBreakdownEntry {
+    date: string; // YYYY-MM-DD
+    operativeHours: number;
+    deadHours: number;
+    performance: "Eficiente" | "Normal" | "Lento" | "N/A";
+}
+
+export interface AggregatedActivity {
+    totalTasks: number;
+    operativeTimeHours: number;
+    pausedTimeHours: number;
+    lunchTimeHours: number;
+    deadTimeHours: number;
+    avgPerformance: "Eficiente" | "Normal" | "Lento" | "N/A";
+    pausesByReason: Record<string, number>;
+    dailyBreakdown: DailyBreakdownEntry[];
+}
+
 // --- Form and other specific types ---
 
 export interface RequirementFormData {
@@ -811,14 +831,4 @@ export interface DailyActivity {
     duration?: number; // in seconds
     status: 'active' | 'completed';
     reason?: string; // For pauses
-}
-
-export interface AggregatedActivity {
-    totalTasks: number;
-    operativeTimeHours: number;
-    pausedTimeHours: number;
-    lunchTimeHours: number;
-    deadTimeHours: number;
-    avgPerformance: "Eficiente" | "Normal" | "Lento" | "N/A";
-    pausesByReason: Record<string, number>;
 }
