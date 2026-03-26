@@ -287,12 +287,6 @@ export interface Specification {
   autoSelectTask: boolean;
 }
 
-export interface Contact {
-  name: string;
-  phone?: string;
-  email?: string;
-}
-
 export interface Client {
   name: string;
   tradeName: string;
@@ -403,7 +397,7 @@ export interface HistorialMovimientoAlmacen {
   };
   userId: string;
   userName: string;
-  notes?: string;
+  notas?: string;
 }
 
 export interface StockItem {
@@ -503,7 +497,7 @@ export interface Impulsor extends StockItem {
 
 interface MovimientoBase {
     fecha: number;
-    notes?: string;
+    notas?: string;
 }
 
 export interface ImpulsorConsumptionData extends MovimientoBase {

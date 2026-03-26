@@ -541,7 +541,7 @@ const RegistrarConsumoDialog = ({ isOpen, onOpenChange, alambres }: { isOpen: bo
                 alambreId: selectedAlambreId,
                 consumoKg: consumoCalculado,
                 fecha: finalDate.getTime(),
-                notas,
+                notes:,
             }, user);
             
             toast({

@@ -143,7 +143,7 @@ export default function AlambresHistoryPage() {
             'OT Asociada': item.otInfo?.id || 'N/A',
             'Cliente OT': item.otInfo?.cliente || 'N/A',
             'Usuario': item.userName,
-            'Notas': item.notes || '',
+            'Notas': item.notas || '',
         }));
         
         const ws = XLSX.utils.json_to_sheet(dataToExport);
@@ -224,7 +224,7 @@ export default function AlambresHistoryPage() {
                                         ) : (<span className="text-muted-foreground">N/A</span>)}
                                     </TableCell>
                                     <TableCell>{mov.userName}</TableCell>
-                                    <TableCell className="text-xs text-muted-foreground">{mov.notes}</TableCell>
+                                    <TableCell className="text-xs text-muted-foreground">{mov.notas}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
