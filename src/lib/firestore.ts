@@ -370,15 +370,12 @@ export async function getOts(): Promise<OT[]> {
 
 /**
  * Lógica de numeración automática sugerida.
- * Busca la última OT registrada cuyo prefijo de año sea menor o igual al actual
- * para evitar que OTs de prueba (ej: 29-9999) contaminen la secuencia real.
  */
 export async function getNextOtNumber(): Promise<string> {
     await waitForAuth();
     const now = new Date();
     const currentYearPrefix = now.getFullYear().toString().slice(-2); // "26"
     
-    // Consultamos las últimas OTs. Traemos 50 para filtrar con seguridad en memoria.
     const q = query(OTsCollection, orderBy('id', 'desc'), limit(50));
     const snapshot = await getDocs(q);
     
@@ -386,14 +383,11 @@ export async function getNextOtNumber(): Promise<string> {
     
     snapshot.forEach(doc => {
         const id = doc.id;
-        // Buscamos el patrón YY-NNNN
         const match = id.match(/^(\d{2})-(\d+)$/);
         if (match) {
             const prefix = match[1];
             const sequence = parseInt(match[2], 10);
             
-            // Regla de Oro: Solo consideramos OTs cuyo año sea menor o igual al actual.
-            // Esto deja fuera a la OT 29-9999 si estamos en el 2026.
             if (prefix <= currentYearPrefix) {
                 if (sequence > maxSequence) {
                     maxSequence = sequence;
@@ -402,7 +396,6 @@ export async function getNextOtNumber(): Promise<string> {
         }
     });
 
-    // Si no hay OTs que cumplan la regla, empezamos en 1.
     const nextSequence = maxSequence > 0 ? maxSequence + 1 : 1;
     return `${currentYearPrefix}-${nextSequence}`;
 }
@@ -462,7 +455,6 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
     const milestones = { ingreso: Date.now() };
     
     // --- BÚSQUEDA HÍBRIDA PASO 1 ---
-    // Incluimos ID, Nombre del Cliente y Código del Cliente (si existe)
     const searchString = `${ot.id} ${ot.cliente || ''} ${ot.codCliente || ''}`;
     const keywords = generateKeywords(searchString);
 
@@ -1319,15 +1311,21 @@ export async function getAggregatedActivityForUser(
 }
 
 /**
- * Script de migración masiva para alimentar la colección plana 'user_sessions'
- * a partir de los datos históricos fragmentados.
+ * Script de migración profunda: puebla 'user_sessions' recuperando datos faltantes de las OTs.
  */
 export async function runUserSessionsMigration(): Promise<{ activityCount: number; sessionCount: number }> {
     await waitForAuth();
     let activityCount = 0;
     let sessionCount = 0;
 
-    // 1. Migrar daily_activity (Pausas y Almuerzos)
+    // 1. Precargar mapa de OTs para búsqueda instantánea
+    const otsSnapshot = await getDocs(collection(db, 'ots'));
+    const otsMap = new Map<string, OT>();
+    otsSnapshot.forEach(docSnap => {
+        otsMap.set(docSnap.id, docSnap.data() as OT);
+    });
+
+    // 2. Migrar daily_activity (Pausas y Almuerzos)
     const activitiesSnapshot = await getDocs(collection(db, 'daily_activity'));
     const activityBatch = writeBatch(db);
     activitiesSnapshot.forEach(docSnap => {
@@ -1350,7 +1348,7 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
     });
     if (activityCount > 0) await activityBatch.commit();
 
-    // 2. Migrar historiales de tareas (Sesiones de trabajo)
+    // 3. Migrar historiales de tareas (Migración Profunda)
     const tasksSnapshot = await getDocs(collection(db, 'tasks'));
     for (const taskDoc of tasksSnapshot.docs) {
         const taskData = taskDoc.data() as CurrentTaskInfo;
@@ -1362,16 +1360,19 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
         const taskBatch = writeBatch(db);
         let batchSize = 0;
         
+        // RECUPERACIÓN PROFUNDA: Intentar sacar datos de la OT si no están en la tarea
+        const otData = otsMap.get(taskData.otId);
+        const otCliente = otData?.cliente || taskData.details?.cliente || null;
+        const otEquipo = otData 
+            ? `${otData.type} ${otData.power} ${otData.rpm} RPM`
+            : (taskData.details?.type ? `${taskData.details.type} ${taskData.details.power} ${taskData.details.rpm} RPM` : null);
+
         historySnapshot.forEach(historyDoc => {
             const hData = historyDoc.data() as TaskHistoryDetail;
             if (hData.type !== 'session' || !hData.startTime || !hData.endTime) return;
 
             const sessionRef = doc(db, 'user_sessions', historyDoc.id);
             
-            // Extract flat OT info if available in details
-            const otCliente = taskData.details?.cliente || null;
-            const otEquipo = taskData.details?.type ? `${taskData.details.type} ${taskData.details.power} ${taskData.details.rpm} RPM` : null;
-
             const userSession: UserSession = {
                 id: historyDoc.id,
                 userId: taskData.userId,
@@ -1381,8 +1382,8 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
                 duration: hData.duration,
                 taskId: taskDoc.id,
                 otId: taskData.otId,
-                otCliente, // Denormalized field
-                otEquipo,  // Denormalized field
+                otCliente, 
+                otEquipo,  
                 taskName: taskData.taskName || availableTasks.find(t => t.id === taskData.details.task)?.label || null,
                 processedAt: Date.now(),
             };
