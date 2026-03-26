@@ -956,6 +956,8 @@ export async function recordWorkSession(data: {
     userId: string;
     taskId: string;
     otId: string;
+    otCliente: string; // New flat data
+    otEquipo: string;  // New flat data
     taskName: string;
     startTime: number;
     endTime: number;
@@ -988,6 +990,8 @@ export async function recordWorkSession(data: {
         duration: data.duration,
         taskId: data.taskId,
         otId: data.otId,
+        otCliente: data.otCliente,
+        otEquipo: data.otEquipo,
         taskName: data.taskName,
         processedAt: Date.now(),
     };
@@ -1114,7 +1118,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         },
     };
     const oldTaskRef = doc(TasksCollection, task.uniqueId);
-    batch.set(oldOldTaskRef, originalTaskCompletion);
+    batch.set(oldTaskRef, originalTaskCompletion);
     
     // 2. Create a new task for the new user, marking it as 'Recibida'
     const newTaskId = `${task.otId}-${task.details.task}-${newUserId}-${now}`;
@@ -1363,6 +1367,11 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
             if (hData.type !== 'session' || !hData.startTime || !hData.endTime) return;
 
             const sessionRef = doc(db, 'user_sessions', historyDoc.id);
+            
+            // Extract flat OT info if available in details
+            const otCliente = taskData.details?.cliente || null;
+            const otEquipo = taskData.details?.type ? `${taskData.details.type} ${taskData.details.power} ${taskData.details.rpm} RPM` : null;
+
             const userSession: UserSession = {
                 id: historyDoc.id,
                 userId: taskData.userId,
@@ -1372,6 +1381,8 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
                 duration: hData.duration,
                 taskId: taskDoc.id,
                 otId: taskData.otId,
+                otCliente, // Denormalized field
+                otEquipo,  // Denormalized field
                 taskName: taskData.taskName || availableTasks.find(t => t.id === taskData.details.task)?.label || null,
                 processedAt: Date.now(),
             };
@@ -2731,6 +2742,8 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
             endTime: data.endTime,
             duration: data.duration,
             otId: data.otId || undefined,
+            otCliente: data.otCliente || undefined, // New denormalized field
+            otEquipo: data.otEquipo || undefined,   // New denormalized field
             taskName: data.taskName || undefined,
             taskId: data.taskId || undefined,
             reason: data.reason || undefined,
@@ -2950,6 +2963,8 @@ export async function addTaskSession(data: {
                 duration: newDuration,
                 taskId,
                 otId: taskData.otId,
+                otCliente: taskData.details?.cliente || null, // denormalized
+                otEquipo: taskData.details?.type ? `${taskData.details.type} ${taskData.details.power} ${taskData.details.rpm} RPM` : null, // denormalized
                 taskName: taskData.taskName,
                 processedAt: Date.now(),
             };
@@ -3468,6 +3483,8 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
                 duration: Math.floor((now - (collaboratorTask.lastStartTime || collaboratorTask.startTime)) / 1000),
                 taskId: collaboratorTask.uniqueId,
                 otId: collaboratorTask.otId,
+                otCliente: collaboratorTask.details?.cliente || null,
+                otEquipo: collaboratorTask.details?.type ? `${collaboratorTask.details.type} ${collaboratorTask.details.power} ${collaboratorTask.details.rpm} RPM` : null,
                 taskName: collaboratorTask.taskName || 'Colaboración',
                 processedAt: now
             });
@@ -3499,6 +3516,8 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
             duration: Math.floor((now - (leaderTask.lastStartTime || leaderTask.startTime)) / 1000),
             taskId: leaderTask.uniqueId,
             otId: leaderTask.otId,
+            otCliente: leaderTask.details?.cliente || null,
+            otEquipo: leaderTask.details?.type ? `${leaderTask.details.type} ${leaderTask.details.power} ${leaderTask.details.rpm} RPM` : null,
             taskName: leaderTask.taskName || 'Tarea Liderada',
             processedAt: now
         });

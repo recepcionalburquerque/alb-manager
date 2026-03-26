@@ -273,12 +273,13 @@ export default function VarnishSessionPage() {
             const actualTime = totalSuggestedSeconds > 0 ? totalRealSeconds * weight : totalRealSeconds / otsInBatchWithTime.length;
             const roundedActualTime = Math.round(actualTime);
 
-            // Escalón 1: Manual recording of work session for each OT in batch
-            // Note: Since we are in an async function, we can await each call.
+            // Escalón 1 & Adjustment: Manual recording of work session for each OT in batch with flat metadata
             await recordWorkSession({
                 userId: currentUser.id,
                 taskId: pendingTaskInfo.id,
                 otId: ot.id,
+                otCliente: ot.cliente || 'N/A',
+                otEquipo: `${ot.type} ${ot.power} ${ot.rpm} RPM`,
                 taskName: 'Barnizado (Lote)',
                 startTime: sessionInfo.startTime,
                 endTime: now,

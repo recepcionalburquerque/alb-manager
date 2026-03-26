@@ -39,10 +39,16 @@ const EventIcon = ({ type }: { type: TimelineEvent['type'] }) => {
     }
 }
 
-// Helper to get equipment details from a task event
+// Helper to get equipment details from a task event using flat fields or object details
 const getEquipmentDetails = (event: TimelineEvent): string => {
     if (event.type !== 'task' && event.type !== 'suspension') return '';
     
+    // First priority: Denormalized flat fields from user_sessions (Scalable)
+    if (event.otId && event.otCliente && event.otEquipo) {
+        return `${event.otId} - ${event.otCliente} (${event.otEquipo})`;
+    }
+
+    // Fallback: Legacy task object with details
     const details = (event as any).details as OT; 
     if (!details) return event.otId || '';
 

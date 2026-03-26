@@ -37,6 +37,8 @@ export interface UserSession {
   endTime: number | null;
   duration: number | null; // in seconds
   otId?: string | null;
+  otCliente?: string | null; // New flat field
+  otEquipo?: string | null;  // New flat field
   taskId?: string | null; // uniqueId of the parent task
   taskName?: string | null;
   reason?: string | null; // For pauses
@@ -676,6 +678,8 @@ export interface TimelineEvent {
     reason?: string;
     // Task-specific
     otId?: string;
+    otCliente?: string; // New flat field
+    otEquipo?: string;  // New flat field
     taskName?: string;
     taskId?: string; // uniqueId of the parent task
     details?: OTDetails;

@@ -56,11 +56,13 @@ export default function CurrentTaskPage() {
         
         const now = Date.now();
         if (currentTaskInfo.lastStartTime) {
-            // Escalón 1: Dual Writing for the final work session
+            // Escalón 1 & Adjustment: Dual Writing for the final work session with flat metadata
             await recordWorkSession({
                 userId: currentUser.id,
                 taskId: currentTaskInfo.uniqueId,
                 otId: currentTaskInfo.otId,
+                otCliente: currentTaskInfo.details?.cliente || 'N/A',
+                otEquipo: currentTaskInfo.details?.type ? `${currentTaskInfo.details.type} ${currentTaskInfo.details.power} ${currentTaskInfo.details.rpm} RPM` : 'N/A',
                 taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
                 startTime: currentTaskInfo.lastStartTime,
                 endTime: now,
@@ -113,11 +115,13 @@ export default function CurrentTaskPage() {
                     type: 'pause'
                 });
                 if (currentTaskInfo.lastStartTime) {
-                    // Escalón 1: Dual Writing
+                    // Escalón 1 & Adjustment: Dual Writing with flat metadata
                     await recordWorkSession({
                         userId: currentUser.id,
                         taskId: currentTaskInfo.uniqueId,
                         otId: currentTaskInfo.otId,
+                        otCliente: currentTaskInfo.details?.cliente || 'N/A',
+                        otEquipo: currentTaskInfo.details?.type ? `${currentTaskInfo.details.type} ${currentTaskInfo.details.power} ${currentTaskInfo.details.rpm} RPM` : 'N/A',
                         taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
                         startTime: currentTaskInfo.lastStartTime,
                         endTime: now,
@@ -149,11 +153,13 @@ export default function CurrentTaskPage() {
                     type: 'lunch'
                 });
                  if (currentTaskInfo.lastStartTime && currentTaskInfo.status === 'En Proceso') {
-                    // Escalón 1: Dual Writing
+                    // Escalón 1 & Adjustment: Dual Writing with flat metadata
                     await recordWorkSession({
                         userId: currentUser.id,
                         taskId: currentTaskInfo.uniqueId,
                         otId: currentTaskInfo.otId,
+                        otCliente: currentTaskInfo.details?.cliente || 'N/A',
+                        otEquipo: currentTaskInfo.details?.type ? `${currentTaskInfo.details.type} ${currentTaskInfo.details.power} ${currentTaskInfo.details.rpm} RPM` : 'N/A',
                         taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
                         startTime: currentTaskInfo.lastStartTime,
                         endTime: now,
@@ -171,11 +177,13 @@ export default function CurrentTaskPage() {
                 const suspensionTimestamp = now;
                 updates = { status: newStatus, suspensionReason: payload.reason, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: suspensionTimestamp };
                  if (currentTaskInfo.lastStartTime) {
-                    // Escalón 1: Dual Writing
+                    // Escalón 1 & Adjustment: Dual Writing with flat metadata
                     await recordWorkSession({
                         userId: currentUser.id,
                         taskId: currentTaskInfo.uniqueId,
                         otId: currentTaskInfo.otId,
+                        otCliente: currentTaskInfo.details?.cliente || 'N/A',
+                        otEquipo: currentTaskInfo.details?.type ? `${currentTaskInfo.details.type} ${currentTaskInfo.details.power} ${currentTaskInfo.details.rpm} RPM` : 'N/A',
                         taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
                         startTime: currentTaskInfo.lastStartTime,
                         endTime: now,
@@ -189,11 +197,13 @@ export default function CurrentTaskPage() {
                 const requestTime = now;
                 updates = { status: newStatus, accumulatedTime: operativeTime, lastStartTime: null, requestTime };
                 if (currentTaskInfo.lastStartTime) {
-                    // Escalón 1: Dual Writing
+                    // Escalón 1 & Adjustment: Dual Writing with flat metadata
                     await recordWorkSession({
                         userId: currentUser.id,
                         taskId: currentTaskInfo.uniqueId,
                         otId: currentTaskInfo.otId,
+                        otCliente: currentTaskInfo.details?.cliente || 'N/A',
+                        otEquipo: currentTaskInfo.details?.type ? `${currentTaskInfo.details.type} ${currentTaskInfo.details.power} ${currentTaskInfo.details.rpm} RPM` : 'N/A',
                         taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'Tarea',
                         startTime: currentTaskInfo.lastStartTime,
                         endTime: now,
