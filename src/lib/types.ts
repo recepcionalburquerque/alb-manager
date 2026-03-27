@@ -287,6 +287,12 @@ export interface Specification {
   autoSelectTask: boolean;
 }
 
+export interface Contact {
+  name: string;
+  phone?: string;
+  email?: string;
+}
+
 export interface Client {
   name: string;
   tradeName: string;

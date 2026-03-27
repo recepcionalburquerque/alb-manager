@@ -77,7 +77,7 @@ import type {
     OtForReport,
     CollaborationRequest,
     CollaborationRecord,
-    HistorialMovimientosAlmacen,
+    HistorialMovimientoAlmacen,
     AlambreConsumptionData,
     AislanteConsumptionData,
     CableConsumptionData,
@@ -993,8 +993,149 @@ export async function recordWorkSession(data: {
     
     return sessionId;
 }
+// --- Authorization Management ---
+export async function createAuthorizationRequest(authRequest: AuthorizationRequest): Promise<void> {
+    await waitForAuth();
+    const authRef = doc(AuthorizationsCollection, authRequest.uniqueId);
+    await setDoc(authRef, authRequest);
+}
+
+export async function getPendingAuthorizations(): Promise<AuthorizationRequest[]> {
+    await waitForAuth();
+    const snapshot = await getDocs(AuthorizationsCollection);
+    return snapshot.docs.map(doc => doc.data() as AuthorizationRequest);
+}
+
+export async function getAuthorizationHistory(): Promise<AuthorizationRecord[]> {
+    await waitForAuth();
+    const q = query(AuthorizationHistoryCollection);
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a,b) => b.processedAt - a.processedAt);
+}
+
+export async function approveSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+    
+    // 1. Update the task to 'Suspended'
+    const taskRef = doc(TasksCollection, request.uniqueId);
+    batch.update(taskRef, {
+        status: 'Suspendida',
+        suspensionReason: request.suspensionReason,
+        accumulatedTime: request.accumulatedTime, // Use the already calculated time
+        lastStartTime: null,
+        suspensionTimestamp: Date.now(),
+    });
+
+    // 2. Delete the pending authorization
+    const authRef = doc(AuthorizationsCollection, request.uniqueId);
+    batch.delete(authRef);
+
+    // 3. Create a history record
+    const historyRef = doc(AuthorizationHistoryCollection);
+    const historyRecord: Omit<AuthorizationRecord, 'id'> = {
+        status: 'Aprobada' as const,
+        processedBy: coordinatorId,
+        processedAt: Date.now(),
+        // Copy relevant fields from the original request:
+        uniqueId: request.uniqueId,
+        userId: request.userId,
+        otId: request.otId,
+        taskName: request.taskName,
+        requestTime: request.requestTime,
+        suspensionReason: request.suspensionReason,
+    };
+    batch.set(historyRef, historyRecord);
 
 
+    await batch.commit();
+}
+
+export async function rejectSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+
+    // 1. Revert the task status to 'En Proceso'
+    const taskRef = doc(TasksCollection, request.uniqueId);
+    batch.update(taskRef, {
+        status: 'En Proceso', // Reverted by client-side logic
+        requestTime: null, // Clear the request time
+    });
+
+    // 2. Delete the pending authorization
+    const authRef = doc(AuthorizationsCollection, request.uniqueId);
+    batch.delete(authRef);
+
+    // 3. Create a history record
+    const historyRef = doc(AuthorizationHistoryCollection); // Auto-generates a unique ID
+    const historyRecord: Omit<AuthorizationRecord, 'id'> = {
+        status: 'Rechazada' as const,
+        processedBy: coordinatorId,
+        processedAt: Date.now(),
+        // Copy relevant fields from the original request
+        uniqueId: request.uniqueId,
+        userId: request.userId,
+        otId: request.otId,
+        taskName: request.taskName,
+        requestTime: request.requestTime,
+        suspensionReason: request.suspensionReason,
+    };
+    batch.set(historyRef, historyRecord);
+
+    await batch.commit();
+}
+
+
+// --- Reassignment ---
+export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Promise<void> {
+    await waitForAuth();
+    const batch = writeBatch(db);
+    const now = Date.now();
+    const timeWorkedByPreviousUser = task.accumulatedTime || 0;
+    const transferId = task.transferId || `${task.uniqueId}-transfer-${now}`;
+
+    // 1. Mark the original task segment as 'Transferida'
+    const originalTaskCompletion: CompletedTask = {
+        ...(task as CompletedTask),
+        status: 'Finalizada',
+        completionStatus: 'Transferida',
+        actualTime: timeWorkedByPreviousUser, // This segment's contribution
+        completionTimestamp: now,
+        date: new Date(now).toLocaleDateString('es-AR'),
+        transferId: transferId,
+        transferInfo: {
+            ...task.transferInfo,
+            toUserId: newUserId,
+        },
+    };
+    const oldTaskRef = doc(TasksCollection, task.uniqueId);
+    batch.set(oldTaskRef, originalTaskCompletion);
+    
+    // 2. Create a new task for the new user, marking it as 'Recibida'
+    const newTaskId = `${task.otId}-${task.details.task}-${newUserId}-${now}`;
+    const newTask: CurrentTaskInfo = {
+        ...task,
+        uniqueId: newTaskId,
+        userId: newUserId,
+        status: 'Pendiente',
+        startTime: now,
+        lastStartTime: null,
+        accumulatedTime: 0, 
+        completionStatus: 'Recibida',
+        transferId: transferId,
+        transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
+        elapsedTime: timeWorkedByPreviousUser, // This is the inherited time.
+        originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
+    };
+    const newTaskRef = doc(TasksCollection, newTaskId);
+    batch.set(newTaskRef, newTask);
+
+    await batch.commit();
+}
+
+
+
+// --- Daily Activity Logging ---
 // --- Daily Activity Management ---
 export async function logDailyActivity(activity: Partial<DailyActivity>): Promise<void> {
     await addDoc(DailyActivityCollection, activity);
