@@ -52,7 +52,7 @@ export const RegistrarConsumoSelloDialog = ({ isOpen, onOpenChange, sellos }: {
     useEffect(() => {
         if (isOpen) {
             const fetchOts = async () => {
-                const q = query(collection(db, 'ots'), where('status', '==', 'En Proceso'));
+                const q = query(collection(db, 'ots'), where('status', 'in', ['En Proceso', 'Finalizado']));
                 const snapshot = await getDocs(q);
                 setOts(snapshot.docs.map(doc => doc.data() as OT));
             };
@@ -166,7 +166,7 @@ export const RegistrarConsumoSelloDialog = ({ isOpen, onOpenChange, sellos }: {
                     {selectedOt && (
                         <div className="p-3 rounded-md border bg-muted/50 text-sm animate-in fade-in-50 space-y-1">
                             <p><span className="font-semibold">Cliente:</span> {selectedOt.cliente}</p>
-                            <p><span className="font-semibold">Equipo:</span> {selectedOt.type} ${selectedOt.power} ${selectedOt.rpm} RPM</p>
+                            <p><span className="font-semibold">Equipo:</span> {selectedOt.type} {selectedOt.power} {selectedOt.rpm} RPM</p>
                              <div className="flex items-center gap-2"><span className="font-semibold">Estado:</span> <Badge className={cn(getStatusColor(selectedOt.status))}>{selectedOt.status}</Badge></div>
                         </div>
                     )}
