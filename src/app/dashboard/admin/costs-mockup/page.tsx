@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { getOtCostDetails } from '@/lib/firestore';
 import type { OtCostDetails } from '@/lib/types';
-import { formatHoursAndMinutes, formatCurrencyARS, formatCurrencyUSD } from '@/lib/utils';
+import { formatHoursAndMinutes, formatCurrencyARS, formatCurrencyUSD, cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
