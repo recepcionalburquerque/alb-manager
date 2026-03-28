@@ -23,7 +23,9 @@ import {
     Clock,
     UserCircle,
     ChevronDown,
-    AlertTriangle
+    AlertTriangle,
+    Tag,
+    Settings
 } from 'lucide-react';
 import { getOtCostDetails } from '@/lib/firestore';
 import type { OtCostDetails } from '@/lib/types';
@@ -100,7 +102,7 @@ export default function CostsMockupPage() {
         setExtraCosts(extraCosts.filter(e => e.id !== id));
     };
 
-    // --- Lógica de Agrupación de Mano de Obra ---
+    // --- Lógica de Agrupación y Ordenamiento de Mano de Obra ---
     const laborStats = useMemo(() => {
         if (!costDetails) return [];
 
@@ -150,7 +152,20 @@ export default function CostsMockupPage() {
             group.workers[session.userName].cost += session.subtotal;
         });
 
-        return Object.values(taskGroups).sort((a, b) => a.taskName.localeCompare(b.taskName));
+        // ORDENAMIENTO LÓGICO: Usamos el orden de availableTasks
+        const taskMasterOrder = availableTasks.map(t => t.label);
+
+        return Object.values(taskGroups).sort((a, b) => {
+            const indexA = taskMasterOrder.indexOf(a.taskName);
+            const indexB = taskMasterOrder.indexOf(b.taskName);
+            
+            // Si no están en la lista (ej: tareas internas), van al final ordenadas alfabéticamente
+            if (indexA === -1 && indexB === -1) return a.taskName.localeCompare(b.taskName);
+            if (indexA === -1) return 1;
+            if (indexB === -1) return -1;
+            
+            return indexA - indexB;
+        });
     }, [costDetails]);
 
     const totals = useMemo(() => {
@@ -236,6 +251,47 @@ export default function CostsMockupPage() {
             {costDetails && totals && (
                 <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in-50 duration-500">
                     
+                    {/* RÓTULO DE IDENTIDAD (NUEVO) */}
+                    <Card className="border-none shadow-sm bg-background/50 overflow-hidden">
+                        <div className="flex flex-col md:flex-row items-center gap-6 p-4">
+                            <div className="flex items-center gap-4 border-r pr-6">
+                                <div className="bg-muted p-2 rounded-lg">
+                                    <Tag className="h-5 w-5 text-muted-foreground" />
+                                </div>
+                                <div>
+                                    <p className="text-[10px] font-black uppercase text-muted-foreground leading-none mb-1">Cliente</p>
+                                    <p className="text-xl font-black text-primary leading-none">{costDetails.ot.cliente}</p>
+                                </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-4 flex-1">
+                                <div className="space-y-1">
+                                    <p className="text-[9px] font-bold uppercase text-muted-foreground leading-none">Equipo</p>
+                                    <Badge variant="outline" className="font-bold border-primary/20 text-primary">{costDetails.ot.type}</Badge>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-[9px] font-bold uppercase text-muted-foreground leading-none">Marca</p>
+                                    <p className="text-sm font-bold">{costDetails.ot.marca || 'N/A'}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-[9px] font-bold uppercase text-muted-foreground leading-none">Potencia</p>
+                                    <p className="text-sm font-bold">{costDetails.ot.power}</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-[9px] font-bold uppercase text-muted-foreground leading-none">RPM</p>
+                                    <p className="text-sm font-bold">{costDetails.ot.rpm} RPM</p>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="text-[9px] font-bold uppercase text-muted-foreground leading-none">Tensión</p>
+                                    <p className="text-sm font-bold">{costDetails.ot.tension}</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 bg-primary/5 px-4 py-2 rounded-xl border border-primary/10">
+                                <Settings className="h-4 w-4 text-primary" />
+                                <span className="text-xs font-black font-mono text-primary">{costDetails.ot.id}</span>
+                            </div>
+                        </div>
+                    </Card>
+
                     {/* DASHBOARD DE RESULTADOS */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <Card className="bg-primary text-primary-foreground border-none shadow-xl overflow-hidden relative">
@@ -342,7 +398,7 @@ export default function CostsMockupPage() {
                             </CardContent>
                         </Card>
 
-                        {/* DESGLOSE DE MANO DE OBRA (AGRUPADO) */}
+                        {/* DESGLOSE DE MANO DE OBRA (AGRUPADO Y ORDENADO) */}
                         <Card className="border-none shadow-md">
                             <CardHeader className="bg-muted/30 border-b">
                                 <CardTitle className="text-lg flex items-center gap-2">
