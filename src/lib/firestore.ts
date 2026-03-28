@@ -3196,7 +3196,7 @@ export async function uploadEntryImageToOt(otId: string, file: File, onProgress:
 
     return new Promise((resolve, reject) => {
         uploadTask.on('state_changed', 
-            (snap) => onProgress((snap.bytesTransferred / snap.totalBytes) * 100),
+            (snap) => onProgress((snap.bytesTransferred / snapshot.totalBytes) * 100),
             (err) => reject(err),
             async () => {
                 const url = await getDownloadURL(uploadTask.snapshot.ref);
@@ -3653,7 +3653,11 @@ export async function reserveStockItem(
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -1,
             costoUnitario: stockData.costoUnitario || 0,
-            otInfo: otInfo,
+            otInfo: {
+                id: otInfo.id.toUpperCase().trim(),
+                cliente: otInfo.cliente,
+                equipo: otInfo.equipo
+            },
             userId: userId,
             userName: userName,
         };
@@ -3691,7 +3695,7 @@ export async function returnStockItem(
 export const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
-    if (label.includes('retén') || label.includes('v-ring')) return 'almacen_retenes';
+    if (label.includes('retén') || label.includes('v-ring') || label.includes('reten')) return 'almacen_retenes';
     return null;
 };
 
@@ -3752,7 +3756,7 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
     // 2. Obtener Materiales del Historial (solo consumos negativos)
     const materialsQuery = query(
         HistorialMovimientosAlmacenCollection, 
-        where('otInfo.id', '==', otId),
+        where('otInfo.id', '==', otId.toUpperCase().trim()),
         where('tipoMovimiento', '==', 'Salida por Consumo')
     );
     const materialsSnap = await getDocs(materialsQuery);
@@ -3761,7 +3765,7 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
     // 3. Obtener Sesiones de Mano de Obra
     const sessionsQuery = query(
         UserSessionsCollection, 
-        where('otId', '==', otId), 
+        where('otId', '==', otId.toUpperCase().trim()), 
         where('type', '==', 'work')
     );
     const sessionsSnap = await getDocs(sessionsQuery);

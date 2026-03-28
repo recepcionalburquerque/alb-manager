@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteField } from 'firebase/firestore';
-import type { OT, SparePartsVoucher, Rodamiento, Reten, SparePartItem, StockItem } from '@/lib/types';
+import type { OT, SparePartsVoucher, SparePartItem, StockItem } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -402,7 +402,7 @@ function VoucherEditForm({ voucher, onUpdate }: {
                     user.id,
                     user.name,
                     item.entregado_value,
-                    item.id // Este es el valeItemId para el ID de Vínculo
+                    item.id
                 );
                 
                 setEditableItems(currentItems => currentItems.map(i => 
@@ -471,7 +471,7 @@ function VoucherEditForm({ voucher, onUpdate }: {
             )}
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
                 {editableItems.map((item, index) => {
-                    const originalItem = originalItems.find(oi => oi.id === item.id) || item;
+                    const originalRequestedValue = item.solicitado_value || item.solicitado_label;
                     const isStockManaged = getCollectionForPartLabel(item.solicitado_label) !== null;
 
                     return (
@@ -483,26 +483,35 @@ function VoucherEditForm({ voucher, onUpdate }: {
                                 onCheckedChange={() => handleReserveToggle(item.id)}
                                 disabled={isLoading || item.reservado || !item.entregado_value}
                             />
-                            <Label htmlFor={`item-check-${item.id}`} className="font-semibold">{`${index + 1}. ${item.solicitado_label}`}</Label>
+                            <Label htmlFor={`item-check-${item.id}`} className="font-semibold text-xs text-muted-foreground uppercase tracking-tight">
+                                {`${index + 1}. ${item.solicitado_label}`}
+                            </Label>
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <Input
-                                value={originalItem.solicitado_label}
-                                readOnly
-                                disabled
-                                className="bg-muted/80"
-                            />
-                            <GitCompareArrows className="text-muted-foreground flex-shrink-0" />
-                            <div className="relative w-full">
+                            <div className="flex-1 space-y-1">
+                                <Label className="text-[10px] uppercase opacity-60">Solicitado</Label>
                                 <Input
-                                    placeholder="Describa el repuesto a entregar..."
+                                    value={originalRequestedValue}
+                                    readOnly
+                                    disabled
+                                    className="bg-muted/80 h-9 text-sm font-medium"
+                                />
+                            </div>
+                            <div className="pt-5">
+                                <GitCompareArrows className="text-muted-foreground flex-shrink-0" />
+                            </div>
+                            <div className="flex-1 space-y-1 relative">
+                                <Label className="text-[10px] uppercase text-primary font-bold">Entregado</Label>
+                                <Input
+                                    placeholder="Confirmar repuesto..."
                                     value={item.entregado_value}
                                     onChange={(e) => handleValueChange(item.id, e.target.value)}
                                     onFocus={(e) => { setActiveInput(item.id); handleValueChange(item.id, e.target.value); }}
                                     onBlur={() => setTimeout(() => setActiveInput(null), 150)}
                                     autoComplete="off"
                                     disabled={item.reservado || isLoading}
+                                    className="h-9 text-sm"
                                 />
                                 {activeInput === item.id && suggestions.length > 0 && isStockManaged && (
                                     <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
@@ -534,17 +543,18 @@ function VoucherEditForm({ voucher, onUpdate }: {
                                 )}
                             </div>
                              {item.reservado && (
-                                <Button variant="secondary" size="sm" onClick={() => handleReturnItem(item.id)} disabled={isLoading}>
-                                    <RefreshCw className="mr-2 h-4 w-4" />
-                                    Cambiar
-                                </Button>
+                                <div className="pt-5">
+                                    <Button variant="secondary" size="sm" onClick={() => handleReturnItem(item.id)} disabled={isLoading} className="h-9 px-3">
+                                        <RefreshCw className="h-4 w-4" />
+                                    </Button>
+                                </div>
                             )}
                         </div>
                         <Textarea
                             placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
                             value={item.notes || ''}
                             onChange={(e) => handleItemChange(item.id, 'notes', e.target.value)}
-                            className="text-xs mt-2"
+                            className="text-xs mt-2 min-h-[40px]"
                             disabled={item.reservado || isLoading}
                         />
                     </div>

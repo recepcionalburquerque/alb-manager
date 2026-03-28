@@ -364,10 +364,11 @@ export interface Pedido {
 
 export interface SparePartItem {
   id: string; // Unique ID for the item row (e.g., 'rodamiento_lm_1')
-  solicitado_label: string; // What the coordinator asked for (e.g., 'Rodamiento LM')
-  entregado_value: string; // What the buyer is providing (e.g., '6203 2RS SKF')
-  entregado_stockId: string | null; // The unique ID of the item in the stock collection (e.g., '6203-2RS-C3-SKF')
-  reservado: boolean; // Replaces 'completed'
+  solicitado_label: string; // What the item is (technical category, e.g., 'Rodamiento LM')
+  solicitado_value: string; // NEW: What the coordinator actually requested (e.g., '6203 2RS C3')
+  entregado_value: string; // What the buyer is providing (defaults to solicitado_value)
+  entregado_stockId: string | null; // The unique ID of the item in the stock collection
+  reservado: boolean; 
   notes?: string;
 }
 

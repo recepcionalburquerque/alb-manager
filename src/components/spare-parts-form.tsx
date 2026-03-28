@@ -56,15 +56,19 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
         }
 
         const items: SparePartItem[] = sparePartFields
-            .map((field, index) => ({
-                id: `${field.id}_${index}`,
-                solicitado_label: field.label,
-                entregado_value: data[field.id as keyof SparePartsFormData] || '',
-                entregado_stockId: null,
-                reservado: false,
-                notes: '',
-            }))
-            .filter(item => item.entregado_value.trim() !== '');
+            .map((field, index) => {
+                const requestedValue = data[field.id as keyof SparePartsFormData] || '';
+                return {
+                    id: `${field.id}_${index}`,
+                    solicitado_label: field.label, // "Rodamiento LM"
+                    solicitado_value: requestedValue, // Lo que el operario escribió, ej: "6203 2RS"
+                    entregado_value: requestedValue, // Por defecto igual al pedido
+                    entregado_stockId: null,
+                    reservado: false,
+                    notes: '',
+                };
+            })
+            .filter(item => item.solicitado_value.trim() !== '');
 
 
         if (items.length === 0) {
@@ -91,7 +95,7 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
                 {sparePartFields.map((field, index) => (
                     <div key={field.id} className="grid gap-1.5">
                         <Label htmlFor={field.id}>{`${index + 1}. ${field.label}`}</Label>
-                        <Input id={field.id} {...register(field.id)} />
+                        <Input id={field.id} {...register(field.id)} placeholder="Ej: 6203 2RS C3" />
                     </div>
                 ))}
             </div>
