@@ -26,7 +26,7 @@ import {
     Settings
 } from 'lucide-react';
 import { getOtCostDetails } from '@/lib/firestore';
-import type { OtCostDetails, HistorialMovimientoAlmacen, UserSession } from '@/lib/types';
+import type { OtCostDetails, HistorialMovimientoAlmacen } from '@/lib/types';
 import { formatHoursAndMinutes, formatCurrencyARS, formatCurrencyUSD, cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
@@ -36,6 +36,7 @@ import { es } from 'date-fns/locale';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { availableTasks, internalTasks, suggestedTimes } from '@/lib/constants';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { userDatabase } from '@/lib/mock-data';
 
 interface ExtraCost {
     id: string;
@@ -393,7 +394,9 @@ export default function CostsMockupPage() {
                                                                 <p className="font-bold text-sm leading-tight">{m.itemLabel}</p>
                                                                 <p className="text-[10px] text-muted-foreground uppercase">{format(new Date(m.fecha), 'dd/MM/yy')}</p>
                                                             </TableCell>
-                                                            <TableCell className="text-right font-medium">{qty}</TableCell>
+                                                            <TableCell className="text-right font-medium">
+                                                                {qty % 1 !== 0 ? qty.toFixed(3) : qty}
+                                                            </TableCell>
                                                             <TableCell className="text-right font-mono text-xs">{formatCurrencyUSD(m.costoUnitario)}</TableCell>
                                                             <TableCell className="text-right font-mono font-bold text-emerald-700">{formatCurrencyARS(subtotalARS)}</TableCell>
                                                         </TableRow>
