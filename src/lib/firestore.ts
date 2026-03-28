@@ -3196,7 +3196,7 @@ export async function uploadEntryImageToOt(otId: string, file: File, onProgress:
 
     return new Promise((resolve, reject) => {
         uploadTask.on('state_changed', 
-            (snap) => onProgress((snap.bytesTransferred / snapshot.totalBytes) * 100),
+            (snap) => onProgress((snap.bytesTransferred / snap.totalBytes) * 100),
             (err) => reject(err),
             async () => {
                 const url = await getDownloadURL(uploadTask.snapshot.ref);
