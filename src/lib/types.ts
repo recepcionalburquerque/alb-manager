@@ -27,19 +27,36 @@ export interface OTMilestones {
   retiro?: number;
 }
 
+// --- User Sessions (Flat Collection for fast reporting) ---
+
+export interface UserSession {
+  id: string; // Same as original record ID
+  userId: string;
+  type: 'work' | 'pause' | 'lunch' | 'start_workday' | 'end_workday';
+  startTime: number;
+  endTime: number | null;
+  duration: number | null; // in seconds
+  otId?: string | null;
+  otCliente?: string | null; // New flat field
+  otEquipo?: string | null;  // New flat field
+  taskId?: string | null; // uniqueId of the parent task
+  taskName?: string | null;
+  reason?: string | null; // For pauses
+  processedAt: number; // Log timestamp
+}
+
 // --- Bench Terminal Diagnosis Structure ---
 
 export interface RegistroBancoMediciones {
   umasa?: string;
   vmasa?: string;
   wmasa?: string;
-  ux?: string;
-  vy?: string;
-  wz?: string;
   uv?: string;
   uw?: string;
   vw?: string;
-  wu?: string;
+  ux?: string;
+  vy?: string;
+  wz?: string;
   l1?: string;
   l2?: string;
   l3?: string;
@@ -145,10 +162,10 @@ export interface OT {
   // Bench Terminal Data
   registroBanco?: RegistroBanco;
 
-    // New Fields for Quotations Module
+  // New Fields for Quotations Module
   readyForQuotation?: boolean;
   observacionesInternas?: string;
-  
+
   // Phase 1: Administrative Data
   montoCotizado?: number;
   nroCotizacion?: string;
@@ -661,9 +678,31 @@ export interface TimelineEvent {
     reason?: string;
     // Task-specific
     otId?: string;
+    otCliente?: string; // New flat field
+    otEquipo?: string;  // New flat field
     taskName?: string;
     taskId?: string; // uniqueId of the parent task
     details?: OTDetails;
+}
+
+// --- Performance and Audit Trail ---
+
+export interface DailyBreakdownEntry {
+    date: string; // YYYY-MM-DD
+    operativeHours: number;
+    deadHours: number;
+    performance: "Eficiente" | "Normal" | "Lento" | "N/A";
+}
+
+export interface AggregatedActivity {
+    totalTasks: number;
+    operativeTimeHours: number;
+    pausedTimeHours: number;
+    lunchTimeHours: number;
+    deadTimeHours: number;
+    avgPerformance: "Eficiente" | "Normal" | "Lento" | "N/A";
+    pausesByReason: Record<string, number>;
+    dailyBreakdown: DailyBreakdownEntry[];
 }
 
 // --- Form and other specific types ---
@@ -792,14 +831,4 @@ export interface DailyActivity {
     duration?: number; // in seconds
     status: 'active' | 'completed';
     reason?: string; // For pauses
-}
-
-export interface AggregatedActivity {
-    totalTasks: number;
-    operativeTimeHours: number;
-    pausedTimeHours: number;
-    lunchTimeHours: number;
-    deadTimeHours: number;
-    avgPerformance: "Eficiente" | "Normal" | "Lento" | "N/A";
-    pausesByReason: Record<string, number>;
 }

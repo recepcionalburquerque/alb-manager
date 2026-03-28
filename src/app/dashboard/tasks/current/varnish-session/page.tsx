@@ -15,7 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { TaskTracker } from '@/components/task-tracker';
-import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, getTasksForOt, reEvaluateOtStatus } from '@/lib/firestore';
+import { getOts, updateTask, completeTask, createAuthorizationRequest, logDailyActivity, addDoc, collection, getTasksForOt, reEvaluateOtStatus, recordWorkSession } from '@/lib/firestore';
 import { onSnapshot, query, where, doc, deleteDoc, writeBatch, getDocs, updateDoc as firestoreUpdateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { FuelCanIcon } from '@/components/icons/fuel-can-icon';
@@ -36,7 +36,7 @@ export default function VarnishSessionPage() {
     const router = useRouter();
     const routerRef = useRef(router);
 
-    // Load static data like all OTs and all tasks once
+    // Load static data
     useEffect(() => {
         const loadStaticData = async () => {
             try {
@@ -69,7 +69,6 @@ export default function VarnishSessionPage() {
         const unsubscribe = onSnapshot(q, (snapshot) => {
             if (snapshot.empty) {
                 setSessionInfo(null);
-                // Redirect if the session ends
                 routerRef.current.replace('/dashboard/tasks');
             } else {
                 const docData = snapshot.docs[0];
@@ -138,17 +137,11 @@ export default function VarnishSessionPage() {
         return allOts.filter(ot => {
             const searchMatch = ot.id.toLowerCase().includes(query) || ot.cliente?.toLowerCase().includes(query);
             if (!searchMatch) return false;
-            
             if (batchOts.some(batchOt => batchOt.id === ot.id)) return false;
 
-            // NEW LOGIC: Check against all tasks in the system
             const otTasks = tasksByOtId.get(ot.id) || [];
             const hasVarnishTask = otTasks.some(task => task.details.task === VARNISH_TASK_ID);
-            
-            // OLD LOGIC: For backwards compatibility with OTs created before the task system change
-            const hasVarnishTaskLegacy = ot.tasks?.includes(VARNISH_TASK_ID);
-
-            return hasVarnishTask || hasVarnishTaskLegacy;
+            return hasVarnishTask;
         }).slice(0, 5);
     }, [searchQuery, allOts, batchOts, tasksByOtId]);
 
@@ -156,9 +149,7 @@ export default function VarnishSessionPage() {
         if (!currentUser || !sessionInfo || !sessionInfo.uniqueId) return;
         const currentBatchIds = sessionInfo.varnishBatchOtIds || [];
         const newBatchIds = [...currentBatchIds, ot.id];
-        
         await updateTask(sessionInfo.uniqueId, { varnishBatchOtIds: newBatchIds });
-
         setSearchQuery('');
         toast({ title: `OT ${ot.id} añadida al lote.` });
     };
@@ -167,7 +158,6 @@ export default function VarnishSessionPage() {
         if (!currentUser || !sessionInfo || !sessionInfo.uniqueId) return;
         const currentBatchIds = sessionInfo.varnishBatchOtIds || [];
         const newBatchIds = currentBatchIds.filter(id => id !== otId);
-        
         await updateTask(sessionInfo.uniqueId, { varnishBatchOtIds: newBatchIds });
     };
 
@@ -193,6 +183,7 @@ export default function VarnishSessionPage() {
             case 'pause':
                 newStatus = 'Pausada';
                  if (sessionInfo.lastStartTime) {
+                    // Escalón 1: Manual activity for dual write
                     await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], startTime: Date.now(), type: 'pause' });
                 }
                 break;
@@ -211,20 +202,17 @@ export default function VarnishSessionPage() {
                 await handleFinishSession(finalTime, payload.notes);
                 return;
             case 'suspend':
-                if (payload.reason === 'final de jornada') {
-                    await logDailyActivity({ userId: currentUser.id, date: new Date().toISOString().split('T')[0], startTime: Date.now(), type: 'end_workday' });
-                }
                 newStatus = 'Suspendida';
                 updates = { suspensionReason: payload.reason, elapsedTime: finalTime, accumulatedTime: finalTime, lastStartTime: null, suspensionTimestamp: Date.now() };
                 router.push('/dashboard/tasks');
-                toast({ title: "Sesión Suspendida", description: "La sesión ha sido movida a la lista de tareas suspendidas." });
+                toast({ title: "Sesión Suspendida" });
                 break;
             case 'request_suspend':
                  newStatus = 'Esperando Autorización';
                 const requestTime = Date.now();
                 updates = { accumulatedTime: finalTime, lastStartTime: null, requestTime };
                 await createAuthorizationRequest({ ...sessionInfo, ...updates, status: newStatus, elapsedTime: finalTime, taskName: 'Sesión de Barnizado', uniqueId: sessionInfo.uniqueId, requestTime, suspensionReason: payload.reason });
-                toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
+                toast({ title: "Solicitud Enviada" });
                 break;
         }
     
@@ -244,7 +232,6 @@ export default function VarnishSessionPage() {
         const otIds = sessionInfo.varnishBatchOtIds;
         if (otIds.length === 0) return;
     
-        // 1. Fetch all pending varnish tasks for the OTs in the batch
         const tasksQuery = query(
             collection(db, 'tasks'),
             where('otId', 'in', otIds),
@@ -266,8 +253,6 @@ export default function VarnishSessionPage() {
         }
     
         const totalRealSeconds = finalTime;
-        const varnishTaskLabel = availableTasks.find(t => t.id === VARNISH_TASK_ID)?.label || 'Barnizado';
-    
         const otsInBatchWithTime = otsWithPendingTask.map(otId => {
             const otData = allOts.find(ot => ot.id === otId)!;
             const powerKey = otData.power as keyof typeof suggestedTimes;
@@ -279,42 +264,50 @@ export default function VarnishSessionPage() {
         const now = Date.now();
         const batch = writeBatch(db);
     
-        // 2. Iterate and UPDATE existing tasks
-        otsInBatchWithTime.forEach(item => {
+        for (const item of otsInBatchWithTime) {
             const ot = item.otData;
             const pendingTaskInfo = pendingTasksMap.get(ot.id);
-            if (!pendingTaskInfo) return; // Should not happen due to pre-filtering
+            if (!pendingTaskInfo) continue;
     
             const weight = totalSuggestedSeconds > 0 ? item.suggestedTimeInSeconds / totalSuggestedSeconds : 1 / otsInBatchWithTime.length;
             const actualTime = totalSuggestedSeconds > 0 ? totalRealSeconds * weight : totalRealSeconds / otsInBatchWithTime.length;
-    
+            const roundedActualTime = Math.round(actualTime);
+
+            // Escalón 1 & Adjustment: Manual recording of work session for each OT in batch with flat metadata
+            await recordWorkSession({
+                userId: currentUser.id,
+                taskId: pendingTaskInfo.id,
+                otId: ot.id,
+                otCliente: ot.cliente || 'N/A',
+                otEquipo: `${ot.type} ${ot.power} ${ot.rpm} RPM`,
+                taskName: 'Barnizado (Lote)',
+                startTime: sessionInfo.startTime,
+                endTime: now,
+                duration: roundedActualTime
+            });
+
             const taskRef = doc(db, 'tasks', pendingTaskInfo.id);
-            const updatePayload = {
+            batch.update(taskRef, {
                 status: 'Finalizada',
-                actualTime: Math.round(actualTime),
+                actualTime: roundedActualTime,
+                accumulatedTime: roundedActualTime,
                 completionTimestamp: now,
-                date: new Date().toLocaleDateString('es-AR'),
+                date: new Date(now).toLocaleDateString('es-AR'),
                 notes: notes,
                 userId: currentUser.id,
                 startTime: sessionInfo.startTime,
-            };
-    
-            batch.update(taskRef, updatePayload);
-        });
+            });
+        }
         
-        // 3. Delete the temporary session task
         const sessionTaskRef = doc(db, 'tasks', sessionInfo.uniqueId);
         batch.delete(sessionTaskRef);
     
         try {
             await batch.commit();
-            
-            // 4. Re-evaluate OT statuses after the batch commit
             for (const otId of otsWithPendingTask) {
                 await reEvaluateOtStatus(otId);
             }
-
-            toast({ title: "Sesión de Barnizado Finalizada", description: `${otsWithPendingTask.length} tareas han sido actualizadas y registradas.` });
+            toast({ title: "Sesión de Barnizado Finalizada", description: `${otsWithPendingTask.length} tareas registradas.` });
         } catch (error) {
             console.error("Error finalizing varnish session:", error);
             toast({ title: "Error", description: "No se pudo finalizar la sesión.", variant: "destructive" });

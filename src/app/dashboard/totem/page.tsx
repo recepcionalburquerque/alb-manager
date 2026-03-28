@@ -1,4 +1,3 @@
-
 // src/app/dashboard/totem/page.tsx
 'use client';
 
@@ -714,7 +713,7 @@ export default function TotemKioskPage() {
                 <div className="flex items-center gap-4">
                     {showBenchTerminalButton && (
                         <Button asChild variant="outline" size="lg" className="bg-primary/5 border-primary/20 text-primary hover:bg-primary/10 h-14 px-8 text-base font-bold shadow-sm">
-                            <Link href={`/dashboard/admin/bench-terminal?otId=${activeTask.otId}`}>
+                            <Link href={`/dashboard/admin/bench-terminal?otId=${activeTask.otId}&taskId=${activeTask.uniqueId}`}>
                                 <ClipboardList className="mr-2 h-6 w-6" />
                                 Planilla de Diagnóstico
                             </Link>

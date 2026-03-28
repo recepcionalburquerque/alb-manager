@@ -1,4 +1,4 @@
-// src/components/registrar-consumo-sellos-dialog.tsx
+// src/components/registrar-consumo-sello-dialog.tsx
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -52,7 +52,7 @@ export const RegistrarConsumoSelloDialog = ({ isOpen, onOpenChange, sellos }: {
     useEffect(() => {
         if (isOpen) {
             const fetchOts = async () => {
-                const q = query(collection(db, 'ots'), where('status', '==', 'En Proceso'));
+                const q = query(collection(db, 'ots'), where('status', 'in', ['En Proceso', 'Finalizado']));
                 const snapshot = await getDocs(q);
                 setOts(snapshot.docs.map(doc => doc.data() as OT));
             };

@@ -1,3 +1,4 @@
+
 // src/components/dashboard-nav.tsx
 'use client';
 
@@ -41,6 +42,7 @@ import {
   Tablet, 
   Briefcase,
   DollarSign,
+  Calculator,
   type LucideProps
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -166,6 +168,7 @@ const navItems: {
         { href: '/dashboard/admin/timeline-mockup', label: 'Línea de Tiempo', icon: Activity },
         { href: '/dashboard/admin/forms-mockup', label: 'Simulador de Documentos', icon: FileText },
         { href: '/dashboard/admin/bench-terminal', label: 'Terminal de Banco', icon: Tablet },
+        { href: '/dashboard/admin/sections-mockup', label: 'Calculadora de Secciones', icon: Calculator },
       ]
     },
   ],

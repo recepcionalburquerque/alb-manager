@@ -14,7 +14,7 @@ export function useNotificationCounts() {
     const [pendingCollabsCount, setPendingCollabsCount] = useState(0);
     const [pendingRequirementsCount, setPendingRequirementsCount] = useState(0);
     const [incompleteVouchersCount, setIncompleteVouchersCount] = useState(0);
-    const [pendingQuotationsCount, setPendingQuotationsCount] = useState(0);   
+    const [pendingQuotationsCount, setPendingQuotationsCount] = useState(0);
 
     const userRole = user?.role;
 
