@@ -1,3 +1,4 @@
+// src/app/dashboard/admin/costs-mockup/page.tsx
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -28,7 +29,7 @@ import {
     Settings
 } from 'lucide-react';
 import { getOtCostDetails } from '@/lib/firestore';
-import type { OtCostDetails } from '@/lib/types';
+import type { OtCostDetails, HistorialMovimientoAlmacen } from '@/lib/types';
 import { formatHoursAndMinutes, formatCurrencyARS, formatCurrencyUSD, cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
@@ -44,20 +45,6 @@ interface ExtraCost {
     amount: number;
     currency: 'ARS' | 'USD';
 }
-
-const CATEGORY_COLORS: Record<string, string> = {
-    rodamiento: "bg-blue-100 text-blue-700 border-blue-200",
-    reten: "bg-purple-100 text-purple-700 border-purple-200",
-    alambre: "bg-orange-100 text-orange-700 border-orange-200",
-    aislante: "bg-yellow-100 text-yellow-700 border-yellow-200",
-    cable: "bg-slate-100 text-slate-700 border-slate-200",
-    terminal: "bg-emerald-100 text-emerald-700 border-emerald-200",
-    bornera: "bg-pink-100 text-pink-700 border-pink-200",
-    condensador: "bg-cyan-100 text-cyan-700 border-cyan-200",
-    ventilador: "bg-indigo-100 text-indigo-700 border-indigo-200",
-    sello: "bg-teal-100 text-teal-700 border-teal-200",
-    impulsor: "bg-rose-100 text-rose-700 border-rose-200",
-};
 
 export default function CostsMockupPage() {
     const [otId, setOtId] = useState('');
@@ -101,6 +88,32 @@ export default function CostsMockupPage() {
     const handleRemoveExtra = (id: string) => {
         setExtraCosts(extraCosts.filter(e => e.id !== id));
     };
+
+    // --- Lógica de Agrupación y Ordenamiento de Materiales ---
+    const groupedMaterials = useMemo(() => {
+        if (!costDetails) return [];
+        
+        // 1. Ordenar por categoría primariamente y fecha secundariamente
+        const sorted = [...costDetails.materiales].sort((a, b) => {
+            const catCompare = a.categoria.localeCompare(b.categoria);
+            if (catCompare !== 0) return catCompare;
+            return b.fecha - a.fecha; // Más recientes primero dentro de la categoría
+        });
+
+        // 2. Asignar color intercalado por cambio de categoría
+        let currentColorIndex = 0;
+        return sorted.map((m, idx) => {
+            const isFirstOfCategory = idx === 0 || m.categoria !== sorted[idx - 1].categoria;
+            if (isFirstOfCategory && idx !== 0) {
+                currentColorIndex = (currentColorIndex + 1) % 2;
+            }
+            return {
+                ...m,
+                isFirstOfCategory,
+                colorIndex: currentColorIndex
+            };
+        });
+    }, [costDetails]);
 
     // --- Lógica de Agrupación y Ordenamiento de Mano de Obra ---
     const laborStats = useMemo(() => {
@@ -159,7 +172,6 @@ export default function CostsMockupPage() {
             const indexA = taskMasterOrder.indexOf(a.taskName);
             const indexB = taskMasterOrder.indexOf(b.taskName);
             
-            // Si no están en la lista (ej: tareas internas), van al final ordenadas alfabéticamente
             if (indexA === -1 && indexB === -1) return a.taskName.localeCompare(b.taskName);
             if (indexA === -1) return 1;
             if (indexB === -1) return -1;
@@ -251,7 +263,7 @@ export default function CostsMockupPage() {
             {costDetails && totals && (
                 <div className="max-w-6xl mx-auto space-y-8 animate-in fade-in-50 duration-500">
                     
-                    {/* RÓTULO DE IDENTIDAD (NUEVO) */}
+                    {/* RÓTULO DE IDENTIDAD */}
                     <Card className="border-none shadow-sm bg-background/50 overflow-hidden">
                         <div className="flex flex-col md:flex-row items-center gap-6 p-4">
                             <div className="flex items-center gap-4 border-r pr-6">
@@ -343,13 +355,13 @@ export default function CostsMockupPage() {
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                         
-                        {/* TABLA DE MATERIALES (USD) */}
+                        {/* TABLA DE MATERIALES (USD) - AGRUPADOS */}
                         <Card className="border-none shadow-md">
                             <CardHeader className="bg-muted/30 border-b">
                                 <CardTitle className="text-lg flex items-center gap-2">
                                     <Wrench className="h-5 w-5 text-primary" /> Desglose de Materiales
                                 </CardTitle>
-                                <CardDescription>Consumos registrados en el almacén (Precio en USD)</CardDescription>
+                                <CardDescription>Consumos agrupados por categoría (Precios en USD)</CardDescription>
                             </CardHeader>
                             <CardContent className="p-0">
                                 <Table>
@@ -362,23 +374,37 @@ export default function CostsMockupPage() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {costDetails.materiales.length > 0 ? costDetails.materiales.map((m) => {
+                                        {groupedMaterials.length > 0 ? groupedMaterials.map((m, idx) => {
                                             const qty = Math.abs(m.cantidad);
                                             const subtotalUSD = qty * (m.costoUnitario || 0);
                                             const subtotalARS = subtotalUSD * exchangeRate;
+                                            
+                                            // Sistema de colores intercalados
+                                            const badgeStyle = m.colorIndex === 0 
+                                                ? "bg-primary/10 text-primary border-primary/20" 
+                                                : "bg-accent/10 text-accent border-accent/20";
+
                                             return (
-                                                <TableRow key={m.id} className="hover:bg-muted/20">
-                                                    <TableCell className="py-3">
-                                                        <Badge variant="outline" className={cn("text-[8px] font-black uppercase mb-1 h-4", CATEGORY_COLORS[m.categoria] || "bg-gray-100")}>
-                                                            {m.categoria}
-                                                        </Badge>
-                                                        <p className="font-bold text-sm leading-tight">{m.itemLabel}</p>
-                                                        <p className="text-[10px] text-muted-foreground uppercase">{format(new Date(m.fecha), 'dd/MM/yy')}</p>
-                                                    </TableCell>
-                                                    <TableCell className="text-right font-medium">{qty}</TableCell>
-                                                    <TableCell className="text-right font-mono text-xs">{formatCurrencyUSD(m.costoUnitario)}</TableCell>
-                                                    <TableCell className="text-right font-mono font-bold text-emerald-700">{formatCurrencyARS(subtotalARS)}</TableCell>
-                                                </TableRow>
+                                                <React.Fragment key={m.id}>
+                                                    {/* Separador Visual entre categorías */}
+                                                    {m.isFirstOfCategory && idx !== 0 && (
+                                                        <TableRow className="h-4 bg-muted/10 border-t-2 border-primary/5">
+                                                            <TableCell colSpan={4} className="p-0"></TableCell>
+                                                        </TableRow>
+                                                    )}
+                                                    <TableRow className="hover:bg-muted/20">
+                                                        <TableCell className="py-3">
+                                                            <Badge variant="outline" className={cn("text-[8px] font-black uppercase mb-1 h-4", badgeStyle)}>
+                                                                {m.categoria}
+                                                            </Badge>
+                                                            <p className="font-bold text-sm leading-tight">{m.itemLabel}</p>
+                                                            <p className="text-[10px] text-muted-foreground uppercase">{format(new Date(m.fecha), 'dd/MM/yy')}</p>
+                                                        </TableCell>
+                                                        <TableCell className="text-right font-medium">{qty}</TableCell>
+                                                        <TableCell className="text-right font-mono text-xs">{formatCurrencyUSD(m.costoUnitario)}</TableCell>
+                                                        <TableCell className="text-right font-mono font-bold text-emerald-700">{formatCurrencyARS(subtotalARS)}</TableCell>
+                                                    </TableRow>
+                                                </React.Fragment>
                                             );
                                         }) : (
                                             <TableRow>
@@ -386,7 +412,7 @@ export default function CostsMockupPage() {
                                             </TableRow>
                                         )}
                                     </TableBody>
-                                    {costDetails.materiales.length > 0 && (
+                                    {groupedMaterials.length > 0 && (
                                         <TableFooter>
                                             <TableRow className="bg-muted/50">
                                                 <TableCell colSpan={3} className="text-right font-black text-[10px] uppercase">Total Materiales:</TableCell>
@@ -404,7 +430,7 @@ export default function CostsMockupPage() {
                                 <CardTitle className="text-lg flex items-center gap-2">
                                     <Users className="h-5 w-5 text-primary" /> Auditoría de Mano de Obra
                                 </CardTitle>
-                                <CardDescription>Tiempos agrupados por tarea y operario (ARS)</CardDescription>
+                                <CardDescription>Tiempos ordenados por flujo de taller (ARS)</CardDescription>
                             </CardHeader>
                             <CardContent className="p-4">
                                 <Accordion type="multiple" className="w-full space-y-2">
@@ -569,5 +595,6 @@ export default function CostsMockupPage() {
                 </div>
             )}
         </div>
+        </TooltipProvider>
     );
 }
