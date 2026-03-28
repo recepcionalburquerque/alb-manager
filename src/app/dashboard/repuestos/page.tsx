@@ -1,4 +1,3 @@
-
 // src/app/dashboard/repuestos/page.tsx
 'use client';
 
@@ -14,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteField } from 'firebase/firestore';
-import type { OT, SparePartsVoucher, Rodamiento, Reten, SparePartItem } from '@/lib/types';
+import type { OT, SparePartsVoucher, Rodamiento, Reten, SparePartItem, StockItem } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -23,7 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
-import { deleteSparePartsVoucher, updateSparePartsVoucher, reserveStockItem, returnStockItem, getCollectionForPartLabel } from '@/lib/firestore';
+import { deleteSparePartsVoucher, updateSparePartsVoucher, reserveStockItem, returnStockItem, getStockItems, getCollectionForPartLabel } from '@/lib/firestore';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -46,8 +45,6 @@ export default function RepuestosPage() {
     const { toast } = useToast();
     const [vouchers, setVouchers] = useState<SparePartsVoucher[]>([]);
     const [ots, setOts] = useState<OT[]>([]);
-    const [rodamientosStock, setRodamientosStock] = useState<Rodamiento[]>([]);
-    const [retenesStock, setRetenesStock] = useState<Reten[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingVoucher, setEditingVoucher] = useState<SparePartsVoucher | null>(null);
@@ -72,19 +69,9 @@ export default function RepuestosPage() {
             setOts(snapshot.docs.map(doc => doc.data() as OT));
         });
         
-        const rodamientosUnsubscribe = onSnapshot(collection(db, 'almacen_rodamientos'), (snapshot) => {
-            setRodamientosStock(snapshot.docs.map(doc => doc.data() as Rodamiento));
-        });
-        
-        const retenesUnsubscribe = onSnapshot(collection(db, 'almacen_retenes'), (snapshot) => {
-            setRetenesStock(snapshot.docs.map(doc => doc.data() as Reten));
-        });
-
         return () => {
             vouchersUnsubscribe();
             otsUnsubscribe();
-            rodamientosUnsubscribe();
-            retenesUnsubscribe();
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -308,8 +295,6 @@ export default function RepuestosPage() {
                         <VoucherEditForm 
                             voucher={editingVoucher} 
                             onUpdate={handleVoucherUpdate}
-                            rodamientosStock={rodamientosStock}
-                            retenesStock={retenesStock}
                         />
                     </DialogContent>
                 </Dialog>
@@ -319,19 +304,22 @@ export default function RepuestosPage() {
 }
 
 // Internal component for the edit form
-const stockManagedItems = ['rodamiento', 'retén', 'v-ring', 'alambre'];
+interface Suggestion {
+    id: string;
+    label: string;
+    stock: number;
+    isLowStock: boolean;
+}
 
-function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: { 
+function VoucherEditForm({ voucher, onUpdate }: { 
     voucher: SparePartsVoucher, 
-    onUpdate: (voucher: SparePartsVoucher, updatedItems: SparePartItem[]) => void,
-    rodamientosStock: Rodamiento[],
-    retenesStock: Reten[]
+    onUpdate: (voucher: SparePartsVoucher, updatedItems: SparePartItem[]) => void
 }) {
+    const { user } = useTabSession();
     const [editableItems, setEditableItems] = useState<SparePartItem[]>(() => JSON.parse(JSON.stringify(voucher.items))); 
-    const [suggestions, setSuggestions] = useState<any[]>([]);
+    const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
     const [activeInput, setActiveInput] = useState<string | null>(null);
     const { toast } = useToast();
-    const formRef = useRef<HTMLDivElement>(null);
     const [isLoading, setIsLoading] = useState(false);
 
     const originalItems = useMemo(() => JSON.parse(JSON.stringify(voucher.items)) as SparePartItem[], [voucher.items]);
@@ -340,106 +328,100 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
         setEditableItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, [field]: value } : item));
     };
 
-    const handleValueChange = (itemId: string, value: string) => {
+    const handleValueChange = async (itemId: string, value: string) => {
         handleItemChange(itemId, 'entregado_value', value);
         
-        const query = value.trim().toUpperCase();
+        const query = value.trim();
         if (query.length < 2) {
             setSuggestions([]);
             return;
         }
 
         const itemTypeLabel = editableItems.find(i => i.id === itemId)?.solicitado_label || '';
-        const itemType = itemTypeLabel.toLowerCase();
+        const collectionName = getCollectionForPartLabel(itemTypeLabel);
+        
+        if (!collectionName) {
+            setSuggestions([]);
+            return;
+        }
 
-        if (itemType.includes('rodamiento')) {
-            const results = rodamientosStock
-                .filter(r => (r.numeracion.toUpperCase().includes(query)) && r.cantidad > 0)
-                .sort((a, b) => a.marca.localeCompare(b.marca));
-            setSuggestions(results.map(r => ({...r, type: 'rodamiento'})));
-        } else if (itemType.includes('retén') || itemType.includes('v-ring')) {
-            const parts = query.split('-').map(p => p.trim());
-            
-            let results = retenesStock.filter(r => r.cantidad > 0);
-            
-            if (parts.length === 1 && parts[0]) {
-                 results = results.filter(r => r.medidas.toUpperCase().startsWith(parts[0]));
-            } else if (parts.length > 1) {
-                 results = results.filter(r => r.medidas.toUpperCase().startsWith(query));
-            } else {
-                results = [];
-            }
-            
-            results.sort((a, b) => {
-                const medidasA = a.medidas.split('-').map(Number);
-                const medidasB = b.medidas.split('-').map(Number);
-                if (medidasA[0] !== medidasB[0]) return medidasA[0] - medidasB[0];
-                if (medidasA[1] !== medidasB[1]) return medidasA[1] - medidasB[1];
-                return medidasA[2] - medidasB[2];
+        try {
+            const fetchedItems = await getStockItems(collectionName, query);
+            const suggestionList: Suggestion[] = fetchedItems.map(item => {
+                let label = item.id;
+                if ('numeracion' in item && 'marca' in item) label = `${item.numeracion} ${item.marca}`;
+                else if ('medidas' in item) label = item.medidas;
+                else if ('diametro' in item && 'proveedor' in item) label = `Ø ${item.diametro} (${item.proveedor})`;
+                else if ('codigoInterno' in item) label = item.codigoInterno;
+
+                return {
+                    id: item.id,
+                    label: label,
+                    stock: item.cantidad,
+                    isLowStock: item.cantidad <= item.stockMinimo,
+                };
             });
-            setSuggestions(results.map(r => ({...r, type: 'reten'})));
-        } else {
+            setSuggestions(suggestionList);
+        } catch (error) {
+            console.error("Error fetching suggestions:", error);
             setSuggestions([]);
         }
     };
     
-     const handleSuggestionClick = (itemId: string, suggestion: any) => {
-        let newValue = '';
-        if (suggestion.type === 'rodamiento') {
-            newValue = `${suggestion.numeracion} ${suggestion.marca}`;
-        } else if (suggestion.type === 'reten') {
-            newValue = suggestion.medidas;
-        }
-        handleItemChange(itemId, 'entregado_value', newValue);
+     const handleSuggestionClick = (itemId: string, suggestion: Suggestion) => {
+        handleItemChange(itemId, 'entregado_value', suggestion.label);
+        handleItemChange(itemId, 'entregado_stockId', suggestion.id);
         setSuggestions([]);
         setActiveInput(null);
     };
 
     const handleReserveToggle = async (itemId: string) => {
         const item = editableItems.find(i => i.id === itemId);
-        if (!item || !item.entregado_value) {
-            toast({ title: "Error", description: "El campo del repuesto a entregar no puede estar vacío.", variant: "destructive" });
-            return;
-        }
-    
+        if (!item || !user) return;
+
         const collectionName = getCollectionForPartLabel(item.solicitado_label);
-    
-        // Si no es un ítem de stock (ej. Tapa, etc.), solo lo marca como gestionado.
-        if (!collectionName) {
-            setEditableItems(currentItems => currentItems.map(i =>
-                i.id === itemId ? { ...i, reservado: true } : i
-            ));
-            toast({ title: "Ítem Confirmado", description: `"${item.entregado_value}" ha sido marcado como gestionado.` });
-            return;
-        }
-    
         setIsLoading(true);
         try {
-            let stockId: string;
-            const entregado = item.entregado_value.trim().toUpperCase();
-    
-            // === Lógica de los 2 IFs ===
-            if (collectionName === 'almacen_rodamientos') {
-                const parts = entregado.split(' ');
-                if (parts.length < 2) {
-                    throw new Error("Formato inválido. Use 'NUMERACION MARCA' para rodamientos.");
+            if (collectionName) {
+                const stockId = item.entregado_stockId;
+                
+                if (!stockId) {
+                    toast({ title: "Repuesto no seleccionado", description: "Por favor, seleccione un ítem de la lista de sugerencias para reservar stock.", variant: "destructive" });
+                    setIsLoading(false);
+                    return;
                 }
-                const marca = parts.pop()!;
-                const numeracion = parts.join(' ');
-                stockId = `${numeracion}-${marca}`;
+                
+                await reserveStockItem(
+                    collectionName, 
+                    stockId,
+                    {
+                        id: voucher.otId,
+                        cliente: voucher.otCliente,
+                        equipo: voucher.otEquipo
+                    },
+                    user.id,
+                    user.name,
+                    item.entregado_value,
+                    item.id // Este es el valeItemId para el ID de Vínculo
+                );
+                
+                setEditableItems(currentItems => currentItems.map(i => 
+                    i.id === itemId ? { ...i, reservado: true } : i
+                ));
+
+                toast({
+                    title: "Stock Reservado",
+                    description: `Se ha descontado una unidad de "${item.entregado_value}" y registrado en el historial.`
+                });
             } else {
-                // Para retenes, alambres, etc., el valor entregado es el ID.
-                stockId = entregado;
+                 setEditableItems(currentItems => currentItems.map(i => 
+                    i.id === itemId ? { ...i, reservado: true } : i
+                ));
+                 toast({
+                    title: "Ítem Confirmado",
+                    description: `El ítem "${item.entregado_value}" ha sido marcado como gestionado.`
+                });
             }
-    
-            // Llamada directa con el ID construido
-            await reserveStockItem(collectionName, stockId);
-    
-            setEditableItems(currentItems => currentItems.map(i =>
-                i.id === itemId ? { ...i, reservado: true, entregado_stockId: stockId } : i
-            ));
-            toast({ title: "Stock Reservado", description: `Se ha descontado una unidad de "${item.entregado_value}".` });
-    
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "Ocurrió un error inesperado.";
             toast({ title: "Error de Stock", description: errorMessage, variant: "destructive" });
@@ -454,15 +436,13 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
 
         setIsLoading(true);
         try {
-            if (item.entregado_stockId) { // Only return to stock if it has a stock ID
-                const collectionName = getCollectionForPartLabel(item.solicitado_label);
-            if (!collectionName) {
-                throw new Error("No se pudo determinar la categoría del repuesto para la devolución.");
-            }
-                await returnStockItem(collectionName, item.entregado_stockId);
+            const collectionName = getCollectionForPartLabel(item.solicitado_label);
+            
+            if (item.entregado_stockId && collectionName) {
+                await returnStockItem(collectionName, item.entregado_stockId, item.id);
                 toast({
                     title: "Stock Devuelto",
-                    description: `Se ha devuelto una unidad de "${item.entregado_value}" al inventario.`
+                    description: `Se ha devuelto la unidad al inventario y eliminado el registro del historial.`
                 });
             }
             
@@ -483,7 +463,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
     };
 
     return (
-        <div ref={formRef} className="space-y-4 pt-4 relative">
+        <div className="space-y-4 pt-4 relative">
              {isLoading && (
                 <div className="absolute inset-0 bg-white/70 flex items-center justify-center z-20">
                     <Loader2 className="h-8 w-8 animate-spin" />
@@ -492,7 +472,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
                 {editableItems.map((item, index) => {
                     const originalItem = originalItems.find(oi => oi.id === item.id) || item;
-                    const isStockManaged = stockManagedItems.some(term => item.solicitado_label.toLowerCase().includes(term));
+                    const isStockManaged = getCollectionForPartLabel(item.solicitado_label) !== null;
 
                     return (
                     <div key={item.id} className="p-3 border rounded-lg space-y-3">
@@ -508,7 +488,7 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
 
                         <div className="flex items-center gap-2">
                             <Input
-                                value={originalItem.entregado_value}
+                                value={originalItem.solicitado_label}
                                 readOnly
                                 disabled
                                 className="bg-muted/80"
@@ -526,35 +506,30 @@ function VoucherEditForm({ voucher, onUpdate, rodamientosStock, retenesStock }: 
                                 />
                                 {activeInput === item.id && suggestions.length > 0 && isStockManaged && (
                                     <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
-                                        {suggestions.map((s, idx) => {
-                                            const isLowStock = s.cantidad <= s.stockMinimo;
-                                            return (
-                                                <div
-                                                    key={idx}
-                                                    className="p-2 hover:bg-muted cursor-pointer text-sm"
-                                                    onMouseDown={() => handleSuggestionClick(item.id, s)}
-                                                >
-                                                    <div className="flex justify-between items-center">
-                                                        <p className="font-medium">{s.numeracion || s.medidas} {s.marca}</p>
-                                                        <div className="flex items-center gap-2">
-                                                            {isLowStock && 
-                                                                <TooltipProvider>
-                                                                    <Tooltip>
-                                                                        <TooltipTrigger>
-                                                                            <AlertTriangle className="h-4 w-4 text-destructive" />
-                                                                        </TooltipTrigger>
-                                                                        <TooltipContent>
-                                                                            <p>Stock bajo</p>
-                                                                        </TooltipContent>
-                                                                    </Tooltip>
-                                                                </TooltipProvider>
-                                                            }
-                                                            <span className="text-xs text-muted-foreground">Stock: {s.cantidad}</span>
-                                                        </div>
+                                        {suggestions.map((s, idx) => (
+                                            <div
+                                                key={idx}
+                                                className="p-2 hover:bg-muted cursor-pointer text-sm"
+                                                onMouseDown={() => handleSuggestionClick(item.id, s)}
+                                            >
+                                                <div className="flex justify-between items-center">
+                                                    <p className="font-medium">{s.label}</p>
+                                                    <div className="flex items-center gap-2">
+                                                        {s.isLowStock && 
+                                                            <TooltipProvider>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger>
+                                                                        <AlertTriangle className="h-4 w-4 text-destructive" />
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent><p>Stock bajo</p></TooltipContent>
+                                                                </Tooltip>
+                                                            </TooltipProvider>
+                                                        }
+                                                        <span className="text-xs text-muted-foreground">Stock: {s.stock}</span>
                                                     </div>
                                                 </div>
-                                            )
-                                        })}
+                                            </div>
+                                        ))}
                                     </div>
                                 )}
                             </div>

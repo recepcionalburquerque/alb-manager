@@ -1075,7 +1075,7 @@ export async function rejectSuspension(request: AuthorizationRequest, coordinato
         processedBy: coordinatorId,
         processedAt: Date.now(),
         // Copy relevant fields from the original request
-        uniqueId: request.uniqueId,
+        uniqueId: request.userId,
         userId: request.userId,
         otId: request.otId,
         taskName: request.taskName,
@@ -3610,11 +3610,25 @@ export async function deleteRequirement(reqId: string): Promise<void> {
     const reqRef = doc(RequirementsCollection, reqId);
     await deleteDoc(reqRef);
 }
-export async function reserveStockItem(collectionName: string, stockId: string): Promise<void> {
-    const stockCollectionRef = doc(db, collectionName, stockId);
+
+/**
+ * Reserva una unidad de un ítem de stock y registra el movimiento con ID de Vínculo.
+ */
+export async function reserveStockItem(
+    collectionName: string, 
+    stockId: string,
+    otInfo: any,
+    userId: string,
+    userName: string,
+    itemLabel: string,
+    valeItemId: string
+): Promise<void> {
+    await waitForAuth();
+    const stockRef = doc(db, collectionName, stockId);
+    const logRef = doc(db, 'historial_movimientos_almacen', valeItemId); // ID de Vínculo (Predictible)
     
     await runTransaction(db, async (transaction) => {
-        const itemDoc = await transaction.get(stockCollectionRef);
+        const itemDoc = await transaction.get(stockRef);
         
         if (!itemDoc.exists()) {
             throw new Error(`Repuesto con ID "${stockId}" no encontrado en ${collectionName}.`);
@@ -3622,26 +3636,54 @@ export async function reserveStockItem(collectionName: string, stockId: string):
 
         const currentStock = itemDoc.data().cantidad;
         if (currentStock < 1) {
-            throw new Error(`Stock insuficiente for "${stockId}".`);
+            throw new Error(`Stock insuficiente para "${itemLabel}".`);
         }
 
-        transaction.update(stockCollectionRef, { cantidad: currentStock - 1 });
+        // 1. Descontar stock
+        transaction.update(stockRef, { cantidad: currentStock - 1 });
+
+        // 2. Registrar movimiento en historial (usando ID de Vínculo para evitar duplicidad)
+        const stockData = itemDoc.data();
+        const logData: HistorialMovimientoAlmacen = {
+            id: valeItemId,
+            fecha: Date.now(),
+            itemId: stockId,
+            itemLabel: itemLabel,
+            categoria: collectionName === 'almacen_rodamientos' ? 'rodamiento' : 'reten',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -1,
+            costoUnitario: stockData.costoUnitario || 0,
+            otInfo: otInfo,
+            userId: userId,
+            userName: userName,
+        };
+        transaction.set(logRef, logData);
     });
 }
 
-export async function returnStockItem(collectionName: string, stockId: string): Promise<void> {
-    const stockCollectionRef = doc(db, collectionName, stockId);
+/**
+ * Devuelve una unidad al stock físico y ELIMINA el registro del historial usando el ID de Vínculo.
+ */
+export async function returnStockItem(
+    collectionName: string, 
+    stockId: string,
+    valeItemId: string
+): Promise<void> {
+    await waitForAuth();
+    const stockRef = doc(db, collectionName, stockId);
+    const logRef = doc(db, 'historial_movimientos_almacen', valeItemId);
     
     await runTransaction(db, async (transaction) => {
-        const itemDoc = await transaction.get(stockCollectionRef);
+        const itemDoc = await transaction.get(stockRef);
         
-        if (!itemDoc.exists()) {
-             console.warn(`Intento de devolución a stock para "${stockId}" no encontrado. Puede que no sea un ítem de stock.`);
-            return;
+        // 1. Devolver stock si el ítem de stock aún existe
+        if (itemDoc.exists()) {
+            const currentStock = itemDoc.data().cantidad;
+            transaction.update(stockRef, { cantidad: currentStock + 1 });
         }
 
-        const currentStock = itemDoc.data().cantidad;
-        transaction.update(stockCollectionRef, { cantidad: currentStock + 1 });
+        // 2. Borrar registro del historial (Limpieza de Vínculo)
+        transaction.delete(logRef);
     });
 }
 
