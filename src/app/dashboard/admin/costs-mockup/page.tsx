@@ -1,4 +1,4 @@
-// src/app/dashboard/admin/costs-mockup/page.tsx
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -20,7 +20,11 @@ import {
     Info,
     ArrowRight,
     HandCoins,
-    Banknote
+    Banknote,
+    Clock,
+    UserCircle,
+    ChevronDown,
+    AlertTriangle
 } from 'lucide-react';
 import { getOtCostDetails } from '@/lib/firestore';
 import type { OtCostDetails } from '@/lib/types';
@@ -30,6 +34,8 @@ import { Separator } from '@/components/ui/separator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { availableTasks, internalTasks, suggestedTimes } from '@/lib/constants';
 
 interface ExtraCost {
     id: string;
@@ -37,6 +43,20 @@ interface ExtraCost {
     amount: number;
     currency: 'ARS' | 'USD';
 }
+
+const CATEGORY_COLORS: Record<string, string> = {
+    rodamiento: "bg-blue-100 text-blue-700 border-blue-200",
+    reten: "bg-purple-100 text-purple-700 border-purple-200",
+    alambre: "bg-orange-100 text-orange-700 border-orange-200",
+    aislante: "bg-yellow-100 text-yellow-700 border-yellow-200",
+    cable: "bg-slate-100 text-slate-700 border-slate-200",
+    terminal: "bg-emerald-100 text-emerald-700 border-emerald-200",
+    bornera: "bg-pink-100 text-pink-700 border-pink-200",
+    condensador: "bg-cyan-100 text-cyan-700 border-cyan-200",
+    ventilador: "bg-indigo-100 text-indigo-700 border-indigo-200",
+    sello: "bg-teal-100 text-teal-700 border-teal-200",
+    impulsor: "bg-rose-100 text-rose-700 border-rose-200",
+};
 
 export default function CostsMockupPage() {
     const [otId, setOtId] = useState('');
@@ -80,6 +100,59 @@ export default function CostsMockupPage() {
     const handleRemoveExtra = (id: string) => {
         setExtraCosts(extraCosts.filter(e => e.id !== id));
     };
+
+    // --- Lógica de Agrupación de Mano de Obra ---
+    const laborStats = useMemo(() => {
+        if (!costDetails) return [];
+
+        const taskGroups: Record<string, {
+            taskName: string;
+            totalDuration: number;
+            totalCost: number;
+            idealTime: number | null;
+            workers: Record<string, {
+                userName: string;
+                duration: number;
+                cost: number;
+                rate: number;
+            }>;
+        }> = {};
+
+        costDetails.manoDeObra.forEach(session => {
+            if (!taskGroups[session.taskName]) {
+                // Buscar tiempo ideal
+                const taskDef = [...availableTasks, ...internalTasks].find(t => t.label === session.taskName);
+                const taskId = taskDef?.id;
+                const power = costDetails.ot.power;
+                const idealTime = taskId ? (suggestedTimes[power as keyof typeof suggestedTimes]?.[taskId] || null) : null;
+
+                taskGroups[session.taskName] = {
+                    taskName: session.taskName,
+                    totalDuration: 0,
+                    totalCost: 0,
+                    idealTime: idealTime,
+                    workers: {}
+                };
+            }
+
+            const group = taskGroups[session.taskName];
+            group.totalDuration += session.duration;
+            group.totalCost += session.subtotal;
+
+            if (!group.workers[session.userName]) {
+                group.workers[session.userName] = {
+                    userName: session.userName,
+                    duration: 0,
+                    cost: 0,
+                    rate: session.ratePerHour
+                };
+            }
+            group.workers[session.userName].duration += session.duration;
+            group.workers[session.userName].cost += session.subtotal;
+        });
+
+        return Object.values(taskGroups).sort((a, b) => a.taskName.localeCompare(b.taskName));
+    }, [costDetails]);
 
     const totals = useMemo(() => {
         if (!costDetails) return null;
@@ -227,7 +300,7 @@ export default function CostsMockupPage() {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="text-[10px] font-black uppercase">Material</TableHead>
+                                            <TableHead className="text-[10px] font-black uppercase">Categoría / Material</TableHead>
                                             <TableHead className="text-right text-[10px] font-black uppercase">Cant.</TableHead>
                                             <TableHead className="text-right text-[10px] font-black uppercase">Costo USD</TableHead>
                                             <TableHead className="text-right text-[10px] font-black uppercase">Subtotal ARS</TableHead>
@@ -241,6 +314,9 @@ export default function CostsMockupPage() {
                                             return (
                                                 <TableRow key={m.id} className="hover:bg-muted/20">
                                                     <TableCell className="py-3">
+                                                        <Badge variant="outline" className={cn("text-[8px] font-black uppercase mb-1 h-4", CATEGORY_COLORS[m.categoria] || "bg-gray-100")}>
+                                                            {m.categoria}
+                                                        </Badge>
                                                         <p className="font-bold text-sm leading-tight">{m.itemLabel}</p>
                                                         <p className="text-[10px] text-muted-foreground uppercase">{format(new Date(m.fecha), 'dd/MM/yy')}</p>
                                                     </TableCell>
@@ -267,51 +343,81 @@ export default function CostsMockupPage() {
                             </CardContent>
                         </Card>
 
-                        {/* TABLA DE MANO DE OBRA (ARS) */}
+                        {/* DESGLOSE DE MANO DE OBRA (AGRUPADO) */}
                         <Card className="border-none shadow-md">
                             <CardHeader className="bg-muted/30 border-b">
                                 <CardTitle className="text-lg flex items-center gap-2">
-                                    <Users className="h-5 w-5 text-primary" /> Desglose de Mano de Obra
+                                    <Users className="h-5 w-5 text-primary" /> Auditoría de Mano de Obra
                                 </CardTitle>
-                                <CardDescription>Tiempos registrados en el Tótem (ARS)</CardDescription>
+                                <CardDescription>Tiempos agrupados por tarea y operario (ARS)</CardDescription>
                             </CardHeader>
-                            <CardContent className="p-0">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead className="text-[10px] font-black uppercase">Operario / Tarea</TableHead>
-                                            <TableHead className="text-right text-[10px] font-black uppercase">Tiempo</TableHead>
-                                            <TableHead className="text-right text-[10px] font-black uppercase">Valor/h</TableHead>
-                                            <TableHead className="text-right text-[10px] font-black uppercase">Costo ARS</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {costDetails.manoDeObra.length > 0 ? costDetails.manoDeObra.map((s) => (
-                                            <TableRow key={s.sessionId} className="hover:bg-muted/20">
-                                                <TableCell className="py-3">
-                                                    <p className="font-bold text-sm leading-tight">{s.userName}</p>
-                                                    <p className="text-[10px] text-muted-foreground uppercase">{s.taskName}</p>
-                                                </TableCell>
-                                                <TableCell className="text-right font-mono text-xs">{formatHoursAndMinutes(s.duration / 3600)}</TableCell>
-                                                <TableCell className="text-right font-mono text-xs">{formatCurrencyARS(s.ratePerHour)}</TableCell>
-                                                <TableCell className="text-right font-mono font-bold text-primary">{formatCurrencyARS(s.subtotal)}</TableCell>
-                                            </TableRow>
-                                        )) : (
-                                            <TableRow>
-                                                <TableCell colSpan={4} className="h-24 text-center text-muted-foreground italic">No hay sesiones de trabajo registradas.</TableCell>
-                                            </TableRow>
-                                        )}
-                                    </TableBody>
-                                    {costDetails.manoDeObra.length > 0 && (
-                                        <TableFooter>
-                                            <TableRow className="bg-muted/50">
-                                                <TableCell colSpan={3} className="text-right font-black text-[10px] uppercase">Total Mano de Obra:</TableCell>
-                                                <TableCell className="text-right font-mono font-black text-primary">{formatCurrencyARS(totals.laborARS)}</TableCell>
-                                            </TableRow>
-                                        </TableFooter>
+                            <CardContent className="p-4">
+                                <Accordion type="multiple" className="w-full space-y-2">
+                                    {laborStats.length > 0 ? laborStats.map((group, idx) => {
+                                        const realHours = group.totalDuration / 3600;
+                                        const isOvertime = group.idealTime !== null && realHours > group.idealTime;
+                                        const diffHours = group.idealTime ? realHours - group.idealTime : 0;
+                                        const workersList = Object.values(group.workers);
+                                        
+                                        return (
+                                            <AccordionItem key={idx} value={`item-${idx}`} className="border rounded-xl px-4 bg-background shadow-sm overflow-hidden">
+                                                <AccordionTrigger className="hover:no-underline py-4">
+                                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full pr-4 gap-4 text-left">
+                                                        <div className="space-y-1">
+                                                            <p className="font-black uppercase text-xs tracking-tight">{group.taskName}</p>
+                                                            <div className="flex items-center gap-3">
+                                                                <div className="flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                                                                    <Clock className="h-3 w-3" /> {formatHoursAndMinutes(realHours)}
+                                                                </div>
+                                                                {group.idealTime !== null && (
+                                                                    <Badge variant={isOvertime ? "destructive" : "secondary"} className="text-[9px] font-black h-5">
+                                                                        {isOvertime ? `EXCEDIDO ${formatHoursAndMinutes(diffHours)}` : "DENTRO DE TIEMPO"}
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <div className="text-right">
+                                                            <p className="text-sm font-black font-mono text-primary">{formatCurrencyARS(group.totalCost)}</p>
+                                                            <p className="text-[9px] font-bold text-muted-foreground uppercase">{workersList.length} operario(s)</p>
+                                                        </div>
+                                                    </div>
+                                                </AccordionTrigger>
+                                                <AccordionContent className="pb-4">
+                                                    <Separator className="mb-4" />
+                                                    <div className="space-y-3">
+                                                        {workersList.map((worker, wIdx) => (
+                                                            <div key={wIdx} className="flex items-center justify-between bg-muted/30 p-2 rounded-lg border border-dashed">
+                                                                <div className="flex items-center gap-3">
+                                                                    <UserCircle className="h-8 w-8 text-muted-foreground" />
+                                                                    <div>
+                                                                        <p className="text-xs font-bold uppercase">{worker.userName}</p>
+                                                                        <p className="text-[10px] text-muted-foreground">{formatHoursAndMinutes(worker.duration / 3600)} @ {formatCurrencyARS(worker.rate)}/h</p>
+                                                                    </div>
+                                                                </div>
+                                                                <span className="font-mono text-xs font-bold text-primary">{formatCurrencyARS(worker.cost)}</span>
+                                                            </div>
+                                                        ))}
+                                                        {group.idealTime !== null && isOvertime && (
+                                                            <div className="p-3 bg-red-50 border border-red-100 rounded-lg flex items-center gap-3">
+                                                                <AlertTriangle className="h-5 w-5 text-red-600" />
+                                                                <p className="text-[10px] font-medium text-red-800 leading-tight">
+                                                                    Impacto de desvío: Esta tarea generó un costo extra de <strong>{formatCurrencyARS((group.totalCost / realHours) * diffHours)}</strong> respecto al tiempo ideal de {formatHoursAndMinutes(group.idealTime)}.
+                                                                </p>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </AccordionContent>
+                                            </AccordionItem>
+                                        );
+                                    }) : (
+                                        <div className="text-center py-12 text-muted-foreground italic text-sm">No se encontraron registros de mano de obra.</div>
                                     )}
-                                </Table>
+                                </Accordion>
                             </CardContent>
+                            <CardFooter className="bg-muted/50 border-t flex justify-between items-center py-3 px-6">
+                                <span className="text-[10px] font-black uppercase text-muted-foreground">Inversión Total HH:</span>
+                                <span className="text-sm font-black font-mono text-primary">{formatCurrencyARS(totals.laborARS)}</span>
+                            </CardFooter>
                         </Card>
 
                         {/* GASTOS VARIOS / EXTRAS */}
