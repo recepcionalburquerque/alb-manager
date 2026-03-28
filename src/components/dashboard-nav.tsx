@@ -1,4 +1,3 @@
-
 // src/components/dashboard-nav.tsx
 'use client';
 
@@ -43,6 +42,7 @@ import {
   Briefcase,
   DollarSign,
   Calculator,
+  HandCoins,
   type LucideProps
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -169,6 +169,7 @@ const navItems: {
         { href: '/dashboard/admin/forms-mockup', label: 'Simulador de Documentos', icon: FileText },
         { href: '/dashboard/admin/bench-terminal', label: 'Terminal de Banco', icon: Tablet },
         { href: '/dashboard/admin/sections-mockup', label: 'Calculadora de Secciones', icon: Calculator },
+        { href: '/dashboard/admin/costs-mockup', label: 'Simulador de Costos', icon: HandCoins },
       ]
     },
   ],

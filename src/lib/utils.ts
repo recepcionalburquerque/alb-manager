@@ -35,6 +35,30 @@ export function formatHoursAndMinutes(hours: number | null | undefined): string 
 }
 
 /**
+ * Formatea un número como moneda argentina (ARS).
+ */
+export function formatCurrencyARS(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || isNaN(amount)) return "$ 0,00";
+  return amount.toLocaleString('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+    minimumFractionDigits: 2,
+  });
+}
+
+/**
+ * Formatea un número como moneda estadounidense (USD).
+ */
+export function formatCurrencyUSD(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || isNaN(amount)) return "US$ 0,00";
+  return amount.toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+  }).replace('$', 'US$ ');
+}
+
+/**
  * Calculates the total effective time for a task. This is the single source of truth.
  * It uses the accumulatedTime as the base and adds the active session time if the task is running.
  * Includes inherited time (elapsedTime) for correct UI progress visualization.
