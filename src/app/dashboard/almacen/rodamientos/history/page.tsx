@@ -13,7 +13,6 @@ import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, where, orderBy, Timestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import * as XLSX from 'xlsx';
 import { DateRange } from 'react-day-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -134,22 +133,27 @@ export default function RodamientosHistoryPage() {
 
     const totalPages = Math.ceil(filteredHistory.length / ITEMS_PER_PAGE);
 
-    const handleExport = () => {
-        const dataToExport = filteredHistory.map(item => ({
-            'Fecha': format(new Date(item.fecha), 'dd/MM/yyyy HH:mm', { locale: es }),
-            'Ítem': item.itemLabel,
-            'Tipo Movimiento': item.tipoMovimiento,
-            'Cantidad': item.cantidad,
-            'OT Asociada': item.otInfo?.id || 'N/A',
-            'Cliente OT': item.otInfo?.cliente || 'N/A',
-            'Usuario': item.userName,
-            'Notas': item.notas || '',
-        }));
-        
-        const ws = XLSX.utils.json_to_sheet(dataToExport);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Historial Rodamientos");
-        XLSX.writeFile(wb, "historial_rodamientos.xlsx");
+    const handleExport = async () => {
+        try {
+            const XLSX = await import('xlsx');
+            const dataToExport = filteredHistory.map(item => ({
+                'Fecha': format(new Date(item.fecha), 'dd/MM/yyyy HH:mm', { locale: es }),
+                'Ítem': item.itemLabel,
+                'Tipo Movimiento': item.tipoMovimiento,
+                'Cantidad': item.cantidad,
+                'OT Asociada': item.otInfo?.id || 'N/A',
+                'Cliente OT': item.otInfo?.cliente || 'N/A',
+                'Usuario': item.userName,
+                'Notas': item.notas || '',
+            }));
+            
+            const ws = XLSX.utils.json_to_sheet(dataToExport);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Historial Rodamientos");
+            XLSX.writeFile(wb, "historial_rodamientos.xlsx");
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo generar el archivo Excel.", variant: "destructive" });
+        }
     };
 
     return (

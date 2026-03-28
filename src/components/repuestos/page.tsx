@@ -1,16 +1,14 @@
-
 // src/app/dashboard/repuestos/page.tsx
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MoreHorizontal, PackageSearch, Loader2, Info, Calendar, Edit, CheckCircle, Search, Trash2, AlertTriangle, GitCompareArrows, RefreshCw } from "lucide-react";
 import { PriorityIcon } from "@/components/priority-icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useTabSession } from '@/hooks/use-tab-session';
 import { db } from '@/lib/firebase';
@@ -317,13 +315,12 @@ function VoucherEditForm({ voucher, onUpdate }: {
     voucher: SparePartsVoucher, 
     onUpdate: (voucher: SparePartsVoucher, updatedItems: SparePartItem[]) => void
 }) {
+    const { user } = useTabSession();
     const [editableItems, setEditableItems] = useState<SparePartItem[]>(() => JSON.parse(JSON.stringify(voucher.items))); 
     const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
     const [activeInput, setActiveInput] = useState<string | null>(null);
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
-
-    const originalItems = useMemo(() => JSON.parse(JSON.stringify(voucher.items)) as SparePartItem[], [voucher.items]);
 
     const handleItemChange = (itemId: string, field: keyof SparePartItem, value: any) => {
         setEditableItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, [field]: value } : item));
@@ -371,7 +368,6 @@ function VoucherEditForm({ voucher, onUpdate }: {
     
      const handleSuggestionClick = (itemId: string, suggestion: Suggestion) => {
         handleItemChange(itemId, 'entregado_value', suggestion.label);
-        // This is the key change: Store the real document ID.
         handleItemChange(itemId, 'entregado_stockId', suggestion.id);
         setSuggestions([]);
         setActiveInput(null);
@@ -379,23 +375,33 @@ function VoucherEditForm({ voucher, onUpdate }: {
 
     const handleReserveToggle = async (itemId: string) => {
         const item = editableItems.find(i => i.id === itemId);
-        if (!item) return;
+        if (!item || !user) return;
 
         const collectionName = getCollectionForPartLabel(item.solicitado_label);
         setIsLoading(true);
         try {
             if (collectionName) {
-                // The stockId is now guaranteed to be correct if a suggestion was clicked.
                 const stockId = item.entregado_stockId;
                 
                 if (!stockId) {
-                    // This error now means the user typed a value manually without selecting a suggestion.
                     toast({ title: "Repuesto no seleccionado", description: "Por favor, seleccione un ítem de la lista de sugerencias para reservar stock.", variant: "destructive" });
                     setIsLoading(false);
                     return;
                 }
                 
-                await reserveStockItem(collectionName, stockId);
+                await reserveStockItem(
+                    collectionName, 
+                    stockId,
+                    {
+                        id: voucher.otId,
+                        cliente: voucher.otCliente,
+                        equipo: voucher.otEquipo
+                    },
+                    user.id,
+                    user.name,
+                    item.entregado_value,
+                    item.id
+                );
                 
                 setEditableItems(currentItems => currentItems.map(i => 
                     i.id === itemId ? { ...i, reservado: true } : i
@@ -403,9 +409,9 @@ function VoucherEditForm({ voucher, onUpdate }: {
 
                 toast({
                     title: "Stock Reservado",
-                    description: `Se ha descontado una unidad de "${item.entregado_value}" del inventario.`
+                    description: `Se ha descontado una unidad de "${item.entregado_value}" y registrado en el historial.`
                 });
-            } else { // For items not managed by stock
+            } else {
                  setEditableItems(currentItems => currentItems.map(i => 
                     i.id === itemId ? { ...i, reservado: true } : i
                 ));
@@ -428,19 +434,16 @@ function VoucherEditForm({ voucher, onUpdate }: {
 
         setIsLoading(true);
         try {
-            if (item.entregado_stockId) {
-                const collectionName = getCollectionForPartLabel(item.solicitado_label);
-                if (!collectionName) {
-                    throw new Error("No se pudo determinar la categoría del repuesto para la devolución.");
-                }
-                await returnStockItem(collectionName, item.entregado_stockId);
+            const collectionName = getCollectionForPartLabel(item.solicitado_label);
+            
+            if (item.entregado_stockId && collectionName) {
+                await returnStockItem(collectionName, item.entregado_stockId, item.id);
                 toast({
                     title: "Stock Devuelto",
-                    description: `Se ha devuelto una unidad de "${item.entregado_value}" al inventario.`
+                    description: `Se ha devuelto la unidad al inventario y eliminado el registro del historial.`
                 });
             }
             
-            // This now also clears the stockId
             setEditableItems(currentItems => currentItems.map(i =>
                 i.id === itemId ? { ...i, reservado: false, entregado_stockId: null } : i
             ));
@@ -466,7 +469,7 @@ function VoucherEditForm({ voucher, onUpdate }: {
             )}
             <div className="max-h-[60vh] overflow-y-auto pr-4 space-y-3">
                 {editableItems.map((item, index) => {
-                    const originalItem = originalItems.find(oi => oi.id === item.id) || item;
+                    const originalRequestedValue = item.solicitado_value || item.solicitado_label;
                     const isStockManaged = getCollectionForPartLabel(item.solicitado_label) !== null;
 
                     return (
@@ -478,26 +481,35 @@ function VoucherEditForm({ voucher, onUpdate }: {
                                 onCheckedChange={() => handleReserveToggle(item.id)}
                                 disabled={isLoading || item.reservado || !item.entregado_value}
                             />
-                            <Label htmlFor={`item-check-${item.id}`} className="font-semibold">{`${index + 1}. ${item.solicitado_label}`}</Label>
+                            <Label htmlFor={`item-check-${item.id}`} className="font-semibold text-xs text-muted-foreground uppercase tracking-tight">
+                                {`${index + 1}. ${item.solicitado_label}`}
+                            </Label>
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <Input
-                                value={originalItem.solicitado_label}
-                                readOnly
-                                disabled
-                                className="bg-muted/80"
-                            />
-                            <GitCompareArrows className="text-muted-foreground flex-shrink-0" />
-                            <div className="relative w-full">
+                            <div className="flex-1 space-y-1">
+                                <Label className="text-[10px] uppercase opacity-60">Solicitado</Label>
                                 <Input
-                                    placeholder="Describa el repuesto a entregar..."
+                                    value={originalRequestedValue}
+                                    readOnly
+                                    disabled
+                                    className="bg-muted/80 h-9 text-sm font-medium"
+                                />
+                            </div>
+                            <div className="pt-5">
+                                <GitCompareArrows className="text-muted-foreground flex-shrink-0" />
+                            </div>
+                            <div className="flex-1 space-y-1 relative">
+                                <Label className="text-[10px] uppercase text-primary font-bold">Entregado</Label>
+                                <Input
+                                    placeholder="Confirmar repuesto..."
                                     value={item.entregado_value}
                                     onChange={(e) => handleValueChange(item.id, e.target.value)}
                                     onFocus={(e) => { setActiveInput(item.id); handleValueChange(item.id, e.target.value); }}
                                     onBlur={() => setTimeout(() => setActiveInput(null), 150)}
                                     autoComplete="off"
                                     disabled={item.reservado || isLoading}
+                                    className="h-9 text-sm"
                                 />
                                 {activeInput === item.id && suggestions.length > 0 && isStockManaged && (
                                     <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-40 overflow-y-auto">
@@ -529,17 +541,18 @@ function VoucherEditForm({ voucher, onUpdate }: {
                                 )}
                             </div>
                              {item.reservado && (
-                                <Button variant="secondary" size="sm" onClick={() => handleReturnItem(item.id)} disabled={isLoading}>
-                                    <RefreshCw className="mr-2 h-4 w-4" />
-                                    Cambiar
-                                </Button>
+                                <div className="pt-5">
+                                    <Button variant="secondary" size="sm" onClick={() => handleReturnItem(item.id)} disabled={isLoading} className="h-9 px-3">
+                                        <RefreshCw className="h-4 w-4" />
+                                    </Button>
+                                </div>
                             )}
                         </div>
                         <Textarea
                             placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
                             value={item.notes || ''}
                             onChange={(e) => handleItemChange(item.id, 'notes', e.target.value)}
-                            className="text-xs mt-2"
+                            className="text-xs mt-2 min-h-[40px]"
                             disabled={item.reservado || isLoading}
                         />
                     </div>
@@ -552,4 +565,3 @@ function VoucherEditForm({ voucher, onUpdate }: {
         </div>
     );
 }
-
