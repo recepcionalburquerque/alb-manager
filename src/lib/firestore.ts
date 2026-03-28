@@ -405,7 +405,7 @@ export async function getNextOtNumber(): Promise<string> {
 
 // Helper function to create pending tasks and return their unique IDs
 async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], idealTimes: IdealTime[], clientSpecifications: Specification[] | undefined): Promise<string[]> {
-    const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));
+    const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.id === it.task)?.id}`, it.time]));
     const newPendingTaskIds: string[] = [];
 
     for (const taskId of tasksToCreate) {
@@ -3808,4 +3808,90 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
             total: totalMateriales + totalManoDeObra
         }
     };
+}
+
+/**
+ * Migración Histórica: Recupera consumos de Rodamientos y Retenes desde vales antiguos.
+ * Usa el ID de Vínculo para evitar duplicados.
+ */
+export async function runSparePartsHistoryMigration(): Promise<{ processedVouchers: number; createdRecords: number }> {
+    await waitForAuth();
+    let processedVouchers = 0;
+    let createdRecords = 0;
+
+    // 1. Obtener todos los vales
+    const vouchersSnapshot = await getDocs(ValesRepuestosCollection);
+    
+    // 2. Precargar catálogo de precios actuales (Optimización de Lecturas)
+    const [rodamientosSnap, retenesSnap] = await Promise.all([
+        getDocs(AlmacenRodamientosCollection),
+        getDocs(AlmacenRetenesCollection)
+    ]);
+
+    const rodamientoPrices = new Map<string, number>();
+    rodamientosSnap.forEach(doc => rodamientoPrices.set(doc.id, doc.data().costoUnitario));
+
+    const retenPrices = new Map<string, number>();
+    retenesSnap.forEach(doc => retenPrices.set(doc.id, doc.data().costoUnitario));
+
+    const batch = writeBatch(db);
+    let batchSize = 0;
+
+    for (const voucherDoc of vouchersSnapshot.docs) {
+        const voucher = voucherDoc.data() as SparePartsVoucher;
+        processedVouchers++;
+
+        for (const item of voucher.items) {
+            // Solo procesar ítems entregados
+            if (!item.reservado) continue;
+
+            // Seguridad: Solo Rodamientos y Retenes
+            const collectionName = getCollectionForPartLabel(item.solicitado_label);
+            if (!collectionName) continue; 
+
+            const isRodamiento = collectionName === 'almacen_rodamientos';
+            const priceMap = isRodamiento ? rodamientoPrices : retenPrices;
+            const catLabel = isRodamiento ? 'rodamiento' : 'reten';
+
+            // Obtener costo actual como referencia
+            const currentCost = item.entregado_stockId ? (priceMap.get(item.entregado_stockId) || 0) : 0;
+
+            // ID de Vínculo: Usamos el ID del ítem del vale para evitar duplicados
+            const logRef = doc(db, 'historial_movimientos_almacen', item.id);
+            const logData: HistorialMovimientoAlmacen = {
+                id: item.id,
+                fecha: voucher.createdAt, // Fecha original del vale
+                itemId: item.entregado_stockId || 'N/A',
+                itemLabel: item.entregado_value || item.solicitado_value || item.solicitado_label,
+                categoria: catLabel as any,
+                tipoMovimiento: 'Salida por Consumo',
+                cantidad: -1,
+                costoUnitario: currentCost,
+                otInfo: {
+                    id: voucher.otId.toUpperCase().trim(),
+                    cliente: voucher.otCliente,
+                    equipo: voucher.otEquipo
+                },
+                userId: voucher.requesterId,
+                userName: voucher.requesterName,
+                notas: 'Migración histórica de vales',
+            };
+
+            batch.set(logRef, logData, { merge: true });
+            createdRecords++;
+            batchSize++;
+
+            // Commit periódico para no exceder límites de batch
+            if (batchSize >= 400) {
+                await batch.commit();
+                batchSize = 0;
+            }
+        }
+    }
+
+    if (batchSize > 0) {
+        await batch.commit();
+    }
+
+    return { processedVouchers, createdRecords };
 }
