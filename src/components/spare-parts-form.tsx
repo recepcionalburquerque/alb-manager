@@ -95,7 +95,7 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
                 {sparePartFields.map((field, index) => (
                     <div key={field.id} className="grid gap-1.5">
                         <Label htmlFor={field.id}>{`${index + 1}. ${field.label}`}</Label>
-                        <Input id={field.id} {...register(field.id)} placeholder="Ej: 6203 2RS C3" />
+                        <Input id={field.id} {...register(field.id)} />
                     </div>
                 ))}
             </div>
