@@ -1,8 +1,7 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -494,7 +493,7 @@ export default function CostsMockupPage() {
                                     {extraCosts.length > 0 && (
                                         <TableFooter>
                                             <TableRow className="bg-muted/50">
-                                                <TableCell colSpan={2} className="text-right font-black text-[10px] uppercase">Subtotal Extras (ARS):</TableCell>
+                                                <TableCell colSpan={2} className="text-right font-black text-[10px] uppercase">Total Extras (ARS):</TableCell>
                                                 <TableCell className="text-right font-mono font-black">{formatCurrencyARS(totals.extrasARS)}</TableCell>
                                                 <TableCell />
                                             </TableRow>
