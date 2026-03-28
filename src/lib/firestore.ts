@@ -29,6 +29,7 @@ import {
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
 import imageCompression from 'browser-image-compression';
+import { userDatabase } from './mock-data';
 import type {
     CurrentTaskInfo,
     CompletedTask,
@@ -103,6 +104,7 @@ import type {
     RegistroBanco,
     UserSession,
     DailyBreakdownEntry,
+    OtCostDetails,
 } from './types';
 import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -1809,6 +1811,7 @@ export async function registerTerminalConsumption(data: TerminalConsumptionData,
             categoria: 'terminal',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoUnidades,
+            costoUnitario: terminalData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -1847,6 +1850,7 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
             categoria: 'terminal',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || terminalData.costoUnitario,
             userId: user.id,
             userName: user.name,
         };
@@ -1890,6 +1894,7 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
             categoria: 'alambre',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoKg,
+            costoUnitario: alambreData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -1934,6 +1939,7 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
             categoria: 'alambre',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || alambreData.costoUnitario,
             userId: user.id,
             userName: user.name,
         };
@@ -1982,6 +1988,7 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
             categoria: 'rodamiento',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || rodamientoData.costoUnitario,
             userId: user.id,
             userName: user.name,
         };
@@ -2026,6 +2033,7 @@ export async function registerIngresoReten(data: RetenIngresoData, user: UserInf
             categoria: 'reten',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || retenData.costoUnitario,
             userId: user.id,
             userName: user.name,
         };
@@ -2069,6 +2077,7 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
             categoria: 'aislante',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoKg,
+            costoUnitario: aislanteData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -2113,6 +2122,7 @@ export async function registerIngresoAislante(data: AislanteIngresoData, user: U
             categoria: 'aislante',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || aislanteData.costoUnitario,
             userId: user.id,
             userName: user.name,
             notas: data.notas,
@@ -2153,6 +2163,7 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
             categoria: 'cable',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoMetros,
+            costoUnitario: cableData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -2194,6 +2205,7 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
             categoria: 'espagueti',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || espaguetiData.costoUnitario,
             userId: user.id,
             userName: user.name,
             notas: data.notas,
@@ -2233,6 +2245,7 @@ export async function registerEspaguetiConsumption(data: EspaguetiConsumptionDat
             categoria: 'espagueti',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoUnidades,
+            costoUnitario: espaguetiData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -2267,6 +2280,7 @@ export async function registerBorneraConsumption(data: BorneraConsumptionData, u
             categoria: 'bornera',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoUnidades,
+            costoUnitario: borneraData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -2306,6 +2320,7 @@ export async function registerIngresoBornera(data: BorneraIngresoData, user: Use
             categoria: 'bornera',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || borneraData.costoUnitario,
             userId: user.id,
             userName: user.name,
         };
@@ -2342,6 +2357,7 @@ export async function registerCondensadorConsumption(data: CondensadorConsumptio
             categoria: 'condensador',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoUnidades,
+            costoUnitario: condensadorData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -2381,6 +2397,7 @@ export async function registerIngresoCondensador(data: CondensadorIngresoData, u
             categoria: 'condensador',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || condensadorData.costoUnitario,
             userId: user.id,
             userName: user.name,
         };
@@ -2417,6 +2434,7 @@ export async function registerVentiladorConsumption(data: VentiladorConsumptionD
             categoria: 'ventilador',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoUnidades,
+            costoUnitario: ventiladorData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -2456,6 +2474,7 @@ export async function registerIngresoVentilador(data: VentiladorIngresoData, use
             categoria: 'ventilador',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || ventiladorData.costoUnitario,
             userId: user.id,
             userName: user.name,
         };
@@ -2492,6 +2511,7 @@ export async function registerSelloConsumption(data: SelloConsumptionData, user:
             categoria: 'sello',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoUnidades,
+            costoUnitario: selloData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -2531,6 +2551,7 @@ export async function registerIngresoSello(data: SelloIngresoData, user: UserInf
             categoria: 'sello',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || selloData.costoUnitario,
             userId: user.id,
             userName: user.name,
         };
@@ -2567,6 +2588,7 @@ export async function registerImpulsorConsumption(data: ImpulsorConsumptionData,
             categoria: 'impulsor',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoUnidades,
+            costoUnitario: impulsorData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
@@ -2606,6 +2628,7 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
             categoria: 'impulsor',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || impulsorData.costoUnitario,
             userId: user.id,
             userName: user.name,
         };
@@ -3668,4 +3691,75 @@ export async function saveQuotation(otId: string, amount: number, internalNotes:
         readyForQuotation: false,
         'milestones.cotizacion': now
     });
+}
+
+// --- Cost and Profitability Management ---
+
+/**
+ * Obtiene el detalle completo de costos (materiales y mano de obra) para una OT.
+ */
+export async function getOtCostDetails(otId: string): Promise<OtCostDetails | null> {
+    await waitForAuth();
+    
+    // 1. Obtener la OT
+    const otRef = doc(OTsCollection, otId);
+    const otSnap = await getDoc(otRef);
+    if (!otSnap.exists()) return null;
+    const ot = otSnap.data() as OT;
+
+    // 2. Obtener Materiales del Historial (solo consumos negativos)
+    const materialsQuery = query(
+        HistorialMovimientosAlmacenCollection, 
+        where('otInfo.id', '==', otId),
+        where('tipoMovimiento', '==', 'Salida por Consumo')
+    );
+    const materialsSnap = await getDocs(materialsQuery);
+    const materiales = materialsSnap.docs.map(doc => doc.data() as HistorialMovimientoAlmacen);
+
+    // 3. Obtener Sesiones de Mano de Obra
+    const sessionsQuery = query(
+        UserSessionsCollection, 
+        where('otId', '==', otId), 
+        where('type', '==', 'work')
+    );
+    const sessionsSnap = await getDocs(sessionsQuery);
+    const sessions = sessionsSnap.docs.map(doc => doc.data() as UserSession);
+
+    // 4. Enriquecer mano de obra con valores hora y calcular subtotales
+    const manoDeObra = sessions.map(session => {
+        const dbUser = userDatabase.users.find(u => u.id === session.userId);
+        const rate = dbUser?.ratePerHour || 0;
+        const durationHours = (session.duration || 0) / 3600;
+        
+        return {
+            sessionId: session.id,
+            taskName: session.taskName || 'Tarea Desconocida',
+            userName: dbUser?.name || 'Usuario Desconocido',
+            startTime: session.startTime,
+            endTime: session.endTime || session.startTime,
+            duration: session.duration || 0,
+            ratePerHour: rate,
+            subtotal: durationHours * rate
+        };
+    });
+
+    // 5. Calcular Totales
+    const totalMateriales = materiales.reduce((sum, m) => {
+        // Usamos Math.abs porque la cantidad en consumo es negativa
+        const itemCost = Math.abs(m.cantidad) * (m.costoUnitario || 0);
+        return sum + itemCost;
+    }, 0);
+
+    const totalManoDeObra = manoDeObra.reduce((sum, m) => sum + m.subtotal, 0);
+
+    return {
+        ot,
+        materiales,
+        manoDeObra,
+        totales: {
+            materiales: totalMateriales,
+            manoDeObra: totalManoDeObra,
+            total: totalMateriales + totalManoDeObra
+        }
+    };
 }

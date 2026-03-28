@@ -396,6 +396,7 @@ export interface HistorialMovimientoAlmacen {
   categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador' | 'sello' | 'impulsor';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
+  costoUnitario?: number; // Captura histórica del costo al momento del movimiento
   otInfo?: {
     id: string;
     cliente: string;
@@ -703,6 +704,28 @@ export interface AggregatedActivity {
     avgPerformance: "Eficiente" | "Normal" | "Lento" | "N/A";
     pausesByReason: Record<string, number>;
     dailyBreakdown: DailyBreakdownEntry[];
+}
+
+// --- Cost Management Types ---
+
+export interface OtCostDetails {
+  ot: OT;
+  materiales: HistorialMovimientoAlmacen[];
+  manoDeObra: {
+    sessionId: string;
+    taskName: string;
+    userName: string;
+    startTime: number;
+    endTime: number;
+    duration: number; // in seconds
+    ratePerHour: number;
+    subtotal: number;
+  }[];
+  totales: {
+    materiales: number;
+    manoDeObra: number;
+    total: number;
+  };
 }
 
 // --- Form and other specific types ---
