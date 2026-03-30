@@ -403,13 +403,8 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                         <MiniTable title="Resistencia Salida" labels={['U-X', 'V-Y', 'W-Z']} data={reg?.calidad.mediciones.resistencia} />
                     </div>
                 </div>
-                <div className="mt-auto pt-4 flex justify-between items-end border-t border-gray-800">
-                    <div className="text-[8px] font-black italic">ALB MANAGER • SISTEMA DE GESTIÓN TÉCNICA</div>
-                    <div className="border-2 border-dashed border-gray-800 rounded-lg w-[220px] py-2 text-center">
-                        <span className="text-[8px] font-bold text-gray-400 uppercase block mb-4">Firma Responsable Calidad</span>
-                        <div className="w-36 border-b border-gray-800 mx-auto"></div>
-                    </div>
-                </div>
+                
+                
             </section>
         </PrintContainer>
     );
@@ -704,14 +699,7 @@ export const WindingVoucher = ({ ot }: { ot: OT }) => {
                 <div className="flex-1 border-b border-dotted border-gray-400 h-24"></div>
             </div>
 
-            <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-2 text-muted-foreground">
-                <div className="text-[8px] font-black italic uppercase">ALB MANAGER • VALE DE BOBINADO</div>
-                <div className="w-48 border-b border-gray-800"></div>
-            </footer>
             
-            <div className="mt-8 border-t border-dashed border-gray-400 w-full relative">
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white px-3 text-[9px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
-            </div>
         </PrintContainer>
     );
 };
@@ -741,20 +729,12 @@ export const MachiningVoucher = ({ ot }: { ot: OT }) => {
                     </div>
                 </div>
             </section>
-
-            <div className="mt-4 p-2 border border-gray-800 rounded flex items-start gap-3 min-h-[150px] mb-8 bg-gray-50/30">
+            <div className="mt-4 p-2 border border-gray-800 rounded flex items-start gap-3 min-h-[100px] mb-8 bg-gray-50/30">
                 <span className="text-[8px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-1">Otros / Pedidos No Convencionales:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-28 font-mono text-[10px] px-2">{ot.registroBanco?.mecanizado.otros}</div>
             </div>
 
-            <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-2 text-muted-foreground">
-                <div className="text-[8px] font-black italic uppercase">ALB MANAGER • VALE DE MECANIZADO</div>
-                <div className="w-48 border-b border-gray-800"></div>
-            </footer>
             
-            <div className="mt-8 border-t border-dashed border-gray-400 w-full relative">
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white px-3 text-[9px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
-            </div>
         </PrintContainer>
     );
 };
