@@ -1,3 +1,4 @@
+
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -185,6 +186,23 @@ export function generateKeywords(text: string): string[] {
         }
     });
     return Array.from(keywords);
+}
+
+/**
+ * Utility to remove undefined fields from an object to prevent Firestore errors.
+ */
+function cleanUndefined(obj: any): any {
+    if (!obj || typeof obj !== 'object') return obj;
+    const result: any = {};
+    Object.keys(obj).forEach(key => {
+        const value = obj[key];
+        if (value !== undefined) {
+            result[key] = (value !== null && typeof value === 'object' && !Array.isArray(value)) 
+                ? cleanUndefined(value) 
+                : value;
+        }
+    });
+    return result;
 }
 
 
@@ -421,12 +439,12 @@ async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], i
         const taskData = {
             uniqueId: newPendingTaskRef.id,
             otId: ot.id,
-            details: {
+            details: cleanUndefined({
                 ...ot,
                 status: 'Ingresado', // Ensure task details also reflect initial status
                 task: taskId, 
                 clientSpecifications: clientSpecifications || [],
-            } as OTDetails,
+            }) as OTDetails,
             taskName: taskDef.label,
             suggestedTime,
             status: 'Pendiente' as const,
@@ -462,13 +480,13 @@ export async function addOt(otData: OT & { clientSpecifications?: Specification[
     const keywords = generateKeywords(searchString);
 
     // Now, create the OT with the list of unique task IDs and initial operational status
-    const otWithTaskIds = { 
+    const otWithTaskIds = cleanUndefined({ 
         ...ot, 
         status: 'Ingresado' as const, // Force initial operational status
         tasks: newPendingTaskIds, 
         milestones, 
         keywords 
-    };
+    });
     batch.set(otRef, otWithTaskIds);
     
     await batch.commit();
@@ -528,7 +546,7 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
                 
                 const newPendingTaskRef = doc(TasksCollection);
                 newPendingTaskIds.push(newPendingTaskRef.id);
-                const taskData = {
+                const taskData = cleanUndefined({
                     uniqueId: newPendingTaskRef.id,
                     otId: updatedOtData.id,
                     details: { ...updatedOtData, task: taskId, clientSpecifications: client?.specifications || [] } as OTDetails,
@@ -536,7 +554,7 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
                     suggestedTime,
                     status: 'Pendiente' as const,
                     userId: null,
-                };
+                });
                 transaction.set(newPendingTaskRef, taskData);
             }
         }
@@ -546,7 +564,7 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
             ...newPendingTaskIds
         ];
 
-        const finalOtData = { ...updatedOtData, tasks: finalTaskIds, keywords };
+        const finalOtData = cleanUndefined({ ...updatedOtData, tasks: finalTaskIds, keywords });
         
         transaction.update(otRef, finalOtData);
     });
@@ -648,7 +666,7 @@ export async function addExternalService(data: { id: string, cliente: string, se
         const taskRef = doc(collection(db, 'tasks'));
         taskIds.push(taskRef.id);
 
-        const taskData = {
+        const taskData = cleanUndefined({
             uniqueId: taskRef.id,
             otId: data.id,
             details: { 
@@ -669,13 +687,13 @@ export async function addExternalService(data: { id: string, cliente: string, se
             suggestedTime: null,
             status: 'Pendiente' as const,
             userId: operatorId,
-        };
+        });
         batch.set(taskRef, taskData);
     }
 
     // 2. Create the main OT document with the unique task IDs
     const otRef = doc(db, 'ots', data.id);
-    const serviceOt: OT = {
+    const serviceOt: OT = cleanUndefined({
         id: data.id,
         cliente: data.cliente,
         prioridad: data.prioridad,
@@ -690,7 +708,7 @@ export async function addExternalService(data: { id: string, cliente: string, se
         tasks: taskIds,
         milestones: { ingreso: Date.now() },
         keywords: generateKeywords(`${data.id} ${data.cliente}`),
-    };
+    });
     batch.set(otRef, serviceOt);
 
 
@@ -715,7 +733,7 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
     const newTaskRef = doc(collection(db, 'tasks'));
     const reworkUniqueId = newTaskRef.id;
 
-    const taskData = {
+    const taskData = cleanUndefined({
         uniqueId: reworkUniqueId,
         otId: ot.id,
         details: {
@@ -728,7 +746,7 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
         status: 'Pendiente' as const,
         userId: userId,
         origin: 'rework',
-    };
+    });
 
     await runTransaction(db, async (transaction) => {
         const otRef = doc(OTsCollection, ot.id);
@@ -790,7 +808,7 @@ export async function updateOtAdministrativeData(otId: string, data: Partial<OT>
         if (!otSnap.exists()) return;
         
         const otData = otSnap.data() as OT;
-        const updates: any = { ...data };
+        const updates: any = cleanUndefined({ ...data });
         
         // Automatic Milestone: Cotizacion
         if (data.montoCotizado && data.nroCotizacion && !otData.milestones?.cotizacion) {
@@ -880,13 +898,13 @@ export async function startTask(taskInfo: Partial<CurrentTaskInfo>): Promise<voi
     await waitForAuth();
     if (!taskInfo.uniqueId) throw new Error("Task uniqueId is required to start.");
     const taskRef = doc(db, 'tasks', taskInfo.uniqueId);
-    await updateDoc(taskRef, taskInfo);
+    await updateDoc(taskRef, cleanUndefined(taskInfo));
 }
 
 export async function updateTask(taskId: string, updates: Record<string, any>): Promise<void> {
     await waitForAuth();
     const taskRef = doc(db, 'tasks', taskId);
-    await updateDoc(taskRef, updates);
+    await updateDoc(taskRef, cleanUndefined(updates));
 }
 
 export async function completeTask(completedTaskData: CompletedTask): Promise<void> {
@@ -896,10 +914,10 @@ export async function completeTask(completedTaskData: CompletedTask): Promise<vo
         // CORRECTED LOGIC: Calculate individual contribution.
         const individualContribution = (completedTaskData.accumulatedTime || 0) - (completedTaskData.elapsedTime || 0);
         
-        const finalTaskRecord = {
+        const finalTaskRecord = cleanUndefined({
             ...completedTaskData,
             actualTime: Math.max(0, individualContribution)
-        };
+        });
         
         transaction.set(taskRef, finalTaskRecord, { merge: true });
     });
@@ -980,7 +998,7 @@ export async function recordWorkSession(data: {
 
     // 3. Dual Writing: Write to flat 'user_sessions' collection
     const flatSessionRef = doc(db, 'user_sessions', sessionId);
-    const userSession: UserSession = {
+    const userSession: UserSession = cleanUndefined({
         id: sessionId,
         userId: data.userId,
         type: 'work',
@@ -994,7 +1012,7 @@ export async function recordWorkSession(data: {
         taskName: data.taskName,
         ratePerHour: rate, // Captured rate
         processedAt: Date.now(),
-    };
+    });
     
     await setDoc(flatSessionRef, userSession);
     
@@ -1004,7 +1022,7 @@ export async function recordWorkSession(data: {
 export async function createAuthorizationRequest(authRequest: AuthorizationRequest): Promise<void> {
     await waitForAuth();
     const authRef = doc(AuthorizationsCollection, authRequest.uniqueId);
-    await setDoc(authRef, authRequest);
+    await setDoc(authRef, cleanUndefined(authRequest));
 }
 
 export async function getPendingAuthorizations(): Promise<AuthorizationRequest[]> {
@@ -1050,9 +1068,9 @@ export async function approveSuspension(request: AuthorizationRequest, coordinat
         otId: request.otId,
         taskName: request.taskName,
         requestTime: request.requestTime,
-        suspensionReason: request.suspensionReason,
+        suspensionReason: request.suspensionReason || null,
     };
-    batch.set(historyRef, historyRecord);
+    batch.set(historyRef, cleanUndefined(historyRecord));
 
 
     await batch.commit();
@@ -1085,9 +1103,9 @@ export async function rejectSuspension(request: AuthorizationRequest, coordinato
         otId: request.otId,
         taskName: request.taskName,
         requestTime: request.requestTime,
-        suspensionReason: request.suspensionReason,
+        suspensionReason: request.suspensionReason || null,
     };
-    batch.set(historyRef, historyRecord);
+    batch.set(historyRef, cleanUndefined(historyRecord));
 
     await batch.commit();
 }
@@ -1102,7 +1120,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     const transferId = task.transferId || `${task.uniqueId}-transfer-${now}`;
 
     // 1. Mark the original task segment as 'Transferida'
-    const originalTaskCompletion: CompletedTask = {
+    const originalTaskCompletion: CompletedTask = cleanUndefined({
         ...(task as CompletedTask),
         status: 'Finalizada',
         completionStatus: 'Transferida',
@@ -1114,13 +1132,13 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
             ...task.transferInfo,
             toUserId: newUserId,
         },
-    };
+    });
     const oldTaskRef = doc(TasksCollection, task.uniqueId);
     batch.set(oldTaskRef, originalTaskCompletion);
     
     // 2. Create a new task for the new user, marking it as 'Recibida'
     const newTaskId = `${task.otId}-${task.details.task}-${newUserId}-${now}`;
-    const newTask: CurrentTaskInfo = {
+    const newTask: CurrentTaskInfo = cleanUndefined({
         ...task,
         uniqueId: newTaskId,
         userId: newUserId,
@@ -1133,7 +1151,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
         elapsedTime: timeWorkedByPreviousUser, // This is the inherited time.
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
-    };
+    });
     const newTaskRef = doc(TasksCollection, newTaskId);
     batch.set(newTaskRef, newTask);
 
@@ -1145,18 +1163,18 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
 // --- Daily Activity Logging ---
 // --- Daily Activity Management ---
 export async function logDailyActivity(activity: Partial<DailyActivity>): Promise<void> {
-    await addDoc(DailyActivityCollection, activity);
+    await addDoc(DailyActivityCollection, cleanUndefined(activity));
 }
 
 export async function startActivity(activity: Omit<DailyActivity, 'id' | 'status' | 'endTime' | 'duration'>): Promise<string> {
     await waitForAuth();
     const newActivityRef = doc(DailyActivityCollection);
     const id = newActivityRef.id;
-    await setDoc(newActivityRef, { ...activity, status: 'active', id });
+    await setDoc(newActivityRef, cleanUndefined({ ...activity, status: 'active', id }));
 
     // Dual Write: user_sessions
     const sessionRef = doc(db, 'user_sessions', id);
-    const userSession: UserSession = {
+    const userSession: UserSession = cleanUndefined({
         id,
         userId: activity.userId,
         type: activity.type === 'pause' ? 'pause' : activity.type === 'lunch' ? 'lunch' : activity.type as any,
@@ -1164,7 +1182,7 @@ export async function startActivity(activity: Omit<DailyActivity, 'id' | 'status
         endTime: null,
         duration: null,
         processedAt: Date.now(),
-    };
+    });
     await setDoc(sessionRef, userSession);
 
     return id;
@@ -1188,11 +1206,11 @@ export async function endActivity(activityId: string, endTime: number, reason?: 
         if (reason) {
             updates.reason = reason;
         }
-        await updateDoc(activityRef, updates);
+        await updateDoc(activityRef, cleanUndefined(updates));
 
         // Dual Write: Update user_sessions
         const sessionRef = doc(db, 'user_sessions', activityId);
-        await updateDoc(sessionRef, { endTime, duration, reason: reason || null });
+        await updateDoc(sessionRef, cleanUndefined({ endTime, duration, reason: reason || null }));
     }
 }
 
@@ -1362,7 +1380,7 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
         if (data.status !== 'completed' || !data.startTime || !data.endTime) return;
 
         const sessionRef = doc(db, 'user_sessions', docSnap.id);
-        const userSession: UserSession = {
+        const userSession: UserSession = cleanUndefined({
             id: docSnap.id,
             userId: data.userId,
             type: data.type === 'pause' ? 'pause' : data.type === 'lunch' ? 'lunch' : 'work',
@@ -1371,7 +1389,7 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
             duration: data.duration || Math.floor((data.endTime - data.startTime) / 1000),
             reason: data.reason || null,
             processedAt: Date.now(),
-        };
+        });
         activityBatch.set(sessionRef, userSession, { merge: true });
         activityCount++;
     });
@@ -1406,7 +1424,7 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
 
             const sessionRef = doc(db, 'user_sessions', historyDoc.id);
             
-            const userSession: UserSession = {
+            const userSession: UserSession = cleanUndefined({
                 id: historyDoc.id,
                 userId: taskData.userId,
                 type: 'work',
@@ -1420,7 +1438,7 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
                 taskName: taskData.taskName || availableTasks.find(t => t.id === taskData.details.task)?.label || null,
                 ratePerHour: rate,
                 processedAt: Date.now(),
-            };
+            });
             taskBatch.set(sessionRef, userSession, { merge: true });
             sessionCount++;
             batchSize++;
@@ -1620,7 +1638,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     const updates: Partial<Omit<PedidoType, 'motivoRechazo'>> & {
       ultimaGestion: any;
       motivoRechazo?: PedidoType['motivoRechazo'] | null | FieldValue;
-    } = {
+    } = cleanUndefined({
         status: data.status,
         items: data.items,
         condicionesPago: data.condicionesPago,
@@ -1629,7 +1647,7 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
             userName: user.name,
             timestamp: Timestamp.now(),
         },
-    };
+    });
 
     if (data.status === 'Rechazado') {
         updates.motivoRechazo = data.motivoRechazo;
@@ -1668,7 +1686,7 @@ export async function convertPedidoToRequirement(pedido: PedidoType, user: UserI
         otDeliveryDate: null,
         priority: pedido.priority,
     };
-    batch.set(newReqRef, { ...newRequirement, id: newReqRef.id });
+    batch.set(newReqRef, cleanUndefined({ ...newRequirement, id: newReqRef.id }));
 
     // 2. Update the original pedido to link it to the new requirement
     const pedidoRef = doc(PedidosCollection, pedido.id);
@@ -1740,7 +1758,7 @@ export async function addSparePartsVoucher(
     await waitForAuth();
 
     const newVoucherRef = doc(ValesRepuestosCollection);
-    const newVoucher: SparePartsVoucher = {
+    const newVoucher: SparePartsVoucher = cleanUndefined({
         id: newVoucherRef.id,
         otId: ot.id,
         otCliente: ot.cliente || 'N/A',
@@ -1750,7 +1768,7 @@ export async function addSparePartsVoucher(
         createdAt: Date.now(),
         status: 'Pendiente',
         items,
-    };
+    });
     
     await setDoc(newVoucherRef, newVoucher);
 }
@@ -1773,10 +1791,10 @@ export async function updateSparePartsVoucher(
         newStatus = 'Parcial';
     }
 
-    const updates: { [key: string]: any } = {
+    const updates: { [key: string]: any } = cleanUndefined({
         items: updatedItems,
         status: newStatus,
-    };
+    });
 
     if (completedAt !== undefined) {
         updates.completedAt = completedAt;
@@ -1839,7 +1857,7 @@ export async function registerTerminalConsumption(data: TerminalConsumptionData,
         transaction.update(terminalRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.terminalId,
             itemLabel: `${terminalData.seccion} - ${terminalData.tipo}`,
@@ -1850,8 +1868,8 @@ export async function registerTerminalConsumption(data: TerminalConsumptionData,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -1868,16 +1886,16 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
         const terminalData = terminalDoc.data() as Terminal;
         const newStock = terminalData.cantidad + data.cantidad;
         
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
         if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
 
         transaction.update(terminalRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Partial<HistorialMovimientoAlmacen> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
             fecha: data.fecha,
             itemId: data.terminalId,
@@ -1888,10 +1906,8 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
             costoUnitario: data.costoUnitario || terminalData.costoUnitario,
             userId: user.id,
             userName: user.name,
-        };
-         if (data.notas) {
-          logData.notas = data.notas;
-        }
+            notas: data.notas || null,
+        });
 
         transaction.set(logRef, logData);
     });
@@ -1922,7 +1938,7 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
         });
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.alambreId,
             itemLabel: `Ø ${alambreData.diametro.toFixed(2)} (${alambreData.proveedor})`,
@@ -1933,8 +1949,8 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -1952,10 +1968,10 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
         const currentStock = alambreData.cantidad;
         const newStock = currentStock + data.cantidad;
 
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
 
         if (data.costoUnitario !== undefined) {
             updates.costoUnitario = data.costoUnitario;
@@ -1967,7 +1983,7 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
         transaction.update(alambreRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Partial<HistorialMovimientoAlmacen> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.alambreId,
             itemLabel: `Ø ${alambreData.diametro.toFixed(2)} (${alambreData.proveedor})`,
@@ -1977,11 +1993,8 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
             costoUnitario: data.costoUnitario || alambreData.costoUnitario,
             userId: user.id,
             userName: user.name,
-        };
-
-        if (data.notas) {
-          logData.notas = data.notas;
-        }
+            notas: data.notas || null,
+        });
 
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2000,10 +2013,10 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
         const currentStock = rodamientoData.cantidad;
         const newStock = currentStock + data.cantidad;
 
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
 
         if (data.costoUnitario !== undefined) {
             updates.costoUnitario = data.costoUnitario;
@@ -2016,7 +2029,7 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         
-        const logData: Partial<HistorialMovimientoAlmacen> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.rodamientoId,
             itemLabel: `${rodamientoData.numeracion} (${rodamientoData.marca})`,
@@ -2026,11 +2039,8 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
             costoUnitario: data.costoUnitario || rodamientoData.costoUnitario,
             userId: user.id,
             userName: user.name,
-        };
-
-        if (data.notas) {
-            logData.notas = data.notas;
-        }
+            notas: data.notas || null,
+        });
 
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2049,10 +2059,10 @@ export async function registerIngresoReten(data: RetenIngresoData, user: UserInf
         const currentStock = retenData.cantidad;
         const newStock = currentStock + data.cantidad;
 
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
 
         if (data.costoUnitario !== undefined) {
             updates.costoUnitario = data.costoUnitario;
@@ -2061,7 +2071,7 @@ export async function registerIngresoReten(data: RetenIngresoData, user: UserInf
         transaction.update(retenRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Partial<HistorialMovimientoAlmacen> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.retenId,
             itemLabel: retenData.medidas,
@@ -2071,11 +2081,8 @@ export async function registerIngresoReten(data: RetenIngresoData, user: UserInf
             costoUnitario: data.costoUnitario || retenData.costoUnitario,
             userId: user.id,
             userName: user.name,
-        };
-
-        if (data.notas) {
-          logData.notas = data.notas;
-        }
+            notas: data.notas || null,
+        });
 
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
@@ -2105,7 +2112,7 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
         });
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.aislanteId,
             itemLabel: `${aislanteData.tipo} ${aislanteData.espesor}mm (${aislanteData.proveedor})`,
@@ -2116,8 +2123,8 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas
-        };
+            notas: data.notas || null
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2135,10 +2142,10 @@ export async function registerIngresoAislante(data: AislanteIngresoData, user: U
         const currentStock = aislanteData.cantidad;
         const newStock = currentStock + data.cantidad;
 
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
 
         if (data.costoUnitario !== undefined) {
             updates.costoUnitario = data.costoUnitario;
@@ -2150,7 +2157,7 @@ export async function registerIngresoAislante(data: AislanteIngresoData, user: U
         transaction.update(aislanteRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.aislanteId,
             itemLabel: `${aislanteData.tipo} ${aislanteData.espesor}mm`,
@@ -2160,8 +2167,8 @@ export async function registerIngresoAislante(data: AislanteIngresoData, user: U
             costoUnitario: data.costoUnitario || aislanteData.costoUnitario,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2191,7 +2198,7 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
         });
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.cableId,
             itemLabel: `${cableData.seccion} (${cableData.aplicacion || 'N/A'})`,
@@ -2202,8 +2209,8 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2221,10 +2228,10 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
         const currentStock = espaguetiData.cantidad;
         const newStock = currentStock + data.cantidad;
 
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
 
         if (data.costoUnitario !== undefined) {
             updates.costoUnitario = data.costoUnitario;
@@ -2233,7 +2240,7 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
         transaction.update(espaguetiRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.espaguetiId,
             itemLabel: `Ø${espaguetiData.diametro}mm Clase ${espaguetiData.clase}`,
@@ -2243,8 +2250,8 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
             costoUnitario: data.costoUnitario || espaguetiData.costoUnitario,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2273,7 +2280,7 @@ export async function registerEspaguetiConsumption(data: EspaguetiConsumptionDat
         });
 
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.espaguetiId,
             itemLabel: `Ø${espaguetiData.diametro}mm Clase ${espaguetiData.clase}`,
@@ -2284,8 +2291,8 @@ export async function registerEspaguetiConsumption(data: EspaguetiConsumptionDat
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas
-        };
+            notas: data.notas || null
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2308,7 +2315,7 @@ export async function registerBorneraConsumption(data: BorneraConsumptionData, u
         transaction.update(borneraRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
 
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.borneraId,
             itemLabel: `${borneraData.modelo} (${borneraData.marca})`,
@@ -2319,8 +2326,8 @@ export async function registerBorneraConsumption(data: BorneraConsumptionData, u
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2337,17 +2344,17 @@ export async function registerIngresoBornera(data: BorneraIngresoData, user: Use
         const borneraData = borneraDoc.data() as Bornera;
         const newStock = borneraData.cantidad + data.cantidad;
         
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
         if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
         if (data.marca) updates.marca = data.marca;
 
         transaction.update(borneraRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Partial<HistorialMovimientoAlmacen> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
             fecha: data.fecha,
             itemId: data.borneraId,
@@ -2358,10 +2365,8 @@ export async function registerIngresoBornera(data: BorneraIngresoData, user: Use
             costoUnitario: data.costoUnitario || borneraData.costoUnitario,
             userId: user.id,
             userName: user.name,
-        };
-         if (data.notas) {
-          logData.notas = data.notas;
-        }
+            notas: data.notas || null,
+        });
 
         transaction.set(logRef, logData);
     });
@@ -2385,7 +2390,7 @@ export async function registerCondensadorConsumption(data: CondensadorConsumptio
         transaction.update(condensadorRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
 
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.condensadorId,
             itemLabel: `${condensadorData.capacidad} uF / ${condensadorData.voltaje} (${condensadorData.marca})`,
@@ -2396,8 +2401,8 @@ export async function registerCondensadorConsumption(data: CondensadorConsumptio
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2414,17 +2419,17 @@ export async function registerIngresoCondensador(data: CondensadorIngresoData, u
         const condensadorData = condensadorDoc.data() as Condensador;
         const newStock = condensadorData.cantidad + data.cantidad;
         
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
         if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
         if (data.marca) updates.marca = data.marca;
 
         transaction.update(condensadorRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Partial<HistorialMovimientoAlmacen> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
             fecha: data.fecha,
             itemId: data.condensadorId,
@@ -2435,10 +2440,8 @@ export async function registerIngresoCondensador(data: CondensadorIngresoData, u
             costoUnitario: data.costoUnitario || condensadorData.costoUnitario,
             userId: user.id,
             userName: user.name,
-        };
-         if (data.notas) {
-          logData.notas = data.notas;
-        }
+            notas: data.notas || null,
+        });
 
         transaction.set(logRef, logData);
     });
@@ -2462,7 +2465,7 @@ export async function registerVentiladorConsumption(data: VentiladorConsumptionD
         transaction.update(ventiladorRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
 
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.ventiladorId,
             itemLabel: `${ventiladorData.diametroEje}x${ventiladorData.diametroExterior} (${ventiladorData.marca})`,
@@ -2473,8 +2476,8 @@ export async function registerVentiladorConsumption(data: VentiladorConsumptionD
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2491,17 +2494,17 @@ export async function registerIngresoVentilador(data: VentiladorIngresoData, use
         const ventiladorData = ventiladorDoc.data() as Ventilador;
         const newStock = ventiladorData.cantidad + data.cantidad;
         
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
         if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
         if (data.marca) updates.marca = data.marca;
 
         transaction.update(ventiladorRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Partial<HistorialMovimientoAlmacen> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
             fecha: data.fecha,
             itemId: data.ventiladorId,
@@ -2512,10 +2515,8 @@ export async function registerIngresoVentilador(data: VentiladorIngresoData, use
             costoUnitario: data.costoUnitario || ventiladorData.costoUnitario,
             userId: user.id,
             userName: user.name,
-        };
-         if (data.notas) {
-          logData.notas = data.notas;
-        }
+            notas: data.notas || null,
+        });
 
         transaction.set(logRef, logData);
     });
@@ -2539,7 +2540,7 @@ export async function registerSelloConsumption(data: SelloConsumptionData, user:
         transaction.update(selloRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
 
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.selloId,
             itemLabel: `Ø${selloData.diametroEje}mm ${selloData.tipo} (${selloData.proveedorMarca || 'N/A'})`,
@@ -2550,8 +2551,8 @@ export async function registerSelloConsumption(data: SelloConsumptionData, user:
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2568,17 +2569,17 @@ export async function registerIngresoSello(data: SelloIngresoData, user: UserInf
         const selloData = selloDoc.data() as Sello;
         const newStock = selloData.cantidad + data.cantidad;
         
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
         if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
         if (data.proveedorMarca) updates.proveedorMarca = data.proveedorMarca;
 
         transaction.update(selloRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Partial<HistorialMovimientoAlmacen> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
             fecha: data.fecha,
             itemId: data.selloId,
@@ -2589,10 +2590,8 @@ export async function registerIngresoSello(data: SelloIngresoData, user: UserInf
             costoUnitario: data.costoUnitario || selloData.costoUnitario,
             userId: user.id,
             userName: user.name,
-        };
-         if (data.notas) {
-          logData.notas = data.notas;
-        }
+            notas: data.notas || null,
+        });
 
         transaction.set(logRef, logData);
     });
@@ -2616,7 +2615,7 @@ export async function registerImpulsorConsumption(data: ImpulsorConsumptionData,
         transaction.update(impulsorRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
 
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = {
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.impulsorId,
             itemLabel: `${impulsorData.codigoInterno} (${impulsorData.marca || 'Genérico'})`,
@@ -2627,8 +2626,8 @@ export async function registerImpulsorConsumption(data: ImpulsorConsumptionData,
             otInfo: data.otInfo,
             userId: user.id,
             userName: user.name,
-            notas: data.notas,
-        };
+            notas: data.notas || null,
+        });
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
 }
@@ -2645,17 +2644,17 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
         const impulsorData = impulsorDoc.data() as Impulsor;
         const newStock = impulsorData.cantidad + data.cantidad;
         
-        const updates: any = {
+        const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
-        };
+        });
         if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
         if (data.marca) updates.marca = data.marca;
 
         transaction.update(impulsorRef, updates);
         
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        const logData: Partial<HistorialMovimientoAlmacen> = {
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
             fecha: data.fecha,
             itemId: data.impulsorId,
@@ -2666,10 +2665,8 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
             costoUnitario: data.costoUnitario || impulsorData.costoUnitario,
             userId: user.id,
             userName: user.name,
-        };
-         if (data.notas) {
-          logData.notas = data.notas;
-        }
+            notas: data.notas || null,
+        });
 
         transaction.set(logRef, logData);
     });
@@ -2782,7 +2779,8 @@ export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistory
     await waitForAuth();
     try {
         const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
-        const q = query(historyCollectionRef, where('type', '==', 'session'));
+        const q = historyCollectionRef ? query(historyCollectionRef, where('type', '==', 'session')) : null;
+        if (!q) return [];
         const snapshot = await getDocs(q);
         return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as TaskHistoryDetail));
     } catch (error) {
@@ -3042,7 +3040,7 @@ export async function addTaskSession(data: {
 
             // Flat collection write
             const flatSessionRef = doc(db, 'user_sessions', sessionId);
-            const userSession: UserSession = {
+            const userSession: UserSession = cleanUndefined({
                 id: sessionId,
                 userId,
                 type: 'work',
@@ -3056,16 +3054,16 @@ export async function addTaskSession(data: {
                 taskName: taskData.taskName,
                 ratePerHour: rate,
                 processedAt: Date.now(),
-            };
+            });
             transaction.set(flatSessionRef, userSession);
 
             const allSessionsSnap = await getDocs(query(historyCollectionRef));
             let totalAccumulatedTime = newDuration + allSessionsSnap.docs.reduce((acc, doc) => acc + (doc.data().duration || 0), 0);
 
-            const updates: Partial<CompletedTask> = {
+            const updates: Partial<CompletedTask> = cleanUndefined({
                 accumulatedTime: totalAccumulatedTime,
                 actualTime: totalAccumulatedTime,
-            };
+            });
             if (taskSnap.data().status === 'Pendiente') {
                 updates.userId = userId;
                 updates.status = 'Finalizada';
@@ -3078,7 +3076,7 @@ export async function addTaskSession(data: {
         } else { // pause or lunch
             const newActivityRef = doc(DailyActivityCollection);
             const id = newActivityRef.id;
-            const activityData = {
+            const activityData = cleanUndefined({
                 id,
                 userId,
                 date: new Date(startTime).toISOString().split('T')[0],
@@ -3087,12 +3085,12 @@ export async function addTaskSession(data: {
                 endTime,
                 duration: newDuration,
                 status: 'completed' as const,
-            };
+            });
             transaction.set(newActivityRef, activityData);
 
             // Flat collection write
             const flatSessionRef = doc(db, 'user_sessions', id);
-            const userSession: UserSession = {
+            const userSession: UserSession = cleanUndefined({
                 id,
                 userId,
                 type: type === 'pause' ? 'pause' : 'lunch',
@@ -3100,7 +3098,7 @@ export async function addTaskSession(data: {
                 endTime,
                 duration: newDuration,
                 processedAt: Date.now(),
-            };
+            });
             transaction.set(flatSessionRef, userSession);
         }
     });
@@ -3115,7 +3113,7 @@ export async function addTaskSession(data: {
 export async function saveBenchDiagnosis(otId: string, data: RegistroBanco): Promise<void> {
     await waitForAuth();
     const otRef = doc(OTsCollection, otId);
-    await updateDoc(otRef, { registroBanco: data });
+    await updateDoc(otRef, { registroBanco: cleanUndefined(data) });
 }
 
 export async function getBenchDiagnosis(otId: string): Promise<RegistroBanco | null> {
@@ -3138,10 +3136,10 @@ export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'c
 
     const docRef = eventId ? doc(CalendarEventsCollection, eventId) : doc(CalendarEventsCollection);
     
-    const finalData: Partial<CalendarEvent> = {
+    const finalData: Partial<CalendarEvent> = cleanUndefined({
         ...eventData,
         id: docRef.id,
-    };
+    });
 
     if (!eventId) {
         finalData.createdBy = user.uid;
@@ -3181,7 +3179,7 @@ export async function getOtForReport(otId: string): Promise<OtForReport | null> 
 export async function guardarDatosInforme(otId: string, informeData: DatosInformeTecnico): Promise<void> {
     await waitForAuth();
     const otRef = doc(db, 'ots', otId);
-    await updateDoc(otRef, { informe: informeData });
+    await updateDoc(otRef, { informe: cleanUndefined(informeData) });
 }
 
 export async function uploadImageAndUpdateDoc(
@@ -3369,7 +3367,7 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
 
     // 1. Create a collaboration request document
     const requestRef = doc(CollaborationsCollection);
-    const requestData: CollaborationRequest = {
+    const requestData: CollaborationRequest = cleanUndefined({
         uniqueId: requestRef.id,
         leaderTaskId: leaderTask.uniqueId,
         leaderUserId: leaderTask.userId,
@@ -3380,7 +3378,7 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         cliente: leaderTask.details.cliente || 'N/A',
         equipo: `${leaderTask.details.power} / ${leaderTask.details.rpm} RPM`,
         requestTime: Date.now(),
-    };
+    });
     batch.set(requestRef, requestData);
 
     // 2. Update the leader's task to show collaboration is pending
@@ -3412,7 +3410,7 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
 
             // Create a new task for the collaborator
             const newCollaboratorTaskRef = doc(collection(db, 'tasks'));
-            const newCollaboratorTask: CurrentTaskInfo = {
+            const newCollaboratorTask: CurrentTaskInfo = cleanUndefined({
                 otId: leaderTaskData.otId,
                 details: leaderTaskData.details,
                 suggestedTime: leaderTaskData.suggestedTime,
@@ -3433,7 +3431,7 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
                 },
                 notes: '',
                 imageUrls: [],
-            };
+            });
             transaction.set(newCollaboratorTaskRef, newCollaboratorTask);
             
             // Update the leader's task
@@ -3451,12 +3449,12 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
             transaction.delete(requestRef);
             
             const historyRef = doc(CollaborationHistoryCollection);
-            const historyRecord: Omit<CollaborationRecord, 'id'> = {
+            const historyRecord: Omit<CollaborationRecord, 'id'> = cleanUndefined({
                 ...request,
                 status: 'Aprobada',
                 processedBy: coordinatorId,
                 processedAt: Date.now(),
-            };
+            });
             transaction.set(historyRef, historyRecord);
         });
     } catch (error) {
@@ -3477,12 +3475,12 @@ export async function rejectCollaboration(request: CollaborationRequest, coordin
     batch.update(leaderTaskRef, { "collaborationInfo.status": firestoreDeleteField() });
 
     const historyRef = doc(CollaborationHistoryCollection);
-    const historyRecord: Omit<CollaborationRecord, 'id'> = {
+    const historyRecord: Omit<CollaborationRecord, 'id'> = cleanUndefined({
         ...request,
         status: 'Rechazada',
         processedBy: coordinatorId,
         processedAt: Date.now(),
-    };
+    });
     batch.set(historyRef, historyRecord);
     
     await batch.commit();
@@ -3511,14 +3509,14 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
 
         // 1. Finalize the collaborator's task
         const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
-        const finalCollaboratorTask: CompletedTask = {
+        const finalCollaboratorTask: CompletedTask = cleanUndefined({
           ...(collaboratorTask as CompletedTask),
           status: 'Finalizada',
           completionStatus: 'Colaborador',
           actualTime: finalCollaboratorTime,
           completionTimestamp: now,
           date: new Date(now).toLocaleDateString('es-AR'),
-        };
+        });
         transaction.set(collaboratorTaskRef, finalCollaboratorTask);
 
         // 2. Update the leader's task
@@ -3555,19 +3553,19 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
             const dbUser = userDatabase.users.find(u => u.id === activeCollaboratorIds[index].userId);
             const rate = dbUser?.ratePerHour || 0;
 
-            const finalCollaboratorRecord: CompletedTask = {
+            const finalCollaboratorRecord: CompletedTask = cleanUndefined({
                 ...(collaboratorTask as CompletedTask),
                 status: 'Finalizada',
                 completionStatus: 'Colaborador',
                 actualTime: finalCollaboratorTime,
                 completionTimestamp: now,
                 date: new Date(now).toLocaleDateString('es-AR'),
-            };
+            });
             transaction.set(collaboratorDoc.ref, finalCollaboratorRecord);
             
             // DUAL WRITE: Participant work session
             const sessionRef = doc(collection(db, 'user_sessions'));
-            transaction.set(sessionRef, {
+            transaction.set(sessionRef, cleanUndefined({
                 id: sessionRef.id,
                 userId: activeCollaboratorIds[index].userId,
                 type: 'work',
@@ -3581,7 +3579,7 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
                 taskName: collaboratorTask.taskName || 'Colaboración',
                 ratePerHour: rate,
                 processedAt: now
-            });
+            }));
         });
 
         // Finalize the leader's task
@@ -3591,7 +3589,7 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
         const leaderDbUser = userDatabase.users.find(u => u.id === leaderTask.userId);
         const leaderRate = leaderDbUser?.ratePerHour || 0;
 
-        const finalLeaderRecord: CompletedTask = {
+        const finalLeaderRecord: CompletedTask = cleanUndefined({
             ...(leaderTask as CompletedTask),
             status: 'Finalizada',
             completionStatus: 'Finalizada',
@@ -3599,12 +3597,12 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
             completionTimestamp: now,
             date: new Date(now).toLocaleDateString('es-AR'),
             notes: notes
-        };
+        });
         transaction.set(leaderTaskRef, finalLeaderRecord);
         
         // DUAL WRITE: Leader work session
         const leaderSessionRef = doc(collection(db, 'user_sessions'));
-        transaction.set(leaderSessionRef, {
+        transaction.set(leaderSessionRef, cleanUndefined({
             id: leaderSessionRef.id,
             userId: leaderTask.userId,
             type: 'work',
@@ -3618,7 +3616,7 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
             taskName: leaderTask.taskName || 'Tarea Liderada',
             ratePerHour: leaderRate,
             processedAt: now
-        });
+        }));
     });
 
     await reEvaluateOtStatus(leaderTask.otId);
@@ -3629,7 +3627,7 @@ export async function addRequirement(data: RequirementFormData, user: UserInfo, 
     await waitForAuth();
     const newDocRef = doc(RequirementsCollection);
 
-    const newRequirement: RequirementType = {
+    const newRequirement: RequirementType = cleanUndefined({
         id: newDocRef.id,
         type: data.type,
         description: data.description,
@@ -3641,7 +3639,7 @@ export async function addRequirement(data: RequirementFormData, user: UserInfo, 
         otCliente: ot?.cliente || null,
         otDeliveryDate: ot?.deliveryDate || null,
         priority: data.priority,
-    };
+    });
     
     await setDoc(newDocRef, newRequirement);
     return newDocRef.id;
@@ -3650,7 +3648,7 @@ export async function addRequirement(data: RequirementFormData, user: UserInfo, 
 export async function updateRequirement(originalData: RequirementType, newData: RequirementFormData): Promise<void> {
     await waitForAuth();
     const docRef = doc(RequirementsCollection, originalData.id);
-    const updates = { ...newData };
+    const updates = cleanUndefined({ ...newData });
     await setDoc(docRef, updates, { merge: true });
 }
 
@@ -3693,7 +3691,7 @@ export async function reserveStockItem(
 
         // 2. Registrar movimiento en historial (usando ID de Vínculo para evitar duplicidad)
         const stockData = itemDoc.data();
-        const logData: HistorialMovimientoAlmacen = {
+        const logData: HistorialMovimientoAlmacen = cleanUndefined({
             id: valeItemId,
             fecha: Date.now(),
             itemId: stockId,
@@ -3709,7 +3707,7 @@ export async function reserveStockItem(
             },
             userId: userId,
             userName: userName,
-        };
+        });
         transaction.set(logRef, logData);
     });
 }
@@ -3902,7 +3900,7 @@ export async function runSparePartsHistoryMigration(): Promise<{ processedVouche
 
             // ID de Vínculo: Usamos el ID del ítem del vale para evitar duplicados
             const logRef = doc(db, 'historial_movimientos_almacen', item.id);
-            const logData: HistorialMovimientoAlmacen = {
+            const logData: HistorialMovimientoAlmacen = cleanUndefined({
                 id: item.id,
                 fecha: voucher.createdAt, // Fecha original del vale
                 itemId: item.entregado_stockId || 'N/A',
@@ -3919,7 +3917,7 @@ export async function runSparePartsHistoryMigration(): Promise<{ processedVouche
                 userId: voucher.requesterId,
                 userName: voucher.requesterName,
                 notas: 'Migración histórica de vales',
-            };
+            });
 
             batch.set(logRef, logData, { merge: true });
             createdRecords++;
