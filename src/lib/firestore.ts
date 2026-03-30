@@ -1068,7 +1068,7 @@ export async function approveSuspension(request: AuthorizationRequest, coordinat
         otId: request.otId,
         taskName: request.taskName,
         requestTime: request.requestTime,
-        suspensionReason: request.suspensionReason || null,
+        suspensionReason: request.suspensionReason || undefined,
     };
     batch.set(historyRef, cleanUndefined(historyRecord));
 
@@ -1103,7 +1103,7 @@ export async function rejectSuspension(request: AuthorizationRequest, coordinato
         otId: request.otId,
         taskName: request.taskName,
         requestTime: request.requestTime,
-        suspensionReason: request.suspensionReason || null,
+        suspensionReason: request.suspensionReason || undefined,
     };
     batch.set(historyRef, cleanUndefined(historyRecord));
 
