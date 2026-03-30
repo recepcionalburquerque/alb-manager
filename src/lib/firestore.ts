@@ -960,7 +960,11 @@ export async function recordWorkSession(data: {
 }): Promise<string> {
     await waitForAuth();
     
-    // 1. Write to task's history subcollection
+    // 1. Get current user rate from database
+    const dbUser = userDatabase.users.find(u => u.id === data.userId);
+    const rate = dbUser?.ratePerHour || 0;
+
+    // 2. Write to task's history subcollection
     const historyRef = collection(db, 'tasks', data.taskId, 'history');
     const newHistoryDoc = doc(historyRef);
     const sessionId = newHistoryDoc.id;
@@ -974,7 +978,7 @@ export async function recordWorkSession(data: {
     
     await setDoc(newHistoryDoc, sessionData);
 
-    // 2. Dual Writing: Write to flat 'user_sessions' collection
+    // 3. Dual Writing: Write to flat 'user_sessions' collection
     const flatSessionRef = doc(db, 'user_sessions', sessionId);
     const userSession: UserSession = {
         id: sessionId,
@@ -988,6 +992,7 @@ export async function recordWorkSession(data: {
         otCliente: data.otCliente,
         otEquipo: data.otEquipo,
         taskName: data.taskName,
+        ratePerHour: rate, // Captured rate
         processedAt: Date.now(),
     };
     
@@ -1391,6 +1396,10 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
             ? `${otData.type} ${otData.power} ${otData.rpm} RPM`
             : (taskData.details?.type ? `${taskData.details.type} ${taskData.details.power} ${taskData.details.rpm} RPM` : null);
 
+        // Obtener rate del operario
+        const dbUser = userDatabase.users.find(u => u.id === taskData.userId);
+        const rate = dbUser?.ratePerHour || 0;
+
         historySnapshot.forEach(historyDoc => {
             const hData = historyDoc.data() as TaskHistoryDetail;
             if (hData.type !== 'session' || !hData.startTime || !hData.endTime) return;
@@ -1409,6 +1418,7 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
                 otCliente, 
                 otEquipo,  
                 taskName: taskData.taskName || availableTasks.find(t => t.id === taskData.details.task)?.label || null,
+                ratePerHour: rate,
                 processedAt: Date.now(),
             };
             taskBatch.set(sessionRef, userSession, { merge: true });
@@ -1784,7 +1794,32 @@ export async function deleteSparePartsVoucher(voucherId: string): Promise<void> 
     await deleteDoc(voucherRef);
 }
 
-// --- Almacén: Alambre, Aislante, Cable & Espagueti Management ---
+// --- Almacén: Universal Mapper ---
+
+/**
+ * Retorna el nombre de la colección de Firestore basado en la etiqueta técnica del rubro.
+ * Es el cerebro de la sincronización de costos.
+ */
+export const getCollectionForPartLabel = (partLabel: string): string | null => {
+    const label = partLabel.toLowerCase();
+    
+    if (label.includes('rodamiento')) return 'almacen_rodamientos';
+    if (label.includes('retén') || label.includes('v-ring') || label.includes('reten')) return 'almacen_retenes';
+    if (label.includes('alambre')) return 'almacen_alambres';
+    if (label.includes('aislante') || label.includes('npn') || label.includes('dmd') || label.includes('nomex')) return 'almacen_aislantes';
+    if (label.includes('cable')) return 'almacen_cables';
+    if (label.includes('espagueti')) return 'almacen_espaguetis';
+    if (label.includes('terminal')) return 'almacen_terminales';
+    if (label.includes('bornera')) return 'almacen_borneras';
+    if (label.includes('condensador')) return 'almacen_condensadores';
+    if (label.includes('ventilador')) return 'almacen_ventiladores';
+    if (label.includes('sello')) return 'almacen_sellos';
+    if (label.includes('impulsor')) return 'almacen_impulsores';
+    
+    return null;
+};
+
+// --- Almacén: Individual Consumption Logic ---
 
 export async function registerTerminalConsumption(data: TerminalConsumptionData, user: UserInfo): Promise<void> {
     await waitForAuth();
@@ -3001,6 +3036,10 @@ export async function addTaskSession(data: {
             // Subcollection write
             transaction.set(newSessionRef, { type: 'session', startTime, endTime, duration: newDuration });
 
+            // Obtener rate del operario
+            const dbUser = userDatabase.users.find(u => u.id === userId);
+            const rate = dbUser?.ratePerHour || 0;
+
             // Flat collection write
             const flatSessionRef = doc(db, 'user_sessions', sessionId);
             const userSession: UserSession = {
@@ -3015,6 +3054,7 @@ export async function addTaskSession(data: {
                 otCliente: taskData.details?.cliente || null, // denormalized
                 otEquipo: taskData.details?.type ? `${taskData.details.type} ${taskData.details.power} ${taskData.details.rpm} RPM` : null, // denormalized
                 taskName: taskData.taskName,
+                ratePerHour: rate,
                 processedAt: Date.now(),
             };
             transaction.set(flatSessionRef, userSession);
@@ -3511,6 +3551,10 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
             const collaboratorTask = collaboratorDoc.data() as CurrentTaskInfo;
             const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
             
+            // Obtener rate del operario colaborador
+            const dbUser = userDatabase.users.find(u => u.id === activeCollaboratorIds[index].userId);
+            const rate = dbUser?.ratePerHour || 0;
+
             const finalCollaboratorRecord: CompletedTask = {
                 ...(collaboratorTask as CompletedTask),
                 status: 'Finalizada',
@@ -3535,6 +3579,7 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
                 otCliente: leaderTask.details?.cliente || null,
                 otEquipo: leaderTask.details?.type ? `${leaderTask.details.type} ${leaderTask.details.power} ${leaderTask.details.rpm} RPM` : null,
                 taskName: collaboratorTask.taskName || 'Colaboración',
+                ratePerHour: rate,
                 processedAt: now
             });
         });
@@ -3542,6 +3587,9 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
         // Finalize the leader's task
         const leaderTaskRef = doc(TasksCollection, leaderTask.uniqueId);
         const finalLeaderTime = calculateEffectiveTime(leaderTask);
+
+        const leaderDbUser = userDatabase.users.find(u => u.id === leaderTask.userId);
+        const leaderRate = leaderDbUser?.ratePerHour || 0;
 
         const finalLeaderRecord: CompletedTask = {
             ...(leaderTask as CompletedTask),
@@ -3568,6 +3616,7 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
             otCliente: leaderTask.details?.cliente || null,
             otEquipo: leaderTask.details?.type ? `${leaderTask.details.type} ${leaderTask.details.power} ${leaderTask.details.rpm} RPM` : null,
             taskName: leaderTask.taskName || 'Tarea Liderada',
+            ratePerHour: leaderRate,
             processedAt: now
         });
     });
@@ -3692,13 +3741,6 @@ export async function returnStockItem(
 }
 
 
-export const getCollectionForPartLabel = (partLabel: string): string | null => {
-    const label = partLabel.toLowerCase();
-    if (label.includes('rodamiento')) return 'almacen_rodamientos';
-    if (label.includes('retén') || label.includes('v-ring') || label.includes('reten')) return 'almacen_retenes';
-    return null;
-};
-
 // --- User Metadata (Totem Visibility, etc.) ---
 
 export async function toggleUserTotemVisibility(userId: string, isVisible: boolean): Promise<void> {
@@ -3774,7 +3816,9 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
     // 4. Enriquecer mano de obra con valores hora y calcular subtotales
     const manoDeObra = sessions.map(session => {
         const dbUser = userDatabase.users.find(u => u.id === session.userId);
-        const rate = dbUser?.ratePerHour || 0;
+        
+        // PRIORIDAD: Usar el rate guardado en la sesión (Snapshot). Si no existe, usar el actual.
+        const rate = session.ratePerHour || dbUser?.ratePerHour || 0;
         const durationHours = (session.duration || 0) / 3600;
         
         return {

@@ -42,6 +42,7 @@ export interface UserSession {
   taskId?: string | null; // uniqueId of the parent task
   taskName?: string | null;
   reason?: string | null; // For pauses
+  ratePerHour?: number | null; // NEW: Captured rate at the time of work
   processedAt: number; // Log timestamp
 }
 
