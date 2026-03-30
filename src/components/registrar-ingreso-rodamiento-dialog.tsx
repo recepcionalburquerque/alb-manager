@@ -191,7 +191,7 @@ export const RegistrarIngresoRodamientoDialog = ({ isOpen, onOpenChange, rodamie
                         <Label>Datos de Compra (Opcional - Actualizará el ítem)</Label>
                         <div className="grid grid-cols-2 gap-4 p-3 border rounded-md">
                             <div className="space-y-1.5">
-                                <Label htmlFor="costo-ingreso">Nuevo Costo por Unidad</Label>
+                                <Label htmlFor="costo-ingreso">Nuevo Costo por Unidad (ARS)</Label>
                                 <Input id="costo-ingreso" type="number" value={costo} onChange={e => setCosto(e.target.value)} />
                             </div>
                              <div className="space-y-1.5">

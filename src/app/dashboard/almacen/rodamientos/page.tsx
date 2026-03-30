@@ -74,7 +74,7 @@ const RodamientoForm = ({ rodamiento, onSave }: { rodamiento?: Rodamiento, onSav
                     {errors.cantidad && <p className="text-sm text-destructive">{errors.cantidad.message}</p>}
                 </div>
                  <div className="space-y-1">
-                    <Label htmlFor="costoUnitario">Costo por Unidad (AR$)</Label>
+                    <Label htmlFor="costoUnitario">Costo por Unidad (ARS)</Label>
                     <Input id="costoUnitario" type="number" step="0.01" {...register('costoUnitario')} />
                     {errors.costoUnitario && <p className="text-sm text-destructive">{errors.costoUnitario.message}</p>}
                 </div>
@@ -309,7 +309,7 @@ export default function RodamientosPage() {
                                 <TableHead>Numeración</TableHead>
                                 <TableHead>Marca</TableHead>
                                 <TableHead className="text-center">Cantidad</TableHead>
-                                <TableHead className="text-right">Costo Unitario</TableHead>
+                                <TableHead className="text-right">Costo (ARS)</TableHead>
                                 <TableHead className="text-center">Stock Mínimo</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>

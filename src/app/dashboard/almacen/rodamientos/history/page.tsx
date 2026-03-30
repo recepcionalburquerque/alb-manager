@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Label } from '@/components/ui/label';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
+import { cn, formatCurrencyARS } from '@/lib/utils';
 import Link from 'next/link';
 
 const ITEMS_PER_PAGE = 15;
@@ -144,6 +144,7 @@ export default function RodamientosHistoryPage() {
                 'OT Asociada': item.otInfo?.id || 'N/A',
                 'Cliente OT': item.otInfo?.cliente || 'N/A',
                 'Usuario': item.userName,
+                'Costo ARS': item.costoUnitario,
                 'Notas': item.notas || '',
             }));
             
@@ -207,7 +208,7 @@ export default function RodamientosHistoryPage() {
                                 <TableHead>Cantidad</TableHead>
                                 <TableHead>Asociado a</TableHead>
                                 <TableHead>Usuario</TableHead>
-                                <TableHead>Costo USD</TableHead>
+                                <TableHead>Costo ARS</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -229,7 +230,7 @@ export default function RodamientosHistoryPage() {
                                     </TableCell>
                                     <TableCell>{mov.userName}</TableCell>
                                     <TableCell className="font-mono text-xs">
-                                        {mov.costoUnitario ? `US$ ${mov.costoUnitario.toFixed(2)}` : '-'}
+                                        {mov.costoUnitario ? formatCurrencyARS(mov.costoUnitario) : '-'}
                                     </TableCell>
                                 </TableRow>
                             ))}

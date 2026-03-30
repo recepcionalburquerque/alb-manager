@@ -129,7 +129,7 @@ const RetenForm = ({ reten, onSave }: { reten?: Reten, onSave: (data: Reten) => 
                     {errors.cantidad && <p className="text-sm text-destructive">{errors.cantidad.message}</p>}
                 </div>
                  <div className="space-y-1">
-                    <Label htmlFor="costoUnitario">Costo Unitario (AR$)</Label>
+                    <Label htmlFor="costoUnitario">Costo Unitario (ARS)</Label>
                     <Input id="costoUnitario" type="number" step="0.01" {...register('costoUnitario')} />
                     {errors.costoUnitario && <p className="text-sm text-destructive">{errors.costoUnitario.message}</p>}
                 </div>
@@ -327,7 +327,7 @@ export default function RetenesPage() {
                 <div className="flex gap-2">
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                     <div className="flex rounded-md shadow-sm">
+                    <div className="flex rounded-md shadow-sm">
                         <Button onClick={() => { setEditingReten(undefined); setIsFormOpen(true); }} className="rounded-r-none">
                             <PlusCircle className="mr-2 h-4 w-4" /> Añadir Sello
                         </Button>
@@ -387,7 +387,7 @@ export default function RetenesPage() {
                             <TableRow>
                                 <TableHead>Medidas</TableHead>
                                 <TableHead className="text-center">Cantidad</TableHead>
-                                <TableHead className="text-right">Costo Unitario</TableHead>
+                                <TableHead className="text-right">Costo (ARS)</TableHead>
                                 <TableHead className="text-center">Stock Mínimo</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>

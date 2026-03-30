@@ -42,12 +42,11 @@ interface ExtraCost {
     id: string;
     description: string;
     amount: number;
-    currency: 'ARS' | 'USD';
+    currency: 'ARS'; // Unified to ARS
 }
 
 export default function CostsMockupPage() {
     const [otId, setOtId] = useState('');
-    const [exchangeRate, setExchangeRate] = useState(1250);
     const [isLoading, setIsLoading] = useState(false);
     const [costDetails, setCostDetails] = useState<OtCostDetails | null>(null);
     const [extraCosts, setExtraCosts] = useState<ExtraCost[]>([]);
@@ -55,7 +54,6 @@ export default function CostsMockupPage() {
     // Form for new extra cost
     const [newExtraDesc, setNewExtraDesc] = useState('');
     const [newExtraAmount, setNewExtraAmount] = useState('');
-    const [newExtraCurrency, setNewExtraCurrency] = useState<'ARS' | 'USD'>('ARS');
 
     const handleSearch = async () => {
         if (!otId.trim()) return;
@@ -77,7 +75,7 @@ export default function CostsMockupPage() {
             id: crypto.randomUUID(),
             description: newExtraDesc,
             amount: parseFloat(newExtraAmount),
-            currency: newExtraCurrency
+            currency: 'ARS'
         };
         setExtraCosts([...extraCosts, extra]);
         setNewExtraDesc('');
@@ -178,12 +176,10 @@ export default function CostsMockupPage() {
     const totals = useMemo(() => {
         if (!costDetails) return null;
 
-        const materialsARS = costDetails.totales.materiales * exchangeRate;
+        const materialsARS = costDetails.totales.materiales;
         const laborARS = costDetails.totales.manoDeObra;
         
-        const extrasARS = extraCosts.reduce((sum, e) => {
-            return sum + (e.currency === 'USD' ? e.amount * exchangeRate : e.amount);
-        }, 0);
+        const extrasARS = extraCosts.reduce((sum, e) => sum + e.amount, 0);
 
         const totalCostsARS = materialsARS + laborARS + extrasARS;
         const incomeARS = costDetails.ot.montoCotizado || 0;
@@ -199,7 +195,7 @@ export default function CostsMockupPage() {
             profitARS,
             marginPercent
         };
-    }, [costDetails, exchangeRate, extraCosts]);
+    }, [costDetails, extraCosts]);
 
     return (
         <TooltipProvider>
@@ -211,21 +207,7 @@ export default function CostsMockupPage() {
                         </div>
                         <div>
                             <h1 className="text-3xl font-headline font-black uppercase tracking-tight">Simulador de Costos</h1>
-                            <p className="text-muted-foreground font-medium">Lógica Bimonetaria • Análisis de Rentabilidad Real</p>
-                        </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-3 bg-white p-2 pl-4 rounded-2xl border shadow-sm">
-                        <Label htmlFor="exchange-rate" className="text-xs font-black uppercase whitespace-nowrap opacity-60">Cotización USD (ARS)</Label>
-                        <div className="relative">
-                            <DollarSign className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-600" />
-                            <Input 
-                                id="exchange-rate"
-                                type="number" 
-                                className="w-32 pl-8 font-mono font-bold text-lg h-10 border-none bg-emerald-50 focus-visible:ring-emerald-500" 
-                                value={exchangeRate}
-                                onChange={(e) => setExchangeRate(parseFloat(e.target.value) || 0)}
-                            />
+                            <p className="text-muted-foreground font-medium">Gestión en Pesos (ARS) • Análisis de Rentabilidad Real</p>
                         </div>
                     </div>
                 </div>
@@ -322,11 +304,11 @@ export default function CostsMockupPage() {
                                 </CardHeader>
                                 <CardContent className="space-y-1">
                                     <div className="flex justify-between text-[10px] font-bold uppercase opacity-70">
-                                        <span>Materiales (USD → ARS)</span>
+                                        <span>Materiales</span>
                                         <span>{formatCurrencyARS(totals.materialsARS)}</span>
                                     </div>
                                     <div className="flex justify-between text-[10px] font-bold uppercase opacity-70">
-                                        <span>Mano de Obra (ARS)</span>
+                                        <span>Mano de Obra</span>
                                         <span>{formatCurrencyARS(totals.laborARS)}</span>
                                     </div>
                                 </CardContent>
@@ -351,13 +333,13 @@ export default function CostsMockupPage() {
 
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                             
-                            {/* TABLA DE MATERIALES (USD) - AGRUPADOS */}
+                            {/* TABLA DE MATERIALES (ARS) - AGRUPADOS */}
                             <Card className="border-none shadow-md">
                                 <CardHeader className="bg-muted/30 border-b">
                                     <CardTitle className="text-lg flex items-center gap-2">
                                         <Wrench className="h-5 w-5 text-primary" /> Desglose de Materiales
                                     </CardTitle>
-                                    <CardDescription>Consumos agrupados por categoría (Precios en USD)</CardDescription>
+                                    <CardDescription>Consumos agrupados por categoría (Precios en Pesos)</CardDescription>
                                 </CardHeader>
                                 <CardContent className="p-0">
                                     <Table>
@@ -365,15 +347,14 @@ export default function CostsMockupPage() {
                                             <TableRow>
                                                 <TableHead className="text-[10px] font-black uppercase">Categoría / Material</TableHead>
                                                 <TableHead className="text-right text-[10px] font-black uppercase">Cant.</TableHead>
-                                                <TableHead className="text-right text-[10px] font-black uppercase">Costo USD</TableHead>
-                                                <TableHead className="text-right text-[10px] font-black uppercase">Subtotal ARS</TableHead>
+                                                <TableHead className="text-right text-[10px] font-black uppercase">Precio Unit.</TableHead>
+                                                <TableHead className="text-right text-[10px] font-black uppercase">Subtotal</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {groupedMaterials.length > 0 ? groupedMaterials.map((m, idx) => {
                                                 const qty = Math.abs(m.cantidad);
-                                                const subtotalUSD = qty * (m.costoUnitario || 0);
-                                                const subtotalARS = subtotalUSD * exchangeRate;
+                                                const subtotalARS = qty * (m.costoUnitario || 0);
                                                 
                                                 const badgeStyle = m.colorIndex === 0 
                                                     ? "bg-primary/10 text-primary border-primary/20" 
@@ -397,7 +378,7 @@ export default function CostsMockupPage() {
                                                             <TableCell className="text-right font-medium">
                                                                 {qty % 1 !== 0 ? qty.toFixed(3) : qty}
                                                             </TableCell>
-                                                            <TableCell className="text-right font-mono text-xs">{formatCurrencyUSD(m.costoUnitario)}</TableCell>
+                                                            <TableCell className="text-right font-mono text-xs">{formatCurrencyARS(m.costoUnitario)}</TableCell>
                                                             <TableCell className="text-right font-mono font-bold text-emerald-700">{formatCurrencyARS(subtotalARS)}</TableCell>
                                                         </TableRow>
                                                     </React.Fragment>
@@ -515,20 +496,13 @@ export default function CostsMockupPage() {
                                             <div className="relative">
                                                 <Input 
                                                     type="number" 
-                                                    placeholder="Monto" 
+                                                    placeholder="Monto ARS" 
                                                     className="w-32 bg-white pl-8" 
                                                     value={newExtraAmount}
                                                     onChange={e => setNewExtraAmount(e.target.value)}
                                                 />
                                                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">$</span>
                                             </div>
-                                            <Select value={newExtraCurrency} onValueChange={(v: any) => setNewExtraCurrency(v)}>
-                                                <SelectTrigger className="w-24 bg-white"><SelectValue /></SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="ARS">ARS</SelectItem>
-                                                    <SelectItem value="USD">USD</SelectItem>
-                                                </SelectContent>
-                                            </Select>
                                             <Button onClick={handleAddExtra} disabled={!newExtraDesc || !newExtraAmount}>
                                                 <PlusCircle className="h-4 w-4 mr-2" /> Añadir
                                             </Button>
@@ -538,29 +512,22 @@ export default function CostsMockupPage() {
                                 <CardContent className="p-0">
                                     <Table>
                                         <TableBody>
-                                            {extraCosts.length > 0 ? extraCosts.map((e) => {
-                                                const amountARS = e.currency === 'USD' ? e.amount * exchangeRate : e.amount;
-                                                return (
-                                                    <TableRow key={e.id}>
-                                                        <TableCell className="font-medium">{e.description}</TableCell>
-                                                        <TableCell className="text-right font-mono text-xs">
-                                                            {e.currency === 'USD' ? formatCurrencyUSD(e.amount) : formatCurrencyARS(e.amount)}
-                                                        </TableCell>
-                                                        <TableCell className="text-right">
-                                                            {e.currency === 'USD' && (
-                                                                <Badge variant="outline" className="text-[10px] font-mono border-emerald-200 text-emerald-700 bg-emerald-50">
-                                                                    Conv: {formatCurrencyARS(amountARS)}
-                                                                </Badge>
-                                                            )}
-                                                        </TableCell>
-                                                        <TableCell className="text-right">
-                                                            <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleRemoveExtra(e.id)}>
-                                                                <Trash2 className="h-4 w-4" />
-                                                            </Button>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                );
-                                            }) : (
+                                            {extraCosts.length > 0 ? extraCosts.map((e) => (
+                                                <TableRow key={e.id}>
+                                                    <TableCell className="font-medium">{e.description}</TableCell>
+                                                    <TableCell className="text-right font-mono text-xs">
+                                                        {formatCurrencyARS(e.amount)}
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        {/* Space for additional info if needed */}
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleRemoveExtra(e.id)}>
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            )) : (
                                                 <TableRow>
                                                     <TableCell className="h-12 text-center text-xs text-muted-foreground opacity-50 italic">
                                                         No se han cargado gastos adicionales.
@@ -571,7 +538,7 @@ export default function CostsMockupPage() {
                                         {extraCosts.length > 0 && (
                                             <TableFooter>
                                                 <TableRow className="bg-muted/50">
-                                                    <TableCell colSpan={2} className="text-right font-black text-[10px] uppercase">Total Extras (ARS):</TableCell>
+                                                    <TableCell colSpan={2} className="text-right font-black text-[10px] uppercase">Total Extras:</TableCell>
                                                     <TableCell className="text-right font-mono font-black">{formatCurrencyARS(totals.extrasARS)}</TableCell>
                                                     <TableCell />
                                                 </TableRow>
