@@ -468,7 +468,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
             
             <div className="mb-2 p-2 border border-gray-800 rounded bg-gray-50 flex items-center gap-3">
                 <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.inspeccion.observaciones}</div>
             </div>
 
             <section className="mb-2">
@@ -499,12 +499,12 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="p-1.5 border-t border-gray-800 flex items-center gap-2">
                             <span className="text-[8px] font-bold uppercase">OTROS:</span>
-                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.inspeccion.observaciones}</div>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.mecanizado.otros}</div>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
                         <MeasurementTable title="Aislación entre fases (Entrada)" labels={['U/V', 'U/W', 'V/W']} data={reg?.inspeccion.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa (Entrada)" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                        <MiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.aislacion_masa} />
                         <MiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.genera} />
                     </div>
                 </div>
@@ -523,7 +523,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                 </div>
                 <div className="mt-1.5 p-1.5 bg-white border border-gray-800 rounded flex items-center gap-2">
                     <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA BOBINADO:</span>
-                    <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
+                    <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.bobinado.aislante_cuña}</div>
                 </div>
             </div>
 
@@ -535,16 +535,16 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         <div className="grid grid-cols-2 gap-2">
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA VACÍO</span>
-                                <div className="w-4 h-4 border border-gray-800"></div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.vacio) && <Check className="h-3 w-3" />}</div>
                             </div>
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA CARGA</span>
-                                <div className="w-4 h-4 border border-gray-800"></div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.carga) && <Check className="h-3 w-3" />}</div>
                             </div>
                         </div>
                         <div className="p-1.5 border border-gray-800 rounded bg-white flex items-center gap-2 h-8">
                             <span className="text-[8px] font-bold uppercase">CONTROL FINAL:</span>
-                            <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]"></div>
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex-grow min-h-[60px]">
                             <span className="text-[8px] font-bold uppercase opacity-70">NOTA ENSAYO:</span>
