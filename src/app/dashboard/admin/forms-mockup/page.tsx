@@ -1,4 +1,3 @@
-
 // src/app/dashboard/admin/forms-mockup/page.tsx
 'use client';
 
@@ -18,8 +17,7 @@ import {
     AlertTriangle, 
     Calendar, 
     Activity, 
-    ZapOff,
-    Cable
+    Check
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
@@ -87,16 +85,14 @@ const ModernMiniTable = ({ title, labels }: { title: string, labels: string[] })
     </div>
 );
 
-const ModernCheckItem = ({ label, showExtra = false, extraLabel = "BOBINAR" }: { label: string, showExtra?: boolean, extraLabel?: string }) => (
+const ModernCheckItem = ({ label, isChecked, showExtra = false, extraLabel = "BOBINAR" }: { label: string, isChecked?: boolean, showExtra?: boolean, extraLabel?: string }) => (
     <div className="flex items-center justify-between px-2 py-0.5 border-b border-gray-400 last:border-b-0">
         <span className="text-[8px] font-medium text-gray-700 uppercase leading-tight max-w-[70%]">{label}</span>
         <div className="flex items-center gap-2">
             {showExtra ? (
-                <>
-                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">{extraLabel}</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div></div>
-                </>
+                <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">{extraLabel}</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center">{isChecked && <Check className="h-2.5 w-2.5" />}</div></div>
             ) : (
-                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
+                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center">{isChecked && <Check className="h-2.5 w-2.5" />}</div>
             )}
         </div>
     </div>
@@ -112,6 +108,40 @@ const ModernMultiCheckItem = ({ label, options = ['LM', 'LOM'] }: { label: strin
                     <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
                 </div>
             ))}
+        </div>
+    </div>
+);
+
+const ModernMachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: { 
+    label: string, 
+    lmChecked?: boolean, 
+    lomChecked?: boolean, 
+    lmNote?: string, 
+    lomNote?: string 
+}) => (
+    <div className="flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0">
+        <span className="text-[8px] font-bold text-gray-700 uppercase mb-1">{label}</span>
+        <div className="flex items-center justify-between gap-4">
+            {/* Lado Acople (LM) */}
+            <div className="flex items-center gap-1.5 flex-1">
+                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                    {lmChecked && <Check className="h-2.5 w-2.5" />}
+                </div>
+                <span className="text-[7px] font-black text-muted-foreground">LM</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                    <span className="absolute bottom-0 left-1 text-[9px] font-bold text-primary leading-none uppercase">{lmNote}</span>
+                </div>
+            </div>
+            {/* Lado Opuesto (LOM) */}
+            <div className="flex items-center gap-1.5 flex-1">
+                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                    {lomChecked && <Check className="h-2.5 w-2.5" />}
+                </div>
+                <span className="text-[7px] font-black text-muted-foreground">LOM</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                    <span className="absolute bottom-0 left-1 text-[9px] font-bold text-primary leading-none uppercase">{lomNote}</span>
+                </div>
+            </div>
         </div>
     </div>
 );
@@ -276,21 +306,16 @@ const ModernInspectionSheet = () => {
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <ModernMultiCheckItem label="ENCAMIZAR TAPA/ROD." />
-                            <ModernMultiCheckItem label="RELLENAR EJE/ROD" />
-                            <ModernMultiCheckItem label="REPARAR EJE/RETEN" />
-                            <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
-                            <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
+                            <ModernMachiningRowCompact label="ENCAMIZAR TAPA / RODAMIENTO" lmChecked lmNote="PEGAR" />
+                            <ModernMachiningRowCompact label="RELLENAR EJE / RODAMIENTO" lomChecked lomNote="PULIR" />
+                            <ModernMachiningRowCompact label="REPARAR EJE / RETÉN" />
                         </div>
                         <div className="flex flex-col">
+                            <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
+                            <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                             <ModernCheckItem label="SOLDAR PATA" />
                             <ModernCheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
-                            <ModernCheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
                             <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
-                            <div className="flex items-center justify-between px-2 py-0.5 flex-1">
-                                <span className="text-[7px] font-bold text-gray-700 uppercase">OTROS:</span>
-                                <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-2.5"></div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -737,30 +762,29 @@ const ModernMachiningVoucher = () => {
             <EquipmentDataBlock />
             <DiagnosisBlock />
 
-            {/* Sección de Mecanizados (Heredada de la planilla pero optimizada) */}
+            {/* Sección de Mecanizados (2 Columnas con Renglón de Notas) */}
             <section className="mb-1.5 mt-2">
                 <ModernSectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
                 <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <ModernMultiCheckItem label="ENCAMIZAR TAPA/ROD." />
-                        <ModernMultiCheckItem label="RELLENAR EJE/ROD" />
-                        <ModernMultiCheckItem label="REPARAR EJE/RETEN" />
+                        <ModernMachiningRowCompact label="ENCAMIZAR TAPA / RODAMIENTO" lmChecked lmNote="PEGAR" />
+                        <ModernMachiningRowCompact label="RELLENAR EJE / RODAMIENTO" />
+                        <ModernMachiningRowCompact label="REPARAR EJE / RETÉN" lomChecked lomNote="PULIR" />
                         <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
-                        <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                     </div>
                     <div className="flex flex-col">
+                        <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                         <ModernCheckItem label="SOLDAR PATA" />
                         <ModernCheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
-                        <ModernCheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
                         <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
                     </div>
                 </div>
             </section>
 
-            {/* Sección OTROS Expandida (estilo Notas del Vale de Bobinado) */}
+            {/* Sección OTROS Expandida */}
             <div className="mt-4 p-1 border border-gray-800 rounded flex items-start gap-2 min-h-[100px] mb-4 bg-gray-50/30">
                 <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Otros / Pedidos No Convencionales:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-20"></div>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-20 px-2 font-mono text-[10px]">REPASAR ROSCAS DE CAJA DE CONEXIÓN.</div>
             </div>
 
             {/* Footer Institucional */}
