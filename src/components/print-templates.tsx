@@ -56,7 +56,7 @@ const formatBoolean = (val: boolean | undefined | null): string => {
 const isItemChecked = (val: any): boolean => {
     if (typeof val === 'boolean') return val;
     if (val && typeof val === 'object') {
-        return val.status === 'ok' || val.status === 'change';
+        return val.status === 'ok' || val.status === 'change' || val.checked === true;
     }
     return false;
 };
@@ -235,6 +235,40 @@ const MultiCheckItem = ({ label, data, options = ['LM', 'LOM'] }: { label: strin
     </div>
 );
 
+const MachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: { 
+    label: string, 
+    lmChecked?: boolean, 
+    lomChecked?: boolean, 
+    lmNote?: string, 
+    lomNote?: string 
+}) => (
+    <div className="flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0">
+        <span className="text-[8px] font-bold text-gray-700 uppercase mb-1">{label}</span>
+        <div className="flex items-center justify-between gap-4">
+            {/* Lado Acople (LM) */}
+            <div className="flex items-center gap-1.5 flex-1">
+                <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                    {lmChecked && <Check className="h-3 w-3 text-primary" />}
+                </div>
+                <span className="text-[7px] font-black text-muted-foreground">LM</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                    <span className="absolute bottom-0 left-1 text-[10px] font-black text-primary leading-none uppercase">{lmNote}</span>
+                </div>
+            </div>
+            {/* Lado Opuesto (LOM) */}
+            <div className="flex items-center gap-1.5 flex-1">
+                <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                    {lomChecked && <Check className="h-3 w-3 text-primary" />}
+                </div>
+                <span className="text-[7px] font-black text-muted-foreground">LOM</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                    <span className="absolute bottom-0 left-1 text-[10px] font-black text-primary leading-none uppercase">{lomNote}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+);
+
 const BearingItem = ({ label, data }: { label: string, data?: any }) => (
     <div className="flex flex-col px-2 py-1.5 border-b border-gray-400 last:border-b-0">
         <div className="flex items-center justify-between">
@@ -319,17 +353,33 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <MultiCheckItem label="ENCAMIZAR TAPA/ROD." data={reg?.mecanizado.items.encamizar_tapa} />
-                            <MultiCheckItem label="RELLENAR EJE/ROD" data={reg?.mecanizado.items.rellenar_eje} />
-                            <MultiCheckItem label="REPARAR EJE/RETEN" data={reg?.mecanizado.items.reparar_eje_reten} />
-                            <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={reg?.mecanizado.items.ajuste_polea?.checked} />
-                            <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={reg?.mecanizado.items.ajuste_ventilador?.checked} />
+                            <MachiningRowCompact 
+                                label="ENCAMIZAR TAPA / RODAMIENTO" 
+                                lmChecked={reg?.mecanizado.items.encamizar_tapa?.lm}
+                                lomChecked={reg?.mecanizado.items.encamizar_tapa?.lom}
+                                lmNote={reg?.mecanizado.items.encamizar_tapa?.notas_lm}
+                                lomNote={reg?.mecanizado.items.encamizar_tapa?.notas_lom}
+                            />
+                            <MachiningRowCompact 
+                                label="RELLENAR EJE / RODAMIENTO" 
+                                lmChecked={reg?.mecanizado.items.rellenar_eje?.lm}
+                                lomChecked={reg?.mecanizado.items.rellenar_eje?.lom}
+                                lmNote={reg?.mecanizado.items.rellenar_eje?.notas_lm}
+                                lomNote={reg?.mecanizado.items.rellenar_eje?.notas_lom}
+                            />
+                            <MachiningRowCompact 
+                                label="REPARAR EJE / RETÉN" 
+                                lmChecked={reg?.mecanizado.items.reparar_eje_reten?.lm}
+                                lomChecked={reg?.mecanizado.items.reparar_eje_reten?.lom}
+                                lmNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lm}
+                                lomNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lom}
+                            />
                         </div>
                         <div className="flex flex-col">
+                            <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={reg?.mecanizado.items.ajuste_polea?.checked} />
+                            <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={reg?.mecanizado.items.ajuste_ventilador?.checked} />
                             <CheckItem label="SOLDAR PATA" isChecked={reg?.mecanizado.items.soldar_pata?.checked} />
                             <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" isChecked={reg?.mecanizado.items.encamizar_eje_inox?.checked} />
-                            <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" isChecked={reg?.mecanizado.items.rellenar_eje_inox?.checked} />
-                            <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" isChecked={reg?.mecanizado.items.encamizar_aloj_sello?.checked} />
                             <div className="flex items-center justify-between px-2 py-1 flex-1">
                                 <span className="text-[8px] font-bold text-gray-700 uppercase">OTROS:</span>
                                 <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-3 font-mono text-[10px] px-1">{reg?.mecanizado.otros}</div>
@@ -403,8 +453,6 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                         <MiniTable title="Resistencia Salida" labels={['U-X', 'V-Y', 'W-Z']} data={reg?.calidad.mediciones.resistencia} />
                     </div>
                 </div>
-                
-                
             </section>
         </PrintContainer>
     );
@@ -698,13 +746,12 @@ export const WindingVoucher = ({ ot }: { ot: OT }) => {
                 <span className="text-[8px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-1">Notas:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-24"></div>
             </div>
-
-            
         </PrintContainer>
     );
 };
 
 export const MachiningVoucher = ({ ot }: { ot: OT }) => {
+    const reg = ot.registroBanco;
     return (
         <PrintContainer>
             <VoucherHeader title="Vale de Autorización: MECANIZADO" otId={ot.id} date={ot.milestones?.aprobacion} />
@@ -715,26 +762,52 @@ export const MachiningVoucher = ({ ot }: { ot: OT }) => {
                 <SectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
                 <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <MultiCheckItem label="ENCAMIZAR TAPA/ROD." data={ot.registroBanco?.mecanizado.items.encamizar_tapa} />
-                        <MultiCheckItem label="RELLENAR EJE/ROD" data={ot.registroBanco?.mecanizado.items.rellenar_eje} />
-                        <MultiCheckItem label="REPARAR EJE/RETEN" data={ot.registroBanco?.mecanizado.items.reparar_eje_reten} />
-                        <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={ot.registroBanco?.mecanizado.items.ajuste_polea?.checked} />
-                        <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={ot.registroBanco?.mecanizado.items.ajuste_ventilador?.checked} />
+                        <MachiningRowCompact 
+                            label="ENCAMIZAR TAPA / RODAMIENTO" 
+                            lmChecked={reg?.mecanizado.items.encamizar_tapa?.lm}
+                            lomChecked={reg?.mecanizado.items.encamizar_tapa?.lom}
+                            lmNote={reg?.mecanizado.items.encamizar_tapa?.notas_lm}
+                            lomNote={reg?.mecanizado.items.encamizar_tapa?.notas_lom}
+                        />
+                        <MachiningRowCompact 
+                            label="RELLENAR EJE / RODAMIENTO" 
+                            lmChecked={reg?.mecanizado.items.rellenar_eje?.lm}
+                            lomChecked={reg?.mecanizado.items.rellenar_eje?.lom}
+                            lmNote={reg?.mecanizado.items.rellenar_eje?.notas_lm}
+                            lomNote={reg?.mecanizado.items.rellenar_eje?.notas_lom}
+                        />
+                        <MachiningRowCompact 
+                            label="REPARAR EJE / RETÉN" 
+                            lmChecked={reg?.mecanizado.items.reparar_eje_reten?.lm}
+                            lomChecked={reg?.mecanizado.items.reparar_eje_reten?.lom}
+                            lmNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lm}
+                            lomNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lom}
+                        />
+                        <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={reg?.mecanizado.items.ajuste_polea?.checked} />
                     </div>
                     <div className="flex flex-col">
-                        <CheckItem label="SOLDAR PATA" isChecked={ot.registroBanco?.mecanizado.items.soldar_pata?.checked} />
-                        <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" isChecked={ot.registroBanco?.mecanizado.items.encamizar_eje_inox?.checked} />
-                        <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" isChecked={ot.registroBanco?.mecanizado.items.rellenar_eje_inox?.checked} />
-                        <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" isChecked={ot.registroBanco?.mecanizado.items.encamizar_aloj_sello?.checked} />
+                        <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={reg?.mecanizado.items.ajuste_ventilador?.checked} />
+                        <CheckItem label="SOLDAR PATA" isChecked={reg?.mecanizado.items.soldar_pata?.checked} />
+                        <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" isChecked={reg?.mecanizado.items.encamizar_eje_inox?.checked} />
+                        <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" isChecked={reg?.mecanizado.items.encamizar_aloj_sello?.checked} />
+                        <div className="flex flex-col px-2 py-1 flex-1 bg-gray-50/30">
+                            <span className="text-[7px] font-black text-muted-foreground uppercase mb-1">OTROS / ESPECIALES:</span>
+                            <p className="text-[9px] font-mono leading-tight px-1">{reg?.mecanizado.otros}</p>
+                        </div>
                     </div>
                 </div>
             </section>
-            <div className="mt-4 p-2 border border-gray-800 rounded flex items-start gap-3 min-h-[100px] mb-8 bg-gray-50/30">
-                <span className="text-[8px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-1">Otros / Pedidos No Convencionales:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-28 font-mono text-[10px] px-2">{ot.registroBanco?.mecanizado.otros}</div>
-            </div>
-
             
+            <div className="mt-auto border-t border-dashed border-gray-400 w-full relative pt-4">
+                <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-white px-3 text-[8px] text-gray-400 uppercase tracking-widest font-black">Corte de media hoja</span>
+                <div className="flex justify-between items-end text-muted-foreground">
+                    <div className="text-[8px] font-black italic">ALB MANAGER • VALE DE MECANIZADO</div>
+                    <div className="text-center">
+                        <div className="w-32 border-b border-gray-800 mb-1"></div>
+                        <span className="text-[7px] uppercase font-bold">Firma Autorizante</span>
+                    </div>
+                </div>
+            </div>
         </PrintContainer>
     );
 };
