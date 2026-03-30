@@ -798,16 +798,7 @@ export const MachiningVoucher = ({ ot }: { ot: OT }) => {
                 </div>
             </section>
             
-            <div className="mt-auto border-t border-dashed border-gray-400 w-full relative pt-4">
-                <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-white px-3 text-[8px] text-gray-400 uppercase tracking-widest font-black">Corte de media hoja</span>
-                <div className="flex justify-between items-end text-muted-foreground">
-                    <div className="text-[8px] font-black italic">ALB MANAGER • VALE DE MECANIZADO</div>
-                    <div className="text-center">
-                        <div className="w-32 border-b border-gray-800 mb-1"></div>
-                        <span className="text-[7px] uppercase font-bold">Firma Autorizante</span>
-                    </div>
-                </div>
-            </div>
+            
         </PrintContainer>
     );
 };
