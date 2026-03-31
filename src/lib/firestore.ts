@@ -1172,18 +1172,20 @@ export async function startActivity(activity: Omit<DailyActivity, 'id' | 'status
     const id = newActivityRef.id;
     await setDoc(newActivityRef, cleanUndefined({ ...activity, status: 'active', id }));
 
-    // Dual Write: user_sessions
-    const sessionRef = doc(db, 'user_sessions', id);
-    const userSession: UserSession = cleanUndefined({
-        id,
-        userId: activity.userId,
-        type: activity.type === 'pause' ? 'pause' : activity.type === 'lunch' ? 'lunch' : activity.type as any,
-        startTime: activity.startTime,
-        endTime: null,
-        duration: null,
-        processedAt: Date.now(),
-    });
-    await setDoc(sessionRef, userSession);
+    // Dual Write: user_sessions (ONLY for pause and lunch, NOT for technical start markers)
+    if (activity.type === 'pause' || activity.type === 'lunch') {
+        const sessionRef = doc(db, 'user_sessions', id);
+        const userSession: UserSession = cleanUndefined({
+            id,
+            userId: activity.userId,
+            type: activity.type,
+            startTime: activity.startTime,
+            endTime: null,
+            duration: null,
+            processedAt: Date.now(),
+        });
+        await setDoc(sessionRef, userSession);
+    }
 
     return id;
 }
@@ -1208,9 +1210,11 @@ export async function endActivity(activityId: string, endTime: number, reason?: 
         }
         await updateDoc(activityRef, cleanUndefined(updates));
 
-        // Dual Write: Update user_sessions
-        const sessionRef = doc(db, 'user_sessions', activityId);
-        await updateDoc(sessionRef, cleanUndefined({ endTime, duration, reason: reason || null }));
+        // Dual Write: Update user_sessions if it's a visible session
+        if (activity.type === 'pause' || activity.type === 'lunch') {
+            const sessionRef = doc(db, 'user_sessions', activityId);
+            await updateDoc(sessionRef, cleanUndefined({ endTime, duration, reason: reason || null }));
+        }
     }
 }
 
@@ -1359,32 +1363,43 @@ export async function getAggregatedActivityForUser(
 
 /**
  * Script de migración profunda: puebla 'user_sessions' recuperando datos faltantes de las OTs.
- * Incluye lógica de rescate para tareas finalizadas sin historial de sesiones.
+ * Incluye limpieza de marcas técnicas y rescate de tareas sin sesiones.
  */
 export async function runUserSessionsMigration(): Promise<{ activityCount: number; sessionCount: number }> {
     await waitForAuth();
     let activityCount = 0;
     let sessionCount = 0;
 
-    // 1. Precargar mapa de OTs para búsqueda instantánea
+    // 1. LIMPIEZA INICIAL: Eliminar marcas técnicas de user_sessions
+    const technicalSessionsQuery = query(
+        collection(db, 'user_sessions'), 
+        where("type", "in", ["start_workday", "end_workday"])
+    );
+    const techSnap = await getDocs(technicalSessionsQuery);
+    const cleanupBatch = writeBatch(db);
+    techSnap.forEach(d => cleanupBatch.delete(d.ref));
+    if (!techSnap.empty) await cleanupBatch.commit();
+
+    // 2. Precargar mapa de OTs para búsqueda instantánea
     const otsSnapshot = await getDocs(collection(db, 'ots'));
     const otsMap = new Map<string, OT>();
     otsSnapshot.forEach(docSnap => {
         otsMap.set(docSnap.id, docSnap.data() as OT);
     });
 
-    // 2. Migrar daily_activity (Pausas y Almuerzos)
+    // 3. Migrar daily_activity (Pausas y Almuerzos reales solamente)
     const activitiesSnapshot = await getDocs(collection(db, 'daily_activity'));
     const activityBatch = writeBatch(db);
     activitiesSnapshot.forEach(docSnap => {
         const data = docSnap.data() as DailyActivity;
         if (data.status !== 'completed' || !data.startTime || !data.endTime) return;
+        if (data.type === 'start_workday' || data.type === 'end_workday') return; // Saltar marcas tecnicas
 
         const sessionRef = doc(db, 'user_sessions', docSnap.id);
         const userSession: UserSession = cleanUndefined({
             id: docSnap.id,
             userId: data.userId,
-            type: data.type === 'pause' ? 'pause' : data.type === 'lunch' ? 'lunch' : 'work',
+            type: data.type,
             startTime: data.startTime,
             endTime: data.endTime,
             duration: data.duration || Math.floor((data.endTime - data.startTime) / 1000),
@@ -1396,21 +1411,19 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
     });
     if (activityCount > 0) await activityBatch.commit();
 
-    // 3. Migrar historiales de tareas (Migración Profunda)
+    // 4. Migrar historiales de tareas (Migración Profunda)
     const tasksSnapshot = await getDocs(collection(db, 'tasks'));
     for (const taskDoc of tasksSnapshot.docs) {
         const taskData = taskDoc.data() as CurrentTaskInfo;
         const historyRef = collection(db, 'tasks', taskDoc.id, 'history');
         const historySnapshot = await getDocs(historyRef);
         
-        // RECUPERACIÓN PROFUNDA: Intentar sacar datos de la OT si no están en la tarea
         const otData = otsMap.get(taskData.otId);
         const otCliente = otData?.cliente || taskData.details?.cliente || null;
         const otEquipo = otData 
             ? `${otData.type} ${otData.power} ${otData.rpm} RPM`
             : (taskData.details?.type ? `${taskData.details.type} ${taskData.details.power} ${taskData.details.rpm} RPM` : null);
 
-        // Obtener rate del operario
         const dbUser = userDatabase.users.find(u => u.id === taskData.userId);
         const rate = dbUser?.ratePerHour || 0;
 
@@ -1421,7 +1434,6 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
                 const flatSessionRef = doc(db, 'user_sessions', syntheticSessionId);
                 const actualTime = (taskData as any).actualTime;
                 
-                // Usar completionTimestamp como fin, y restar la duración para el inicio estimado
                 const endTime = (taskData as any).completionTimestamp || Date.now();
                 const startTime = endTime - (actualTime * 1000);
 
