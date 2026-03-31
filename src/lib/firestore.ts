@@ -1359,6 +1359,7 @@ export async function getAggregatedActivityForUser(
 
 /**
  * Script de migración profunda: puebla 'user_sessions' recuperando datos faltantes de las OTs.
+ * Incluye lógica de rescate para tareas finalizadas sin historial de sesiones.
  */
 export async function runUserSessionsMigration(): Promise<{ activityCount: number; sessionCount: number }> {
     await waitForAuth();
@@ -1402,11 +1403,6 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
         const historyRef = collection(db, 'tasks', taskDoc.id, 'history');
         const historySnapshot = await getDocs(historyRef);
         
-        if (historySnapshot.empty) continue;
-
-        const taskBatch = writeBatch(db);
-        let batchSize = 0;
-        
         // RECUPERACIÓN PROFUNDA: Intentar sacar datos de la OT si no están en la tarea
         const otData = otsMap.get(taskData.otId);
         const otCliente = otData?.cliente || taskData.details?.cliente || null;
@@ -1418,6 +1414,41 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
         const dbUser = userDatabase.users.find(u => u.id === taskData.userId);
         const rate = dbUser?.ratePerHour || 0;
 
+        if (historySnapshot.empty) {
+            // LÓGICA DE RESCATE: Si la tarea está finalizada pero no tiene historial, crear sesión sintética
+            if (taskData.status === 'Finalizada' && (taskData as any).actualTime > 0) {
+                const syntheticSessionId = `synthetic_${taskDoc.id}`;
+                const flatSessionRef = doc(db, 'user_sessions', syntheticSessionId);
+                const actualTime = (taskData as any).actualTime;
+                
+                // Usar completionTimestamp como fin, y restar la duración para el inicio estimado
+                const endTime = (taskData as any).completionTimestamp || Date.now();
+                const startTime = endTime - (actualTime * 1000);
+
+                const userSession: UserSession = cleanUndefined({
+                    id: syntheticSessionId,
+                    userId: taskData.userId,
+                    type: 'work',
+                    startTime,
+                    endTime,
+                    duration: actualTime,
+                    taskId: taskDoc.id,
+                    otId: taskData.otId,
+                    otCliente,
+                    otEquipo,
+                    taskName: taskData.taskName || availableTasks.find(t => t.id === taskData.details.task)?.label || null,
+                    ratePerHour: rate,
+                    processedAt: Date.now(),
+                });
+                await setDoc(flatSessionRef, userSession, { merge: true });
+                sessionCount++;
+            }
+            continue;
+        }
+
+        const taskBatch = writeBatch(db);
+        let batchSize = 0;
+        
         historySnapshot.forEach(historyDoc => {
             const hData = historyDoc.data() as TaskHistoryDetail;
             if (hData.type !== 'session' || !hData.startTime || !hData.endTime) return;
@@ -3506,8 +3537,35 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
         const now = Date.now();
         const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
         const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
+        const duration = Math.floor((now - (collaboratorTask.lastStartTime || collaboratorTask.startTime)) / 1000);
 
-        // 1. Finalize the collaborator's task
+        // 1. DUAL WRITE: Session history inside task
+        const historyRef = collection(db, 'tasks', collaboratorTask.uniqueId, 'history');
+        const newHistoryDoc = doc(historyRef);
+        transaction.set(newHistoryDoc, { type: 'session', startTime: collaboratorTask.lastStartTime || collaboratorTask.startTime, endTime: now, duration });
+
+        // 2. DUAL WRITE: Flat user_sessions
+        const dbUser = userDatabase.users.find(u => u.id === collaboratorTask.userId);
+        const rate = dbUser?.ratePerHour || 0;
+        const sessionRef = doc(db, 'user_sessions', newHistoryDoc.id);
+        const userSession: UserSession = cleanUndefined({
+            id: newHistoryDoc.id,
+            userId: collaboratorTask.userId,
+            type: 'work',
+            startTime: collaboratorTask.lastStartTime || collaboratorTask.startTime,
+            endTime: now,
+            duration,
+            taskId: collaboratorTask.uniqueId,
+            otId: collaboratorTask.otId,
+            otCliente: leaderTaskData.details?.cliente || null,
+            otEquipo: leaderTaskData.details?.type ? `${leaderTaskData.details.type} ${leaderTaskData.details.power} ${leaderTaskData.details.rpm} RPM` : null,
+            taskName: collaboratorTask.taskName || 'Colaboración',
+            ratePerHour: rate,
+            processedAt: now,
+        });
+        transaction.set(sessionRef, userSession);
+
+        // 3. Finalize the collaborator's task
         const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
         const finalCollaboratorTask: CompletedTask = cleanUndefined({
           ...(collaboratorTask as CompletedTask),
@@ -3519,7 +3577,7 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
         });
         transaction.set(collaboratorTaskRef, finalCollaboratorTask);
 
-        // 2. Update the leader's task
+        // 4. Update the leader's task
         const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
           c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
         ) || [];
