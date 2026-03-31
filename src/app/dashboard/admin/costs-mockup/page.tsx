@@ -179,6 +179,10 @@ export default function CostsMockupPage() {
         const materialsARS = costDetails.totales.materiales;
         const laborARS = costDetails.totales.manoDeObra;
         
+        // Sum total labor hours in seconds then convert to decimal hours
+        const totalLaborSeconds = costDetails.manoDeObra.reduce((sum, s) => sum + s.duration, 0);
+        const totalLaborHours = totalLaborSeconds / 3600;
+
         const extrasARS = extraCosts.reduce((sum, e) => sum + e.amount, 0);
 
         const totalCostsARS = materialsARS + laborARS + extrasARS;
@@ -189,6 +193,7 @@ export default function CostsMockupPage() {
         return {
             materialsARS,
             laborARS,
+            totalLaborHours,
             extrasARS,
             totalCostsARS,
             incomeARS,
@@ -472,9 +477,20 @@ export default function CostsMockupPage() {
                                         )}
                                     </Accordion>
                                 </CardContent>
-                                <CardFooter className="bg-muted/50 border-t flex justify-between items-center py-3 px-6">
-                                    <span className="text-[10px] font-black uppercase text-muted-foreground">Inversión Total HH:</span>
-                                    <span className="text-sm font-black font-mono text-primary">{formatCurrencyARS(totals.laborARS)}</span>
+                                <CardFooter className="bg-muted/50 border-t flex flex-col sm:flex-row justify-between items-center py-4 px-6 gap-4">
+                                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                                        <span className="text-[10px] font-black uppercase text-muted-foreground whitespace-nowrap">Total Horas Invertidas:</span>
+                                        <Badge variant="outline" className="font-mono font-bold text-sm bg-white px-3 py-1 border-primary/20">
+                                            <Clock className="h-3 w-3 mr-2 text-primary" />
+                                            {formatHoursAndMinutes(totals.totalLaborHours)}
+                                        </Badge>
+                                    </div>
+                                    <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                                        <span className="text-[10px] font-black uppercase text-muted-foreground whitespace-nowrap">Inversión Total HH:</span>
+                                        <span className="text-sm font-black font-mono text-primary bg-primary/5 px-3 py-1 rounded-lg">
+                                            {formatCurrencyARS(totals.laborARS)}
+                                        </span>
+                                    </div>
                                 </CardFooter>
                             </Card>
 
