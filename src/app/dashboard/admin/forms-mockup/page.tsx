@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { 
     FileText, 
     Printer, 
@@ -605,7 +606,7 @@ const ModernWeldingSheet = () => {
             
             <div className="mb-1.5 p-1 border border-gray-800 rounded bg-gray-50 flex items-center gap-2">
                 <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
             </div>
 
             <section className="mb-1.5">
