@@ -517,7 +517,7 @@ export default function TotemKioskPage() {
                     taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
                     completionStatus: activeTask.completionStatus || 'Finalizada',
                     completionTimestamp: now,
-                    notes: payload.notes || '',
+                    notas: payload.notes || '',
                 };
                 await completeTask(newCompletedTask);
             }
