@@ -550,8 +550,8 @@ function VoucherEditForm({ voucher, onUpdate }: {
                         </div>
                         <Textarea
                             placeholder="Añadir notas (ej: N° de remito, reemplazo aprobado...)"
-                            value={item.notes || ''}
-                            onChange={(e) => handleItemChange(item.id, 'notes', e.target.value)}
+                            value={item.notas || ''}
+                            onChange={(e) => handleItemChange(item.id, 'notas', e.target.value)}
                             className="text-xs mt-2 min-h-[40px]"
                             disabled={item.reservado || isLoading}
                         />
