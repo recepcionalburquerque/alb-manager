@@ -73,7 +73,7 @@ export function TaskTracker({
   const [suspensionReason, setSuspensionReason] = useState('');
   const [selectedPauseReason, setSelectedPauseReason] = useState('');
   const [otherPauseReason, setOtherPauseReason] = useState('');
-  const [notes, setNotes] = useState(taskInfo.notes || '');
+  const [notes, setNotes] = useState(taskInfo.notas || '');
   const { user: sessionUser, tabId } = useTabSession();
   const [isSyncPaused, setIsSyncPaused] = useState(false);
   const [lunchCountdown, setLunchCountdown] = useState<number | null>(null);
