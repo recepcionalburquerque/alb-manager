@@ -1,3 +1,4 @@
+
 // src/app/dashboard/ots/page.tsx
 'use client';
 
@@ -211,7 +212,8 @@ export default function OTsPage() {
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo', 'Pausada', 'Esperando Autorización'].includes(t.status)).map(t => t.userId));
     });
     const vouchersUnsubscribe = onSnapshot(collection(db, 'valesRepuestos'), (snapshot) => {
-        setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucher));
+        const data = snapshot.docs.map(doc => doc.data() as SparePartsVoucher);
+        setSparePartsVouchers(data);
     });
     return () => { tasksUnsubscribe(); vouchersUnsubscribe(); };
   }, []);
@@ -944,10 +946,13 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                 contactoTel: formData.contactoTel || firestoreDeleteField(),
                 falla: formData.falla || firestoreDeleteField(),
                 obs: formData.obs || firestoreDeleteField(),
+                
+                // Mutually exclusive: approval vs rejection
                 'milestones.aprobacion': (formData.fechaApro && isValid(formData.fechaApro)) ? formData.fechaApro.getTime() : firestoreDeleteField(),
-                'milestones.retiro': (formData.fechaRetiro && isValid(formData.fechaRetiro)) ? formData.fechaRetiro.getTime() : firestoreDeleteField(),
                 'milestones.rechazo': (formData.fechaRechazo && isValid(formData.fechaRechazo)) ? formData.fechaRechazo.getTime() : firestoreDeleteField(),
+                'milestones.retiro': (formData.fechaRetiro && isValid(formData.fechaRetiro)) ? formData.fechaRetiro.getTime() : firestoreDeleteField(),
             };
+            
             await updateOtAdministrativeData(ot.id, updates);
             toast({ title: "Datos guardados", description: "La información administrativa ha sido actualizada." });
             onUpdate();
@@ -1125,7 +1130,14 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                             {(formData.fechaApro && isValid(formData.fechaApro)) ? format(formData.fechaApro, 'dd/MM/yy') : 'Pendiente'}
                                         </Button>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaApro} onSelect={d => setFormData(p => ({...p, fechaApro: d}))} locale={es} /></PopoverContent>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar 
+                                            mode="single" 
+                                            selected={formData.fechaApro} 
+                                            onSelect={d => setFormData(p => ({...p, fechaApro: d, fechaRechazo: d ? undefined : p.fechaRechazo}))} 
+                                            locale={es} 
+                                        />
+                                    </PopoverContent>
                                 </Popover>
                             </div>
                             <div className="space-y-1.5">
@@ -1137,7 +1149,14 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                             {(formData.fechaRechazo && isValid(formData.fechaRechazo)) ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
                                         </Button>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaRechazo} onSelect={d => setFormData(p => ({...p, fechaRechazo: d}))} locale={es} /></PopoverContent>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar 
+                                            mode="single" 
+                                            selected={formData.fechaRechazo} 
+                                            onSelect={d => setFormData(p => ({...p, fechaRechazo: d, fechaApro: d ? undefined : p.fechaApro}))} 
+                                            locale={es} 
+                                        />
+                                    </PopoverContent>
                                 </Popover>
                             </div>
                         </div>

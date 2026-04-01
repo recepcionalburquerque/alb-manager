@@ -1906,7 +1906,7 @@ export async function registerTerminalConsumption(data: TerminalConsumptionData,
             itemLabel: `${terminalData.seccion} - ${terminalData.tipo}`,
             categoria: 'terminal',
             tipoMovimiento: 'Salida por Consumo',
-            cantidad: -data.consumoUnidades,
+            count: -data.consumoUnidades,
             costoUnitario: terminalData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
@@ -2726,7 +2726,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         if (!otSnap.exists()) return;
         const otData = otSnap.data() as OT;
 
-        // 1. RECHAZO FULMINANTE: Si hay fecha de rechazo, el estado operativo es "Sin Reparar" siempre.
+        // 1. RECHAZO FULMINANTE: Prioridad máxima. Si hay fecha de rechazo, el estado operativo es "Sin Reparar" siempre.
         if (otData.milestones?.rechazo) {
             transaction.update(otRef, { status: 'Sin Reparar' });
             return;
@@ -2737,46 +2737,48 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         const taskSnaps = await Promise.all(taskIds.map(id => transaction.get(doc(TasksCollection, id))));
         const allTasksForOt = taskSnaps.map(snap => snap.data() as CurrentTaskInfo).filter(Boolean);
 
-        const totalAssignedTasks = allTasksForOt.length;
-        if (totalAssignedTasks === 0 && otData.workType !== 'external_service') {
+        const total = allTasksForOt.length;
+        if (total === 0 && otData.workType !== 'external_service') {
             transaction.update(otRef, { status: 'Ingresado' });
             return;
         }
 
-        const completedCount = allTasksForOt.filter(task => task.status === 'Finalizada').length;
-        const pendingOrActiveCount = allTasksForOt.filter(task => ['Pendiente', 'En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(task.status)).length;
+        const completed = allTasksForOt.filter(task => task.status === 'Finalizada').length;
+        const active = allTasksForOt.filter(task => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(task.status)).length;
         
         let newStatus: OT['status'] = otData.status;
         const updates: any = {};
 
-        if (completedCount === totalAssignedTasks && totalAssignedTasks > 0) {
-            // ALL TASKS FINISHED
+        if (active > 0) {
+            // Si hay alguien trabajando, SIEMPRE está en proceso.
+            newStatus = 'En Proceso';
+        } else if (completed === total && total > 0) {
+            // Todo terminado técnicamente
             if (otData.milestones?.aprobacion) {
-                // Approved by client -> Finalizado
+                // Aprobado por el cliente y terminado -> Finalizado
                 newStatus = 'Finalizado';
                 if (!otData.milestones?.reparacion) {
                     updates['milestones.reparacion'] = Date.now();
                 }
             } else {
-                // Tasks done but NO decision yet (or rejection already handled above)
+                // Todo terminado pero el cliente aún no decidió (o no registramos la aprobación) -> En Espera
                 newStatus = 'En Espera';
             }
+        } else if (completed > 0) {
+            // Hay avances técnicos pero nadie trabajando ahora y faltan tareas -> En Proceso
+            newStatus = 'En Proceso';
         } else {
-            // TASKS REMAINING
-            if (pendingOrActiveCount > 0) {
-                newStatus = 'En Proceso';
-            } else {
-                newStatus = 'Ingresado';
-            }
-            
-            // SECURITY: If we reverted from Finalizado to En Proceso, remove the reparacion milestone
-            if (otData.milestones?.reparacion) {
-                updates['milestones.reparacion'] = firestoreDeleteField();
-            }
+            // No hay avances y nadie trabajando -> Ingresado
+            newStatus = 'Ingresado';
         }
 
         if (newStatus !== otData.status) {
             updates.status = newStatus;
+        }
+
+        // SEGURIDAD: Si volvimos de Finalizado a otro estado (ej: añadimos tarea), remover hito de reparación
+        if (newStatus !== 'Finalizado' && otData.milestones?.reparacion) {
+            updates['milestones.reparacion'] = firestoreDeleteField();
         }
 
         if (Object.keys(updates).length > 0) {
