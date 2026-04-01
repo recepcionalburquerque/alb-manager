@@ -385,7 +385,7 @@ const ModernInspectionSheet = () => {
                             <div className="flex-1 border-b border-dotted border-gray-400 h-8"></div>
                         </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 w-[350px] items-start">
+                    <div className="grid grid-cols-2 gap-3 w-[350px] items-start">
                         <ModernMeasurementTable title="Aislación Salida" />
                         <ModernMiniTable title="Aislación a masa" labels={['U', 'V', 'W']} />
                         <ModernMiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} />
@@ -421,10 +421,10 @@ const ModernEntryStub = ({ title, showSignature = false, costBudget, costAssembl
                 {/* Cuadro de Leyenda Legal - A ancho completo */}
                 <div className="p-3 border-2 border-primary/20 rounded-xl bg-primary/5 text-[9px] leading-relaxed text-primary/80 italic font-medium">
                     <p className="mb-2">
-                        Una vez entregado el presupuesto, si el cliente decide no autorizar la reparacion, dicho presupuesto tendra un costo de <strong className="text-primary font-black underline">{budgetVal}</strong> y el trabajo sera entregado desarmado.
+                        Una vez entregado el presupuesto, si el cliente decide no autorizar la reparacion, dicho presupuesto tendrá un costo de <strong className="text-primary font-black underline">{budgetVal}</strong> y el trabajo sera entregado desarmado.
                     </p>
                     <p className="mb-2">
-                        En caso de necesitar el armado tendra un costo de <strong className="text-primary font-black underline">{assemblyVal}</strong>. El cliente cuenta con un plazo de 15 DIAS para el retiro, caso contrario debera abonar una estadia del 5% sobre lo cotizado.
+                        En caso de necesitar el armado, tendrá un costo de <strong className="text-primary font-black underline">{assemblyVal} adicionales</strong>. El cliente cuenta con un plazo de 15 DIAS para el retiro, caso contrario deberá abonar una estadía del 5% sobre lo cotizado.
                     </p>
                     <p className="font-black text-primary uppercase border-t border-primary/20 pt-2 text-center tracking-tighter">
                         PASADO LOS 30 DIAS TODO TRABAJO PERDERA DERECHO A RECLAMO
@@ -438,7 +438,7 @@ const ModernEntryStub = ({ title, showSignature = false, costBudget, costAssembl
                             <div className="h-16 flex items-end justify-center mb-2">
                                 <div className="w-32 border-b-2 border-gray-900"></div>
                             </div>
-                            <span className="text-[8px] font-black text-gray-900 uppercase block mb-1">CONFORMIDAD DEL CLIENTE</span>
+                            <span className="text-[8px] font-black text-gray-900 uppercase block mb-1">FIRMA</span>
                             <div className="flex flex-col gap-1 text-[7px] text-gray-500 font-bold uppercase text-left opacity-70">
                                 <span>ACLARACIÓN: .......................................</span>
                                 <span>DNI: ......................................................</span>
