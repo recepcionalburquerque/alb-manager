@@ -214,7 +214,7 @@ export interface CurrentTaskInfo {
   }
   elapsedTime?: number; 
   originalSuggestedTime?: number | null; 
-  notes?: string;
+  notas?: string;
   varnishBatchOtIds?: string[];
   collaborationInfo?: {
       isCollaborator?: boolean;
@@ -370,7 +370,7 @@ export interface SparePartItem {
   entregado_value: string; // What the buyer is providing (defaults to solicitado_value)
   entregado_stockId: string | null; // The unique ID of the item in the stock collection
   reservado: boolean; 
-  notes?: string;
+  notas?: string;
 }
 
 
@@ -406,7 +406,7 @@ export interface HistorialMovimientoAlmacen {
   };
   userId: string;
   userName: string;
-  notes?: string;
+  notas?: string;
 }
 
 export interface StockItem {
@@ -506,7 +506,7 @@ export interface Impulsor extends StockItem {
 
 interface MovimientoBase {
     fecha: number;
-    notes?: string;
+    notas?: string;
 }
 
 export interface ImpulsorConsumptionData extends MovimientoBase {
@@ -742,7 +742,7 @@ export interface RequirementFormData {
     status?: Requirement['status'];
     purchaseProvider?: string;
     purchaseCost?: number;
-    purchaseNotes?: string;
+    purchaseNotas?: string;
     imageUrls?: string[];
 }
 
