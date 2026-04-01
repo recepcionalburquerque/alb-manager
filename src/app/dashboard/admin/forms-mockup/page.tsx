@@ -417,24 +417,24 @@ const ModernEntryStub = ({ title, showSignature = false, costBudget, costAssembl
             <EquipmentDataBlock />
             <DiagnosisBlock />
             
-            <div className="flex gap-4 mt-2">
-                <div className="flex-1 space-y-3">
-                    <div className="p-3 border-2 border-primary/20 rounded-xl bg-primary/5 text-[9px] leading-relaxed text-primary/80 italic font-medium">
-                        <p className="mb-2">
-                            Una vez entregado el presupuesto, si el cliente decide no autorizar la reparacion, dicho presupuesto tendra un costo de <strong className="text-primary font-black underline">{budgetVal}</strong> y el trabajo sera entregado desarmado.
-                        </p>
-                        <p className="mb-2">
-                            En caso de necesitar el armado tendra un costo de <strong className="text-primary font-black underline">{assemblyVal}</strong>. El cliente cuenta con un plazo de 15 DIAS para el retiro, caso contrario debera abonar una estadia del 5% sobre lo cotizado.
-                        </p>
-                        <p className="font-black text-primary uppercase border-t border-primary/20 pt-2 text-center tracking-tighter">
-                            PASADO LOS 30 DIAS TODO TRABAJO PERDERA DERECHO A RECLAMO
-                        </p>
-                    </div>
+            <div className="mt-2 space-y-4">
+                {/* Cuadro de Leyenda Legal - A ancho completo */}
+                <div className="p-3 border-2 border-primary/20 rounded-xl bg-primary/5 text-[9px] leading-relaxed text-primary/80 italic font-medium">
+                    <p className="mb-2">
+                        Una vez entregado el presupuesto, si el cliente decide no autorizar la reparacion, dicho presupuesto tendra un costo de <strong className="text-primary font-black underline">{budgetVal}</strong> y el trabajo sera entregado desarmado.
+                    </p>
+                    <p className="mb-2">
+                        En caso de necesitar el armado tendra un costo de <strong className="text-primary font-black underline">{assemblyVal}</strong>. El cliente cuenta con un plazo de 15 DIAS para el retiro, caso contrario debera abonar una estadia del 5% sobre lo cotizado.
+                    </p>
+                    <p className="font-black text-primary uppercase border-t border-primary/20 pt-2 text-center tracking-tighter">
+                        PASADO LOS 30 DIAS TODO TRABAJO PERDERA DERECHO A RECLAMO
+                    </p>
                 </div>
 
-                {showSignature ? (
-                    <div className="w-[220px] flex flex-col justify-end">
-                        <div className="border-2 border-dashed border-gray-400 rounded-2xl p-4 text-center bg-gray-50/50">
+                {/* Recuadro de Firma - Solo aparece en la copia de Administración */}
+                {showSignature && (
+                    <div className="flex justify-end pt-2">
+                        <div className="border-2 border-dashed border-gray-400 rounded-2xl p-4 text-center bg-gray-50/50 w-[250px]">
                             <div className="h-16 flex items-end justify-center mb-2">
                                 <div className="w-32 border-b-2 border-gray-900"></div>
                             </div>
@@ -444,11 +444,6 @@ const ModernEntryStub = ({ title, showSignature = false, costBudget, costAssembl
                                 <span>DNI: ......................................................</span>
                             </div>
                         </div>
-                    </div>
-                ) : (
-                    <div className="w-[220px] flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-2xl opacity-20 grayscale">
-                        <UserCircle className="h-12 w-12 text-muted-foreground mb-2" />
-                        <span className="text-[8px] font-black uppercase text-center">Espacio para Firma (Copia Admin)</span>
                     </div>
                 )}
             </div>
@@ -629,7 +624,7 @@ const ModernWeldingSheet = () => {
                                         <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
                                     </div>
                                     <div className="flex items-center gap-1 mt-0.5">
-                                        <span className="text-[6px] text-muted-foreground uppercase">DETALLE:</span>
+                                        <span className="text-[6px] text-muted-foreground uppercase">CÓDIGO:</span>
                                         <div className="flex-1 border-b border-dotted border-gray-400 h-2"></div>
                                     </div>
                                 </div>
