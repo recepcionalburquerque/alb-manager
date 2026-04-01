@@ -462,7 +462,7 @@ export default function OTsPage() {
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                         <p className="text-sm text-muted-foreground">Cargando...</p>
                     </div>
-                ) : displayOts.length > 0 ? (
+                ) : ots.length > 0 ? (
                     displayOts.map((ot) => (
                         <MobileOtCard 
                             key={ot.id} 
@@ -511,7 +511,7 @@ export default function OTsPage() {
                     <TableBody>
                     {isLoading ? (
                         <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
-                    ) : displayOts.length > 0 ? (
+                    ) : ots.length > 0 ? (
                         displayOts.map((ot) => {
                             const adminStatus = getAdminStatusLabel(ot);
                             const isAdmin = user?.role === 'Administrador' || user?.role === 'Comprador';
@@ -878,7 +878,7 @@ function MilestoneTimeline({ milestones }: { milestones: OTMilestones }) {
                 return (
                     <div key={m.key} className="flex justify-between items-center gap-4 text-xs">
                         <span className={cn(date ? "font-medium" : "text-muted-foreground")}>{m.label}:</span>
-                        <span className="font-mono">{date ? format(new Date(date), 'dd/MM/yy') : '--/--/--'}</span>
+                        <span className="font-mono">{(date && isValid(new Date(date))) ? format(new Date(date), 'dd/MM/yy') : '--/--/--'}</span>
                     </div>
                 );
             })}
@@ -1122,7 +1122,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                     <PopoverTrigger asChild>
                                         <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-xs", !formData.fechaApro && "text-muted-foreground")} disabled={!isAdmin}>
                                             <CalendarIcon className="mr-1 h-3 w-3" />
-                                            {formData.fechaApro && isValid(formData.fechaApro) ? format(formData.fechaApro, 'dd/MM/yy') : 'Pendiente'}
+                                            {(formData.fechaApro && isValid(formData.fechaApro)) ? format(formData.fechaApro, 'dd/MM/yy') : 'Pendiente'}
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaApro} onSelect={d => setFormData(p => ({...p, fechaApro: d}))} locale={es} /></PopoverContent>
@@ -1134,7 +1134,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                     <PopoverTrigger asChild>
                                         <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-xs text-red-600 border-red-200 hover:bg-red-50", !formData.fechaRechazo && "text-muted-foreground opacity-50")} disabled={!isAdmin}>
                                             <Ban className="mr-1 h-3 w-3" />
-                                            {formData.fechaRechazo && isValid(formData.fechaRechazo) ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
+                                            {(formData.fechaRechazo && isValid(formData.fechaRechazo)) ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaRechazo} onSelect={d => setFormData(p => ({...p, fechaRechazo: d}))} locale={es} /></PopoverContent>
@@ -1153,7 +1153,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                 <PopoverTrigger asChild>
                                     <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !formData.fechaRetiro && "text-muted-foreground")}>
                                         <CalendarIcon className="mr-2 h-4 w-4" />
-                                        {formData.fechaRetiro && isValid(formData.fechaRetiro) ? format(formData.fechaRetiro, 'dd/MM/yyyy') : 'No retirado'}
+                                        {(formData.fechaRetiro && isValid(formData.fechaRetiro)) ? format(formData.fechaRetiro, 'dd/MM/yyyy') : 'No retirado'}
                                     </Button>
                                 </PopoverTrigger>
                                 <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaRetiro} onSelect={d => setFormData(p => ({...p, fechaRetiro: d}))} locale={es} /></PopoverContent>
