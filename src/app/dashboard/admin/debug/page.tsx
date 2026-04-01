@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History, Calendar as CalendarIcon, Eraser, Settings, Save, Search, Database, Layers, Wrench } from "lucide-react";
+import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History, Calendar as CalendarIcon, Eraser, Settings, Save, Search, Database, Layers, Wrench, DollarSign } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -33,6 +33,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { es } from 'date-fns/locale';
+import { Separator } from '@/components/ui/separator';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
@@ -209,17 +210,65 @@ export default function DebugToolsPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Settings /> Configuración Global</CardTitle>
+                        <CardDescription>Valores maestros para toda la plataforma.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-6">
                         {appSettings === null ? (
                             <div className="flex justify-center h-24"><Loader2 className="h-6 w-6 animate-spin" /></div>
                         ) : (
-                            <div className="flex items-center gap-4">
-                                <div className="grid gap-2 flex-1">
-                                    <Label>Hora de Suspensión Automática</Label>
-                                    <Input value={appSettings.horaDeSuspensionAutomatica} onChange={(e) => setAppSettings(prev => prev ? { ...prev, horaDeSuspensionAutomatica: e.target.value } : null)} />
+                            <div className="space-y-6">
+                                <div className="grid gap-2">
+                                    <Label className="text-xs font-bold uppercase opacity-60">Hora de Suspensión Automática</Label>
+                                    <div className="flex gap-4 items-center">
+                                        <div className="relative flex-1">
+                                            <Clock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                            <Input 
+                                                className="pl-10"
+                                                value={appSettings.horaDeSuspensionAutomatica} 
+                                                onChange={(e) => setAppSettings(prev => prev ? { ...prev, horaDeSuspensionAutomatica: e.target.value } : null)} 
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
-                                <Button onClick={handleSaveSettings} disabled={isSavingSettings} className="self-end">Guardar</Button>
+
+                                <Separator />
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="grid gap-2">
+                                        <Label className="text-xs font-bold uppercase opacity-60">Costo Revisión (ARS)</Label>
+                                        <div className="relative">
+                                            <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                            <Input 
+                                                type="number"
+                                                className="pl-10"
+                                                placeholder="0"
+                                                value={appSettings.costoRevision || ''} 
+                                                onChange={(e) => setAppSettings(prev => prev ? { ...prev, costoRevision: parseFloat(e.target.value) || 0 } : null)} 
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label className="text-xs font-bold uppercase opacity-60">Costo Armado (ARS)</Label>
+                                        <div className="relative">
+                                            <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                            <Input 
+                                                type="number"
+                                                className="pl-10"
+                                                placeholder="0"
+                                                value={appSettings.costoArmado || ''} 
+                                                onChange={(e) => setAppSettings(prev => prev ? { ...prev, costoArmado: parseFloat(e.target.value) || 0 } : null)} 
+                                            />
+                                        </div>
+                                    </div>
+                                    <p className="col-span-2 text-[10px] text-muted-foreground italic">
+                                        * Valores utilizados para el Comprobante de Ingreso. Dejar en 0 para línea punteada.
+                                    </p>
+                                </div>
+
+                                <Button onClick={handleSaveSettings} disabled={isSavingSettings} className="w-full">
+                                    {isSavingSettings && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    <Save className="mr-2 h-4 w-4" /> Guardar Cambios Globales
+                                </Button>
                             </div>
                         )}
                     </CardContent>

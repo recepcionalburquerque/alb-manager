@@ -406,7 +406,7 @@ export interface HistorialMovimientoAlmacen {
   };
   userId: string;
   userName: string;
-  notas?: string;
+  notes?: string;
 }
 
 export interface StockItem {
@@ -506,7 +506,7 @@ export interface Impulsor extends StockItem {
 
 interface MovimientoBase {
     fecha: number;
-    notas?: string;
+    notes?: string;
 }
 
 export interface ImpulsorConsumptionData extends MovimientoBase {
@@ -648,6 +648,8 @@ export interface SelloIngresoData extends MovimientoBase {
 
 export interface AppSettings {
   horaDeSuspensionAutomatica: string;
+  costoRevision?: number; // Nuevo
+  costoArmado?: number;   // Nuevo
 }
 
 export interface TaskAverage {

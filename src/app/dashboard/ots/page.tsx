@@ -1,4 +1,3 @@
-
 // src/app/dashboard/ots/page.tsx
 'use client';
 
@@ -29,7 +28,7 @@ import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOt
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, deleteField as firestoreDeleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
@@ -161,6 +160,8 @@ export default function OTsPage() {
   const [internalTaskDialogOpen, setInternalTaskDialogOpen] = useState(false);
   const [reworkDialogOpen, setReworkDialogOpen] = useState(false);
   const [detailSheetOpen, setDetailSheetOpen] = useState(false);
+  const [postCreateDialogOpen, setPostCreateDialogOpen] = useState(false);
+  const [lastCreatedOtId, setLastCreatedOtId] = useState('');
   
   const [internalTaskData, setInternalTaskData] = useState({ task: '', userId: '', destination: '' });
   const [reworkData, setReworkData] = useState({ taskId: '', userId: '' });
@@ -257,6 +258,8 @@ export default function OTsPage() {
       try {
         await addOtToDb(newOtData as any, idealTimes);
         setCreateDialogOpen(false);
+        setLastCreatedOtId(newId.toUpperCase());
+        setPostCreateDialogOpen(true);
         toast({ title: "OT Creada", description: `La OT ${newId} ha sido registrada.` });
         setCurrentPage(1);
       } catch (error) {
@@ -580,7 +583,10 @@ export default function OTsPage() {
       <OtDetailSheet 
         ot={selectedOt} 
         open={detailSheetOpen} 
-        onOpenChange={setDetailSheetOpen} 
+        onOpenChange={onOpenChange => {
+            setDetailSheetOpen(onOpenChange);
+            if (!onOpenChange) setSelectedOt(null);
+        }} 
         userRole={user?.role}
         onUpdate={fetchOts}
         allTasks={allTasks}
@@ -593,6 +599,32 @@ export default function OTsPage() {
             <OtForm onSubmit={handleAddOt} />
         </DialogContent>
       </Dialog>
+
+      {/* Post-Create Confirmation */}
+      <AlertDialog open={postCreateDialogOpen} onOpenChange={setPostCreateDialogOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center gap-2">
+                    <CheckCircle className="h-6 w-6 text-green-600" />
+                    OT {lastCreatedOtId} Creada con éxito
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                    ¿Desea imprimir los documentos de ingreso ahora?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-4">
+                <Button variant="outline" className="h-12 gap-2" onClick={() => window.open(`/print/ot/${lastCreatedOtId}/inspeccion`, '_blank')}>
+                    <FileText className="h-4 w-4" /> Planilla Inspección
+                </Button>
+                <Button variant="outline" className="h-12 gap-2" onClick={() => window.open(`/print/ot/${lastCreatedOtId}/recibo`, '_blank')}>
+                    <Printer className="h-4 w-4" /> Comprobante Recibo
+                </Button>
+            </div>
+            <AlertDialogFooter>
+                <AlertDialogAction onClick={() => setPostCreateDialogOpen(false)}>Finalizar Recepción</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
@@ -891,9 +923,9 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                 contactoTel: ot.contactoTel || '',
                 falla: ot.fallaAparente || '',
                 obs: ot.observaciones || '',
-                fechaApro: ot.milestones?.aprobacion ? new Date(ot.milestones.aprobacion) : undefined,
-                fechaRetiro: ot.milestones?.retiro ? new Date(ot.milestones.retiro) : undefined,
-                fechaRechazo: ot.milestones?.rechazo ? new Date(ot.milestones.rechazo) : undefined,
+                fechaApro: (ot.milestones?.aprobacion && isValid(new Date(ot.milestones.aprobacion))) ? new Date(ot.milestones.aprobacion) : undefined,
+                fechaRetiro: (ot.milestones?.retiro && isValid(new Date(ot.milestones.retiro))) ? new Date(ot.milestones.retiro) : undefined,
+                fechaRechazo: (ot.milestones?.rechazo && isValid(new Date(ot.milestones.rechazo))) ? new Date(ot.milestones.rechazo) : undefined,
             });
             getTasksForOt(ot.id).then(setTasks);
         }
@@ -912,9 +944,9 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                 contactoTel: formData.contactoTel || firestoreDeleteField(),
                 falla: formData.falla || firestoreDeleteField(),
                 obs: formData.obs || firestoreDeleteField(),
-                'milestones.aprobacion': formData.fechaApro ? formData.fechaApro.getTime() : firestoreDeleteField(),
-                'milestones.retiro': formData.fechaRetiro ? formData.fechaRetiro.getTime() : firestoreDeleteField(),
-                'milestones.rechazo': formData.fechaRechazo ? formData.fechaRechazo.getTime() : firestoreDeleteField(),
+                'milestones.aprobacion': (formData.fechaApro && isValid(formData.fechaApro)) ? formData.fechaApro.getTime() : firestoreDeleteField(),
+                'milestones.retiro': (formData.fechaRetiro && isValid(formData.fechaRetiro)) ? formData.fechaRetiro.getTime() : firestoreDeleteField(),
+                'milestones.rechazo': (formData.fechaRechazo && isValid(formData.fechaRechazo)) ? formData.fechaRechazo.getTime() : firestoreDeleteField(),
             };
             await updateOtAdministrativeData(ot.id, updates);
             toast({ title: "Datos guardados", description: "La información administrativa ha sido actualizada." });
@@ -999,6 +1031,9 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                 <DropdownMenuContent align="end">
                                     <DropdownMenuItem onClick={() => handlePrint('inspeccion')}>
                                         <FileText className="mr-2 h-4 w-4" /> Planilla de Inspección
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handlePrint('recibo')}>
+                                        <Printer className="mr-2 h-4 w-4" /> Comprobante de Recibo
                                     </DropdownMenuItem>
                                     {hasWinding && isApproved && (
                                         <DropdownMenuItem onClick={() => handlePrint('bobinado')}>
@@ -1087,7 +1122,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                     <PopoverTrigger asChild>
                                         <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-xs", !formData.fechaApro && "text-muted-foreground")} disabled={!isAdmin}>
                                             <CalendarIcon className="mr-1 h-3 w-3" />
-                                            {formData.fechaApro ? format(formData.fechaApro, 'dd/MM/yy') : 'Pendiente'}
+                                            {formData.fechaApro && isValid(formData.fechaApro) ? format(formData.fechaApro, 'dd/MM/yy') : 'Pendiente'}
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaApro} onSelect={d => setFormData(p => ({...p, fechaApro: d}))} locale={es} /></PopoverContent>
@@ -1099,7 +1134,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                     <PopoverTrigger asChild>
                                         <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-xs text-red-600 border-red-200 hover:bg-red-50", !formData.fechaRechazo && "text-muted-foreground opacity-50")} disabled={!isAdmin}>
                                             <Ban className="mr-1 h-3 w-3" />
-                                            {formData.fechaRechazo ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
+                                            {formData.fechaRechazo && isValid(formData.fechaRechazo) ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
                                         </Button>
                                     </PopoverTrigger>
                                     <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaRechazo} onSelect={d => setFormData(p => ({...p, fechaRechazo: d}))} locale={es} /></PopoverContent>
@@ -1118,7 +1153,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                 <PopoverTrigger asChild>
                                     <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !formData.fechaRetiro && "text-muted-foreground")}>
                                         <CalendarIcon className="mr-2 h-4 w-4" />
-                                        {formData.fechaRetiro ? format(formData.fechaRetiro, 'dd/MM/yyyy') : 'No retirado'}
+                                        {formData.fechaRetiro && isValid(formData.fechaRetiro) ? format(formData.fechaRetiro, 'dd/MM/yyyy') : 'No retirado'}
                                     </Button>
                                 </PopoverTrigger>
                                 <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaRetiro} onSelect={d => setFormData(p => ({...p, fechaRetiro: d}))} locale={es} /></PopoverContent>

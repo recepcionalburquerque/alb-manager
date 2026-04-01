@@ -1,33 +1,40 @@
-
 // src/app/(print)/print/ot/[id]/[docType]/page.tsx
 'use client';
 
 import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebase';
-import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import type { OT, CurrentTaskInfo } from '@/lib/types';
+import { doc, getDoc } from 'firebase/firestore';
+import type { OT, AppSettings } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
 import { 
     InspectionSheet, 
     GeneratorSheet, 
     WeldingSheet, 
     WindingVoucher, 
-    MachiningVoucher 
+    MachiningVoucher,
+    EntryReceipt 
 } from '@/components/print-templates';
+import { getAppSettings } from '@/lib/firestore';
 
 export default function PrintRouterPage({ params }: { params: { id: string, docType: string } }) {
     const [ot, setOt] = useState<OT | null>(null);
+    const [settings, setSettings] = useState<AppSettings | null>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const loadData = async () => {
             try {
-                const otSnap = await getDoc(doc(db, 'ots', params.id));
+                const [otSnap, appSettings] = await Promise.all([
+                    getDoc(doc(db, 'ots', params.id.toUpperCase())),
+                    getAppSettings()
+                ]);
+
                 if (otSnap.exists()) {
                     setOt(otSnap.data() as OT);
                 }
+                setSettings(appSettings);
             } catch (error) {
-                console.error("Error loading OT for print:", error);
+                console.error("Error loading data for print:", error);
             } finally {
                 setLoading(false);
             }
@@ -52,11 +59,13 @@ export default function PrintRouterPage({ params }: { params: { id: string, docT
         const type = ot.type.toLowerCase();
         
         switch (params.docType) {
+            case 'recibo':
+                return <EntryReceipt ot={ot} costBudget={settings?.costoRevision} costAssembly={settings?.costoArmado} />;
+            
             case 'inspeccion':
                 if (type === 'generador') return <GeneratorSheet ot={ot} />;
                 if (type === 'maquina de soldar') return <WeldingSheet ot={ot} />;
-                // General Sheet logic: Pumps show extra fields, others don't.
-                return <InspectionSheet ot={ot} isPump={type === 'bomba'} />;
+                return <InspectionSheet ot={ot} isPump={type.includes('bomba')} />;
             
             case 'bobinado':
                 return <WindingVoucher ot={ot} />;

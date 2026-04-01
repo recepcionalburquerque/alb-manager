@@ -13,11 +13,13 @@ import {
     Activity,
     Cable,
     ShieldCheck,
-    Check
+    Check,
+    Scissors
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import type { OT, RegistroBanco, RegistroBancoMediciones } from '@/lib/types';
 import { format } from 'date-fns';
+import { Separator } from '@/components/ui/separator';
 
 // --- Shared Internal UI Helpers ---
 
@@ -183,7 +185,6 @@ const MeasurementTable = ({ title, data, labels = ['U/V', 'U/W', 'V/W'] }: { tit
         </div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
-            {/* Values: mapeo inteligente basado en las llaves estandarizadas */}
             <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uv || ''}</div>
             <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uw || ''}</div>
             <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.vw || ''}</div>
@@ -198,7 +199,6 @@ const MiniTable = ({ title, data, labels }: { title: string, data?: RegistroBanc
         </div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r last:border-r-0 border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
-            {/* Values: mapeo flexible para masa, consumo y resistencia */}
             <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.umasa || data?.l1 || data?.ux || ''}</div>
             <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.vmasa || data?.l2 || data?.vy || ''}</div>
             <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.wmasa || data?.l3 || data?.wz || ''}</div>
@@ -245,7 +245,6 @@ const MachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: 
     <div className="flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0">
         <span className="text-[8px] font-bold text-gray-700 uppercase mb-1">{label}</span>
         <div className="flex items-center justify-between gap-4">
-            {/* Lado Acople (LM) */}
             <div className="flex items-center gap-1.5 flex-1">
                 <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
                     {lmChecked && <Check className="h-3 w-3 text-primary" />}
@@ -255,7 +254,6 @@ const MachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: 
                     <span className="absolute bottom-0 left-1 text-[10px] font-black text-primary leading-none uppercase">{lmNote}</span>
                 </div>
             </div>
-            {/* Lado Opuesto (LOM) */}
             <div className="flex items-center gap-1.5 flex-1">
                 <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
                     {lomChecked && <Check className="h-3 w-3 text-primary" />}
@@ -293,7 +291,83 @@ const SparePartRow = ({ label, data }: { label: string, data?: any }) => (
     </div>
 );
 
+// --- Entry Receipt Specific Components ---
+
+const EntryStub = ({ title, ot, showSignature = false, costBudget, costAssembly }: { 
+    title: string, 
+    ot: OT, 
+    showSignature?: boolean, 
+    costBudget?: number, 
+    costAssembly?: number 
+}) => {
+    const budgetVal = costBudget ? `$ ${costBudget.toLocaleString('es-AR')}` : "$ .........";
+    const assemblyVal = costAssembly ? `$ ${costAssembly.toLocaleString('es-AR')}` : "$ .........";
+
+    return (
+        <div className="flex flex-col h-full bg-white relative">
+            <VoucherHeader title={title} otId={ot.id} date={ot.milestones?.ingreso} />
+            <EquipmentDataBlock ot={ot} />
+            <DiagnosisBlock ot={ot} />
+            
+            <div className="mt-2 space-y-4">
+                <div className="p-3 border-2 border-primary/20 rounded-xl bg-primary/5 text-[9px] leading-relaxed text-primary/80 italic font-medium">
+                    <p className="mb-2">
+                        Una vez entregado el presupuesto, si el cliente decide no autorizar la reparacion, dicho presupuesto tendrá un costo de <strong className="text-primary font-black underline">{budgetVal}</strong> y el trabajo sera entregado desarmado.
+                    </p>
+                    <p className="mb-2">
+                        En caso de necesitar el armado, tendrá un costo de <strong className="text-primary font-black underline">{assemblyVal} adicionales</strong>. El cliente cuenta con un plazo de 15 DIAS para el retiro, caso contrario deberá abonar una estadía del 5% sobre lo cotizado.
+                    </p>
+                    <p className="font-black text-primary uppercase border-t border-primary/20 pt-2 text-center tracking-tighter">
+                        PASADO LOS 30 DIAS TODO TRABAJO PERDERA DERECHO A RECLAMO
+                    </p>
+                </div>
+
+                {showSignature && (
+                    <div className="flex justify-end pt-2">
+                        <div className="border-2 border-dashed border-gray-400 rounded-2xl p-4 text-center bg-gray-50/50 w-[250px]">
+                            <div className="h-16 flex items-end justify-center mb-2">
+                                <div className="w-32 border-b-2 border-gray-900"></div>
+                            </div>
+                            <span className="text-[8px] font-black text-gray-900 uppercase block mb-1">FIRMA</span>
+                            <div className="flex flex-col gap-1 text-[7px] text-gray-500 font-bold uppercase text-left opacity-70">
+                                <span>ACLARACIÓN: .......................................</span>
+                                <span>DNI: ......................................................</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            <footer className="mt-auto flex justify-between items-center border-t border-gray-200 pt-2 text-muted-foreground opacity-50">
+                <div className="text-[7px] font-black italic">ALB MANAGER • COMPROBANTE DE INGRESO</div>
+                <div className="text-[7px] font-bold">Original: {showSignature ? 'Administración' : 'Cliente'}</div>
+            </footer>
+        </div>
+    );
+};
+
 // --- Real Document Components ---
+
+export const EntryReceipt = ({ ot, costBudget, costAssembly }: { ot: OT, costBudget?: number, costAssembly?: number }) => {
+    return (
+        <div className="flex flex-col w-[210mm] min-h-[297mm] mx-auto p-8 text-black leading-tight bg-white gap-8 print:shadow-none print:m-0 print:w-full">
+            <div className="flex-1 relative pb-8">
+                <EntryStub title="COMPROBANTE DE INGRESO (ORIGINAL - CLIENTE)" ot={ot} costBudget={costBudget} costAssembly={costAssembly} />
+                <div className="absolute -bottom-4 left-0 right-0 flex items-center justify-center gap-4">
+                    <Separator className="flex-1 bg-gray-300 h-px border-dashed" />
+                    <div className="flex items-center gap-2 text-gray-400">
+                        <Scissors className="h-4 w-4" />
+                        <span className="text-[8px] font-black uppercase tracking-widest">CORTAR AQUÍ</span>
+                    </div>
+                    <Separator className="flex-1 bg-gray-300 h-px border-dashed" />
+                </div>
+            </div>
+            <div className="flex-1 pt-4">
+                <EntryStub title="COMPROBANTE DE INGRESO (DUPLICADO - ADMIN)" ot={ot} showSignature costBudget={costBudget} costAssembly={costAssembly} />
+            </div>
+        </div>
+    );
+};
 
 export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => {
     const reg = ot.registroBanco;
@@ -553,7 +627,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                     </div>
                     <div className="w-[320px] space-y-2">
                         <MeasurementTable title="Aislación Salida" labels={['U/V', 'U/W', 'V/W']} data={reg?.calidad.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.calidad.mediciones.aislacion_masa} />
+                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.aislacion_masa} />
                         <MiniTable title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.genera} />
                     </div>
                 </div>
