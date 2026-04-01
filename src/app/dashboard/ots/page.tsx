@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -70,9 +70,10 @@ const getPriorityColor = (priority?: Priority) => {
 };
 
 const getAdminStatusLabel = (ot: OT) => {
-    if (ot.milestones?.retiro) return { label: 'Retirado', color: 'bg-indigo-600' };
-    if (ot.milestones?.aprobacion) return { label: 'Aprobado', color: 'bg-emerald-500' };
-    if (ot.milestones?.rechazo) return { label: 'Rechazado', color: 'bg-red-600' };
+    const m = ot.milestones;
+    if (m?.retiro && typeof m.retiro === 'number' && !isNaN(m.retiro)) return { label: 'Retirado', color: 'bg-indigo-600' };
+    if (m?.aprobacion && typeof m.aprobacion === 'number' && !isNaN(m.aprobacion)) return { label: 'Aprobado', color: 'bg-emerald-500' };
+    if (m?.rechazo && typeof m.rechazo === 'number' && !isNaN(m.rechazo)) return { label: 'Rechazado', color: 'bg-red-600' };
     if (ot.montoCotizado) return { label: 'Cotizado', color: 'bg-purple-500' };
     if (ot.status === 'En Espera') return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
     return { label: 'Ingresado', color: 'bg-gray-500' };
@@ -874,13 +875,13 @@ function MilestoneTimeline({ milestones }: { milestones: OTMilestones }) {
             <p className="font-bold border-b pb-1 text-xs">Historial de Fechas</p>
             {list.map(m => {
                 const date = milestones[m.key as keyof OTMilestones];
-                if (m.key === 'aprobacion' && milestones.rechazo && !date) return null;
-                if (m.key === 'rechazo' && !date) return null;
+                if (m.key === 'aprobacion' && milestones.rechazo && (typeof date !== 'number')) return null;
+                if (m.key === 'rechazo' && (typeof date !== 'number')) return null;
 
                 return (
                     <div key={m.key} className="flex justify-between items-center gap-4 text-xs">
-                        <span className={cn(date ? "font-medium" : "text-muted-foreground")}>{m.label}:</span>
-                        <span className="font-mono">{(date && isValid(new Date(date))) ? format(new Date(date), 'dd/MM/yy') : '--/--/--'}</span>
+                        <span className={cn((date && typeof date === 'number' && !isNaN(date)) ? "font-medium" : "text-muted-foreground")}>{m.label}:</span>
+                        <span className="font-mono">{(date && typeof date === 'number' && !isNaN(date) && isValid(new Date(date))) ? format(new Date(date), 'dd/MM/yy') : '--/--/--'}</span>
                     </div>
                 );
             })}
@@ -925,9 +926,9 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                 contactoTel: ot.contactoTel || '',
                 falla: ot.fallaAparente || '',
                 obs: ot.observaciones || '',
-                fechaApro: (ot.milestones?.aprobacion && isValid(new Date(ot.milestones.aprobacion))) ? new Date(ot.milestones.aprobacion) : undefined,
-                fechaRetiro: (ot.milestones?.retiro && isValid(new Date(ot.milestones.retiro))) ? new Date(ot.milestones.retiro) : undefined,
-                fechaRechazo: (ot.milestones?.rechazo && isValid(new Date(ot.milestones.rechazo))) ? new Date(ot.milestones.rechazo) : undefined,
+                fechaApro: (ot.milestones?.aprobacion && typeof ot.milestones.aprobacion === 'number' && !isNaN(ot.milestones.aprobacion) && isValid(new Date(ot.milestones.aprobacion))) ? new Date(ot.milestones.aprobacion) : undefined,
+                fechaRetiro: (ot.milestones?.retiro && typeof ot.milestones.retiro === 'number' && !isNaN(ot.milestones.retiro) && isValid(new Date(ot.milestones.retiro))) ? new Date(ot.milestones.retiro) : undefined,
+                fechaRechazo: (ot.milestones?.rechazo && typeof ot.milestones.rechazo === 'number' && !isNaN(ot.milestones.rechazo) && isValid(new Date(ot.milestones.rechazo))) ? new Date(ot.milestones.rechazo) : undefined,
             });
             getTasksForOt(ot.id).then(setTasks);
         }
@@ -938,7 +939,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
         setIsSaving(true);
         try {
             const updates: any = {
-                montoCotizado: formData.monto ? parseFloat(formData.monto) : firestoreDeleteField(),
+                montoCotizado: (formData.monto && !isNaN(parseFloat(formData.monto))) ? parseFloat(formData.monto) : firestoreDeleteField(),
                 nroCotizacion: formData.nroCot || firestoreDeleteField(),
                 nroRemito: formData.nroRemito || firestoreDeleteField(),
                 nroOC: formData.nroOC || firestoreDeleteField(),

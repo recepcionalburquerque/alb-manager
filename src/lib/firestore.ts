@@ -190,16 +190,21 @@ export function generateKeywords(text: string): string[] {
 
 /**
  * Utility to remove undefined fields from an object to prevent Firestore errors.
+ * Improved to not recurse into Firestore special objects like FieldValue or Timestamp.
  */
 function cleanUndefined(obj: any): any {
-    if (!obj || typeof obj !== 'object') return obj;
+    if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+    
+    // Check if it's a plain object. Firestore FieldValues, Timestamps, etc., are not plain objects.
+    // They usually have a custom constructor. Recursing into them would corrupt them into {}.
+    const proto = Object.getPrototypeOf(obj);
+    if (proto !== null && proto !== Object.prototype) return obj;
+
     const result: any = {};
     Object.keys(obj).forEach(key => {
         const value = obj[key];
         if (value !== undefined) {
-            result[key] = (value !== null && typeof value === 'object' && !Array.isArray(value)) 
-                ? cleanUndefined(value) 
-                : value;
+            result[key] = cleanUndefined(value);
         }
     });
     return result;
@@ -811,7 +816,7 @@ export async function updateOtAdministrativeData(otId: string, data: Partial<OT>
         const updates: any = cleanUndefined({ ...data });
         
         // Automatic Milestone: Cotizacion
-        if (data.montoCotizado && data.nroCotizacion && !otData.milestones?.cotizacion) {
+        if (data.montoCotizado && !isNaN(data.montoCotizado) && data.nroCotizacion && !otData.milestones?.cotizacion) {
             updates['milestones.cotizacion'] = Date.now();
         }
 
@@ -2148,7 +2153,7 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
             throw new Error(`Stock insuficiente. Stock actual: ${currentStock.toFixed(2)} Kg.`);
         }
 
-        const newStock = currentStock - data.consumoKg;
+        const newStock = aislanteData.cantidad - data.consumoKg;
         transaction.update(aislanteRef, { 
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
@@ -2726,8 +2731,8 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
         if (!otSnap.exists()) return;
         const otData = otSnap.data() as OT;
 
-        // 1. RECHAZO FULMINANTE: Prioridad máxima. Si hay fecha de rechazo, el estado operativo es "Sin Reparar" siempre.
-        if (otData.milestones?.rechazo) {
+        // 1. RECHAZO FULMINANTE: Prioridad máxima. Si hay fecha de rechazo REAL (numero), el estado operativo es "Sin Reparar" siempre.
+        if (otData.milestones?.rechazo && typeof otData.milestones.rechazo === 'number' && !isNaN(otData.milestones.rechazo)) {
             transaction.update(otRef, { status: 'Sin Reparar' });
             return;
         }
@@ -2754,7 +2759,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
             newStatus = 'En Proceso';
         } else if (completed === total && total > 0) {
             // Todo terminado técnicamente
-            if (otData.milestones?.aprobacion) {
+            if (otData.milestones?.aprobacion && typeof otData.milestones.aprobacion === 'number' && !isNaN(otData.milestones.aprobacion)) {
                 // Aprobado por el cliente y terminado -> Finalizado
                 newStatus = 'Finalizado';
                 if (!otData.milestones?.reparacion) {
@@ -3204,17 +3209,18 @@ export async function deleteCalendarEvent(eventDataId: string): Promise<void> {
 // --- Report Generation ---
 export async function getOtForReport(otId: string): Promise<OtForReport | null> {
     await waitForAuth();
-    const otRef = doc(db, 'ots', otId);
+    const otIdUpper = otId.toUpperCase().trim();
+    const otRef = doc(db, 'ots', otIdUpper);
     const otSnap = await getDoc(otRef);
     if (!otSnap.exists()) return null;
 
     const otData = otSnap.data() as OT;
 
-    const tasksQuery = query(collection(db, 'tasks'), where('otId', '==', otId));
+    const tasksQuery = query(collection(db, 'tasks'), where('otId', '==', otIdUpper));
     const tasksSnap = await getDocs(tasksQuery);
     const tasksData = tasksSnap.docs.map(doc => doc.data() as TaskWithImages);
 
-    const voucherQuery = query(collection(db, 'valesRepuestos'), where('otId', '==', otId), limit(1));
+    const voucherQuery = query(collection(db, 'valesRepuestos'), where('otId', '==', otIdUpper), limit(1));
     const voucherSnap = await getDocs(voucherQuery);
     const voucherData = voucherSnap.empty ? null : voucherSnap.docs[0].data() as SparePartsVoucher;
 
