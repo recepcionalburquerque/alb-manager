@@ -1,3 +1,4 @@
+
 // src/app/dashboard/totem/page.tsx
 'use client';
 
@@ -44,7 +45,7 @@ import Link from 'next/link';
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
 const LUNCH_DURATION_MS = 3600000; // 1 hour
-const LUNCH_MARGIN_MS = 120000; // 2 minutes margin to avoid clock skew issues
+const LUNCH_MARGIN_MS = 120000; // 2 minutes margin
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const getStatusColor = (status: string) => {
@@ -107,9 +108,12 @@ export default function TotemKioskPage() {
     const [isSyncPaused, setIsSyncPaused] = useState(false);
     const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
     const prevStatusRef = useRef<TaskStatus | undefined>();
-    const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const appSettings = useAppSettings();
     const [isPending, startTransition] = useTransition();
+
+    // Referencias para el Guardian (evita depender del estado liveTasks para el intervalo)
+    const liveTasksRef = useRef<CurrentTaskInfo[]>([]);
+    useEffect(() => { liveTasksRef.current = liveTasks; }, [liveTasks]);
 
     const activeTask = useMemo(() => userTasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status)), [userTasks]);
     const suspendedTasks = useMemo(() => userTasks.filter(t => t.status === 'Suspendida'), [userTasks]);
@@ -151,25 +155,29 @@ export default function TotemKioskPage() {
         };
     }, []);
 
-    // Guardian: Monitors all plant lunches for automatic resumption
+    // GUARDIAN: Vigilancia de almuerzos
     useEffect(() => {
         const guardianInterval = setInterval(() => {
             const now = Date.now();
-            liveTasks.forEach(async (task) => {
+            // Usamos la referencia para evitar recrear el intervalo si liveTasks cambia
+            liveTasksRef.current.forEach(async (task) => {
                 if (task.status === 'En Almuerzo' && task.lastStartTime) {
                     const startTimeMillis = toMillis(task.lastStartTime);
+                    if (startTimeMillis === 0) return; // Protección contra datos corruptos
+
                     const elapsed = now - startTimeMillis;
                     
-                    // Solo actuar si realmente pasó 1 hora + margen de seguridad (evita expulsiones por clock skew)
+                    // Solo actuar si realmente pasó 1 hora + margen de seguridad
+                    // El margen evita que diferencias mínimas de reloj entre dispositivos expulsen al operario
                     if (elapsed >= (LUNCH_DURATION_MS + LUNCH_MARGIN_MS)) {
                         try {
                             if (task.activeLunchId) {
-                                // Cerrar la actividad con el tiempo real (now), no con uno calculado teóricamente
+                                // Cerramos con la hora real 'now' del sistema para que el historial sea honesto
                                 await endActivity(task.activeLunchId, now);
                             }
                             await updateTask(task.uniqueId, {
                                 status: 'En Proceso',
-                                lastStartTime: now,
+                                lastStartTime: now, // Reanudamos desde ahora
                                 activeLunchId: null
                             });
                         } catch (e) {
@@ -181,7 +189,7 @@ export default function TotemKioskPage() {
         }, 10000);
 
         return () => clearInterval(guardianInterval);
-    }, [liveTasks]);
+    }, []);
 
     // Automatic Suspension at end of workday
     const handleAutomaticSuspension = useCallback(async (taskToSuspend: CurrentTaskInfo, userToSuspend: User) => {
