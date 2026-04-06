@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { formatHoursAndMinutes, cn } from "@/lib/utils";
+import { formatHoursAndMinutes, cn, toMillis, calculateEffectiveTime } from "@/lib/utils";
 import type { CurrentTaskInfo, TaskStatus, TaskWithImages, User } from "@/lib/types";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField, uploadImageToOtTask } from "@/lib/firestore";
@@ -105,7 +105,8 @@ export function TaskTracker({
         return 0;
     }
     const now = Date.now();
-    const activePauseDuration = Math.floor((now - taskInfo.lastPauseStartTime) / 1000);
+    const pauseStartMillis = toMillis(taskInfo.lastPauseStartTime);
+    const activePauseDuration = Math.floor((now - pauseStartMillis) / 1000);
     return activePauseDuration;
   }, [taskInfo.status, taskInfo.lastPauseStartTime]);
 
@@ -177,7 +178,8 @@ export function TaskTracker({
     if (taskInfo.status === 'En Almuerzo') {
         let remainingTime = LUNCH_DURATION_SECONDS;
         if (taskInfo.lastStartTime) { 
-            const elapsed = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
+            const startTimeMillis = toMillis(taskInfo.lastStartTime);
+            const elapsed = Math.floor((Date.now() - startTimeMillis) / 1000);
             remainingTime -= elapsed;
         }
         setLunchCountdown(remainingTime > 0 ? remainingTime : 0);

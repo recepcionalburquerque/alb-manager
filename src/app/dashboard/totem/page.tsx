@@ -13,7 +13,7 @@ import { LiveTaskTimer } from '@/components/live-task-timer';
 import { PriorityIcon } from '@/components/priority-icon';
 import { TaskTracker } from '@/components/task-tracker';
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
-import { cn, formatHoursAndMinutes, calculateEffectiveTime } from '@/lib/utils';
+import { cn, formatHoursAndMinutes, calculateEffectiveTime, toMillis } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { 
     updateTask, 
@@ -44,6 +44,7 @@ import Link from 'next/link';
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
 const LUNCH_DURATION_MS = 3600000; // 1 hour
+const LUNCH_MARGIN_MS = 300000; // 5 minutes margin to avoid clock skew issues
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const getStatusColor = (status: string) => {
@@ -156,16 +157,19 @@ export default function TotemKioskPage() {
             const now = Date.now();
             liveTasks.forEach(async (task) => {
                 if (task.status === 'En Almuerzo' && task.lastStartTime) {
-                    const elapsed = now - task.lastStartTime;
-                    if (elapsed >= LUNCH_DURATION_MS) {
-                        const exactEndTime = task.lastStartTime + LUNCH_DURATION_MS;
+                    const startTimeMillis = toMillis(task.lastStartTime);
+                    const elapsed = now - startTimeMillis;
+                    
+                    // Solo actuar si realmente pasó 1 hora + margen de seguridad (evita expulsiones por clock skew)
+                    if (elapsed >= (LUNCH_DURATION_MS + LUNCH_MARGIN_MS)) {
                         try {
                             if (task.activeLunchId) {
-                                await endActivity(task.activeLunchId, exactEndTime);
+                                // Cerrar la actividad con el tiempo real (now), no con uno calculado teóricamente
+                                await endActivity(task.activeLunchId, now);
                             }
                             await updateTask(task.uniqueId, {
                                 status: 'En Proceso',
-                                lastStartTime: exactEndTime,
+                                lastStartTime: now,
                                 activeLunchId: null
                             });
                         } catch (e) {
@@ -203,7 +207,8 @@ export default function TotemKioskPage() {
                 lastStartTime: null,
                 suspensionTimestamp: now
             });
-            await addDoc(historyRef, { type: 'session', startTime: taskToSuspend.lastStartTime, endTime: now, duration: Math.floor((now - taskToSuspend.lastStartTime!) / 1000) });
+            const startTime = toMillis(taskToSuspend.lastStartTime);
+            await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
         } else if (taskToSuspend.status === 'Pausada') {
             if (taskToSuspend.activePauseId) {
                 await endActivity(taskToSuspend.activePauseId, now, reason);
@@ -468,7 +473,8 @@ export default function TotemKioskPage() {
                 })
             });
             if (activeTask.lastStartTime) {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
         } else if (action === 'resume') {
             let updates: any = { status: 'En Proceso', lastStartTime: now, lastHeartbeat: now, activeTabId: tabId };
@@ -494,14 +500,16 @@ export default function TotemKioskPage() {
                 activeLunchId: lunchId
             });
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
             toast({ title: "Almuerzo Iniciado" });
             setActingAsUser(null);
             setTotemView('wall');
         } else if (action === 'finish') {
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
             const isLeader = !activeTask.collaborationInfo?.isCollaborator && activeTask.collaborationInfo?.collaborators;
             if (isLeader) {
@@ -534,7 +542,8 @@ export default function TotemKioskPage() {
                 suspensionTimestamp: now
             });
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
             toast({ title: "Tarea Suspendida" });
             setActingAsUser(null);
@@ -548,7 +557,8 @@ export default function TotemKioskPage() {
             };
             await updateTask(activeTask.uniqueId, updates);
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
             await createAuthorizationRequest({
                 ...activeTask,

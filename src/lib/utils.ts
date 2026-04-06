@@ -18,6 +18,21 @@ export function normalizeText(text: string): string {
 }
 
 /**
+ * Normaliza cualquier valor de tiempo (número, Timestamp de Firestore o Date) a milisegundos.
+ */
+export function toMillis(value: any): number {
+  if (!value) return 0;
+  if (typeof value === 'number') return value;
+  // Manejo de objeto Timestamp de Firestore
+  if (typeof value === 'object' && 'seconds' in value) {
+    return value.seconds * 1000 + (value.nanoseconds || 0) / 1000000;
+  }
+  if (value instanceof Date) return value.getTime();
+  const parsed = Number(value);
+  return isNaN(parsed) ? 0 : parsed;
+}
+
+/**
  * Formats a decimal number of hours into a string like "Xh Ymin".
  * @param hours - The total hours in decimal format (e.g., 4.75).
  * @returns A formatted string (e.g., "4h 45min").
@@ -73,8 +88,9 @@ export function calculateEffectiveTime(task: Partial<CurrentTaskInfo>): number {
   // Calculate current segment (since last start)
   let currentSegmentDuration = 0;
   if (status === 'En Proceso' && lastStartTime) {
+    const startTimeMillis = toMillis(lastStartTime);
     const now = Date.now();
-    currentSegmentDuration = Math.floor((now - lastStartTime) / 1000);
+    currentSegmentDuration = Math.floor((now - startTimeMillis) / 1000);
   }
   
   // Total = Current session + previously accumulated by this user + inherited time
