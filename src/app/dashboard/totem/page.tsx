@@ -44,7 +44,7 @@ import Link from 'next/link';
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
 const LUNCH_DURATION_MS = 3600000; // 1 hour
-const LUNCH_MARGIN_MS = 300000; // 5 minutes margin to avoid clock skew issues
+const LUNCH_MARGIN_MS = 120000; // 2 minutes margin to avoid clock skew issues
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const getStatusColor = (status: string) => {
