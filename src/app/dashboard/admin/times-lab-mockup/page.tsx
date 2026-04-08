@@ -29,7 +29,8 @@ import {
     Smartphone,
     Zap,
     AlertTriangle,
-    Check
+    Check,
+    PauseCircle
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -42,6 +43,8 @@ import { Bar, BarChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Textarea } from "@/components/ui/textarea";
 
 // --- Mock Data para Simulación ---
 
@@ -296,7 +299,7 @@ export default function TimesLabMockupPage() {
                         </Card>
                     </TabsContent>
 
-                    {/* 2. AJUSTE DE COMPLEJIDAD (NUEVA SECCIÓN) */}
+                    {/* 2. AJUSTE DE COMPLEJIDAD */}
                     <TabsContent value="complexity" className="animate-in fade-in-50 duration-500 space-y-8">
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                             
