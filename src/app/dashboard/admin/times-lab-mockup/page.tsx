@@ -1,10 +1,9 @@
-
 // src/app/dashboard/admin/times-lab-mockup/page.tsx
 'use client';
 
 import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
@@ -38,7 +37,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { PriorityIcon } from '@/components/priority-icon';
-import { ChartTooltipContent } from "@/components/ui/chart";
+import { ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -260,6 +259,12 @@ export default function TimesLabMockupPage() {
                                                                         )}>
                                                                             {task.ideal ? formatHoursAndMinutes(task.ideal + (task.plus || 0)) : 'N/A'}
                                                                         </span>
+                                                                        {task.fallback && (
+                                                                            <Tooltip>
+                                                                                <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
+                                                                                <TooltipContent>Usando referencia de: Motor {mockOt.power}</TooltipContent>
+                                                                            </Tooltip>
+                                                                        )}
                                                                         {task.plus && (
                                                                             <Tooltip>
                                                                                 <TooltipTrigger><Badge variant="outline" className="h-5 px-1 border-emerald-500 text-emerald-600 font-black">+{task.plus}h</Badge></TooltipTrigger>
@@ -503,7 +508,7 @@ export default function TimesLabMockupPage() {
                                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                                 <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
                                                 <YAxis fontSize={12} tickLine={false} axisLine={false} unit="h" />
-                                                <Tooltip content={<ChartTooltipContent />} />
+                                                <ChartTooltip content={<ChartTooltipContent />} />
                                                 <Bar dataKey="ideal" fill="var(--primary)" radius={[4, 4, 0, 0]} name="Tiempo Ideal" />
                                                 <Bar dataKey="real" fill="#10b981" radius={[4, 4, 0, 0]} name="Promedio Real" />
                                             </BarChart>
