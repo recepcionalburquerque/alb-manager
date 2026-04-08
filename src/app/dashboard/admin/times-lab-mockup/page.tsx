@@ -1,3 +1,4 @@
+
 // src/app/dashboard/admin/times-lab-mockup/page.tsx
 'use client';
 
@@ -23,7 +24,12 @@ import {
     User,
     ArrowRight,
     Save,
-    Trophy
+    Trophy,
+    PlusCircle,
+    Smartphone,
+    Zap,
+    AlertTriangle,
+    Check
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -63,6 +69,8 @@ const mockOt = {
             real: 38.2, 
             ideal: 36, 
             fallback: true,
+            plus: 4,
+            plusReason: 'Marca crítica (ranuras estrechas)',
             participants: [
                 { name: 'Figueroa Emmanuel', time: '30h 0min' },
                 { name: 'Paez Gabriel', time: '8h 12min' }
@@ -109,9 +117,10 @@ const mockLabData = {
 };
 
 // Helper para el mockup
-const getMockPerformance = (ideal: number | null, real: number) => {
+const getMockPerformance = (ideal: number | null, real: number, plus: number = 0) => {
     if (ideal === null || ideal === 0) return { label: 'N/A', color: 'bg-gray-400' };
-    const ratio = real / ideal;
+    const totalIdeal = ideal + plus;
+    const ratio = real / totalIdeal;
     if (ratio < 0.9) return { label: 'Eficiente', color: 'bg-green-500 hover:bg-green-500 text-white' };
     if (ratio <= 1.1) return { label: 'Normal', color: 'bg-yellow-500 hover:bg-yellow-500 text-white' };
     return { label: 'Lento', color: 'bg-red-500 hover:bg-red-500 text-white' };
@@ -120,8 +129,11 @@ const getMockPerformance = (ideal: number | null, real: number) => {
 export default function TimesLabMockupPage() {
     const [activeTab, setActiveTab] = useState('capture');
     const [isCaptureDialogOpen, setIsCaptureDialogOpen] = useState(false);
+    const [isPlusDialogOpen, setIsPlusDialogOpen] = useState(false);
     const [selectedTask, setSelectedTask] = useState<any>(null);
     const [manualTime, setManualTime] = useState('');
+    const [plusHours, setPlusHours] = useState('4');
+    const [plusReason, setPlusReason] = useState('Complejidad constructiva por marca importada');
 
     const handleOpenCapture = (task: any) => {
         setSelectedTask(task);
@@ -131,7 +143,7 @@ export default function TimesLabMockupPage() {
 
     return (
         <TooltipProvider>
-            <div className="p-4 md:p-8 space-y-8 bg-muted/30 min-h-screen">
+            <div className="p-4 md:p-8 space-y-8 bg-muted/30 min-h-screen pb-24">
                 <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
                         <div className="bg-primary p-3 rounded-2xl text-white shadow-lg">
@@ -148,16 +160,19 @@ export default function TimesLabMockupPage() {
                 </div>
 
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-6xl mx-auto space-y-6">
-                    <TabsList className="grid w-full grid-cols-2 h-14 p-1 bg-muted rounded-2xl shadow-inner">
+                    <TabsList className="grid w-full grid-cols-3 h-14 p-1 bg-muted rounded-2xl shadow-inner">
                         <TabsTrigger value="capture" className="rounded-xl data-[state=active]:shadow-md font-bold text-base uppercase tracking-tight">
                             <Database className="mr-2 h-5 w-5" /> Captura de Bolillas
+                        </TabsTrigger>
+                        <TabsTrigger value="complexity" className="rounded-xl data-[state=active]:shadow-md font-bold text-base uppercase tracking-tight">
+                            <Zap className="mr-2 h-5 w-5" /> Plus de Dificultad
                         </TabsTrigger>
                         <TabsTrigger value="lab" className="rounded-xl data-[state=active]:shadow-md font-bold text-base uppercase tracking-tight">
                             <BarChart3 className="mr-2 h-5 w-5" /> Torre de Control
                         </TabsTrigger>
                     </TabsList>
 
-                    {/* 1. VISTA DE CAPTURA (Simula el Panel Admin) */}
+                    {/* 1. VISTA DE CAPTURA */}
                     <TabsContent value="capture" className="animate-in fade-in-50 duration-500">
                         <Card className="border-none shadow-xl rounded-3xl overflow-hidden">
                             <CardHeader className="bg-background border-b pb-6">
@@ -208,7 +223,7 @@ export default function TimesLabMockupPage() {
                                                 </TableHeader>
                                                 <TableBody>
                                                     {mockOt.tasks.map((task, i) => {
-                                                        const perf = getMockPerformance(task.ideal, task.real);
+                                                        const perf = getMockPerformance(task.ideal, task.real, task.plus);
                                                         return (
                                                             <TableRow key={i} className="group transition-colors hover:bg-background">
                                                                 <TableCell className="font-bold">{task.label}</TableCell>
@@ -240,12 +255,12 @@ export default function TimesLabMockupPage() {
                                                                             task.fallback && "italic text-muted-foreground",
                                                                             !task.ideal && "text-destructive font-black"
                                                                         )}>
-                                                                            {task.ideal ? formatHoursAndMinutes(task.ideal) : 'N/A'}
+                                                                            {task.ideal ? formatHoursAndMinutes(task.ideal + (task.plus || 0)) : 'N/A'}
                                                                         </span>
-                                                                        {task.fallback && (
+                                                                        {task.plus && (
                                                                             <Tooltip>
-                                                                                <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
-                                                                                <TooltipContent>Usando referencia de: Motor {mockOt.power}</TooltipContent>
+                                                                                <TooltipTrigger><Badge variant="outline" className="h-5 px-1 border-emerald-500 text-emerald-600 font-black">+{task.plus}h</Badge></TooltipTrigger>
+                                                                                <TooltipContent>{task.plusReason}</TooltipContent>
                                                                             </Tooltip>
                                                                         )}
                                                                     </div>
@@ -281,7 +296,126 @@ export default function TimesLabMockupPage() {
                         </Card>
                     </TabsContent>
 
-                    {/* 2. TORRE DE CONTROL (Laboratorio) */}
+                    {/* 2. AJUSTE DE COMPLEJIDAD (NUEVA SECCIÓN) */}
+                    <TabsContent value="complexity" className="animate-in fade-in-50 duration-500 space-y-8">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            
+                            {/* CONSOLA DEL COORDINADOR */}
+                            <Card className="border-none shadow-xl rounded-3xl overflow-hidden">
+                                <CardHeader className="bg-primary text-white">
+                                    <CardTitle className="text-lg flex items-center gap-2"><Settings2 /> Consola del Coordinador</CardTitle>
+                                    <CardDescription className="text-white/70">Herramienta para otorgar plus de tiempo por dificultad técnica.</CardDescription>
+                                </CardHeader>
+                                <CardContent className="p-6 space-y-6">
+                                    <div className="p-4 bg-muted/50 rounded-2xl border border-dashed border-primary/20 space-y-4">
+                                        <div className="flex justify-between items-center">
+                                            <h4 className="font-black text-sm uppercase tracking-widest text-primary">Tareas Habilitadas OT {mockOt.id}</h4>
+                                            <Badge variant="outline" className="bg-white">Bomba 75HP</Badge>
+                                        </div>
+                                        <div className="space-y-2">
+                                            {mockOt.tasks.filter(t => t.label === 'Bobinado').map((t, i) => (
+                                                <div key={i} className="flex items-center justify-between p-4 bg-white rounded-xl shadow-sm border group hover:border-primary/50 transition-all">
+                                                    <div>
+                                                        <p className="font-bold text-sm uppercase">{t.label}</p>
+                                                        <p className="text-[10px] text-muted-foreground uppercase font-black">Ideal: {t.ideal}hs</p>
+                                                    </div>
+                                                    <Button 
+                                                        className="font-black gap-2 h-10 px-6 rounded-xl shadow-lg hover:scale-105 transition-transform"
+                                                        onClick={() => setIsPlusDialogOpen(true)}
+                                                    >
+                                                        <PlusCircle className="h-4 w-4" /> ASIGNAR PLUS
+                                                    </Button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-100 rounded-2xl text-blue-800">
+                                        <Info className="h-5 w-5 flex-shrink-0" />
+                                        <p className="text-xs font-medium leading-relaxed">
+                                            Otorgar un plus permite que el operario vea un objetivo realista sin afectar el estándar maestro del Laboratorio.
+                                        </p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            {/* VISTA DEL OPERARIO (SMARTPHONE) */}
+                            <Card className="border-none shadow-2xl rounded-[3rem] overflow-hidden max-w-[380px] mx-auto bg-slate-900 p-3 ring-8 ring-slate-800">
+                                <div className="bg-background h-full w-full rounded-[2.5rem] overflow-hidden flex flex-col">
+                                    <div className="h-6 bg-slate-900 w-32 mx-auto rounded-b-xl mb-4" /> {/* Notch */}
+                                    <div className="px-6 py-2 flex-1 space-y-6">
+                                        <header className="space-y-1">
+                                            <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Tarea en Curso</p>
+                                            <h3 className="text-2xl font-black leading-tight uppercase tracking-tighter">Bobinado</h3>
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant="secondary" className="font-mono text-[10px]">OT {mockOt.id}</Badge>
+                                                <Badge variant="outline" className="text-[10px] border-red-200 text-red-600 font-bold uppercase">Urgente</Badge>
+                                            </div>
+                                        </header>
+
+                                        <div className="bg-muted/30 rounded-3xl p-6 text-center border-2 border-dashed border-primary/10">
+                                            <p className="text-[10px] font-black uppercase text-muted-foreground mb-2">Tiempo Transcurrido</p>
+                                            <div className="text-5xl font-mono font-black text-primary tracking-tighter">38:12:05</div>
+                                            <div className="mt-4 flex items-center justify-center gap-2">
+                                                <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                                                <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest">En Proceso</span>
+                                            </div>
+                                        </div>
+
+                                        <Alert className="bg-emerald-50 border-emerald-200 rounded-2xl">
+                                            <Clock className="h-4 w-4 text-emerald-600" />
+                                            <AlertTitle className="text-xs font-black uppercase text-emerald-800 tracking-tight">Objetivo Actualizado</AlertTitle>
+                                            <AlertDescription className="text-[11px] text-emerald-700 leading-tight">
+                                                Sugerido: <span className="font-bold underline">36h + 4h</span> <br />
+                                                <span className="italic opacity-80">(Plus por: Complejidad Marca Importada)</span>
+                                            </AlertDescription>
+                                        </Alert>
+
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <Button variant="outline" className="h-14 rounded-2xl font-black text-[10px] uppercase border-2"><PauseCircle className="mr-2 h-4 w-4" /> Pausar</Button>
+                                            <Button className="h-14 rounded-2xl font-black text-[10px] uppercase shadow-lg"><CheckCircle2 className="mr-2 h-4 w-4" /> Finalizar</Button>
+                                        </div>
+                                    </div>
+                                    <div className="h-1.5 bg-slate-200 w-24 mx-auto rounded-full mb-4" /> {/* Home Indicator */}
+                                </div>
+                            </Card>
+                        </div>
+
+                        {/* RESULTADO EN TABLA DE RESUMEN */}
+                        <Card className="border-none shadow-xl rounded-3xl overflow-hidden border-t-4 border-t-emerald-500">
+                            <CardHeader className="bg-muted/20">
+                                <CardTitle className="text-base uppercase tracking-widest flex items-center gap-2"><Check /> Impacto en Evaluación Final</CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-0">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="bg-background">
+                                            <TableHead className="font-black text-[10px] uppercase">Tarea</TableHead>
+                                            <TableHead className="font-black text-[10px] uppercase">T. Real</TableHead>
+                                            <TableHead className="font-black text-[10px] uppercase">T. Esperado (con Plus)</TableHead>
+                                            <TableHead className="font-black text-[10px] uppercase">Evaluación</TableHead>
+                                            <TableHead className="font-black text-[10px] uppercase">Nota Administrativa</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        <TableRow>
+                                            <TableCell className="font-bold">Bobinado</TableCell>
+                                            <TableCell className="font-mono text-sm">38h 12m</TableCell>
+                                            <TableCell className="font-mono text-sm">
+                                                <span className="text-muted-foreground line-through">36h</span>
+                                                <span className="ml-2 font-black text-emerald-600">40h</span>
+                                            </TableCell>
+                                            <TableCell><Badge className="bg-green-500 font-black h-7 px-4">EFICIENTE</Badge></TableCell>
+                                            <TableCell className="text-xs italic text-muted-foreground">
+                                                "Se otorgaron +4hs de plus preventivo por complejidad en Marca X detectada en desarme."
+                                            </TableCell>
+                                        </TableRow>
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
+
+                    {/* 3. TORRE DE CONTROL */}
                     <TabsContent value="lab" className="animate-in fade-in-50 duration-500 space-y-6">
                         <Card className="border-none shadow-xl rounded-3xl overflow-hidden">
                             <CardHeader className="bg-primary text-primary-foreground">
@@ -337,7 +471,6 @@ export default function TimesLabMockupPage() {
                         </Card>
 
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                            {/* KPI CARD */}
                             <Card className="lg:col-span-2 border-none shadow-xl rounded-3xl">
                                 <CardHeader>
                                     <CardTitle className="text-xl flex items-center justify-between">
@@ -385,7 +518,6 @@ export default function TimesLabMockupPage() {
                                 </CardFooter>
                             </Card>
 
-                            {/* HISTORIAL Y ESTRELLA */}
                             <Card className="border-none shadow-xl rounded-3xl overflow-hidden">
                                 <CardHeader className="bg-muted/50 pb-4">
                                     <CardTitle className="text-base flex items-center gap-2"><Trophy className="text-yellow-600" /> Operario Estrella</CardTitle>
@@ -425,7 +557,7 @@ export default function TimesLabMockupPage() {
                     </TabsContent>
                 </Tabs>
 
-                {/* DIALOG DE CAPTURA (SIMULACIÓN) */}
+                {/* DIALOG DE CAPTURA */}
                 <Dialog open={isCaptureDialogOpen} onOpenChange={setIsCaptureDialogOpen}>
                     <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl p-8">
                         <DialogHeader>
@@ -483,13 +615,68 @@ export default function TimesLabMockupPage() {
                         <DialogFooter className="sm:flex-col gap-3">
                             <Button 
                                 className="w-full h-14 text-lg font-black shadow-lg"
-                                onClick={() => {
-                                    setIsCaptureDialogOpen(false);
-                                }}
+                                onClick={() => setIsCaptureDialogOpen(false)}
                             >
                                 GUARDAR COMO ESTÁNDAR MAESTRO
                             </Button>
                             <Button variant="ghost" className="w-full" onClick={() => setIsCaptureDialogOpen(false)}>CANCELAR</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+
+                {/* DIALOG DE PLUS DE HORAS */}
+                <Dialog open={isPlusDialogOpen} onOpenChange={setIsPlusDialogOpen}>
+                    <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl p-8">
+                        <DialogHeader>
+                            <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4 text-primary">
+                                <Zap className="h-10 w-10" />
+                            </div>
+                            <DialogTitle className="text-2xl font-black uppercase tracking-tight">Asignar Plus de Tiempo</DialogTitle>
+                            <DialogDescription className="text-base font-medium">
+                                Reconocimiento de dificultad adicional para la tarea de <strong>Bobinado</strong>.
+                            </DialogDescription>
+                        </DialogHeader>
+                        
+                        <div className="py-6 space-y-6">
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase px-1">Horas adicionales a otorgar</Label>
+                                <Input 
+                                    type="number" 
+                                    value={plusHours}
+                                    onChange={(e) => setPlusHours(e.target.value)}
+                                    className="h-14 text-3xl font-mono font-black text-center border-2 border-primary/20 rounded-2xl" 
+                                    placeholder="0"
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase px-1">Motivo Técnico (Obligatorio)</Label>
+                                <Select defaultValue="marca">
+                                    <SelectTrigger className="h-12 border-2 rounded-xl"><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="marca">Marca Crítica / Constructiva</SelectItem>
+                                        <SelectItem value="material">Material Degradado / Sucio</SelectItem>
+                                        <SelectItem value="herramienta">Requerimiento Especial de Herramental</SelectItem>
+                                        <SelectItem value="otro">Otro Motivo</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <Textarea 
+                                    value={plusReason}
+                                    onChange={(e) => setPlusReason(e.target.value)}
+                                    className="mt-2 rounded-xl border-2 resize-none text-xs" 
+                                    placeholder="Describa la complejidad observada..."
+                                />
+                            </div>
+                        </div>
+
+                        <DialogFooter className="sm:flex-col gap-3">
+                            <Button 
+                                className="w-full h-14 text-lg font-black shadow-lg"
+                                onClick={() => setIsPlusDialogOpen(false)}
+                            >
+                                CONFIRMAR ASIGNACIÓN
+                            </Button>
+                            <Button variant="ghost" className="w-full" onClick={() => setIsPlusDialogOpen(false)}>CANCELAR</Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
