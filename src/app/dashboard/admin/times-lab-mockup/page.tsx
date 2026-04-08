@@ -22,7 +22,8 @@ import {
     CheckCircle2, 
     User,
     ArrowRight,
-    Save
+    Save,
+    Trophy
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -30,7 +31,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { PriorityIcon } from '@/components/priority-icon';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { ChartTooltipContent } from "@/components/ui/chart";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -347,7 +348,7 @@ export default function TimesLabMockupPage() {
                 </Tabs>
 
                 {/* DIALOG DE CAPTURA (SIMULACIÓN) */}
-                <Dialog open={isCaptureDialogOpen} onOpenChange={setIsCaptureDialogOpen}>
+                <Dialog open={isCaptureDialogOpen} onOpenChange={isCaptureDialogOpen}>
                     <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl p-8">
                         <DialogHeader>
                             <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4 text-primary">
