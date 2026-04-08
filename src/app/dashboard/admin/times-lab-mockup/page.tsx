@@ -21,7 +21,8 @@ import {
     BarChart3, 
     CheckCircle2, 
     User,
-    ArrowRight
+    ArrowRight,
+    Save
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
