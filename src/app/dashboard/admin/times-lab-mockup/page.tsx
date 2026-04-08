@@ -48,10 +48,44 @@ const mockOt = {
     status: 'En Proceso',
     prioridad: 'Alto' as const,
     tasks: [
-        { label: 'Desarmado y presupuesto', real: 4.5, ideal: 4.5, fallback: false },
-        { label: 'Bobinado', real: 38.2, ideal: 36, fallback: true }, // Caso de fallback
-        { label: 'Mecanizado y tornería', real: 18.5, ideal: null, fallback: false }, // Caso N/A
-        { label: 'Armado / ensayos', real: 10.2, ideal: 10, fallback: false },
+        { 
+            label: 'Desarmado y presupuesto', 
+            real: 4.5, 
+            ideal: 4.5, 
+            fallback: false,
+            participants: [
+                { name: 'Paez Alberto', time: '3h 30min' },
+                { name: 'Nuñez Victor', time: '1h 0min' }
+            ]
+        },
+        { 
+            label: 'Bobinado', 
+            real: 38.2, 
+            ideal: 36, 
+            fallback: true,
+            participants: [
+                { name: 'Figueroa Emmanuel', time: '30h 0min' },
+                { name: 'Paez Gabriel', time: '8h 12min' }
+            ]
+        },
+        { 
+            label: 'Mecanizado y tornería', 
+            real: 18.5, 
+            ideal: null, 
+            fallback: false,
+            participants: [
+                { name: 'Oscari Luis', time: '18h 30min' }
+            ]
+        },
+        { 
+            label: 'Armado / ensayos', 
+            real: 10.2, 
+            ideal: 10, 
+            fallback: false,
+            participants: [
+                { name: 'Figueroa Emmanuel', time: '10h 12min' }
+            ]
+        },
     ]
 };
 
@@ -140,17 +174,23 @@ export default function TimesLabMockupPage() {
                                                 <div className="flex items-center gap-6 text-sm font-bold">
                                                     <div className="flex flex-col items-end">
                                                         <span className="text-muted-foreground text-[10px] uppercase">Progreso Total</span>
-                                                        <span><Clock className="inline h-4 w-4 mr-1" /> 73h 24m / 50h 30m</span>
+                                                        <span><Clock className="inline h-4 w-4 mr-1" /> 71h 24m / 50h 30m</span>
                                                     </div>
                                                     <Badge className="bg-red-500 h-8 px-4 text-white font-black">LENTO</Badge>
                                                 </div>
                                             </div>
                                         </AccordionTrigger>
                                         <AccordionContent className="pb-6">
+                                            <div className="mb-4 px-2 py-3 bg-background rounded-lg border-l-4 border-primary flex items-center gap-3">
+                                                <Users className="h-4 w-4 text-muted-foreground" />
+                                                <span className="text-sm font-bold">Intervinieron:</span>
+                                                <span className="text-sm text-muted-foreground">PAEZ ALBERTO, NUÑEZ VICTOR, FIGUEROA EMMANUEL, PAEZ GABRIEL, OSCARI LUIS</span>
+                                            </div>
                                             <Table>
                                                 <TableHeader>
                                                     <TableRow className="bg-background/50">
                                                         <TableHead className="font-black uppercase text-[10px]">Tarea</TableHead>
+                                                        <TableHead className="font-black uppercase text-[10px]">Usuario(s)</TableHead>
                                                         <TableHead className="font-black uppercase text-[10px]">T. Real</TableHead>
                                                         <TableHead className="font-black uppercase text-[10px]">T. Esperado</TableHead>
                                                         <TableHead className="text-right font-black uppercase text-[10px]">Acciones</TableHead>
@@ -160,6 +200,26 @@ export default function TimesLabMockupPage() {
                                                     {mockOt.tasks.map((task, i) => (
                                                         <TableRow key={i} className="group transition-colors hover:bg-background">
                                                             <TableCell className="font-bold">{task.label}</TableCell>
+                                                            <TableCell>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <span className="cursor-help hover:underline decoration-primary/30 text-sm">
+                                                                            {task.participants.map(p => p.name).join(', ')}
+                                                                        </span>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>
+                                                                        <div className="space-y-1 p-1">
+                                                                            <p className="font-bold border-b pb-1 mb-1">Aporte Total por Operario:</p>
+                                                                            {task.participants.map(p => (
+                                                                                <div key={p.name} className="flex justify-between gap-4 text-xs">
+                                                                                    <span>{p.name}:</span>
+                                                                                    <span className="font-mono font-bold">{p.time}</span>
+                                                                                </div>
+                                                                            ))}
+                                                                        </div>
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                            </TableCell>
                                                             <TableCell className="font-mono">{formatHoursAndMinutes(task.real)}</TableCell>
                                                             <TableCell>
                                                                 <div className="flex items-center gap-2">
