@@ -1,0 +1,422 @@
+// src/app/dashboard/admin/times-lab-mockup/page.tsx
+'use client';
+
+import React, { useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Button } from '@/components/ui/button';
+import { 
+    Clock, 
+    Users, 
+    Wrench, 
+    Microscope, 
+    Database, 
+    TrendingDown, 
+    TrendingUp, 
+    Search, 
+    Settings2, 
+    Info, 
+    BarChart3, 
+    CheckCircle2, 
+    User,
+    ArrowRight
+} from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { cn, formatHoursAndMinutes } from '@/lib/utils';
+import { PriorityIcon } from '@/components/priority-icon';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from "recharts";
+
+// --- Mock Data para Simulación ---
+
+const mockOt = {
+    id: '26-4690',
+    cliente: 'ACINDAR S.A.',
+    type: 'Bomba Multietapa',
+    power: '75 HP',
+    rpm: '3000',
+    status: 'En Proceso',
+    prioridad: 'Alto' as const,
+    tasks: [
+        { label: 'Desarmado y presupuesto', real: 4.5, ideal: 4.5, fallback: false },
+        { label: 'Bobinado', real: 38.2, ideal: 36, fallback: true }, // Caso de fallback
+        { label: 'Mecanizado y tornería', real: 18.5, ideal: null, fallback: false }, // Caso N/A
+        { label: 'Armado / ensayos', real: 10.2, ideal: 10, fallback: false },
+    ]
+};
+
+const mockLabData = {
+    currentIdeal: 12,
+    averageReal: 13.4,
+    caseCount: 15,
+    starOperator: 'Figueroa Emmanuel',
+    history: [
+        { date: '20/05', op: 'Paez Alberto', time: 12.5 },
+        { date: '15/05', op: 'Nuñez Victor', time: 14.2 },
+        { date: '10/05', op: 'Oscari Luis', time: 13.1 },
+    ],
+    chartData: [
+        { month: 'Ene', ideal: 12, real: 14.5 },
+        { month: 'Feb', ideal: 12, real: 13.8 },
+        { month: 'Mar', ideal: 12, real: 13.2 },
+        { month: 'Abr', ideal: 12, real: 13.5 },
+        { month: 'May', ideal: 12, real: 12.8 },
+    ]
+};
+
+export default function TimesLabMockupPage() {
+    const [activeTab, setActiveTab] = useState('capture');
+    const [isCaptureDialogOpen, setIsCaptureDialogOpen] = useState(false);
+    const [selectedTask, setSelectedTask] = useState<any>(null);
+    const [manualTime, setManualTime] = useState('');
+
+    const handleOpenCapture = (task: any) => {
+        setSelectedTask(task);
+        setManualTime(task.real.toString());
+        setIsCaptureDialogOpen(true);
+    };
+
+    return (
+        <div className="p-4 md:p-8 space-y-8 bg-muted/30 min-h-screen">
+            <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                    <div className="bg-primary p-3 rounded-2xl text-white shadow-lg">
+                        <Microscope className="h-8 w-8" />
+                    </div>
+                    <div>
+                        <h1 className="text-3xl font-headline font-black uppercase tracking-tight">Laboratorio de Tiempos</h1>
+                        <p className="text-muted-foreground font-medium italic">Simulación de Inteligencia de Datos v2.0</p>
+                    </div>
+                </div>
+                <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-300 h-8 px-4 font-bold animate-pulse">
+                    MODO SIMULACIÓN
+                </Badge>
+            </div>
+
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-6xl mx-auto space-y-6">
+                <TabsList className="grid w-full grid-cols-2 h-14 p-1 bg-muted rounded-2xl shadow-inner">
+                    <TabsTrigger value="capture" className="rounded-xl data-[state=active]:shadow-md font-bold text-base uppercase tracking-tight">
+                        <Database className="mr-2 h-5 w-5" /> Captura de Bolillas
+                    </TabsTrigger>
+                    <TabsTrigger value="lab" className="rounded-xl data-[state=active]:shadow-md font-bold text-base uppercase tracking-tight">
+                        <BarChart3 className="mr-2 h-5 w-5" /> Torre de Control
+                    </TabsTrigger>
+                </TabsList>
+
+                {/* 1. VISTA DE CAPTURA (Simula el Panel Admin) */}
+                <TabsContent value="capture" className="animate-in fade-in-50 duration-500">
+                    <Card className="border-none shadow-xl rounded-3xl overflow-hidden">
+                        <CardHeader className="bg-background border-b pb-6">
+                            <CardTitle>Resumen de Órdenes de Trabajo (Vista Simulada)</CardTitle>
+                            <CardDescription>Punto de captura pasiva para nuevas combinaciones técnicas.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="p-6">
+                            <Accordion type="single" collapsible defaultValue="ot-1" className="w-full">
+                                <AccordionItem value="ot-1" className="border rounded-2xl px-4 bg-muted/10 mb-4 overflow-hidden shadow-sm">
+                                    <AccordionTrigger className="hover:no-underline py-6">
+                                        <div className="flex flex-row items-center justify-between w-full pr-6 text-left">
+                                            <div className="flex-1 space-y-1">
+                                                <div className="flex items-center gap-4">
+                                                    <span className="font-mono font-black text-xl text-primary">{mockOt.id}</span>
+                                                    <span className="text-muted-foreground font-bold">({mockOt.cliente})</span>
+                                                    <Badge variant="outline" className="border-blue-500 text-blue-600 font-bold">{mockOt.status}</Badge>
+                                                    <PriorityIcon priority={mockOt.prioridad} />
+                                                </div>
+                                                <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                                                    {mockOt.type} - {mockOt.power} - {mockOt.rpm} RPM
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-6 text-sm font-bold">
+                                                <div className="flex flex-col items-end">
+                                                    <span className="text-muted-foreground text-[10px] uppercase">Progreso Total</span>
+                                                    <span><Clock className="inline h-4 w-4 mr-1" /> 73h 24m / 50h 30m</span>
+                                                </div>
+                                                <Badge className="bg-red-500 h-8 px-4 text-white font-black">LENTO</Badge>
+                                            </div>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="pb-6">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow className="bg-background/50">
+                                                    <TableHead className="font-black uppercase text-[10px]">Tarea</TableHead>
+                                                    <TableHead className="font-black uppercase text-[10px]">T. Real</TableHead>
+                                                    <TableHead className="font-black uppercase text-[10px]">T. Esperado</TableHead>
+                                                    <TableHead className="text-right font-black uppercase text-[10px]">Acciones</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {mockOt.tasks.map((task, i) => (
+                                                    <TableRow key={i} className="group transition-colors hover:bg-background">
+                                                        <TableCell className="font-bold">{task.label}</TableCell>
+                                                        <TableCell className="font-mono">{formatHoursAndMinutes(task.real)}</TableCell>
+                                                        <TableCell>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className={cn(
+                                                                    "font-mono",
+                                                                    task.fallback && "italic text-muted-foreground",
+                                                                    !task.ideal && "text-destructive font-black"
+                                                                )}>
+                                                                    {task.ideal ? formatHoursAndMinutes(task.ideal) : 'N/A'}
+                                                                </span>
+                                                                {task.fallback && (
+                                                                    <TooltipProvider>
+                                                                        <Tooltip>
+                                                                            <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
+                                                                            <TooltipContent>Usando referencia de: Motor {mockOt.power}</TooltipContent>
+                                                                        </Tooltip>
+                                                                    </TooltipProvider>
+                                                                )}
+                                                            </div>
+                                                        </TableCell>
+                                                        <TableCell className="text-right">
+                                                            <Button 
+                                                                variant="outline" 
+                                                                size="sm" 
+                                                                className={cn(
+                                                                    "h-8 rounded-lg gap-2 font-bold",
+                                                                    (!task.ideal || task.fallback) && "border-primary text-primary bg-primary/5 hover:bg-primary/10"
+                                                                )}
+                                                                onClick={() => handleOpenCapture(task)}
+                                                            >
+                                                                <Microscope className="h-4 w-4" /> 
+                                                                {(!task.ideal || task.fallback) ? 'Capturar' : 'Ajustar'}
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            </Accordion>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                {/* 2. TORRE DE CONTROL (Laboratorio) */}
+                <TabsContent value="lab" className="animate-in fade-in-50 duration-500 space-y-6">
+                    <Card className="border-none shadow-xl rounded-3xl overflow-hidden">
+                        <CardHeader className="bg-primary text-primary-foreground">
+                            <CardTitle className="flex items-center gap-2"><Settings2 /> Filtros de Inteligencia</CardTitle>
+                            <CardDescription className="text-primary-foreground/70">Seleccione la combinación técnica para analizar su comportamiento.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="p-6 bg-background">
+                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase opacity-60">Tipo de Equipo</Label>
+                                    <Select defaultValue="bomba">
+                                        <SelectTrigger className="h-12 border-2 rounded-xl"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="motor">Motor Eléctrico</SelectItem>
+                                            <SelectItem value="bomba">Bomba Multietapa</SelectItem>
+                                            <SelectItem value="reductor">Reductor</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase opacity-60">Potencia (HP)</Label>
+                                    <Select defaultValue="75">
+                                        <SelectTrigger className="h-12 border-2 rounded-xl"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="50">50 HP</SelectItem>
+                                            <SelectItem value="75">75 HP</SelectItem>
+                                            <SelectItem value="100">100 HP</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase opacity-60">Velocidad (RPM)</Label>
+                                    <Select defaultValue="3000">
+                                        <SelectTrigger className="h-12 border-2 rounded-xl"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="1500">1500 RPM</SelectItem>
+                                            <SelectItem value="3000">3000 RPM</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-[10px] font-black uppercase opacity-60">Tarea Específica</Label>
+                                    <Select defaultValue="bobinado">
+                                        <SelectTrigger className="h-12 border-2 rounded-xl"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="bobinado">Bobinado Completo</SelectItem>
+                                            <SelectItem value="armado">Armado / Ensayos</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        {/* KPI CARD */}
+                        <Card className="lg:col-span-2 border-none shadow-xl rounded-3xl">
+                            <CardHeader>
+                                <CardTitle className="text-xl flex items-center justify-between">
+                                    Análisis de Referencia
+                                    <Badge className="bg-emerald-600 text-white px-4">DATO SÓLIDO</Badge>
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-8">
+                                <div className="grid grid-cols-3 gap-4 text-center">
+                                    <div className="p-4 bg-muted/30 rounded-2xl border-2 border-dashed border-primary/20">
+                                        <p className="text-[10px] font-black uppercase text-muted-foreground mb-1">Ideal Actual</p>
+                                        <p className="text-3xl font-black text-primary">{mockLabData.currentIdeal}h</p>
+                                    </div>
+                                    <div className="p-4 bg-muted/30 rounded-2xl border-2 border-dashed border-primary/20">
+                                        <p className="text-[10px] font-black uppercase text-muted-foreground mb-1">Promedio Real</p>
+                                        <p className="text-3xl font-black text-emerald-600">{mockLabData.averageReal}h</p>
+                                    </div>
+                                    <div className="p-4 bg-muted/30 rounded-2xl border-2 border-dashed border-primary/20">
+                                        <p className="text-[10px] font-black uppercase text-muted-foreground mb-1">Volumen Casos</p>
+                                        <p className="text-3xl font-black text-blue-600">{mockLabData.caseCount}</p>
+                                    </div>
+                                </div>
+
+                                <div className="h-[200px] w-full mt-4">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <BarChart data={mockLabData.chartData}>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                            <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
+                                            <YAxis fontSize={12} tickLine={false} axisLine={false} unit="h" />
+                                            <Tooltip content={<ChartTooltipContent />} />
+                                            <Bar dataKey="ideal" fill="var(--primary)" radius={[4, 4, 0, 0]} name="Tiempo Ideal" />
+                                            <Bar dataKey="real" fill="#10b981" radius={[4, 4, 0, 0]} name="Promedio Real" />
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </CardContent>
+                            <CardFooter className="bg-primary/5 p-6 flex justify-between items-center">
+                                <p className="text-xs font-bold text-muted-foreground flex items-center gap-2">
+                                    <TrendingDown className="h-4 w-4 text-emerald-600" />
+                                    La eficiencia ha mejorado un 12% en el último trimestre.
+                                </p>
+                                <Button className="font-bold gap-2">
+                                    <Save className="h-4 w-4" /> Adoptar Promedio (13.4h)
+                                </Button>
+                            </CardFooter>
+                        </Card>
+
+                        {/* HISTORIAL Y ESTRELLA */}
+                        <Card className="border-none shadow-xl rounded-3xl overflow-hidden">
+                            <CardHeader className="bg-muted/50 pb-4">
+                                <CardTitle className="text-base flex items-center gap-2"><Trophy className="text-yellow-600" /> Operario Estrella</CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-6 space-y-6">
+                                <div className="flex items-center gap-4 p-4 bg-yellow-50 border-2 border-yellow-200 rounded-2xl">
+                                    <Avatar className="h-12 w-12 border-2 border-white shadow-md">
+                                        <AvatarImage src="" />
+                                        <AvatarFallback className="bg-yellow-600 text-white font-black">FE</AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                        <p className="font-black text-sm uppercase">{mockLabData.starOperator}</p>
+                                        <p className="text-xs text-yellow-800 font-bold">Récord: 11h 15m</p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                    <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest px-1">Últimos Casos Reales</p>
+                                    {mockLabData.history.map((h, i) => (
+                                        <div key={i} className="flex items-center justify-between p-3 border rounded-xl hover:bg-muted/30 transition-colors">
+                                            <div className="space-y-0.5">
+                                                <p className="text-xs font-bold">{h.op}</p>
+                                                <p className="text-[10px] text-muted-foreground">{h.date}</p>
+                                            </div>
+                                            <span className="font-mono font-bold text-sm text-primary">{h.time}h</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </CardContent>
+                            <CardFooter>
+                                <Button variant="outline" className="w-full border-2 font-bold rounded-xl h-12">
+                                    Ver Todo el Historial <ArrowRight className="ml-2 h-4 w-4" />
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    </div>
+                </TabsContent>
+            </Tabs>
+
+            {/* DIALOG DE CAPTURA (SIMULACIÓN) */}
+            <Dialog open={isCaptureDialogOpen} onOpenChange={setIsCaptureDialogOpen}>
+                <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl p-8">
+                    <DialogHeader>
+                        <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4 text-primary">
+                            <Microscope className="h-10 w-10" />
+                        </div>
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tight">Establecer Estándar</DialogTitle>
+                        <DialogDescription className="text-base font-medium">
+                            Definiendo tiempo ideal para la combinación específica de este equipo.
+                        </DialogDescription>
+                    </DialogHeader>
+                    
+                    <div className="py-6 space-y-6">
+                        <div className="p-4 bg-muted/50 rounded-2xl space-y-2 border">
+                            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Combinación Técnica</p>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                                <p className="text-sm font-bold"><span className="opacity-50">Equipo:</span> {mockOt.type}</p>
+                                <p className="text-sm font-bold"><span className="opacity-50">Potencia:</span> {mockOt.power}</p>
+                                <p className="text-sm font-bold"><span className="opacity-50">Velocidad:</span> {mockOt.rpm} RPM</p>
+                                <p className="text-sm font-bold text-primary"><span className="opacity-50">Tarea:</span> {selectedTask?.label}</p>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase px-1">Referencia Actual</Label>
+                                <div className="h-12 flex items-center justify-center border-2 border-dashed rounded-xl bg-muted/20 font-mono text-lg opacity-50">
+                                    {selectedTask?.ideal ? `${selectedTask.ideal}h` : 'N/A'}
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase px-1 text-emerald-600 font-bold">Tiempo de este caso</Label>
+                                <div className="h-12 flex items-center justify-center border-2 border-emerald-200 rounded-xl bg-emerald-50 font-mono text-lg text-emerald-700 font-black">
+                                    {selectedTask?.real}h
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase px-1">Fijar Nuevo Tiempo Ideal (Horas)</Label>
+                            <Input 
+                                type="number" 
+                                step="0.1" 
+                                value={manualTime} 
+                                onChange={(e) => setManualTime(e.target.value)}
+                                className="h-14 text-2xl font-mono font-black text-center border-2 border-primary/20 rounded-2xl" 
+                                placeholder="0.0"
+                            />
+                            <p className="text-[10px] text-muted-foreground italic text-center px-4">
+                                Se recomienda redondear el valor para compensar imprevistos.
+                            </p>
+                        </div>
+                    </div>
+
+                    <DialogFooter className="sm:flex-col gap-3">
+                        <Button 
+                            className="w-full h-14 text-lg font-black shadow-lg"
+                            onClick={() => {
+                                toast({ title: "Estándar Guardado", description: "La base de inteligencia ha sido actualizada." });
+                                setIsCaptureDialogOpen(false);
+                            }}
+                        >
+                            GUARDAR COMO ESTÁNDAR MAESTRO
+                        </Button>
+                        <Button variant="ghost" className="w-full" onClick={() => setIsCaptureDialogOpen(false)}>CANCELAR</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <div className="max-w-6xl mx-auto flex items-center justify-center gap-4 py-10 opacity-40">
+                <div className="h-3 w-3 rounded-full bg-primary animate-pulse" />
+                <p className="text-xs font-black uppercase tracking-[0.3em]">ALB Inteligencia Operacional • Fase 2</p>
+            </div>
+        </div>
+    );
+}

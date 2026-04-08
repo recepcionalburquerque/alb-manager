@@ -43,6 +43,7 @@ import {
   DollarSign,
   Calculator,
   HandCoins,
+  Microscope,
   type LucideProps
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -170,6 +171,7 @@ const navItems: {
         { href: '/dashboard/admin/bench-terminal', label: 'Terminal de Banco', icon: Tablet },
         { href: '/dashboard/admin/sections-mockup', label: 'Calculadora de Secciones', icon: Calculator },
         { href: '/dashboard/admin/costs-mockup', label: 'Simulador de Costos', icon: HandCoins },
+        { href: '/dashboard/admin/times-lab-mockup', label: 'Lab de Tiempos', icon: Microscope },
       ]
     },
   ],
