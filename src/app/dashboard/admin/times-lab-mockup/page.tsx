@@ -108,6 +108,15 @@ const mockLabData = {
     ]
 };
 
+// Helper para el mockup
+const getMockPerformance = (ideal: number | null, real: number) => {
+    if (ideal === null || ideal === 0) return { label: 'N/A', color: 'bg-gray-400' };
+    const ratio = real / ideal;
+    if (ratio < 0.9) return { label: 'Eficiente', color: 'bg-green-500 hover:bg-green-500 text-white' };
+    if (ratio <= 1.1) return { label: 'Normal', color: 'bg-yellow-500 hover:bg-yellow-500 text-white' };
+    return { label: 'Lento', color: 'bg-red-500 hover:bg-red-500 text-white' };
+};
+
 export default function TimesLabMockupPage() {
     const [activeTab, setActiveTab] = useState('capture');
     const [isCaptureDialogOpen, setIsCaptureDialogOpen] = useState(false);
@@ -184,7 +193,7 @@ export default function TimesLabMockupPage() {
                                             <div className="mb-4 px-2 py-3 bg-background rounded-lg border-l-4 border-primary flex items-center gap-3">
                                                 <Users className="h-4 w-4 text-muted-foreground" />
                                                 <span className="text-sm font-bold">Intervinieron:</span>
-                                                <span className="text-sm text-muted-foreground">PAEZ ALBERTO, NUÑEZ VICTOR, FIGUEROA EMMANUEL, PAEZ GABRIEL, OSCARI LUIS</span>
+                                                <span className="text-sm text-muted-foreground uppercase">PAEZ ALBERTO, NUÑEZ VICTOR, FIGUEROA EMMANUEL, PAEZ GABRIEL, OSCARI LUIS</span>
                                             </div>
                                             <Table>
                                                 <TableHeader>
@@ -193,67 +202,76 @@ export default function TimesLabMockupPage() {
                                                         <TableHead className="font-black uppercase text-[10px]">Usuario(s)</TableHead>
                                                         <TableHead className="font-black uppercase text-[10px]">T. Real</TableHead>
                                                         <TableHead className="font-black uppercase text-[10px]">T. Esperado</TableHead>
+                                                        <TableHead className="font-black uppercase text-[10px]">Rendimiento</TableHead>
                                                         <TableHead className="text-right font-black uppercase text-[10px]">Acciones</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {mockOt.tasks.map((task, i) => (
-                                                        <TableRow key={i} className="group transition-colors hover:bg-background">
-                                                            <TableCell className="font-bold">{task.label}</TableCell>
-                                                            <TableCell>
-                                                                <Tooltip>
-                                                                    <TooltipTrigger asChild>
-                                                                        <span className="cursor-help hover:underline decoration-primary/30 text-sm">
-                                                                            {task.participants.map(p => p.name).join(', ')}
+                                                    {mockOt.tasks.map((task, i) => {
+                                                        const perf = getMockPerformance(task.ideal, task.real);
+                                                        return (
+                                                            <TableRow key={i} className="group transition-colors hover:bg-background">
+                                                                <TableCell className="font-bold">{task.label}</TableCell>
+                                                                <TableCell>
+                                                                    <Tooltip>
+                                                                        <TooltipTrigger asChild>
+                                                                            <span className="cursor-help hover:underline decoration-primary/30 text-sm font-medium">
+                                                                                {task.participants.map(p => p.name).join(', ')}
+                                                                            </span>
+                                                                        </TooltipTrigger>
+                                                                        <TooltipContent>
+                                                                            <div className="space-y-1 p-1">
+                                                                                <p className="font-bold border-b pb-1 mb-1">Aporte Total por Operario:</p>
+                                                                                {task.participants.map(p => (
+                                                                                    <div key={p.name} className="flex justify-between gap-4 text-xs">
+                                                                                        <span>{p.name}:</span>
+                                                                                        <span className="font-mono font-bold">{p.time}</span>
+                                                                                    </div>
+                                                                                ))}
+                                                                            </div>
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                </TableCell>
+                                                                <TableCell className="font-mono text-sm">{formatHoursAndMinutes(task.real)}</TableCell>
+                                                                <TableCell>
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span className={cn(
+                                                                            "font-mono text-sm",
+                                                                            task.fallback && "italic text-muted-foreground",
+                                                                            !task.ideal && "text-destructive font-black"
+                                                                        )}>
+                                                                            {task.ideal ? formatHoursAndMinutes(task.ideal) : 'N/A'}
                                                                         </span>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent>
-                                                                        <div className="space-y-1 p-1">
-                                                                            <p className="font-bold border-b pb-1 mb-1">Aporte Total por Operario:</p>
-                                                                            {task.participants.map(p => (
-                                                                                <div key={p.name} className="flex justify-between gap-4 text-xs">
-                                                                                    <span>{p.name}:</span>
-                                                                                    <span className="font-mono font-bold">{p.time}</span>
-                                                                                </div>
-                                                                            ))}
-                                                                        </div>
-                                                                    </TooltipContent>
-                                                                </Tooltip>
-                                                            </TableCell>
-                                                            <TableCell className="font-mono">{formatHoursAndMinutes(task.real)}</TableCell>
-                                                            <TableCell>
-                                                                <div className="flex items-center gap-2">
-                                                                    <span className={cn(
-                                                                        "font-mono",
-                                                                        task.fallback && "italic text-muted-foreground",
-                                                                        !task.ideal && "text-destructive font-black"
-                                                                    )}>
-                                                                        {task.ideal ? formatHoursAndMinutes(task.ideal) : 'N/A'}
-                                                                    </span>
-                                                                    {task.fallback && (
-                                                                        <Tooltip>
-                                                                            <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
-                                                                            <TooltipContent>Usando referencia de: Motor {mockOt.power}</TooltipContent>
-                                                                        </Tooltip>
-                                                                    )}
-                                                                </div>
-                                                            </TableCell>
-                                                            <TableCell className="text-right">
-                                                                <Button 
-                                                                    variant="outline" 
-                                                                    size="sm" 
-                                                                    className={cn(
-                                                                        "h-8 rounded-lg gap-2 font-bold",
-                                                                        (!task.ideal || task.fallback) && "border-primary text-primary bg-primary/5 hover:bg-primary/10"
-                                                                    )}
-                                                                    onClick={() => handleOpenCapture(task)}
-                                                                >
-                                                                    <Microscope className="h-4 w-4" /> 
-                                                                    {(!task.ideal || task.fallback) ? 'Capturar' : 'Ajustar'}
-                                                                </Button>
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    ))}
+                                                                        {task.fallback && (
+                                                                            <Tooltip>
+                                                                                <TooltipTrigger><Info className="h-3.5 w-3.5 text-muted-foreground" /></TooltipTrigger>
+                                                                                <TooltipContent>Usando referencia de: Motor {mockOt.power}</TooltipContent>
+                                                                            </Tooltip>
+                                                                        )}
+                                                                    </div>
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    <Badge className={cn("text-[10px] font-bold h-6", perf.color)}>
+                                                                        {perf.label}
+                                                                    </Badge>
+                                                                </TableCell>
+                                                                <TableCell className="text-right">
+                                                                    <Button 
+                                                                        variant="outline" 
+                                                                        size="sm" 
+                                                                        className={cn(
+                                                                            "h-8 rounded-lg gap-2 font-bold",
+                                                                            (!task.ideal || task.fallback) && "border-primary text-primary bg-primary/5 hover:bg-primary/10"
+                                                                        )}
+                                                                        onClick={() => handleOpenCapture(task)}
+                                                                    >
+                                                                        <Microscope className="h-4 w-4" /> 
+                                                                        {(!task.ideal || task.fallback) ? 'Capturar' : 'Ajustar'}
+                                                                    </Button>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        );
+                                                    })}
                                                 </TableBody>
                                             </Table>
                                         </AccordionContent>
@@ -408,7 +426,7 @@ export default function TimesLabMockupPage() {
                 </Tabs>
 
                 {/* DIALOG DE CAPTURA (SIMULACIÓN) */}
-                <Dialog open={isCaptureDialogOpen} onOpenChange={isCaptureDialogOpen}>
+                <Dialog open={isCaptureDialogOpen} onOpenChange={setIsCaptureDialogOpen}>
                     <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl p-8">
                         <DialogHeader>
                             <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4 text-primary">
