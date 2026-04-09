@@ -119,7 +119,7 @@ export default function LoginPage() {
         {isLoading && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-card/80 backdrop-blur-sm">
             <LoadingLogo />
-            <p className="mt-4 text-sm text-muted-foreground animate-pulse">Verificando...</p>
+            <p className="mt-4 text-sm text-muted-foreground animate-pulse">Accediendo al sistema...</p>
           </div>
         )}
         <CardHeader className="text-center">

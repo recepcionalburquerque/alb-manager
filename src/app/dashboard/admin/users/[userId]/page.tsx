@@ -2,12 +2,12 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useState, useEffect, useMemo, useTransition } from 'react';
+import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, History, Search } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, History, Search, Filter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
@@ -16,12 +16,13 @@ import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
+import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday, startOfMonth, setDate, lastDayOfMonth } from 'date-fns';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { getTaskHistoryDetails, getAggregatedActivityForUser } from '@/lib/firestore';
 import { onSnapshot, query, collection, where, getDocs, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
@@ -54,23 +55,40 @@ const getPerformanceFromTimes = (idealTime: number | null, actualTime: number | 
     return 'Lento';
 };
 
-type TimeFilter = 'today' | 'yesterday' | 'last7' | 'all';
-
-const getDateRange = (filter: TimeFilter): { from: Date, to: Date } | undefined => {
-    const today = startOfToday();
-    switch (filter) {
-        case 'today':
-            return { from: startOfDay(new Date()), to: endOfDay(new Date()) };
-        case 'yesterday':
-            return { from: startOfYesterday(), to: endOfYesterday() };
-        case 'last7':
-            // Correctly calculate the start of 7 days ago, including today.
-            return { from: startOfDay(subDays(today, 6)), to: endOfDay(new Date()) };
-        default:
-            return undefined;
-    }
-};
-
+const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRange: DateRange | undefined, onDateRangeChange: (range: DateRange | undefined) => void, className?: string }) => (
+    <Popover>
+        <PopoverTrigger asChild>
+            <Button
+                variant={"outline"}
+                className={cn("w-full sm:w-[260px] justify-start text-left font-normal bg-white", className)}
+            >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {dateRange?.from ? (
+                    dateRange.to ? (
+                    <>
+                        {format(dateRange.from, "dd LLL", { locale: es })} - {format(dateRange.to, "dd LLL, y", { locale: es })}
+                    </>
+                    ) : (
+                    format(dateRange.from, "dd LLL, y", { locale: es })
+                    )
+                ) : (
+                    <span>Rango Personalizado</span>
+                )}
+            </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="end">
+            <Calendar
+                initialFocus
+                mode="range"
+                defaultMonth={dateRange?.from}
+                selected={dateRange}
+                onSelect={onDateRangeChange}
+                numberOfMonths={2}
+                locale={es}
+            />
+        </PopoverContent>
+    </Popover>
+);
 
 export default function UserProfilePage() {
     const params = useParams();
@@ -80,10 +98,9 @@ export default function UserProfilePage() {
     const { user: loggedInUser, loadUser } = useTabSession();
     
     const [user, setUser] = useState(() => userDatabase.users.find(u => u.id === userId));
-    const [allUserTasks, setAllUserTasks] = useState<(CompletedTask)[]>([]); // All tasks for the user from DB
+    const [allUserTasks, setAllUserTasks] = useState<(CompletedTask)[]>([]); 
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [avatar, setAvatar] = useState<string | null>(null);
-    const [timeFilter, setTimeFilter] = useState<TimeFilter>('today');
     const [isLoading, setIsLoading] = useState(true);
     const [isPending, startTransition] = useTransition();
     const [taskSearchQuery, setTaskSearchQuery] = useState('');
@@ -94,6 +111,42 @@ export default function UserProfilePage() {
     const [isHistoryLoading, setIsHistoryLoading] = useState(false);
     const [performanceMetrics, setPerformanceMetrics] = useState<AggregatedActivity | null>(null);
 
+    // Filter states unified with reports page
+    const [reportDateRange, setReportDateRange] = useState<DateRange | undefined>(undefined);
+    const [selectedPeriod, setSelectedPeriod] = useState<string>('month_to_date');
+
+    const handlePeriodChange = (periodId: string) => {
+        setSelectedPeriod(periodId);
+        const today = new Date();
+        const start = startOfMonth(today);
+        let from = start;
+        let to = today;
+
+        switch (periodId) {
+            case 'week_1':
+                from = startOfMonth(today);
+                to = endOfDay(setDate(new Date(start), 7));
+                break;
+            case 'week_2':
+                from = startOfDay(setDate(new Date(start), 8));
+                to = endOfDay(setDate(new Date(start), 14));
+                break;
+            case 'week_3':
+                from = startOfDay(setDate(new Date(start), 15));
+                to = endOfDay(setDate(new Date(start), 21));
+                break;
+            case 'week_4':
+                from = startOfDay(setDate(new Date(start), 22));
+                to = endOfDay(lastDayOfMonth(today));
+                break;
+            case 'month_to_date':
+            default:
+                from = startOfMonth(today);
+                to = today;
+                break;
+        }
+        setReportDateRange({ from, to });
+    };
 
     const handleShowHistory = async (task: CompletedTask) => {
         setSelectedTaskForHistory(task);
@@ -132,6 +185,9 @@ export default function UserProfilePage() {
             setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
         });
 
+        // Initialize with month to date
+        handlePeriodChange('month_to_date');
+
         return () => {
             tasksUnsubscribe();
             idealTimesUnsubscribe();
@@ -139,27 +195,29 @@ export default function UserProfilePage() {
     }, [userId, toast]);
     
     useEffect(() => {
-        const dateRange = getDateRange(timeFilter);
-        if (userId) {
+        if (userId && reportDateRange?.from) {
             setIsLoading(true);
+            const from = startOfDay(reportDateRange.from);
+            const to = endOfDay(reportDateRange.to || reportDateRange.from);
+
             startTransition(async () => {
-                const metrics = await getAggregatedActivityForUser(userId, dateRange);
+                const metrics = await getAggregatedActivityForUser(userId, { from, to });
                 setPerformanceMetrics(metrics);
                 setIsLoading(false);
             });
         }
-    }, [timeFilter, userId]);
+    }, [reportDateRange, userId]);
 
     const filteredTasks = useMemo(() => {
-        const range = getDateRange(timeFilter);
+        if (!reportDateRange?.from) return [];
         
-        const tasksInPeriod = range
-            ? allUserTasks.filter(task => {
-                if (task.status !== 'Finalizada' || task.completionStatus === 'Transferida') return false;
-                // Ensure completionTimestamp exists and is a valid number before creating a Date
-                return task.completionTimestamp && isWithinInterval(new Date(task.completionTimestamp), { start: range.from, end: range.to });
-            })
-            : allUserTasks.filter(task => task.status === 'Finalizada' && task.completionStatus !== 'Transferida');
+        const from = startOfDay(reportDateRange.from);
+        const to = endOfDay(reportDateRange.to || reportDateRange.from);
+        
+        const tasksInPeriod = allUserTasks.filter(task => {
+            if (task.status !== 'Finalizada' || task.completionStatus === 'Transferida') return false;
+            return task.completionTimestamp && task.completionTimestamp >= from.getTime() && task.completionTimestamp <= to.getTime();
+        });
 
         const tasksSearched = taskSearchQuery
             ? tasksInPeriod.filter(task => task.otId.toLowerCase().includes(taskSearchQuery.toLowerCase()))
@@ -167,7 +225,7 @@ export default function UserProfilePage() {
         
         return tasksSearched.sort((a, b) => b.completionTimestamp - a.completionTimestamp);
 
-    }, [allUserTasks, timeFilter, taskSearchQuery]);
+    }, [allUserTasks, reportDateRange, taskSearchQuery]);
 
 
     const totalPages = Math.ceil(filteredTasks.length / TASKS_PER_PAGE);
@@ -178,7 +236,7 @@ export default function UserProfilePage() {
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [timeFilter, taskSearchQuery]);
+    }, [reportDateRange, taskSearchQuery]);
 
     const idealTimesMap = useMemo(() => {
         const map = new Map<string, IdealTime>();
@@ -226,7 +284,7 @@ export default function UserProfilePage() {
           popoverContent: (
                 <div>
                   <p className="font-semibold">Desglose Tiempo en Pausa:</p>
-                  {Object.keys(performanceMetrics.pausesByReason).length > 0 ? (
+                  {Object.entries(performanceMetrics.pausesByReason).length > 0 ? (
                     <ul className="list-disc list-inside text-sm mt-1">
                         {Object.entries(performanceMetrics.pausesByReason).map(([reason, time]) => (
                             <li key={reason}>{reason}: {formatHoursAndMinutes(time / 3600)}</li>
@@ -266,23 +324,34 @@ export default function UserProfilePage() {
                                     <AvatarFallback>{(user.name || 'U').substring(0, 2).toUpperCase()}</AvatarFallback>
                                 </Avatar>
                             </div>
-                            <div className="w-full flex justify-between items-start">
+                            <div className="w-full flex flex-col sm:flex-row justify-between items-start gap-4">
                                 <div>
                                     <h2 className="text-2xl font-bold">{user.name}</h2>
                                     <CardDescription>{user.role}</CardDescription>
                                 </div>
                                 {user.role === 'Operario' && (
-                                    <Select value={timeFilter} onValueChange={(value) => setTimeFilter(value as TimeFilter)}>
-                                        <SelectTrigger className="w-full md:w-[180px]">
-                                            <SelectValue placeholder="Filtrar período" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="today">Hoy</SelectItem>
-                                            <SelectItem value="yesterday">Ayer</SelectItem>
-                                            <SelectItem value="last7">Últimos 7 días</SelectItem>
-                                            <SelectItem value="all">Todo el Historial</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Select value={selectedPeriod} onValueChange={handlePeriodChange}>
+                                            <SelectTrigger className="w-[180px] bg-white">
+                                                <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
+                                                <SelectValue placeholder="Período" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="month_to_date">Mes en Curso</SelectItem>
+                                                <SelectItem value="week_1">Semana 1 (01-07)</SelectItem>
+                                                <SelectItem value="week_2">Semana 2 (08-14)</SelectItem>
+                                                <SelectItem value="week_3">Semana 3 (15-21)</SelectItem>
+                                                <SelectItem value="week_4">Semana 4/Cierre (22+)</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                        <DateRangePicker 
+                                            dateRange={reportDateRange} 
+                                            onDateRangeChange={(range) => {
+                                                setReportDateRange(range);
+                                                setSelectedPeriod('');
+                                            }} 
+                                        />
+                                    </div>
                                 )}
                             </div>
                         </CardHeader>
@@ -431,7 +500,7 @@ export default function UserProfilePage() {
                                             variant="outline"
                                             size="sm"
                                             onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                                            disabled={currentPage >= totalPages}
+                                            disabled={currentPage === totalPages}
                                         >
                                             Siguiente
                                         </Button>
@@ -463,7 +532,7 @@ export default function UserProfilePage() {
                         {selectedTaskForHistory && (
                              <DialogDescription>
                                 OT: {selectedTaskForHistory.otId} | Tiempo Total: {formatHoursAndMinutes((selectedTaskForHistory.actualTime || 0) / 3600)}
-                            </DialogDescription>
+                             </DialogDescription>
                         )}
                     </DialogHeader>
                     <div className="max-h-[60vh] overflow-y-auto pr-4">

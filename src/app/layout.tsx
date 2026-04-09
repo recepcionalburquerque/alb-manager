@@ -5,7 +5,7 @@ import { Inter, Montserrat } from 'next/font/google';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
-  title: 'ALB Manager',
+  title: 'ALB Manager - Sistema de Gestión',
   description: 'Gestión de Órdenes de Trabajo para Taller Electromecánico.',
   openGraph: {
     title: 'ALB Manager',
