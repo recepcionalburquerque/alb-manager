@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -7,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, History, Search, Filter } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, History, Search, Filter, Calendar as CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
@@ -29,7 +28,7 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { es } from 'date-fns/locale';
 import type { DateRange } from 'react-day-picker';
-import type { DailyActivity, IdealTime, OTDetails, CompletedTask, CurrentTaskInfo, AggregatedActivity, TaskHistoryDetail } from '@/lib/types';
+import type { DailyActivity, IdealTime, OTDetails, CompletedTask, CurrentTaskInfo, AggregatedActivity, TaskHistoryDetail, DailyBreakdownEntry } from '@/lib/types';
 import Link from 'next/link';
 
 
