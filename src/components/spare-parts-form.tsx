@@ -56,13 +56,13 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
         }
 
         const items: SparePartItem[] = sparePartFields
-            .map((field, index) => {
+            .map((field) => {
                 const requestedValue = data[field.id as keyof SparePartsFormData] || '';
                 return {
-                    id: `${field.id}_${index}`,
-                    solicitado_label: field.label, // "Rodamiento LM"
-                    solicitado_value: requestedValue, // Lo que el operario escribió, ej: "6203 2RS"
-                    entregado_value: requestedValue, // Por defecto igual al pedido
+                    id: crypto.randomUUID(), // Usar UUID único para evitar colisiones en el historial
+                    solicitado_label: field.label, 
+                    solicitado_value: requestedValue, 
+                    entregado_value: requestedValue, 
                     entregado_stockId: null,
                     reservado: false,
                     notes: '',

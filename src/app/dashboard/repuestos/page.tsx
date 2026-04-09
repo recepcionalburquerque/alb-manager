@@ -322,8 +322,6 @@ function VoucherEditForm({ voucher, onUpdate }: {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
 
-    const originalItems = useMemo(() => JSON.parse(JSON.stringify(voucher.items)) as SparePartItem[], [voucher.items]);
-
     const handleItemChange = (itemId: string, field: keyof SparePartItem, value: any) => {
         setEditableItems(currentItems => currentItems.map(item => item.id === itemId ? { ...item, [field]: value } : item));
     };
@@ -402,6 +400,7 @@ function VoucherEditForm({ voucher, onUpdate }: {
                     user.id,
                     user.name,
                     item.entregado_value,
+                    voucher.id, // Pasar voucher.id para la Clave Compuesta
                     item.id
                 );
                 
@@ -439,7 +438,7 @@ function VoucherEditForm({ voucher, onUpdate }: {
             const collectionName = getCollectionForPartLabel(item.solicitado_label);
             
             if (item.entregado_stockId && collectionName) {
-                await returnStockItem(collectionName, item.entregado_stockId, item.id);
+                await returnStockItem(collectionName, item.entregado_stockId, voucher.id, item.id);
                 toast({
                     title: "Stock Devuelto",
                     description: `Se ha devuelto la unidad al inventario y eliminado el registro del historial.`

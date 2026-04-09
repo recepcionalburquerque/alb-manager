@@ -3737,7 +3737,7 @@ export async function deleteRequirement(reqId: string): Promise<void> {
 }
 
 /**
- * Reserva una unidad de un ítem de stock y registra el movimiento con ID de Vínculo.
+ * Reserva una unidad de un ítem de stock y registra el movimiento con ID de Vínculo Compuesto.
  */
 export async function reserveStockItem(
     collectionName: string, 
@@ -3746,11 +3746,13 @@ export async function reserveStockItem(
     userId: string,
     userName: string,
     itemLabel: string,
-    valeItemId: string
+    voucherId: string,
+    itemId: string
 ): Promise<void> {
     await waitForAuth();
     const stockRef = doc(db, collectionName, stockId);
-    const logRef = doc(db, 'historial_movimientos_almacen', valeItemId); // ID de Vínculo (Predictible)
+    const linkId = `${voucherId}_${itemId}`; // ID de Vínculo Compuesto
+    const logRef = doc(db, 'historial_movimientos_almacen', linkId);
     
     await runTransaction(db, async (transaction) => {
         const itemDoc = await transaction.get(stockRef);
@@ -3767,10 +3769,10 @@ export async function reserveStockItem(
         // 1. Descontar stock
         transaction.update(stockRef, { cantidad: currentStock - 1 });
 
-        // 2. Registrar movimiento en historial (usando ID de Vínculo para evitar duplicidad)
+        // 2. Registrar movimiento en historial
         const stockData = itemDoc.data();
         const logData: HistorialMovimientoAlmacen = cleanUndefined({
-            id: valeItemId,
+            id: linkId,
             fecha: Date.now(),
             itemId: stockId,
             itemLabel: itemLabel,
@@ -3791,16 +3793,18 @@ export async function reserveStockItem(
 }
 
 /**
- * Devuelve una unidad al stock físico y ELIMINA el registro del historial usando el ID de Vínculo.
+ * Devuelve una unidad al stock físico y ELIMINA el registro del historial usando el ID de Vínculo Compuesto.
  */
 export async function returnStockItem(
     collectionName: string, 
     stockId: string,
-    valeItemId: string
+    voucherId: string,
+    itemId: string
 ): Promise<void> {
     await waitForAuth();
     const stockRef = doc(db, collectionName, stockId);
-    const logRef = doc(db, 'historial_movimientos_almacen', valeItemId);
+    const linkId = `${voucherId}_${itemId}`;
+    const logRef = doc(db, 'historial_movimientos_almacen', linkId);
     
     await runTransaction(db, async (transaction) => {
         const itemDoc = await transaction.get(stockRef);
@@ -3811,7 +3815,7 @@ export async function returnStockItem(
             transaction.update(stockRef, { cantidad: currentStock + 1 });
         }
 
-        // 2. Borrar registro del historial (Limpieza de Vínculo)
+        // 2. Borrar registro del historial
         transaction.delete(logRef);
     });
 }
@@ -3932,7 +3936,7 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
 
 /**
  * Migración Histórica: Recupera consumos de Rodamientos y Retenes desde vales antiguos.
- * Usa el ID de Vínculo para evitar duplicados.
+ * Usa el ID de Vínculo Compuesto para evitar duplicados.
  */
 export async function runSparePartsHistoryMigration(): Promise<{ processedVouchers: number; createdRecords: number }> {
     await waitForAuth();
@@ -3976,10 +3980,11 @@ export async function runSparePartsHistoryMigration(): Promise<{ processedVouche
             // Obtener costo actual como referencia
             const currentCost = item.entregado_stockId ? (priceMap.get(item.entregado_stockId) || 0) : 0;
 
-            // ID de Vínculo: Usamos el ID del ítem del vale para evitar duplicados
-            const logRef = doc(db, 'historial_movimientos_almacen', item.id);
+            // ID de Vínculo Compuesto: Usamos el ID del vale y del ítem para evitar duplicados
+            const linkId = `${voucher.id}_${item.id}`;
+            const logRef = doc(db, 'historial_movimientos_almacen', linkId);
             const logData: HistorialMovimientoAlmacen = cleanUndefined({
-                id: item.id,
+                id: linkId,
                 fecha: voucher.createdAt, // Fecha original del vale
                 itemId: item.entregado_stockId || 'N/A',
                 itemLabel: item.entregado_value || item.solicitado_value || item.solicitado_label,
