@@ -55,11 +55,12 @@ export function SparePartsForm({ ot, onFormSubmit }: SparePartsFormProps) {
             return;
         }
 
+        // ESCALÓN 2: Generar UUID único para cada ítem para evitar colisiones en el historial
         const items: SparePartItem[] = sparePartFields
             .map((field) => {
                 const requestedValue = data[field.id as keyof SparePartsFormData] || '';
                 return {
-                    id: crypto.randomUUID(), // Usar UUID único para evitar colisiones en el historial
+                    id: crypto.randomUUID(), 
                     solicitado_label: field.label, 
                     solicitado_value: requestedValue, 
                     entregado_value: requestedValue, 
