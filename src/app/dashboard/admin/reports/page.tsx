@@ -1,3 +1,4 @@
+
 // src/app/dashboard/admin/reports/page.tsx
 'use client';
 
@@ -20,14 +21,15 @@ import {
     Search,
     Info,
     History,
-    ExternalLink
+    ExternalLink,
+    Filter
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { format, startOfMonth, startOfToday, endOfDay, startOfDay } from "date-fns";
+import { format, startOfMonth, startOfToday, endOfDay, startOfDay, setDate, lastDayOfMonth } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
@@ -66,20 +68,19 @@ const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRang
         <PopoverTrigger asChild>
             <Button
                 variant={"outline"}
-                className={cn("w-full sm:w-[300px] justify-start text-left font-normal bg-white", className)}
+                className={cn("w-full sm:w-[260px] justify-start text-left font-normal bg-white", className)}
             >
                 <CalendarIcon className="mr-2 h-4 w-4" />
                 {dateRange?.from ? (
                     dateRange.to ? (
                     <>
-                        {format(dateRange.from, "dd LLL, y", { locale: es })} -{" "}
-                        {format(dateRange.to, "dd LLL, y", { locale: es })}
+                        {format(dateRange.from, "dd LLL", { locale: es })} - {format(dateRange.to, "dd LLL, y", { locale: es })}
                     </>
                     ) : (
                     format(dateRange.from, "dd LLL, y", { locale: es })
                     )
                 ) : (
-                    <span>Seleccione un rango de fechas</span>
+                    <span>Rango Personalizado</span>
                 )}
             </Button>
         </PopoverTrigger>
@@ -113,6 +114,7 @@ export default function ReportsPage() {
     const [sortConfig, setSortConfig] = useState<{ key: SortableColumn, direction: SortDirection }>({ key: 'avgPerformance', direction: 'asc' });
     const [isLoading, setIsLoading] = useState(true);
     const [selectedOperatorDetail, setSelectedOperatorDetail] = useState<{ id: string, name: string, breakdown: DailyBreakdownEntry[] } | null>(null);
+    const [selectedPeriod, setSelectedPeriod] = useState<string>('month_to_date');
 
     // Initial setup
     useEffect(() => {
@@ -149,6 +151,7 @@ export default function ReportsPage() {
         if (!reportDateRange?.from) return;
         setIsLoading(true);
 
+        // FIX: Ensure 'to' uses endOfDay to include the selected end day correctly
         const from = startOfDay(reportDateRange.from);
         const to = endOfDay(reportDateRange.to || reportDateRange.from);
 
@@ -164,7 +167,8 @@ export default function ReportsPage() {
             setKpiTasks(finalizedTasks);
 
             // 2. Fetch activity for filtered active operators
-            const activityPromises = activeOperators.map(op => getAggregatedActivityForUser(op.id, reportDateRange as { from: Date, to: Date }));
+            // FIX: Pass the calculated boundaries (from/to) to ensure endOfDay is respected
+            const activityPromises = activeOperators.map(op => getAggregatedActivityForUser(op.id, { from, to }));
             const activityResults = await Promise.all(activityPromises);
             
             const activityMap: Record<string, AggregatedActivity> = {};
@@ -249,6 +253,39 @@ export default function ReportsPage() {
         setSortConfig(prev => ({ key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc' }));
     };
 
+    const handlePeriodChange = (periodId: string) => {
+        setSelectedPeriod(periodId);
+        const today = new Date();
+        const start = startOfMonth(today);
+        let from = start;
+        let to = today;
+
+        switch (periodId) {
+            case 'week_1':
+                from = startOfMonth(today);
+                to = endOfDay(setDate(new Date(start), 7));
+                break;
+            case 'week_2':
+                from = startOfDay(setDate(new Date(start), 8));
+                to = endOfDay(setDate(new Date(start), 14));
+                break;
+            case 'week_3':
+                from = startOfDay(setDate(new Date(start), 15));
+                to = endOfDay(setDate(new Date(start), 21));
+                break;
+            case 'week_4':
+                from = startOfDay(setDate(new Date(start), 22));
+                to = endOfDay(lastDayOfMonth(today));
+                break;
+            case 'month_to_date':
+            default:
+                from = startOfMonth(today);
+                to = today;
+                break;
+        }
+        setReportDateRange({ from, to });
+    };
+
     const handleExportPDF = async () => {
         const { default: jsPDF } = await import('jspdf');
         const { default: autoTable } = await import('jspdf-autotable');
@@ -312,8 +349,27 @@ export default function ReportsPage() {
                     </h1>
                     <p className="text-muted-foreground">Analítica de eficiencia basada en días con actividad registrada.</p>
                 </div>
-                <div className="flex items-center gap-2">
-                    <DateRangePicker dateRange={reportDateRange} onDateRangeChange={setReportDateRange} />
+                <div className="flex flex-wrap items-center gap-2">
+                    <Select value={selectedPeriod} onValueChange={handlePeriodChange}>
+                        <SelectTrigger className="w-[180px] bg-white">
+                            <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <SelectValue placeholder="Período" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="month_to_date">Mes en Curso</SelectItem>
+                            <SelectItem value="week_1">Semana 1 (01-07)</SelectItem>
+                            <SelectItem value="week_2">Semana 2 (08-14)</SelectItem>
+                            <SelectItem value="week_3">Semana 3 (15-21)</SelectItem>
+                            <SelectItem value="week_4">Semana 4/Cierre (22+)</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <DateRangePicker 
+                        dateRange={reportDateRange} 
+                        onDateRangeChange={(range) => {
+                            setReportDateRange(range);
+                            setSelectedPeriod('');
+                        }} 
+                    />
                     <Button variant="outline" onClick={() => fetchData()} disabled={isLoading}>
                         {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                     </Button>
