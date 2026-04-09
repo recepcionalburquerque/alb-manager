@@ -120,7 +120,7 @@ export default function RepuestosPage() {
         try {
             await deleteSparePartsVoucher(voucherId);
             toast({
-                title: "Vale Eliminado",
+                title: "Vale Eliminar",
                 description: `El vale de repuestos ha sido eliminado.`
             });
         } catch (error) {
@@ -400,7 +400,7 @@ function VoucherEditForm({ voucher, onUpdate }: {
                     user.id,
                     user.name,
                     item.entregado_value,
-                    voucher.id, // Pasar voucher.id para la Clave Compuesta
+                    voucher.id,
                     item.id
                 );
                 
