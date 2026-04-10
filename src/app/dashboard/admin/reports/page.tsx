@@ -295,14 +295,69 @@ export default function ReportsPage() {
         return `/dashboard/admin/users/${opId}?${params.toString()}`;
     };
 
+    const generatePieChartImage = (data: { label: string; value: number; color: string }[]) => {
+        if (typeof document === 'undefined') return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = 400;
+        canvas.height = 400;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+
+        const total = data.reduce((sum, item) => sum + item.value, 0);
+        if (total === 0) return null;
+
+        let startAngle = -Math.PI / 2; // Start from top
+        const centerX = 200;
+        const centerY = 200;
+        const radius = 160;
+
+        data.forEach((item) => {
+            if (item.value === 0) return;
+            const sliceAngle = (2 * Math.PI * item.value) / total;
+
+            ctx.fillStyle = item.color;
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.arc(centerX, centerY, radius, startAngle, startAngle + sliceAngle);
+            ctx.closePath();
+            ctx.fill();
+
+            // Border
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            startAngle += sliceAngle;
+        });
+
+        // Donut hole
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, radius * 0.6, 0, 2 * Math.PI);
+        ctx.fill();
+        
+        // Total count in the middle
+        ctx.fillStyle = '#3a444a';
+        ctx.font = 'bold 60px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(total.toString(), centerX, centerY - 10);
+        ctx.font = '24px Arial';
+        ctx.fillText('TAREAS', centerX, centerY + 30);
+
+        return canvas.toDataURL('image/png');
+    };
+
     const handleExportPDF = async () => {
         const { default: jsPDF } = await import('jspdf');
         const { default: autoTable } = await import('jspdf-autotable');
         const doc = new jsPDF();
         
         doc.setFontSize(18);
+        doc.setTextColor(58, 68, 74);
         doc.text("Informe de Rendimiento Global - ALB Manager", 14, 20);
         doc.setFontSize(10);
+        doc.setTextColor(100, 116, 139);
         const dateRangeStr = `${format(reportDateRange?.from || new Date(), 'dd/MM/yyyy')} - ${format(reportDateRange?.to || new Date(), 'dd/MM/yyyy')}`;
         doc.text(`Período: ${dateRangeStr}`, 14, 28);
 
@@ -323,14 +378,55 @@ export default function ReportsPage() {
             if (!activity || activity.dailyBreakdown.length === 0) return;
             
             doc.addPage();
-            doc.setFontSize(14);
+            doc.setTextColor(58, 68, 74);
+            doc.setFontSize(16);
             doc.text(`Anexo de Auditoría: ${op.name}`, 14, 20);
+            
             doc.setFontSize(10);
+            doc.setTextColor(100, 116, 139);
             doc.text(`Período: ${dateRangeStr}`, 14, 28);
+            
+            doc.setTextColor(58, 68, 74);
             doc.text(`Total Acumulado: ${formatHoursAndMinutes(op.operativeTimeHours)} Operativo | ${formatHoursAndMinutes(op.deadTimeHours)} Muerto`, 14, 34);
 
+            // --- Cálculo de Datos para Gráfico ---
+            const opTasks = kpiTasks.filter(t => t.userId === op.id);
+            const counts = { Eficiente: 0, Normal: 0, Lento: 0, NA: 0 };
+            
+            opTasks.forEach(t => {
+                const ratio = getPerformanceRatio(t.suggestedTime, t.actualTime / 3600);
+                if (ratio === null) counts.NA++;
+                else if (ratio < 0.9) counts.Eficiente++;
+                else if (ratio <= 1.1) counts.Normal++;
+                else counts.Lento++;
+            });
+
+            const chartData = [
+                { label: 'Eficiente', value: counts.Eficiente, color: '#22c55e' },
+                { label: 'Normal', value: counts.Normal, color: '#eab308' },
+                { label: 'Lento', value: counts.Lento, color: '#ef4444' },
+                { label: 'N/A', value: counts.NA, color: '#9ca3af' },
+            ];
+
+            const chartImg = generatePieChartImage(chartData);
+            if (chartImg) {
+                doc.addImage(chartImg, 'PNG', 145, 10, 45, 45);
+                
+                // Pequeña leyenda al lado del gráfico
+                doc.setFontSize(8);
+                let legendY = 60;
+                chartData.forEach(item => {
+                    if (item.value > 0) {
+                        doc.setFillColor(item.color);
+                        doc.rect(145, legendY - 2.5, 3, 3, 'F');
+                        doc.text(`${item.label}: ${item.value}`, 150, legendY);
+                        legendY += 5;
+                    }
+                });
+            }
+
             autoTable(doc, {
-                startY: 40,
+                startY: chartImg ? 85 : 40,
                 head: [['Fecha', 'T. Operativo', 'T. Muerto', 'Calificación']],
                 body: activity.dailyBreakdown.map(d => [
                     format(new Date(d.date + 'T12:00:00'), 'dd/MM/yyyy'),
