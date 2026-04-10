@@ -94,7 +94,6 @@ export function DashboardNav() {
     icon: HardHat,
     roles: ['Administrador', 'Coordinador'],
     items: [
-      ...(user.role === 'Administrador' ? [{ href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard }] : []),
       { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
       { href: '/dashboard/ots', label: 'Ordenes de Trabajo', icon: Briefcase },
       { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
