@@ -416,46 +416,48 @@ export default function OTsPage() {
 
       <Card>
         <CardHeader>
-            <div className="flex flex-col sm:flex-row gap-2">
-                <div className="relative">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder="Buscar por OT o Cliente..."
-                        className="pl-8 sm:w-[300px]"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row gap-2 flex-1">
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            type="search"
+                            placeholder="Buscar por OT o Cliente..."
+                            className="pl-8 sm:w-[300px]"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+                    <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                        <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Prioridad" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todas las prioridades</SelectItem>
+                            <SelectItem value="Normal">Normal</SelectItem>
+                            <SelectItem value="Alto">Alto</SelectItem>
+                            <SelectItem value="Urgente">Urgente</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button variant="outline" className="w-full sm:w-auto">
+                                <SlidersHorizontal className="mr-2 h-4 w-4" /> Filtrar por Estado
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-4">
+                            <div className="grid gap-4">
+                                <p className="text-sm font-medium">Estados Operativos</p>
+                                {(Object.keys(statusFilter) as Array<OT['status']>).map((status) => (
+                                    <div key={status} className="flex items-center space-x-2">
+                                        <Checkbox id={`status-${status}`} checked={statusFilter[status]} onCheckedChange={(checked) => setStatusFilter(prev => ({ ...prev, [status]: !!checked }))} />
+                                        <Label htmlFor={`status-${status}`} className="font-normal">{status}</Label>
+                                    </div>
+                                ))}
+                            </div>
+                        </PopoverContent>
+                    </Popover>
                 </div>
-                <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                    <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Prioridad" /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todas las prioridades</SelectItem>
-                        <SelectItem value="Normal">Normal</SelectItem>
-                        <SelectItem value="Alto">Alto</SelectItem>
-                        <SelectItem value="Urgente">Urgente</SelectItem>
-                    </SelectContent>
-                </Select>
-                 <Popover>
-                    <PopoverTrigger asChild>
-                        <Button variant="outline" className="w-full sm:w-auto">
-                            <SlidersHorizontal className="mr-2 h-4 w-4" /> Filtrar por Estado
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-4">
-                        <div className="grid gap-4">
-                            <p className="text-sm font-medium">Estados Operativos</p>
-                            {(Object.keys(statusFilter) as Array<OT['status']>).map((status) => (
-                                <div key={status} className="flex items-center space-x-2">
-                                    <Checkbox id={`status-${status}`} checked={statusFilter[status]} onCheckedChange={(checked) => setStatusFilter(prev => ({ ...prev, [status]: !!checked }))} />
-                                    <Label htmlFor={`status-${status}`} className="font-normal">{status}</Label>
-                                </div>
-                            ))}
-                        </div>
-                    </PopoverContent>
-                </Popover>
                 
-                <Button variant="outline" className="w-full sm:w-auto" asChild>
+                <Button variant="outline" className="w-full sm:w-auto border-accent text-accent hover:bg-accent/10 hover:text-accent" asChild>
                     <Link href="/dashboard/admin/calendar">
                         <CalendarIcon className="mr-2 h-4 w-4" /> Vista de Calendario
                     </Link>
