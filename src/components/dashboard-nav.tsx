@@ -219,14 +219,14 @@ export function DashboardNav() {
                 <CollapsibleTrigger asChild>
                   <SidebarMenuButton className="w-full justify-between group hover:bg-muted/50">
                     <div className="flex items-center gap-2">
-                      <category.icon className="h-5 w-5 text-primary" />
+                      <category.icon className="h-5 w-5 text-accent" />
                       <span className="text-[11px] font-black uppercase tracking-wider">{category.label}</span>
                     </div>
                     <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
                   </SidebarMenuButton>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                  <div className="pl-4 pt-1 space-y-1 border-l ml-4 border-muted">
+                  <div className="pl-4 pt-1 space-y-1 border-l ml-4 border-accent/40">
                     {category.items.map(item => (
                       <SidebarMenuItem key={item.href}>
                         <Link href={item.href} onClick={handleLinkClick}>

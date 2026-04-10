@@ -10,7 +10,8 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Logo } from '@/components/logo';
-import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 import { LoadingLogo } from '@/components/loading-logo';
 
 export default function LoginPage() {
@@ -27,8 +28,6 @@ export default function LoginPage() {
         setIsLoading(true);
         switch (sessionUser.role) {
             case 'Administrador':
-                router.replace('/dashboard/admin');
-                break;
             case 'Coordinador':
                 router.replace('/dashboard/admin');
                 break;
@@ -57,8 +56,6 @@ export default function LoginPage() {
     if (loggedInUser) {
       switch (loggedInUser.role) {
         case 'Administrador':
-          router.push('/dashboard/admin');
-          break;
         case 'Coordinador':
           router.push('/dashboard/admin');
           break;
@@ -95,7 +92,6 @@ export default function LoginPage() {
     }
     setIsLoading(true);
     try {
-      const auth = getAuth();
       await sendPasswordResetEmail(auth, email);
       toast({
         title: "Correo Enviado",

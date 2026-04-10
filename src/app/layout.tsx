@@ -66,7 +66,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={cn("font-body antialiased", fontBody.variable, fontHeadline.variable)}>
+      <body className={cn("font-body antialiased min-h-screen bg-background", fontBody.variable, fontHeadline.variable)}>
         {children}
         <Toaster />
       </body>

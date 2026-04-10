@@ -42,7 +42,6 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
 
-  // Evitamos el Hydration Mismatch esperando a que el cliente esté montado
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -50,15 +49,19 @@ export default function DashboardLayout({
   const isTotem = user?.role === 'Totem';
   const isBenchTerminal = pathname === '/dashboard/admin/bench-terminal';
 
-  // Si aún no hemos montado en el cliente, renderizamos un esqueleto básico
-  // para que el servidor y el cliente coincidan en el primer render
+  // Si aún no hemos montado en el cliente, renderizamos un layout con los providers 
+  // pero sin elementos dinámicos pesados para asegurar una hidratación limpia.
   if (!mounted) {
     return (
-      <div className="flex w-full flex-col min-h-screen bg-background">
-        <main className="flex-1 overflow-auto">
-          {children}
-        </main>
-      </div>
+      <AppSettingsProvider>
+        <SidebarProvider defaultOpen={true}>
+          <div className="flex w-full flex-col min-h-screen bg-background">
+            <main className="flex-1 overflow-auto">
+              {children}
+            </main>
+          </div>
+        </SidebarProvider>
+      </AppSettingsProvider>
     );
   }
 
