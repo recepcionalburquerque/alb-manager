@@ -60,7 +60,7 @@ export default function LoginPage() {
           router.push('/dashboard/admin');
           break;
         case 'Coordinador':
-          router.push('/dashboard/admin/calendar');
+          router.push('/dashboard/admin');
           break;
         case 'Comprador':
           router.push('/dashboard/repuestos');
