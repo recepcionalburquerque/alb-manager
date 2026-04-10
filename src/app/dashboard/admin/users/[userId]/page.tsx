@@ -1,14 +1,13 @@
-
 // src/app/dashboard/admin/users/[userId]/page.tsx
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
-import { useState, useEffect, useMemo, useTransition, useCallback } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useState, useEffect, useMemo, useTransition, Suspense } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, KeyRound, User, Pencil, Timer, Coffee, Skull, PlusCircle, Utensils, Trash2, AlertTriangle, Loader2, Info, Bell, History, Search, Filter, Calendar as CalendarIcon } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, Timer, Coffee, Skull, Utensils, Loader2, Info, History, Search, Filter, Calendar as CalendarIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
@@ -17,26 +16,21 @@ import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { subDays, startOfToday, isWithinInterval, format, startOfDay, endOfDay, startOfYesterday, endOfYesterday, startOfMonth, setDate, lastDayOfMonth } from 'date-fns';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { getTaskHistoryDetails, getAggregatedActivityForUser } from '@/lib/firestore';
-import { onSnapshot, query, collection, where, getDocs, orderBy } from 'firebase/firestore';
+import { startOfToday, format, startOfDay, endOfDay, startOfMonth, setDate, lastDayOfMonth } from 'date-fns';
+import { getTaskHistoryDetails, getAggregatedActivityForUser, onUserMetadataChange } from '@/lib/firestore';
+import { onSnapshot, query, collection, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { es } from 'date-fns/locale';
 import type { DateRange } from 'react-day-picker';
-import type { DailyActivity, IdealTime, OTDetails, CompletedTask, CurrentTaskInfo, AggregatedActivity, TaskHistoryDetail, DailyBreakdownEntry } from '@/lib/types';
+import type { IdealTime, CompletedTask, AggregatedActivity, TaskHistoryDetail } from '@/lib/types';
 import Link from 'next/link';
 
-
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
-const NOTIFICATION_SETTINGS_KEY = 'user_notification_settings';
-const WORKDAY_HOURS = 9;
 const TASKS_PER_PAGE = 5;
 
 const getPerformanceColor = (performance: string) => {
@@ -91,9 +85,10 @@ const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRang
     </Popover>
 );
 
-export default function UserProfilePage() {
+function UserProfileContent() {
     const params = useParams();
     const router = useRouter();
+    const searchParams = useSearchParams();
     const userId = params.userId as string;
     const { toast } = useToast();
     const { user: loggedInUser, loadUser } = useTabSession();
@@ -112,7 +107,6 @@ export default function UserProfilePage() {
     const [isHistoryLoading, setIsHistoryLoading] = useState(false);
     const [performanceMetrics, setPerformanceMetrics] = useState<AggregatedActivity | null>(null);
 
-    // Filter states unified with reports page
     const [reportDateRange, setReportDateRange] = useState<DateRange | undefined>(undefined);
     const [selectedPeriod, setSelectedPeriod] = useState<string>('month_to_date');
 
@@ -186,14 +180,27 @@ export default function UserProfilePage() {
             setIdealTimes(snapshot.docs.map(doc => doc.data() as IdealTime));
         });
 
-        // Initialize with month to date
-        handlePeriodChange('month_to_date');
+        // Parse URL parameters for time filters
+        const periodParam = searchParams.get('period');
+        const fromParam = searchParams.get('from');
+        const toParam = searchParams.get('to');
+
+        if (periodParam) {
+            handlePeriodChange(periodParam);
+        } else if (fromParam && !isNaN(parseInt(fromParam))) {
+            const fromDate = new Date(parseInt(fromParam));
+            const toDate = (toParam && !isNaN(parseInt(toParam))) ? new Date(parseInt(toParam)) : fromDate;
+            setReportDateRange({ from: fromDate, to: toDate });
+            setSelectedPeriod('');
+        } else {
+            handlePeriodChange('month_to_date');
+        }
 
         return () => {
             tasksUnsubscribe();
             idealTimesUnsubscribe();
         };
-    }, [userId, toast]);
+    }, [userId, toast, searchParams]);
     
     useEffect(() => {
         if (userId && reportDateRange?.from) {
@@ -274,8 +281,6 @@ export default function UserProfilePage() {
         );
     }
 
-    const isAdminViewing = loggedInUser?.role === 'Administrador';
-    
     const metricCards = performanceMetrics ? [
         { icon: CheckCircle, label: "Tareas Completadas", value: performanceMetrics.totalTasks, iconColor: "text-primary" },
         { icon: Timer, label: "T. Operativo", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
@@ -433,15 +438,12 @@ export default function UserProfilePage() {
                                         ) : paginatedTasks.length > 0 ? (
                                             paginatedTasks.map((task: CompletedTask) => {
                                                 const idealTimeId = `${task.details.power}-${task.details.task}`;
-                                                // --- INVERSIÓN DE LÓGICA DE TIEMPOS ---
-                                                const currentIdealTime = idealTimesMap.get(idealTimeId)?.time ?? null; // Verdad actual
-                                                const originalSuggestedTime = task.originalSuggestedTime ?? task.suggestedTime ?? null; // Snapshot histórico
+                                                const currentIdealTime = idealTimesMap.get(idealTimeId)?.time ?? null;
+                                                const originalSuggestedTime = task.originalSuggestedTime ?? task.suggestedTime ?? null;
                                                 
-                                                // Priorizamos el tiempo ideal actual del laboratorio para la visualización y badge de rendimiento
                                                 const suggestedToDisplay = currentIdealTime ?? originalSuggestedTime;
                                                 const performanceLabel = getPerformanceFromTimes(suggestedToDisplay, task.actualTime / 3600);
                                                 
-                                                // El tooltip aparece si hay una discrepancia entre la verdad actual y lo que se grabó en la tarea
                                                 const isOutdated = currentIdealTime !== null && currentIdealTime !== originalSuggestedTime;
 
                                                 return(
@@ -502,7 +504,7 @@ export default function UserProfilePage() {
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                                            onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                                             disabled={currentPage === 1}
                                         >
                                             Anterior
@@ -513,7 +515,7 @@ export default function UserProfilePage() {
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                                            onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                                             disabled={currentPage === totalPages}
                                         >
                                             Siguiente
@@ -576,5 +578,13 @@ export default function UserProfilePage() {
             </Dialog>
 
         </div>
+    );
+}
+
+export default function UserProfilePage() {
+    return (
+        <Suspense fallback={<div className="flex h-screen w-full items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+            <UserProfileContent />
+        </Suspense>
     );
 }

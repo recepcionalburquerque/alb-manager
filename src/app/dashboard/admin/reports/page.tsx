@@ -1,4 +1,3 @@
-
 // src/app/dashboard/admin/reports/page.tsx
 'use client';
 
@@ -151,12 +150,10 @@ export default function ReportsPage() {
         if (!reportDateRange?.from) return;
         setIsLoading(true);
 
-        // FIX: Ensure 'to' uses endOfDay to include the selected end day correctly
         const from = startOfDay(reportDateRange.from);
         const to = endOfDay(reportDateRange.to || reportDateRange.from);
 
         try {
-            // 1. Fetch all finalized tasks in period
             const tasksQuery = query(collection(db, 'tasks'), 
                 where('completionTimestamp', '>=', from.getTime()),
                 where('completionTimestamp', '<=', to.getTime()),
@@ -166,8 +163,6 @@ export default function ReportsPage() {
             const finalizedTasks = tasksSnap.docs.map(doc => doc.data() as CompletedTask);
             setKpiTasks(finalizedTasks);
 
-            // 2. Fetch activity for filtered active operators
-            // FIX: Pass the calculated boundaries (from/to) to ensure endOfDay is respected
             const activityPromises = activeOperators.map(op => getAggregatedActivityForUser(op.id, { from, to }));
             const activityResults = await Promise.all(activityPromises);
             
@@ -286,6 +281,20 @@ export default function ReportsPage() {
         setReportDateRange({ from, to });
     };
 
+    const getProfileUrl = (opId: string) => {
+        const params = new URLSearchParams();
+        if (selectedPeriod) {
+            params.set('period', selectedPeriod);
+        }
+        if (reportDateRange?.from) {
+            params.set('from', reportDateRange.from.getTime().toString());
+        }
+        if (reportDateRange?.to) {
+            params.set('to', reportDateRange.to.getTime().toString());
+        }
+        return `/dashboard/admin/users/${opId}?${params.toString()}`;
+    };
+
     const handleExportPDF = async () => {
         const { default: jsPDF } = await import('jspdf');
         const { default: autoTable } = await import('jspdf-autotable');
@@ -297,7 +306,6 @@ export default function ReportsPage() {
         const dateRangeStr = `${format(reportDateRange?.from || new Date(), 'dd/MM/yyyy')} - ${format(reportDateRange?.to || new Date(), 'dd/MM/yyyy')}`;
         doc.text(`Período: ${dateRangeStr}`, 14, 28);
 
-        // Main Summary Table
         autoTable(doc, {
             startY: 35,
             head: [['Operario', 'T. Operativo', 'T. Muerto', 'Calificación']],
@@ -310,7 +318,6 @@ export default function ReportsPage() {
             headStyles: { fillColor: [58, 68, 74] }
         });
 
-        // Audit Annexes: One page per operator
         operatorPerformance.forEach(op => {
             const activity = operatorActivityData[op.id];
             if (!activity || activity.dailyBreakdown.length === 0) return;
@@ -376,7 +383,6 @@ export default function ReportsPage() {
                 </div>
             </div>
 
-            {/* KPIs Principales */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <Card className="bg-primary text-primary-foreground">
                     <CardHeader className="pb-2">
@@ -420,13 +426,12 @@ export default function ReportsPage() {
                 </Card>
             </div>
 
-            {/* Tabla Maestra de Operarios */}
             <Card className="shadow-xl border-none">
                 <CardHeader className="border-b bg-muted/10">
                     <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                         <div>
                             <CardTitle>Rendimiento por Operario (Días Activos)</CardTitle>
-                            <CardDescription>Haga clic en los tiempos para ver el respaldo día por día.</CardDescription>
+                            <CardDescription>Haga clic en el nombre para ver el perfil o en los tiempos para el respaldo diario.</CardDescription>
                         </div>
                         <div className="flex gap-2">
                             <Select value={performanceFilter} onValueChange={setPerformanceFilter}>
@@ -462,7 +467,14 @@ export default function ReportsPage() {
                                     const activity = operatorActivityData[op.id];
                                     return (
                                         <TableRow key={op.id} className="hover:bg-muted/30 h-16 group">
-                                            <TableCell className="font-bold pl-6 text-base">{op.name}</TableCell>
+                                            <TableCell className="pl-6">
+                                                <Link 
+                                                    href={getProfileUrl(op.id)} 
+                                                    className="font-bold text-base hover:text-primary hover:underline transition-colors"
+                                                >
+                                                    {op.name}
+                                                </Link>
+                                            </TableCell>
                                             <TableCell 
                                                 className="cursor-pointer hover:text-primary transition-colors font-mono"
                                                 onClick={() => setSelectedOperatorDetail({ id: op.id, name: op.name, breakdown: activity?.dailyBreakdown || [] })}
@@ -496,7 +508,6 @@ export default function ReportsPage() {
                 </CardContent>
             </Card>
 
-            {/* Diálogo de Auditoría Diaria */}
             <Dialog open={!!selectedOperatorDetail} onOpenChange={(open) => !open && setSelectedOperatorDetail(null)}>
                 <DialogContent className="sm:max-w-3xl">
                     <DialogHeader>
