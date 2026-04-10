@@ -1,3 +1,5 @@
+
+// src/app/dashboard/admin/users/[userId]/page.tsx
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -430,9 +432,10 @@ export default function UserProfilePage() {
                                             <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
                                         ) : paginatedTasks.length > 0 ? (
                                             paginatedTasks.map((task: CompletedTask) => {
-                                                const performanceLabel = getPerformanceFromTimes(task.suggestedTime, task.actualTime / 3600);
                                                 const idealTimeId = `${task.details.power}-${task.details.task}`;
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
+                                                const suggestedToDisplay = task.suggestedTime ?? currentIdealTime;
+                                                const performanceLabel = getPerformanceFromTimes(suggestedToDisplay, task.actualTime / 3600);
                                                 const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
 
                                                 return(
@@ -454,7 +457,7 @@ export default function UserProfilePage() {
                                                     </TableCell>
                                                     <TableCell className="hidden md:table-cell">
                                                         <div className="flex items-center gap-1">
-                                                            {formatHoursAndMinutes(task.suggestedTime)}
+                                                            {formatHoursAndMinutes(suggestedToDisplay)}
                                                             {isOutdated && (
                                                                 <TooltipProvider>
                                                                     <Tooltip>
@@ -462,7 +465,11 @@ export default function UserProfilePage() {
                                                                             <Info className="h-4 w-4 text-muted-foreground cursor-help" />
                                                                         </TooltipTrigger>
                                                                         <TooltipContent>
-                                                                            <p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p>
+                                                                            <p>
+                                                                                {task.suggestedTime === null 
+                                                                                    ? `Referencia establecida: ${formatHoursAndMinutes(currentIdealTime)}`
+                                                                                    : `Tiempo ideal actualizado. Original: ${formatHoursAndMinutes(task.suggestedTime)}`}
+                                                                            </p>
                                                                         </TooltipContent>
                                                                     </Tooltip>
                                                                 </TooltipProvider>

@@ -448,11 +448,26 @@ function PaginatedOtSummary() {
                                                             </TooltipProvider>
                                                         </TableCell>
                                                         <TableCell>{formatHoursAndMinutes(task.totalActualTime)}</TableCell>
-                                                        <TableCell className="hidden md:table-cell items-center gap-1">
-                                                            {formatHoursAndMinutes(task.suggestedTime)}
-                                                            {isOutdated && (
-                                                                <TooltipProvider><Tooltip><TooltipTrigger><Info className="h-4 w-4 text-muted-foreground cursor-help" /></TooltipTrigger><TooltipContent><p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p></TooltipContent></Tooltip></TooltipProvider>
-                                                            )}
+                                                        <TableCell className="hidden md:table-cell">
+                                                            <div className="flex items-center gap-1">
+                                                                {formatHoursAndMinutes(task.suggestedTime ?? currentIdealTime)}
+                                                                {isOutdated && (
+                                                                    <TooltipProvider>
+                                                                        <Tooltip>
+                                                                            <TooltipTrigger>
+                                                                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                            </TooltipTrigger>
+                                                                            <TooltipContent>
+                                                                                <p>
+                                                                                    {task.suggestedTime === null 
+                                                                                        ? `Referencia establecida: ${formatHoursAndMinutes(currentIdealTime)}`
+                                                                                        : `Tiempo ideal actualizado. Original: ${formatHoursAndMinutes(task.suggestedTime)}`}
+                                                                                </p>
+                                                                            </TooltipContent>
+                                                                        </Tooltip>
+                                                                    </TooltipProvider>
+                                                                )}
+                                                            </div>
                                                         </TableCell>
                                                         <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
                                                     </TableRow>
