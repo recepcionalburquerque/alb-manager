@@ -33,7 +33,7 @@ import {
   Cable, 
   ZapOff, 
   SmartphoneCharging, 
-  Activity, 
+  SquareActivity, 
   FileClock, 
   Newspaper, 
   AudioWaveform, 
@@ -44,7 +44,7 @@ import {
   Calculator,
   HandCoins,
   Microscope,
-  HardHat,
+  MonitorCog,
   ShieldCheck,
   type LucideProps
 } from 'lucide-react';
@@ -91,7 +91,7 @@ export function DashboardNav() {
   // 1. GESTION OPERATIVA
   const operativa: NavCategory = {
     label: "GESTIÓN OPERATIVA",
-    icon: HardHat,
+    icon: MonitorCog,
     roles: ['Administrador', 'Coordinador'],
     items: [
       { href: '/dashboard/admin', label: 'Panel Admin', icon: LayoutDashboard },
@@ -99,7 +99,7 @@ export function DashboardNav() {
       { href: '/dashboard/suspended', label: 'Tareas Suspendidas', icon: PauseCircle, id: 'suspended' },
       { href: '/dashboard/authorizations', label: 'Autorizaciones', icon: CheckCircle, id: 'authorizations' },
       { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
-      { href: '/dashboard/admin/reports', label: 'Informes de Rendimiento', icon: Activity },
+      { href: '/dashboard/admin/reports', label: 'Informes de Rendimiento', icon: SquareActivity },
     ]
   };
 
@@ -111,7 +111,7 @@ export function DashboardNav() {
     items: [
       { href: '/dashboard/admin/quotations', label: 'Cotizaciones', icon: DollarSign, id: 'quotations' },
       { href: '/dashboard/reports/technical-reports', label: 'Informes Técnicos', icon: Newspaper },
-      { href: '/dashboard/admin/reports', label: 'Informes de Rendimiento', icon: Activity },
+      { href: '/dashboard/admin/reports', label: 'Informes de Rendimiento', icon: SquareActivity },
       { href: '/dashboard/admin/crm', label: 'CRM', icon: FileText },
     ]
   };
