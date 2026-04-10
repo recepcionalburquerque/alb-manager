@@ -433,10 +433,16 @@ export default function UserProfilePage() {
                                         ) : paginatedTasks.length > 0 ? (
                                             paginatedTasks.map((task: CompletedTask) => {
                                                 const idealTimeId = `${task.details.power}-${task.details.task}`;
-                                                const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
-                                                const suggestedToDisplay = task.suggestedTime ?? currentIdealTime;
+                                                // --- INVERSIÓN DE LÓGICA DE TIEMPOS ---
+                                                const currentIdealTime = idealTimesMap.get(idealTimeId)?.time ?? null; // Verdad actual
+                                                const originalSuggestedTime = task.originalSuggestedTime ?? task.suggestedTime ?? null; // Snapshot histórico
+                                                
+                                                // Priorizamos el tiempo ideal actual del laboratorio para la visualización y badge de rendimiento
+                                                const suggestedToDisplay = currentIdealTime ?? originalSuggestedTime;
                                                 const performanceLabel = getPerformanceFromTimes(suggestedToDisplay, task.actualTime / 3600);
-                                                const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
+                                                
+                                                // El tooltip aparece si hay una discrepancia entre la verdad actual y lo que se grabó en la tarea
+                                                const isOutdated = currentIdealTime !== null && currentIdealTime !== originalSuggestedTime;
 
                                                 return(
                                                 <TableRow key={task.uniqueId}>
@@ -461,14 +467,16 @@ export default function UserProfilePage() {
                                                             {isOutdated && (
                                                                 <TooltipProvider>
                                                                     <Tooltip>
-                                                                        <TooltipTrigger>
-                                                                            <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                        <TooltipTrigger asChild>
+                                                                            <button>
+                                                                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                            </button>
                                                                         </TooltipTrigger>
                                                                         <TooltipContent>
                                                                             <p>
-                                                                                {task.suggestedTime === null 
+                                                                                {originalSuggestedTime === null 
                                                                                     ? `Referencia establecida: ${formatHoursAndMinutes(currentIdealTime)}`
-                                                                                    : `Tiempo ideal actualizado. Original: ${formatHoursAndMinutes(task.suggestedTime)}`}
+                                                                                    : `Tiempo ideal actualizado. Original: ${formatHoursAndMinutes(originalSuggestedTime)}`}
                                                                             </p>
                                                                         </TooltipContent>
                                                                     </Tooltip>
