@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, Timer, Coffee, Skull, Utensils, Loader2, Info, History, Search, Filter, Calendar as CalendarIcon, Wrench } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, UserRoundCheck, Coffee, Skull, Utensils, Loader2, Info, History, Search, Filter, Calendar as CalendarIcon, UserRoundMinus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
@@ -284,10 +284,10 @@ function UserProfileContent() {
 
     const metricCards = performanceMetrics ? [
         { icon: CheckCircle, label: "Tareas Completadas", value: performanceMetrics.totalTasks, iconColor: "text-primary" },
-        { icon: Timer, label: "T. Producción", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
+        { icon: UserRoundCheck, label: "T. Producción", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
           popoverContent: ( <div><p>Tiempo dedicado exclusivamente a la reparación de OTs de clientes.</p></div> )
         },
-        { icon: Wrench, label: "T. Interno", value: formatHoursAndMinutes(performanceMetrics.internalTimeHours), iconColor: "text-purple-600",
+        { icon: UserRoundMinus, label: "T. Interno", value: formatHoursAndMinutes(performanceMetrics.internalTimeHours), iconColor: "text-purple-600",
           popoverContent: ( <div><p>Tiempo dedicado a tareas de soporte (Limpieza, Mantenimiento, etc.).</p></div> )
         },
         { icon: Coffee, label: "T. en Pausa", value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours), iconColor: "text-yellow-600",
