@@ -246,6 +246,7 @@ export default function ReportsPage() {
                     avgPerformance: 'N/A' as const, 
                     totalInWorkshopHours: 0,
                     operativeTimeHours: 0, 
+                    productionTimeHours: 0,
                     internalTimeHours: 0, 
                     pausedTimeHours: 0,
                     deadTimeHours: 0,
