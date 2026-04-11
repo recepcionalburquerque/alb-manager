@@ -1,3 +1,4 @@
+
 // src/app/dashboard/admin/users/[userId]/page.tsx
 'use client';
 
@@ -7,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeft, BarChart, CheckCircle, Clock, Timer, Coffee, Skull, Utensils, Loader2, Info, History, Search, Filter, Calendar as CalendarIcon } from 'lucide-react';
+import { ArrowLeft, BarChart, CheckCircle, Clock, Timer, Coffee, Skull, Utensils, Loader2, Info, History, Search, Filter, Calendar as CalendarIcon, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
@@ -283,8 +284,11 @@ function UserProfileContent() {
 
     const metricCards = performanceMetrics ? [
         { icon: CheckCircle, label: "Tareas Completadas", value: performanceMetrics.totalTasks, iconColor: "text-primary" },
-        { icon: Timer, label: "T. Operativo", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
-          popoverContent: ( <div><p>Tiempo productivo total registrado en tareas.</p></div> )
+        { icon: Timer, label: "T. Producción", value: formatHoursAndMinutes(performanceMetrics.operativeTimeHours), iconColor: "text-green-600",
+          popoverContent: ( <div><p>Tiempo dedicado exclusivamente a la reparación de OTs de clientes.</p></div> )
+        },
+        { icon: Wrench, label: "T. Interno", value: formatHoursAndMinutes(performanceMetrics.internalTimeHours), iconColor: "text-purple-600",
+          popoverContent: ( <div><p>Tiempo dedicado a tareas de soporte (Limpieza, Mantenimiento, etc.).</p></div> )
         },
         { icon: Coffee, label: "T. en Pausa", value: formatHoursAndMinutes(performanceMetrics.pausedTimeHours), iconColor: "text-yellow-600",
           popoverContent: (
@@ -374,7 +378,7 @@ function UserProfileContent() {
                                     <div className="text-2xl font-bold flex items-center justify-center gap-2">
                                         <Badge className={getPerformanceColor(performanceMetrics.avgPerformance)}>{performanceMetrics.avgPerformance}</Badge>
                                     </div>
-                                    <p className="text-sm text-muted-foreground">Rendimiento Promedio</p>
+                                    <p className="text-sm text-muted-foreground">Rendimiento Promedio (Producción)</p>
                                 </div>
                                 <div className="flex flex-wrap gap-4 justify-center">
                                     {metricCards.map((metric) => {
@@ -437,6 +441,7 @@ function UserProfileContent() {
                                             <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
                                         ) : paginatedTasks.length > 0 ? (
                                             paginatedTasks.map((task: CompletedTask) => {
+                                                const isInternal = task.otId === 'TAREA-INTERNA';
                                                 const idealTimeId = `${task.details.power}-${task.details.task}`;
                                                 const currentIdealTime = idealTimesMap.get(idealTimeId)?.time ?? null;
                                                 const originalSuggestedTime = task.originalSuggestedTime ?? task.suggestedTime ?? null;
@@ -450,7 +455,10 @@ function UserProfileContent() {
                                                 <TableRow key={task.uniqueId}>
                                                     <TableCell>{format(new Date(task.completionTimestamp), "dd/MM/yy HH:mm", { locale: es })}</TableCell>
                                                     <TableCell>
-                                                        <div className="font-mono font-medium">{task.otId}</div>
+                                                        <div className="flex items-center gap-2">
+                                                            <span className="font-mono font-medium">{task.otId}</span>
+                                                            {isInternal && <Badge className="bg-purple-500 text-white hover:bg-purple-600 text-[10px] h-5 px-1.5 uppercase font-bold">Interno</Badge>}
+                                                        </div>
                                                         <div className="text-xs text-muted-foreground">{task.details.cliente}</div>
                                                         <div className="text-xs text-muted-foreground">{task.details.type} {task.details.power}</div>
                                                     </TableCell>
@@ -464,29 +472,39 @@ function UserProfileContent() {
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="hidden md:table-cell">
-                                                        <div className="flex items-center gap-1">
-                                                            {formatHoursAndMinutes(suggestedToDisplay)}
-                                                            {isOutdated && (
-                                                                <TooltipProvider>
-                                                                    <Tooltip>
-                                                                        <TooltipTrigger asChild>
-                                                                            <button>
-                                                                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-                                                                            </button>
-                                                                        </TooltipTrigger>
-                                                                        <TooltipContent>
-                                                                            <p>
-                                                                                {originalSuggestedTime === null 
-                                                                                    ? `Referencia establecida: ${formatHoursAndMinutes(currentIdealTime)}`
-                                                                                    : `Tiempo ideal actualizado. Original: ${formatHoursAndMinutes(originalSuggestedTime)}`}
-                                                                            </p>
-                                                                        </TooltipContent>
-                                                                    </Tooltip>
-                                                                </TooltipProvider>
-                                                            )}
-                                                        </div>
+                                                        {isInternal ? (
+                                                            <span className="text-muted-foreground text-xs">—</span>
+                                                        ) : (
+                                                            <div className="flex items-center gap-1">
+                                                                {formatHoursAndMinutes(suggestedToDisplay)}
+                                                                {isOutdated && (
+                                                                    <TooltipProvider>
+                                                                        <Tooltip>
+                                                                            <TooltipTrigger asChild>
+                                                                                <button>
+                                                                                    <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                                </button>
+                                                                            </TooltipTrigger>
+                                                                            <TooltipContent>
+                                                                                <p>
+                                                                                    {originalSuggestedTime === null 
+                                                                                        ? `Referencia establecida: ${formatHoursAndMinutes(currentIdealTime)}`
+                                                                                        : `Tiempo ideal actualizado. Original: ${formatHoursAndMinutes(originalSuggestedTime)}`}
+                                                                                </p>
+                                                                            </TooltipContent>
+                                                                        </Tooltip>
+                                                                    </TooltipProvider>
+                                                                )}
+                                                            </div>
+                                                        )}
                                                     </TableCell>
-                                                    <TableCell><Badge variant="default" className={getPerformanceColor(performanceLabel)}>{performanceLabel}</Badge></TableCell>
+                                                    <TableCell>
+                                                        {isInternal ? (
+                                                            <Badge variant="outline" className="border-purple-200 text-purple-700 bg-purple-50">Soporte</Badge>
+                                                        ) : (
+                                                            <Badge variant="default" className={getPerformanceColor(performanceLabel)}>{performanceLabel}</Badge>
+                                                        )}
+                                                    </TableCell>
                                                 </TableRow>
                                             )})
                                         ) : (
