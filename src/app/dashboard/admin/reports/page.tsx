@@ -658,15 +658,15 @@ export default function ReportsPage() {
                                                     {op.productivityRatio.toFixed(1)}%
                                                 </span>
                                             </TableCell>
-                                            <TableCell className="font-mono text-sm font-bold text-blue-600">
+                                            <TableCell className="text-sm">
                                                 {formatHoursAndMinutes(op.operativeTimeHours)}
                                             </TableCell>
-                                            <TableCell className="font-mono text-sm text-purple-600 font-semibold">
+                                            <TableCell className="text-sm">
                                                 {formatHoursAndMinutes(op.internalTimeHours)}
                                             </TableCell>
                                             <TableCell 
                                                 className={cn(
-                                                    "font-mono text-sm", 
+                                                    "text-sm", 
                                                     op.deadTimeHours > 1 ? "text-red-600 font-bold" : "text-muted-foreground"
                                                 )}
                                             >
@@ -710,9 +710,9 @@ export default function ReportsPage() {
                                 {selectedOperatorDetail?.breakdown.map((day) => (
                                     <TableRow key={day.date}>
                                         <TableCell className="font-medium capitalize">{format(new Date(day.date + 'T12:00:00'), 'EEE dd/MM', { locale: es })}</TableCell>
-                                        <TableCell className="font-mono">{formatHoursAndMinutes(day.operativeHours)}</TableCell>
-                                        <TableCell className="font-mono text-purple-600">{formatHoursAndMinutes(day.internalHours)}</TableCell>
-                                        <TableCell className={cn("font-mono", day.deadHours > 1 ? "text-red-600 font-bold" : "text-muted-foreground")}>
+                                        <TableCell>{formatHoursAndMinutes(day.operativeHours)}</TableCell>
+                                        <TableCell>{formatHoursAndMinutes(day.internalHours)}</TableCell>
+                                        <TableCell className={cn(day.deadHours > 1 ? "text-red-600 font-bold" : "text-muted-foreground")}>
                                             {formatHoursAndMinutes(day.deadHours)}
                                         </TableCell>
                                         <TableCell>
