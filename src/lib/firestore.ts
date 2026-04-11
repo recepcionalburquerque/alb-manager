@@ -1,4 +1,3 @@
-
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
@@ -1335,6 +1334,7 @@ export async function getAggregatedActivityForUser(
             date,
             operativeHours: stats.operative / 3600,
             internalHours: stats.internal / 3600,
+            pausedHours: stats.paused / 3600,
             deadHours: dead / 3600,
             performance: perf
         };

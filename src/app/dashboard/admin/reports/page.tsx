@@ -43,7 +43,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import Link from 'next/link';
 
-type SortableColumn = 'operativeTimeHours' | 'internalTimeHours' | 'deadTimeHours' | 'avgPerformance' | 'productivityRatio';
+type SortableColumn = 'totalInWorkshopHours' | 'operativeTimeHours' | 'internalTimeHours' | 'deadTimeHours' | 'avgPerformance' | 'productivityRatio';
 type SortDirection = 'asc' | 'desc';
 
 // Paleta Pastel para Rendimiento
@@ -244,6 +244,7 @@ export default function ReportsPage() {
                     id: user.id, 
                     name: user.name, 
                     avgPerformance: 'N/A' as const, 
+                    totalInWorkshopHours: 0,
                     operativeTimeHours: 0, 
                     internalTimeHours: 0, 
                     pausedTimeHours: 0,
@@ -252,14 +253,17 @@ export default function ReportsPage() {
                 };
             }
 
-            const totalInWorkshop = activity.operativeTimeHours + activity.internalTimeHours + activity.pausedTimeHours + activity.deadTimeHours;
+            const operativeHours = activity.operativeTimeHours + activity.internalTimeHours + activity.pausedTimeHours;
+            const totalInWorkshop = operativeHours + activity.deadTimeHours;
             const ratio = totalInWorkshop > 0 ? (activity.operativeTimeHours / totalInWorkshop) * 100 : 0;
 
             return { 
                 id: user.id, 
                 name: user.name, 
                 avgPerformance: activity.avgPerformance, 
-                operativeTimeHours: activity.operativeTimeHours, 
+                totalInWorkshopHours: totalInWorkshop,
+                operativeTimeHours: operativeHours,
+                productionTimeHours: activity.operativeTimeHours, 
                 internalTimeHours: activity.internalTimeHours, 
                 pausedTimeHours: activity.pausedTimeHours,
                 deadTimeHours: activity.deadTimeHours,
@@ -270,8 +274,8 @@ export default function ReportsPage() {
         return [...performanceByOperator]
             .filter(op => performanceFilter === 'all' || op.avgPerformance === performanceFilter)
             .sort((a, b) => {
-                const aValue = a[sortConfig.key];
-                const bValue = b[sortConfig.key];
+                const aValue = a[sortConfig.key as keyof typeof a];
+                const bValue = b[sortConfig.key as keyof typeof b];
                 
                 if (sortConfig.key === 'avgPerformance') {
                     const score = { 'Eficiente': 1, 'Normal': 2, 'Lento': 3, 'N/A': 4 };
@@ -279,8 +283,8 @@ export default function ReportsPage() {
                     return sortConfig.direction === 'asc' ? comparison : -comparison;
                 }
 
-                if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
-                if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+                if ((aValue as number) < (bValue as number)) return sortConfig.direction === 'asc' ? -1 : 1;
+                if ((aValue as number) > (bValue as number)) return sortConfig.direction === 'asc' ? 1 : -1;
                 return 0;
             });
     }, [operatorActivityData, performanceFilter, sortConfig, activeOperators]);
@@ -431,7 +435,7 @@ export default function ReportsPage() {
             head: [['Operario', 'T. Producción', 'T. Interno', 'T. Muerto', 'Calificación', '% Eficacia']],
             body: operatorPerformance.map(op => [
                 op.name,
-                formatHoursAndMinutes(op.operativeTimeHours),
+                formatHoursAndMinutes(op.productionTimeHours),
                 formatHoursAndMinutes(op.internalTimeHours),
                 formatHoursAndMinutes(op.deadTimeHours),
                 op.avgPerformance,
@@ -454,7 +458,7 @@ export default function ReportsPage() {
             doc.text(`Período: ${dateRangeStr}`, 14, 28);
             
             doc.setTextColor(58, 68, 74);
-            doc.text(`Total Acumulado: ${formatHoursAndMinutes(op.operativeTimeHours)} Producción | ${formatHoursAndMinutes(op.internalTimeHours)} Interno | ${formatHoursAndMinutes(op.deadTimeHours)} Muerto`, 14, 34);
+            doc.text(`Total Acumulado: ${formatHoursAndMinutes(op.productionTimeHours)} Producción | ${formatHoursAndMinutes(op.internalTimeHours)} Interno | ${formatHoursAndMinutes(op.deadTimeHours)} Muerto`, 14, 34);
 
             // --- Gráfico de Torta Pastel ---
             const opTasks = kpiTasks.filter(t => t.userId === op.id && t.otId !== 'TAREA-INTERNA');
@@ -619,6 +623,7 @@ export default function ReportsPage() {
                                 <TableHead className="pl-6">Operario</TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('avgPerformance')}>Rendimiento <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="w-[200px]">Composición Jornada</TableHead>
+                                <TableHead className="cursor-pointer" onClick={() => handleSort('operativeTimeHours')}>T. Operativo <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('productivityRatio')}>% Eficacia <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('operativeTimeHours')}>T. Producción <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('internalTimeHours')}>T. Interno <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
@@ -627,7 +632,7 @@ export default function ReportsPage() {
                         </TableHeader>
                         <TableBody>
                             {isLoading ? (
-                                <TableRow><TableCell colSpan={7} className="h-48 text-center"><Loader2 className="animate-spin mx-auto text-primary" /></TableCell></TableRow>
+                                <TableRow><TableCell colSpan={8} className="h-48 text-center"><Loader2 className="animate-spin mx-auto text-primary" /></TableCell></TableRow>
                             ) : operatorPerformance.length > 0 ? (
                                 operatorPerformance.map(op => {
                                     const activity = operatorActivityData[op.id];
@@ -644,11 +649,20 @@ export default function ReportsPage() {
                                             <TableCell><Badge className={cn("h-7 px-4", getPerformanceColor(op.avgPerformance))}>{op.avgPerformance}</Badge></TableCell>
                                             <TableCell>
                                                 <WorkdayCompositionBar 
-                                                    production={op.operativeTimeHours}
+                                                    production={op.productionTimeHours}
                                                     internal={op.internalTimeHours}
                                                     paused={op.pausedTimeHours}
                                                     dead={op.deadTimeHours}
                                                 />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Button 
+                                                    variant="ghost" 
+                                                    className="h-8 font-bold text-primary hover:bg-primary/10"
+                                                    onClick={() => setSelectedOperatorDetail({ id: op.id, name: op.name, breakdown: activity?.dailyBreakdown || [] })}
+                                                >
+                                                    {formatHoursAndMinutes(op.operativeTimeHours)}
+                                                </Button>
                                             </TableCell>
                                             <TableCell>
                                                 <span className={cn(
@@ -659,7 +673,7 @@ export default function ReportsPage() {
                                                 </span>
                                             </TableCell>
                                             <TableCell className="text-sm">
-                                                {formatHoursAndMinutes(op.operativeTimeHours)}
+                                                {formatHoursAndMinutes(op.productionTimeHours)}
                                             </TableCell>
                                             <TableCell className="text-sm">
                                                 {formatHoursAndMinutes(op.internalTimeHours)}
@@ -676,7 +690,7 @@ export default function ReportsPage() {
                                     )
                                 })
                             ) : (
-                                <TableRow><TableCell colSpan={7} className="h-24 text-center text-muted-foreground">No hay operarios activos en este período.</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={8} className="h-24 text-center text-muted-foreground">No hay operarios activos en este período.</TableCell></TableRow>
                             )}
                         </TableBody>
                     </Table>

@@ -696,6 +696,7 @@ export interface DailyBreakdownEntry {
     date: string; // YYYY-MM-DD
     operativeHours: number;
     internalHours: number; // New: Step 1 Separation
+    pausedHours: number; // New: For Operative Calculation
     deadHours: number;
     performance: "Eficiente" | "Normal" | "Lento" | "N/A";
 }
