@@ -307,6 +307,13 @@ export function TaskTracker({
       }
   }
 
+  const getStatusBadgeClass = () => {
+      if (taskInfo.otId === 'TAREA-INTERNA' && taskInfo.status === 'En Proceso') {
+          return "bg-purple-600 text-white hover:bg-purple-600";
+      }
+      return "";
+  }
+
   if (isSyncPaused) {
     return (
         <Card className="border-yellow-500 bg-yellow-50">
@@ -448,7 +455,7 @@ export function TaskTracker({
                         )}
                     </div>
                     <div className="flex flex-col items-end gap-2">
-                        <Badge variant={getStatusBadgeVariant()}>{taskInfo.status}</Badge>
+                        <Badge variant={getStatusBadgeVariant()} className={getStatusBadgeClass()}>{taskInfo.status}</Badge>
                     </div>
                 </div>
             </CardHeader>

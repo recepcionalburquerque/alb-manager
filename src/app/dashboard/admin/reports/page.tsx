@@ -43,7 +43,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import Link from 'next/link';
 
-type SortableColumn = 'totalInWorkshopHours' | 'operativeTimeHours' | 'internalTimeHours' | 'deadTimeHours' | 'avgPerformance' | 'productivityRatio';
+type SortableColumn = 'totalInWorkshopHours' | 'operativeTimeHours' | 'productionTimeHours' | 'internalTimeHours' | 'deadTimeHours' | 'avgPerformance' | 'productivityRatio';
 type SortDirection = 'asc' | 'desc';
 
 // Paleta Pastel para Rendimiento
@@ -626,7 +626,7 @@ export default function ReportsPage() {
                                 <TableHead className="w-[200px]">Composición Jornada</TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('operativeTimeHours')}>T. Operativo <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('productivityRatio')}>% Eficacia <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
-                                <TableHead className="cursor-pointer" onClick={() => handleSort('operativeTimeHours')}>T. Producción <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
+                                <TableHead className="cursor-pointer" onClick={() => handleSort('productionTimeHours')}>T. Producción <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('internalTimeHours')}>T. Interno <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('deadTimeHours')}>T. Muerto <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                             </TableRow>
