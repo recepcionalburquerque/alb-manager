@@ -695,6 +695,7 @@ export interface TimelineEvent {
 export interface DailyBreakdownEntry {
     date: string; // YYYY-MM-DD
     operativeHours: number;
+    internalHours: number; // New: Step 1 Separation
     deadHours: number;
     performance: "Eficiente" | "Normal" | "Lento" | "N/A";
 }
@@ -702,6 +703,7 @@ export interface DailyBreakdownEntry {
 export interface AggregatedActivity {
     totalTasks: number;
     operativeTimeHours: number;
+    internalTimeHours: number; // New: Step 1 Separation
     pausedTimeHours: number;
     lunchTimeHours: number;
     deadTimeHours: number;

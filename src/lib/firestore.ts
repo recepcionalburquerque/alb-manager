@@ -1263,18 +1263,19 @@ export async function getAggregatedActivityForUser(
     };
 
     let operativeTimeSeconds = 0;
+    let internalTimeSeconds = 0; 
     let pausedTimeSeconds = 0;
     let lunchTimeSeconds = 0;
     const pausesByReason: Record<string, number> = {};
     
     // Stats map for daily breakdown
-    const dayStats: Record<string, { operative: number, paused: number, lunch: number, taskRatios: number[] }> = {};
+    const dayStats: Record<string, { operative: number, internal: number, paused: number, lunch: number, taskRatios: number[] }> = {};
 
     allSessions.forEach(session => {
         if (!session.startTime || !session.endTime) return;
         
         const dateKey = new Date(session.startTime).toISOString().split('T')[0];
-        if (!dayStats[dateKey]) dayStats[dateKey] = { operative: 0, paused: 0, lunch: 0, taskRatios: [] };
+        if (!dayStats[dateKey]) dayStats[dateKey] = { operative: 0, internal: 0, paused: 0, lunch: 0, taskRatios: [] };
 
         const dayStart = new Date(dateKey + 'T08:00:00').getTime();
         const dayEnd = new Date(dateKey + 'T18:00:00').getTime();
@@ -1284,8 +1285,13 @@ export async function getAggregatedActivityForUser(
             const clippedSec = Math.floor(clippedMs / 1000);
             
             if (session.type === 'work') {
-                operativeTimeSeconds += clippedSec;
-                dayStats[dateKey].operative += clippedSec;
+                if (session.otId === 'TAREA-INTERNA') {
+                    internalTimeSeconds += clippedSec;
+                    dayStats[dateKey].internal += clippedSec;
+                } else {
+                    operativeTimeSeconds += clippedSec;
+                    dayStats[dateKey].operative += clippedSec;
+                }
             } else if (session.type === 'pause') {
                 pausedTimeSeconds += clippedSec;
                 dayStats[dateKey].paused += clippedSec;
@@ -1298,6 +1304,9 @@ export async function getAggregatedActivityForUser(
     });
 
     completedTasks.forEach(t => {
+        // Exclude internal tasks from performance calculation
+        if (t.otId === 'TAREA-INTERNA') return;
+
         const dateKey = new Date(t.completionTimestamp).toISOString().split('T')[0];
         if (dayStats[dateKey]) {
             const actual = t.actualTime;
@@ -1309,7 +1318,8 @@ export async function getAggregatedActivityForUser(
     });
 
     const dailyBreakdown: DailyBreakdownEntry[] = Object.entries(dayStats).map(([date, stats]) => {
-        const dead = Math.max(0, WORKDAY_SECONDS - (stats.operative + stats.paused));
+        // Dead time is now purely the gap not covered by ANY recorded productive or recoverable time
+        const dead = Math.max(0, WORKDAY_SECONDS - (stats.operative + stats.internal + stats.paused));
         const avgRatio = stats.taskRatios.length > 0
             ? stats.taskRatios.reduce((a, b) => a + b, 0) / stats.taskRatios.length
             : null;
@@ -1324,6 +1334,7 @@ export async function getAggregatedActivityForUser(
         return {
             date,
             operativeHours: stats.operative / 3600,
+            internalHours: stats.internal / 3600,
             deadHours: dead / 3600,
             performance: perf
         };
@@ -1333,6 +1344,7 @@ export async function getAggregatedActivityForUser(
     const deadTimeSeconds = dailyBreakdown.reduce((sum, d) => sum + (d.deadHours * 3600), 0);
 
     const performanceRatios = completedTasks
+        .filter(t => t.otId !== 'TAREA-INTERNA') // Pure production efficiency
         .map(t => {
             const actual = t.actualTime;
             const suggested = t.suggestedTime;
@@ -1357,6 +1369,7 @@ export async function getAggregatedActivityForUser(
     return {
         totalTasks: completedTasks.length,
         operativeTimeHours: operativeTimeSeconds / 3600,
+        internalTimeHours: internalTimeSeconds / 3600,
         pausedTimeHours: pausedTimeSeconds / 3600,
         lunchTimeHours: lunchTimeSeconds / 3600,
         deadTimeHours: deadTimeSeconds / 3600,
@@ -3425,7 +3438,7 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         collaboratorUserId: collaboratorUserId, // Add the collaborator ID
         otId: leaderTask.otId,
         taskName: leaderTask.taskName || 'N/A',
-        taskDetailsId: leaderTask.details.task, // <-- ADD THIS
+        taskDetailsId: leaderTask.details.task, 
         cliente: leaderTask.details.cliente || 'N/A',
         equipo: `${leaderTask.details.power} / ${leaderTask.details.rpm} RPM`,
         requestTime: Date.now(),
