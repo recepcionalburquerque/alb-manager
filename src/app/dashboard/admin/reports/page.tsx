@@ -1,3 +1,4 @@
+
 // src/app/dashboard/admin/reports/page.tsx
 'use client';
 
@@ -365,7 +366,7 @@ export default function ReportsPage() {
         return `/dashboard/admin/users/${opId}?${params.toString()}`;
     };
 
-    const generatePieChartImage = (data: { label: string; value: number; color: string }[]) => {
+    const generatePieChartImage = (data: { label: string; value: number; color: string }[], centerLabel: string, centerValue: number) => {
         if (typeof document === 'undefined') return null;
         const canvas = document.createElement('canvas');
         canvas.width = 400;
@@ -374,9 +375,17 @@ export default function ReportsPage() {
         if (!ctx) return null;
 
         const total = data.reduce((sum, item) => sum + item.value, 0);
-        if (total === 0) return null;
+        if (total === 0) {
+            // Empty chart placeholder
+            ctx.strokeStyle = '#e5e7eb';
+            ctx.lineWidth = 20;
+            ctx.beginPath();
+            ctx.arc(200, 200, 150, 0, 2 * Math.PI);
+            ctx.stroke();
+            return canvas.toDataURL('image/png');
+        }
 
-        let startAngle = -Math.PI / 2; // Start from top
+        let startAngle = -Math.PI / 2;
         const centerX = 200;
         const centerY = 200;
         const radius = 160;
@@ -392,7 +401,7 @@ export default function ReportsPage() {
             ctx.closePath();
             ctx.fill();
 
-            // Border
+            // White border for separation
             ctx.strokeStyle = '#FFFFFF';
             ctx.lineWidth = 4;
             ctx.stroke();
@@ -406,14 +415,14 @@ export default function ReportsPage() {
         ctx.arc(centerX, centerY, radius * 0.6, 0, 2 * Math.PI);
         ctx.fill();
         
-        // Total count in the middle
+        // Center Text
         ctx.fillStyle = '#3a444a';
         ctx.font = 'bold 60px Arial';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(total.toString(), centerX, centerY - 10);
-        ctx.font = '24px Arial';
-        ctx.fillText('TAREAS', centerX, centerY + 30);
+        ctx.fillText(centerValue.toString(), centerX, centerY - 10);
+        ctx.font = 'bold 24px Arial';
+        ctx.fillText(centerLabel.toUpperCase(), centerX, centerY + 30);
 
         return canvas.toDataURL('image/png');
     };
@@ -431,23 +440,26 @@ export default function ReportsPage() {
         const dateRangeStr = `${format(reportDateRange?.from || new Date(), 'dd/MM/yyyy')} - ${format(reportDateRange?.to || new Date(), 'dd/MM/yyyy')}`;
         doc.text(`Período: ${dateRangeStr}`, 14, 28);
 
+        // --- HOJA GENERAL: Resumen numérico puro ---
         autoTable(doc, {
             startY: 35,
-            head: [['Operario', 'T. Producción', 'T. Interno', 'T. Muerto', 'Calificación', '% Eficacia']],
+            head: [['Operario', 'T. Operativo', 'T. Producción', 'T. Interno', 'T. Muerto', '% Eficacia']],
             body: operatorPerformance.map(op => [
                 op.name,
+                formatHoursAndMinutes(op.operativeTimeHours),
                 formatHoursAndMinutes(op.productionTimeHours),
                 formatHoursAndMinutes(op.internalTimeHours),
                 formatHoursAndMinutes(op.deadTimeHours),
-                op.avgPerformance,
                 `${op.productivityRatio.toFixed(1)}%`
             ]),
-            headStyles: { fillColor: [58, 68, 74] }
+            headStyles: { fillColor: [58, 68, 74] },
+            styles: { fontSize: 9 }
         });
 
+        // --- HOJAS INDIVIDUALES CON DOBLE ANÁLISIS ---
         operatorPerformance.forEach(op => {
             const activity = operatorActivityData[op.id];
-            if (!activity || activity.dailyBreakdown.length === 0) return;
+            if (!activity) return;
             
             doc.addPage();
             doc.setTextColor(58, 68, 74);
@@ -461,11 +473,21 @@ export default function ReportsPage() {
             doc.setTextColor(58, 68, 74);
             doc.text(`Total Acumulado: ${formatHoursAndMinutes(op.productionTimeHours)} Producción | ${formatHoursAndMinutes(op.internalTimeHours)} Interno | ${formatHoursAndMinutes(op.deadTimeHours)} Muerto`, 14, 34);
 
-            // --- Gráfico de Torta Pastel ---
-            const opTasks = kpiTasks.filter(t => t.userId === op.id && t.otId !== 'TAREA-INTERNA');
+            // --- CÁLCULO PARA GRÁFICOS ---
+            const opTasks = kpiTasks.filter(t => t.userId === op.id);
+            const productionTasks = opTasks.filter(t => t.otId !== 'TAREA-INTERNA');
+            const internalTasks = opTasks.filter(t => t.otId === 'TAREA-INTERNA');
+
+            // 1. Gráfico A: Composición de Volumen (Producción vs Interno)
+            const compositionData = [
+                { label: 'Producción', value: productionTasks.length, color: '#93c5fd' }, // blue-300
+                { label: 'Interno', value: internalTasks.length, color: '#d8b4fe' },    // purple-300
+            ];
+            const chartA = generatePieChartImage(compositionData, 'Tareas', opTasks.length);
+
+            // 2. Gráfico B: Calificación Técnica (Solo Producción)
             const counts = { Eficiente: 0, Normal: 0, Lento: 0, NA: 0 };
-            
-            opTasks.forEach(t => {
+            productionTasks.forEach(t => {
                 const ratio = getPerformanceRatio(t.suggestedTime, t.actualTime / 3600);
                 if (ratio === null) counts.NA++;
                 else if (ratio < 0.9) counts.Eficiente++;
@@ -473,31 +495,52 @@ export default function ReportsPage() {
                 else counts.Lento++;
             });
 
-            const chartData = [
+            const qualityData = [
                 { label: 'Eficiente', value: counts.Eficiente, color: '#bbf7d0' }, // green-200
                 { label: 'Normal', value: counts.Normal, color: '#fef08a' },    // yellow-200
                 { label: 'Lento', value: counts.Lento, color: '#fecaca' },     // red-200
                 { label: 'N/A', value: counts.NA, color: '#e5e7eb' },        // gray-200
             ];
+            const chartB = generatePieChartImage(qualityData, 'Producción', productionTasks.length);
 
-            const chartImg = generatePieChartImage(chartData);
-            if (chartImg) {
-                doc.addImage(chartImg, 'PNG', 145, 10, 45, 45);
+            // --- RENDERIZADO DE GRÁFICOS ---
+            if (chartA && chartB) {
+                // Títulos de los gráficos
+                doc.setFontSize(9);
+                doc.setFont('helvetica', 'bold');
+                doc.text("DISTRIBUCIÓN DE TRABAJO", 14, 45);
+                doc.text("CALIFICACIÓN TÉCNICA", 110, 45);
+
+                doc.addImage(chartA, 'PNG', 14, 48, 50, 50);
+                doc.addImage(chartB, 'PNG', 110, 48, 50, 50);
                 
+                // Leyenda Gráfico A
+                doc.setFont('helvetica', 'normal');
                 doc.setFontSize(8);
-                let legendY = 60;
-                chartData.forEach(item => {
+                let legendAY = 105;
+                compositionData.forEach(item => {
                     if (item.value > 0) {
                         doc.setFillColor(item.color);
-                        doc.rect(145, legendY - 2.5, 3, 3, 'F');
-                        doc.text(`${item.label}: ${item.value}`, 150, legendY);
-                        legendY += 5;
+                        doc.rect(14, legendAY - 2.5, 3, 3, 'F');
+                        doc.text(`${item.label}: ${item.value}`, 19, legendAY);
+                        legendAY += 5;
+                    }
+                });
+
+                // Leyenda Gráfico B
+                let legendBY = 105;
+                qualityData.forEach(item => {
+                    if (item.value > 0) {
+                        doc.setFillColor(item.color);
+                        doc.rect(110, legendBY - 2.5, 3, 3, 'F');
+                        doc.text(`${item.label}: ${item.value}`, 115, legendBY);
+                        legendBY += 5;
                     }
                 });
             }
 
             autoTable(doc, {
-                startY: chartImg ? 85 : 40,
+                startY: 125,
                 head: [['Fecha', 'T. Producción', 'T. Interno', 'T. Muerto', 'Calificación']],
                 body: activity.dailyBreakdown.map(d => [
                     format(new Date(d.date + 'T12:00:00'), 'dd/MM/yyyy'),
