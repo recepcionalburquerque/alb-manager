@@ -1,4 +1,3 @@
-
 // src/app/dashboard/totem/page.tsx
 'use client';
 
@@ -48,12 +47,15 @@ const LUNCH_DURATION_MS = 3600000; // 1 hour
 const LUNCH_MARGIN_MS = 120000; // 2 minutes margin
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
-const getStatusColor = (status: string) => {
+const getStatusColor = (status: string, otId?: string) => {
+    // Si es una tarea interna en proceso, usamos violeta
+    if (otId === 'TAREA-INTERNA' && status === 'En Proceso') return "bg-purple-600 text-white hover:bg-purple-600";
+
     switch (status) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
-        case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
+        case 'Suspendida': return "bg-gray-500 text-white hover:bg-gray-500"; // Cambiado de violeta a gris
         case 'Esperando Autorización': return "bg-yellow-600 text-white hover:bg-yellow-600";
         default: return "bg-gray-400";
     }
@@ -651,7 +653,7 @@ export default function TotemKioskPage() {
                                 </Avatar>
                                 <div className="space-y-1 overflow-hidden">
                                     <CardTitle className="text-xl font-bold truncate leading-tight">{user.name}</CardTitle>
-                                    <Badge variant={task ? "default" : "outline"} className={cn("text-xs font-bold uppercase tracking-wider", task ? getStatusColor(task.status) : "text-muted-foreground")}>
+                                    <Badge variant={task ? "default" : "outline"} className={cn("text-xs font-bold uppercase tracking-wider", task ? getStatusColor(task.status, task.otId) : "text-muted-foreground")}>
                                         {task ? task.status : "Disponible"}
                                     </Badge>
                                 </div>
@@ -750,8 +752,8 @@ export default function TotemKioskPage() {
                         <Card className="border-yellow-500 bg-yellow-50 shadow-xl">
                             <CardHeader>
                                 <AlertTriangle className="mx-auto h-20 w-20 text-yellow-600 mb-2" />
-                                <CardTitle className="text-yellow-800 text-3xl">Tarea abierta en otro dispositivo</CardTitle>
-                                <CardDescription className="text-yellow-700 text-xl">Detectamos actividad en tu celular o PC.</CardDescription>
+                                <CardTitle className="text-yellow-800 text-3xl">Tarea abierta en tu celular o PC</CardTitle>
+                                <CardDescription className="text-yellow-700 text-xl">Detectamos actividad en otro dispositivo.</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6 pb-8 text-center">
                                 <p className="text-yellow-800 text-lg">Cierra la sesión en tu otro dispositivo. El Tótem tomará el control automáticamente en unos segundos.</p>
