@@ -46,12 +46,13 @@ import Link from 'next/link';
 type SortableColumn = 'operativeTimeHours' | 'internalTimeHours' | 'deadTimeHours' | 'avgPerformance' | 'productivityRatio';
 type SortDirection = 'asc' | 'desc';
 
+// Paleta Pastel para Rendimiento
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
-        case 'Eficiente': return "bg-green-500 hover:bg-green-500 text-white";
-        case 'Normal': return "bg-yellow-500 hover:bg-yellow-500 text-white";
-        case 'Lento': return "bg-red-500 hover:bg-red-500 text-white";
-        default: return "bg-gray-400";
+        case 'Eficiente': return "bg-green-200 text-green-800 hover:bg-green-200";
+        case 'Normal': return "bg-yellow-100 text-yellow-800 hover:bg-yellow-100";
+        case 'Lento': return "bg-red-200 text-red-800 hover:bg-red-200";
+        default: return "bg-gray-200 text-gray-600";
     }
 };
 
@@ -101,7 +102,7 @@ const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRang
 );
 
 /**
- * Barra de Composición de Jornada Apilada
+ * Barra de Composición de Jornada Apilada con Colores Pastel
  */
 const WorkdayCompositionBar = ({ 
     production, 
@@ -126,19 +127,19 @@ const WorkdayCompositionBar = ({
         <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="flex h-3 w-full rounded-full overflow-hidden bg-muted shadow-inner cursor-help">
-                        <div className="bg-blue-500 h-full transition-all" style={{ width: `${pWidth}%` }} />
-                        <div className="bg-purple-600 h-full transition-all" style={{ width: `${iWidth}%` }} />
-                        <div className="bg-orange-500 h-full transition-all" style={{ width: `${paWidth}%` }} />
-                        <div className="bg-red-600 h-full transition-all" style={{ width: `${dWidth}%` }} />
+                    <div className="flex h-3 w-full rounded-full overflow-hidden bg-muted shadow-inner cursor-help border">
+                        <div className="bg-blue-300 h-full transition-all border-r border-white/30" style={{ width: `${pWidth}%` }} />
+                        <div className="bg-purple-300 h-full transition-all border-r border-white/30" style={{ width: `${iWidth}%` }} />
+                        <div className="bg-orange-200 h-full transition-all border-r border-white/30" style={{ width: `${paWidth}%` }} />
+                        <div className="bg-red-200 h-full transition-all" style={{ width: `${dWidth}%` }} />
                     </div>
                 </TooltipTrigger>
                 <TooltipContent className="p-3 space-y-1.5" side="bottom">
                     <p className="font-bold text-xs uppercase border-b pb-1 mb-1">Distribución de Jornada</p>
-                    <div className="flex items-center gap-2 text-xs"><div className="w-2 h-2 rounded-full bg-blue-500" /><span>Producción: {formatHoursAndMinutes(production)}</span></div>
-                    <div className="flex items-center gap-2 text-xs"><div className="w-2 h-2 rounded-full bg-purple-600" /><span>Interno: {formatHoursAndMinutes(internal)}</span></div>
-                    <div className="flex items-center gap-2 text-xs"><div className="w-2 h-2 rounded-full bg-orange-500" /><span>Pausas: {formatHoursAndMinutes(paused)}</span></div>
-                    <div className="flex items-center gap-2 text-xs"><div className="w-2 h-2 rounded-full bg-red-600" /><span>Muerto: {formatHoursAndMinutes(dead)}</span></div>
+                    <div className="flex items-center gap-2 text-xs"><div className="w-2.5 h-2.5 rounded-sm bg-blue-300" /><span>Producción: {formatHoursAndMinutes(production)}</span></div>
+                    <div className="flex items-center gap-2 text-xs"><div className="w-2.5 h-2.5 rounded-sm bg-purple-300" /><span>Interno: {formatHoursAndMinutes(internal)}</span></div>
+                    <div className="flex items-center gap-2 text-xs"><div className="w-2.5 h-2.5 rounded-sm bg-orange-200" /><span>Pausas: {formatHoursAndMinutes(paused)}</span></div>
+                    <div className="flex items-center gap-2 text-xs"><div className="w-2.5 h-2.5 rounded-sm bg-red-200" /><span>Muerto: {formatHoursAndMinutes(dead)}</span></div>
                 </TooltipContent>
             </Tooltip>
         </TooltipProvider>
@@ -455,7 +456,7 @@ export default function ReportsPage() {
             doc.setTextColor(58, 68, 74);
             doc.text(`Total Acumulado: ${formatHoursAndMinutes(op.operativeTimeHours)} Producción | ${formatHoursAndMinutes(op.internalTimeHours)} Interno | ${formatHoursAndMinutes(op.deadTimeHours)} Muerto`, 14, 34);
 
-            // --- Cálculo de Datos para Gráfico (EXCLUYENDO TAREAS INTERNAS) ---
+            // --- Gráfico de Torta Pastel ---
             const opTasks = kpiTasks.filter(t => t.userId === op.id && t.otId !== 'TAREA-INTERNA');
             const counts = { Eficiente: 0, Normal: 0, Lento: 0, NA: 0 };
             
@@ -468,10 +469,10 @@ export default function ReportsPage() {
             });
 
             const chartData = [
-                { label: 'Eficiente', value: counts.Eficiente, color: '#22c55e' },
-                { label: 'Normal', value: counts.Normal, color: '#eab308' },
-                { label: 'Lento', value: counts.Lento, color: '#ef4444' },
-                { label: 'N/A', value: counts.NA, color: '#9ca3af' },
+                { label: 'Eficiente', value: counts.Eficiente, color: '#bbf7d0' }, // green-200
+                { label: 'Normal', value: counts.Normal, color: '#fef08a' },    // yellow-200
+                { label: 'Lento', value: counts.Lento, color: '#fecaca' },     // red-200
+                { label: 'N/A', value: counts.NA, color: '#e5e7eb' },        // gray-200
             ];
 
             const chartImg = generatePieChartImage(chartData);
