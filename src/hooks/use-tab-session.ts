@@ -31,6 +31,10 @@ const getSession = (tabId: string): User | null => {
     return (parsed && typeof parsed === 'object') ? (parsed[tabId] || null) : null;
   } catch (e) {
     console.error("Error parsing sessions from storage:", e);
+    // Cleanup potentially corrupt data
+    try {
+      sessionStorage.removeItem(SESSIONS_KEY);
+    } catch (err) {}
     return null;
   }
 };
@@ -38,12 +42,20 @@ const getSession = (tabId: string): User | null => {
 const saveSession = (tabId: string, user: User | null) => {
     if (typeof window === 'undefined' || !tabId) return;
     try {
-        const sessions = sessionStorage.getItem(SESSIONS_KEY);
-        const parsed = (sessions && sessions.trim() !== '') ? JSON.parse(sessions) : {};
+        const sessionsRaw = sessionStorage.getItem(SESSIONS_KEY);
+        let parsed = {};
+        if (sessionsRaw && sessionsRaw.trim() !== '') {
+          try {
+            parsed = JSON.parse(sessionsRaw);
+          } catch (e) {
+            parsed = {};
+          }
+        }
+        
         if (user) {
-            parsed[tabId] = user;
+            (parsed as any)[tabId] = user;
         } else {
-            delete parsed[tabId];
+            delete (parsed as any)[tabId];
         }
         sessionStorage.setItem(SESSIONS_KEY, JSON.stringify(parsed));
         window.dispatchEvent(new StorageEvent('storage', { key: SESSIONS_KEY }));

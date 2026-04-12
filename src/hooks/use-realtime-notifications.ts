@@ -83,7 +83,7 @@ export function useRealtimeNotifications() {
         let settings = {};
         try {
             const stored = localStorage.getItem(NOTIFICATION_SETTINGS_KEY);
-            if (stored && stored.trim() !== '') {
+            if (stored && typeof stored === 'string' && stored.trim() !== '') {
                 settings = JSON.parse(stored);
             }
         } catch (e) {

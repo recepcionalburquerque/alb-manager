@@ -55,7 +55,7 @@ export function UserMenu() {
                     }
 
                     const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
-                    if (storedAvatars && storedAvatars.trim() !== '') {
+                    if (storedAvatars && typeof storedAvatars === 'string' && storedAvatars.trim() !== '') {
                         const avatars = JSON.parse(storedAvatars);
                         setAvatar(avatars[user.id] || null);
                     } else {

@@ -49,7 +49,7 @@ import {
   type LucideProps
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarContent } from './ui/sidebar';
+import { SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, useSidebar, SidebarMenuBadge, SidebarSeparator, SidebarContent, SidebarMenuSub, SidebarMenuSubItem, SidebarMenuSubButton } from './ui/sidebar';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { useNotificationCounts } from '@/hooks/use-notification-counts';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
@@ -61,11 +61,12 @@ import type { UserRole } from '@/lib/types';
 type NavIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>> | ElementType;
 
 interface NavItem {
-  href: string;
+  href?: string;
   label: string;
   icon: NavIcon;
   id?: string;
   disabled?: boolean;
+  subItems?: NavItem[];
 }
 
 interface NavCategory {
@@ -124,19 +125,25 @@ export function DashboardNav() {
     items: [
       { href: '/dashboard/requirements', label: 'Requerimientos', icon: PackageSearch, id: 'requirements' },
       { href: '/dashboard/repuestos', label: 'Repuestos', icon: Wrench, id: 'repuestos' },
-      { href: '/dashboard/almacen', label: 'Dashboard Almacén', icon: LayoutDashboard },
-      { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: CircleDotDashed }, 
-      { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: Torus }, 
-      { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: SpoolIcon }, 
-      { href: '/dashboard/almacen/condensadores', label: 'Condensadores', icon: SmartphoneCharging },
-      { href: '/dashboard/almacen/aislantes', label: 'Aislantes', icon: ZapOff },
-      { href: '/dashboard/almacen/espaguetis', label: 'Espaguetis', icon: AudioWaveform },
-      { href: '/dashboard/almacen/terminales', label: 'Terminales', icon: Voicemail },
-      { href: '/dashboard/almacen/borneras', label: 'Borneras', icon: Dice6 },
-      { href: '/dashboard/almacen/sellos', label: 'Sellos', icon: Shell },
-      { href: '/dashboard/almacen/ventiladores', label: 'Ventiladores', icon: Fan },
-      { href: '/dashboard/almacen/impulsores', label: 'Impulsores', icon: LoaderPinwheel },
-      { href: '/dashboard/almacen/cables', label: 'Cables', icon: Cable },
+      { 
+        label: "Inventario Almacén", 
+        icon: Warehouse,
+        subItems: [
+          { href: '/dashboard/almacen', label: 'Dashboard Almacén', icon: LayoutDashboard },
+          { href: '/dashboard/almacen/rodamientos', label: 'Rodamientos', icon: CircleDotDashed }, 
+          { href: '/dashboard/almacen/retenes', label: 'Retenes', icon: Torus }, 
+          { href: '/dashboard/almacen/alambres', label: 'Alambres', icon: SpoolIcon }, 
+          { href: '/dashboard/almacen/condensadores', label: 'Condensadores', icon: SmartphoneCharging },
+          { href: '/dashboard/almacen/aislantes', label: 'Aislantes', icon: ZapOff },
+          { href: '/dashboard/almacen/espaguetis', label: 'Espaguetis', icon: AudioWaveform },
+          { href: '/dashboard/almacen/terminales', label: 'Terminales', icon: Voicemail },
+          { href: '/dashboard/almacen/borneras', label: 'Borneras', icon: Dice6 },
+          { href: '/dashboard/almacen/sellos', label: 'Sellos', icon: Shell },
+          { href: '/dashboard/almacen/ventiladores', label: 'Ventiladores', icon: Fan },
+          { href: '/dashboard/almacen/impulsores', label: 'Impulsores', icon: LoaderPinwheel },
+          { href: '/dashboard/almacen/cables', label: 'Cables', icon: Cable },
+        ]
+      }
     ]
   };
 
@@ -152,11 +159,17 @@ export function DashboardNav() {
       { href: '/dashboard/admin/records-editor-ot', label: 'Editor Registros (OT)', icon: FileClock },
       { href: '/dashboard/admin/records-editor-operator', label: 'Editor Registros (Personal)', icon: FileClock },
       { href: '/dashboard/admin/debug', label: 'Soporte Técnico', icon: Bug },
-      { href: '/dashboard/admin/forms-mockup', label: 'Simulador Documentos', icon: FileText },
-      { href: '/dashboard/admin/bench-terminal', label: 'Terminal de Banco', icon: Tablet },
-      { href: '/dashboard/admin/sections-mockup', label: 'Calculadora Secciones', icon: Calculator },
-      { href: '/dashboard/admin/costs-mockup', label: 'Simulador de Costos', icon: HandCoins },
-      { href: '/dashboard/admin/times-lab-mockup', label: 'Lab de Tiempos', icon: Microscope },
+      { 
+        label: "Simulaciones y Lab",
+        icon: TestTube2,
+        subItems: [
+          { href: '/dashboard/admin/forms-mockup', label: 'Simulador Documentos', icon: FileText },
+          { href: '/dashboard/admin/bench-terminal', label: 'Terminal de Banco', icon: Tablet },
+          { href: '/dashboard/admin/sections-mockup', label: 'Calculadora Secciones', icon: Calculator },
+          { href: '/dashboard/admin/costs-mockup', label: 'Simulador de Costos', icon: HandCoins },
+          { href: '/dashboard/admin/times-lab-mockup', label: 'Lab de Tiempos', icon: Microscope },
+        ]
+      }
     ]
   };
 
@@ -228,15 +241,45 @@ export function DashboardNav() {
                 <CollapsibleContent>
                   <div className="pl-4 pt-1 space-y-1 border-l ml-4 border-accent/40">
                     {category.items.map(item => (
-                      <SidebarMenuItem key={item.href}>
-                        <Link href={item.href} onClick={handleLinkClick}>
-                          <SidebarMenuButton isActive={pathname === item.href} className="h-9">
-                            <item.icon className="h-4 w-4 mr-2" />
-                            <span className="text-sm">{item.label}</span>
-                            {getBadgeCount(item.id) > 0 && <SidebarMenuBadge>{getBadgeCount(item.id)}</SidebarMenuBadge>}
-                          </SidebarMenuButton>
-                        </Link>
-                      </SidebarMenuItem>
+                      <div key={item.label}>
+                        {item.subItems ? (
+                          <Collapsible className="w-full">
+                            <CollapsibleTrigger asChild>
+                              <SidebarMenuButton className="h-9 w-full justify-between group/sub">
+                                <div className="flex items-center">
+                                  <item.icon className="h-4 w-4 mr-2" />
+                                  <span className="text-sm">{item.label}</span>
+                                </div>
+                                <ChevronDown className="h-3 w-3 transition-transform group-data-[state=open]/sub:rotate-180" />
+                              </SidebarMenuButton>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                              <SidebarMenuSub className="ml-4 border-l border-muted">
+                                {item.subItems.map(sub => (
+                                  <SidebarMenuSubItem key={sub.href}>
+                                    <Link href={sub.href!} onClick={handleLinkClick}>
+                                      <SidebarMenuSubButton isActive={pathname === sub.href} className="h-8">
+                                        <sub.icon className="h-3.5 w-3.5 mr-2 opacity-70" />
+                                        <span className="text-[11px] truncate">{sub.label}</span>
+                                      </SidebarMenuSubButton>
+                                    </Link>
+                                  </SidebarMenuSubItem>
+                                ))}
+                              </SidebarMenuSub>
+                            </CollapsibleContent>
+                          </Collapsible>
+                        ) : (
+                          <SidebarMenuItem>
+                            <Link href={item.href!} onClick={handleLinkClick}>
+                              <SidebarMenuButton isActive={pathname === item.href} className="h-9">
+                                <item.icon className="h-4 w-4 mr-2" />
+                                <span className="text-sm">{item.label}</span>
+                                {getBadgeCount(item.id) > 0 && <SidebarMenuBadge>{getBadgeCount(item.id)}</SidebarMenuBadge>}
+                              </SidebarMenuButton>
+                            </Link>
+                          </SidebarMenuItem>
+                        )}
+                      </div>
                     ))}
                   </div>
                 </CollapsibleContent>

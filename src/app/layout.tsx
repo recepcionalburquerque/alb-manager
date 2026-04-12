@@ -56,19 +56,21 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `
-              window.addEventListener('error', (event) => {
-                const isChunkError = 
-                  event.message && (
-                    event.message.includes('ChunkLoadError') || 
-                    event.message.includes('Cannot find module') ||
-                    event.message.includes('Unexpected end of JSON input')
-                  );
-                
-                if (isChunkError) {
-                  console.warn('Network or session error detected, cleaning and reloading...', event.message);
-                  window.location.reload();
-                }
-              }, true);
+              (function() {
+                const recover = (err) => {
+                  const msg = err?.message || err?.reason?.message || '';
+                  if (
+                    msg.includes('ChunkLoadError') || 
+                    msg.includes('Cannot find module') || 
+                    msg.includes('Unexpected end of JSON input')
+                  ) {
+                    console.warn('Recovering from application error:', msg);
+                    window.location.reload();
+                  }
+                };
+                window.addEventListener('error', recover, true);
+                window.addEventListener('unhandledrejection', recover);
+              })();
             `,
           }}
         />
