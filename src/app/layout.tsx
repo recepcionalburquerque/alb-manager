@@ -57,8 +57,15 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               window.addEventListener('error', (event) => {
-                if (event.message && (event.message.includes('ChunkLoadError') || event.message.includes('Cannot find module'))) {
-                  console.warn('Network or build error detected, reloading...', event.message);
+                const isChunkError = 
+                  event.message && (
+                    event.message.includes('ChunkLoadError') || 
+                    event.message.includes('Cannot find module') ||
+                    event.message.includes('Unexpected end of JSON input')
+                  );
+                
+                if (isChunkError) {
+                  console.warn('Network or session error detected, cleaning and reloading...', event.message);
                   window.location.reload();
                 }
               }, true);

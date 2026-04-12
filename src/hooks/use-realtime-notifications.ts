@@ -80,8 +80,17 @@ export function useRealtimeNotifications() {
         }
 
         // Safe access to localStorage inside useEffect
-        const settings = JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}');
-        const notificationsEnabled = settings[user.id] ?? false;
+        let settings = {};
+        try {
+            const stored = localStorage.getItem(NOTIFICATION_SETTINGS_KEY);
+            if (stored && stored.trim() !== '') {
+                settings = JSON.parse(stored);
+            }
+        } catch (e) {
+            console.error("Error parsing notification settings:", e);
+        }
+        
+        const notificationsEnabled = (settings as any)[user.id] ?? false;
 
         if (!notificationsEnabled) {
             return;

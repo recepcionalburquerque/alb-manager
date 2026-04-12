@@ -1,4 +1,4 @@
-
+// src/components/user-menu.tsx
 'use client';
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -55,13 +55,16 @@ export function UserMenu() {
                     }
 
                     const storedAvatars = localStorage.getItem(AVATAR_STORAGE_KEY);
-                    if (storedAvatars) {
+                    if (storedAvatars && storedAvatars.trim() !== '') {
                         const avatars = JSON.parse(storedAvatars);
-                        setAvatar(avatars[user.id]);
+                        setAvatar(avatars[user.id] || null);
                     } else {
                         setAvatar(null);
                     }
-                } catch (e) { console.error(e); setAvatar(null); }
+                } catch (e) { 
+                    console.error("Error loading avatar from storage:", e); 
+                    setAvatar(null); 
+                }
             }
         };
 
