@@ -51,7 +51,7 @@ export default function CurrentTaskPage() {
     const [isSyncPaused, setIsSyncPaused] = useState(false);
     const appSettings = useAppSettings(); // Obtener configuración global
 
-    const handleFinishTask = useCallback(async (finalTime: number, notes: string) => {
+    const handleFinishTask = useCallback(async (finalTime: number, notas: string) => {
         if (!currentTaskInfo || !currentUser) return;
         
         const now = Date.now();
@@ -72,7 +72,7 @@ export default function CurrentTaskPage() {
 
         const isLeader = !currentTaskInfo.collaborationInfo?.isCollaborator && currentTaskInfo.collaborationInfo?.collaborators;
         if (isLeader) {
-            await finishCollaborativeTask(currentTaskInfo, notes);
+            await finishCollaborativeTask(currentTaskInfo, notas);
         } else {
             const newCompletedTask: CompletedTask = {
                 ...currentTaskInfo,
@@ -84,7 +84,7 @@ export default function CurrentTaskPage() {
                 taskName: currentTaskInfo.taskName || availableTasks.find(t => t.id === currentTaskInfo.details.task)?.label || 'N/A',
                 completionStatus: currentTaskInfo.completionStatus || 'Finalizada',
                 completionTimestamp: now,
-                notes,
+                notas,
             };
             
             await completeTask(newCompletedTask);

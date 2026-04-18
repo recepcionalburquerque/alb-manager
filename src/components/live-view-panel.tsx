@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -27,12 +26,15 @@ import type { CurrentTaskInfo, OT } from '@/lib/types';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
-const getStatusColor = (status: string) => {
+const getStatusColor = (status: string, otId?: string) => {
+    // Si es una tarea interna en proceso, usamos violeta
+    if (otId === 'TAREA-INTERNA' && status === 'En Proceso') return "bg-purple-600 text-white hover:bg-purple-600";
+    
     switch (status) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
-        case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
+        case 'Suspendida': return "bg-gray-500 text-white hover:bg-gray-500"; // Cambiado de violeta a gris
         case 'Esperando Autorización': return "bg-yellow-600 text-white hover:bg-yellow-600";
         default: return "bg-gray-400";
     }
@@ -87,7 +89,7 @@ const LiveTaskCard = ({ task, avatar }: { task: AggregatedTask, avatar: string |
                       {!task.isVarnishSession && <PriorityIcon priority={task.details.prioridad} />}
                     </div>
                     <div className="flex items-center justify-between text-sm">
-                        <Badge variant="default" className={cn(getStatusColor(task.status), "whitespace-nowrap")}>{task.status}</Badge>
+                        <Badge variant="default" className={cn(getStatusColor(task.status, task.otId), "whitespace-nowrap")}>{task.status}</Badge>
                         <div className="text-right">
                            <LiveTaskTimer task={task}/>
                            <div className="text-xs text-muted-foreground font-mono min-h-[16px]">
@@ -153,7 +155,7 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                     <PriorityIcon priority={leader.details.prioridad} />
                                 </div>
                                 <div className="flex items-center justify-between text-sm">
-                                    <Badge variant="default" className={cn(getStatusColor(leader.status))}>{leader.status}</Badge>
+                                    <Badge variant="default" className={cn(getStatusColor(leader.status, leader.otId))}>{leader.status}</Badge>
                                     <div className="text-right">
                                         <LiveTaskTimer task={{
                                             ...leader,
@@ -182,7 +184,7 @@ const CollaborationCard = ({ group, avatars }: { group: CollaborationGroup, avat
                                             {participant.userName} 
                                             {participant.uniqueId === leader.uniqueId && <span className="text-xs text-muted-foreground"> (Líder)</span>}
                                         </p>
-                                        <Badge variant="default" className={cn("text-xs", getStatusColor(participant.status))}>
+                                        <Badge variant="default" className={cn("text-xs", getStatusColor(participant.status, participant.otId))}>
                                             {participant.status}
                                         </Badge>
                                     </div>

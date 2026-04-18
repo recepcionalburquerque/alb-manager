@@ -379,7 +379,7 @@ export default function RequirementsPage() {
                                                     <TooltipContent className="max-w-xs">
                                                         <p><span className="font-semibold">Proveedor:</span> {req.purchaseProvider}</p>
                                                         <p><span className="font-semibold">Costo:</span> {req.purchaseCost ? `$${req.purchaseCost.toLocaleString('es-AR')}` : 'N/A'}</p>
-                                                        {req.purchaseNotes && <p className="mt-2"><span className="font-semibold">Notas:</span> {req.purchaseNotes}</p>}
+                                                        {req.purchaseNotas && <p className="mt-2"><span className="font-semibold">Notas:</span> {req.purchaseNotas}</p>}
                                                     </TooltipContent>
                                                 </Tooltip>
                                             </TooltipProvider>
@@ -467,7 +467,7 @@ export default function RequirementsPage() {
                                                     <p className="font-semibold">Info. de Compra:</p>
                                                     <p><span className="text-muted-foreground">Proveedor:</span> {req.purchaseProvider}</p>
                                                     <p><span className="text-muted-foreground">Costo:</span> {req.purchaseCost ? `$${req.purchaseCost.toLocaleString('es-AR')}` : 'N/A'}</p>
-                                                    {req.purchaseNotes && <p><span className="text-muted-foreground">Notas:</span> {req.purchaseNotes}</p>}
+                                                    {req.purchaseNotas && <p><span className="text-muted-foreground">Notas:</span> {req.purchaseNotas}</p>}
                                                 </div>
                                             </>
                                         )}

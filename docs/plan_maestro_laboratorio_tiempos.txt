@@ -1,0 +1,45 @@
+PLAN MAESTRO: LABORATORIO DE TIEMPOS E INTELIGENCIA DE DATOS
+===========================================================
+
+1. OBJETIVO PRINCIPAL
+---------------------
+Evolucionar el sistema de calificación de rendimiento de los operarios de una tabla estática (basada solo en potencia) a una matriz dinámica multivariable (Tipo de Equipo, Potencia, RPM y Tarea). El objetivo es garantizar evaluaciones justas, precisas y basadas en la realidad técnica de cada trabajo.
+
+2. EL MODELO DE DATOS (Inteligencia Pasiva)
+-------------------------------------------
+- Estructura de Llave Compuesta: TIPO_POTENCIA_RPM_TAREA.
+- Captura Orgánica: El sistema no requiere una carga manual inicial de las ~32,000 combinaciones posibles. La base de datos se poblará a medida que los equipos reales pasen por el taller ("Lotería de Bolillas").
+- Red de Seguridad (Fallback): Si una combinación específica no existe (ej: Bomba 10HP 1500RPM), el sistema usará el tiempo de "Motor 10HP 1500RPM" como referencia inicial.
+- Marcado de Referencia: Los tiempos de referencia se mostrarán en cursiva/gris con una advertencia visual indicando que es un dato estimado y requiere captura real.
+
+3. PUNTOS DE CAPTURA (UI/UX)
+----------------------------
+A. Panel Administrador (Resumen de OTs):
+   - Ubicación: Dentro del acordeón de tareas de cada OT.
+   - Gatillo Visual: Aparecerá un pequeño botón (ícono de Database o Microscopio) junto al "T. Esperado".
+   - Condición de Aparición: 
+     1. Si el tiempo es N/A o 0.
+     2. Si el tiempo real se desvía más de un 15% (parámetro configurable) del tiempo ideal actual.
+   - Dialog de Acción: 
+     - Título: "Establecer Estándar de Tiempo".
+     - Muestra la combinación técnica y el tiempo real registrado.
+     - Opción 1: "Adoptar Tiempo Real" (botón rápido).
+     - Opción 2: "Fijar Manualmente" (campo para redondear valores, ej: de 12h 45m a 12h 0m).
+
+B. Sección "Laboratorio de Tiempos" (Página Nueva):
+   - Ubicación: /dashboard/admin/ideal-times-lab
+   - Función: Torre de control para el análisis profundo.
+   - Filtros: Buscador por Equipo, Potencia, RPM y Tarea.
+   - Datos de Respaldo: Muestra el Ideal Actual vs. Promedio Real Histórico, volumen de casos realizados y el "Operario Estrella" (mejor tiempo registrado).
+
+4. LÓGICA DE INTEGRIDAD
+-----------------------
+- Efecto Snapshot: La calificación (Lento/Normal/Eficiente) se graba como una "foto" al finalizar la tarea. Cambios posteriores en el estándar maestro no afectarán retroactivamente el historial de los operarios para evitar conflictos administrativos.
+- Normalización de RPM: El sistema unificará valores próximos (ej: 1450, 1475 -> 1500 RPM) para mantener la consistencia de las carpetas de datos.
+
+5. CONSTANTES DE CONFIGURACIÓN
+------------------------------
+- Tolerancia de Alerta: 15% (Definido en el código para fácil ajuste futuro).
+- Margen de desvío de RPM: +/- 5%.
+
+ESTADO: Planificación completada. Listo para diseño de base de datos (idealTimesV2).

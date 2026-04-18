@@ -42,6 +42,7 @@ export interface UserSession {
   taskId?: string | null; // uniqueId of the parent task
   taskName?: string | null;
   reason?: string | null; // For pauses
+  ratePerHour?: number | null; // NEW: Captured rate at the time of work
   processedAt: number; // Log timestamp
 }
 
@@ -213,7 +214,7 @@ export interface CurrentTaskInfo {
   }
   elapsedTime?: number; 
   originalSuggestedTime?: number | null; 
-  notes?: string;
+  notas?: string;
   varnishBatchOtIds?: string[];
   collaborationInfo?: {
       isCollaborator?: boolean;
@@ -364,11 +365,12 @@ export interface Pedido {
 
 export interface SparePartItem {
   id: string; // Unique ID for the item row (e.g., 'rodamiento_lm_1')
-  solicitado_label: string; // What the coordinator asked for (e.g., 'Rodamiento LM')
-  entregado_value: string; // What the buyer is providing (e.g., '6203 2RS SKF')
-  entregado_stockId: string | null; // The unique ID of the item in the stock collection (e.g., '6203-2RS-C3-SKF')
-  reservado: boolean; // Replaces 'completed'
-  notes?: string;
+  solicitado_label: string; // What the item is (technical category, e.g., 'Rodamiento LM')
+  solicitado_value: string; // NEW: What the coordinator actually requested (e.g., '6203 2RS C3')
+  entregado_value: string; // What the buyer is providing (defaults to solicitado_value)
+  entregado_stockId: string | null; // The unique ID of the item in the stock collection
+  reservado: boolean; 
+  notas?: string;
 }
 
 
@@ -396,6 +398,7 @@ export interface HistorialMovimientoAlmacen {
   categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador' | 'sello' | 'impulsor';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
+  costoUnitario?: number; // Captura histórica del costo al momento del movimiento
   otInfo?: {
     id: string;
     cliente: string;
@@ -645,6 +648,8 @@ export interface SelloIngresoData extends MovimientoBase {
 
 export interface AppSettings {
   horaDeSuspensionAutomatica: string;
+  costoRevision?: number; // Nuevo
+  costoArmado?: number;   // Nuevo
 }
 
 export interface TaskAverage {
@@ -690,6 +695,8 @@ export interface TimelineEvent {
 export interface DailyBreakdownEntry {
     date: string; // YYYY-MM-DD
     operativeHours: number;
+    internalHours: number; // New: Step 1 Separation
+    pausedHours: number; // New: For Operative Calculation
     deadHours: number;
     performance: "Eficiente" | "Normal" | "Lento" | "N/A";
 }
@@ -697,12 +704,35 @@ export interface DailyBreakdownEntry {
 export interface AggregatedActivity {
     totalTasks: number;
     operativeTimeHours: number;
+    internalTimeHours: number; // New: Step 1 Separation
     pausedTimeHours: number;
     lunchTimeHours: number;
     deadTimeHours: number;
     avgPerformance: "Eficiente" | "Normal" | "Lento" | "N/A";
     pausesByReason: Record<string, number>;
     dailyBreakdown: DailyBreakdownEntry[];
+}
+
+// --- Cost Management Types ---
+
+export interface OtCostDetails {
+  ot: OT;
+  materiales: HistorialMovimientoAlmacen[];
+  manoDeObra: {
+    sessionId: string;
+    taskName: string;
+    userName: string;
+    startTime: number;
+    endTime: number;
+    duration: number; // in seconds
+    ratePerHour: number;
+    subtotal: number;
+  }[];
+  totales: {
+    materiales: number;
+    manoDeObra: number;
+    total: number;
+  };
 }
 
 // --- Form and other specific types ---
@@ -715,7 +745,7 @@ export interface RequirementFormData {
     status?: Requirement['status'];
     purchaseProvider?: string;
     purchaseCost?: number;
-    purchaseNotes?: string;
+    purchaseNotas?: string;
     imageUrls?: string[];
 }
 

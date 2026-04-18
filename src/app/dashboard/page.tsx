@@ -19,7 +19,7 @@ export default function DashboardRedirect() {
                 router.replace('/dashboard/admin');
                 break;
             case 'Coordinador':
-                router.replace('/dashboard/admin/calendar');
+                router.replace('/dashboard/admin');
                 break;
             case 'Comprador':
                 router.replace('/dashboard/repuestos');

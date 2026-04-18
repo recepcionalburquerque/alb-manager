@@ -69,7 +69,8 @@ interface AggregatedTaskInfo {
     taskType: string;
     taskLabel: string;
     totalActualTime: number; // in hours
-    suggestedTime: number | null; // in hours
+    suggestedTime: number | null; // in hours (Current Master Time)
+    originalSnapshotTime?: number | null; // The time saved at creation (for tooltip)
     performance: string;
     participants: { userId: string; userName: string; totalTime: number; }[];
     isMecanizado: boolean;
@@ -96,6 +97,13 @@ function PaginatedOtSummary() {
     const [currentPage, setCurrentPage] = useState(1);
 
     const hpOptions = useMemo(() => Object.keys(suggestedTimes), []);
+
+    // Ideal times map for quick lookup
+    const idealTimesMap = useMemo(() => {
+        const map = new Map<string, IdealTime>();
+        idealTimes.forEach(it => map.set(it.id, it));
+        return map;
+    }, [idealTimes]);
 
     // ESCALÓN 13: Lógica de Consulta Segmentada Inteligente
     useEffect(() => {
@@ -224,14 +232,24 @@ function PaginatedOtSummary() {
                     totalTime: totalTime / 3600, 
                 }));
     
-                const suggestedTime = firstSegment.originalSuggestedTime ?? firstSegment.suggestedTime ?? null;
-    
+                // --- INVERSIÓN DE LÓGICA DE TIEMPOS ---
+                // 1. Obtener la verdad actual del laboratorio
+                const idealTimeId = `${ot.power}-${taskType}`;
+                const currentIdeal = idealTimesMap.get(idealTimeId)?.time ?? null;
+                
+                // 2. Obtener la foto histórica guardada en la tarea
+                const originalSnapshot = firstSegment.originalSuggestedTime ?? firstSegment.suggestedTime ?? null;
+
+                // 3. PRIORIDAD: Siempre mostrar el valor del laboratorio si existe
+                const effectiveSuggested = currentIdeal ?? originalSnapshot;
+
                 return {
                     taskType: firstSegment.details.task,
                     taskLabel: firstSegment.taskName || 'N/A',
                     totalActualTime: totalActualTimeSeconds / 3600,
-                    suggestedTime: suggestedTime,
-                    performance: getPerformanceFromTimes(suggestedTime, totalActualTimeSeconds / 3600),
+                    suggestedTime: effectiveSuggested, 
+                    originalSnapshotTime: originalSnapshot, // Guardamos para el tooltip
+                    performance: getPerformanceFromTimes(effectiveSuggested, totalActualTimeSeconds / 3600),
                     participants,
                     isMecanizado: firstSegment.details.task === 'mecanizado_torneria',
                     isCollaboration,
@@ -249,14 +267,8 @@ function PaginatedOtSummary() {
     
             return { ...ot, tasks: aggregatedTasks, totalExpectedTime, totalRealTime, performance, interventions };
         });
-    }, [paginatedOts, tasksForOts]);
+    }, [paginatedOts, tasksForOts, idealTimesMap]);
 
-
-    const idealTimesMap = useMemo(() => {
-        const map = new Map<string, IdealTime>();
-        idealTimes.forEach(it => map.set(it.id, it));
-        return map;
-    }, [idealTimes]);
     
     const getDisplayRpm = (ot: { rpm?: string, customRpm?: string }) => {
         if (ot.rpm === 'Otras' && ot.customRpm) return `${ot.customRpm} RPM`;
@@ -411,9 +423,8 @@ function PaginatedOtSummary() {
                                     </TableHeader>
                                     <TableBody>
                                        {ot.tasks.length > 0 ? ot.tasks.map((task, index) => {
-                                            const idealTimeId = `${ot.power}-${task.taskType}`;
-                                            const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
-                                            const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
+                                            // El tooltip aparece si el tiempo ideal actual es distinto al que se grabó originalmente
+                                            const isOutdated = task.originalSnapshotTime !== undefined && task.suggestedTime !== task.originalSnapshotTime;
                                             return (
                                                <React.Fragment key={index}>
                                                     <TableRow>
@@ -448,11 +459,27 @@ function PaginatedOtSummary() {
                                                             </TooltipProvider>
                                                         </TableCell>
                                                         <TableCell>{formatHoursAndMinutes(task.totalActualTime)}</TableCell>
-                                                        <TableCell className="hidden md:table-cell items-center gap-1">
-                                                            {formatHoursAndMinutes(task.suggestedTime)}
-                                                            {isOutdated && (
-                                                                <TooltipProvider><Tooltip><TooltipTrigger><Info className="h-4 w-4 text-muted-foreground cursor-help" /></TooltipTrigger><TooltipContent><p>Tiempo ideal actualizado. Valor actual: {formatHoursAndMinutes(currentIdealTime)}</p></TooltipContent></Tooltip></TooltipProvider>
-                                                            )}
+                                                        <TableCell className="hidden md:table-cell">
+                                                            <div className="flex items-center gap-1">
+                                                                {/* Mostramos la verdad actual del laboratorio */}
+                                                                {formatHoursAndMinutes(task.suggestedTime)}
+                                                                {isOutdated && (
+                                                                    <TooltipProvider>
+                                                                        <Tooltip>
+                                                                            <TooltipTrigger>
+                                                                                <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                                            </TooltipTrigger>
+                                                                            <TooltipContent>
+                                                                                <p>
+                                                                                    {task.originalSnapshotTime === null 
+                                                                                        ? `Referencia establecida: ${formatHoursAndMinutes(task.suggestedTime)}`
+                                                                                        : `Tiempo ideal actualizado. Original: ${formatHoursAndMinutes(task.originalSnapshotTime)}`}
+                                                                                </p>
+                                                                            </TooltipContent>
+                                                                        </Tooltip>
+                                                                    </TooltipProvider>
+                                                                )}
+                                                            </div>
                                                         </TableCell>
                                                         <TableCell><Badge variant="default" className={getPerformanceColor(task.performance)}>{task.performance}</Badge></TableCell>
                                                     </TableRow>

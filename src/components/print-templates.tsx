@@ -13,11 +13,13 @@ import {
     Activity,
     Cable,
     ShieldCheck,
-    Check
+    Check,
+    Scissors
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import type { OT, RegistroBanco, RegistroBancoMediciones } from '@/lib/types';
 import { format } from 'date-fns';
+import { Separator } from '@/components/ui/separator';
 
 // --- Shared Internal UI Helpers ---
 
@@ -56,7 +58,7 @@ const formatBoolean = (val: boolean | undefined | null): string => {
 const isItemChecked = (val: any): boolean => {
     if (typeof val === 'boolean') return val;
     if (val && typeof val === 'object') {
-        return val.status === 'ok' || val.status === 'change';
+        return val.status === 'ok' || val.status === 'change' || val.checked === true;
     }
     return false;
 };
@@ -183,7 +185,6 @@ const MeasurementTable = ({ title, data, labels = ['U/V', 'U/W', 'V/W'] }: { tit
         </div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
-            {/* Values: mapeo inteligente basado en las llaves estandarizadas */}
             <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uv || ''}</div>
             <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.uw || ''}</div>
             <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.vw || ''}</div>
@@ -198,7 +199,6 @@ const MiniTable = ({ title, data, labels }: { title: string, data?: RegistroBanc
         </div>
         <div className="grid grid-cols-3 text-center text-[9px]">
             {labels.map(l => <div key={l} className="border-r last:border-r-0 border-gray-800 font-bold py-1 text-muted-foreground">{l}</div>)}
-            {/* Values: mapeo flexible para masa, consumo y resistencia */}
             <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.umasa || data?.l1 || data?.ux || ''}</div>
             <div className="border-t border-r border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.vmasa || data?.l2 || data?.vy || ''}</div>
             <div className="border-t border-gray-800 h-7 bg-white flex items-center justify-center font-mono text-[11px]">{data?.wmasa || data?.l3 || data?.wz || ''}</div>
@@ -235,6 +235,38 @@ const MultiCheckItem = ({ label, data, options = ['LM', 'LOM'] }: { label: strin
     </div>
 );
 
+const MachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: { 
+    label: string, 
+    lmChecked?: boolean, 
+    lomChecked?: boolean, 
+    lmNote?: string, 
+    lomNote?: string 
+}) => (
+    <div className="flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0">
+        <span className="text-[8px] font-bold text-gray-700 uppercase mb-1">{label}</span>
+        <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-1.5 flex-1">
+                <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                    {lmChecked && <Check className="h-3 w-3 text-primary" />}
+                </div>
+                <span className="text-[7px] font-black text-muted-foreground">LM</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                    <span className="absolute bottom-0 left-1 text-[10px] font-black text-primary leading-none uppercase">{lmNote}</span>
+                </div>
+            </div>
+            <div className="flex items-center gap-1.5 flex-1">
+                <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                    {lomChecked && <Check className="h-3 w-3 text-primary" />}
+                </div>
+                <span className="text-[7px] font-black text-muted-foreground">LOM</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                    <span className="absolute bottom-0 left-1 text-[10px] font-black text-primary leading-none uppercase">{lomNote}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+);
+
 const BearingItem = ({ label, data }: { label: string, data?: any }) => (
     <div className="flex flex-col px-2 py-1.5 border-b border-gray-400 last:border-b-0">
         <div className="flex items-center justify-between">
@@ -259,7 +291,83 @@ const SparePartRow = ({ label, data }: { label: string, data?: any }) => (
     </div>
 );
 
+// --- Entry Receipt Specific Components ---
+
+const EntryStub = ({ title, ot, showSignature = false, costBudget, costAssembly }: { 
+    title: string, 
+    ot: OT, 
+    showSignature?: boolean, 
+    costBudget?: number, 
+    costAssembly?: number 
+}) => {
+    const budgetVal = costBudget ? `$ ${costBudget.toLocaleString('es-AR')}` : "$ .........";
+    const assemblyVal = costAssembly ? `$ ${costAssembly.toLocaleString('es-AR')}` : "$ .........";
+
+    return (
+        <div className="flex flex-col h-full bg-white relative">
+            <VoucherHeader title={title} otId={ot.id} date={ot.milestones?.ingreso} />
+            <EquipmentDataBlock ot={ot} />
+            <DiagnosisBlock ot={ot} />
+            
+            <div className="mt-2 space-y-4">
+                <div className="p-3 border-2 border-primary/20 rounded-xl bg-primary/5 text-[9px] leading-relaxed text-primary/80 italic font-medium">
+                    <p className="mb-2">
+                        Una vez entregado el presupuesto, si el cliente decide no autorizar la reparacion, dicho presupuesto tendrá un costo de <strong className="text-primary font-black underline">{budgetVal}</strong> y el trabajo sera entregado desarmado.
+                    </p>
+                    <p className="mb-2">
+                        En caso de necesitar el armado, tendrá un costo de <strong className="text-primary font-black underline">{assemblyVal} adicionales</strong>. El cliente cuenta con un plazo de 15 DIAS para el retiro, caso contrario deberá abonar una estadía del 5% sobre lo cotizado.
+                    </p>
+                    <p className="font-black text-primary uppercase border-t border-primary/20 pt-2 text-center tracking-tighter">
+                        PASADO LOS 30 DIAS TODO TRABAJO PERDERA DERECHO A RECLAMO
+                    </p>
+                </div>
+
+                {showSignature && (
+                    <div className="flex justify-end pt-2">
+                        <div className="border-2 border-dashed border-gray-400 rounded-2xl p-4 text-center bg-gray-50/50 w-[250px]">
+                            <div className="h-16 flex items-end justify-center mb-2">
+                                <div className="w-32 border-b-2 border-gray-900"></div>
+                            </div>
+                            <span className="text-[8px] font-black text-gray-900 uppercase block mb-1">FIRMA</span>
+                            <div className="flex flex-col gap-1 text-[7px] text-gray-500 font-bold uppercase text-left opacity-70">
+                                <span>ACLARACIÓN: .......................................</span>
+                                <span>DNI: ......................................................</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            <footer className="mt-auto flex justify-between items-center border-t border-gray-200 pt-2 text-muted-foreground opacity-50">
+                <div className="text-[7px] font-black italic">ALB MANAGER • COMPROBANTE DE INGRESO</div>
+                <div className="text-[7px] font-bold">Original: {showSignature ? 'Administración' : 'Cliente'}</div>
+            </footer>
+        </div>
+    );
+};
+
 // --- Real Document Components ---
+
+export const EntryReceipt = ({ ot, costBudget, costAssembly }: { ot: OT, costBudget?: number, costAssembly?: number }) => {
+    return (
+        <div className="flex flex-col w-[210mm] min-h-[297mm] mx-auto p-8 text-black leading-tight bg-white gap-8 print:shadow-none print:m-0 print:w-full">
+            <div className="flex-1 relative pb-8">
+                <EntryStub title="COMPROBANTE DE INGRESO (ORIGINAL - CLIENTE)" ot={ot} costBudget={costBudget} costAssembly={costAssembly} />
+                <div className="absolute -bottom-4 left-0 right-0 flex items-center justify-center gap-4">
+                    <Separator className="flex-1 bg-gray-300 h-px border-dashed" />
+                    <div className="flex items-center gap-2 text-gray-400">
+                        <Scissors className="h-4 w-4" />
+                        <span className="text-[8px] font-black uppercase tracking-widest">CORTAR AQUÍ</span>
+                    </div>
+                    <Separator className="flex-1 bg-gray-300 h-px border-dashed" />
+                </div>
+            </div>
+            <div className="flex-1 pt-4">
+                <EntryStub title="COMPROBANTE DE INGRESO (DUPLICADO - ADMIN)" ot={ot} showSignature costBudget={costBudget} costAssembly={costAssembly} />
+            </div>
+        </div>
+    );
+};
 
 export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => {
     const reg = ot.registroBanco;
@@ -319,17 +427,33 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <MultiCheckItem label="ENCAMIZAR TAPA/ROD." data={reg?.mecanizado.items.encamizar_tapa} />
-                            <MultiCheckItem label="RELLENAR EJE/ROD" data={reg?.mecanizado.items.rellenar_eje} />
-                            <MultiCheckItem label="REPARAR EJE/RETEN" data={reg?.mecanizado.items.reparar_eje_reten} />
-                            <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={reg?.mecanizado.items.ajuste_polea?.checked} />
-                            <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={reg?.mecanizado.items.ajuste_ventilador?.checked} />
+                            <MachiningRowCompact 
+                                label="ENCAMIZAR TAPA / RODAMIENTO" 
+                                lmChecked={reg?.mecanizado.items.encamizar_tapa?.lm}
+                                lomChecked={reg?.mecanizado.items.encamizar_tapa?.lom}
+                                lmNote={reg?.mecanizado.items.encamizar_tapa?.notas_lm}
+                                lomNote={reg?.mecanizado.items.encamizar_tapa?.notas_lom}
+                            />
+                            <MachiningRowCompact 
+                                label="RELLENAR EJE / RODAMIENTO" 
+                                lmChecked={reg?.mecanizado.items.rellenar_eje?.lm}
+                                lomChecked={reg?.mecanizado.items.rellenar_eje?.lom}
+                                lmNote={reg?.mecanizado.items.rellenar_eje?.notas_lm}
+                                lomNote={reg?.mecanizado.items.rellenar_eje?.notas_lom}
+                            />
+                            <MachiningRowCompact 
+                                label="REPARAR EJE / RETÉN" 
+                                lmChecked={reg?.mecanizado.items.reparar_eje_reten?.lm}
+                                lomChecked={reg?.mecanizado.items.reparar_eje_reten?.lom}
+                                lmNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lm}
+                                lomNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lom}
+                            />
                         </div>
                         <div className="flex flex-col">
+                            <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={reg?.mecanizado.items.ajuste_polea?.checked} />
+                            <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={reg?.mecanizado.items.ajuste_ventilador?.checked} />
                             <CheckItem label="SOLDAR PATA" isChecked={reg?.mecanizado.items.soldar_pata?.checked} />
                             <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" isChecked={reg?.mecanizado.items.encamizar_eje_inox?.checked} />
-                            <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" isChecked={reg?.mecanizado.items.rellenar_eje_inox?.checked} />
-                            <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" isChecked={reg?.mecanizado.items.encamizar_aloj_sello?.checked} />
                             <div className="flex items-center justify-between px-2 py-1 flex-1">
                                 <span className="text-[8px] font-bold text-gray-700 uppercase">OTROS:</span>
                                 <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-3 font-mono text-[10px] px-1">{reg?.mecanizado.otros}</div>
@@ -403,13 +527,6 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                         <MiniTable title="Resistencia Salida" labels={['U-X', 'V-Y', 'W-Z']} data={reg?.calidad.mediciones.resistencia} />
                     </div>
                 </div>
-                <div className="mt-auto pt-4 flex justify-between items-end border-t border-gray-800">
-                    <div className="text-[8px] font-black italic">ALB MANAGER • SISTEMA DE GESTIÓN TÉCNICA</div>
-                    <div className="border-2 border-dashed border-gray-800 rounded-lg w-[220px] py-2 text-center">
-                        <span className="text-[8px] font-bold text-gray-400 uppercase block mb-4">Firma Responsable Calidad</span>
-                        <div className="w-36 border-b border-gray-800 mx-auto"></div>
-                    </div>
-                </div>
             </section>
         </PrintContainer>
     );
@@ -425,7 +542,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
             
             <div className="mb-2 p-2 border border-gray-800 rounded bg-gray-50 flex items-center gap-3">
                 <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.inspeccion.observaciones}</div>
             </div>
 
             <section className="mb-2">
@@ -456,12 +573,12 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="p-1.5 border-t border-gray-800 flex items-center gap-2">
                             <span className="text-[8px] font-bold uppercase">OTROS:</span>
-                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.inspeccion.observaciones}</div>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.mecanizado.otros}</div>
                         </div>
                     </div>
                     <div className="w-[320px] space-y-2">
                         <MeasurementTable title="Aislación entre fases (Entrada)" labels={['U/V', 'U/W', 'V/W']} data={reg?.inspeccion.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa (Entrada)" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                        <MiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.aislacion_masa} />
                         <MiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.genera} />
                     </div>
                 </div>
@@ -480,7 +597,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                 </div>
                 <div className="mt-1.5 p-1.5 bg-white border border-gray-800 rounded flex items-center gap-2">
                     <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA BOBINADO:</span>
-                    <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
+                    <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.bobinado.aislante_cuña}</div>
                 </div>
             </div>
 
@@ -492,16 +609,16 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         <div className="grid grid-cols-2 gap-2">
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA VACÍO</span>
-                                <div className="w-4 h-4 border border-gray-800"></div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.vacio) && <Check className="h-3 w-3" />}</div>
                             </div>
                             <div className="p-1.5 border border-gray-800 rounded bg-white h-8 flex items-center justify-between px-3">
                                 <span className="text-[8px] font-bold uppercase">PRUEBA CARGA</span>
-                                <div className="w-4 h-4 border border-gray-800"></div>
+                                <div className="w-4 h-4 border border-gray-800 flex items-center justify-center">{isItemChecked(reg?.calidad.checklist.carga) && <Check className="h-3 w-3" />}</div>
                             </div>
                         </div>
                         <div className="p-1.5 border border-gray-800 rounded bg-white flex items-center gap-2 h-8">
                             <span className="text-[8px] font-bold uppercase">CONTROL FINAL:</span>
-                            <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
+                            <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]"></div>
                         </div>
                         <div className="p-2 border border-gray-800 rounded bg-white flex-grow min-h-[60px]">
                             <span className="text-[8px] font-bold uppercase opacity-70">NOTA ENSAYO:</span>
@@ -510,7 +627,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                     </div>
                     <div className="w-[320px] space-y-2">
                         <MeasurementTable title="Aislación Salida" labels={['U/V', 'U/W', 'V/W']} data={reg?.calidad.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa" labels={['U/Masa', 'V/Masa', 'W/Masa']} data={reg?.calidad.mediciones.aislacion_masa} />
+                        <MiniTable title="Aislación a masa" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.aislacion_masa} />
                         <MiniTable title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.genera} />
                     </div>
                 </div>
@@ -703,20 +820,12 @@ export const WindingVoucher = ({ ot }: { ot: OT }) => {
                 <span className="text-[8px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-1">Notas:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-24"></div>
             </div>
-
-            <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-2 text-muted-foreground">
-                <div className="text-[8px] font-black italic uppercase">ALB MANAGER • VALE DE BOBINADO</div>
-                <div className="w-48 border-b border-gray-800"></div>
-            </footer>
-            
-            <div className="mt-8 border-t border-dashed border-gray-400 w-full relative">
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white px-3 text-[9px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
-            </div>
         </PrintContainer>
     );
 };
 
 export const MachiningVoucher = ({ ot }: { ot: OT }) => {
+    const reg = ot.registroBanco;
     return (
         <PrintContainer>
             <VoucherHeader title="Vale de Autorización: MECANIZADO" otId={ot.id} date={ot.milestones?.aprobacion} />
@@ -727,34 +836,43 @@ export const MachiningVoucher = ({ ot }: { ot: OT }) => {
                 <SectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
                 <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <MultiCheckItem label="ENCAMIZAR TAPA/ROD." data={ot.registroBanco?.mecanizado.items.encamizar_tapa} />
-                        <MultiCheckItem label="RELLENAR EJE/ROD" data={ot.registroBanco?.mecanizado.items.rellenar_eje} />
-                        <MultiCheckItem label="REPARAR EJE/RETEN" data={ot.registroBanco?.mecanizado.items.reparar_eje_reten} />
-                        <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={ot.registroBanco?.mecanizado.items.ajuste_polea?.checked} />
-                        <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={ot.registroBanco?.mecanizado.items.ajuste_ventilador?.checked} />
+                        <MachiningRowCompact 
+                            label="ENCAMIZAR TAPA / RODAMIENTO" 
+                            lmChecked={reg?.mecanizado.items.encamizar_tapa?.lm}
+                            lomChecked={reg?.mecanizado.items.encamizar_tapa?.lom}
+                            lmNote={reg?.mecanizado.items.encamizar_tapa?.notas_lm}
+                            lomNote={reg?.mecanizado.items.encamizar_tapa?.notas_lom}
+                        />
+                        <MachiningRowCompact 
+                            label="RELLENAR EJE / RODAMIENTO" 
+                            lmChecked={reg?.mecanizado.items.rellenar_eje?.lm}
+                            lomChecked={reg?.mecanizado.items.rellenar_eje?.lom}
+                            lmNote={reg?.mecanizado.items.rellenar_eje?.notas_lm}
+                            lomNote={reg?.mecanizado.items.rellenar_eje?.notas_lom}
+                        />
+                        <MachiningRowCompact 
+                            label="REPARAR EJE / RETÉN" 
+                            lmChecked={reg?.mecanizado.items.reparar_eje_reten?.lm}
+                            lomChecked={reg?.mecanizado.items.reparar_eje_reten?.lom}
+                            lmNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lm}
+                            lomNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lom}
+                        />
+                        <CheckItem label="REPARAR EJE AJUSTE POLEA" isChecked={reg?.mecanizado.items.ajuste_polea?.checked} />
                     </div>
                     <div className="flex flex-col">
-                        <CheckItem label="SOLDAR PATA" isChecked={ot.registroBanco?.mecanizado.items.soldar_pata?.checked} />
-                        <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" isChecked={ot.registroBanco?.mecanizado.items.encamizar_eje_inox?.checked} />
-                        <CheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" isChecked={ot.registroBanco?.mecanizado.items.rellenar_eje_inox?.checked} />
-                        <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" isChecked={ot.registroBanco?.mecanizado.items.encamizar_aloj_sello?.checked} />
+                        <CheckItem label="REPARAR EJE AJUSTE VENTILADOR" isChecked={reg?.mecanizado.items.ajuste_ventilador?.checked} />
+                        <CheckItem label="SOLDAR PATA" isChecked={reg?.mecanizado.items.soldar_pata?.checked} />
+                        <CheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" isChecked={reg?.mecanizado.items.encamizar_eje_inox?.checked} />
+                        <CheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" isChecked={reg?.mecanizado.items.encamizar_aloj_sello?.checked} />
+                        <div className="flex flex-col px-2 py-1 flex-1 bg-gray-50/30">
+                            <span className="text-[7px] font-black text-muted-foreground uppercase mb-1">OTROS / ESPECIALES:</span>
+                            <p className="text-[9px] font-mono leading-tight px-1">{reg?.mecanizado.otros}</p>
+                        </div>
                     </div>
                 </div>
             </section>
-
-            <div className="mt-4 p-2 border border-gray-800 rounded flex items-start gap-3 min-h-[150px] mb-8 bg-gray-50/30">
-                <span className="text-[8px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-1">Otros / Pedidos No Convencionales:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-28 font-mono text-[10px] px-2">{ot.registroBanco?.mecanizado.otros}</div>
-            </div>
-
-            <footer className="mt-auto flex justify-between items-end border-t border-gray-800 pt-2 text-muted-foreground">
-                <div className="text-[8px] font-black italic uppercase">ALB MANAGER • VALE DE MECANIZADO</div>
-                <div className="w-48 border-b border-gray-800"></div>
-            </footer>
             
-            <div className="mt-8 border-t border-dashed border-gray-400 w-full relative">
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-white px-3 text-[9px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
-            </div>
+            
         </PrintContainer>
     );
 };

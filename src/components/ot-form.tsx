@@ -262,14 +262,20 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     };
 
     const handleFormSubmit = (data: OtFormData) => {
-        if (!data.mecanizadoSubTasks?.includes('otros')) {
-            data.mecanizadoOtros = '';
-        }
-        
-        const powerValue = data.power.trim();
-        if (powerValue && !isNaN(parseFloat(powerValue)) && !/hp/i.test(powerValue)) {
-            data.power = `${powerValue} HP`;
-        }
+        // Sanitizar campos opcionales para evitar errores 'undefined' en Firestore
+        const dataToSubmit = {
+            ...data,
+            modelo: data.modelo || "",
+            codCliente: data.codCliente || "",
+            customRpm: data.customRpm || "",
+            fallaAparente: data.fallaAparente || "",
+            trabajoSolicitado: data.trabajoSolicitado || "",
+            observaciones: data.observaciones || "",
+            mecanizadoOtros: data.mecanizadoSubTasks?.includes('otros') ? (data.mecanizadoOtros || "") : "",
+            contactoNombre: data.contactoNombre || "",
+            contactoTel: data.contactoTel || "",
+            deliveryDate: data.deliveryDate ? data.deliveryDate.getTime() : null,
+        };
 
         if (data.marca) {
             try {
@@ -284,11 +290,6 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             }
         }
         
-        const dataToSubmit = {
-            ...data,
-            deliveryDate: data.deliveryDate ? data.deliveryDate.getTime() : null,
-        };
-
         const finalData = initialData ? { ...initialData, ...dataToSubmit } : dataToSubmit;
         onSubmit(finalData);
         if (!initialData) {

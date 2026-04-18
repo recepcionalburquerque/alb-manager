@@ -1,3 +1,4 @@
+
 // src/app/dashboard/admin/records-editor-operator/page.tsx
 'use client';
 
@@ -103,7 +104,11 @@ function RecordsEditorInner() {
                     to: selectedDateRange.to || selectedDateRange.from!
                 };
                 const data = await getOperatorDailyTimeline(selectedOperatorId, range);
-                const filteredData = data.filter(event => event.duration === null || (event.duration && event.duration > 0));
+                // FILTRO DE SEGURIDAD: Solo mostrar eventos reales (trabajo, pausa, almuerzo) con duración
+                const filteredData = data.filter(event => 
+                    ['task', 'pause', 'lunch', 'suspension'].includes(event.type) && 
+                    (event.duration === null || (event.duration && event.duration > 0))
+                );
                 setTimelineData(filteredData);
             } catch (err) {
                 console.error("Failed to fetch timeline:", err);
@@ -295,7 +300,9 @@ function RecordsEditorInner() {
 
              <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                 <DialogContent>
-                    <DialogHeader><DialogTitle>Editar Sesión de Tiempo</DialogTitle></DialogHeader>
+                    <DialogHeader>
+                        <DialogTitle>Editar Sesión de Tiempo</DialogTitle>
+                    </DialogHeader>
                     <div className="space-y-4 py-4">
                         <div className="grid gap-2"><Label htmlFor="start-time">Inicio</Label><Input id="start-time" type="datetime-local" value={editedTimes.startTime} onChange={e => setEditedTimes(prev => ({ ...prev, startTime: e.target.value }))} /></div>
                         <div className="grid gap-2"><Label htmlFor="end-time">Fin</Label><Input id="end-time" type="datetime-local" value={editedTimes.endTime} onChange={e => setEditedTimes(prev => ({ ...prev, endTime: e.target.value }))} disabled={!editingEvent?.endTime} /></div>
@@ -345,7 +352,7 @@ function RecordsEditorInner() {
 }
 
 const AddSessionDialog = ({ isOpen, onOpenChange, userId, selectedDate, onSessionAdded }: { 
-    isOpen: boolean; 
+    isOpen: boolean, 
     onOpenChange: (open: boolean) => void;
     userId: string;
     selectedDate: Date | null;

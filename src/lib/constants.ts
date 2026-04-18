@@ -13,19 +13,21 @@ export const tensionOptions = ['220V', '380V', 'Otras'];
 
 export const equipmentTypes = [
   { id: 'motor', label: 'Motor' },
-  { id: 'bomba', label: 'Bomba' },
-  { id: 'bomba multietapa', label: 'Bomba Multietapa' },
+  { id: 'motor no normalizado', label: 'Motor no normalizado' },
   { id: 'motorreductor', label: 'Motorreductor' },
-  { id: 'reductor', label: 'Reductor' },
+  { id: 'bomba', label: 'Bomba' },
+  { id: 'bomba presurizadora', label: 'Bomba Presurizadora' },
+  { id: 'bomba multietapa', label: 'Bomba Multietapa' },
   { id: 'estator', label: 'Estator' },
   { id: 'generador', label: 'Generador' },
   { id: 'maquina de soldar', label: 'Máquina de soldar' },
-  { id: 'motor no normalizado', label: 'Motor no normalizado' },
+  { id: 'bobina/s', label: 'Bobina/s' },
+  { id: 'reductor', label: 'Reductor' },
   { id: 'transformador', label: 'Transformador' },
   { id: 'rotor', label: 'Rotor' },
   { id: 'tapa/s', label: 'Tapa/s' },
   { id: 'rotor con tapas', label: 'Conjunto Rotor/Tapas' },
-  { id: 'bobina/s', label: 'Bobina/s' },
+  
 ];
 
 export const availableTasks = [

@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History, Calendar as CalendarIcon, Eraser, Settings, Save, Search, Database, Layers } from "lucide-react";
+import { Bug, AlertTriangle, Loader2, Clock, Globe, Hourglass, DatabaseZap, CheckCircle, RefreshCw, History, Calendar as CalendarIcon, Eraser, Settings, Save, Search, Database, Layers, Wrench, DollarSign } from "lucide-react";
 import { userDatabase } from '@/lib/mock-data';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -17,11 +17,23 @@ import { collection, query, where, writeBatch, doc, onSnapshot } from 'firebase/
 import { db } from '@/lib/firebase';
 import type { CurrentTaskInfo, AppSettings, User } from '@/lib/types';
 import { format, toZonedTime } from 'date-fns-tz';
-import { syncSuggestedTimesInTasks, deleteAllIdealTimes, runHistoricalAverageMigration, findAndRemoveAnomalousPauses, getAppSettings, saveAppSettings, generateKeywordsForExistingOts, syncIdealTimesFromCode, runUserSessionsMigration } from '@/lib/firestore';
+import { 
+    syncSuggestedTimesInTasks, 
+    deleteAllIdealTimes, 
+    runHistoricalAverageMigration, 
+    findAndRemoveAnomalousPauses, 
+    getAppSettings, 
+    saveAppSettings, 
+    generateKeywordsForExistingOts, 
+    syncIdealTimesFromCode, 
+    runUserSessionsMigration,
+    runSparePartsHistoryMigration
+} from '@/lib/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { es } from 'date-fns/locale';
+import { Separator } from '@/components/ui/separator';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
@@ -29,6 +41,7 @@ const CONFIRMATION_TEXT_SYNC_TIMES = 'SINCRONIZAR';
 const CONFIRMATION_TEXT_MIGRATE_AVG = 'MIGRAR PROMEDIOS';
 const CONFIRMATION_TEXT_REINDEX_OTS = 'REINDEXAR';
 const CONFIRMATION_TEXT_MIGRATE_SESSIONS = 'MIGRAR SESIONES';
+const CONFIRMATION_TEXT_MIGRATE_VALES = 'MIGRAR VALES';
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -41,6 +54,7 @@ export default function DebugToolsPage() {
     const [isMigrateAvgAlertOpen, setIsMigrateAvgAlertOpen] = useState(false);
     const [isReindexAlertOpen, setIsReindexAlertOpen] = useState(false);
     const [isMigrateSessionsAlertOpen, setIsMigrateSessionsAlertOpen] = useState(false);
+    const [isMigrateVouchersAlertOpen, setIsMigrateVouchersAlertOpen] = useState(false);
 
     const [confirmationInput, setConfirmationInput] = useState('');
     const [avatars, setAvatars] = useState<Record<string, string>>({});
@@ -50,6 +64,7 @@ export default function DebugToolsPage() {
     const [isMigrating, setIsMigrating] = useState(false);
     const [isReindexing, setIsReindexing] = useState(false);
     const [isMigratingSessions, setIsMigratingSessions] = useState(false);
+    const [isMigratingVouchers, setIsMigratingVouchers] = useState(false);
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
     
     const [appSettings, setAppSettings] = useState<AppSettings | null>(null);
@@ -151,6 +166,23 @@ export default function DebugToolsPage() {
         }
     };
 
+    const handleMigrateVouchers = async () => {
+        setIsMigratingVouchers(true);
+        try {
+            const result = await runSparePartsHistoryMigration();
+            toast({ 
+                title: "Sincronización de Vales Completa", 
+                description: `Se procesaron ${result.processedVouchers} vales y se crearon ${result.createdRecords} registros de costo.` 
+            });
+        } catch (e) {
+            console.error(e);
+            toast({ title: "Error de Sincronización", description: "Ocurrió un error al procesar los vales.", variant: "destructive" });
+        } finally {
+            setIsMigratingVouchers(false);
+            setIsMigrateVouchersAlertOpen(false);
+        }
+    };
+
     const handleSaveSettings = async () => {
         if (!appSettings) return;
         setIsSavingSettings(true);
@@ -178,17 +210,65 @@ export default function DebugToolsPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2"><Settings /> Configuración Global</CardTitle>
+                        <CardDescription>Valores maestros para toda la plataforma.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-6">
                         {appSettings === null ? (
                             <div className="flex justify-center h-24"><Loader2 className="h-6 w-6 animate-spin" /></div>
                         ) : (
-                            <div className="flex items-center gap-4">
-                                <div className="grid gap-2 flex-1">
-                                    <Label>Hora de Suspensión Automática</Label>
-                                    <Input value={appSettings.horaDeSuspensionAutomatica} onChange={(e) => setAppSettings(prev => prev ? { ...prev, horaDeSuspensionAutomatica: e.target.value } : null)} />
+                            <div className="space-y-6">
+                                <div className="grid gap-2">
+                                    <Label className="text-xs font-bold uppercase opacity-60">Hora de Suspensión Automática</Label>
+                                    <div className="flex gap-4 items-center">
+                                        <div className="relative flex-1">
+                                            <Clock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                            <Input 
+                                                className="pl-10"
+                                                value={appSettings.horaDeSuspensionAutomatica} 
+                                                onChange={(e) => setAppSettings(prev => prev ? { ...prev, horaDeSuspensionAutomatica: e.target.value } : null)} 
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
-                                <Button onClick={handleSaveSettings} disabled={isSavingSettings} className="self-end">Guardar</Button>
+
+                                <Separator />
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="grid gap-2">
+                                        <Label className="text-xs font-bold uppercase opacity-60">Costo Revisión (ARS)</Label>
+                                        <div className="relative">
+                                            <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                            <Input 
+                                                type="number"
+                                                className="pl-10"
+                                                placeholder="0"
+                                                value={appSettings.costoRevision || ''} 
+                                                onChange={(e) => setAppSettings(prev => prev ? { ...prev, costoRevision: parseFloat(e.target.value) || 0 } : null)} 
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label className="text-xs font-bold uppercase opacity-60">Costo Armado (ARS)</Label>
+                                        <div className="relative">
+                                            <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                            <Input 
+                                                type="number"
+                                                className="pl-10"
+                                                placeholder="0"
+                                                value={appSettings.costoArmado || ''} 
+                                                onChange={(e) => setAppSettings(prev => prev ? { ...prev, costoArmado: parseFloat(e.target.value) || 0 } : null)} 
+                                            />
+                                        </div>
+                                    </div>
+                                    <p className="col-span-2 text-[10px] text-muted-foreground italic">
+                                        * Valores utilizados para el Comprobante de Ingreso. Dejar en 0 para línea punteada.
+                                    </p>
+                                </div>
+
+                                <Button onClick={handleSaveSettings} disabled={isSavingSettings} className="w-full">
+                                    {isSavingSettings && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    <Save className="mr-2 h-4 w-4" /> Guardar Cambios Globales
+                                </Button>
                             </div>
                         )}
                     </CardContent>
@@ -209,6 +289,14 @@ export default function DebugToolsPage() {
                     <CardDescription>Acciones para sincronizar y actualizar la base de datos.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                    <div className="flex items-center justify-between p-4 bg-blue-500/5 border border-blue-200 rounded-lg">
+                        <div className="space-y-1">
+                            <h4 className="font-bold flex items-center gap-2 text-blue-700"><Wrench className="h-4 w-4" /> Sincronizar Costos de Vales Históricos</h4>
+                            <p className="text-sm text-muted-foreground">Crea registros de auditoría y costos para rodamientos y retenes entregados en OTs antiguas que no aparecen en el simulador.</p>
+                        </div>
+                        <Button variant="outline" className="border-blue-200 text-blue-700 hover:bg-blue-50" onClick={() => { setConfirmationInput(''); setIsMigrateVouchersAlertOpen(true); }}>Sincronizar</Button>
+                    </div>
+
                     <div className="flex items-center justify-between p-4 bg-orange-500/5 border border-orange-200 rounded-lg">
                         <div className="space-y-1">
                             <h4 className="font-bold flex items-center gap-2 text-orange-700"><Layers className="h-4 w-4" /> Migrar Historial a Sesiones Planas</h4>
@@ -265,6 +353,24 @@ export default function DebugToolsPage() {
             </Card>
 
             {/* Alert Dialogs */}
+            <AlertDialog open={isMigrateVouchersAlertOpen} onOpenChange={setIsMigrateVouchersAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Confirmar Sincronización de Vales</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción rescatará los consumos de rodamientos y retenes de vales antiguos y los poblará en el historial de costos. Es un proceso seguro que no duplica datos existentes.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="py-2"><Label>Escriba <strong>{CONFIRMATION_TEXT_MIGRATE_VALES}</strong> para continuar:</Label><Input value={confirmationInput} onChange={e => setConfirmationInput(e.target.value)} /></div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction disabled={confirmationInput !== CONFIRMATION_TEXT_MIGRATE_VALES || isMigratingVouchers} onClick={handleMigrateVouchers}>
+                            {isMigratingVouchers ? <Loader2 className="animate-spin h-4 w-4" /> : "Empezar Sincronización"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
             <AlertDialog open={isMigrateSessionsAlertOpen} onOpenChange={setIsMigrateSessionsAlertOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader>

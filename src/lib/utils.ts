@@ -1,3 +1,4 @@
+
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
 import type { CurrentTaskInfo } from "./types";
@@ -18,6 +19,38 @@ export function normalizeText(text: string): string {
 }
 
 /**
+ * Normaliza cualquier valor de tiempo (número, Timestamp de Firestore o Date) a milisegundos.
+ * Es vital para evitar errores de tipo (NaN) en cálculos de cronómetro entre dispositivos.
+ */
+export function toMillis(value: any): number {
+  if (!value) return 0;
+  
+  // Manejo de número (milisegundos directos)
+  if (typeof value === 'number') {
+    // Si el número es sospechosamente pequeño (segundos en lugar de milisegundos)
+    if (value < 10000000000) return value * 1000;
+    return value;
+  }
+  
+  // Manejo de objeto Timestamp de Firestore
+  if (typeof value === 'object' && 'seconds' in value) {
+    return value.seconds * 1000 + (value.nanoseconds || 0) / 1000000;
+  }
+  
+  // Manejo de objeto Date de JS
+  if (value instanceof Date) return value.getTime();
+  
+  // Intento de parseo de string
+  const parsed = Number(value);
+  if (!isNaN(parsed)) {
+    if (parsed < 10000000000) return parsed * 1000;
+    return parsed;
+  }
+  
+  return 0;
+}
+
+/**
  * Formats a decimal number of hours into a string like "Xh Ymin".
  * @param hours - The total hours in decimal format (e.g., 4.75).
  * @returns A formatted string (e.g., "4h 45min").
@@ -35,34 +68,53 @@ export function formatHoursAndMinutes(hours: number | null | undefined): string 
 }
 
 /**
- * Calculates the total effective time for a task. This is the single source of truth.
- * It uses the accumulatedTime as the base and adds the active session time if the task is running.
- * Includes inherited time (elapsedTime) for correct UI progress visualization.
- * @param task - The full CurrentTaskInfo object.
- * @returns The total effective time in seconds.
+ * Formatea un número como moneda argentina (ARS).
+ */
+export function formatCurrencyARS(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || isNaN(amount)) return "$ 0,00";
+  return amount.toLocaleString('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+    minimumFractionDigits: 2,
+  });
+}
+
+/**
+ * Formatea un número como moneda estadounidense (USD).
+ */
+export function formatCurrencyUSD(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || isNaN(amount)) return "US$ 0,00";
+  return amount.toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+  }).replace('$', 'US$ ');
+}
+
+/**
+ * Calcula el tiempo efectivo total para una tarea.
+ * Usa toMillis para asegurar que la resta sea siempre numérica.
  */
 export function calculateEffectiveTime(task: Partial<CurrentTaskInfo>): number {
   if (!task) return 0;
 
   const { accumulatedTime = 0, lastStartTime, status, elapsedTime = 0 } = task;
 
-  // Calculate current segment (since last start)
   let currentSegmentDuration = 0;
   if (status === 'En Proceso' && lastStartTime) {
-    const now = Date.now();
-    currentSegmentDuration = Math.floor((now - lastStartTime) / 1000);
+    const startTimeMillis = toMillis(lastStartTime);
+    if (startTimeMillis > 0) {
+        const now = Date.now();
+        currentSegmentDuration = Math.max(0, Math.floor((now - startTimeMillis) / 1000));
+    }
   }
   
-  // Total = Current session + previously accumulated by this user + inherited time
   return currentSegmentDuration + accumulatedTime + elapsedTime;
 }
 
 /**
  * Creates a thumbnail of an image by scaling and cropping it to fit the desired dimensions,
  * mimicking the "object-cover" CSS behavior.
- * @param imageUrl The URL of the source image.
- * @param options The target width and height for the thumbnail.
- * @returns A Promise that resolves with a data URL (jpeg) of the thumbnail.
  */
 export function createImageThumbnail(imageUrl: string, options: { width: number; height: number }): Promise<string> {
     return new Promise((resolve, reject) => {

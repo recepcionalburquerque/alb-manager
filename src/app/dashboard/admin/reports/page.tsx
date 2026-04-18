@@ -1,3 +1,4 @@
+
 // src/app/dashboard/admin/reports/page.tsx
 'use client';
 
@@ -20,14 +21,20 @@ import {
     Search,
     Info,
     History,
-    ExternalLink
+    ExternalLink,
+    Filter,
+    Wrench,
+    TrendingUp,
+    AlertTriangle,
+    ClipboardList,
+    Briefcase
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { format, startOfMonth, startOfToday, endOfDay, startOfDay } from "date-fns";
+import { format, startOfMonth, startOfToday, endOfDay, startOfDay, setDate, lastDayOfMonth } from "date-fns";
 import { es } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
@@ -37,17 +44,20 @@ import { collection, onSnapshot, query, where, getDocs } from 'firebase/firestor
 import { getAggregatedActivityForUser, onUserMetadataChange } from '@/lib/firestore';
 import type { OT, CompletedTask, AggregatedActivity, DailyBreakdownEntry } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import Link from 'next/link';
+import { availableTasks } from '@/lib/constants';
 
-type SortableColumn = 'operativeTimeHours' | 'deadTimeHours' | 'avgPerformance';
+type SortableColumn = 'totalInWorkshopHours' | 'operativeTimeHours' | 'productionTimeHours' | 'internalTimeHours' | 'deadTimeHours' | 'avgPerformance' | 'productivityRatio';
 type SortDirection = 'asc' | 'desc';
 
+// Paleta Pastel para Rendimiento
 const getPerformanceColor = (performance: string) => {
     switch (performance) {
-        case 'Eficiente': return "bg-green-500 hover:bg-green-500 text-white";
-        case 'Normal': return "bg-yellow-500 hover:bg-yellow-500 text-white";
-        case 'Lento': return "bg-red-500 hover:bg-red-500 text-white";
-        default: return "bg-gray-400";
+        case 'Eficiente': return "bg-green-200 text-green-800 hover:bg-green-200";
+        case 'Normal': return "bg-yellow-100 text-yellow-800 hover:bg-yellow-100";
+        case 'Lento': return "bg-red-200 text-red-800 hover:bg-red-200";
+        default: return "bg-gray-200 text-gray-600";
     }
 };
 
@@ -66,20 +76,19 @@ const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRang
         <PopoverTrigger asChild>
             <Button
                 variant={"outline"}
-                className={cn("w-full sm:w-[300px] justify-start text-left font-normal bg-white", className)}
+                className={cn("w-full sm:w-[260px] justify-start text-left font-normal bg-white", className)}
             >
                 <CalendarIcon className="mr-2 h-4 w-4" />
                 {dateRange?.from ? (
                     dateRange.to ? (
                     <>
-                        {format(dateRange.from, "dd LLL, y", { locale: es })} -{" "}
-                        {format(dateRange.to, "dd LLL, y", { locale: es })}
+                        {format(dateRange.from, "dd LLL", { locale: es })} - {format(dateRange.to, "dd LLL, y", { locale: es })}
                     </>
                     ) : (
                     format(dateRange.from, "dd LLL, y", { locale: es })
                     )
                 ) : (
-                    <span>Seleccione un rango de fechas</span>
+                    <span>Rango Personalizado</span>
                 )}
             </Button>
         </PopoverTrigger>
@@ -97,6 +106,48 @@ const DateRangePicker = ({ dateRange, onDateRangeChange, className }: { dateRang
     </Popover>
 );
 
+const WorkdayCompositionBar = ({ 
+    production, 
+    internal, 
+    paused, 
+    dead 
+}: { 
+    production: number, 
+    internal: number, 
+    paused: number, 
+    dead: number 
+}) => {
+    const total = production + internal + paused + dead;
+    if (total === 0) return <div className="h-2 w-full bg-muted rounded-full" />;
+
+    const pWidth = (production / total) * 100;
+    const iWidth = (internal / total) * 100;
+    const paWidth = (paused / total) * 100;
+    const dWidth = (dead / total) * 100;
+
+    return (
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <div className="flex h-3 w-full rounded-full overflow-hidden bg-muted shadow-inner cursor-help border">
+                        <div className="bg-blue-300 h-full transition-all border-r border-white/30" style={{ width: `${pWidth}%` }} />
+                        <div className="bg-purple-300 h-full transition-all border-r border-white/30" style={{ width: `${iWidth}%` }} />
+                        <div className="bg-orange-200 h-full transition-all border-r border-white/30" style={{ width: `${paWidth}%` }} />
+                        <div className="bg-red-200 h-full transition-all" style={{ width: `${dWidth}%` }} />
+                    </div>
+                </TooltipTrigger>
+                <TooltipContent className="p-3 space-y-1.5" side="bottom">
+                    <p className="font-bold text-xs uppercase border-b pb-1 mb-1">Distribución de Jornada</p>
+                    <div className="flex items-center gap-2 text-xs"><div className="w-2.5 h-2.5 rounded-sm bg-blue-300" /><span>Producción: {formatHoursAndMinutes(production)}</span></div>
+                    <div className="flex items-center gap-2 text-xs"><div className="w-2.5 h-2.5 rounded-sm bg-purple-300" /><span>Interno: {formatHoursAndMinutes(internal)}</span></div>
+                    <div className="flex items-center gap-2 text-xs"><div className="w-2.5 h-2.5 rounded-sm bg-orange-200" /><span>Pausas: {formatHoursAndMinutes(paused)}</span></div>
+                    <div className="flex items-center gap-2 text-xs"><div className="w-2.5 h-2.5 rounded-sm bg-red-200" /><span>Muerto: {formatHoursAndMinutes(dead)}</span></div>
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    );
+};
+
 
 export default function ReportsPage() {
     const [allOts, setAllOts] = useState<OT[]>([]);
@@ -110,9 +161,14 @@ export default function ReportsPage() {
     // UI State
     const [reportDateRange, setReportDateRange] = useState<DateRange | undefined>(undefined);
     const [performanceFilter, setPerformanceFilter] = useState<string>('all');
-    const [sortConfig, setSortConfig] = useState<{ key: SortableColumn, direction: SortDirection }>({ key: 'avgPerformance', direction: 'asc' });
+    const [sortConfig, setSortConfig] = useState<{ key: SortableColumn, direction: SortDirection }>({ key: 'operativeTimeHours', direction: 'desc' });
     const [isLoading, setIsLoading] = useState(true);
     const [selectedOperatorDetail, setSelectedOperatorDetail] = useState<{ id: string, name: string, breakdown: DailyBreakdownEntry[] } | null>(null);
+    const [selectedPeriod, setSelectedPeriod] = useState<string>('month_to_date');
+
+    // Modals for KPI deep-dive
+    const [isTasksModalOpen, setIsTasksModalOpen] = useState(false);
+    const [isOtsModalOpen, setIsOtsModalOpen] = useState(false);
 
     // Initial setup
     useEffect(() => {
@@ -134,7 +190,6 @@ export default function ReportsPage() {
         };
     }, []);
 
-    // Sincronización de Operarios Activos (Filtro Tótem)
     const activeOperators = useMemo(() => {
         return userDatabase.users.filter(user => {
             if (user.role !== 'Operario') return false;
@@ -144,7 +199,6 @@ export default function ReportsPage() {
         });
     }, [userMetadata]);
 
-    // Main Data Fetcher
     const fetchData = useCallback(async () => {
         if (!reportDateRange?.from) return;
         setIsLoading(true);
@@ -153,7 +207,6 @@ export default function ReportsPage() {
         const to = endOfDay(reportDateRange.to || reportDateRange.from);
 
         try {
-            // 1. Fetch all finalized tasks in period
             const tasksQuery = query(collection(db, 'tasks'), 
                 where('completionTimestamp', '>=', from.getTime()),
                 where('completionTimestamp', '<=', to.getTime()),
@@ -163,8 +216,7 @@ export default function ReportsPage() {
             const finalizedTasks = tasksSnap.docs.map(doc => doc.data() as CompletedTask);
             setKpiTasks(finalizedTasks);
 
-            // 2. Fetch activity for filtered active operators
-            const activityPromises = activeOperators.map(op => getAggregatedActivityForUser(op.id, reportDateRange as { from: Date, to: Date }));
+            const activityPromises = activeOperators.map(op => getAggregatedActivityForUser(op.id, { from, to }));
             const activityResults = await Promise.all(activityPromises);
             
             const activityMap: Record<string, AggregatedActivity> = {};
@@ -187,28 +239,47 @@ export default function ReportsPage() {
         }
     }, [fetchData, reportDateRange, activeOperators.length]);
 
-    // Sorting and Filtering
     const operatorPerformance = useMemo(() => {
         const performanceByOperator = activeOperators.map(user => {
             const activity = operatorActivityData[user.id];
             if (!activity) {
-                return { id: user.id, name: user.name, avgPerformance: 'N/A' as const, operativeTimeHours: 0, deadTimeHours: 0 };
+                return { 
+                    id: user.id, 
+                    name: user.name, 
+                    avgPerformance: 'N/A' as const, 
+                    totalInWorkshopHours: 0,
+                    operativeTimeHours: 0, 
+                    productionTimeHours: 0,
+                    internalTimeHours: 0, 
+                    pausedTimeHours: 0,
+                    deadTimeHours: 0,
+                    productivityRatio: 0
+                };
             }
+
+            const operativeHours = activity.operativeTimeHours + activity.internalTimeHours + activity.pausedTimeHours;
+            const totalInWorkshop = operativeHours + activity.deadTimeHours;
+            const ratio = totalInWorkshop > 0 ? (activity.operativeTimeHours / totalInWorkshop) * 100 : 0;
 
             return { 
                 id: user.id, 
                 name: user.name, 
                 avgPerformance: activity.avgPerformance, 
-                operativeTimeHours: activity.operativeTimeHours, 
-                deadTimeHours: activity.deadTimeHours 
+                totalInWorkshopHours: totalInWorkshop,
+                operativeTimeHours: operativeHours,
+                productionTimeHours: activity.operativeTimeHours, 
+                internalTimeHours: activity.internalTimeHours, 
+                pausedTimeHours: activity.pausedTimeHours,
+                deadTimeHours: activity.deadTimeHours,
+                productivityRatio: ratio
             };
         });
 
         return [...performanceByOperator]
             .filter(op => performanceFilter === 'all' || op.avgPerformance === performanceFilter)
             .sort((a, b) => {
-                const aValue = a[sortConfig.key];
-                const bValue = b[sortConfig.key];
+                const aValue = a[sortConfig.key as keyof typeof a];
+                const bValue = b[sortConfig.key as keyof typeof b];
                 
                 if (sortConfig.key === 'avgPerformance') {
                     const score = { 'Eficiente': 1, 'Normal': 2, 'Lento': 3, 'N/A': 4 };
@@ -216,23 +287,23 @@ export default function ReportsPage() {
                     return sortConfig.direction === 'asc' ? comparison : -comparison;
                 }
 
-                if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
-                if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+                if ((aValue as number) < (bValue as number)) return sortConfig.direction === 'asc' ? -1 : 1;
+                if ((aValue as number) > (bValue as number)) return sortConfig.direction === 'asc' ? 1 : -1;
                 return 0;
             });
     }, [operatorActivityData, performanceFilter, sortConfig, activeOperators]);
 
-    // Summary KPIs
     const summaryData = useMemo(() => {
         if (kpiTasks.length === 0) {
-            return { performance: 'N/A', completedOts: 0, laborCost: 0, efficiency: 0 };
+            return { performance: 'N/A', completedOts: 0, laborCost: 0, criticalSector: 'N/A', worstRatio: 0 };
         }
 
-        const ratios = kpiTasks.map(t => getPerformanceRatio(t.suggestedTime, t.actualTime / 3600)).filter((r): r is number => r !== null);
+        const productionTasks = kpiTasks.filter(t => t.otId !== 'TAREA-INTERNA');
+        const ratios = productionTasks.map(t => getPerformanceRatio(t.suggestedTime, t.actualTime / 3600)).filter((r): r is number => r !== null);
         const avgRatio = ratios.length > 0 ? ratios.reduce((a, b) => a + b, 0) / ratios.length : 1;
         const performance = avgRatio < 0.9 ? 'Eficiente' : avgRatio <= 1.1 ? 'Normal' : 'Lento';
 
-        const completedOtsCount = new Set(kpiTasks.map(t => t.otId)).size;
+        const completedOtsCount = new Set(productionTasks.map(t => t.otId)).size;
 
         let totalLaborCost = 0;
         kpiTasks.forEach(task => {
@@ -242,11 +313,120 @@ export default function ReportsPage() {
             }
         });
 
-        return { performance, completedOts: completedOtsCount, laborCost: totalLaborCost, efficiency: avgRatio > 0 ? (1 / avgRatio) * 100 : 0 };
+        // Calculate Critical Sector (Bottleneck)
+        const categoryStats: Record<string, { real: number, ideal: number }> = {};
+        productionTasks.forEach(t => {
+            const taskId = t.details.task;
+            const label = availableTasks.find(at => at.id === taskId)?.label || 'Otros';
+            if (!categoryStats[label]) categoryStats[label] = { real: 0, ideal: 0 };
+            
+            if (t.suggestedTime && t.suggestedTime > 0) {
+                categoryStats[label].real += (t.actualTime / 3600);
+                categoryStats[label].ideal += t.suggestedTime;
+            }
+        });
+
+        let worstSector = 'N/A';
+        let maxRatio = 0;
+
+        Object.entries(categoryStats).forEach(([label, stats]) => {
+            if (stats.ideal > 0) {
+                const ratio = stats.real / stats.ideal;
+                if (ratio > maxRatio) {
+                    maxRatio = ratio;
+                    worstSector = label;
+                }
+            }
+        });
+
+        return { 
+            performance, 
+            completedOts: completedOtsCount, 
+            laborCost: totalLaborCost, 
+            criticalSector: worstSector, 
+            worstRatio: (maxRatio - 1) * 100 
+        };
     }, [kpiTasks]);
 
     const handleSort = (key: SortableColumn) => {
         setSortConfig(prev => ({ key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc' }));
+    };
+
+    const handlePeriodChange = (periodId: string) => {
+        setSelectedPeriod(periodId);
+        const today = new Date();
+        const start = startOfMonth(today);
+        let from = start;
+        let to = today;
+
+        switch (periodId) {
+            case 'week_1':
+                from = startOfMonth(today);
+                to = endOfDay(setDate(new Date(start), 7));
+                break;
+            case 'week_2':
+                from = startOfDay(setDate(new Date(start), 8));
+                to = endOfDay(setDate(new Date(start), 14));
+                break;
+            case 'week_3':
+                from = startOfDay(setDate(new Date(start), 15));
+                to = endOfDay(setDate(new Date(start), 21));
+                break;
+            case 'week_4':
+                from = startOfDay(setDate(new Date(start), 22));
+                to = endOfDay(lastDayOfMonth(today));
+                break;
+            case 'month_to_date':
+            default:
+                from = startOfMonth(today);
+                to = today;
+                break;
+        }
+        setReportDateRange({ from, to });
+    };
+
+    const getProfileUrl = (opId: string) => {
+        const params = new URLSearchParams();
+        if (selectedPeriod) params.set('period', selectedPeriod);
+        if (reportDateRange?.from) params.set('from', reportDateRange.from.getTime().toString());
+        if (reportDateRange?.to) params.set('to', reportDateRange.to.getTime().toString());
+        return `/dashboard/admin/users/${opId}?${params.toString()}`;
+    };
+
+    const generatePieChartImage = (data: { label: string; value: number; color: string }[], centerLabel: string, centerValue: number) => {
+        if (typeof document === 'undefined') return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = 400; canvas.height = 400;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+
+        const total = data.reduce((sum, item) => sum + item.value, 0);
+        if (total === 0) {
+            ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 20;
+            ctx.beginPath(); ctx.arc(200, 200, 150, 0, 2 * Math.PI); ctx.stroke();
+            return canvas.toDataURL('image/png');
+        }
+
+        let startAngle = -Math.PI / 2;
+        const centerX = 200; const centerY = 200; const radius = 160;
+
+        data.forEach((item) => {
+            if (item.value === 0) return;
+            const sliceAngle = (2 * Math.PI * item.value) / total;
+            ctx.fillStyle = item.color;
+            ctx.beginPath(); ctx.moveTo(centerX, centerY);
+            ctx.arc(centerX, centerY, radius, startAngle, startAngle + sliceAngle);
+            ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.stroke();
+            startAngle += sliceAngle;
+        });
+
+        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(centerX, centerY, radius * 0.6, 0, 2 * Math.PI); ctx.fill();
+        ctx.fillStyle = '#3a444a'; ctx.font = 'bold 60px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(centerValue.toString(), centerX, centerY - 10);
+        ctx.font = 'bold 24px Arial'; ctx.fillText(centerLabel.toUpperCase(), centerX, centerY + 30);
+
+        return canvas.toDataURL('image/png');
     };
 
     const handleExportPDF = async () => {
@@ -254,48 +434,88 @@ export default function ReportsPage() {
         const { default: autoTable } = await import('jspdf-autotable');
         const doc = new jsPDF();
         
-        doc.setFontSize(18);
+        doc.setFontSize(18); doc.setTextColor(58, 68, 74);
         doc.text("Informe de Rendimiento Global - ALB Manager", 14, 20);
-        doc.setFontSize(10);
+        doc.setFontSize(10); doc.setTextColor(100, 116, 139);
         const dateRangeStr = `${format(reportDateRange?.from || new Date(), 'dd/MM/yyyy')} - ${format(reportDateRange?.to || new Date(), 'dd/MM/yyyy')}`;
         doc.text(`Período: ${dateRangeStr}`, 14, 28);
 
-        // Main Summary Table
         autoTable(doc, {
             startY: 35,
-            head: [['Operario', 'T. Operativo', 'T. Muerto', 'Calificación']],
+            head: [['Operario', 'T. Operativo', 'T. Producción', 'T. Interno', 'T. Muerto', '% Eficacia']],
             body: operatorPerformance.map(op => [
                 op.name,
                 formatHoursAndMinutes(op.operativeTimeHours),
+                formatHoursAndMinutes(op.productionTimeHours),
+                formatHoursAndMinutes(op.internalTimeHours),
                 formatHoursAndMinutes(op.deadTimeHours),
-                op.avgPerformance
+                `${op.productivityRatio.toFixed(1)}%`
             ]),
-            headStyles: { fillColor: [58, 68, 74] }
+            headStyles: { fillColor: [58, 68, 74] }, styles: { fontSize: 9 }
         });
 
-        // Audit Annexes: One page per operator
         operatorPerformance.forEach(op => {
             const activity = operatorActivityData[op.id];
-            if (!activity || activity.dailyBreakdown.length === 0) return;
+            if (!activity) return;
             
             doc.addPage();
-            doc.setFontSize(14);
-            doc.text(`Anexo de Auditoría: ${op.name}`, 14, 20);
-            doc.setFontSize(10);
-            doc.text(`Período: ${dateRangeStr}`, 14, 28);
-            doc.text(`Total Acumulado: ${formatHoursAndMinutes(op.operativeTimeHours)} Operativo | ${formatHoursAndMinutes(op.deadTimeHours)} Muerto`, 14, 34);
+            doc.setTextColor(58, 68, 74); doc.setFontSize(16); doc.text(`Anexo de Auditoría: ${op.name}`, 14, 20);
+            doc.setFontSize(10); doc.setTextColor(100, 116, 139); doc.text(`Período: ${dateRangeStr}`, 14, 28);
+            doc.setTextColor(58, 68, 74); doc.text(`Total Acumulado: ${formatHoursAndMinutes(op.productionTimeHours)} Producción | ${formatHoursAndMinutes(op.internalTimeHours)} Interno | ${formatHoursAndMinutes(op.deadTimeHours)} Muerto`, 14, 34);
+
+            const opTasks = kpiTasks.filter(t => t.userId === op.id);
+            const productionTasks = opTasks.filter(t => t.otId !== 'TAREA-INTERNA');
+            const internalTasks = opTasks.filter(t => t.otId === 'TAREA-INTERNA');
+
+            const compositionData = [
+                { label: 'Producción', value: productionTasks.length, color: '#93c5fd' },
+                { label: 'Interno', value: internalTasks.length, color: '#d8b4fe' },
+            ];
+            const chartA = generatePieChartImage(compositionData, 'Tareas', opTasks.length);
+
+            const counts = { Eficiente: 0, Normal: 0, Lento: 0, NA: 0 };
+            productionTasks.forEach(t => {
+                const ratio = getPerformanceRatio(t.suggestedTime, t.actualTime / 3600);
+                if (ratio === null) counts.NA++;
+                else if (ratio < 0.9) counts.Eficiente++;
+                else if (ratio <= 1.1) counts.Normal++;
+                else counts.Lento++;
+            });
+
+            const qualityData = [
+                { label: 'Eficiente', value: counts.Eficiente, color: '#bbf7d0' },
+                { label: 'Normal', value: counts.Normal, color: '#fef08a' },
+                { label: 'Lento', value: counts.Lento, color: '#fecaca' },
+                { label: 'N/A', value: counts.NA, color: '#e5e7eb' },
+            ];
+            const chartB = generatePieChartImage(qualityData, 'Producción', productionTasks.length);
+
+            if (chartA && chartB) {
+                doc.setFontSize(9); doc.setFont('helvetica', 'bold');
+                doc.text("DISTRIBUCIÓN DE TRABAJO", 14, 45); doc.text("CALIFICACIÓN TÉCNICA", 110, 45);
+                doc.addImage(chartA, 'PNG', 14, 48, 50, 50); doc.addImage(chartB, 'PNG', 110, 48, 50, 50);
+                doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+                let legendAY = 105;
+                compositionData.forEach(item => {
+                    if (item.value > 0) { doc.setFillColor(item.color); doc.rect(14, legendAY - 2.5, 3, 3, 'F'); doc.text(`${item.label}: ${item.value}`, 19, legendAY); legendAY += 5; }
+                });
+                let legendBY = 105;
+                qualityData.forEach(item => {
+                    if (item.value > 0) { doc.setFillColor(item.color); doc.rect(110, legendBY - 2.5, 3, 3, 'F'); doc.text(`${item.label}: ${item.value}`, 115, legendBY); legendBY += 5; }
+                });
+            }
 
             autoTable(doc, {
-                startY: 40,
-                head: [['Fecha', 'T. Operativo', 'T. Muerto', 'Calificación']],
+                startY: 125,
+                head: [['Fecha', 'T. Producción', 'T. Interno', 'T. Muerto', 'Calificación']],
                 body: activity.dailyBreakdown.map(d => [
                     format(new Date(d.date + 'T12:00:00'), 'dd/MM/yyyy'),
                     formatHoursAndMinutes(d.operativeHours),
+                    formatHoursAndMinutes(d.internalHours),
                     formatHoursAndMinutes(d.deadHours),
                     d.performance
                 ]),
-                styles: { fontSize: 8 },
-                headStyles: { fillColor: [58, 68, 74] }
+                styles: { fontSize: 8 }, headStyles: { fillColor: [58, 68, 74] }
             });
         });
 
@@ -303,6 +523,7 @@ export default function ReportsPage() {
     };
 
     return (
+        <TooltipProvider>
         <div className="space-y-8 p-4 md:p-8">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
@@ -312,65 +533,115 @@ export default function ReportsPage() {
                     </h1>
                     <p className="text-muted-foreground">Analítica de eficiencia basada en días con actividad registrada.</p>
                 </div>
-                <div className="flex items-center gap-2">
-                    <DateRangePicker dateRange={reportDateRange} onDateRangeChange={setReportDateRange} />
+                <div className="flex flex-wrap items-center gap-2">
+                    <Select value={selectedPeriod} onValueChange={handlePeriodChange}>
+                        <SelectTrigger className="w-[180px] bg-white">
+                            <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
+                            <SelectValue placeholder="Período" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="month_to_date">Mes en Curso</SelectItem>
+                            <SelectItem value="week_1">Semana 1 (01-07)</SelectItem>
+                            <SelectItem value="week_2">Semana 2 (08-14)</SelectItem>
+                            <SelectItem value="week_3">Semana 3 (15-21)</SelectItem>
+                            <SelectItem value="week_4">Semana 4/Cierre (22+)</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <DateRangePicker 
+                        dateRange={reportDateRange} 
+                        onDateRangeChange={(range) => {
+                            setReportDateRange(range);
+                            setSelectedPeriod('');
+                        }} 
+                    />
                     <Button variant="outline" onClick={() => fetchData()} disabled={isLoading}>
                         {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                     </Button>
                 </div>
             </div>
 
-            {/* KPIs Principales */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card className="bg-primary text-primary-foreground">
+                <Card className="bg-primary text-primary-foreground relative group overflow-hidden">
                     <CardHeader className="pb-2">
-                        <CardDescription className="text-primary-foreground/70 uppercase text-[10px] font-black">Rendimiento Planta</CardDescription>
+                        <div className="flex justify-between items-start">
+                            <CardDescription className="text-primary-foreground/70 uppercase text-[10px] font-black">Rendimiento Planta</CardDescription>
+                            <Tooltip>
+                                <TooltipTrigger asChild><Info className="h-4 w-4 opacity-50 cursor-help" /></TooltipTrigger>
+                                <TooltipContent className="max-w-xs"><p>Calificación cualitativa promedio del taller basada en la velocidad de ejecución de todas las tareas del periodo.</p></TooltipContent>
+                            </Tooltip>
+                        </div>
                         <CardTitle className="text-3xl font-black">{summaryData.performance}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <p className="text-xs opacity-80">Calificación promedio del período</p>
+                        <Button variant="link" className="p-0 h-auto text-primary-foreground/80 text-xs flex items-center gap-1 hover:text-white" onClick={() => setIsTasksModalOpen(true)}>
+                            Ver sábana de tareas <ExternalLink className="h-3 w-3" />
+                        </Button>
                     </CardContent>
                 </Card>
-                <Card>
+
+                <Card className="relative group">
                     <CardHeader className="pb-2">
-                        <CardDescription className="uppercase text-[10px] font-black">OTs con Actividad</CardDescription>
+                        <div className="flex justify-between items-start">
+                            <CardDescription className="uppercase text-[10px] font-black">Producción Activa</CardDescription>
+                            <Tooltip>
+                                <TooltipTrigger asChild><Info className="h-4 w-4 opacity-30 cursor-help" /></TooltipTrigger>
+                                <TooltipContent className="max-w-xs"><p>Cantidad de equipos (OTs únicas) que fueron finalizados y entregados técnicamente en este periodo.</p></TooltipContent>
+                            </Tooltip>
+                        </div>
                         <CardTitle className="text-3xl font-black">{summaryData.completedOts}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <Trophy className="h-3 w-3" /> {kpiTasks.length} tareas finalizadas
-                        </div>
+                        <Button variant="link" className="p-0 h-auto text-muted-foreground text-xs flex items-center gap-1" onClick={() => setIsOtsModalOpen(true)}>
+                            Listado de salidas <ExternalLink className="h-3 w-3" />
+                        </Button>
                     </CardContent>
                 </Card>
+
                 <Card>
                     <CardHeader className="pb-2">
-                        <CardDescription className="uppercase text-[10px] font-black">Costo Mano de Obra</CardDescription>
+                        <div className="flex justify-between items-start">
+                            <CardDescription className="uppercase text-[10px] font-black">Costo Mano de Obra</CardDescription>
+                            <Tooltip>
+                                <TooltipTrigger asChild><Info className="h-4 w-4 opacity-30 cursor-help" /></TooltipTrigger>
+                                <TooltipContent className="max-w-xs"><p>Suma total de (Horas Reales * Valor Hora del Operario) para todas las tareas del periodo.</p></TooltipContent>
+                            </Tooltip>
+                        </div>
                         <CardTitle className="text-2xl font-black">{formatCurrency(summaryData.laborCost)}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <p className="text-xs text-muted-foreground">Inversión en tiempo operativo</p>
+                        <p className="text-xs text-muted-foreground">Inversión en tiempo operativo total</p>
                     </CardContent>
                 </Card>
-                <Card>
+
+                <Card className={cn(summaryData.worstRatio > 0 ? "border-red-200 bg-red-50/30" : "")}>
                     <CardHeader className="pb-2">
-                        <CardDescription className="uppercase text-[10px] font-black">Eficiencia Global</CardDescription>
-                        <CardTitle className="text-3xl font-black">{summaryData.efficiency.toFixed(1)}%</CardTitle>
+                        <div className="flex justify-between items-start">
+                            <CardDescription className="uppercase text-[10px] font-black">Sector Crítico</CardDescription>
+                            <Tooltip>
+                                <TooltipTrigger asChild><Info className="h-4 w-4 opacity-30 cursor-help" /></TooltipTrigger>
+                                <TooltipContent className="max-w-xs"><p>Identifica el área de trabajo con mayor desvío negativo respecto al tiempo ideal. Un ratio positivo indica demora.</p></TooltipContent>
+                            </Tooltip>
+                        </div>
+                        <CardTitle className={cn("text-xl font-black truncate", summaryData.worstRatio > 0 ? "text-red-600" : "")}>
+                            {summaryData.criticalSector}
+                        </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="w-full bg-muted h-1.5 rounded-full mt-2">
-                            <div className="bg-primary h-full rounded-full" style={{ width: `${Math.min(100, summaryData.efficiency)}%` }} />
+                        <div className="flex items-center gap-2">
+                            {summaryData.worstRatio > 0 ? (
+                                <><AlertTriangle className="h-4 w-4 text-red-600" /><span className="text-sm font-bold text-red-600">+{summaryData.worstRatio.toFixed(1)}% Desvío</span></>
+                            ) : <span className="text-sm text-green-600 font-bold">Sin desvíos críticos</span>}
                         </div>
                     </CardContent>
                 </Card>
             </div>
 
-            {/* Tabla Maestra de Operarios */}
             <Card className="shadow-xl border-none">
                 <CardHeader className="border-b bg-muted/10">
                     <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                         <div>
                             <CardTitle>Rendimiento por Operario (Días Activos)</CardTitle>
-                            <CardDescription>Haga clic en los tiempos para ver el respaldo día por día.</CardDescription>
+                            <CardDescription>Analice la composición de jornada y el ratio de productividad.</CardDescription>
                         </div>
                         <div className="flex gap-2">
                             <Select value={performanceFilter} onValueChange={setPerformanceFilter}>
@@ -388,76 +659,152 @@ export default function ReportsPage() {
                         </div>
                     </div>
                 </CardHeader>
-                <CardContent className="p-0">
+                <CardContent className="p-0 overflow-x-auto">
                     <Table>
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="pl-6">Operario</TableHead>
-                                <TableHead className="cursor-pointer" onClick={() => handleSort('operativeTimeHours')}>T. Operativo <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
-                                <TableHead className="cursor-pointer" onClick={() => handleSort('deadTimeHours')}>T. Muerto <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                                 <TableHead className="cursor-pointer" onClick={() => handleSort('avgPerformance')}>Rendimiento <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
+                                <TableHead className="w-[200px]">Composición Jornada</TableHead>
+                                <TableHead className="cursor-pointer" onClick={() => handleSort('totalInWorkshopHours')}>T. Operativo <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
+                                <TableHead className="cursor-pointer" onClick={() => handleSort('productivityRatio')}>% Eficacia <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
+                                <TableHead className="cursor-pointer" onClick={() => handleSort('productionTimeHours')}>T. Producción <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
+                                <TableHead className="cursor-pointer" onClick={() => handleSort('internalTimeHours')}>T. Interno <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
+                                <TableHead className="cursor-pointer" onClick={() => handleSort('deadTimeHours')}>T. Muerto <ChevronsUpDown className="inline h-3 w-3" /></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {isLoading ? (
-                                <TableRow><TableCell colSpan={4} className="h-48 text-center"><Loader2 className="animate-spin mx-auto text-primary" /></TableCell></TableRow>
+                                <TableRow><TableCell colSpan={8} className="h-48 text-center"><Loader2 className="animate-spin mx-auto text-primary" /></TableCell></TableRow>
                             ) : operatorPerformance.length > 0 ? (
                                 operatorPerformance.map(op => {
                                     const activity = operatorActivityData[op.id];
                                     return (
                                         <TableRow key={op.id} className="hover:bg-muted/30 h-16 group">
-                                            <TableCell className="font-bold pl-6 text-base">{op.name}</TableCell>
-                                            <TableCell 
-                                                className="cursor-pointer hover:text-primary transition-colors font-mono"
-                                                onClick={() => setSelectedOperatorDetail({ id: op.id, name: op.name, breakdown: activity?.dailyBreakdown || [] })}
-                                            >
-                                                <div className="flex items-center gap-2">
-                                                    {formatHoursAndMinutes(op.operativeTimeHours)}
-                                                    <Info className="h-3 w-3 opacity-0 group-hover:opacity-50" />
-                                                </div>
-                                            </TableCell>
-                                            <TableCell 
-                                                className={cn(
-                                                    "font-mono cursor-pointer hover:text-destructive transition-colors", 
-                                                    op.deadTimeHours > 1 ? "text-destructive" : "text-muted-foreground"
-                                                )}
-                                                onClick={() => setSelectedOperatorDetail({ id: op.id, name: op.name, breakdown: activity?.dailyBreakdown || [] })}
-                                            >
-                                                <div className="flex items-center gap-2">
-                                                    {formatHoursAndMinutes(op.deadTimeHours)}
-                                                    <Info className="h-3 w-3 opacity-0 group-hover:opacity-50" />
-                                                </div>
+                                            <TableCell className="pl-6">
+                                                <Link href={getProfileUrl(op.id)} className="font-bold text-base hover:text-primary hover:underline transition-colors">{op.name}</Link>
                                             </TableCell>
                                             <TableCell><Badge className={cn("h-7 px-4", getPerformanceColor(op.avgPerformance))}>{op.avgPerformance}</Badge></TableCell>
+                                            <TableCell>
+                                                <WorkdayCompositionBar production={op.productionTimeHours} internal={op.internalTimeHours} paused={op.pausedTimeHours} dead={op.deadTimeHours} />
+                                            </TableCell>
+                                            <TableCell>
+                                                <Button variant="ghost" className="h-8 font-bold text-primary hover:bg-primary/10" onClick={() => setSelectedOperatorDetail({ id: op.id, name: op.name, breakdown: activity?.dailyBreakdown || [] })}>
+                                                    {formatHoursAndMinutes(op.totalInWorkshopHours - op.deadTimeHours)}
+                                                </Button>
+                                            </TableCell>
+                                            <TableCell><span className={cn("font-black", op.productivityRatio > 70 ? "text-green-600" : op.productivityRatio > 40 ? "text-yellow-600" : "text-red-600")}>{op.productivityRatio.toFixed(1)}%</span></TableCell>
+                                            <TableCell className="text-sm">{formatHoursAndMinutes(op.productionTimeHours)}</TableCell>
+                                            <TableCell className="text-sm">{formatHoursAndMinutes(op.internalTimeHours)}</TableCell>
+                                            <TableCell className={cn("text-sm", op.deadTimeHours > 1 ? "text-red-600 font-bold" : "text-muted-foreground")}>{formatHoursAndMinutes(op.deadTimeHours)}</TableCell>
                                         </TableRow>
                                     )
                                 })
                             ) : (
-                                <TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground">No hay operarios activos en este período.</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={8} className="h-24 text-center text-muted-foreground">No hay operarios activos en este período.</TableCell></TableRow>
                             )}
                         </TableBody>
                     </Table>
                 </CardContent>
             </Card>
 
-            {/* Diálogo de Auditoría Diaria */}
+            {/* MODAL: Sábana de Tareas (Auditoría de Rendimiento) */}
+            <Dialog open={isTasksModalOpen} onOpenChange={setIsTasksModalOpen}>
+                <DialogContent className="max-w-4xl">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2"><History /> Sábana de Auditoría de Tareas</DialogTitle>
+                        <DialogDescription>Listado completo de bolillas técnicas finalizadas en el periodo para el cálculo de rendimiento.</DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-[60vh] overflow-y-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead>OT / Tarea</TableHead>
+                                    <TableHead>Operario</TableHead>
+                                    <TableHead>T. Real</TableHead>
+                                    <TableHead>T. Ideal</TableHead>
+                                    <TableHead className="text-right">Ratio</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {kpiTasks.filter(t => t.otId !== 'TAREA-INTERNA').sort((a,b) => b.completionTimestamp - a.completionTimestamp).map(t => {
+                                    const ratio = getPerformanceRatio(t.suggestedTime, t.actualTime / 3600);
+                                    return (
+                                        <TableRow key={t.uniqueId}>
+                                            <TableCell className="text-xs">{format(new Date(t.completionTimestamp), 'dd/MM HH:mm')}</TableCell>
+                                            <TableCell>
+                                                <p className="font-mono text-xs">{t.otId}</p>
+                                                <p className="text-xs font-bold">{t.taskName}</p>
+                                            </TableCell>
+                                            <TableCell className="text-xs">{userDatabase.users.find(u => u.id === t.userId)?.name}</TableCell>
+                                            <TableCell className="text-xs">{formatHoursAndMinutes(t.actualTime / 3600)}</TableCell>
+                                            <TableCell className="text-xs">{formatHoursAndMinutes(t.suggestedTime)}</TableCell>
+                                            <TableCell className="text-right">
+                                                <Badge variant="outline" className={cn("text-[10px]", ratio && ratio > 1.1 ? "border-red-500 text-red-600" : "border-green-500 text-green-600")}>
+                                                    {ratio ? `${(ratio * 100).toFixed(0)}%` : '-'}
+                                                </Badge>
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* MODAL: Listado de Salidas (Producción Activa) */}
+            <Dialog open={isOtsModalOpen} onOpenChange={setIsOtsModalOpen}>
+                <DialogContent className="max-w-3xl">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2"><Briefcase /> Equipos Finalizados en el Periodo</DialogTitle>
+                        <DialogDescription>Relación de OTs únicas que alcanzaron el estado técnico finalizado.</DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-[60vh] overflow-y-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Nº OT</TableHead>
+                                    <TableHead>Cliente</TableHead>
+                                    <TableHead>Especificación</TableHead>
+                                    <TableHead className="text-right">Fecha Finalizado</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {Array.from(new Set(kpiTasks.filter(t => t.otId !== 'TAREA-INTERNA').map(t => t.otId))).map(otId => {
+                                    const ot = allOts.find(o => o.id === otId);
+                                    const lastTask = kpiTasks.filter(t => t.otId === otId).sort((a,b) => b.completionTimestamp - a.completionTimestamp)[0];
+                                    return (
+                                        <TableRow key={otId}>
+                                            <TableCell className="font-mono font-bold text-primary">{otId}</TableCell>
+                                            <TableCell className="text-sm">{ot?.cliente || 'N/A'}</TableCell>
+                                            <TableCell className="text-xs text-muted-foreground">{ot?.type} {ot?.power}</TableCell>
+                                            <TableCell className="text-right text-xs">
+                                                {lastTask ? format(new Date(lastTask.completionTimestamp), 'dd/MM/yyyy') : '-'}
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             <Dialog open={!!selectedOperatorDetail} onOpenChange={(open) => !open && setSelectedOperatorDetail(null)}>
                 <DialogContent className="sm:max-w-3xl">
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
-                            <History className="h-5 w-5 text-primary" />
-                            Detalle de Auditoría: {selectedOperatorDetail?.name}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Respaldo de actividad diaria del período seleccionado.
-                        </DialogDescription>
+                        <DialogTitle className="flex items-center gap-2"><History className="h-5 w-5 text-primary" /> Detalle de Auditoría: {selectedOperatorDetail?.name}</DialogTitle>
+                        <DialogDescription>Respaldo de actividad diaria del período seleccionado.</DialogDescription>
                     </DialogHeader>
                     <div className="max-h-[60vh] overflow-y-auto pr-2">
                         <Table>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Fecha</TableHead>
-                                    <TableHead>T. Operativo</TableHead>
+                                    <TableHead>T. Producción</TableHead>
+                                    <TableHead>T. Interno</TableHead>
                                     <TableHead>T. Muerto</TableHead>
                                     <TableHead>Calificación</TableHead>
                                     <TableHead className="text-right">Análisis</TableHead>
@@ -467,21 +814,13 @@ export default function ReportsPage() {
                                 {selectedOperatorDetail?.breakdown.map((day) => (
                                     <TableRow key={day.date}>
                                         <TableCell className="font-medium capitalize">{format(new Date(day.date + 'T12:00:00'), 'EEE dd/MM', { locale: es })}</TableCell>
-                                        <TableCell className="font-mono">{formatHoursAndMinutes(day.operativeHours)}</TableCell>
-                                        <TableCell className={cn("font-mono", day.deadHours > 1 ? "text-destructive" : "text-muted-foreground")}>
-                                            {formatHoursAndMinutes(day.deadHours)}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant="outline" className={cn(getPerformanceColor(day.performance), "bg-transparent")}>
-                                                {day.performance}
-                                            </Badge>
-                                        </TableCell>
+                                        <TableCell>{formatHoursAndMinutes(day.operativeHours)}</TableCell>
+                                        <TableCell>{formatHoursAndMinutes(day.internalHours)}</TableCell>
+                                        <TableCell className={cn(day.deadHours > 1 ? "text-red-600 font-bold" : "text-muted-foreground")}>{formatHoursAndMinutes(day.deadHours)}</TableCell>
+                                        <TableCell><Badge variant="outline" className={cn(getPerformanceColor(day.performance), "bg-transparent")}>{day.performance}</Badge></TableCell>
                                         <TableCell className="text-right">
                                             <Button asChild variant="ghost" size="sm" className="h-8 gap-2 text-primary hover:text-primary hover:bg-primary/10">
-                                                <Link href={`/dashboard/admin/records-editor-operator?operatorId=${selectedOperatorDetail.id}&date=${day.date}`}>
-                                                    <ExternalLink className="h-3 w-3" />
-                                                    Línea de Tiempo
-                                                </Link>
+                                                <Link href={`/dashboard/admin/records-editor-operator?operatorId=${selectedOperatorDetail.id}&date=${day.date}`}><ExternalLink className="h-3 w-3" /> Línea de Tiempo</Link>
                                             </Button>
                                         </TableCell>
                                     </TableRow>
@@ -489,11 +828,10 @@ export default function ReportsPage() {
                             </TableBody>
                         </Table>
                     </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setSelectedOperatorDetail(null)}>Cerrar Detalle</Button>
-                    </DialogFooter>
+                    <DialogFooter><Button variant="outline" onClick={() => setSelectedOperatorDetail(null)}>Cerrar Detalle</Button></DialogFooter>
                 </DialogContent>
             </Dialog>
         </div>
+        </TooltipProvider>
     );
 }

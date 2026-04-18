@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { formatHoursAndMinutes, cn } from "@/lib/utils";
+import { formatHoursAndMinutes, cn, toMillis, calculateEffectiveTime } from "@/lib/utils";
 import type { CurrentTaskInfo, TaskStatus, TaskWithImages, User } from "@/lib/types";
 import { useTabSession } from "@/hooks/use-tab-session";
 import { requestCollaborator, getLiveTasks, endCollaboration, updateTask, deleteField, uploadImageToOtTask } from "@/lib/firestore";
@@ -73,7 +73,7 @@ export function TaskTracker({
   const [suspensionReason, setSuspensionReason] = useState('');
   const [selectedPauseReason, setSelectedPauseReason] = useState('');
   const [otherPauseReason, setOtherPauseReason] = useState('');
-  const [notes, setNotes] = useState(taskInfo.notes || '');
+  const [notes, setNotes] = useState(taskInfo.notas || '');
   const { user: sessionUser, tabId } = useTabSession();
   const [isSyncPaused, setIsSyncPaused] = useState(false);
   const [lunchCountdown, setLunchCountdown] = useState<number | null>(null);
@@ -105,7 +105,8 @@ export function TaskTracker({
         return 0;
     }
     const now = Date.now();
-    const activePauseDuration = Math.floor((now - taskInfo.lastPauseStartTime) / 1000);
+    const pauseStartMillis = toMillis(taskInfo.lastPauseStartTime);
+    const activePauseDuration = Math.floor((now - pauseStartMillis) / 1000);
     return activePauseDuration;
   }, [taskInfo.status, taskInfo.lastPauseStartTime]);
 
@@ -177,7 +178,8 @@ export function TaskTracker({
     if (taskInfo.status === 'En Almuerzo') {
         let remainingTime = LUNCH_DURATION_SECONDS;
         if (taskInfo.lastStartTime) { 
-            const elapsed = Math.floor((Date.now() - taskInfo.lastStartTime) / 1000);
+            const startTimeMillis = toMillis(taskInfo.lastStartTime);
+            const elapsed = Math.floor((Date.now() - startTimeMillis) / 1000);
             remainingTime -= elapsed;
         }
         setLunchCountdown(remainingTime > 0 ? remainingTime : 0);
@@ -303,6 +305,13 @@ export function TaskTracker({
           case 'Finalizada': return 'secondary';
           default: return 'outline';
       }
+  }
+
+  const getStatusBadgeClass = () => {
+      if (taskInfo.otId === 'TAREA-INTERNA' && taskInfo.status === 'En Proceso') {
+          return "bg-purple-600 text-white hover:bg-purple-600";
+      }
+      return "";
   }
 
   if (isSyncPaused) {
@@ -446,7 +455,7 @@ export function TaskTracker({
                         )}
                     </div>
                     <div className="flex flex-col items-end gap-2">
-                        <Badge variant={getStatusBadgeVariant()}>{taskInfo.status}</Badge>
+                        <Badge variant={getStatusBadgeVariant()} className={getStatusBadgeClass()}>{taskInfo.status}</Badge>
                     </div>
                 </div>
             </CardHeader>

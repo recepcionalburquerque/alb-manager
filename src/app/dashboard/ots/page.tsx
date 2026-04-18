@@ -1,4 +1,3 @@
-
 // src/app/dashboard/ots/page.tsx
 'use client';
 
@@ -15,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -29,7 +28,7 @@ import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOt
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, deleteField as firestoreDeleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
@@ -70,9 +69,10 @@ const getPriorityColor = (priority?: Priority) => {
 };
 
 const getAdminStatusLabel = (ot: OT) => {
-    if (ot.milestones?.retiro) return { label: 'Retirado', color: 'bg-indigo-600' };
-    if (ot.milestones?.aprobacion) return { label: 'Aprobado', color: 'bg-emerald-500' };
-    if (ot.milestones?.rechazo) return { label: 'Rechazado', color: 'bg-red-600' };
+    const m = ot.milestones;
+    if (m?.retiro && typeof m.retiro === 'number' && !isNaN(m.retiro)) return { label: 'Retirado', color: 'bg-indigo-600' };
+    if (m?.aprobacion && typeof m.aprobacion === 'number' && !isNaN(m.aprobacion)) return { label: 'Aprobado', color: 'bg-emerald-500' };
+    if (m?.rechazo && typeof m.rechazo === 'number' && !isNaN(m.rechazo)) return { label: 'Rechazado', color: 'bg-red-600' };
     if (ot.montoCotizado) return { label: 'Cotizado', color: 'bg-purple-500' };
     if (ot.status === 'En Espera') return { label: 'Pendiente Cotizar', color: 'bg-orange-500' };
     return { label: 'Ingresado', color: 'bg-gray-500' };
@@ -161,6 +161,8 @@ export default function OTsPage() {
   const [internalTaskDialogOpen, setInternalTaskDialogOpen] = useState(false);
   const [reworkDialogOpen, setReworkDialogOpen] = useState(false);
   const [detailSheetOpen, setDetailSheetOpen] = useState(false);
+  const [postCreateDialogOpen, setPostCreateDialogOpen] = useState(false);
+  const [lastCreatedOtId, setLastCreatedOtId] = useState('');
   
   const [internalTaskData, setInternalTaskData] = useState({ task: '', userId: '', destination: '' });
   const [reworkData, setReworkData] = useState({ taskId: '', userId: '' });
@@ -210,7 +212,8 @@ export default function OTsPage() {
         setBusyOperators(tasks.filter(t => ['En Proceso', 'En Almuerzo', 'Pausada', 'Esperando Autorización'].includes(t.status)).map(t => t.userId));
     });
     const vouchersUnsubscribe = onSnapshot(collection(db, 'valesRepuestos'), (snapshot) => {
-        setSparePartsVouchers(snapshot.docs.map(doc => doc.data() as SparePartsVoucher));
+        const data = snapshot.docs.map(doc => doc.data() as SparePartsVoucher);
+        setSparePartsVouchers(data);
     });
     return () => { tasksUnsubscribe(); vouchersUnsubscribe(); };
   }, []);
@@ -257,6 +260,8 @@ export default function OTsPage() {
       try {
         await addOtToDb(newOtData as any, idealTimes);
         setCreateDialogOpen(false);
+        setLastCreatedOtId(newId.toUpperCase());
+        setPostCreateDialogOpen(true);
         toast({ title: "OT Creada", description: `La OT ${newId} ha sido registrada.` });
         setCurrentPage(1);
       } catch (error) {
@@ -411,44 +416,52 @@ export default function OTsPage() {
 
       <Card>
         <CardHeader>
-            <div className="flex flex-col sm:flex-row gap-2">
-                <div className="relative">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        type="search"
-                        placeholder="Buscar por OT o Cliente..."
-                        className="pl-8 sm:w-[300px]"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row gap-2 flex-1">
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            type="search"
+                            placeholder="Buscar por OT o Cliente..."
+                            className="pl-8 sm:w-[300px]"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+                    <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                        <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Prioridad" /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todas las prioridades</SelectItem>
+                            <SelectItem value="Normal">Normal</SelectItem>
+                            <SelectItem value="Alto">Alto</SelectItem>
+                            <SelectItem value="Urgente">Urgente</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button variant="outline" className="w-full sm:w-auto">
+                                <SlidersHorizontal className="mr-2 h-4 w-4" /> Filtrar por Estado
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-4">
+                            <div className="grid gap-4">
+                                <p className="text-sm font-medium">Estados Operativos</p>
+                                {(Object.keys(statusFilter) as Array<OT['status']>).map((status) => (
+                                    <div key={status} className="flex items-center space-x-2">
+                                        <Checkbox id={`status-${status}`} checked={statusFilter[status]} onCheckedChange={(checked) => setStatusFilter(prev => ({ ...prev, [status]: !!checked }))} />
+                                        <Label htmlFor={`status-${status}`} className="font-normal">{status}</Label>
+                                    </div>
+                                ))}
+                            </div>
+                        </PopoverContent>
+                    </Popover>
                 </div>
-                <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                    <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Prioridad" /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">Todas las prioridades</SelectItem>
-                        <SelectItem value="Normal">Normal</SelectItem>
-                        <SelectItem value="Alto">Alto</SelectItem>
-                        <SelectItem value="Urgente">Urgente</SelectItem>
-                    </SelectContent>
-                </Select>
-                 <Popover>
-                    <PopoverTrigger asChild>
-                        <Button variant="outline" className="w-full sm:w-auto">
-                            <SlidersHorizontal className="mr-2 h-4 w-4" /> Filtrar por Estado
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-4">
-                        <div className="grid gap-4">
-                            <p className="text-sm font-medium">Estados Operativos</p>
-                            {(Object.keys(statusFilter) as Array<OT['status']>).map((status) => (
-                                <div key={status} className="flex items-center space-x-2">
-                                    <Checkbox id={`status-${status}`} checked={statusFilter[status]} onCheckedChange={(checked) => setStatusFilter(prev => ({ ...prev, [status]: !!checked }))} />
-                                    <Label htmlFor={`status-${status}`} className="font-normal">{status}</Label>
-                                </div>
-                            ))}
-                        </div>
-                    </PopoverContent>
-                </Popover>
+                
+                <Button variant="outline" className="w-full sm:w-auto border-accent text-accent hover:bg-accent/10 hover:text-accent" asChild>
+                    <Link href="/dashboard/admin/calendar">
+                        <CalendarIcon className="mr-2 h-4 w-4" /> Vista de Calendario
+                    </Link>
+                </Button>
             </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -459,7 +472,7 @@ export default function OTsPage() {
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                         <p className="text-sm text-muted-foreground">Cargando...</p>
                     </div>
-                ) : displayOts.length > 0 ? (
+                ) : ots.length > 0 ? (
                     displayOts.map((ot) => (
                         <MobileOtCard 
                             key={ot.id} 
@@ -508,7 +521,7 @@ export default function OTsPage() {
                     <TableBody>
                     {isLoading ? (
                         <TableRow><TableCell colSpan={8} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando datos...</TableCell></TableRow>
-                    ) : displayOts.length > 0 ? (
+                    ) : ots.length > 0 ? (
                         displayOts.map((ot) => {
                             const adminStatus = getAdminStatusLabel(ot);
                             const isAdmin = user?.role === 'Administrador' || user?.role === 'Comprador';
@@ -580,211 +593,242 @@ export default function OTsPage() {
       <OtDetailSheet 
         ot={selectedOt} 
         open={detailSheetOpen} 
-        onOpenChange={setDetailSheetOpen} 
+        onOpenChange={onOpenChange => {
+            setDetailSheetOpen(onOpenChange);
+            if (!onOpenChange) setSelectedOt(null);
+        }} 
         userRole={user?.role}
         onUpdate={fetchOts}
         allTasks={allTasks}
       />
 
       {/* Dialogs */}
-      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
-            <DialogHeader><DialogTitle>Crear Orden de Trabajo</DialogTitle></DialogHeader>
-            <OtForm onSubmit={handleAddOt} />
-        </DialogContent>
-      </Dialog>
+      <div onClick={(e) => e.stopPropagation()}>
+        <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+            <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+                <DialogHeader><DialogTitle>Crear Orden de Trabajo</DialogTitle></DialogHeader>
+                <OtForm onSubmit={handleAddOt} />
+            </DialogContent>
+        </Dialog>
 
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Editar OT: {editingOt?.id}</DialogTitle></DialogHeader>
-          <OtForm onSubmit={handleUpdateOt} initialData={editingOt}/>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={sparePartsDialogOpen} onOpenChange={setSparePartsDialogOpen}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader><DialogTitle>Vale de Repuestos: {selectedOt?.id}</DialogTitle></DialogHeader>
-          {selectedOt && <SparePartsForm ot={selectedOt} onFormSubmit={() => setSparePartsDialogOpen(false)} />}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={serviceDialogOpen} onOpenChange={setServiceDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-            <DialogHeader><DialogTitle>Asignar Servicio Externo</DialogTitle></DialogHeader>
-            <ServiceForm onSubmit={(data) => { addExternalService(data); setServiceDialogOpen(false); }} busyOperators={busyOperators} />
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={internalTaskDialogOpen} onOpenChange={setInternalTaskDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-            <DialogHeader><DialogTitle>Asignar Tarea Interna</DialogTitle></DialogHeader>
-            <div className="grid gap-4 py-4">
-                <div className="grid gap-2">
-                    <Label>Tarea a Realizar</Label>
-                    <Select value={internalTaskData.task} onValueChange={(v) => setInternalTaskData(p => ({...p, task: v}))}>
-                        <SelectTrigger><SelectValue placeholder="Tarea..." /></SelectTrigger>
-                        <SelectContent>{internalTasks.map(t => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent>
-                    </Select>
+        {/* Post-Create Confirmation */}
+        <AlertDialog open={postCreateDialogOpen} onOpenChange={setPostCreateDialogOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="flex items-center gap-2">
+                        <CheckCircle className="h-6 w-6 text-green-600" />
+                        OT {lastCreatedOtId} Creada con éxito
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        ¿Desea imprimir los documentos de ingreso ahora?
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-4">
+                    <Button variant="outline" className="h-12 gap-2" onClick={() => window.open(`/print/ot/${lastCreatedOtId}/inspeccion`, '_blank')}>
+                        <FileText className="h-4 w-4" /> Planilla Inspección
+                    </Button>
+                    <Button variant="outline" className="h-12 gap-2" onClick={() => window.open(`/print/ot/${lastCreatedOtId}/recibo`, '_blank')}>
+                        <Printer className="h-4 w-4" /> Comprobante Recibo
+                    </Button>
                 </div>
+                <AlertDialogFooter>
+                    <AlertDialogAction onClick={() => setPostCreateDialogOpen(false)}>Finalizar Recepción</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
 
-                { (internalTaskData.task === 'retiro_materiales_equipos' || internalTaskData.task === 'tareas_generales') && (
-                    <div className="grid gap-2 animate-in fade-in-50">
-                        <Label htmlFor="internal-dest">Destino / Detalle</Label>
-                        <Input 
-                            id="internal-dest"
-                            placeholder="Ej: Retirar en SKF / Cambio de tapas..."
-                            value={internalTaskData.destination}
-                            onChange={(e) => setInternalTaskData(p => ({...p, destination: e.target.value}))}
-                        />
+        <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+            <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+            <DialogHeader><DialogTitle>Editar OT: {editingOt?.id}</DialogTitle></DialogHeader>
+            <OtForm onSubmit={handleUpdateOt} initialData={editingOt}/>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={sparePartsDialogOpen} onOpenChange={setSparePartsDialogOpen}>
+            <DialogContent className="sm:max-w-xl">
+            <DialogHeader><DialogTitle>Vale de Repuestos: {selectedOt?.id}</DialogTitle></DialogHeader>
+            {selectedOt && <SparePartsForm ot={selectedOt} onFormSubmit={() => setSparePartsDialogOpen(false)} />}
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={serviceDialogOpen} onOpenChange={setServiceDialogOpen}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader><DialogTitle>Asignar Servicio Externo</DialogTitle></DialogHeader>
+                <ServiceForm onSubmit={(data) => { addExternalService(data); setServiceDialogOpen(false); }} busyOperators={busyOperators} />
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={internalTaskDialogOpen} onOpenChange={setInternalTaskDialogOpen}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader><DialogTitle>Asignar Tarea Interna</DialogTitle></DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                        <Label>Tarea a Realizar</Label>
+                        <Select value={internalTaskData.task} onValueChange={(v) => setInternalTaskData(p => ({...p, task: v}))}>
+                            <SelectTrigger><SelectValue placeholder="Tarea..." /></SelectTrigger>
+                            <SelectContent>{internalTasks.map(t => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent>
+                        </Select>
                     </div>
-                )}
 
-                <div className="grid gap-2">
-                    <Label>Asignar a Operario</Label>
-                    <Select value={internalTaskData.userId} onValueChange={(v) => setInternalTaskData(p => ({...p, userId: v}))}>
-                        <SelectTrigger><SelectValue placeholder="Operario..." /></SelectTrigger>
-                        <SelectContent>
-                            {operators.map(op => (
-                                <SelectItem key={op.id} value={op.id}>
-                                    <div className="flex items-center justify-between w-full">
-                                        <span>{op.name}</span>
-                                        {busyOperators.includes(op.id) && <Badge variant="destructive" className="ml-2">Ocupado</Badge>}
-                                    </div>
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-
-                <Button 
-                    disabled={!internalTaskData.task || !internalTaskData.userId || ((internalTaskData.task === 'retiro_materiales_equipos' || internalTaskData.task === 'tareas_generales') && !internalTaskData.destination)}
-                    onClick={async () => {
-                        const t = internalTasks.find(it => it.id === internalTaskData.task);
-                        const taskRef = doc(firestoreCollection(db, 'tasks'));
-                        const displayName = internalTaskData.destination ? `${t?.label}: ${internalTaskData.destination}` : t?.label;
-                        
-                        await setDoc(taskRef, { 
-                            uniqueId: taskRef.id, 
-                            otId: 'TAREA-INTERNA', 
-                            taskName: displayName, 
-                            userId: internalTaskData.userId, 
-                            status: 'Pendiente', 
-                            details: { 
-                                cliente: 'ALB Taller', 
-                                task: internalTaskData.task,
-                                destination: internalTaskData.destination 
-                            } 
-                        });
-                        setInternalTaskDialogOpen(false);
-                        setInternalTaskData({ task: '', userId: '', destination: '' });
-                        toast({ title: "Tarea asignada" });
-                    }}
-                >
-                    Confirmar
-                </Button>
-            </div>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog open={forceStatusDialogOpen} onOpenChange={setForceStatusDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Forzar Estado: {selectedOt?.id}</AlertDialogTitle></AlertDialogHeader>
-          <div className="space-y-4 py-4">
-            <Select value={forceStatusData.newStatus} onValueChange={(v: any) => setForceStatusData(p => ({ ...p, newStatus: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="Ingresado">Ingresado</SelectItem><SelectItem value="En Proceso">En Proceso</SelectItem><SelectItem value="En Espera">En Espera</SelectItem><SelectItem value="Finalizado">Finalizado</SelectItem><SelectItem value="Sin Reparar">Sin Reparar</SelectItem></SelectContent>
-            </Select>
-            <Textarea value={forceStatusData.justification} onChange={e => setForceStatusData(p => ({...p, justification: e.target.value}))} placeholder="Justificación..." />
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmForceStatus}>Confirmar</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <Dialog open={reworkDialogOpen} onOpenChange={setReworkDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-            <DialogHeader><DialogTitle>Añadir Re-trabajo: {selectedOt?.id}</DialogTitle></DialogHeader>
-            <div className="grid gap-4 py-4">
-                <div className="grid gap-2">
-                    <Label>Tarea a Repetir</Label>
-                    <Select value={reworkData.taskId} onValueChange={(v) => setReworkData(p => ({...p, taskId: v}))}>
-                        <SelectTrigger><SelectValue placeholder="Seleccione tarea..." /></SelectTrigger>
-                        <SelectContent>
-                            {allAvailableTasks.filter(t => {
-                                return allTasks.some(at => at.otId === selectedOt?.id && at.details.task === t.id);
-                            }).map(t => (
-                                <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid gap-2">
-                    <Label>Asignar a Operario</Label>
-                    <Select value={reworkData.userId} onValueChange={(v) => setReworkData(p => ({...p, userId: v}))}>
-                        <SelectTrigger><SelectValue placeholder="Seleccione operario..." /></SelectTrigger>
-                        <SelectContent>
-                            {operators.map(op => (
-                                <SelectItem key={op.id} value={op.id}>
-                                    {op.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <Button onClick={async () => {
-                    if (!selectedOt || !reworkData.taskId || !reworkData.userId) return;
-                    try {
-                        await addReworkTask(selectedOt, reworkData.taskId, reworkData.userId);
-                        toast({ title: "Re-trabajo añadido", description: "Se ha creado una nueva instancia de la tarea." });
-                        setReworkDialogOpen(false);
-                    } catch (e) {
-                        toast({ title: "Error", description: "No se pudo añadir el re-trabajo.", variant: "destructive" });
-                    }
-                }}>Confirmar Re-trabajo</Button>
-            </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={historyDialogOpen} onOpenChange={setHistoryDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-            <DialogHeader><DialogTitle>Historial Administrativo: {selectedOt?.id}</DialogTitle></DialogHeader>
-            <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto">
-                {selectedOt?.history && selectedOt.history.length > 0 ? (
-                    selectedOt.history.sort((a,b) => b.timestamp - a.timestamp).map((entry, idx) => (
-                        <div key={idx} className="p-3 border rounded-lg space-y-1 bg-muted/30">
-                            <div className="flex justify-between items-center text-xs font-bold">
-                                <span>{entry.newStatus}</span>
-                                <span>{format(new Date(entry.timestamp), 'dd/MM/yy HH:mm')}</span>
-                            </div>
-                            <p className="text-sm italic">"{entry.justification}"</p>
-                            <p className="text-[10px] text-muted-foreground uppercase text-right">Por: {userDatabase.users.find(u => u.id === entry.adminId)?.name || 'Admin'}</p>
+                    { (internalTaskData.task === 'retiro_materiales_equipos' || internalTaskData.task === 'tareas_generales') && (
+                        <div className="grid gap-2 animate-in fade-in-50">
+                            <Label htmlFor="internal-dest">Destino / Detalle</Label>
+                            <Input 
+                                id="internal-dest"
+                                placeholder="Ej: Retirar en SKF / Cambio de tapas..."
+                                value={internalTaskData.destination}
+                                onChange={(e) => setInternalTaskData(p => ({...p, destination: e.target.value}))}
+                            />
                         </div>
-                    ))
-                ) : (
-                    <p className="text-center text-muted-foreground text-sm py-8">No hay registros de cambios manuales para esta OT.</p>
-                )}
-            </div>
-        </DialogContent>
-      </Dialog>
+                    )}
 
-      <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-        <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
-            <DialogHeader><DialogTitle>Importar OTs desde Excel</DialogTitle></DialogHeader>
-            <OtImporter onImport={async (importedOts) => {
-                let successCount = 0;
-                for (const ot of importedOts) {
-                    try {
-                        await addOtToDb(ot as any, idealTimes);
-                        successCount++;
-                    } catch (e) { console.error(e); }
-                }
-                setImportDialogOpen(false);
-                toast({ title: "Importación Completada", description: `${successCount} OTs procesadas con éxito.` });
-            }} />
-        </DialogContent>
-      </Dialog>
+                    <div className="grid gap-2">
+                        <Label>Asignar a Operario</Label>
+                        <Select value={internalTaskData.userId} onValueChange={(v) => setInternalTaskData(p => ({...p, userId: v}))}>
+                            <SelectTrigger><SelectValue placeholder="Operario..." /></SelectTrigger>
+                            <SelectContent>
+                                {operators.map(op => (
+                                    <SelectItem key={op.id} value={op.id}>
+                                        <div className="flex items-center justify-between w-full">
+                                            <span>{op.name}</span>
+                                            {busyOperators.includes(op.id) && <Badge variant="destructive" className="ml-2">Ocupado</Badge>}
+                                        </div>
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <Button 
+                        disabled={!internalTaskData.task || !internalTaskData.userId || ((internalTaskData.task === 'retiro_materiales_equipos' || internalTaskData.task === 'tareas_generales') && !internalTaskData.destination)}
+                        onClick={async () => {
+                            const t = internalTasks.find(it => it.id === internalTaskData.task);
+                            const taskRef = doc(firestoreCollection(db, 'tasks'));
+                            const displayName = internalTaskData.destination ? `${t?.label}: ${internalTaskData.destination}` : t?.label;
+                            
+                            await setDoc(taskRef, { 
+                                uniqueId: taskRef.id, 
+                                otId: 'TAREA-INTERNA', 
+                                taskName: displayName, 
+                                userId: internalTaskData.userId, 
+                                status: 'Pendiente', 
+                                details: { 
+                                    cliente: 'ALB Taller', 
+                                    task: internalTaskData.task,
+                                    destination: internalTaskData.destination 
+                                } 
+                            });
+                            setInternalTaskDialogOpen(false);
+                            setInternalTaskData({ task: '', userId: '', destination: '' });
+                            toast({ title: "Tarea asignada" });
+                        }}
+                    >
+                        Confirmar
+                    </Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+
+        <AlertDialog open={forceStatusDialogOpen} onOpenChange={setForceStatusDialogOpen}>
+            <AlertDialogContent>
+            <AlertDialogHeader><AlertDialogTitle>Forzar Estado: {selectedOt?.id}</AlertDialogTitle></AlertDialogHeader>
+            <div className="space-y-4 py-4">
+                <Select value={forceStatusData.newStatus} onValueChange={(v: any) => setForceStatusData(p => ({ ...p, newStatus: v }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="Ingresado">Ingresado</SelectItem><SelectItem value="En Proceso">En Proceso</SelectItem><SelectItem value="En Espera">En Espera</SelectItem><SelectItem value="Finalizado">Finalizado</SelectItem><SelectItem value="Sin Reparar">Sin Reparar</SelectItem></SelectContent>
+                </Select>
+                <Textarea value={forceStatusData.justification} onChange={e => setForceStatusData(p => ({...p, justification: e.target.value}))} placeholder="Justificación..." />
+            </div>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmForceStatus}>Confirmar</AlertDialogAction>
+            </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
+        <Dialog open={reworkDialogOpen} onOpenChange={setReworkDialogOpen}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader><DialogTitle>Añadir Re-trabajo: {selectedOt?.id}</DialogTitle></DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                        <Label>Tarea a Repetir</Label>
+                        <Select value={reworkData.taskId} onValueChange={(v) => setReworkData(p => ({...p, taskId: v}))}>
+                            <SelectTrigger><SelectValue placeholder="Seleccione tarea..." /></SelectTrigger>
+                            <SelectContent>
+                                {allAvailableTasks.filter(t => {
+                                    return allTasks.some(at => at.otId === selectedOt?.id && at.details.task === t.id);
+                                }).map(t => (
+                                    <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label>Asignar a Operario</Label>
+                        <Select value={reworkData.userId} onValueChange={(v) => setReworkData(p => ({...p, userId: v}))}>
+                            <SelectTrigger><SelectValue placeholder="Seleccione operario..." /></SelectTrigger>
+                            <SelectContent>
+                                {operators.map(op => (
+                                    <SelectItem key={op.id} value={op.id}>
+                                        {op.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <Button onClick={async () => {
+                        if (!selectedOt || !reworkData.taskId || !reworkData.userId) return;
+                        try {
+                            await addReworkTask(selectedOt, reworkData.taskId, reworkData.userId);
+                            toast({ title: "Re-trabajo añadido", description: "Se ha creado una nueva instancia de la tarea." });
+                            setReworkDialogOpen(false);
+                        } catch (e) {
+                            toast({ title: "Error", description: "No se pudo añadir el re-trabajo.", variant: "destructive" });
+                        }
+                    }}>Confirmar Re-trabajo</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={historyDialogOpen} onOpenChange={setHistoryDialogOpen}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader><DialogTitle>Historial Administrativo: {selectedOt?.id}</DialogTitle></DialogHeader>
+                <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto">
+                    {selectedOt?.history && selectedOt.history.length > 0 ? (
+                        selectedOt.history.sort((a,b) => b.timestamp - a.timestamp).map((entry, idx) => (
+                            <div key={idx} className="p-3 border rounded-lg space-y-1 bg-muted/30">
+                                <div className="flex justify-between items-center text-xs font-bold">
+                                    <span>{entry.newStatus}</span>
+                                    <span>{format(new Date(entry.timestamp), 'dd/MM/yy HH:mm')}</span>
+                                </div>
+                                <p className="text-sm italic">"{entry.justification}"</p>
+                                <p className="text-[10px] text-muted-foreground uppercase text-right">Por: {userDatabase.users.find(u => u.id === entry.adminId)?.name || 'Admin'}</p>
+                            </div>
+                        ))
+                    ) : (
+                        <p className="text-center text-muted-foreground text-sm py-8">No hay registros de cambios manuales para esta OT.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+            <DialogContent className="sm:max-w-[625px] max-h-[90vh] overflow-y-auto">
+                <DialogHeader><DialogTitle>Importar OTs desde Excel</DialogTitle></DialogHeader>
+                <OtImporter onImport={async (importedOts) => {
+                    let successCount = 0;
+                    for (const ot of importedOts) {
+                        try {
+                            await addOtToDb(ot as any, idealTimes);
+                            successCount++;
+                        } catch (e) { console.error(e); }
+                    }
+                    setImportDialogOpen(false);
+                    toast({ title: "Importación Completada", description: `${successCount} OTs procesadas con éxito.` });
+                }} />
+            </DialogContent>
+        </Dialog>
+      </div>
 
     </div>
     </TooltipProvider>
@@ -840,13 +884,13 @@ function MilestoneTimeline({ milestones }: { milestones: OTMilestones }) {
             <p className="font-bold border-b pb-1 text-xs">Historial de Fechas</p>
             {list.map(m => {
                 const date = milestones[m.key as keyof OTMilestones];
-                if (m.key === 'aprobacion' && milestones.rechazo && !date) return null;
-                if (m.key === 'rechazo' && !date) return null;
+                if (m.key === 'aprobacion' && milestones.rechazo && (typeof date !== 'number')) return null;
+                if (m.key === 'rechazo' && (typeof date !== 'number')) return null;
 
                 return (
                     <div key={m.key} className="flex justify-between items-center gap-4 text-xs">
-                        <span className={cn(date ? "font-medium" : "text-muted-foreground")}>{m.label}:</span>
-                        <span className="font-mono">{date ? format(new Date(date), 'dd/MM/yy') : '--/--/--'}</span>
+                        <span className={cn((date && typeof date === 'number' && !isNaN(date)) ? "font-medium" : "text-muted-foreground")}>{m.label}:</span>
+                        <span className="font-mono">{(date && typeof date === 'number' && !isNaN(date) && isValid(new Date(date))) ? format(new Date(date), 'dd/MM/yy') : '--/--/--'}</span>
                     </div>
                 );
             })}
@@ -891,9 +935,9 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                 contactoTel: ot.contactoTel || '',
                 falla: ot.fallaAparente || '',
                 obs: ot.observaciones || '',
-                fechaApro: ot.milestones?.aprobacion ? new Date(ot.milestones.aprobacion) : undefined,
-                fechaRetiro: ot.milestones?.retiro ? new Date(ot.milestones.retiro) : undefined,
-                fechaRechazo: ot.milestones?.rechazo ? new Date(ot.milestones.rechazo) : undefined,
+                fechaApro: (ot.milestones?.aprobacion && typeof ot.milestones.aprobacion === 'number' && !isNaN(ot.milestones.aprobacion) && isValid(new Date(ot.milestones.aprobacion))) ? new Date(ot.milestones.aprobacion) : undefined,
+                fechaRetiro: (ot.milestones?.retiro && typeof ot.milestones.retiro === 'number' && !isNaN(ot.milestones.retiro) && isValid(new Date(ot.milestones.retiro))) ? new Date(ot.milestones.retiro) : undefined,
+                fechaRechazo: (ot.milestones?.rechazo && typeof ot.milestones.rechazo === 'number' && !isNaN(ot.milestones.rechazo) && isValid(new Date(ot.milestones.rechazo))) ? new Date(ot.milestones.rechazo) : undefined,
             });
             getTasksForOt(ot.id).then(setTasks);
         }
@@ -904,7 +948,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
         setIsSaving(true);
         try {
             const updates: any = {
-                montoCotizado: formData.monto ? parseFloat(formData.monto) : firestoreDeleteField(),
+                montoCotizado: (formData.monto && !isNaN(parseFloat(formData.monto))) ? parseFloat(formData.monto) : firestoreDeleteField(),
                 nroCotizacion: formData.nroCot || firestoreDeleteField(),
                 nroRemito: formData.nroRemito || firestoreDeleteField(),
                 nroOC: formData.nroOC || firestoreDeleteField(),
@@ -912,10 +956,13 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                 contactoTel: formData.contactoTel || firestoreDeleteField(),
                 falla: formData.falla || firestoreDeleteField(),
                 obs: formData.obs || firestoreDeleteField(),
-                'milestones.aprobacion': formData.fechaApro ? formData.fechaApro.getTime() : firestoreDeleteField(),
-                'milestones.retiro': formData.fechaRetiro ? formData.fechaRetiro.getTime() : firestoreDeleteField(),
-                'milestones.rechazo': formData.fechaRechazo ? formData.fechaRechazo.getTime() : firestoreDeleteField(),
+                
+                // Mutually exclusive: approval vs rejection
+                'milestones.aprobacion': (formData.fechaApro && isValid(formData.fechaApro)) ? formData.fechaApro.getTime() : firestoreDeleteField(),
+                'milestones.rechazo': (formData.fechaRechazo && isValid(formData.fechaRechazo)) ? formData.fechaRechazo.getTime() : firestoreDeleteField(),
+                'milestones.retiro': (formData.fechaRetiro && isValid(formData.fechaRetiro)) ? formData.fechaRetiro.getTime() : firestoreDeleteField(),
             };
+            
             await updateOtAdministrativeData(ot.id, updates);
             toast({ title: "Datos guardados", description: "La información administrativa ha sido actualizada." });
             onUpdate();
@@ -999,6 +1046,9 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                 <DropdownMenuContent align="end">
                                     <DropdownMenuItem onClick={() => handlePrint('inspeccion')}>
                                         <FileText className="mr-2 h-4 w-4" /> Planilla de Inspección
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handlePrint('recibo')}>
+                                        <Printer className="mr-2 h-4 w-4" /> Comprobante de Recibo
                                     </DropdownMenuItem>
                                     {hasWinding && isApproved && (
                                         <DropdownMenuItem onClick={() => handlePrint('bobinado')}>
@@ -1087,10 +1137,17 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                     <PopoverTrigger asChild>
                                         <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-xs", !formData.fechaApro && "text-muted-foreground")} disabled={!isAdmin}>
                                             <CalendarIcon className="mr-1 h-3 w-3" />
-                                            {formData.fechaApro ? format(formData.fechaApro, 'dd/MM/yy') : 'Pendiente'}
+                                            {(formData.fechaApro && isValid(formData.fechaApro)) ? format(formData.fechaApro, 'dd/MM/yy') : 'Pendiente'}
                                         </Button>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaApro} onSelect={d => setFormData(p => ({...p, fechaApro: d}))} locale={es} /></PopoverContent>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar 
+                                            mode="single" 
+                                            selected={formData.fechaApro} 
+                                            onSelect={d => setFormData(p => ({...p, fechaApro: d, fechaRechazo: d ? undefined : p.fechaRechazo}))} 
+                                            locale={es} 
+                                        />
+                                    </PopoverContent>
                                 </Popover>
                             </div>
                             <div className="space-y-1.5">
@@ -1099,10 +1156,17 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                     <PopoverTrigger asChild>
                                         <Button variant="outline" className={cn("w-full justify-start text-left px-2 text-xs text-red-600 border-red-200 hover:bg-red-50", !formData.fechaRechazo && "text-muted-foreground opacity-50")} disabled={!isAdmin}>
                                             <Ban className="mr-1 h-3 w-3" />
-                                            {formData.fechaRechazo ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
+                                            {(formData.fechaRechazo && isValid(formData.fechaRechazo)) ? format(formData.fechaRechazo, 'dd/MM/yy') : 'Registrar'}
                                         </Button>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaRechazo} onSelect={d => setFormData(p => ({...p, fechaRechazo: d}))} locale={es} /></PopoverContent>
+                                    <PopoverContent className="w-auto p-0">
+                                        <Calendar 
+                                            mode="single" 
+                                            selected={formData.fechaRechazo} 
+                                            onSelect={d => setFormData(p => ({...p, fechaRechazo: d, fechaApro: d ? undefined : p.fechaApro}))} 
+                                            locale={es} 
+                                        />
+                                    </PopoverContent>
                                 </Popover>
                             </div>
                         </div>
@@ -1118,7 +1182,7 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                 <PopoverTrigger asChild>
                                     <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !formData.fechaRetiro && "text-muted-foreground")}>
                                         <CalendarIcon className="mr-2 h-4 w-4" />
-                                        {formData.fechaRetiro ? format(formData.fechaRetiro, 'dd/MM/yyyy') : 'No retirado'}
+                                        {(formData.fechaRetiro && isValid(formData.fechaRetiro)) ? format(formData.fechaRetiro, 'dd/MM/yyyy') : 'No retirado'}
                                     </Button>
                                 </PopoverTrigger>
                                 <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={formData.fechaRetiro} onSelect={d => setFormData(p => ({...p, fechaRetiro: d}))} locale={es} /></PopoverContent>

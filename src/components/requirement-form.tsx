@@ -57,7 +57,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
             otId: initialData.otId ?? undefined,
             purchaseProvider: initialData.purchaseProvider ?? undefined,
             purchaseCost: initialData.purchaseCost ?? undefined,
-            purchaseNotes: initialData.purchaseNotes ?? undefined,
+            purchaseNotas: initialData.purchaseNotas ?? undefined,
           }
         : { type: 'Adquisición' as const, description: '', priority: 'Normal' as Priority, otId: undefined };
 
@@ -346,7 +346,7 @@ export function RequirementForm({ initialData, onFormSubmit }: RequirementFormPr
                         </div>
                         <div className="space-y-1.5">
                             <Label>Notas de Compra</Label>
-                            <Textarea {...register('purchaseNotes')} placeholder="Añadir notas sobre la cotización, plazos, etc." />
+                            <Textarea {...register('purchaseNotas')} placeholder="Añadir notas sobre la cotización, plazos, etc." />
                         </div>
                     </div>
                 )}

@@ -6,13 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Torus, ChevronDown } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, FileUp, Search, AlertTriangle, Edit, Trash2, CheckCircle, Loader2, FileDown, Torus, ChevronDown, History } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Reten } from '@/lib/types';
+import { Reten, HistorialMovimientoAlmacen } from '@/lib/types';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, Timestamp, query, where, orderBy } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -23,6 +23,8 @@ import * as XLSX from 'xlsx';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RegistrarIngresoRetenDialog } from '@/components/registrar-ingreso-reten-dialog';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 
 const retenSchema = z.object({
@@ -40,7 +42,7 @@ const retenSchema = z.object({
     return true;
 }, {
     message: "Para 'Retén', el Ø Exterior y el Espesor son requeridos.",
-    path: ["diametroExterior"], // Asigna el error a uno de los campos para visibilidad
+    path: ["diametroExterior"],
 });
 
 
@@ -127,7 +129,7 @@ const RetenForm = ({ reten, onSave }: { reten?: Reten, onSave: (data: Reten) => 
                     {errors.cantidad && <p className="text-sm text-destructive">{errors.cantidad.message}</p>}
                 </div>
                  <div className="space-y-1">
-                    <Label htmlFor="costoUnitario">Costo Unitario (AR$)</Label>
+                    <Label htmlFor="costoUnitario">Costo Unitario (ARS)</Label>
                     <Input id="costoUnitario" type="number" step="0.01" {...register('costoUnitario')} />
                     {errors.costoUnitario && <p className="text-sm text-destructive">{errors.costoUnitario.message}</p>}
                 </div>
@@ -145,6 +147,81 @@ const RetenForm = ({ reten, onSave }: { reten?: Reten, onSave: (data: Reten) => 
     );
 };
 
+const HistoryDialog = ({ item, isOpen, onOpenChange }: { item: Reten | null, isOpen: boolean, onOpenChange: (open: boolean) => void }) => {
+    const [history, setHistory] = useState<HistorialMovimientoAlmacen[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        if (isOpen && item) {
+            setIsLoading(true);
+            const q = query(
+                collection(db, 'historial_movimientos_almacen'), 
+                where('itemId', '==', item.id),
+                orderBy('fecha', 'desc')
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setHistory(snapshot.docs.map(doc => doc.data() as HistorialMovimientoAlmacen));
+                setIsLoading(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [isOpen, item]);
+
+    const getMovementTypeStyle = (type: HistorialMovimientoAlmacen['tipoMovimiento']) => {
+        switch(type) {
+            case 'Ingreso por Compra': return 'text-green-600 font-medium';
+            case 'Salida por Consumo': return 'text-red-600 font-medium';
+            default: return '';
+        }
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Historial de Movimientos: Sello {item?.medidas}</DialogTitle>
+                    <DialogDescription>Registro de todas las entradas y salidas para este ítem.</DialogDescription>
+                </DialogHeader>
+                <div className="max-h-[60vh] overflow-y-auto">
+                    {isLoading ? (
+                         <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                    ) : history.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Fecha</TableHead>
+                                    <TableHead>Movimiento</TableHead>
+                                    <TableHead>Cantidad</TableHead>
+                                    <TableHead>Asociado a</TableHead>
+                                    <TableHead>Usuario</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {history.map(mov => (
+                                    <TableRow key={mov.id}>
+                                        <TableCell>{format(new Date(mov.fecha), 'dd/MM/yyyy HH:mm', { locale: es })}</TableCell>
+                                        <TableCell>{mov.tipoMovimiento}</TableCell>
+                                        <TableCell className={getMovementTypeStyle(mov.tipoMovimiento)}>
+                                            {mov.cantidad > 0 ? `+${mov.cantidad}` : mov.cantidad} ud.
+                                        </TableCell>
+                                        <TableCell>
+                                            <p className="font-mono text-xs">{mov.otInfo?.id || mov.notas || 'Almacén'}</p>
+                                            <p className="text-xs text-muted-foreground">{mov.otInfo?.cliente}</p>
+                                        </TableCell>
+                                        <TableCell>{mov.userName}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-center text-muted-foreground py-10">No hay movimientos registrados para este ítem.</p>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
 
 export default function RetenesPage() {
     const [retenes, setRetenes] = useState<Reten[]>([]);
@@ -152,6 +229,8 @@ export default function RetenesPage() {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isImportOpen, setIsImportOpen] = useState(false);
     const [isIngresoOpen, setIsIngresoOpen] = useState(false);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [selectedReten, setSelectedReten] = useState<Reten | null>(null);
     const [editingReten, setEditingReten] = useState<Reten | undefined>(undefined);
     const { toast } = useToast();
     
@@ -229,6 +308,11 @@ export default function RetenesPage() {
         XLSX.writeFile(wb, "export_retenes.xlsx");
     };
 
+    const handleRowClick = (item: Reten) => {
+        setSelectedReten(item);
+        setIsHistoryOpen(true);
+    };
+
 
     const formatCurrency = (amount: number) => amount.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 
@@ -243,7 +327,7 @@ export default function RetenesPage() {
                 <div className="flex gap-2">
                     <Button variant="outline" onClick={handleExport}><FileDown className="mr-2 h-4 w-4" /> Exportar</Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}><FileUp className="mr-2 h-4 w-4" /> Importar</Button>
-                     <div className="flex rounded-md shadow-sm">
+                    <div className="flex rounded-md shadow-sm">
                         <Button onClick={() => { setEditingReten(undefined); setIsFormOpen(true); }} className="rounded-r-none">
                             <PlusCircle className="mr-2 h-4 w-4" /> Añadir Sello
                         </Button>
@@ -303,7 +387,7 @@ export default function RetenesPage() {
                             <TableRow>
                                 <TableHead>Medidas</TableHead>
                                 <TableHead className="text-center">Cantidad</TableHead>
-                                <TableHead className="text-right">Costo Unitario</TableHead>
+                                <TableHead className="text-right">Costo (ARS)</TableHead>
                                 <TableHead className="text-center">Stock Mínimo</TableHead>
                                 <TableHead className="text-right">Acciones</TableHead>
                             </TableRow>
@@ -311,7 +395,7 @@ export default function RetenesPage() {
                         <TableBody>
                             {paginatedRetenes.map((item) => (
                                 <TableRow key={item.id} className={item.cantidad <= item.stockMinimo ? 'bg-destructive/10' : ''}>
-                                    <TableCell className="font-medium">{item.medidas}</TableCell>
+                                    <TableCell className="font-medium cursor-pointer hover:underline" onClick={() => handleRowClick(item)}>{item.medidas}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center justify-center gap-2">
                                             <span>{item.cantidad}</span>
@@ -336,6 +420,9 @@ export default function RetenesPage() {
                                                     <Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent>
+                                                    <DropdownMenuItem onSelect={() => handleRowClick(item)}>
+                                                        <History className="mr-2 h-4 w-4" /> Ver Historial
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem onSelect={() => { setEditingReten(item); setIsFormOpen(true); }}>
                                                         <Edit className="mr-2 h-4 w-4" /> Editar
                                                     </DropdownMenuItem>
@@ -408,6 +495,12 @@ export default function RetenesPage() {
                 isOpen={isIngresoOpen}
                 onOpenChange={setIsIngresoOpen}
                 retenes={retenes}
+            />
+
+            <HistoryDialog 
+                item={selectedReten}
+                isOpen={isHistoryOpen}
+                onOpenChange={setIsHistoryOpen}
             />
         </div>
         </TooltipProvider>

@@ -2,12 +2,13 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Filter, X, SlidersHorizontal, Loader2, PlusCircle, Handshake, Truck, Settings2, Star, Clock, Trash2, Edit } from "lucide-react";
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Filter, X, SlidersHorizontal, Loader2, PlusCircle, Handshake, Truck, Settings2, Star, Clock, Trash2, Edit, ArrowLeft } from "lucide-react";
 import { format, startOfMonth, addMonths, subMonths, eachDayOfInterval, startOfWeek, endOfWeek, isSameMonth, isSameDay, isToday, isBefore, startOfDay, parse } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from '@/lib/utils';
@@ -43,6 +44,7 @@ const getStatusColor = (status: string, isOverdue: boolean) => {
 type StatusFilter = 'En Proceso' | 'Finalizado' | 'Ingresado';
 
 export default function CalendarPage() {
+    const router = useRouter();
     const [ots, setOts] = useState<OT[]>([]);
     const [events, setEvents] = useState<CalendarEvent[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -127,9 +129,14 @@ export default function CalendarPage() {
     return (
     <div className="p-4 md:p-8 space-y-8 flex flex-col">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-                <h1 className="text-3xl font-headline font-bold flex items-center gap-2"><CalendarIcon /> Calendario de Taller</h1>
-                <p className="text-muted-foreground">Planificación de entregas, reuniones y eventos clave.</p>
+            <div className="flex items-center gap-4">
+                <Button variant="outline" size="icon" className="rounded-full h-10 w-10 flex-shrink-0" onClick={() => router.push('/dashboard/ots')}>
+                    <ArrowLeft className="h-5 w-5" />
+                </Button>
+                <div>
+                    <h1 className="text-3xl font-headline font-bold flex items-center gap-2"><CalendarIcon /> Calendario de Taller</h1>
+                    <p className="text-muted-foreground">Planificación de entregas, reuniones y eventos clave.</p>
+                </div>
             </div>
              <Button onClick={() => { setDateForNewEvent(new Date()); setEditingEvent(null); setIsEventDialogOpen(true); }}>
                 <PlusCircle className="mr-2 h-4 w-4" /> Nuevo Evento

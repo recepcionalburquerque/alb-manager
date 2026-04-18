@@ -13,7 +13,7 @@ import { LiveTaskTimer } from '@/components/live-task-timer';
 import { PriorityIcon } from '@/components/priority-icon';
 import { TaskTracker } from '@/components/task-tracker';
 import { availableTasks, VARNISH_SESSION_TASK_ID } from '@/lib/constants';
-import { cn, formatHoursAndMinutes, calculateEffectiveTime } from '@/lib/utils';
+import { cn, formatHoursAndMinutes, calculateEffectiveTime, toMillis } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { 
     updateTask, 
@@ -44,14 +44,18 @@ import Link from 'next/link';
 const INACTIVITY_TIMEOUT = 60000; // 60 seconds
 const HEARTBEAT_THRESHOLD = 30000;
 const LUNCH_DURATION_MS = 3600000; // 1 hour
+const LUNCH_MARGIN_MS = 120000; // 2 minutes margin
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
-const getStatusColor = (status: string) => {
+const getStatusColor = (status: string, otId?: string) => {
+    // Si es una tarea interna en proceso, usamos violeta
+    if (otId === 'TAREA-INTERNA' && status === 'En Proceso') return "bg-purple-600 text-white hover:bg-purple-600";
+
     switch (status) {
         case 'En Proceso': return "bg-blue-500 text-white hover:bg-blue-500";
         case 'Pausada': return "bg-orange-500 text-white hover:bg-orange-500";
         case 'En Almuerzo': return "bg-yellow-400 text-black hover:bg-yellow-400";
-        case 'Suspendida': return "bg-purple-500 text-white hover:bg-purple-500";
+        case 'Suspendida': return "bg-gray-500 text-white hover:bg-gray-500"; // Cambiado de violeta a gris
         case 'Esperando Autorización': return "bg-yellow-600 text-white hover:bg-yellow-600";
         default: return "bg-gray-400";
     }
@@ -106,9 +110,12 @@ export default function TotemKioskPage() {
     const [isSyncPaused, setIsSyncPaused] = useState(false);
     const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
     const prevStatusRef = useRef<TaskStatus | undefined>();
-    const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const appSettings = useAppSettings();
     const [isPending, startTransition] = useTransition();
+
+    // Referencias para el Guardian (evita depender del estado liveTasks para el intervalo)
+    const liveTasksRef = useRef<CurrentTaskInfo[]>([]);
+    useEffect(() => { liveTasksRef.current = liveTasks; }, [liveTasks]);
 
     const activeTask = useMemo(() => userTasks.find(t => ["En Proceso", "Pausada", "En Almuerzo", "Esperando Autorización"].includes(t.status)), [userTasks]);
     const suspendedTasks = useMemo(() => userTasks.filter(t => t.status === 'Suspendida'), [userTasks]);
@@ -150,22 +157,29 @@ export default function TotemKioskPage() {
         };
     }, []);
 
-    // Guardian: Monitors all plant lunches for automatic resumption
+    // GUARDIAN: Vigilancia de almuerzos
     useEffect(() => {
         const guardianInterval = setInterval(() => {
             const now = Date.now();
-            liveTasks.forEach(async (task) => {
+            // Usamos la referencia para evitar recrear el intervalo si liveTasks cambia
+            liveTasksRef.current.forEach(async (task) => {
                 if (task.status === 'En Almuerzo' && task.lastStartTime) {
-                    const elapsed = now - task.lastStartTime;
-                    if (elapsed >= LUNCH_DURATION_MS) {
-                        const exactEndTime = task.lastStartTime + LUNCH_DURATION_MS;
+                    const startTimeMillis = toMillis(task.lastStartTime);
+                    if (startTimeMillis === 0) return; // Protección contra datos corruptos
+
+                    const elapsed = now - startTimeMillis;
+                    
+                    // Solo actuar si realmente pasó 1 hora + margen de seguridad
+                    // El margen evita que diferencias mínimas de reloj entre dispositivos expulsen al operario
+                    if (elapsed >= (LUNCH_DURATION_MS + LUNCH_MARGIN_MS)) {
                         try {
                             if (task.activeLunchId) {
-                                await endActivity(task.activeLunchId, exactEndTime);
+                                // Cerramos con la hora real 'now' del sistema para que el historial sea honesto
+                                await endActivity(task.activeLunchId, now);
                             }
                             await updateTask(task.uniqueId, {
                                 status: 'En Proceso',
-                                lastStartTime: exactEndTime,
+                                lastStartTime: now, // Reanudamos desde ahora
                                 activeLunchId: null
                             });
                         } catch (e) {
@@ -177,7 +191,7 @@ export default function TotemKioskPage() {
         }, 10000);
 
         return () => clearInterval(guardianInterval);
-    }, [liveTasks]);
+    }, []);
 
     // Automatic Suspension at end of workday
     const handleAutomaticSuspension = useCallback(async (taskToSuspend: CurrentTaskInfo, userToSuspend: User) => {
@@ -203,7 +217,8 @@ export default function TotemKioskPage() {
                 lastStartTime: null,
                 suspensionTimestamp: now
             });
-            await addDoc(historyRef, { type: 'session', startTime: taskToSuspend.lastStartTime, endTime: now, duration: Math.floor((now - taskToSuspend.lastStartTime!) / 1000) });
+            const startTime = toMillis(taskToSuspend.lastStartTime);
+            await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
         } else if (taskToSuspend.status === 'Pausada') {
             if (taskToSuspend.activePauseId) {
                 await endActivity(taskToSuspend.activePauseId, now, reason);
@@ -468,7 +483,8 @@ export default function TotemKioskPage() {
                 })
             });
             if (activeTask.lastStartTime) {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
         } else if (action === 'resume') {
             let updates: any = { status: 'En Proceso', lastStartTime: now, lastHeartbeat: now, activeTabId: tabId };
@@ -494,14 +510,16 @@ export default function TotemKioskPage() {
                 activeLunchId: lunchId
             });
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
             toast({ title: "Almuerzo Iniciado" });
             setActingAsUser(null);
             setTotemView('wall');
         } else if (action === 'finish') {
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
             const isLeader = !activeTask.collaborationInfo?.isCollaborator && activeTask.collaborationInfo?.collaborators;
             if (isLeader) {
@@ -517,7 +535,7 @@ export default function TotemKioskPage() {
                     taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
                     completionStatus: activeTask.completionStatus || 'Finalizada',
                     completionTimestamp: now,
-                    notes: payload.notes || '',
+                    notas: payload.notes || '',
                 };
                 await completeTask(newCompletedTask);
             }
@@ -534,7 +552,8 @@ export default function TotemKioskPage() {
                 suspensionTimestamp: now
             });
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
             toast({ title: "Tarea Suspendida" });
             setActingAsUser(null);
@@ -548,7 +567,8 @@ export default function TotemKioskPage() {
             };
             await updateTask(activeTask.uniqueId, updates);
             if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                await addDoc(historyRef, { type: 'session', startTime: activeTask.lastStartTime, endTime: now, duration: Math.floor((now - activeTask.lastStartTime) / 1000) });
+                const startTime = toMillis(activeTask.lastStartTime);
+                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
             }
             await createAuthorizationRequest({
                 ...activeTask,
@@ -633,7 +653,7 @@ export default function TotemKioskPage() {
                                 </Avatar>
                                 <div className="space-y-1 overflow-hidden">
                                     <CardTitle className="text-xl font-bold truncate leading-tight">{user.name}</CardTitle>
-                                    <Badge variant={task ? "default" : "outline"} className={cn("text-xs font-bold uppercase tracking-wider", task ? getStatusColor(task.status) : "text-muted-foreground")}>
+                                    <Badge variant={task ? "default" : "outline"} className={cn("text-xs font-bold uppercase tracking-wider", task ? getStatusColor(task.status, task.otId) : "text-muted-foreground")}>
                                         {task ? task.status : "Disponible"}
                                     </Badge>
                                 </div>
@@ -732,8 +752,8 @@ export default function TotemKioskPage() {
                         <Card className="border-yellow-500 bg-yellow-50 shadow-xl">
                             <CardHeader>
                                 <AlertTriangle className="mx-auto h-20 w-20 text-yellow-600 mb-2" />
-                                <CardTitle className="text-yellow-800 text-3xl">Tarea abierta en otro dispositivo</CardTitle>
-                                <CardDescription className="text-yellow-700 text-xl">Detectamos actividad en tu celular o PC.</CardDescription>
+                                <CardTitle className="text-yellow-800 text-3xl">Tarea abierta en tu celular o PC</CardTitle>
+                                <CardDescription className="text-yellow-700 text-xl">Detectamos actividad en otro dispositivo.</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6 pb-8 text-center">
                                 <p className="text-yellow-800 text-lg">Cierra la sesión en tu otro dispositivo. El Tótem tomará el control automáticamente en unos segundos.</p>

@@ -1,11 +1,13 @@
-
 // src/app/dashboard/admin/forms-mockup/page.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { 
     FileText, 
     Printer, 
@@ -18,8 +20,9 @@ import {
     AlertTriangle, 
     Calendar, 
     Activity, 
-    ZapOff,
-    Cable
+    Check,
+    Scissors,
+    UserCircle
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/logo';
@@ -87,16 +90,14 @@ const ModernMiniTable = ({ title, labels }: { title: string, labels: string[] })
     </div>
 );
 
-const ModernCheckItem = ({ label, showExtra = false, extraLabel = "BOBINAR" }: { label: string, showExtra?: boolean, extraLabel?: string }) => (
+const ModernCheckItem = ({ label, isChecked, showExtra = false, extraLabel = "BOBINAR" }: { label: string, isChecked?: boolean, showExtra?: boolean, extraLabel?: string }) => (
     <div className="flex items-center justify-between px-2 py-0.5 border-b border-gray-400 last:border-b-0">
         <span className="text-[8px] font-medium text-gray-700 uppercase leading-tight max-w-[70%]">{label}</span>
         <div className="flex items-center gap-2">
             {showExtra ? (
-                <>
-                    <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">{extraLabel}</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div></div>
-                </>
+                <div className="flex items-center gap-1"><span className="text-[7px] text-muted-foreground">{extraLabel}</span><div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center">{isChecked && <Check className="h-2.5 w-2.5" />}</div></div>
             ) : (
-                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
+                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center">{isChecked && <Check className="h-2.5 w-2.5" />}</div>
             )}
         </div>
     </div>
@@ -112,6 +113,38 @@ const ModernMultiCheckItem = ({ label, options = ['LM', 'LOM'] }: { label: strin
                     <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
                 </div>
             ))}
+        </div>
+    </div>
+);
+
+const ModernMachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: { 
+    label: string, 
+    lmChecked?: boolean, 
+    lomChecked?: boolean, 
+    lmNote?: string, 
+    lomNote?: string 
+}) => (
+    <div className="flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0">
+        <span className="text-[8px] font-bold text-gray-700 uppercase mb-1">{label}</span>
+        <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-1.5 flex-1">
+                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                    {lmChecked && <Check className="h-2.5 w-2.5" />}
+                </div>
+                <span className="text-[7px] font-black text-muted-foreground">LM</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                    <span className="absolute bottom-0 left-1 text-[9px] font-bold text-primary leading-none uppercase">{lmNote}</span>
+                </div>
+            </div>
+            <div className="flex items-center gap-1.5 flex-1">
+                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                    {lomChecked && <Check className="h-2.5 w-2.5" />}
+                </div>
+                <span className="text-[7px] font-black text-muted-foreground">LOM</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                    <span className="absolute bottom-0 left-1 text-[9px] font-bold text-primary leading-none uppercase">{lomNote}</span>
+                </div>
+            </div>
         </div>
     </div>
 );
@@ -225,7 +258,6 @@ const ModernInspectionSheet = () => {
             <EquipmentDataBlock />
             <DiagnosisBlock />
 
-            {/* 4. Presupuesto e Inspección */}
             <section className="mb-1.5">
                 <ModernSectionHeader title="Presupuesto e Inspección" icon={Wrench} />
                 <div className="flex gap-3 items-start">
@@ -249,9 +281,7 @@ const ModernInspectionSheet = () => {
                 </div>
             </section>
 
-            {/* 5. Secciones Técnicas */}
             <div className="space-y-1.5 mb-1.5">
-                {/* Bobinado 4x3 */}
                 <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-1.5">
                     <ModernSectionHeader title="Bobinado" icon={Zap} />
                     <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded mt-1 bg-white">
@@ -268,7 +298,6 @@ const ModernInspectionSheet = () => {
                     </div>
                 </div>
 
-                {/* Mecanizados */}
                 <div className="rounded-lg border border-gray-800 overflow-hidden">
                     <div className="bg-gray-100 px-2 py-0.5 flex items-center gap-2 border-b border-gray-800">
                         <Wrench className="h-2.5 w-2.5" />
@@ -276,26 +305,20 @@ const ModernInspectionSheet = () => {
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <ModernMultiCheckItem label="ENCAMIZAR TAPA/ROD." />
-                            <ModernMultiCheckItem label="RELLENAR EJE/ROD" />
-                            <ModernMultiCheckItem label="REPARAR EJE/RETEN" />
-                            <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
-                            <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
+                            <ModernMachiningRowCompact label="ENCAMIZAR TAPA / RODAMIENTO" lmChecked lmNote="PEGAR" />
+                            <ModernMachiningRowCompact label="RELLENAR EJE / RODAMIENTO" lomChecked lomNote="PULIR" />
+                            <ModernMachiningRowCompact label="REPARAR EJE / RETÉN" />
                         </div>
                         <div className="flex flex-col">
+                            <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
+                            <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                             <ModernCheckItem label="SOLDAR PATA" />
                             <ModernCheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
-                            <ModernCheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
                             <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
-                            <div className="flex items-center justify-between px-2 py-0.5 flex-1">
-                                <span className="text-[7px] font-bold text-gray-700 uppercase">OTROS:</span>
-                                <div className="flex-1 ml-2 border-b border-dotted border-gray-400 h-2.5"></div>
-                            </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Repuestos */}
                 <div className="rounded-lg border border-gray-800 overflow-hidden">
                     <div className="bg-gray-100 px-2 py-0.5 flex items-center gap-2 border-b border-gray-800">
                         <ShieldCheck className="h-2.5 w-2.5" />
@@ -330,11 +353,9 @@ const ModernInspectionSheet = () => {
                 </div>
             </div>
 
-            {/* 6. Armado, Ensayo y Calidad */}
             <section className="flex-grow flex flex-col border-t-2 border-gray-800 pt-1.5">
                 <ModernSectionHeader title="Armado, Ensayo y Control de Calidad" icon={CheckCircle2} />
                 <div className="flex gap-3 items-start">
-                    {/* Procesos Finales */}
                     <div className="flex-1 space-y-1">
                         <div className="p-1 border border-gray-800 rounded bg-white flex justify-between items-center h-6">
                             <span className="text-[8px] font-bold uppercase">LIMPIEZA Y ARMADO</span>
@@ -355,7 +376,6 @@ const ModernInspectionSheet = () => {
                                 <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
                             </div>
                         </div>
-                        {/* CAMPOS ADICIONALES */}
                         <div className="p-1 border border-gray-800 rounded bg-white flex items-center gap-2 h-6">
                             <span className="text-[8px] font-bold uppercase">TIPO PINTURA:</span>
                             <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
@@ -365,8 +385,7 @@ const ModernInspectionSheet = () => {
                             <div className="flex-1 border-b border-dotted border-gray-400 h-8"></div>
                         </div>
                     </div>
-                    {/* Medición de Salida */}
-                    <div className="grid grid-cols-2 gap-2 w-[350px] items-start">
+                    <div className="grid grid-cols-2 gap-3 w-[350px] items-start">
                         <ModernMeasurementTable title="Aislación Salida" />
                         <ModernMiniTable title="Aislación a masa" labels={['U', 'V', 'W']} />
                         <ModernMiniTable title="Consumo Salida" labels={['L1', 'L2', 'L3']} />
@@ -381,7 +400,6 @@ const ModernInspectionSheet = () => {
                 </div>
             </section>
 
-            {/* Footer Institucional */}
             <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • SISTEMA DE GESTIÓN TÉCNICA</div>
             </footer>
@@ -389,11 +407,88 @@ const ModernInspectionSheet = () => {
     );
 };
 
+const ModernEntryStub = ({ title, showSignature = false, costBudget, costAssembly }: { title: string, showSignature?: boolean, costBudget: string, costAssembly: string }) => {
+    const budgetVal = costBudget ? `$ ${costBudget}` : "$ .........";
+    const assemblyVal = costAssembly ? `$ ${costAssembly}` : "$ .........";
+
+    return (
+        <div className="flex flex-col h-full bg-white relative">
+            <VoucherHeader title={title} />
+            <EquipmentDataBlock />
+            <DiagnosisBlock />
+            
+            <div className="mt-2 space-y-4">
+                {/* Cuadro de Leyenda Legal - A ancho completo */}
+                <div className="p-3 border-2 border-primary/20 rounded-xl bg-primary/5 text-[9px] leading-relaxed text-primary/80 italic font-medium">
+                    <p className="mb-2">
+                        Una vez entregado el presupuesto, si el cliente decide no autorizar la reparacion, dicho presupuesto tendrá un costo de <strong className="text-primary font-black underline">{budgetVal}</strong> y el trabajo sera entregado desarmado.
+                    </p>
+                    <p className="mb-2">
+                        En caso de necesitar el armado, tendrá un costo de <strong className="text-primary font-black underline">{assemblyVal} adicionales</strong>. El cliente cuenta con un plazo de 15 DIAS para el retiro, caso contrario deberá abonar una estadía del 5% sobre lo cotizado.
+                    </p>
+                    <p className="font-black text-primary uppercase border-t border-primary/20 pt-2 text-center tracking-tighter">
+                        PASADO LOS 30 DIAS TODO TRABAJO PERDERA DERECHO A RECLAMO
+                    </p>
+                </div>
+
+                {/* Recuadro de Firma - Solo aparece en la copia de Administración */}
+                {showSignature && (
+                    <div className="flex justify-end pt-2">
+                        <div className="border-2 border-dashed border-gray-400 rounded-2xl p-4 text-center bg-gray-50/50 w-[250px]">
+                            <div className="h-16 flex items-end justify-center mb-2">
+                                <div className="w-32 border-b-2 border-gray-900"></div>
+                            </div>
+                            <span className="text-[8px] font-black text-gray-900 uppercase block mb-1">FIRMA</span>
+                            <div className="flex flex-col gap-1 text-[7px] text-gray-500 font-bold uppercase text-left opacity-70">
+                                <span>ACLARACIÓN: .......................................</span>
+                                <span>DNI: ......................................................</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            <footer className="mt-auto flex justify-between items-center border-t border-gray-200 pt-2 text-muted-foreground opacity-50">
+                <div className="text-[7px] font-black italic">ALB MANAGER • COMPROBANTE DE INGRESO</div>
+                <div className="text-[7px] font-bold">Original: {showSignature ? 'Administración' : 'Cliente'}</div>
+            </footer>
+        </div>
+    );
+};
+
+const ModernEntryReceipt = ({ costBudget, costAssembly }: { costBudget: string, costAssembly: string }) => {
+    return (
+        <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1 gap-8">
+            {/* TALON SUPERIOR - PARA EL CLIENTE */}
+            <div className="flex-1 relative pb-8">
+                <ModernEntryStub title="COMPROBANTE DE INGRESO (ORIGINAL - CLIENTE)" costBudget={costBudget} costAssembly={costAssembly} />
+                
+                {/* Línea de corte */}
+                <div className="absolute -bottom-4 left-0 right-0 flex items-center justify-center gap-4 print:flex">
+                    <Separator className="flex-1 bg-gray-300 h-px border-dashed" />
+                    <div className="flex items-center gap-2 text-gray-400">
+                        <Scissors className="h-4 w-4" />
+                        <span className="text-[8px] font-black uppercase tracking-widest">CORTAR AQUÍ</span>
+                    </div>
+                    <Separator className="flex-1 bg-gray-300 h-px border-dashed" />
+                </div>
+            </div>
+
+            {/* TALON INFERIOR - PARA ADMINISTRACIÓN */}
+            <div className="flex-1 pt-4">
+                <ModernEntryStub title="COMPROBANTE DE INGRESO (DUPLICADO - ADMIN)" showSignature costBudget={costBudget} costAssembly={costAssembly} />
+            </div>
+        </div>
+    );
+};
+
+// ... (otros componentes como GeneratorSheet, WeldingSheet, etc. permanecen igual) ...
+
 const ModernGeneratorSheet = () => {
     return (
         <div className="flex flex-col w-full h-full text-black leading-tight bg-white p-1">
             <VoucherHeader title="Planilla de Presupuesto Interno: GENERADOR" />
-            <EquipmentDataBlock type="GENERADOR / ALTERNADOR" />
+            <EquipmentDataBlock />
             <DiagnosisBlock />
             
             <div className="mb-1.5 p-1 border border-gray-800 rounded bg-gray-50 flex items-center gap-2">
@@ -401,7 +496,6 @@ const ModernGeneratorSheet = () => {
                 <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
             </div>
 
-            {/* Inspección de Entrada */}
             <section className="mb-1.5">
                 <ModernSectionHeader title="Presupuesto / Inspección de Entrada" icon={Wrench} />
                 <div className="flex gap-3 items-start">
@@ -441,7 +535,6 @@ const ModernGeneratorSheet = () => {
                 </div>
             </section>
 
-            {/* Sección Técnica Bobinado */}
             <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-1.5 mb-1.5">
                 <ModernSectionHeader title="Datos Técnicos de Bobinado" icon={Zap} />
                 <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
@@ -459,7 +552,6 @@ const ModernGeneratorSheet = () => {
                 </div>
             </div>
 
-            {/* Ensayos de Salida */}
             <section className="flex-grow flex flex-col">
                 <ModernSectionHeader title="Armado, Ensayo y Salida" icon={Activity} />
                 <div className="flex gap-3 items-start flex-grow">
@@ -493,7 +585,6 @@ const ModernGeneratorSheet = () => {
                 </div>
             </section>
 
-            {/* Footer Institucional */}
             <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • PROTOCOLO GENERADORES</div>
             </footer>
@@ -510,10 +601,9 @@ const ModernWeldingSheet = () => {
             
             <div className="mb-1.5 p-1 border border-gray-800 rounded bg-gray-50 flex items-center gap-2">
                 <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
             </div>
 
-            {/* Inspección de Entrada */}
             <section className="mb-1.5">
                 <ModernSectionHeader title="Presupuesto / Inspección de Entrada" icon={Wrench} />
                 <div className="flex gap-3 items-start">
@@ -534,7 +624,7 @@ const ModernWeldingSheet = () => {
                                         <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
                                     </div>
                                     <div className="flex items-center gap-1 mt-0.5">
-                                        <span className="text-[6px] text-muted-foreground uppercase">DETALLE:</span>
+                                        <span className="text-[6px] text-muted-foreground uppercase">CÓDIGO:</span>
                                         <div className="flex-1 border-b border-dotted border-gray-400 h-2"></div>
                                     </div>
                                 </div>
@@ -557,8 +647,8 @@ const ModernWeldingSheet = () => {
                                         <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white"></div>
                                     </div>
                                     <div className="flex gap-2 mt-0.5">
-                                        <div className="flex items-center gap-1"><span className="text-[6px] text-muted-foreground">MTS:</span><div className="w-8 border-b border-dotted border-gray-400 h-2"></div></div>
-                                        <div className="flex items-center gap-1"><span className="text-[6px] text-muted-foreground">FICHA:</span><div className="w-12 border-b border-dotted border-gray-400 h-2"></div></div>
+                                        <div className="flex items-center gap-1"><span className="text-[6px] text-muted-foreground">MTS:</span><div className="w-12 border-b border-dotted border-gray-400 h-2"></div></div>
+                                        <div className="flex items-center gap-1"><span className="text-[6px] text-muted-foreground">FICHA:</span><div className="w-16 border-b border-dotted border-gray-400 h-2"></div></div>
                                     </div>
                                 </div>
                                 <ModernCheckItem label="Reparar Cable Alim." />
@@ -596,7 +686,6 @@ const ModernWeldingSheet = () => {
                 </div>
             </section>
 
-            {/* Sección Técnica Bobinado para Soldadora */}
             <div className="rounded-lg border border-yellow-400 bg-yellow-50/20 p-1.5 mb-1.5">
                 <ModernSectionHeader title="Datos Técnicos de Bobinado (Si requiere)" icon={Zap} />
                 <div className="grid grid-cols-4 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
@@ -610,7 +699,6 @@ const ModernWeldingSheet = () => {
                 </div>
             </div>
 
-            {/* Armado y Ensayo (Salida) */}
             <section className="flex-grow flex flex-col mt-1.5">
                 <ModernSectionHeader title="Armado, Ensayo y Salida" icon={Activity} />
                 <div className="flex gap-3 items-start flex-grow">
@@ -652,7 +740,6 @@ const ModernWeldingSheet = () => {
                 </div>
             </div>
 
-            {/* Footer Institucional */}
             <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • SERVICIO TÉCNICO SOLDADURA</div>
             </footer>
@@ -667,62 +754,47 @@ const ModernWindingVoucher = () => {
             <EquipmentDataBlock />
             <DiagnosisBlock />
 
-            {/* Política de Trabajo */}
             <div className="mb-1.5 p-1 bg-gray-50 border border-gray-800 rounded flex items-start gap-2 min-h-[30px]">
                 <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Política de Trabajo:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-5"></div>
             </div>
 
-            {/* Datos Técnicos de Bobinado */}
             <section className="mb-1.5">
                 <ModernSectionHeader title="Datos de Bobinado" icon={Zap} />
                 <div className="grid grid-cols-3 border-t border-l border-gray-800 overflow-hidden rounded bg-white">
-                    {/* Fila 1 */}
                     <WorksheetField label="Paso de Bobina" large />
                     <WorksheetField label="Ranura (Llena/Media)" large />
                     <WorksheetField label="Espesor Aislante" large />
-                    
-                    {/* Fila 2 */}
                     <WorksheetField label="N° Vueltas" large />
                     <WorksheetField label="Clase Aislación (F/H)" large />
                     <WorksheetField label="Aluminio" large />
-                    
-                    {/* Fila 3 */}
                     <WorksheetField label="Ø Alambre" large />
                     <WorksheetField label="Tipo Aislante" large />
                     <WorksheetField label="N° Ranura" large />
-                    
-                    {/* Fila 4 */}
                     <WorksheetField label="Sección Alambre" large />
                     <WorksheetField label="Peso (Cobre)" large />
                     <WorksheetField label="Ø Ranura" large />
-                    
-                    {/* Fila 5 */}
                     <WorksheetField label="Conexión" large />
                     <WorksheetField label="Prot. Térmica (Cant/Tipo)" large />
                     <div className="border-r border-b border-gray-800 p-1 bg-gray-50"></div>
                 </div>
             </section>
 
-            {/* Dimensiones y Cierre */}
             <div className="grid grid-cols-3 border-t border-l border-gray-800 overflow-hidden rounded mb-1.5 bg-white">
                 <WorksheetField label="Largo Bobina" large />
                 <WorksheetField label="Largo Ranura" large />
                 <WorksheetField label="Salida de Cables" large />
             </div>
 
-            {/* Notas Finales */}
             <div className="p-1 border border-gray-800 rounded flex items-start gap-2 min-h-[80px] mb-4">
                 <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Notas:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-16"></div>
             </div>
 
-            {/* Footer Institucional */}
             <footer className="mt-2 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE BOBINADO</div>
             </footer>
             
-            {/* Línea de corte para media hoja */}
             <div className="mt-4 border-t border-dashed border-gray-400 w-full relative">
                 <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-white px-2 text-[8px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
             </div>
@@ -737,38 +809,33 @@ const ModernMachiningVoucher = () => {
             <EquipmentDataBlock />
             <DiagnosisBlock />
 
-            {/* Sección de Mecanizados (Heredada de la planilla pero optimizada) */}
             <section className="mb-1.5 mt-2">
                 <ModernSectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
                 <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <ModernMultiCheckItem label="ENCAMIZAR TAPA/ROD." />
-                        <ModernMultiCheckItem label="RELLENAR EJE/ROD" />
-                        <ModernMultiCheckItem label="REPARAR EJE/RETEN" />
+                        <ModernMachiningRowCompact label="ENCAMIZAR TAPA / RODAMIENTO" lmChecked lmNote="PEGAR" />
+                        <ModernMachiningRowCompact label="RELLENAR EJE / RODAMIENTO" />
+                        <ModernMachiningRowCompact label="REPARAR EJE / RETÉN" lomChecked lomNote="PULIR" />
                         <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
-                        <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                     </div>
                     <div className="flex flex-col">
+                        <ModernCheckItem label="REPARAR EJE AJUSTE VENTILADOR" />
                         <ModernCheckItem label="SOLDAR PATA" />
                         <ModernCheckItem label="ENCAMISAR PTA EJE INOX AJUSTE SELLO" />
-                        <ModernCheckItem label="RELLENAR Y REC PTA EJE INOX AJUSTE SELLO" />
                         <ModernCheckItem label="ENCAMISAR ALOJAMIENTO SELLO EN TAPA" />
                     </div>
                 </div>
             </section>
 
-            {/* Sección OTROS Expandida (estilo Notas del Vale de Bobinado) */}
             <div className="mt-4 p-1 border border-gray-800 rounded flex items-start gap-2 min-h-[100px] mb-4 bg-gray-50/30">
                 <span className="text-[6px] font-bold text-muted-foreground uppercase whitespace-nowrap mt-0.5">Otros / Pedidos No Convencionales:</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-20"></div>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-20 px-2 font-mono text-[10px]">REPASAR ROSCAS DE CAJA DE CONEXIÓN.</div>
             </div>
 
-            {/* Footer Institucional */}
             <footer className="mt-auto flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE MECANIZADO</div>
             </footer>
             
-            {/* Línea de corte para media hoja */}
             <div className="mt-4 border-t border-dashed border-gray-400 w-full relative">
                 <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-white px-2 text-[8px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
             </div>
@@ -778,6 +845,8 @@ const ModernMachiningVoucher = () => {
 
 export default function FormsMockupPage() {
     const [activeForm, setActiveForm] = useState('inspeccion');
+    const [costBudget, setCostBudget] = useState('40.000');
+    const [costAssembly, setCostAssembly] = useState('20.000');
 
     const handlePrint = () => {
         window.print();
@@ -800,29 +869,52 @@ export default function FormsMockupPage() {
 
             <Card className="max-w-5xl mx-auto border-none shadow-none bg-transparent">
                 <CardHeader className="border bg-white rounded-t-xl shadow-sm mb-4 print:hidden">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <CardTitle className="text-lg">Selector de Formulario</CardTitle>
-                        <div className="flex items-center gap-2 w-full sm:w-auto">
-                            <span className="text-sm font-medium whitespace-nowrap">Documento:</span>
-                            <Select value={activeForm} onValueChange={setActiveForm}>
-                                <SelectTrigger className="w-full sm:w-[300px] bg-white">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="inspeccion">Planilla de Inspección General</SelectItem>
-                                    <SelectItem value="generador">Planilla de Inspección: Generador</SelectItem>
-                                    <SelectItem value="soldadora">Planilla de Inspección: Máquina de Soldar</SelectItem>
-                                    <SelectItem value="bobinado">Vale de Autorización de Bobinado</SelectItem>
-                                    <SelectItem value="mecanizado">Vale de Autorización de Mecanizado</SelectItem>
-                                </SelectContent>
-                            </Select>
+                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+                        <div className="flex flex-col gap-4 flex-1">
+                            <div className="grid gap-2">
+                                <Label className="text-xs font-bold uppercase opacity-60">Seleccionar Formulario</Label>
+                                <Select value={activeForm} onValueChange={setActiveForm}>
+                                    <SelectTrigger className="w-full sm:w-[350px] bg-white h-12 text-base font-bold">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="inspeccion">Planilla de Inspección General</SelectItem>
+                                        <SelectItem value="ingreso">Comprobante de Ingreso (Talón Doble)</SelectItem>
+                                        <SelectItem value="generador">Planilla de Inspección: Generador</SelectItem>
+                                        <SelectItem value="soldadora">Planilla de Inspección: Máquina de Soldar</SelectItem>
+                                        <SelectItem value="bobinado">Vale de Autorización de Bobinado</SelectItem>
+                                        <SelectItem value="mecanizado">Vale de Autorización de Mecanizado</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
+
+                        {activeForm === 'ingreso' && (
+                            <div className="flex gap-4 p-4 border-2 border-dashed rounded-xl bg-primary/5 animate-in slide-in-from-right-4 duration-300">
+                                <div className="grid gap-1.5 w-32">
+                                    <Label className="text-[10px] font-black uppercase text-primary">Costo Revisión</Label>
+                                    <div className="relative">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">$</span>
+                                        <Input value={costBudget} onChange={e => setCostBudget(e.target.value)} className="pl-6 h-9 font-mono text-sm bg-white" placeholder="40.000" />
+                                    </div>
+                                </div>
+                                <div className="grid gap-1.5 w-32">
+                                    <Label className="text-[10px] font-black uppercase text-primary">Costo Armado</Label>
+                                    <div className="relative">
+                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">$</span>
+                                        <Input value={costAssembly} onChange={e => setCostAssembly(e.target.value)} className="pl-6 h-9 font-mono text-sm bg-white" placeholder="20.000" />
+                                    </div>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </CardHeader>
                 <CardContent className="p-0 bg-gray-200 min-h-[800px] flex justify-center py-12 rounded-xl border shadow-inner print:bg-white print:py-0 print:border-none print:shadow-none">
                     <div className="bg-white w-[210mm] min-h-[297mm] shadow-2xl p-8 relative overflow-hidden flex flex-col print:shadow-none print:p-0 print:m-0 print:w-full">
                         {activeForm === 'inspeccion' ? (
                             <ModernInspectionSheet />
+                        ) : activeForm === 'ingreso' ? (
+                            <ModernEntryReceipt costBudget={costBudget} costAssembly={costAssembly} />
                         ) : activeForm === 'generador' ? (
                             <ModernGeneratorSheet />
                         ) : activeForm === 'soldadora' ? (

@@ -3,7 +3,7 @@ import type { User } from '@/lib/types';
 
 const initialUsers: User[] = [
     { id: 'admin01', name: 'Admin Principal', email: 'albur1987@gmail.com', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/2C3E50/FFFFFF.png?text=AP' },
-    { id: 'admin03', name: 'Roberto Alburquerque', email: 'roberto.o@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/2C3E50/FFFFFF.png?text=RA' },
+    { id: 'admin03', name: 'Roberto Alburquerque', email: 'roberto.o@alburquerquesrl.com.ar', role: 'Coordinador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/2C3E50/FFFFFF.png?text=RA' },
     { id: 'admin04', name: 'Analia Alburquerque', email: 'analia@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/E67E22/FFFFFF.png?text=AA' },
     { id: 'admin05', name: 'Fernando Alburquerque', email: 'fernando@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/2C3E50/FFFFFF.png?text=FA' },
     { id: 'admin06', name: 'Bruno Acevedo', email: 'administracion@alburquerquesrl.com.ar', role: 'Administrador', password: '123456', ratePerHour: 0, avatarUrl: 'https://placehold.co/150x150/2C3E50/FFFFFF.png?text=BA' },
@@ -172,6 +172,16 @@ const initialUsers: User[] = [
         ratePerHour: 0, 
         avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=TO',
         visibleEnTotem: false
+    },
+    {
+        id: 'user17',
+        name: 'ESTEBAN MONTEROS',
+        email: 'montero.esteban@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
+        avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=EM',
+        visibleEnTotem: true
     },
 ];
 

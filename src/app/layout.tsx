@@ -5,7 +5,7 @@ import { Inter, Montserrat } from 'next/font/google';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
-  title: 'ALB Manager',
+  title: 'ALB Manager - Sistema de Gestión',
   description: 'Gestión de Órdenes de Trabajo para Taller Electromecánico.',
   openGraph: {
     title: 'ALB Manager',
@@ -56,16 +56,26 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `
-              window.addEventListener('error', (event) => {
-                if (event.message && event.message.includes('ChunkLoadError')) {
-                  window.location.reload();
-                }
-              }, true);
+              (function() {
+                const recover = (err) => {
+                  const msg = err?.message || err?.reason?.message || '';
+                  if (
+                    msg.includes('ChunkLoadError') || 
+                    msg.includes('Cannot find module') || 
+                    msg.includes('Unexpected end of JSON input')
+                  ) {
+                    console.warn('Recovering from application error:', msg);
+                    window.location.reload();
+                  }
+                };
+                window.addEventListener('error', recover, true);
+                window.addEventListener('unhandledrejection', recover);
+              })();
             `,
           }}
         />
       </head>
-      <body className={cn("font-body antialiased", fontBody.variable, fontHeadline.variable)}>
+      <body className={cn("font-body antialiased min-h-screen bg-background", fontBody.variable, fontHeadline.variable)}>
         {children}
         <Toaster />
       </body>

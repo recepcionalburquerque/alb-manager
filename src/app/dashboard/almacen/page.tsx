@@ -100,8 +100,8 @@ export default function AlmacenDashboardPage() {
     }, []);
 
     const almacenData = [
-      { title: "Rodamientos", icon: CircleDotDashed, href: "/dashboard/almacen/rodamientos", stats: stats.rodamientos },
-      { title: "Retenes", icon: Torus, href: "/dashboard/almacen/retenes", stats: stats.retenes },
+      { title: "Rodamientos", icon: CircleDotDashed, href: "/dashboard/almacen/rodamientos", stats: stats.rodamientos, historyLink: "/dashboard/almacen/rodamientos/history" },
+      { title: "Retenes", icon: Torus, href: "/dashboard/almacen/retenes", stats: stats.retenes, historyLink: "/dashboard/almacen/retenes/history" },
       { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres, historyLink: "/dashboard/almacen/alambres/history" },
       { title: "Condensadores", icon: SmartphoneCharging, href: "/dashboard/almacen/condensadores", stats: stats.condensadores, historyLink: "/dashboard/almacen/condensadores/history" },
       { title: "Aislantes", icon: ZapOff, href: "/dashboard/almacen/aislantes", stats: stats.aislantes, historyLink: "/dashboard/almacen/aislantes/history" },
