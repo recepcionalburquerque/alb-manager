@@ -1,29 +1,27 @@
-# Settings to manage and configure a Firebase App Hosting backend.
-# https://firebase.google.com/docs/app-hosting/configure
-
+# Settings for Backend (on Cloud Run).
+# See https://firebase.google.com/docs/app-hosting/configure#cloud-run
 runConfig:
-  # Increase this value if you'd like to automatically spin up
-  # more instances in response to increased traffic.
-  maxInstances: 1
-# apphosting.yaml
-env:
-  - variable: NEXT_PUBLIC_BASE_URL
-    value: https://studio--control-horas-cfmch.us-central1.hosted.app
-    availability:
-      - BUILD
-      - RUNTIME
-# Este es un comentario para forzar la regeneracion de la configuracion.
-# Este es otro comentario para forzar la regeneracion de la configuracion
-# Y uno más para asegurar el despliegue.
+  minInstances: 0
+  # maxInstances: 100
+  # concurrency: 80
+  # cpu: 1
+  # memoryMiB: 512
 
   #
-# Forzando una nueva regeneración para asegurar la autorización del dominio.
-# Forzando una nueva regeneración para asegurar la autorización del dominio.
-# Forzando una nueva regeneración para asegurar la autorización del dominio, una vez más.
-# Forzando una nueva regeneración.
-# Forzando una nueva regeneración para asegurar el despliegue.
-# Forzando una nueva regeneración.
-# Forzando una nueva regeneración.
-# Forzando una nueva regeneración para resolver error de build.
-# Forzando una nueva regeneración.
-# Forzando una nueva regeneración.
+
+# Environment variables and secrets.
+# env:
+  # Configure environment variables.
+  # See https://firebase.google.com/docs/app-hosting/configure#user-defined-environment
+  # - variable: MESSAGE
+  #   value: Hello world!
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
+
+  # Grant access to secrets in Cloud Secret Manager.
+  # You can create secrets with the CLI command `firebase apphosting:secrets:set <secretName>`.
+  # See https://firebase.google.com/docs/app-hosting/configure#secret-parameters
+  # - variable: MY_SECRET
+  #   secret: mySecretRef
+  # agregue linea intrascendente para testear

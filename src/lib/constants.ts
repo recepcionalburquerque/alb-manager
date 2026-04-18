@@ -27,48 +27,48 @@ export const equipmentTypes = [
   { id: 'rotor', label: 'Rotor' },
   { id: 'tapa/s', label: 'Tapa/s' },
   { id: 'rotor con tapas', label: 'Conjunto Rotor/Tapas' },
-  
+
 ];
 
 export const availableTasks = [
-    { id: 'desarmado_presupuesto', label: 'Desarmado y presupuesto', allowsCollaboration: false },
-    { id: 'cortado_aislado', label: 'Cortado y Aislado', allowsCollaboration: true },
-    { id: 'bobinado', label: 'Bobinado', allowsCollaboration: true },
-    { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera', allowsCollaboration: false },
-    { id: VARNISH_TASK_ID, label: 'Barnizado', allowsCollaboration: true },
-    { id: 'limpieza_partes', label: 'Limpieza de partes', allowsCollaboration: false },
-    { id: 'lavado_estator', label: 'Lavado de estator', allowsCollaboration: false },
-    { id: 'mecanizado_torneria', label: 'Mecanizado y tornería', allowsCollaboration: false },
-    { id: 'montaje_desmontaje_partes', label: 'Montaje/Desmontaje de partes', allowsCollaboration: true },
-    { id: 'cambio_salida_cables', label: 'Cambio de salida de cables', allowsCollaboration: true },
-    { id: 'armado_ensayos', label: 'Armado / ensayos', allowsCollaboration: true },
-    { id: 'pintura', label: 'Pintura', allowsCollaboration: false },
-    { id: 'balanceos_dinamicos', label: 'Balanceos dinámicos', allowsCollaboration: false },
-    { id: 'inspeccion_ensayos_informes', label: 'Inspección, Ensayos y armado de informes técnicos', allowsCollaboration: false },
+  { id: 'desarmado_presupuesto', label: 'Desarmado y presupuesto', allowsCollaboration: false },
+  { id: 'cortado_aislado', label: 'Cortado y Aislado', allowsCollaboration: true },
+  { id: 'bobinado', label: 'Bobinado', allowsCollaboration: true },
+  { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera', allowsCollaboration: false },
+  { id: VARNISH_TASK_ID, label: 'Barnizado', allowsCollaboration: true },
+  { id: 'limpieza_partes', label: 'Limpieza de partes', allowsCollaboration: false },
+  { id: 'lavado_estator', label: 'Lavado de estator', allowsCollaboration: false },
+  { id: 'mecanizado_torneria', label: 'Mecanizado y tornería', allowsCollaboration: false },
+  { id: 'montaje_desmontaje_partes', label: 'Montaje/Desmontaje de partes', allowsCollaboration: true },
+  { id: 'cambio_salida_cables', label: 'Cambio de salida de cables', allowsCollaboration: true },
+  { id: 'armado_ensayos', label: 'Armado / ensayos', allowsCollaboration: true },
+  { id: 'pintura', label: 'Pintura', allowsCollaboration: false },
+  { id: 'balanceos_dinamicos', label: 'Balanceos dinámicos', allowsCollaboration: false },
+  { id: 'inspeccion_ensayos_informes', label: 'Inspección, Ensayos y armado de informes técnicos', allowsCollaboration: false },
 ];
 
 export const mecanizadoSubTasks = [
-    { id: 'encamizar_tapa_rod_lm', label: 'Encamizar tapa/rod (LM)' },
-    { id: 'encamizar_tapa_rod_lom', label: 'Encamizar tapa/rod (LOM)' },
-    { id: 'rellenar_eje_rod_lm', label: 'Rellenar eje/rod (LM)' },
-    { id: 'rellenar_eje_rod_lom', label: 'Rellenar eje/rod (LOM)' },
-    { id: 'reparar_eje_reten_lm', label: 'Reparar eje/reten (LM)' },
-    { id: 'reparar_eje_reten_lom', label: 'Reparar eje/reten (LOM)' },
-    { id: 'reparar_eje_ajuste_polea', label: 'Reparar eje ajuste polea' },
-    { id: 'reparar_eje_ajuste_eje_ventilador', label: 'Reparar eje ajuste eje ventilador' },
-    { id: 'soldar_pata', label: 'Soldar pata' },
-    { id: 'encamisar_pta_eje_inox_ajuste_sello', label: 'Encamisar pta eje inox ajuste sello' },
-    { id: 'rellenar_rect_pta_eje_inox_ajuste_turbina', label: 'Rellenar y rect pta eje inox ajuste turbina' },
-    { id: 'encamisar_alojamiento_sello_tapa', label: 'Encamisar alojamiento sello en tapa' },
+  { id: 'encamizar_tapa_rod_lm', label: 'Encamizar tapa/rod (LM)' },
+  { id: 'encamizar_tapa_rod_lom', label: 'Encamizar tapa/rod (LOM)' },
+  { id: 'rellenar_eje_rod_lm', label: 'Rellenar eje/rod (LM)' },
+  { id: 'rellenar_eje_rod_lom', label: 'Rellenar eje/rod (LOM)' },
+  { id: 'reparar_eje_reten_lm', label: 'Reparar eje/reten (LM)' },
+  { id: 'reparar_eje_reten_lom', label: 'Reparar eje/reten (LOM)' },
+  { id: 'reparar_eje_ajuste_polea', label: 'Reparar eje ajuste polea' },
+  { id: 'reparar_eje_ajuste_eje_ventilador', label: 'Reparar eje ajuste eje ventilador' },
+  { id: 'soldar_pata', label: 'Soldar pata' },
+  { id: 'encamisar_pta_eje_inox_ajuste_sello', label: 'Encamisar pta eje inox ajuste sello' },
+  { id: 'rellenar_rect_pta_eje_inox_ajuste_turbina', label: 'Rellenar y rect pta eje inox ajuste turbina' },
+  { id: 'encamisar_alojamiento_sello_tapa', label: 'Encamisar alojamiento sello en tapa' },
 ];
 
 export const internalTasks = [
-    { id: 'mantenimiento_instalaciones', label: 'Mantenimiento de Instalaciones' },
-    { id: 'fabricacion_herramientas', label: 'Fabricación de Herramientas' },
-    { id: 'limpieza_organizacion_sector', label: 'Limpieza y Organización de Sector' },
-    { id: 'capacitacion', label: 'Capacitación' },
-    { id: 'tareas_generales', label: 'Tareas generales (Cambio de brida/tapa, ensayo rápido, etc.)' },
-    { id: 'retiro_materiales_equipos', label: 'Retiro de materiales/equipos' },
+  { id: 'mantenimiento_instalaciones', label: 'Mantenimiento de Instalaciones' },
+  { id: 'fabricacion_herramientas', label: 'Fabricación de Herramientas' },
+  { id: 'limpieza_organizacion_sector', label: 'Limpieza y Organización de Sector' },
+  { id: 'capacitacion', label: 'Capacitación' },
+  { id: 'tareas_generales', label: 'Tareas generales (Cambio de brida/tapa, ensayo rápido, etc.)' },
+  { id: 'retiro_materiales_equipos', label: 'Retiro de materiales/equipos' },
 ];
 
 
@@ -97,12 +97,17 @@ export let suggestedTimes: Record<string, Record<string, number>> = {
   "150 HP": { "desarmado_presupuesto": 6.5, "cortado_aislado": 18, "bobinado": 48, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
   "175 HP": { "desarmado_presupuesto": 6.5, "cortado_aislado": 19, "bobinado": 49, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
   "200 HP": { "desarmado_presupuesto": 7, "cortado_aislado": 19.5, "bobinado": 50, "raspado_armado_bornera": 6, "barnizado": 3.5, "limpieza_partes": 6.5, "lavado_estator": 5, "mecanizado_torneria": 20, "armado_ensayos": 13, "pintura": 5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
+  "125 HP": { "desarmado_presupuesto": 6, "cortado_aislado": 18, "bobinado": 48, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
+  "150 HP": { "desarmado_presupuesto": 6.5, "cortado_aislado": 18, "bobinado": 48, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
+  "175 HP": { "desarmado_presupuesto": 6.5, "cortado_aislado": 19, "bobinado": 49, "raspado_armado_bornera": 6, "barnizado": 3, "limpieza_partes": 6, "lavado_estator": 4.5, "mecanizado_torneria": 20, "armado_ensayos": 12, "pintura": 4.5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
+  "200 HP": { "desarmado_presupuesto": 7, "cortado_aislado": 19.5, "bobinado": 50, "raspado_armado_bornera": 6, "barnizado": 3.5, "limpieza_partes": 6.5, "lavado_estator": 5, "mecanizado_torneria": 20, "armado_ensayos": 13, "pintura": 5, "inspeccion_ensayos_informes": 7, "balanceos_dinamicos": 9 },
 };
 
 export function clearSuggestedTimes() {
-    suggestedTimes = {};
+  suggestedTimes = {};
 }
 
 export const historicalDataExample = `1. Motor, Bobinado, 50HP, 1500RPM, 16h 0min.
 2. Motor, Bobinado, 60HP, 1500RPM, 18h 0min.
 3. Bomba, Armado / ensayos, 20HP, 3000RPM, 4h 0min.`;
+
