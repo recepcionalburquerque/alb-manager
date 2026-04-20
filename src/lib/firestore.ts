@@ -1,30 +1,30 @@
 // src/lib/firestore.ts
 import { db, auth } from '@/lib/firebase';
 import {
-  collection,
-  getDocs,
-  doc,
-  getDoc,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  query,
-  where,
-  writeBatch,
-  Timestamp,
-  addDoc,
-  collection as firestoreCollection,
-  deleteField as firestoreDeleteField,
-  or,
-  and,
-  arrayUnion,
-  arrayRemove,
-  runTransaction,
-  onSnapshot, // Import onSnapshot
-  orderBy,
-  getCountFromServer,
-  limit,
-  FieldValue
+    collection,
+    getDocs,
+    doc,
+    getDoc,
+    setDoc,
+    updateDoc,
+    deleteDoc,
+    query,
+    where,
+    writeBatch,
+    Timestamp,
+    addDoc,
+    collection as firestoreCollection,
+    deleteField as firestoreDeleteField,
+    or,
+    and,
+    arrayUnion,
+    arrayRemove,
+    runTransaction,
+    onSnapshot, // Import onSnapshot
+    orderBy,
+    getCountFromServer,
+    limit,
+    FieldValue
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
@@ -110,7 +110,7 @@ import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes } from './const
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
-import { calculateEffectiveTime, normalizeText } from './utils';
+import { calculateEffectiveTime, normalizeText, toMillis } from './utils';
 
 
 // --- Auth Helper ---
@@ -138,16 +138,16 @@ const TasksCollection = collection(db, 'tasks');
 const AuthorizationsCollection = collection(db, 'authorizations');
 const AuthorizationHistoryCollection = collection(db, 'authorization_history');
 const DailyActivityCollection = collection(db, 'daily_activity');
-const UserSessionsCollection = collection(db, 'user_sessions'); 
+const UserSessionsCollection = collection(db, 'user_sessions');
 const ClientsCollection = collection(db, 'clients');
 const IdealTimesCollection = collection(db, 'idealTimes');
-const CollaborationsCollection = collection(db, 'collaborations'); 
-const CollaborationHistoryCollection = collection(db, 'collaboration_history'); 
+const CollaborationsCollection = collection(db, 'collaborations');
+const CollaborationHistoryCollection = collection(db, 'collaboration_history');
 const RequirementsCollection = collection(db, 'requirements');
 const TaskAveragesCollection = collection(db, 'taskAverages');
-const SettingsCollection = collection(db, 'settings'); 
-const PedidosCollection = collection(db, 'pedidos'); 
-const ValesRepuestosCollection = collection(db, 'valesRepuestos'); 
+const SettingsCollection = collection(db, 'settings');
+const PedidosCollection = collection(db, 'pedidos');
+const ValesRepuestosCollection = collection(db, 'valesRepuestos');
 const AlmacenAlambresCollection = collection(db, 'almacen_alambres');
 const AlmacenAislantesCollection = collection(db, 'almacen_aislantes');
 const AlmacenCablesCollection = collection(db, 'almacen_cables');
@@ -160,8 +160,8 @@ const AlmacenCondensadoresCollection = collection(db, 'almacen_condensadores');
 const AlmacenVentiladoresCollection = collection(db, 'almacen_ventiladores');
 const AlmacenSellosCollection = collection(db, 'almacen_sellos');
 const AlmacenImpulsoresCollection = collection(db, 'almacen_impulsores');
-const CalendarEventsCollection = collection(db, 'calendarEvents'); 
-const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen'); 
+const CalendarEventsCollection = collection(db, 'calendarEvents');
+const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen');
 
 
 // --- Search Helper ---
@@ -170,9 +170,9 @@ export function generateKeywords(text: string): string[] {
     const normalized = normalizeText(text);
     const words = normalized.split(/\s+/)
         .filter(word => word.length > 1);
-    
+
     const keywords = new Set<string>();
-    
+
     // Add the full normalized string for exact phrase matches
     keywords.add(normalized);
 
@@ -193,7 +193,7 @@ export function generateKeywords(text: string): string[] {
  */
 function cleanUndefined(obj: any): any {
     if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) return obj;
-    
+
     // Check if it's a plain object. Firestore FieldValues, Timestamps, etc., are not plain objects.
     // They usually have a custom constructor. Recursing into them would corrupt them into {}.
     const proto = Object.getPrototypeOf(obj);
@@ -321,7 +321,7 @@ export async function syncSuggestedTimesInTasks(): Promise<{ scannedCount: numbe
             getOts(),
             getDocs(TasksCollection)
         ]);
-        
+
         const idealTimesMap = new Map(idealTimes.map(it => [it.id, it.time]));
         const otsMap = new Map(allOts.map(ot => [ot.id, ot]));
 
@@ -364,33 +364,33 @@ export async function syncSuggestedTimesInTasks(): Promise<{ scannedCount: numbe
 
 // --- Client Management ---
 export async function getClients(): Promise<ClientWithId[]> {
-  try {
-    await waitForAuth();
-    const snapshot = await getDocs(ClientsCollection);
-    if (snapshot.empty) {
-      return [];
+    try {
+        await waitForAuth();
+        const snapshot = await getDocs(ClientsCollection);
+        if (snapshot.empty) {
+            return [];
+        }
+        return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClientWithId));
+    } catch (error) {
+        console.error("Error getting clients: ", error);
+        throw new Error("Could not fetch clients from Firestore.");
     }
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClientWithId));
-  } catch (error) {
-    console.error("Error getting clients: ", error);
-    throw new Error("Could not fetch clients from Firestore.");
-  }
 }
 
 // --- OT Management ---
 
 export async function getOts(): Promise<OT[]> {
-  try {
-    await waitForAuth();
-    const snapshot = await getDocs(OTsCollection);
-    if (snapshot.empty) {
-      return [];
+    try {
+        await waitForAuth();
+        const snapshot = await getDocs(OTsCollection);
+        if (snapshot.empty) {
+            return [];
+        }
+        return snapshot.docs.map(doc => doc.data() as OT);
+    } catch (error) {
+        console.error("Error getting OTs: ", error);
+        throw new Error("Could not fetch OTs from Firestore.");
     }
-    return snapshot.docs.map(doc => doc.data() as OT);
-  } catch (error) {
-    console.error("Error getting OTs: ", error);
-    throw new Error("Could not fetch OTs from Firestore.");
-  }
 }
 
 /**
@@ -400,19 +400,19 @@ export async function getNextOtNumber(): Promise<string> {
     await waitForAuth();
     const now = new Date();
     const currentYearPrefix = now.getFullYear().toString().slice(-2); // "26"
-    
+
     const q = query(OTsCollection, orderBy('id', 'desc'), limit(50));
     const snapshot = await getDocs(q);
-    
+
     let maxSequence = 0;
-    
+
     snapshot.forEach(doc => {
         const id = doc.id;
         const match = id.match(/^(\d{2})-(\d+)$/);
         if (match) {
             const prefix = match[1];
             const sequence = parseInt(match[2], 10);
-            
+
             if (prefix <= currentYearPrefix) {
                 if (sequence > maxSequence) {
                     maxSequence = sequence;
@@ -446,7 +446,7 @@ async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], i
             details: cleanUndefined({
                 ...ot,
                 status: 'Ingresado', // Ensure task details also reflect initial status
-                task: taskId, 
+                task: taskId,
                 clientSpecifications: clientSpecifications || [],
             }) as OTDetails,
             taskName: taskDef.label,
@@ -461,44 +461,44 @@ async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], i
 
 
 export async function addOt(otData: OT & { clientSpecifications?: Specification[] }, idealTimes: IdealTime[]): Promise<void> {
-  try {
-    await waitForAuth();
-    const { clientSpecifications, ...ot } = otData;
-    const otRef = doc(db, 'ots', ot.id);
-    const docSnap = await getDoc(otRef);
-    if (docSnap.exists()) {
-      throw new Error(`OT with ID ${ot.id} already exists.`);
+    try {
+        await waitForAuth();
+        const { clientSpecifications, ...ot } = otData;
+        const otRef = doc(db, 'ots', ot.id);
+        const docSnap = await getDoc(otRef);
+        if (docSnap.exists()) {
+            throw new Error(`OT with ID ${ot.id} already exists.`);
+        }
+
+        const batch = writeBatch(db);
+
+        // Create tasks first and get their unique IDs
+        const tasksToCreate = ot.tasks || [];
+        const newPendingTaskIds = await createPendingTasks(batch, ot, tasksToCreate, idealTimes, clientSpecifications);
+
+        // Initial Milestone: Ingreso
+        const milestones = { ingreso: Date.now() };
+
+        // --- BÚSQUEDA HÍBRIDA PASO 1 ---
+        const searchString = `${ot.id} ${ot.cliente || ''} ${ot.codCliente || ''}`;
+        const keywords = generateKeywords(searchString);
+
+        // Now, create the OT with the list of unique task IDs and initial operational status
+        const otWithTaskIds = cleanUndefined({
+            ...ot,
+            status: 'Ingresado' as const, // Force initial operational status
+            tasks: newPendingTaskIds,
+            milestones,
+            keywords
+        });
+        batch.set(otRef, otWithTaskIds);
+
+        await batch.commit();
+
+    } catch (error) {
+        console.error("Error adding OT: ", error);
+        throw error;
     }
-
-    const batch = writeBatch(db);
-    
-    // Create tasks first and get their unique IDs
-    const tasksToCreate = ot.tasks || [];
-    const newPendingTaskIds = await createPendingTasks(batch, ot, tasksToCreate, idealTimes, clientSpecifications);
-
-    // Initial Milestone: Ingreso
-    const milestones = { ingreso: Date.now() };
-    
-    // --- BÚSQUEDA HÍBRIDA PASO 1 ---
-    const searchString = `${ot.id} ${ot.cliente || ''} ${ot.codCliente || ''}`;
-    const keywords = generateKeywords(searchString);
-
-    // Now, create the OT with the list of unique task IDs and initial operational status
-    const otWithTaskIds = cleanUndefined({ 
-        ...ot, 
-        status: 'Ingresado' as const, // Force initial operational status
-        tasks: newPendingTaskIds, 
-        milestones, 
-        keywords 
-    });
-    batch.set(otRef, otWithTaskIds);
-    
-    await batch.commit();
-
-  } catch (error) {
-    console.error("Error adding OT: ", error);
-    throw error;
-  }
 }
 
 
@@ -509,12 +509,12 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
         }
 
         const otRef = doc(OTsCollection, originalOt.id);
-        
+
         // --- 1. READS (ALL MUST COME FIRST) ---
         const allClients = await getClients(); // This is a non-transactional read.
         const allTasksQuery = query(TasksCollection, where('otId', '==', originalOt.id));
         const allTasksSnap = await getDocs(allTasksQuery); // Non-transactional read.
-        
+
         // --- 2. LOGIC & CALCULATIONS ---
         const client = allClients.find(c => c.name.toLowerCase() === updatedOtData.cliente?.toLowerCase());
         const existingTasks = allTasksSnap.docs.map(d => d.data() as CurrentTaskInfo);
@@ -527,7 +527,7 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
         });
 
         const taskTypesToAdd = [...updatedTaskTypes].filter(taskType => !existingTaskTypes.has(taskType));
-        
+
         // --- BÚSQUEDA HÍBRIDA PASO 1 ---
         const searchString = `${updatedOtData.id} ${updatedOtData.cliente || ''} ${updatedOtData.codCliente || ''}`;
         const keywords = generateKeywords(searchString);
@@ -544,10 +544,10 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
             for (const taskId of taskTypesToAdd) {
                 const taskDef = availableTasks.find(t => t.id === taskId);
                 if (!taskDef) continue;
-                
+
                 const idealTimeId = `${updatedOtData.power}-${taskId}`;
                 const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
-                
+
                 const newPendingTaskRef = doc(TasksCollection);
                 newPendingTaskIds.push(newPendingTaskRef.id);
                 const taskData = cleanUndefined({
@@ -562,99 +562,99 @@ export async function updateOt(originalOt: OT, updatedOtData: OT, idealTimes: Id
                 transaction.set(newPendingTaskRef, taskData);
             }
         }
-        
+
         const finalTaskIds = [
             ...existingTasks.filter(t => !tasksToDelete.some(td => td.uniqueId === t.uniqueId)).map(t => t.uniqueId),
             ...newPendingTaskIds
         ];
 
         const finalOtData = cleanUndefined({ ...updatedOtData, tasks: finalTaskIds, keywords });
-        
+
         transaction.update(otRef, finalOtData);
     });
-    
+
     // Evaluate status change based on tasks and administrative decision
     await reEvaluateOtStatus(originalOt.id);
 }
 
 
 export async function deleteOtWithTasks(otId: string): Promise<void> {
-  if (!otId) {
-    throw new Error('OT ID is required for deletion.');
-  }
-  await waitForAuth();
-  
-  try {
-    const batch = writeBatch(db);
-    const otRef = doc(OTsCollection, otId);
-
-    // 1. Find all tasks associated with the OT
-    const tasksQuery = query(TasksCollection, where('otId', '==', otId));
-    const tasksSnapshot = await getDocs(tasksQuery);
-
-    // 2. Add deletion of each task to the batch
-    if (!tasksSnapshot.empty) {
-      tasksSnapshot.forEach((taskDoc) => {
-        batch.delete(taskDoc.ref);
-      });
+    if (!otId) {
+        throw new Error('OT ID is required for deletion.');
     }
+    await waitForAuth();
 
-    // 3. Add deletion of the OT itself to the batch
-    batch.delete(otRef);
+    try {
+        const batch = writeBatch(db);
+        const otRef = doc(OTsCollection, otId);
 
-    // 4. Commit the batch
-    await batch.commit();
-  } catch (error) {
-    console.error("Error deleting OT with tasks:", error);
-    throw new Error('Failed to delete OT and associated tasks.');
-  }
+        // 1. Find all tasks associated with the OT
+        const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+        const tasksSnapshot = await getDocs(tasksQuery);
+
+        // 2. Add deletion of each task to the batch
+        if (!tasksSnapshot.empty) {
+            tasksSnapshot.forEach((taskDoc) => {
+                batch.delete(taskDoc.ref);
+            });
+        }
+
+        // 3. Add deletion of the OT itself to the batch
+        batch.delete(otRef);
+
+        // 4. Commit the batch
+        await batch.commit();
+    } catch (error) {
+        console.error("Error deleting OT with tasks:", error);
+        throw new Error('Failed to delete OT and associated tasks.');
+    }
 }
 
 export async function forceOtStatus(
-  otId: string,
-  newStatus: OT['status'],
-  justification: string,
-  adminId: string
+    otId: string,
+    newStatus: OT['status'],
+    justification: string,
+    adminId: string
 ): Promise<void> {
-  await waitForAuth();
-  const batch = writeBatch(db);
-  const otRef = doc(OTsCollection, otId);
+    await waitForAuth();
+    const batch = writeBatch(db);
+    const otRef = doc(OTsCollection, otId);
 
-  const auditLog = {
-    adminId,
-    newStatus,
-    justification,
-    timestamp: Date.now(),
-  };
+    const auditLog = {
+        adminId,
+        newStatus,
+        justification,
+        timestamp: Date.now(),
+    };
 
-  // Handle tasks based on the new status
-  const tasksQuery = query(TasksCollection, where('otId', '==', otId));
-  const tasksSnapshot = await getDocs(tasksQuery);
+    // Handle tasks based on the new status
+    const tasksQuery = query(TasksCollection, where('otId', '==', otId));
+    const tasksSnapshot = await getDocs(tasksQuery);
 
-  if (newStatus === 'Ingresado') {
-    // Drastic action: delete all associated tasks
-    tasksSnapshot.forEach(doc => {
-      batch.delete(doc.ref);
+    if (newStatus === 'Ingresado') {
+        // Drastic action: delete all associated tasks
+        tasksSnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+    } else if (newStatus === 'Finalizado') {
+        // Cancel any pending or in-progress tasks
+        tasksSnapshot.forEach(doc => {
+            const task = doc.data();
+            if (task.status === 'Pendiente' || task.status === 'En Proceso') {
+                batch.update(doc.ref, { status: 'Cancelada' });
+            }
+        });
+        // Set Reparacion milestone if not exists
+        batch.update(otRef, { 'milestones.reparacion': Date.now() });
+    }
+
+    // Update the OT status and add the audit log
+    batch.update(otRef, {
+        status: newStatus,
+        history: arrayUnion(auditLog)
     });
-  } else if (newStatus === 'Finalizado') {
-    // Cancel any pending or in-progress tasks
-    tasksSnapshot.forEach(doc => {
-      const task = doc.data();
-      if (task.status === 'Pendiente' || task.status === 'En Proceso') {
-        batch.update(doc.ref, { status: 'Cancelada' });
-      }
-    });
-    // Set Reparacion milestone if not exists
-    batch.update(otRef, { 'milestones.reparacion': Date.now() });
-  }
 
-  // Update the OT status and add the audit log
-  batch.update(otRef, { 
-    status: newStatus,
-    history: arrayUnion(auditLog) 
-  });
-
-  await batch.commit();
+    await batch.commit();
 }
 
 export async function addExternalService(data: { id: string, cliente: string, serviceDescription: string, prioridad: Priority, operatorIds: string[] }): Promise<void> {
@@ -673,7 +673,7 @@ export async function addExternalService(data: { id: string, cliente: string, se
         const taskData = cleanUndefined({
             uniqueId: taskRef.id,
             otId: data.id,
-            details: { 
+            details: {
                 id: data.id,
                 cliente: data.cliente,
                 prioridad: data.prioridad,
@@ -685,7 +685,7 @@ export async function addExternalService(data: { id: string, cliente: string, se
                 rpm: 'N/A',
                 tension: 'N/A',
                 hz: '50 Hz',
-                task: taskId 
+                task: taskId
             } as OTDetails,
             taskName: data.serviceDescription,
             suggestedTime: null,
@@ -721,13 +721,13 @@ export async function addExternalService(data: { id: string, cliente: string, se
 
 export async function addReworkTask(ot: OT, taskId: string, userId: string): Promise<void> {
     await waitForAuth();
-    
+
     const taskDef = availableTasks.find(t => t.id === taskId);
     if (!taskDef) throw new Error("Task definition not found.");
 
     const idealTimes = await getIdealTimes();
     const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.label === it.task)?.id}`, it.time]));
-    
+
     const idealTimeId = `${ot.power}-${taskId}`;
     const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
 
@@ -765,7 +765,7 @@ export async function addReworkTask(ot: OT, taskId: string, userId: string): Pro
 export async function markOtAsOutsourced(ot: OT, tasksToOutsource: string[]): Promise<void> {
     await waitForAuth();
     const now = Date.now();
-    
+
     await runTransaction(db, async (transaction) => {
         const tasksQuery = query(
             TasksCollection,
@@ -781,7 +781,7 @@ export async function markOtAsOutsourced(ot: OT, tasksToOutsource: string[]): Pr
         if (tasksToUpdateRefs.length === 0) {
             throw new Error("No hay tareas pendientes que coincidan con la selección para tercerizar.");
         }
-        
+
         tasksToUpdateRefs.forEach(taskRef => {
             const updates = {
                 status: 'Finalizada' as const,
@@ -795,35 +795,35 @@ export async function markOtAsOutsourced(ot: OT, tasksToOutsource: string[]): Pr
             };
             transaction.update(taskRef, updates);
         });
-        
+
         const otRef = doc(OTsCollection, ot.id);
         transaction.update(otRef, { isOutsourced: true });
     });
-    
+
     await reEvaluateOtStatus(ot.id);
 }
 
 export async function updateOtAdministrativeData(otId: string, data: Partial<OT>): Promise<void> {
     await waitForAuth();
     const otRef = doc(OTsCollection, otId);
-    
+
     await runTransaction(db, async (transaction) => {
         const otSnap = await transaction.get(otRef);
         if (!otSnap.exists()) return;
-        
+
         const otData = otSnap.data() as OT;
         const updates: any = cleanUndefined({ ...data });
-        
+
         // Automatic Milestone: Cotizacion
         if (data.montoCotizado && !isNaN(data.montoCotizado) && data.nroCotizacion && !otData.milestones?.cotizacion) {
             updates['milestones.cotizacion'] = Date.now();
         }
 
         // Customer Rejection handled in reEvaluateOtStatus logic through Sin Reparar
-        
+
         transaction.update(otRef, updates);
     });
-    
+
     // Re-evaluate to handle state changes (like approval enabling 'Finalizado' status)
     await reEvaluateOtStatus(otId);
 }
@@ -833,7 +833,7 @@ export async function generateKeywordsForExistingOts(): Promise<number> {
     const snapshot = await getDocs(OTsCollection);
     const batch = writeBatch(db);
     let count = 0;
-    
+
     snapshot.docs.forEach(doc => {
         const data = doc.data() as OT;
         // INCLUIMOS ID, CLIENTE Y COD CLIENTE EN LAS KEYWORDS
@@ -842,7 +842,7 @@ export async function generateKeywordsForExistingOts(): Promise<number> {
         batch.update(doc.ref, { keywords });
         count++;
     });
-    
+
     await batch.commit();
     return count;
 }
@@ -875,10 +875,10 @@ export async function getLiveTasks(): Promise<Record<string, CurrentTaskInfo>> {
 
 
 export async function getCompletedTasks(): Promise<CompletedTask[]> {
-  await waitForAuth();
-  const q = query(TasksCollection, where("status", "==", "Finalizada"));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => doc.data() as CompletedTask);
+    await waitForAuth();
+    const q = query(TasksCollection, where("status", "==", "Finalizada"));
+    const snapshot = await getDocs(q);
+    return snapshot.docs.map(doc => doc.data() as CompletedTask);
 }
 
 export async function getSuspendedTasks(): Promise<CurrentTaskInfo[]> {
@@ -917,27 +917,27 @@ export async function completeTask(completedTaskData: CompletedTask): Promise<vo
 
         // CORRECTED LOGIC: Calculate individual contribution.
         const individualContribution = (completedTaskData.accumulatedTime || 0) - (completedTaskData.elapsedTime || 0);
-        
+
         const finalTaskRecord = cleanUndefined({
             ...completedTaskData,
             actualTime: Math.max(0, individualContribution)
         });
-        
+
         transaction.set(taskRef, finalTaskRecord, { merge: true });
     });
-    
+
     await reEvaluateOtStatus(completedTaskData.otId);
 }
 
 
 export async function getCompletedTasksForUser(userId: string): Promise<CompletedTask[]> {
-  await waitForAuth();
-  const q = query(TasksCollection, where("userId", "==", userId));
-  const snapshot = await getDocs(q);
-  const allTasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
-  return allTasks
-    .filter(task => task.status === 'Finalizada')
-    .sort((a, b) => b.completionTimestamp - a.completionTimestamp);
+    await waitForAuth();
+    const q = query(TasksCollection, where("userId", "==", userId));
+    const snapshot = await getDocs(q);
+    const allTasks = snapshot.docs.map(doc => doc.data() as CompletedTask);
+    return allTasks
+        .filter(task => task.status === 'Finalizada')
+        .sort((a, b) => b.completionTimestamp - a.completionTimestamp);
 }
 
 export async function getSuspendedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
@@ -949,7 +949,7 @@ export async function getSuspendedTasksForUser(userId: string): Promise<CurrentT
 
 export async function getAssignedTasksForUser(userId: string): Promise<CurrentTaskInfo[]> {
     await waitForAuth();
-    const q = query(TasksCollection, 
+    const q = query(TasksCollection,
         and(
             where("status", "==", "Pendiente"),
             or(
@@ -981,24 +981,29 @@ export async function recordWorkSession(data: {
     duration: number;
 }): Promise<string> {
     await waitForAuth();
-    
+
     // 1. Get current user rate from database
     const dbUser = userDatabase.users.find(u => u.id === data.userId);
     const rate = dbUser?.ratePerHour || 0;
+
+    const batch = writeBatch(db);
 
     // 2. Write to task's history subcollection
     const historyRef = collection(db, 'tasks', data.taskId, 'history');
     const newHistoryDoc = doc(historyRef);
     const sessionId = newHistoryDoc.id;
-    
+
+    const startTime = toMillis(data.startTime);
+    const endTime = toMillis(data.endTime);
+
     const sessionData = {
         type: 'session' as const,
-        startTime: data.startTime,
-        endTime: data.endTime,
+        startTime: startTime,
+        endTime: endTime,
         duration: data.duration,
     };
-    
-    await setDoc(newHistoryDoc, sessionData);
+
+    batch.set(newHistoryDoc, sessionData);
 
     // 3. Dual Writing: Write to flat 'user_sessions' collection
     const flatSessionRef = doc(db, 'user_sessions', sessionId);
@@ -1006,8 +1011,8 @@ export async function recordWorkSession(data: {
         id: sessionId,
         userId: data.userId,
         type: 'work',
-        startTime: data.startTime,
-        endTime: data.endTime,
+        startTime: startTime,
+        endTime: endTime,
         duration: data.duration,
         taskId: data.taskId,
         otId: data.otId,
@@ -1017,9 +1022,11 @@ export async function recordWorkSession(data: {
         ratePerHour: rate, // Captured rate
         processedAt: Date.now(),
     });
-    
-    await setDoc(flatSessionRef, userSession);
-    
+
+    batch.set(flatSessionRef, userSession);
+
+    await batch.commit();
+
     return sessionId;
 }
 // --- Authorization Management ---
@@ -1039,13 +1046,13 @@ export async function getAuthorizationHistory(): Promise<AuthorizationRecord[]> 
     await waitForAuth();
     const q = query(AuthorizationHistoryCollection);
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a,b) => b.processedAt - a.processedAt);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AuthorizationRecord)).sort((a, b) => b.processedAt - a.processedAt);
 }
 
 export async function approveSuspension(request: AuthorizationRequest, coordinatorId: string): Promise<void> {
     await waitForAuth();
     const batch = writeBatch(db);
-    
+
     // 1. Update the task to 'Suspended'
     const taskRef = doc(TasksCollection, request.uniqueId);
     batch.update(taskRef, {
@@ -1139,7 +1146,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     });
     const oldTaskRef = doc(TasksCollection, task.uniqueId);
     batch.set(oldTaskRef, originalTaskCompletion);
-    
+
     // 2. Create a new task for the new user, marking it as 'Recibida'
     const newTaskId = `${task.otId}-${task.details.task}-${newUserId}-${now}`;
     const newTask: CurrentTaskInfo = cleanUndefined({
@@ -1149,7 +1156,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         status: 'Pendiente',
         startTime: now,
         lastStartTime: null,
-        accumulatedTime: 0, 
+        accumulatedTime: 0,
         completionStatus: 'Recibida',
         transferId: transferId,
         transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
@@ -1201,7 +1208,7 @@ export async function endActivity(activityId: string, endTime: number, reason?: 
 
     if (docSnap.exists()) {
         const activity = docSnap.data() as DailyActivity;
-        if (activity.status === 'completed') return; 
+        if (activity.status === 'completed') return;
 
         const duration = Math.floor((endTime - activity.startTime) / 1000);
         const updates: Partial<DailyActivity> = {
@@ -1229,31 +1236,31 @@ export async function getAggregatedActivityForUser(
     await waitForAuth();
 
     // 1. Fetch sessions from flat collection 'user_sessions'.
-    const sessionsQuery = dateRange 
-        ? query(collection(db, 'user_sessions'), 
+    const sessionsQuery = dateRange
+        ? query(collection(db, 'user_sessions'),
             where("userId", "==", userId),
             where("startTime", ">=", dateRange.from.getTime()),
             where("startTime", "<=", dateRange.to.getTime())
-          )
+        )
         : query(collection(db, 'user_sessions'), where("userId", "==", userId));
-    
+
     const sessionsSnapshot = await getDocs(sessionsQuery);
     const allSessions = sessionsSnapshot.docs.map(doc => doc.data() as UserSession);
 
     // 2. Fetch completed tasks for performance calculation
-    const completedTasksQuery = dateRange 
-        ? query(collection(db, 'tasks'), 
+    const completedTasksQuery = dateRange
+        ? query(collection(db, 'tasks'),
             where("userId", "==", userId),
             where("status", "==", "Finalizada"),
             where("completionTimestamp", ">=", dateRange.from.getTime()),
             where("completionTimestamp", "<=", dateRange.to.getTime())
-          )
+        )
         : query(collection(db, 'tasks'), where("userId", "==", userId), where("status", "==", "Finalizada"));
-    
+
     const completedTasksSnapshot = await getDocs(completedTasksQuery);
     const completedTasks = completedTasksSnapshot.docs.map(doc => doc.data() as CompletedTask);
 
-    const WORKDAY_SECONDS = 9 * 3600; 
+    const WORKDAY_SECONDS = 9 * 3600;
 
     const clipToRange = (start: number, end: number, rangeStart: number, rangeEnd: number) => {
         const s = Math.max(start, rangeStart);
@@ -1262,17 +1269,17 @@ export async function getAggregatedActivityForUser(
     };
 
     let operativeTimeSeconds = 0;
-    let internalTimeSeconds = 0; 
+    let internalTimeSeconds = 0;
     let pausedTimeSeconds = 0;
     let lunchTimeSeconds = 0;
     const pausesByReason: Record<string, number> = {};
-    
+
     // Stats map for daily breakdown
     const dayStats: Record<string, { operative: number, internal: number, paused: number, lunch: number, taskRatios: number[] }> = {};
 
     allSessions.forEach(session => {
         if (!session.startTime || !session.endTime) return;
-        
+
         const dateKey = new Date(session.startTime).toISOString().split('T')[0];
         if (!dayStats[dateKey]) dayStats[dateKey] = { operative: 0, internal: 0, paused: 0, lunch: 0, taskRatios: [] };
 
@@ -1282,7 +1289,7 @@ export async function getAggregatedActivityForUser(
         const clippedMs = clipToRange(session.startTime, session.endTime!, dayStart, dayEnd);
         if (clippedMs > 0) {
             const clippedSec = Math.floor(clippedMs / 1000);
-            
+
             if (session.type === 'work') {
                 if (session.otId === 'TAREA-INTERNA') {
                     internalTimeSeconds += clippedSec;
@@ -1322,7 +1329,7 @@ export async function getAggregatedActivityForUser(
         const avgRatio = stats.taskRatios.length > 0
             ? stats.taskRatios.reduce((a, b) => a + b, 0) / stats.taskRatios.length
             : null;
-        
+
         let perf: "Eficiente" | "Normal" | "Lento" | "N/A" = "N/A";
         if (avgRatio !== null) {
             if (avgRatio < 0.9) perf = "Eficiente";
@@ -1358,7 +1365,7 @@ export async function getAggregatedActivityForUser(
     const avgRatio = performanceRatios.length > 0
         ? performanceRatios.reduce((a, b) => a + b, 0) / performanceRatios.length
         : null;
-    
+
     let avgPerformance: AggregatedActivity["avgPerformance"] = "N/A";
     if (avgRatio !== null) {
         if (avgRatio < 0.9) avgPerformance = "Eficiente";
@@ -1390,7 +1397,7 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
 
     // 1. LIMPIEZA INICIAL: Eliminar marcas técnicas de user_sessions
     const technicalSessionsQuery = query(
-        collection(db, 'user_sessions'), 
+        collection(db, 'user_sessions'),
         where("type", "in", ["start_workday", "end_workday"])
     );
     const techSnap = await getDocs(technicalSessionsQuery);
@@ -1435,10 +1442,10 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
         const taskData = taskDoc.data() as CurrentTaskInfo;
         const historyRef = collection(db, 'tasks', taskDoc.id, 'history');
         const historySnapshot = await getDocs(historyRef);
-        
+
         const otData = otsMap.get(taskData.otId);
         const otCliente = otData?.cliente || taskData.details?.cliente || null;
-        const otEquipo = otData 
+        const otEquipo = otData
             ? `${otData.type} ${otData.power} ${otData.rpm} RPM`
             : (taskData.details?.type ? `${taskData.details.type} ${taskData.details.power} ${taskData.details.rpm} RPM` : null);
 
@@ -1451,7 +1458,7 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
                 const syntheticSessionId = `synthetic_${taskDoc.id}`;
                 const flatSessionRef = doc(db, 'user_sessions', syntheticSessionId);
                 const actualTime = (taskData as any).actualTime;
-                
+
                 const endTime = (taskData as any).completionTimestamp || Date.now();
                 const startTime = endTime - (actualTime * 1000);
 
@@ -1478,13 +1485,13 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
 
         const taskBatch = writeBatch(db);
         let batchSize = 0;
-        
+
         historySnapshot.forEach(historyDoc => {
             const hData = historyDoc.data() as TaskHistoryDetail;
             if (hData.type !== 'session' || !hData.startTime || !hData.endTime) return;
 
             const sessionRef = doc(db, 'user_sessions', historyDoc.id);
-            
+
             const userSession: UserSession = cleanUndefined({
                 id: historyDoc.id,
                 userId: taskData.userId,
@@ -1494,8 +1501,8 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
                 duration: hData.duration,
                 taskId: taskDoc.id,
                 otId: taskData.otId,
-                otCliente, 
-                otEquipo,  
+                otCliente,
+                otEquipo,
                 taskName: taskData.taskName || availableTasks.find(t => t.id === taskData.details.task)?.label || null,
                 ratePerHour: rate,
                 processedAt: Date.now(),
@@ -1504,7 +1511,7 @@ export async function runUserSessionsMigration(): Promise<{ activityCount: numbe
             sessionCount++;
             batchSize++;
         });
-        
+
         if (batchSize > 0) {
             await taskBatch.commit();
         }
@@ -1534,7 +1541,7 @@ export async function deleteAllIdealTimes(): Promise<void> {
 // --- Data Migration for Averages ---
 export async function runHistoricalAverageMigration(): Promise<{ processed: number; migrated: number }> {
     await waitForAuth();
-    
+
     const tasksQuery = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
     const tasksSnapshot = await getDocs(tasksQuery);
 
@@ -1550,7 +1557,7 @@ export async function runHistoricalAverageMigration(): Promise<{ processed: numb
         if (task.otId && otIdFormatRegex.test(task.otId)) {
             const otPower = task.details.power;
             const taskType = task.details.task;
-            
+
             if (otPower && taskType) {
                 const averageId = `${otPower}-${taskType}`;
                 if (!averagesToUpdate[averageId]) {
@@ -1584,7 +1591,7 @@ export async function runHistoricalAverageMigration(): Promise<{ processed: numb
 // --- Debug/Support Tools ---
 export async function findAndRemoveAnomalousPauses(userId: string, date: Date): Promise<number> {
     await waitForAuth();
-    
+
     const startOfTargetDay = startOfDay(date);
     const endOfTargetDay = endOfDay(date);
 
@@ -1600,13 +1607,13 @@ export async function findAndRemoveAnomalousPauses(userId: string, date: Date): 
 
     const batch = writeBatch(db);
     let removedCount = 0;
-    
-    const ANOMALY_THRESHOLD_SECONDS = 30 * 60; 
+
+    const ANOMALY_THRESHOLD_SECONDS = 30 * 60;
 
     snapshot.docs.forEach(doc => {
         const activity = doc.data() as DailyActivity;
         const activityDate = new Date(activity.startTime);
-        
+
         // Client-side filtering for the date range
         if (activityDate >= startOfTargetDay && activityDate <= endOfTargetDay) {
             if (activity.duration && activity.duration > ANOMALY_THRESHOLD_SECONDS) {
@@ -1619,14 +1626,14 @@ export async function findAndRemoveAnomalousPauses(userId: string, date: Date): 
     if (removedCount > 0) {
         await batch.commit();
     }
-    
+
     return removedCount;
 }
 
 // --- CRM (Pedidos) Management ---
 interface UserInfo {
-  id: string;
-  name: string;
+    id: string;
+    name: string;
 }
 
 async function getNextPedidoNumber(): Promise<string> {
@@ -1672,7 +1679,7 @@ export async function addPedido(data: NuevoPedidoData, user: UserInfo, crearNuev
         type: data.type,
         status: 'Nuevo',
         priority: data.priority,
-        
+
         creadoPor: {
             userId: user.id,
             userName: user.name,
@@ -1697,8 +1704,8 @@ export async function updatePedido(pedidoId: string, data: EditarPedidoData, use
     const pedidoRef = doc(PedidosCollection, pedidoId);
 
     const updates: Partial<Omit<PedidoType, 'motivoRechazo'>> & {
-      ultimaGestion: any;
-      motivoRechazo?: PedidoType['motivoRechazo'] | null | FieldValue;
+        ultimaGestion: any;
+        motivoRechazo?: PedidoType['motivoRechazo'] | null | FieldValue;
     } = cleanUndefined({
         status: data.status,
         items: data.items,
@@ -1727,7 +1734,7 @@ export async function deletePedido(pedidoId: string): Promise<void> {
 
 export async function convertPedidoToRequirement(pedido: PedidoType, user: UserInfo): Promise<void> {
     await waitForAuth();
-    
+
     const batch = writeBatch(db);
 
     // 1. Create the new requirement
@@ -1770,20 +1777,20 @@ export async function getStockItems(collectionName: string, queryStr: string): P
     const collRef = collection(db, collectionName);
     let firestoreQuery;
 
-    switch(collectionName) {
+    switch (collectionName) {
         case 'almacen_rodamientos':
             const parts = q.split(' ');
             if (parts.length > 1) {
-                 const marcaQuery = parts.pop()!;
-                 const numeracionQuery = parts.join(' ');
-                 firestoreQuery = query(collRef, 
+                const marcaQuery = parts.pop()!;
+                const numeracionQuery = parts.join(' ');
+                firestoreQuery = query(collRef,
                     where('numeracion', '>=', numeracionQuery),
                     where('numeracion', '<=', numeracionQuery + '\uf8ff'),
                     where('marca', '==', marcaQuery),
                     limit(10)
                 );
             } else {
-                 firestoreQuery = query(collRef, 
+                firestoreQuery = query(collRef,
                     where('numeracion', '>=', q),
                     where('numeracion', '<=', q + '\uf8ff'),
                     limit(10)
@@ -1804,7 +1811,7 @@ export async function getStockItems(collectionName: string, queryStr: string): P
             firestoreQuery = query(collRef, where('codigoInterno', '>=', q), where('codigoInterno', '<=', q + '\uf8ff'), limit(10));
             break;
         default:
-             firestoreQuery = query(collRef, limit(10));
+            firestoreQuery = query(collRef, limit(10));
     }
 
     const snapshot = await getDocs(firestoreQuery);
@@ -1830,12 +1837,12 @@ export async function addSparePartsVoucher(
         status: 'Pendiente',
         items,
     });
-    
+
     await setDoc(newVoucherRef, newVoucher);
 }
 
 export async function updateSparePartsVoucher(
-    originalVoucher: SparePartsVoucher, 
+    originalVoucher: SparePartsVoucher,
     updatedItems: SparePartItem[]
 ): Promise<void> {
     await waitForAuth();
@@ -1881,7 +1888,7 @@ export async function deleteSparePartsVoucher(voucherId: string): Promise<void> 
  */
 export const getCollectionForPartLabel = (partLabel: string): string | null => {
     const label = partLabel.toLowerCase();
-    
+
     if (label.includes('rodamiento')) return 'almacen_rodamientos';
     if (label.includes('retén') || label.includes('v-ring') || label.includes('reten')) return 'almacen_retenes';
     if (label.includes('alambre')) return 'almacen_alambres';
@@ -1894,7 +1901,7 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
     if (label.includes('ventilador')) return 'almacen_ventiladores';
     if (label.includes('sello')) return 'almacen_sellos';
     if (label.includes('impulsor')) return 'almacen_impulsores';
-    
+
     return null;
 };
 
@@ -1916,7 +1923,7 @@ export async function registerTerminalConsumption(data: TerminalConsumptionData,
 
         const newStock = terminalData.cantidad - data.consumoUnidades;
         transaction.update(terminalRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
@@ -1946,7 +1953,7 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
         }
         const terminalData = terminalDoc.data() as Terminal;
         const newStock = terminalData.cantidad + data.cantidad;
-        
+
         const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
@@ -1954,7 +1961,7 @@ export async function registerIngresoTerminal(data: TerminalIngresoData, user: U
         if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
 
         transaction.update(terminalRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
@@ -1979,7 +1986,7 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
     await waitForAuth();
 
     const alambreRef = doc(AlmacenAlambresCollection, data.alambreId);
-    
+
     await runTransaction(db, async (transaction) => {
         const alambreDoc = await transaction.get(alambreRef);
         if (!alambreDoc.exists()) {
@@ -1993,11 +2000,11 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
         }
 
         const newStock = currentStock - data.consumoKg;
-        transaction.update(alambreRef, { 
+        transaction.update(alambreRef, {
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
         });
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
@@ -2042,7 +2049,7 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
         }
 
         transaction.update(alambreRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             fecha: data.fecha,
@@ -2087,9 +2094,9 @@ export async function registerIngresoRodamiento(data: RodamientoIngresoData, use
         }
 
         transaction.update(rodamientoRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
-        
+
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.rodamientoId,
@@ -2130,7 +2137,7 @@ export async function registerIngresoReten(data: RetenIngresoData, user: UserInf
         }
 
         transaction.update(retenRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             fecha: data.fecha,
@@ -2167,11 +2174,11 @@ export async function registerAislanteConsumption(data: AislanteConsumptionData,
         }
 
         const newStock = aislanteData.cantidad - data.consumoKg;
-        transaction.update(aislanteRef, { 
+        transaction.update(aislanteRef, {
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
         });
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
@@ -2216,7 +2223,7 @@ export async function registerIngresoAislante(data: AislanteIngresoData, user: U
         }
 
         transaction.update(aislanteRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
@@ -2239,7 +2246,7 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
     await waitForAuth();
 
     const cableRef = doc(AlmacenCablesCollection, data.cableId);
-    
+
     await runTransaction(db, async (transaction) => {
         const cableDoc = await transaction.get(cableRef);
         if (!cableDoc.exists()) {
@@ -2253,11 +2260,11 @@ export async function registerCableConsumption(data: CableConsumptionData, user:
         }
 
         const newStock = currentStock - data.consumoMetros;
-        transaction.update(cableRef, { 
+        transaction.update(cableRef, {
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
         });
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
@@ -2299,7 +2306,7 @@ export async function registerIngresoEspagueti(data: EspaguetiIngresoData, user:
         }
 
         transaction.update(espaguetiRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
@@ -2404,7 +2411,7 @@ export async function registerIngresoBornera(data: BorneraIngresoData, user: Use
         }
         const borneraData = borneraDoc.data() as Bornera;
         const newStock = borneraData.cantidad + data.cantidad;
-        
+
         const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
@@ -2413,7 +2420,7 @@ export async function registerIngresoBornera(data: BorneraIngresoData, user: Use
         if (data.marca) updates.marca = data.marca;
 
         transaction.update(borneraRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
@@ -2479,7 +2486,7 @@ export async function registerIngresoCondensador(data: CondensadorIngresoData, u
         }
         const condensadorData = condensadorDoc.data() as Condensador;
         const newStock = condensadorData.cantidad + data.cantidad;
-        
+
         const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
@@ -2488,7 +2495,7 @@ export async function registerIngresoCondensador(data: CondensadorIngresoData, u
         if (data.marca) updates.marca = data.marca;
 
         transaction.update(condensadorRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
@@ -2554,7 +2561,7 @@ export async function registerIngresoVentilador(data: VentiladorIngresoData, use
         }
         const ventiladorData = ventiladorDoc.data() as Ventilador;
         const newStock = ventiladorData.cantidad + data.cantidad;
-        
+
         const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
@@ -2563,7 +2570,7 @@ export async function registerIngresoVentilador(data: VentiladorIngresoData, use
         if (data.marca) updates.marca = data.marca;
 
         transaction.update(ventiladorRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
@@ -2629,7 +2636,7 @@ export async function registerIngresoSello(data: SelloIngresoData, user: UserInf
         }
         const selloData = selloDoc.data() as Sello;
         const newStock = selloData.cantidad + data.cantidad;
-        
+
         const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
@@ -2638,7 +2645,7 @@ export async function registerIngresoSello(data: SelloIngresoData, user: UserInf
         if (data.proveedorMarca) updates.proveedorMarca = data.proveedorMarca;
 
         transaction.update(selloRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
@@ -2704,7 +2711,7 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
         }
         const impulsorData = impulsorDoc.data() as Impulsor;
         const newStock = impulsorData.cantidad + data.cantidad;
-        
+
         const updates: any = cleanUndefined({
             cantidad: newStock,
             ultimaActualizacion: Timestamp.now()
@@ -2713,7 +2720,7 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
         if (data.marca) updates.marca = data.marca;
 
         transaction.update(impulsorRef, updates);
-        
+
         const logRef = doc(HistorialMovimientosAlmacenCollection);
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             id: logRef.id,
@@ -2763,7 +2770,7 @@ export async function reEvaluateOtStatus(otId: string): Promise<void> {
 
         const completed = allTasksForOt.filter(task => task.status === 'Finalizada').length;
         const active = allTasksForOt.filter(task => ['En Proceso', 'Pausada', 'En Almuerzo', 'Esperando Autorización'].includes(task.status)).length;
-        
+
         let newStatus: OT['status'] = otData.status;
         const updates: any = {};
 
@@ -2859,7 +2866,7 @@ export async function getTaskHistoryDetails(taskId: string): Promise<TaskHistory
  */
 export async function getOperatorDailyTimeline(userId: string, dateRange: { from: Date; to: Date }): Promise<TimelineEvent[]> {
     await waitForAuth();
-    
+
     const start = startOfDay(dateRange.from);
     const end = endOfDay(dateRange.to || dateRange.from);
 
@@ -2875,7 +2882,7 @@ export async function getOperatorDailyTimeline(userId: string, dateRange: { from
     const snapshot = await getDocs(q);
     const allEvents: TimelineEvent[] = snapshot.docs.map(docSnap => {
         const data = docSnap.data() as UserSession;
-        
+
         // Mapeo de UserSession a TimelineEvent para compatibilidad con la interfaz
         return {
             id: data.id,
@@ -2908,12 +2915,12 @@ export async function updateTimelineEvent(
     await runTransaction(db, async (transaction) => {
         const eventDay = startOfDay(new Date(newStartTime));
         const allUserEventsForDay = await getOperatorDailyTimeline(userId, { from: eventDay, to: eventDay });
-        
+
         // Check for overlaps
         for (const existingEvent of allUserEventsForDay) {
             if (existingEvent.id === event.id) continue;
             if (!existingEvent.endTime) continue;
-            
+
             // Normalize times to the start of the minute to allow contiguous events
             const normNewStart = startOfMinute(new Date(newStartTime)).getTime();
             const normNewEnd = startOfMinute(new Date(newEndTime)).getTime();
@@ -2932,7 +2939,7 @@ export async function updateTimelineEvent(
 
         const newDuration = Math.floor((newEndTime - newStartTime) / 1000);
         if (newDuration < 0) throw new Error("La fecha de fin no puede ser anterior a la de inicio.");
-        
+
         if (event.type === 'task') {
             const sessionRef = doc(collection(db, 'tasks', event.taskId!, 'history'), event.id);
             transaction.update(sessionRef, {
@@ -2953,14 +2960,14 @@ export async function updateTimelineEvent(
             const taskRef = doc(TasksCollection, event.taskId!);
             const historyCollectionRef = collection(db, 'tasks', event.taskId!, 'history');
             const allSessionsSnap = await getDocs(query(historyCollectionRef)); // Non-transactional read is ok here
-        
+
             let totalAccumulatedTime = 0;
             allSessionsSnap.forEach(doc => {
-                totalAccumulatedTime += (doc.id === event.id) 
-                    ? newDuration 
+                totalAccumulatedTime += (doc.id === event.id)
+                    ? newDuration
                     : (doc.data() as TaskHistoryDetail).duration || 0;
             });
-            
+
             transaction.update(taskRef, {
                 accumulatedTime: totalAccumulatedTime,
                 actualTime: totalAccumulatedTime,
@@ -3012,7 +3019,7 @@ export async function deleteTimelineEvent(event: TimelineEvent): Promise<void> {
 
 export async function deleteTaskSession(taskId: string, sessionId: string): Promise<void> {
     await waitForAuth();
-    
+
     await runTransaction(db, async (transaction) => {
         const taskRef = doc(TasksCollection, taskId);
         const sessionRef = doc(collection(db, 'tasks', taskId, 'history'), sessionId);
@@ -3028,7 +3035,7 @@ export async function deleteTaskSession(taskId: string, sessionId: string): Prom
         let totalAccumulatedTime = 0;
         allSessionsSnap.forEach(doc => {
             if (doc.id !== sessionId) {
-                 totalAccumulatedTime += (doc.data() as TaskHistoryDetail).duration || 0;
+                totalAccumulatedTime += (doc.data() as TaskHistoryDetail).duration || 0;
             }
         });
 
@@ -3039,10 +3046,10 @@ export async function deleteTaskSession(taskId: string, sessionId: string): Prom
         });
     });
 
-     const taskSnap = await getDoc(doc(TasksCollection, taskId));
-     if (taskSnap.exists()) {
+    const taskSnap = await getDoc(doc(TasksCollection, taskId));
+    if (taskSnap.exists()) {
         await reEvaluateOtStatus(taskSnap.data().otId);
-     }
+    }
 }
 
 export async function addTaskSession(data: {
@@ -3054,17 +3061,17 @@ export async function addTaskSession(data: {
     taskId: string | null;
 }): Promise<void> {
     await waitForAuth();
-    
+
     const { userId, type, startTime, endTime, otId, taskId } = data;
 
     await runTransaction(db, async (transaction) => {
         const eventDay = startOfDay(new Date(startTime));
         const allUserEventsForDay = await getOperatorDailyTimeline(userId, { from: eventDay, to: eventDay });
-        
+
         // Check for overlaps
         for (const existingEvent of allUserEventsForDay) {
             if (!existingEvent.endTime) continue;
-            
+
             const normNewStart = startOfMinute(new Date(startTime)).getTime();
             const normNewEnd = startOfMinute(new Date(endTime)).getTime();
             const normExistingStart = startOfMinute(new Date(existingEvent.startTime)).getTime();
@@ -3079,7 +3086,7 @@ export async function addTaskSession(data: {
                 throw new Error(`El nuevo horario se solapa con "${eventName}" (${startTimeStr} - ${endTimeStr}).`);
             }
         }
-        
+
         const newDuration = Math.floor((endTime - startTime) / 1000);
         if (newDuration < 0) throw new Error("La fecha de fin no puede ser anterior a la de inicio.");
 
@@ -3093,7 +3100,7 @@ export async function addTaskSession(data: {
             const historyCollectionRef = collection(db, 'tasks', taskId, 'history');
             const newSessionRef = doc(historyCollectionRef);
             const sessionId = newSessionRef.id;
-            
+
             // Subcollection write
             transaction.set(newSessionRef, { type: 'session', startTime, endTime, duration: newDuration });
 
@@ -3198,7 +3205,7 @@ export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'c
     if (!user) throw new Error("Usuario no autenticado.");
 
     const docRef = eventId ? doc(CalendarEventsCollection, eventId) : doc(CalendarEventsCollection);
-    
+
     const finalData: Partial<CalendarEvent> = cleanUndefined({
         ...eventData,
         id: docRef.id,
@@ -3208,7 +3215,7 @@ export async function saveCalendarEvent(eventData: Omit<CalendarEvent, 'id' | 'c
         finalData.createdBy = user.uid;
         finalData.createdAt = Date.now();
     }
-    
+
     await setDoc(docRef, finalData, { merge: true });
     return docRef.id;
 }
@@ -3260,7 +3267,7 @@ export async function uploadImageAndUpdateDoc(
         throw new Error("No user is authenticated. Cannot upload file.");
     }
     await user.getIdToken(true); // Force refresh the token
-    
+
     const storage = getStorage();
     const storageRef = ref(storage, `${path}/${Date.now()}_${file.name}`);
     const uploadTask = uploadBytesResumable(storageRef, file);
@@ -3297,7 +3304,7 @@ export async function uploadEntryImageToOt(otId: string, file: File, onProgress:
     const uploadTask = uploadBytesResumable(storageRef, compressedFile);
 
     return new Promise((resolve, reject) => {
-        uploadTask.on('state_changed', 
+        uploadTask.on('state_changed',
             (snap) => onProgress((snap.bytesTransferred / snap.totalBytes) * 100),
             (err) => reject(err),
             async () => {
@@ -3325,7 +3332,7 @@ export async function deleteImageAndUpdateDoc(
             console.error("Error deleting from storage:", error);
         }
     }
-    
+
     const docRef = doc(db, collectionName, docId);
     const arrayField = collectionName === 'ots' ? 'entryImageUrls' : 'imageUrls';
     await updateDoc(docRef, {
@@ -3350,7 +3357,7 @@ export async function uploadImageToOtTask(
 
     const options = { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true };
     const compressedFile = await imageCompression(file, options);
-    
+
     const uploadTask = uploadBytesResumable(storageRef, compressedFile);
 
     return new Promise((resolve, reject) => {
@@ -3389,7 +3396,7 @@ export async function uploadImageForReportAnnex(otId: string, category: string, 
 
     return new Promise((resolve, reject) => {
         uploadTask.on('state_changed',
-            () => {},
+            () => { },
             (error) => reject(error),
             async () => {
                 const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
@@ -3438,7 +3445,7 @@ export async function requestCollaborator(leaderTask: CurrentTaskInfo, collabora
         collaboratorUserId: collaboratorUserId, // Add the collaborator ID
         otId: leaderTask.otId,
         taskName: leaderTask.taskName || 'N/A',
-        taskDetailsId: leaderTask.details.task, 
+        taskDetailsId: leaderTask.details.task,
         cliente: leaderTask.details.cliente || 'N/A',
         equipo: `${leaderTask.details.power} / ${leaderTask.details.rpm} RPM`,
         requestTime: Date.now(),
@@ -3497,7 +3504,7 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
                 imageUrls: [],
             });
             transaction.set(newCollaboratorTaskRef, newCollaboratorTask);
-            
+
             // Update the leader's task
             transaction.update(leaderTaskRef, {
                 "collaborationInfo.status": 'active',
@@ -3507,11 +3514,11 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
                     status: 'active'
                 })
             });
-            
+
             // Clean up request and create history
             const requestRef = doc(CollaborationsCollection, request.uniqueId);
             transaction.delete(requestRef);
-            
+
             const historyRef = doc(CollaborationHistoryCollection);
             const historyRecord: Omit<CollaborationRecord, 'id'> = cleanUndefined({
                 ...request,
@@ -3531,7 +3538,7 @@ export async function approveCollaboration(request: CollaborationRequest, coordi
 export async function rejectCollaboration(request: CollaborationRequest, coordinatorId: string): Promise<void> {
     await waitForAuth();
     const batch = writeBatch(db);
-    
+
     const requestRef = doc(CollaborationsCollection, request.uniqueId);
     batch.delete(requestRef);
 
@@ -3546,7 +3553,7 @@ export async function rejectCollaboration(request: CollaborationRequest, coordin
         processedAt: Date.now(),
     });
     batch.set(historyRef, historyRecord);
-    
+
     await batch.commit();
 }
 
@@ -3555,17 +3562,17 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
     await runTransaction(db, async (transaction) => {
         // --- READS FIRST ---
         if (!collaboratorTask.collaborationInfo?.leaderTaskId) {
-          console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
-          return;
+            console.warn("endCollaboration called on a task with no leaderTaskId. Aborting.");
+            return;
         }
         const leaderTaskRef = doc(TasksCollection, collaboratorTask.collaborationInfo.leaderTaskId);
         const leaderTaskDoc = await transaction.get(leaderTaskRef);
-        
+
         if (!leaderTaskDoc.exists()) {
             console.warn(`Leader task ${collaboratorTask.collaborationInfo.leaderTaskId} not found.`);
             return;
         }
-        
+
         // --- LOGIC & WRITES SECOND ---
         const now = Date.now();
         const leaderTaskData = leaderTaskDoc.data() as CurrentTaskInfo;
@@ -3601,30 +3608,30 @@ export async function endCollaboration(collaboratorTask: CurrentTaskInfo): Promi
         // 3. Finalize the collaborator's task
         const collaboratorTaskRef = doc(TasksCollection, collaboratorTask.uniqueId);
         const finalCollaboratorTask: CompletedTask = cleanUndefined({
-          ...(collaboratorTask as CompletedTask),
-          status: 'Finalizada',
-          completionStatus: 'Colaborador',
-          actualTime: finalCollaboratorTime,
-          completionTimestamp: now,
-          date: new Date(now).toLocaleDateString('es-AR'),
+            ...(collaboratorTask as CompletedTask),
+            status: 'Finalizada',
+            completionStatus: 'Colaborador',
+            actualTime: finalCollaboratorTime,
+            completionTimestamp: now,
+            date: new Date(now).toLocaleDateString('es-AR'),
         });
         transaction.set(collaboratorTaskRef, finalCollaboratorTask);
 
         // 4. Update the leader's task
-        const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c => 
-          c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
+        const updatedCollaborators = leaderTaskData.collaborationInfo?.collaborators?.map(c =>
+            c.userId === collaboratorTask.userId ? { ...c, status: 'Finalizada' } : c
         ) || [];
 
         transaction.update(leaderTaskRef, {
-          "collaborationInfo.collaborators": updatedCollaborators,
-          "collaborationInfo.status": 'active',
+            "collaborationInfo.collaborators": updatedCollaborators,
+            "collaborationInfo.status": 'active',
         });
     });
 }
 
 export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes: string): Promise<void> {
     if (!leaderTask.collaborationInfo?.collaborators) return;
-    
+
     await runTransaction(db, async (transaction) => {
         const now = Date.now();
         const activeCollaboratorIds = leaderTask.collaborationInfo!.collaborators!
@@ -3639,7 +3646,7 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
             if (!collaboratorDoc.exists()) return;
             const collaboratorTask = collaboratorDoc.data() as CurrentTaskInfo;
             const finalCollaboratorTime = calculateEffectiveTime(collaboratorTask);
-            
+
             // Obtener rate del operario colaborador
             const dbUser = userDatabase.users.find(u => u.id === activeCollaboratorIds[index].userId);
             const rate = dbUser?.ratePerHour || 0;
@@ -3653,16 +3660,29 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
                 date: new Date(now).toLocaleDateString('es-AR'),
             });
             transaction.set(collaboratorDoc.ref, finalCollaboratorRecord);
-            
-            // DUAL WRITE: Participant work session
-            const sessionRef = doc(collection(db, 'user_sessions'));
+
+            // DUAL WRITE: 1. Task History (Source of Truth)
+            const historyRef = doc(collection(db, 'tasks', collaboratorTask.uniqueId, 'history'));
+            const sessionId = historyRef.id;
+            const startTime = collaboratorTask.lastStartTime || collaboratorTask.startTime;
+            const duration = Math.floor((now - toMillis(startTime)) / 1000);
+
+            transaction.set(historyRef, {
+                type: 'session',
+                startTime: toMillis(startTime),
+                endTime: now,
+                duration: duration
+            });
+
+            // DUAL WRITE: 2. Flat user_sessions (Reporting)
+            const sessionRef = doc(db, 'user_sessions', sessionId);
             transaction.set(sessionRef, cleanUndefined({
-                id: sessionRef.id,
+                id: sessionId,
                 userId: activeCollaboratorIds[index].userId,
                 type: 'work',
-                startTime: collaboratorTask.lastStartTime || collaboratorTask.startTime,
+                startTime: toMillis(startTime),
                 endTime: now,
-                duration: Math.floor((now - (collaboratorTask.lastStartTime || collaboratorTask.startTime)) / 1000),
+                duration,
                 taskId: collaboratorTask.uniqueId,
                 otId: leaderTask.otId,
                 otCliente: leaderTask.details?.cliente || null,
@@ -3690,16 +3710,29 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
             notes: notes
         });
         transaction.set(leaderTaskRef, finalLeaderRecord);
-        
-        // DUAL WRITE: Leader work session
-        const leaderSessionRef = doc(collection(db, 'user_sessions'));
+
+        // DUAL WRITE: 1. Leader Task History (Source of Truth)
+        const leaderHistoryRef = doc(collection(db, 'tasks', leaderTask.uniqueId, 'history'));
+        const leaderSessionId = leaderHistoryRef.id;
+        const leaderStartTime = leaderTask.lastStartTime || leaderTask.startTime;
+        const leaderDuration = Math.floor((now - toMillis(leaderStartTime)) / 1000);
+
+        transaction.set(leaderHistoryRef, {
+            type: 'session',
+            startTime: toMillis(leaderStartTime),
+            endTime: now,
+            duration: leaderDuration
+        });
+
+        // DUAL WRITE: 2. Flat user_sessions (Reporting)
+        const leaderSessionRef = doc(db, 'user_sessions', leaderSessionId);
         transaction.set(leaderSessionRef, cleanUndefined({
-            id: leaderSessionRef.id,
+            id: leaderSessionId,
             userId: leaderTask.userId,
             type: 'work',
-            startTime: leaderTask.lastStartTime || leaderTask.startTime,
+            startTime: toMillis(leaderStartTime),
             endTime: now,
-            duration: Math.floor((now - (leaderTask.lastStartTime || leaderTask.startTime)) / 1000),
+            duration: leaderDuration,
             taskId: leaderTask.uniqueId,
             otId: leaderTask.otId,
             otCliente: leaderTask.details?.cliente || null,
@@ -3731,7 +3764,7 @@ export async function addRequirement(data: RequirementFormData, user: UserInfo, 
         otDeliveryDate: ot?.deliveryDate || null,
         priority: data.priority,
     });
-    
+
     await setDoc(newDocRef, newRequirement);
     return newDocRef.id;
 }
@@ -3753,7 +3786,7 @@ export async function deleteRequirement(reqId: string): Promise<void> {
  * Reserva una unidad de un ítem de stock y registra el movimiento con ID de Vínculo Compuesto.
  */
 export async function reserveStockItem(
-    collectionName: string, 
+    collectionName: string,
     stockId: string,
     otInfo: any,
     userId: string,
@@ -3766,10 +3799,10 @@ export async function reserveStockItem(
     const stockRef = doc(db, collectionName, stockId);
     const linkId = `${voucherId}_${itemId}`; // ID de Vínculo Compuesto
     const logRef = doc(db, 'historial_movimientos_almacen', linkId);
-    
+
     await runTransaction(db, async (transaction) => {
         const itemDoc = await transaction.get(stockRef);
-        
+
         if (!itemDoc.exists()) {
             throw new Error(`Repuesto con ID "${stockId}" no encontrado en ${collectionName}.`);
         }
@@ -3809,7 +3842,7 @@ export async function reserveStockItem(
  * Devuelve una unidad al stock físico y ELIMINA el registro del historial usando el ID de Vínculo Compuesto.
  */
 export async function returnStockItem(
-    collectionName: string, 
+    collectionName: string,
     stockId: string,
     voucherId: string,
     itemId: string
@@ -3818,10 +3851,10 @@ export async function returnStockItem(
     const stockRef = doc(db, collectionName, stockId);
     const linkId = `${voucherId}_${itemId}`;
     const logRef = doc(db, 'historial_movimientos_almacen', linkId);
-    
+
     await runTransaction(db, async (transaction) => {
         const itemDoc = await transaction.get(stockRef);
-        
+
         // 1. Devolver stock si el ítem de stock aún existe
         if (itemDoc.exists()) {
             const currentStock = itemDoc.data().cantidad;
@@ -3865,7 +3898,7 @@ export async function saveQuotation(otId: string, amount: number, internalNotes:
     await waitForAuth();
     const otRef = doc(OTsCollection, otId);
     const now = Date.now();
-    
+
     await updateDoc(otRef, {
         montoCotizado: amount,
         observacionesInternas: internalNotes,
@@ -3881,7 +3914,7 @@ export async function saveQuotation(otId: string, amount: number, internalNotes:
  */
 export async function getOtCostDetails(otId: string): Promise<OtCostDetails | null> {
     await waitForAuth();
-    
+
     // 1. Obtener la OT
     const otRef = doc(OTsCollection, otId);
     const otSnap = await getDoc(otRef);
@@ -3890,7 +3923,7 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
 
     // 2. Obtener Materiales del Historial (solo consumos negativos)
     const materialsQuery = query(
-        HistorialMovimientosAlmacenCollection, 
+        HistorialMovimientosAlmacenCollection,
         where('otInfo.id', '==', otId.toUpperCase().trim()),
         where('tipoMovimiento', '==', 'Salida por Consumo')
     );
@@ -3899,8 +3932,8 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
 
     // 3. Obtener Sesiones de Mano de Obra
     const sessionsQuery = query(
-        UserSessionsCollection, 
-        where('otId', '==', otId.toUpperCase().trim()), 
+        UserSessionsCollection,
+        where('otId', '==', otId.toUpperCase().trim()),
         where('type', '==', 'work')
     );
     const sessionsSnap = await getDocs(sessionsQuery);
@@ -3909,11 +3942,11 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
     // 4. Enriquecer mano de obra con valores hora y calcular subtotales
     const manoDeObra = sessions.map(session => {
         const dbUser = userDatabase.users.find(u => u.id === session.userId);
-        
+
         // PRIORIDAD: Usar el rate guardado en la sesión (Snapshot). Si no existe, usar el actual.
         const rate = session.ratePerHour || dbUser?.ratePerHour || 0;
         const durationHours = (session.duration || 0) / 3600;
-        
+
         return {
             sessionId: session.id,
             taskName: session.taskName || 'Tarea Desconocida',
@@ -3958,7 +3991,7 @@ export async function runSparePartsHistoryMigration(): Promise<{ processedVouche
 
     // 1. Obtener todos los vales
     const vouchersSnapshot = await getDocs(ValesRepuestosCollection);
-    
+
     // 2. Precargar catálogo de precios actuales (Optimización de Lecturas)
     const [rodamientosSnap, retenesSnap] = await Promise.all([
         getDocs(AlmacenRodamientosCollection),
@@ -3984,7 +4017,7 @@ export async function runSparePartsHistoryMigration(): Promise<{ processedVouche
 
             // Seguridad: Solo Rodamientos y Retenes
             const collectionName = getCollectionForPartLabel(item.solicitado_label);
-            if (!collectionName) continue; 
+            if (!collectionName) continue;
 
             const isRodamiento = collectionName === 'almacen_rodamientos';
             const priceMap = isRodamiento ? rodamientoPrices : retenPrices;

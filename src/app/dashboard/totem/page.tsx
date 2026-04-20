@@ -22,6 +22,7 @@ import {
     endActivity, 
     finishCollaborativeTask, 
     completeTask, 
+    recordWorkSession,
     createAuthorizationRequest, 
     getCurrentTaskForUser,
     startTask,
@@ -104,6 +105,7 @@ export default function TotemKioskPage() {
     const [isConfirmingIdentity, setIsConfirmingIdentity] = useState<User | null>(null);
     const [lastActivity, setLastActivity] = useState(Date.now());
     const [totemView, setTotemView] = useState<'wall' | 'console' | 'entry'>('wall');
+    const [isProcessing, setIsProcessing] = useState(false);
 
     const [userTasks, setUserTasks] = useState<CurrentTaskInfo[]>([]);
     const [currentTime, setCurrentTime] = useState(0);
@@ -210,6 +212,17 @@ export default function TotemKioskPage() {
         const now = Date.now();
 
         if (taskToSuspend.status === 'En Proceso') {
+            await recordWorkSession({
+                userId: userToSuspend.id,
+                taskId: taskToSuspend.uniqueId,
+                otId: taskToSuspend.otId,
+                otCliente: taskToSuspend.details?.cliente || 'N/A',
+                otEquipo: `${taskToSuspend.details?.type || ''} ${taskToSuspend.details?.power || ''} ${taskToSuspend.details?.rpm || ''} RPM`.trim() || 'N/A',
+                taskName: taskToSuspend.taskName || 'N/A',
+                startTime: taskToSuspend.lastStartTime!,
+                endTime: now,
+                duration: Math.floor((now - toMillis(taskToSuspend.lastStartTime!)) / 1000)
+            });
             await updateTask(taskToSuspend.uniqueId, {
                 status: 'Suspendida',
                 suspensionReason: reason,
@@ -217,8 +230,6 @@ export default function TotemKioskPage() {
                 lastStartTime: null,
                 suspensionTimestamp: now
             });
-            const startTime = toMillis(taskToSuspend.lastStartTime);
-            await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
         } else if (taskToSuspend.status === 'Pausada') {
             if (taskToSuspend.activePauseId) {
                 await endActivity(taskToSuspend.activePauseId, now, reason);
@@ -463,123 +474,181 @@ export default function TotemKioskPage() {
     };
 
     const handleTaskAction = async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
-        if (!actingAsUser || !activeTask) return;
-        const now = Date.now();
-        resetInactivityTimer();
+        if (!actingAsUser || !activeTask || isProcessing) return;
+        setIsProcessing(true);
 
-        const historyRef = collection(db, 'tasks', activeTask.uniqueId, 'history');
-        const operativeTime = calculateEffectiveTime(activeTask);
+        try {
+            const now = Date.now();
+            resetInactivityTimer();
 
-        if (action === 'pause') {
-            await updateTask(activeTask.uniqueId, { 
-                status: 'Pausada', 
-                accumulatedTime: operativeTime,
-                lastStartTime: null,
-                activePauseId: await startActivity({
+            const operativeTime = calculateEffectiveTime(activeTask);
+
+            if (action === 'pause') {
+                if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                    await recordWorkSession({
+                        userId: actingAsUser.id,
+                        taskId: activeTask.uniqueId,
+                        otId: activeTask.otId,
+                        otCliente: activeTask.details?.cliente || 'N/A',
+                        otEquipo: `${activeTask.details?.type || ''} ${activeTask.details?.power || ''} ${activeTask.details?.rpm || ''} RPM`.trim() || 'N/A',
+                        taskName: activeTask.taskName || 'N/A',
+                        startTime: activeTask.lastStartTime,
+                        endTime: now,
+                        duration: Math.floor((now - toMillis(activeTask.lastStartTime)) / 1000)
+                    });
+                }
+
+                await updateTask(activeTask.uniqueId, {
+                    status: 'Pausada',
+                    accumulatedTime: operativeTime,
+                    lastStartTime: null,
+                    activePauseId: await startActivity({
+                        userId: actingAsUser.id,
+                        date: new Date().toISOString().split('T')[0],
+                        startTime: now,
+                        type: 'pause'
+                    })
+                });
+            } else if (action === 'resume') {
+                let updates: any = { status: 'En Proceso', lastStartTime: now, lastHeartbeat: now, activeTabId: tabId };
+                if (payload?.fromLunch && activeTask.activeLunchId) {
+                    await endActivity(activeTask.activeLunchId, now);
+                    updates.activeLunchId = null;
+                } else if (activeTask.activePauseId) {
+                    await endActivity(activeTask.activePauseId, now, payload?.reason);
+                    updates.activePauseId = null;
+                }
+                await updateTask(activeTask.uniqueId, updates);
+            } else if (action === 'lunch') {
+                if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                    await recordWorkSession({
+                        userId: actingAsUser.id,
+                        taskId: activeTask.uniqueId,
+                        otId: activeTask.otId,
+                        otCliente: activeTask.details?.cliente || 'N/A',
+                        otEquipo: `${activeTask.details?.type || ''} ${activeTask.details?.power || ''} ${activeTask.details?.rpm || ''} RPM`.trim() || 'N/A',
+                        taskName: activeTask.taskName || 'N/A',
+                        startTime: activeTask.lastStartTime,
+                        endTime: now,
+                        duration: Math.floor((now - toMillis(activeTask.lastStartTime)) / 1000)
+                    });
+                }
+
+                const lunchId = await startActivity({
                     userId: actingAsUser.id,
                     date: new Date().toISOString().split('T')[0],
                     startTime: now,
-                    type: 'pause'
-                })
-            });
-            if (activeTask.lastStartTime) {
-                const startTime = toMillis(activeTask.lastStartTime);
-                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
-            }
-        } else if (action === 'resume') {
-            let updates: any = { status: 'En Proceso', lastStartTime: now, lastHeartbeat: now, activeTabId: tabId };
-            if (payload?.fromLunch && activeTask.activeLunchId) {
-                await endActivity(activeTask.activeLunchId, now);
-                updates.activeLunchId = null;
-            } else if (activeTask.activePauseId) {
-                await endActivity(activeTask.activePauseId, now, payload?.reason);
-                updates.activePauseId = null;
-            }
-            await updateTask(activeTask.uniqueId, updates);
-        } else if (action === 'lunch') {
-            const lunchId = await startActivity({
-                userId: actingAsUser.id,
-                date: new Date().toISOString().split('T')[0],
-                startTime: now,
-                type: 'lunch'
-            });
-            await updateTask(activeTask.uniqueId, {
-                status: 'En Almuerzo',
-                accumulatedTime: operativeTime,
-                lastStartTime: now,
-                activeLunchId: lunchId
-            });
-            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                const startTime = toMillis(activeTask.lastStartTime);
-                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
-            }
-            toast({ title: "Almuerzo Iniciado" });
-            setActingAsUser(null);
-            setTotemView('wall');
-        } else if (action === 'finish') {
-            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                const startTime = toMillis(activeTask.lastStartTime);
-                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
-            }
-            const isLeader = !activeTask.collaborationInfo?.isCollaborator && activeTask.collaborationInfo?.collaborators;
-            if (isLeader) {
-                await finishCollaborativeTask(activeTask, payload.notes || '');
-            } else {
-                const newCompletedTask: CompletedTask = {
-                    ...activeTask,
-                    status: 'Finalizada',
+                    type: 'lunch'
+                });
+                await updateTask(activeTask.uniqueId, {
+                    status: 'En Almuerzo',
                     accumulatedTime: operativeTime,
-                    actualTime: operativeTime - (activeTask.elapsedTime || 0),
-                    date: new Date(now).toLocaleDateString('es-AR'),
-                    userId: actingAsUser.id,
-                    taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
-                    completionStatus: activeTask.completionStatus || 'Finalizada',
-                    completionTimestamp: now,
-                    notas: payload.notes || '',
+                    lastStartTime: now,
+                    activeLunchId: lunchId
+                });
+                toast({ title: "Almuerzo Iniciado" });
+                setActingAsUser(null);
+                setTotemView('wall');
+            } else if (action === 'finish') {
+                if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                    await recordWorkSession({
+                        userId: actingAsUser.id,
+                        taskId: activeTask.uniqueId,
+                        otId: activeTask.otId,
+                        otCliente: activeTask.details?.cliente || 'N/A',
+                        otEquipo: `${activeTask.details?.type || ''} ${activeTask.details?.power || ''} ${activeTask.details?.rpm || ''} RPM`.trim() || 'N/A',
+                        taskName: activeTask.taskName || 'N/A',
+                        startTime: activeTask.lastStartTime,
+                        endTime: now,
+                        duration: Math.floor((now - toMillis(activeTask.lastStartTime)) / 1000)
+                    });
+                }
+
+                const isLeader = !activeTask.collaborationInfo?.isCollaborator && activeTask.collaborationInfo?.collaborators;
+                if (isLeader) {
+                    await finishCollaborativeTask(activeTask, payload.notes || '');
+                } else {
+                    const newCompletedTask: CompletedTask = {
+                        ...activeTask,
+                        status: 'Finalizada',
+                        accumulatedTime: operativeTime,
+                        actualTime: operativeTime - (activeTask.elapsedTime || 0),
+                        date: new Date(now).toLocaleDateString('es-AR'),
+                        userId: actingAsUser.id,
+                        taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
+                        completionStatus: activeTask.completionStatus || 'Finalizada',
+                        completionTimestamp: now,
+                        notas: payload.notes || '',
+                    };
+                    await completeTask(newCompletedTask);
+                }
+                await reEvaluateOtStatus(activeTask.otId);
+                toast({ title: "Tarea Finalizada" });
+                setActingAsUser(null);
+                setTotemView('wall');
+            } else if (action === 'suspend') {
+                if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                    await recordWorkSession({
+                        userId: actingAsUser.id,
+                        taskId: activeTask.uniqueId,
+                        otId: activeTask.otId,
+                        otCliente: activeTask.details?.cliente || 'N/A',
+                        otEquipo: `${activeTask.details?.type || ''} ${activeTask.details?.power || ''} ${activeTask.details?.rpm || ''} RPM`.trim() || 'N/A',
+                        taskName: activeTask.taskName || 'N/A',
+                        startTime: activeTask.lastStartTime,
+                        endTime: now,
+                        duration: Math.floor((now - toMillis(activeTask.lastStartTime)) / 1000)
+                    });
+                }
+
+                await updateTask(activeTask.uniqueId, {
+                    status: 'Suspendida',
+                    suspensionReason: payload.reason,
+                    accumulatedTime: operativeTime,
+                    lastStartTime: null,
+                    suspensionTimestamp: now
+                });
+                toast({ title: "Tarea Suspendida" });
+                setActingAsUser(null);
+                setTotemView('wall');
+            } else if (action === 'request_suspend') {
+                if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
+                    await recordWorkSession({
+                        userId: actingAsUser.id,
+                        taskId: activeTask.uniqueId,
+                        otId: activeTask.otId,
+                        otCliente: activeTask.details?.cliente || 'N/A',
+                        otEquipo: `${activeTask.details?.type || ''} ${activeTask.details?.power || ''} ${activeTask.details?.rpm || ''} RPM`.trim() || 'N/A',
+                        taskName: activeTask.taskName || 'N/A',
+                        startTime: activeTask.lastStartTime,
+                        endTime: now,
+                        duration: Math.floor((now - toMillis(activeTask.lastStartTime)) / 1000)
+                    });
+                }
+
+                const updates = {
+                    status: 'Esperando Autorización' as TaskStatus,
+                    accumulatedTime: operativeTime,
+                    lastStartTime: null,
+                    requestTime: now
                 };
-                await completeTask(newCompletedTask);
+                await updateTask(activeTask.uniqueId, updates);
+                await createAuthorizationRequest({
+                    ...activeTask,
+                    ...updates,
+                    taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
+                    suspensionReason: payload.reason,
+                    elapsedTime: activeTask.elapsedTime || 0
+                });
+                toast({ title: "Solicitud Enviada" });
+                setActingAsUser(null);
+                setTotemView('wall');
             }
-            await reEvaluateOtStatus(activeTask.otId);
-            toast({ title: "Tarea Finalizada" });
-            setActingAsUser(null);
-            setTotemView('wall');
-        } else if (action === 'suspend') {
-            await updateTask(activeTask.uniqueId, {
-                status: 'Suspendida',
-                suspensionReason: payload.reason,
-                accumulatedTime: operativeTime,
-                lastStartTime: null,
-                suspensionTimestamp: now
-            });
-            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                const startTime = toMillis(activeTask.lastStartTime);
-                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
-            }
-            toast({ title: "Tarea Suspendida" });
-            setActingAsUser(null);
-            setTotemView('wall');
-        } else if (action === 'request_suspend') {
-            const updates = {
-                status: 'Esperando Autorización' as TaskStatus,
-                accumulatedTime: operativeTime,
-                lastStartTime: null,
-                requestTime: now
-            };
-            await updateTask(activeTask.uniqueId, updates);
-            if (activeTask.lastStartTime && activeTask.status === 'En Proceso') {
-                const startTime = toMillis(activeTask.lastStartTime);
-                await addDoc(historyRef, { type: 'session', startTime: startTime, endTime: now, duration: Math.floor((now - startTime) / 1000) });
-            }
-            await createAuthorizationRequest({
-                ...activeTask,
-                ...updates,
-                taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
-                suspensionReason: payload.reason,
-                elapsedTime: activeTask.elapsedTime || 0
-            });
-            toast({ title: "Solicitud Enviada" });
-            setActingAsUser(null);
-            setTotemView('wall');
+        } catch (error) {
+            console.error("Action failed:", error);
+            toast({ title: "Error", description: "No se pudo procesar la acción.", variant: "destructive" });
+        } finally {
+            setIsProcessing(false);
         }
     };
 
@@ -802,6 +871,7 @@ export default function TotemKioskPage() {
                                 currentTime={currentTime}
                                 actingUser={actingAsUser}
                                 suspensionCountdown={null}
+                                isProcessing={isProcessing}
                             />
                         </Card>
                     </div>

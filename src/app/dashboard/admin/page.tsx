@@ -113,9 +113,9 @@ function PaginatedOtSummary() {
         if (searchQuery.trim()) {
             const normalized = normalizeText(searchQuery);
             const queryTerm = normalized.split(/\s+/)[0]; 
-            q = query(collection(db, 'ots'), where('keywords', 'array-contains', queryTerm), limit(200));
+            q = query(collection(db, 'ots'), where('keywords', 'array-contains', queryTerm), orderBy('id', 'desc'), limit(200));
         } else if (powerFilter !== 'all') {
-            q = query(collection(db, 'ots'), where('power', '==', powerFilter), limit(200));
+            q = query(collection(db, 'ots'), where('power', '==', powerFilter), orderBy('id', 'desc'), limit(200));
         } else {
             q = query(collection(db, 'ots'), orderBy('id', 'desc'), limit(100));
         }
@@ -134,7 +134,7 @@ function PaginatedOtSummary() {
 
     // ESCALÓN 14: Filtrado fino en memoria (RPM, Estado, Prioridad)
     const filteredOts = useMemo(() => {
-        return dbOts.filter(ot => {
+        const filtered = dbOts.filter(ot => {
             const statusMatch = statusFilter === 'all' || ot.status === statusFilter;
             const priorityMatch = priorityFilter === 'all' || ot.prioridad === priorityFilter;
             
@@ -150,6 +150,10 @@ function PaginatedOtSummary() {
             
             return statusMatch && priorityMatch && rpmMatch;
         });
+
+        // Ordenar por ID descendente (más recientes primero)
+        // Usamos localeCompare con numeric: true para manejar correctamente el formato YY-SEQUENCE
+        return [...filtered].sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric: true, sensitivity: 'base' }));
     }, [dbOts, statusFilter, priorityFilter, rpmFilter]);
 
     const totalPages = Math.ceil(filteredOts.length / OTS_PER_PAGE);

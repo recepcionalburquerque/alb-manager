@@ -163,19 +163,19 @@ const initialUsers: User[] = [
         avatarUrl: 'https://placehold.co/150x150/3498DB/FFFFFF.png?text=GM',
         visibleEnTotem: true
     },
-    { 
-        id: 'user16', 
-        name: 'Test Operario', 
-        email: 'test.operario@taller.com', 
-        role: 'Operario', 
-        password: '123456', 
-        ratePerHour: 0, 
+    {
+        id: 'user16',
+        name: 'Test Operario',
+        email: 'test.operario@taller.com',
+        role: 'Operario',
+        password: '123456',
+        ratePerHour: 0,
         avatarUrl: 'https://placehold.co/150x150/7f8c8d/FFFFFF.png?text=TO',
         visibleEnTotem: false
     },
     {
         id: 'user17',
-        name: 'ESTEBAN MONTEROS',
+        name: 'ESTEBAN MONTERO',
         email: 'montero.esteban@taller.com',
         role: 'Operario',
         password: '123456',
@@ -186,5 +186,5 @@ const initialUsers: User[] = [
 ];
 
 export const userDatabase = {
-  users: initialUsers,
+    users: initialUsers,
 };

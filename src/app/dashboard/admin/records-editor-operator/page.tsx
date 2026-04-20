@@ -32,7 +32,7 @@ import { db } from '@/lib/firebase';
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
 
 const EventIcon = ({ type }: { type: TimelineEvent['type'] }) => {
-    switch(type) {
+    switch (type) {
         case 'task': return <Bolt className="h-5 w-5 text-blue-600" />;
         case 'pause': return <Pause className="h-5 w-5 text-orange-500" />;
         case 'lunch': return <Utensils className="h-5 w-5 text-yellow-600" />;
@@ -46,7 +46,7 @@ const getEquipmentDetails = (event: TimelineEvent): string => {
     if (event.otId && event.otCliente && event.otEquipo) {
         return `${event.otId} - ${event.otCliente} (${event.otEquipo})`;
     }
-    const details = (event as any).details as OT; 
+    const details = (event as any).details as OT;
     if (!details) return event.otId || '';
     const rpmDisplay = details.rpm === 'Otras' && details.customRpm ? details.customRpm : details.rpm;
     return `${details.id} - ${details.cliente} (${details.type} ${details.power} ${rpmDisplay} RPM)`;
@@ -79,7 +79,7 @@ function RecordsEditorInner() {
     const [eventToDelete, setEventToDelete] = useState<TimelineEvent | null>(null);
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const [dateForNewSession, setDateForNewSession] = useState<Date | null>(null);
-    
+
     useEffect(() => {
         if (operatorIdParam && dateParam) {
             setSelectedOperatorId(operatorIdParam);
@@ -99,14 +99,14 @@ function RecordsEditorInner() {
         startTransition(async () => {
             setError(null);
             try {
-                const range = { 
-                    from: selectedDateRange.from!, 
+                const range = {
+                    from: selectedDateRange.from!,
                     to: selectedDateRange.to || selectedDateRange.from!
                 };
                 const data = await getOperatorDailyTimeline(selectedOperatorId, range);
                 // FILTRO DE SEGURIDAD: Solo mostrar eventos reales (trabajo, pausa, almuerzo) con duración
-                const filteredData = data.filter(event => 
-                    ['task', 'pause', 'lunch', 'suspension'].includes(event.type) && 
+                const filteredData = data.filter(event =>
+                    ['task', 'pause', 'lunch', 'suspension'].includes(event.type) &&
                     (event.duration === null || (event.duration && event.duration > 0))
                 );
                 setTimelineData(filteredData);
@@ -151,7 +151,7 @@ function RecordsEditorInner() {
             }
         });
     };
-    
+
     const handleConfirmDelete = () => {
         if (!eventToDelete) return;
         startTransition(async () => {
@@ -241,7 +241,7 @@ function RecordsEditorInner() {
             <Card>
                 <CardHeader>
                     <CardTitle>Línea de Tiempo del Período</CardTitle>
-                     <CardDescription>
+                    <CardDescription>
                         {selectedDateRange?.from ? `Mostrando actividad para el período seleccionado.` : "Seleccione un operario y un rango de fechas para comenzar."}
                     </CardDescription>
                 </CardHeader>
@@ -251,18 +251,18 @@ function RecordsEditorInner() {
                             <Loader2 className="h-8 w-8 animate-spin text-primary" />
                         </div>
                     ) : error ? (
-                         <div className="h-48 flex flex-col items-center justify-center text-destructive bg-destructive/10 rounded-md">
-                             <ServerCrash className="h-8 w-8 mb-2" />
+                        <div className="h-48 flex flex-col items-center justify-center text-destructive bg-destructive/10 rounded-md">
+                            <ServerCrash className="h-8 w-8 mb-2" />
                             <p className="font-semibold">{error}</p>
                         </div>
                     ) : timelineData.length > 0 ? (
                         <Accordion type="single" collapsible className="w-full" defaultValue={groupedTimelineData[0]?.[0]}>
-                           {groupedTimelineData.map(([date, events]) => (
-                               <AccordionItem value={date} key={date}>
-                                   <AccordionTrigger className="text-lg font-semibold capitalize flex justify-between w-full">
+                            {groupedTimelineData.map(([date, events]) => (
+                                <AccordionItem value={date} key={date}>
+                                    <AccordionTrigger className="text-lg font-semibold capitalize flex justify-between w-full">
                                         <span>{format(new Date(`${date}T00:00:00`), "EEEE, dd 'de' MMMM", { locale: es })}</span>
-                                   </AccordionTrigger>
-                                   <AccordionContent>
+                                    </AccordionTrigger>
+                                    <AccordionContent>
                                         <div className="space-y-2 pt-2">
                                             {events.map((event) => (
                                                 <div key={event.id} className="flex items-center gap-4 p-3 rounded-md border bg-card hover:bg-muted/50">
@@ -282,13 +282,13 @@ function RecordsEditorInner() {
                                                     <Button variant="outline" size="sm" onClick={() => handleEditClick(event)}><Edit className="mr-2 h-4 w-4" /> Editar</Button>
                                                 </div>
                                             ))}
-                                             <div className="pt-4">
+                                            <div className="pt-4">
                                                 <Button variant="outline" size="sm" onClick={() => { setDateForNewSession(new Date(`${date}T12:00:00`)); setIsAddDialogOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Añadir Sesión a este día</Button>
                                             </div>
                                         </div>
-                                   </AccordionContent>
-                               </AccordionItem>
-                           ))}
+                                    </AccordionContent>
+                                </AccordionItem>
+                            ))}
                         </Accordion>
                     ) : (
                         <div className="h-48 flex items-center justify-center text-muted-foreground">
@@ -298,7 +298,7 @@ function RecordsEditorInner() {
                 </CardContent>
             </Card>
 
-             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Editar Sesión de Tiempo</DialogTitle>
@@ -316,7 +316,7 @@ function RecordsEditorInner() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-            
+
             <AlertDialog open={isConfirmAlertOpen} onOpenChange={setIsConfirmAlertOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>Confirmar Cambios</AlertDialogTitle></AlertDialogHeader>
@@ -326,8 +326,8 @@ function RecordsEditorInner() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-            
-             <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
+
+            <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
                 <AlertDialogContent>
                     <AlertDialogHeader><AlertDialogTitle>¿Eliminar sesión?</AlertDialogTitle><AlertDialogDescription>Esta acción no se puede deshacer.</AlertDialogDescription></AlertDialogHeader>
                     <AlertDialogFooter>
@@ -336,8 +336,8 @@ function RecordsEditorInner() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-            
-            <AddSessionDialog 
+
+            <AddSessionDialog
                 isOpen={isAddDialogOpen}
                 onOpenChange={setIsAddDialogOpen}
                 userId={selectedOperatorId}
@@ -351,8 +351,8 @@ function RecordsEditorInner() {
     );
 }
 
-const AddSessionDialog = ({ isOpen, onOpenChange, userId, selectedDate, onSessionAdded }: { 
-    isOpen: boolean, 
+const AddSessionDialog = ({ isOpen, onOpenChange, userId, selectedDate, onSessionAdded }: {
+    isOpen: boolean,
     onOpenChange: (open: boolean) => void;
     userId: string;
     selectedDate: Date | null;
@@ -388,7 +388,7 @@ const AddSessionDialog = ({ isOpen, onOpenChange, userId, selectedDate, onSessio
         fetchOts();
     }, [otSearch]);
 
-     useEffect(() => {
+    useEffect(() => {
         const fetchTasks = async () => {
             if (selectedOt) {
                 const tasks = await getTasksForOtEditor(selectedOt.id);
@@ -411,7 +411,7 @@ const AddSessionDialog = ({ isOpen, onOpenChange, userId, selectedDate, onSessio
             }
         });
     };
-    
+
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
             <DialogContent>
@@ -446,7 +446,7 @@ const AddSessionDialog = ({ isOpen, onOpenChange, userId, selectedDate, onSessio
                             )}
                         </div>
                     )}
-                     <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-4">
                         <div className="grid gap-2"><Label>Inicio</Label><Input type="datetime-local" value={startTime} onChange={e => setStartTime(e.target.value)} /></div>
                         <div className="grid gap-2"><Label>Fin</Label><Input type="datetime-local" value={endTime} onChange={e => setEndTime(e.target.value)} /></div>
                     </div>

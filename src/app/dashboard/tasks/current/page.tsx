@@ -46,6 +46,7 @@ export default function CurrentTaskPage() {
     const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const prevStatusRef = useRef<CurrentTaskInfo['status'] | undefined>();
     const [isLoading, setIsLoading] = useState(true);
+    const [isProcessing, setIsProcessing] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
     const [isSyncPaused, setIsSyncPaused] = useState(false);
@@ -53,7 +54,7 @@ export default function CurrentTaskPage() {
 
     const handleFinishTask = useCallback(async (finalTime: number, notas: string) => {
         if (!currentTaskInfo || !currentUser) return;
-        
+
         const now = Date.now();
         if (currentTaskInfo.lastStartTime) {
             // Escalón 1 & Adjustment: Dual Writing for the final work session with flat metadata
@@ -86,23 +87,25 @@ export default function CurrentTaskPage() {
                 completionTimestamp: now,
                 notas,
             };
-            
+
             await completeTask(newCompletedTask);
         }
-        
+
         await reEvaluateOtStatus(currentTaskInfo.otId);
         setCurrentTaskInfo(null);
     }, [currentTaskInfo, currentUser]);
-    
+
     const onAction = useCallback(async (action: 'pause' | 'resume' | 'lunch' | 'finish' | 'suspend' | 'request_suspend', payload?: any) => {
-        if (!currentTaskInfo || !currentUser) return;
-    
-        const operativeTime = calculateEffectiveTime(currentTaskInfo);
-        const now = Date.now();
+        if (!currentTaskInfo || !currentUser || isProcessing) return;
+        setIsProcessing(true);
+
+        try {
+            const operativeTime = calculateEffectiveTime(currentTaskInfo);
+            const now = Date.now();
 
         let newStatus: CurrentTaskInfo['status'] = currentTaskInfo.status;
         let updates: Partial<CurrentTaskInfo> = {};
-    
+
         switch (action) {
             case 'pause':
                 newStatus = 'Pausada';
@@ -152,7 +155,7 @@ export default function CurrentTaskPage() {
                     startTime: now,
                     type: 'lunch'
                 });
-                 if (currentTaskInfo.lastStartTime && currentTaskInfo.status === 'En Proceso') {
+                if (currentTaskInfo.lastStartTime && currentTaskInfo.status === 'En Proceso') {
                     // Escalón 1 & Adjustment: Dual Writing with flat metadata
                     await recordWorkSession({
                         userId: currentUser.id,
@@ -170,13 +173,13 @@ export default function CurrentTaskPage() {
 
             case 'finish':
                 await handleFinishTask(operativeTime, payload.notes);
-                return; 
+                return;
 
             case 'suspend':
                 newStatus = 'Suspendida';
                 const suspensionTimestamp = now;
                 updates = { status: newStatus, suspensionReason: payload.reason, accumulatedTime: operativeTime, lastStartTime: null, suspensionTimestamp: suspensionTimestamp };
-                 if (currentTaskInfo.lastStartTime) {
+                if (currentTaskInfo.lastStartTime) {
                     // Escalón 1 & Adjustment: Dual Writing with flat metadata
                     await recordWorkSession({
                         userId: currentUser.id,
@@ -214,16 +217,22 @@ export default function CurrentTaskPage() {
                 toast({ title: "Solicitud Enviada", description: "Se ha enviado la solicitud de suspensión al coordinador." });
                 break;
         }
-        
-        await updateTask(currentTaskInfo.uniqueId, { 
-            status: newStatus, 
-            ...updates 
+
+        await updateTask(currentTaskInfo.uniqueId, {
+            status: newStatus,
+            ...updates
         });
 
         if (action === 'suspend') {
-             toast({ title: "Tarea Suspendida", description: "La tarea ha sido movida a la lista de tareas suspendidas." });
+            toast({ title: "Tarea Suspendida", description: "La tarea ha sido movida a la lista de tareas suspendidas." });
         }
-    }, [currentTaskInfo, currentUser, handleFinishTask, toast]);
+    } catch (error) {
+        console.error("Action failed:", error);
+        toast({ title: "Error", description: "No se pudo procesar la acción. Intente de nuevo.", variant: "destructive" });
+    } finally {
+        setIsProcessing(false);
+    }
+}, [currentTaskInfo, currentUser, handleFinishTask, toast, isProcessing]);
 
 
     const updateTimer = useCallback(() => {
@@ -265,16 +274,17 @@ export default function CurrentTaskPage() {
             setIsLoading(false);
             if (querySnapshot.empty) {
                 if (prevStatusRef.current === 'Esperando Autorización') {
-                    toast({ 
-                        title: "Solicitud Aprobada", 
-                        description: "Su tarea ha sido suspendida por el coordinador." });
+                    toast({
+                        title: "Solicitud Aprobada",
+                        description: "Su tarea ha sido suspendida por el coordinador."
+                    });
                 }
                 setCurrentTaskInfo(null);
                 return;
             }
 
             const taskFromDb = querySnapshot.docs[0].data() as CurrentTaskInfo;
-            
+
             const isDifferentTab = taskFromDb.activeTabId && taskFromDb.activeTabId !== tabId;
             const isStale = !taskFromDb.lastHeartbeat || (Date.now() - taskFromDb.lastHeartbeat > HEARTBEAT_THRESHOLD);
 
@@ -286,7 +296,7 @@ export default function CurrentTaskPage() {
             } else {
                 setIsSyncPaused(false);
             }
-            
+
             if (taskFromDb.details.task === VARNISH_SESSION_TASK_ID) {
                 router.replace('/dashboard/tasks/current/varnish-session');
                 return;
@@ -305,7 +315,7 @@ export default function CurrentTaskPage() {
 
         return () => unsubscribe();
     }, [currentUser?.id, tabId, router, toast]);
-    
+
     useEffect(() => {
         let heartbeatInterval: NodeJS.Timeout | null = null;
         if (currentTaskInfo?.status === 'En Proceso' && tabId && currentTaskInfo.activeTabId === tabId) {
@@ -333,21 +343,21 @@ export default function CurrentTaskPage() {
             if (countdownIntervalRef.current) clearInterval(countdownIntervalRef.current);
         };
     }, [rejectionCountdown, onAction]);
-    
+
     const handleAutomaticSuspension = useCallback(async () => {
         if (!currentTaskInfo || !currentUser || currentTaskInfo.details.task === VARNISH_SESSION_TASK_ID) return;
-    
+
         const todayStr = new Date().toISOString().split('T')[0];
         const sessionKey = `autoSuspensionDone_${todayStr}_${currentUser.id}`;
         sessionStorage.setItem(sessionKey, 'true');
-    
+
         const { status, otId, details } = currentTaskInfo;
         const isInternalTask = otId === 'TAREA-INTERNA';
         const isExternalService = details.workType === 'external_service';
         const reason = 'final de jornada automático';
 
         if (isExternalService) return;
-    
+
         if (status === 'En Proceso') {
             setSuspensionCountdown(10);
         } else if (status === 'Pausada') {
@@ -361,14 +371,14 @@ export default function CurrentTaskPage() {
             }
         }
     }, [currentTaskInfo, currentUser, onAction]);
-    
-    
+
+
     useEffect(() => {
         if (!appSettings || !currentTaskInfo || !currentUser) return;
-    
+
         const suspensionTime = appSettings.horaDeSuspensionAutomatica;
         if (!/^\d{2}:\d{2}$/.test(suspensionTime)) return;
-    
+
         const checkTimeAndAct = () => {
             const todayStr = new Date().toISOString().split('T')[0];
             const sessionKey = `autoSuspensionDone_${todayStr}_${currentUser.id}`;
@@ -376,7 +386,7 @@ export default function CurrentTaskPage() {
 
             const now = toZonedTime(new Date(), TIME_ZONE);
             const currentFormattedTime = formatTz(now, 'HH:mm', { timeZone: TIME_ZONE });
-    
+
             if (currentFormattedTime >= suspensionTime) {
                 if (suspensionCountdown === null && ['En Proceso', 'Pausada'].includes(currentTaskInfo.status)) {
                     handleAutomaticSuspension();
@@ -388,11 +398,11 @@ export default function CurrentTaskPage() {
         const checkInterval = setInterval(checkTimeAndAct, 5000);
         return () => clearInterval(checkInterval);
     }, [appSettings, currentTaskInfo, currentUser, handleAutomaticSuspension, suspensionCountdown]);
-    
-    
+
+
     useEffect(() => {
         if (suspensionCountdown === null) return;
-    
+
         if (suspensionCountdown > 0) {
             countdownIntervalRef.current = setTimeout(() => {
                 setSuspensionCountdown(prev => (prev !== null ? prev - 1 : null));
@@ -408,7 +418,7 @@ export default function CurrentTaskPage() {
             }
             setSuspensionCountdown(null);
         }
-    
+
         return () => {
             if (countdownIntervalRef.current) clearTimeout(countdownIntervalRef.current);
         };
@@ -417,25 +427,25 @@ export default function CurrentTaskPage() {
 
     const getDisplayRpm = (details: Partial<OTDetails>) => {
         if (details.rpm === 'Otras' && details.customRpm) {
-          return `${details.customRpm} RPM`;
+            return `${details.customRpm} RPM`;
         }
         return details.rpm ? `${details.rpm} RPM` : '';
     }
 
     const selectedTaskLabel = currentTaskInfo?.taskName || availableTasks.find(t => t.id === currentTaskInfo?.details.task)?.label || '';
 
-    const fromUserName = currentTaskInfo?.transferInfo?.fromUserId 
+    const fromUserName = currentTaskInfo?.transferInfo?.fromUserId
         ? userDatabase.users.find(u => u.id === currentTaskInfo.transferInfo?.fromUserId)?.name || 'N/A'
         : 'N/A';
-    
+
     const inheritedTime = currentTaskInfo?.elapsedTime || 0;
 
-    const relevantSpecifications = currentTaskInfo?.details.clientSpecifications?.filter(spec => 
+    const relevantSpecifications = currentTaskInfo?.details.clientSpecifications?.filter(spec =>
         currentTaskInfo?.details.task && spec.tasks.includes(currentTaskInfo.details.task)
     );
-    
+
     if (isLoading) {
-       return (
+        return (
             <div className="flex flex-col items-center justify-center h-full text-center">
                 <Loader2 className="h-12 w-12 animate-spin text-primary" />
                 <h1 className="text-2xl font-bold mt-4">Cargando tu tarea...</h1>
@@ -446,11 +456,11 @@ export default function CurrentTaskPage() {
         )
     }
 
-     if (rejectionCountdown !== null) {
+    if (rejectionCountdown !== null) {
         return (
             <div className="relative h-full flex items-center justify-center">
                 <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-10" />
-                 <Card className="z-20 w-full max-w-md text-center border-destructive">
+                <Card className="z-20 w-full max-w-md text-center border-destructive">
                     <CardHeader>
                         <AlertCircle className="mx-auto h-16 w-16 text-destructive" />
                         <CardTitle className="text-destructive">Solicitud Rechazada</CardTitle>
@@ -485,7 +495,7 @@ export default function CurrentTaskPage() {
             </div>
         );
     }
-    
+
     if (!currentTaskInfo) {
         return (
             <div className="flex flex-col items-center justify-center h-full text-center">
@@ -493,7 +503,7 @@ export default function CurrentTaskPage() {
                 <p className="text-muted-foreground mb-4">
                     Cuando inicies una tarea, aparecerá aquí para que puedas seguir su progreso.
                 </p>
-                 <div className="flex gap-4">
+                <div className="flex gap-4">
                     <Button asChild>
                         <Link href="/dashboard/tasks">Iniciar una Nueva Tarea</Link>
                     </Button>
@@ -506,7 +516,7 @@ export default function CurrentTaskPage() {
     }
 
     const showBenchTerminalButton = ['desarmado_presupuesto', 'armado_ensayos'].includes(currentTaskInfo.details.task);
-    
+
     return (
         <div className="space-y-8 p-4 md:p-6 lg:p-8">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -531,7 +541,7 @@ export default function CurrentTaskPage() {
                         <div>
                             <CardTitle>Detalles de la OT: {currentTaskInfo.otId} - {currentTaskInfo.details.cliente}</CardTitle>
                             <CardDescription>{currentTaskInfo.details.power} / {getDisplayRpm(currentTaskInfo.details)} / {currentTaskInfo.details.tension}</CardDescription>
-                             {currentTaskInfo.completionStatus === 'Recibida' && (
+                            {currentTaskInfo.completionStatus === 'Recibida' && (
                                 <p className="text-sm text-blue-600 mt-2 font-medium">
                                     Tarea transferida de {fromUserName} (Tiempo acumulado: {formatHoursAndMinutes(inheritedTime / 3600)}).
                                 </p>
@@ -541,7 +551,7 @@ export default function CurrentTaskPage() {
                     </div>
                 </CardHeader>
             </Card>
-            
+
             {relevantSpecifications && relevantSpecifications.length > 0 && (
                 <Alert variant="destructive" className="border-orange-500 text-orange-800 [&>svg]:text-orange-600 bg-orange-50">
                     <ClipboardList className="h-4 w-4" />
@@ -562,11 +572,12 @@ export default function CurrentTaskPage() {
                 taskName={selectedTaskLabel}
                 suggestedTime={currentTaskInfo.suggestedTime}
                 onAction={onAction}
-                finishButtonText = 'Finalizar Tarea'
+                finishButtonText='Finalizar Tarea'
                 isBatchTask={false}
                 batchTaskCount={0}
                 currentTime={currentTime}
                 suspensionCountdown={suspensionCountdown}
+                isProcessing={isProcessing}
             />
         </div>
     );
