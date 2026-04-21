@@ -4,8 +4,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { userDatabase } from '@/lib/mock-data';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { app } from '@/lib/firebase';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 import { getCurrentTaskForUser } from '@/lib/firestore';
 import type { User } from '@/lib/types';
 
@@ -80,7 +80,9 @@ export function useTabSession() {
   useEffect(() => {
     loadUser();
     
-    const auth = getAuth(app);
+    // Si auth no está inicializado (ej: durante el build), no hacemos nada
+    if (!auth) return;
+    
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === firebaseUser.email?.toLowerCase());
@@ -112,7 +114,7 @@ export function useTabSession() {
   }, [tabId, loadUser]);
   
   const login = async (email: string, password: string): Promise<User | null> => {
-    const auth = getAuth(app);
+    if (!auth) return null;
     try {
         await signInWithEmailAndPassword(auth, email, password);
         const mockUser = userDatabase.users.find(u => u.email.toLowerCase() === email.toLowerCase());
@@ -135,7 +137,7 @@ export function useTabSession() {
   }, [user]);
 
   const logout = useCallback(async () => {
-    const auth = getAuth(app);
+    if (!auth) return;
     try {
       await signOut(auth);
       router.push('/');

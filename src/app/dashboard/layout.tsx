@@ -11,6 +11,9 @@ import type { AppSettings } from '@/lib/types';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { AppSettingsContext } from '@/hooks/use-app-settings';
 
+// Forzamos el renderizado dinámico para todo el dashboard. 
+// Esto evita que Next.js intente ejecutar el código de Firebase durante la compilación estática.
+export const dynamic = 'force-dynamic';
 
 function AppSettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings | null>(null);

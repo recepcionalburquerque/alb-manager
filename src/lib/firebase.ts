@@ -15,14 +15,14 @@ const firebaseConfig = {
 // Blindaje preventivo para evitar errores durante la fase de Build en la nube (Static Site Generation)
 const isConfigValid = !!firebaseConfig.apiKey;
 
-// Initialize Firebase solo si la configuración es válida, de lo contrario devolvemos null temporalmente
+// Initialize Firebase solo si la configuración es válida, de lo contrario usamos undefined para evitar errores de tipo
 const app = !getApps().length 
-  ? (isConfigValid ? initializeApp(firebaseConfig) : null) 
+  ? (isConfigValid ? initializeApp(firebaseConfig) : undefined) 
   : getApp();
 
-// Solo inicializar servicios si la app se pudo crear correctamente
-const db = app ? getFirestore(app) : (null as any);
-const auth = app ? getAuth(app) : (null as any);
+// Solo inicializar servicios si la app se pudo crear correctamente, de lo contrario exportamos undefined (cast a any para compatibilidad)
+const db = app ? getFirestore(app) : (undefined as any);
+const auth = app ? getAuth(app) : (undefined as any);
 
 // Set persistence to SESSION for this tab only.
 if (typeof window !== 'undefined' && auth) {
