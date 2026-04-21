@@ -12,14 +12,20 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Initialize Firebase
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const db = getFirestore(app);
-const auth = getAuth(app);
+// Blindaje preventivo para evitar errores durante la fase de Build en la nube (Static Site Generation)
+const isConfigValid = !!firebaseConfig.apiKey;
+
+// Initialize Firebase solo si la configuración es válida, de lo contrario devolvemos null temporalmente
+const app = !getApps().length 
+  ? (isConfigValid ? initializeApp(firebaseConfig) : null) 
+  : getApp();
+
+// Solo inicializar servicios si la app se pudo crear correctamente
+const db = app ? getFirestore(app) : (null as any);
+const auth = app ? getAuth(app) : (null as any);
 
 // Set persistence to SESSION for this tab only.
-// Wrapped in window check to prevent SSR module resolution errors.
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && auth) {
   setPersistence(auth, browserSessionPersistence)
     .catch((error) => {
       console.error("Firebase persistence error:", error);
