@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Play, Square, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2, Users, Send, Camera, PlusCircle, CheckCircle, X, Terminal } from "lucide-react";
+import { Play, CircleCheckBig, Clock, Save, Pause, SkipForward, Utensils, AlertTriangle, Loader2, Users, Send, Camera, PlusCircle, CheckCircle, X, Terminal } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -537,7 +537,7 @@ export function TaskTracker({
                                             variant="destructive"
                                             disabled={(isBatchTask && batchTaskCount === 0) || isUploading || isProcessing}
                                         >
-                                            {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Square className="mr-2 h-4 w-4" />}
+                                            {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CircleCheckBig className="mr-2 h-4 w-4" />}
                                             {isUploading ? 'Subiendo imágenes...' : (isCollaborator ? 'Finalizar Colaboración' : finishButtonText)}
                                         </Button>
                                     </AlertDialogTrigger>

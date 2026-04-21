@@ -24,7 +24,8 @@ import {
     orderBy,
     getCountFromServer,
     limit,
-    FieldValue
+    FieldValue,
+    documentId
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
@@ -1809,6 +1810,9 @@ export async function getStockItems(collectionName: string, queryStr: string): P
             break;
         case 'almacen_impulsores':
             firestoreQuery = query(collRef, where('codigoInterno', '>=', q), where('codigoInterno', '<=', q + '\uf8ff'), limit(10));
+            break;
+        case 'almacen_sellos':
+            firestoreQuery = query(collRef, where(documentId(), '>=', q), where(documentId(), '<=', q + '\uf8ff'), limit(10));
             break;
         default:
             firestoreQuery = query(collRef, limit(10));
