@@ -19,6 +19,7 @@ import {
 import { cn } from '@/lib/utils';
 import type { OT, RegistroBanco, RegistroBancoMediciones } from '@/lib/types';
 import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { Separator } from '@/components/ui/separator';
 
 // --- Shared Internal UI Helpers ---
@@ -137,12 +138,18 @@ const EquipmentDataBlock = ({ ot }: { ot: OT }) => (
                 <DataField label="HZ" value={ot.hz} />
             </div>
             
-            <div className="w-[160px] flex flex-col justify-between bg-accent/5 p-2 rounded-lg border border-accent/40">
-                <div className="flex flex-col gap-1">
-                    <span className="text-[7px] font-bold text-muted-foreground uppercase tracking-widest">Prioridad</span>
-                    <div className="flex items-center gap-2 text-accent">
-                        <AlertTriangle className="h-4 w-4 fill-accent/20" />
-                        <span className="text-[11px] font-black uppercase tracking-tighter">{ot.prioridad || 'NORMAL'}</span>
+            <div className="w-[170px] flex flex-col justify-between bg-accent/5 p-2 rounded-lg border border-accent/40">
+                <div className="grid grid-cols-2 divide-x divide-accent/30 mb-1">
+                    <div className="flex flex-col gap-0.5 pr-2">
+                        <span className="text-[6px] font-bold text-muted-foreground uppercase tracking-widest leading-none">Prioridad</span>
+                        <div className="flex items-center gap-1 text-accent mt-0.5">
+                            <AlertTriangle className="h-3 w-3 fill-accent/20 flex-shrink-0" />
+                            <span className="text-[9px] font-black uppercase tracking-tighter truncate">{ot.prioridad || 'NORMAL'}</span>
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-0.5 pl-2">
+                        <span className="text-[6px] font-bold text-muted-foreground uppercase tracking-widest leading-none">Posición</span>
+                        <div className="h-4 border-b border-dotted border-gray-500 mt-0.5 font-mono text-[10px] flex items-center justify-center"></div>
                     </div>
                 </div>
                 <div className="flex flex-col gap-1 border-t border-accent/30 pt-2">

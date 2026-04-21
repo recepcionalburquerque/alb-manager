@@ -210,12 +210,18 @@ const EquipmentDataBlock = ({ type = "MOTOR ELÉCTRICO" }: { type?: string }) =>
                 <DataField label="HZ" value="50 Hz" />
             </div>
             
-            <div className="w-[150px] flex flex-col justify-between bg-accent/5 p-2 rounded-lg border border-accent/40">
-                <div className="flex flex-col gap-0.5">
-                    <span className="text-[6px] font-bold text-muted-foreground uppercase tracking-widest">Prioridad</span>
-                    <div className="flex items-center gap-1.5 text-accent">
-                        <AlertTriangle className="h-3.5 w-3.5 fill-accent/20" />
-                        <span className="text-[10px] font-black uppercase tracking-tighter">URGENTE</span>
+            <div className="w-[160px] flex flex-col justify-between bg-accent/5 p-2 rounded-lg border border-accent/40">
+                <div className="grid grid-cols-2 divide-x divide-accent/30 mb-0.5">
+                    <div className="flex flex-col gap-0.5 pr-1">
+                        <span className="text-[6px] font-bold text-muted-foreground uppercase tracking-widest leading-none">Prioridad</span>
+                        <div className="flex items-center gap-1 text-accent mt-0.5">
+                            <AlertTriangle className="h-3 w-3 fill-accent/20" />
+                            <span className="text-[9px] font-black uppercase tracking-tighter">URGENTE</span>
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-0.5 pl-1.5">
+                        <span className="text-[6px] font-bold text-muted-foreground uppercase tracking-widest leading-none">Posición</span>
+                        <div className="h-3 border-b border-dotted border-gray-500 mt-1"></div>
                     </div>
                 </div>
                 <div className="flex flex-col gap-0.5 border-t border-accent/30 pt-1.5">
