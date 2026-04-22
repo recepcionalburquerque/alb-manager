@@ -1,6 +1,6 @@
 [
   {
-    "origin": ["http://localhost:3000", "https://control-horas-reloaded.web.app", "https://control-horas-reloaded.firebaseapp.com", "https://studio--control-horas-cfmch.us-central1.hosted.app"],
+    "origin": ["http://localhost:3000", "https://control-horas-reloaded.web.app", "https://control-horas-reloaded.firebaseapp.com", "https://studio--control-horas-cfmch.us-central1.hosted.app", "https://6000-firebase-studio-1752602769348.cluster-qhrn7lb3szcfcud6uanedbkjnm.cloudworkstations.dev/"],
     "method": ["GET", "PUT", "POST", "DELETE", "HEAD", "OPTIONS"],
     "responseHeader": ["Content-Type", "Firebase-Storage-Resumable-Upload-Protocol", "Access-Control-Allow-Origin"],
     "maxAgeSeconds": 3600
