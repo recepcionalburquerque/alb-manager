@@ -1,4 +1,4 @@
- {
+{
   "name": "nextn",
   "version": "0.1.0",
   "private": true,
@@ -58,6 +58,7 @@
     "react-day-picker": "8.10.1",
     "react-dom": "^18.3.1",
     "react-dropzone": "^14.2.3",
+    "react-easy-crop": "^5.5.7",
     "react-hook-form": "^7.54.2",
     "recharts": "^2.12.7",
     "tailwind-merge": "^3.0.1",
@@ -76,8 +77,8 @@
     "@types/xlsx": "^0.0.36",
     "genkit-cli": "^1.14.0",
     "postcss": "^8",
+    "rimraf": "^5.0.0",
     "tailwindcss": "^3.4.1",
-    "typescript": "^5",
-    "rimraf": "^5.0.0" 
+    "typescript": "^5"
   }
 }

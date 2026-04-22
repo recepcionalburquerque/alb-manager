@@ -806,6 +806,7 @@ export interface RepuestoInforme {
 export interface ImagenInforme {
     src: string;
     type: 'recepcion' | 'antes' | 'despues';
+    croppedSrc?: string; // Versión recortada 4:3 para el informe
 }
 
 export interface DatosInformeTecnico {

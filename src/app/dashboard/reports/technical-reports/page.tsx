@@ -18,11 +18,13 @@ import { mecanizadoSubTasks as allMecanizadoSubTasks } from '@/lib/constants';
 import Image from 'next/image';
 import { getOtForReport, guardarDatosInforme, uploadImageToOtTask, uploadImageForReportAnnex, deleteImageFromReportAnnex } from '@/lib/firestore';
 import { availableTasks } from '@/lib/constants';
-import type { OtForReport, TaskWithImages, DatosInformeTecnico, RepuestoInforme, EnsayoData, ImagenInforme } from '@/lib/types';
+import type { OtForReport, TaskWithImages, DatosInformeTecnico, RepuestoInforme, EnsayoData, ImagenInforme, RegistroBanco } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useDropzone } from 'react-dropzone';
 import { createImageThumbnail } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
+import { ImageCropperModal } from '@/components/image-cropper-modal';
+import { uploadReportThumbnail, deleteReportThumbnail } from '@/lib/firestore';
 
 const initialEnsayosState: EnsayoData = {
     aislacion: { u: '', v: '', w: '', unidad: 'GΩ' },
@@ -229,6 +231,48 @@ export default function TechnicalReportsPage() {
     const [selectedImages, setSelectedImages] = useState<ImagenInforme[]>([]);
     const [isSaving, setIsSaving] = useState(false);
 
+    // Estados para el Cropper
+    const [isCropperOpen, setIsCropperOpen] = useState(false);
+    const [currentImageToCrop, setCurrentImageToCrop] = useState<{ src: string, type: 'antes' | 'despues' | 'recepcion', originalIndex?: number } | null>(null);
+
+    // Función para mapear datos del Terminal de Banco al Informe
+    const syncEnsayosFromRegistroBanco = useCallback((rb: RegistroBanco): EnsayoData => {
+        const calidad = rb.calidad?.mediciones;
+        if (!calidad) return initialEnsayosState;
+
+        return {
+            aislacion: {
+                u: calidad.aislacion_masa?.umasa || '',
+                v: calidad.aislacion_masa?.vmasa || '',
+                w: calidad.aislacion_masa?.wmasa || '',
+                unidad: calidad.aislacion_masa?.unidad || 'GΩ'
+            },
+            aislacion60: initialEnsayosState.aislacion60, // No suele estar en RegistroBanco
+            resistencia: {
+                uv: calidad.resistencia?.uv || '',
+                vw: calidad.resistencia?.vw || '',
+                wu: calidad.resistencia?.uw || '', // uw mapeado a wu
+                unidad: calidad.resistencia?.unidad || 'Ω'
+            },
+            entreFases: {
+                uv: calidad.aislacion_fases?.uv || '',
+                uw: calidad.aislacion_fases?.uw || '',
+                vw: calidad.aislacion_fases?.vw || '',
+                unidad: calidad.aislacion_fases?.unidad || 'GΩ'
+            },
+            entreFases60: initialEnsayosState.entreFases60,
+            termica: rb.bobinado?.proteccion?.klixon || rb.bobinado?.proteccion?.ptc || '',
+            vacio: {
+                tension: initialEnsayosState.vacio.tension,
+                corriente: {
+                    u: calidad.consumo?.l1 || '',
+                    v: calidad.consumo?.l2 || '',
+                    w: calidad.consumo?.l3 || ''
+                }
+            }
+        };
+    }, []);
+
 
     const handleSearch = useCallback(async () => {
         if (!searchQuery) return;
@@ -250,12 +294,34 @@ export default function TechnicalReportsPage() {
                 // Pre-populate form with existing data if available
                 if (otData.informe) {
                     setDescripcionTrabajo(otData.informe.descripcionTrabajo || '');
-                    setEnsayosData({ ...initialEnsayosState, ...(otData.informe.ensayos || {}) });
+                    
+                    // Sincronización automática: Si hay informe guardado, pero hay datos nuevos en RegistroBanco, actualizamos
+                    const savedEnsayos = otData.informe.ensayos as Partial<EnsayoData> | undefined;
+                    const benchEnsayos = otData.registroBanco ? syncEnsayosFromRegistroBanco(otData.registroBanco) : initialEnsayosState;
+                    
+                    // Fusionamos: damos prioridad al informe guardado, pero si un campo está vacío y existe en el banco, lo traemos
+                    const mergedEnsayos: EnsayoData = JSON.parse(JSON.stringify(benchEnsayos));
+                    
+                    if (savedEnsayos) {
+                        (Object.keys(savedEnsayos) as Array<keyof EnsayoData>).forEach(cat => {
+                            const savedCat = savedEnsayos[cat];
+                            if (typeof savedCat === 'object' && savedCat !== null) {
+                                Object.keys(savedCat).forEach(field => {
+                                    const val = (savedCat as any)[field];
+                                    if (val) (mergedEnsayos[cat] as any)[field] = val;
+                                });
+                            } else if (savedCat) {
+                                (mergedEnsayos as any)[cat] = savedCat;
+                            }
+                        });
+                    }
+
+                    setEnsayosData(mergedEnsayos);
                     setReportTasks(otData.informe.tareasSeleccionadas || otData.tasksData.map(t => t.details.task));
                     setReportSubTasks(otData.informe.subTareasMecanizadoSeleccionadas || otData.mecanizadoSubTasks || []);
                     setReportParts(otData.informe.repuestosSeleccionados || (otData.voucherData?.items.map(item => ({ id: item.id, label: item.solicitado_label, estado: item.entregado_value || 'OK' })) || []));
                     setSelectedImages(otData.informe.imagenesSeleccionadas || []);
-                    toast({ title: "Datos de informe cargados", description: "Se ha cargado un informe guardado anteriormente para esta OT."});
+                    toast({ title: "Datos de informe cargados", description: "Se ha sincronizado la información guardada con los datos del Terminal de Banco."});
                 } else {
                     // Default selections if no saved report
                     const initialTasks = otData.tasksData.map(t => t.details.task);
@@ -264,6 +330,11 @@ export default function TechnicalReportsPage() {
                     setReportTasks(initialTasks);
                     setReportSubTasks(initialSubTasks);
                     setReportParts(initialParts);
+                    
+                    // Sincronización automática inicial desde el banco si no hay informe previo
+                    if (otData.registroBanco) {
+                        setEnsayosData(syncEnsayosFromRegistroBanco(otData.registroBanco));
+                    }
                 }
             } else {
                  setSearchError(`No se encontró la OT "${searchQuery}" o no está en un estado válido ('En Proceso' o 'Finalizado').`);
@@ -364,15 +435,71 @@ export default function TechnicalReportsPage() {
     
     const isMecanizadoSelectedInReport = reportTasks.includes('mecanizado_torneria');
     
-    const handleImageSelect = (src: string, type: 'antes' | 'despues') => {
+    const handleImageSelect = (src: string, type: 'antes' | 'despues' | 'recepcion') => {
         const existingIndex = selectedImages.findIndex(img => img.src === src);
 
         if (existingIndex > -1) {
+            // Si la deseleccionamos, borramos su miniatura si existe
+            const imgToRemove = selectedImages[existingIndex];
+            if (imgToRemove.croppedSrc) {
+                deleteReportThumbnail(imgToRemove.croppedSrc);
+            }
             setSelectedImages(prev => prev.filter(img => img.src !== src));
         } else {
             if (selectedImages.length < 10) {
-                setSelectedImages(prev => [...prev, { src, type }]);
+                // Al seleccionar una nueva, abrimos el cropper automáticamente
+                setCurrentImageToCrop({ src, type });
+                setIsCropperOpen(true);
+            } else {
+                toast({ title: "Límite alcanzado", description: "Solo puede seleccionar hasta 10 imágenes para el informe.", variant: "destructive" });
             }
+        }
+    };
+
+    const handleOpenCropperForExisting = (img: ImagenInforme, index: number) => {
+        setCurrentImageToCrop({ src: img.src, type: img.type, originalIndex: index });
+        setIsCropperOpen(true);
+    };
+
+    const handleCropComplete = async (croppedBlob: Blob) => {
+        if (!currentImageToCrop || !foundOt) return;
+
+        try {
+            const originalName = currentImageToCrop.src.split('/').pop() || 'image.jpg';
+            
+            // Si ya tenía una miniatura, intentamos borrarla antes de subir la nueva
+            if (currentImageToCrop.originalIndex !== undefined) {
+                const oldImg = selectedImages[currentImageToCrop.originalIndex];
+                if (oldImg.croppedSrc) {
+                    await deleteReportThumbnail(oldImg.croppedSrc);
+                }
+            }
+
+            const croppedUrl = await uploadReportThumbnail(foundOt.id, croppedBlob, originalName);
+
+            if (currentImageToCrop.originalIndex !== undefined) {
+                // Actualizar una existente
+                setSelectedImages(prev => prev.map((img, i) => 
+                    i === currentImageToCrop.originalIndex 
+                        ? { ...img, croppedSrc: croppedUrl } 
+                        : img
+                ));
+                toast({ title: "Recorte actualizado", description: "La imagen ha sido re-encuadrada correctamente." });
+            } else {
+                // Añadir una nueva
+                setSelectedImages(prev => [...prev, { 
+                    src: currentImageToCrop.src, 
+                    type: currentImageToCrop.type, 
+                    croppedSrc: croppedUrl 
+                }]);
+                toast({ title: "Imagen añadida", description: "La imagen se ha encuadrado y añadido a la selección." });
+            }
+        } catch (error) {
+            console.error("Error saving cropped image:", error);
+            toast({ title: "Error", description: "No se pudo guardar el recorte de la imagen.", variant: "destructive" });
+        } finally {
+            setIsCropperOpen(false);
+            setCurrentImageToCrop(null);
         }
     };
     
@@ -412,8 +539,8 @@ export default function TechnicalReportsPage() {
         };
         
         try {
-            await guardarDatosInforme(foundOt.id, reportData);
-            toast({ title: "Progreso Guardado", description: "La información del informe se ha guardado correctamente en la OT." });
+            await guardarDatosInforme(foundOt.id, reportData, true); // Sincronizamos con el banco
+            toast({ title: "Progreso Guardado", description: "La información se ha guardado y sincronizado con el Terminal de Banco." });
         } catch (error) {
             console.error("Error saving report data:", error);
             toast({ title: "Error", description: "No se pudo guardar el progreso del informe.", variant: "destructive" });
@@ -774,13 +901,21 @@ export default function TechnicalReportsPage() {
                                                 const selectionIndex = selectedImages.findIndex(img => img.src === src);
                                                 const isSelected = selectionIndex !== -1;
                                                 return (
-                                                    <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'antes')}>
+                                                    <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2 group" onClick={() => handleImageSelect(src, 'antes')}>
                                                         <Image src={src} alt="Antes" fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
                                                         {isSelected && (
-                                                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                                            <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-2">
                                                                 <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
                                                                     {selectionIndex + 1}
                                                                 </div>
+                                                                <Button 
+                                                                    size="icon" 
+                                                                    variant="secondary" 
+                                                                    className="h-8 w-8 rounded-full shadow-lg" 
+                                                                    onClick={(e) => { e.stopPropagation(); handleOpenCropperForExisting(selectedImages[selectionIndex], selectionIndex); }}
+                                                                >
+                                                                    <Edit className="h-4 w-4" />
+                                                                </Button>
                                                             </div>
                                                         )}
                                                     </button>
@@ -799,13 +934,21 @@ export default function TechnicalReportsPage() {
                                                 const selectionIndex = selectedImages.findIndex(img => img.src === src);
                                                 const isSelected = selectionIndex !== -1;
                                                 return (
-                                                    <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2" onClick={() => handleImageSelect(src, 'despues')}>
-                                                        <Image src={src} alt="Después" fill className="object-cover" data-ai-hint="equipment photo" />
+                                                    <button key={src} className="relative aspect-square rounded-md overflow-hidden focus:outline-none focus:ring-2 focus:ring-ring ring-offset-2 group" onClick={() => handleImageSelect(src, 'despues')}>
+                                                        <Image src={src} alt="Después" fill className="object-cover transition-transform group-hover:scale-105" data-ai-hint="equipment photo" />
                                                          {isSelected && (
-                                                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                                            <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-2">
                                                                 <div className="absolute top-1 right-1 h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
                                                                     {selectionIndex + 1}
                                                                 </div>
+                                                                <Button 
+                                                                    size="icon" 
+                                                                    variant="secondary" 
+                                                                    className="h-8 w-8 rounded-full shadow-lg" 
+                                                                    onClick={(e) => { e.stopPropagation(); handleOpenCropperForExisting(selectedImages[selectionIndex], selectionIndex); }}
+                                                                >
+                                                                    <Edit className="h-4 w-4" />
+                                                                </Button>
                                                             </div>
                                                         )}
                                                     </button>
@@ -918,6 +1061,16 @@ export default function TechnicalReportsPage() {
                         {searchError}
                     </AlertDescription>
                 </Alert>
+            )}
+
+            {isCropperOpen && currentImageToCrop && (
+                <ImageCropperModal 
+                    isOpen={isCropperOpen}
+                    onClose={() => { setIsCropperOpen(false); setCurrentImageToCrop(null); }}
+                    imageSrc={currentImageToCrop.src}
+                    onCropComplete={handleCropComplete}
+                    aspectRatio={4 / 3}
+                />
             )}
         </div>
     );

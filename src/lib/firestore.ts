@@ -27,7 +27,7 @@ import {
     FieldValue,
     documentId
 } from 'firebase/firestore';
-import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
+import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject, uploadBytes } from "firebase/storage";
 import { onAuthStateChanged } from 'firebase/auth';
 import imageCompression from 'browser-image-compression';
 import { userDatabase } from './mock-data';
@@ -3251,10 +3251,48 @@ export async function getOtForReport(otId: string): Promise<OtForReport | null> 
     return { ...otData, tasksData, voucherData };
 }
 
-export async function guardarDatosInforme(otId: string, informeData: DatosInformeTecnico): Promise<void> {
+export async function guardarDatosInforme(otId: string, informeData: DatosInformeTecnico, syncToBanco: boolean = false): Promise<void> {
     await waitForAuth();
     const otRef = doc(db, 'ots', otId);
-    await updateDoc(otRef, { informe: cleanUndefined(informeData) });
+
+    const updates: any = { informe: cleanUndefined(informeData) };
+
+    if (syncToBanco && informeData.ensayos) {
+        const ensayos = informeData.ensayos;
+        updates['registroBanco.calidad.mediciones'] = cleanUndefined({
+            aislacion_masa: {
+                umasa: ensayos.aislacion.u,
+                vmasa: ensayos.aislacion.v,
+                wmasa: ensayos.aislacion.w,
+                unidad: ensayos.aislacion.unidad
+            },
+            resistencia: {
+                uv: ensayos.resistencia.uv,
+                vw: ensayos.resistencia.vw,
+                uw: ensayos.resistencia.wu, // Invertimos para el banco si es necesario, o mantenemos consistencia
+                unidad: ensayos.resistencia.unidad
+            },
+            aislacion_fases: {
+                uv: ensayos.entreFases.uv,
+                uw: ensayos.entreFases.uw,
+                vw: ensayos.entreFases.vw,
+                unidad: ensayos.entreFases.unidad
+            },
+            consumo: {
+                l1: ensayos.vacio.corriente.u,
+                l2: ensayos.vacio.corriente.v,
+                l3: ensayos.vacio.corriente.w,
+                unidad: 'A'
+            }
+        });
+
+        // También actualizar protección térmica si aplica
+        if (ensayos.termica) {
+            updates['registroBanco.bobinado.proteccion.klixon'] = ensayos.termica;
+        }
+    }
+
+    await updateDoc(otRef, updates);
 }
 
 export async function uploadImageAndUpdateDoc(
@@ -3385,6 +3423,28 @@ export async function uploadImageToOtTask(
             }
         );
     });
+}
+
+export async function uploadReportThumbnail(otId: string, blob: Blob, originalName: string): Promise<string> {
+    await waitForAuth();
+    const storage = getStorage();
+    const filePath = `reports/${otId}/thumbnails/${Date.now()}_cropped_${originalName.replace(/\.[^/.]+$/, "")}.jpg`;
+    const storageRef = ref(storage, filePath);
+
+    await uploadBytes(storageRef, blob);
+    return await getDownloadURL(storageRef);
+}
+
+export async function deleteReportThumbnail(imageUrl: string): Promise<void> {
+    if (!imageUrl || !imageUrl.includes('thumbnails')) return;
+    await waitForAuth();
+    const storage = getStorage();
+    const imageRef = ref(storage, imageUrl);
+    try {
+        await deleteObject(imageRef);
+    } catch (error) {
+        console.error("Error deleting thumbnail:", error);
+    }
 }
 
 export async function uploadImageForReportAnnex(otId: string, category: string, file: File): Promise<string> {
@@ -4070,3 +4130,4 @@ export async function runSparePartsHistoryMigration(): Promise<{ processedVouche
 
     return { processedVouchers, createdRecords };
 }
+
