@@ -6,7 +6,8 @@
         "https://control-horas-reloaded.firebaseapp.com",
         "https://control-horas-cfmch.web.app",
         "https://control-horas-cfmch.firebaseapp.com",
-        "https://*.cloudworkstations.dev"
+        "https://*.cloudworkstations.dev",
+        "https://6000-firebase-studio-1752602769348.cluster-qhrn7lb3szcfcud6uanedbkjnm.cloudworkstations.dev"
     ],
     "method": ["GET", "PUT", "POST", "DELETE", "HEAD", "OPTIONS"],
     "responseHeader": ["Content-Type", "Firebase-Storage-Resumable-Upload-Protocol", "Access-Control-Allow-Origin"],
