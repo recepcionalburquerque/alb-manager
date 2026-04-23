@@ -13,8 +13,9 @@ export const tensionOptions = ['220V', '380V', 'Otras'];
 
 export const equipmentTypes = [
   { id: 'motor', label: 'Motor' },
-  { id: 'motor no normalizado', label: 'Motor no normalizado' },
   { id: 'motorreductor', label: 'Motorreductor' },
+  { id: 'motor no normalizado', label: 'Motor no normalizado' },
+  { id: 'motorconfreno', label: 'Motor con freno' },
   { id: 'bomba', label: 'Bomba' },
   { id: 'bomba presurizadora', label: 'Bomba Presurizadora' },
   { id: 'bomba multietapa', label: 'Bomba Multietapa' },
