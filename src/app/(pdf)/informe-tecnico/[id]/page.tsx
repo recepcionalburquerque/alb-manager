@@ -16,6 +16,101 @@ const get = (obj: any, path: string, defaultValue: any = '') => {
     return path.split('.').reduce((acc, part) => acc && acc[part], obj) || defaultValue;
 };
 
+const TestTableGroup = ({ title, data }: { title: string, data: EnsayoData }) => {
+    if (!data) return null;
+    return (
+        <section className="mb-8" style={{ breakInside: 'avoid' }}>
+            <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">{title}</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <table className="w-full text-sm border-collapse">
+                    <thead>
+                        <tr className="bg-gray-100">
+                            <th className="border p-2 text-left font-semibold">Aislación a Masa ({get(data, 'aislacion.unidad', 'GΩ')})</th>
+                            <th className="border p-2 text-center font-semibold">U</th>
+                            <th className="border p-2 text-center font-semibold">V</th>
+                            <th className="border p-2 text-center font-semibold">W</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td className="border p-2 font-medium">Aislación:</td>
+                            <td className="border p-2 text-center">{get(data, 'aislacion.u')}</td>
+                            <td className="border p-2 text-center">{get(data, 'aislacion.v')}</td>
+                            <td className="border p-2 text-center">{get(data, 'aislacion.w')}</td>
+                        </tr>
+                        <tr>
+                            <td className="border p-2 font-medium">Aislación 60 seg:</td>
+                            <td className="border p-2 text-center">{get(data, 'aislacion60.u')}</td>
+                            <td className="border p-2 text-center">{get(data, 'aislacion60.v')}</td>
+                            <td className="border p-2 text-center">{get(data, 'aislacion60.w')}</td>
+                        </tr>
+                        <tr>
+                            <td className="border p-2 font-medium">Resistencia Óhmica ({get(data, 'resistencia.unidad', 'Ω')}):</td>
+                            <td className="border p-2 text-center">{get(data, 'resistencia.uv')}</td>
+                            <td className="border p-2 text-center">{get(data, 'resistencia.vw')}</td>
+                            <td className="border p-2 text-center">{get(data, 'resistencia.wu')}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <table className="w-full text-sm border-collapse">
+                    <thead>
+                        <tr className="bg-gray-100">
+                            <th className="border p-2 text-left font-semibold">Aislación entre Fases ({get(data, 'entreFases.unidad', 'GΩ')})</th>
+                            <th className="border p-2 text-center font-semibold">U-V</th>
+                            <th className="border p-2 text-center font-semibold">U-W</th>
+                            <th className="border p-2 text-center font-semibold">V-W</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td className="border p-2 font-medium">Aislación:</td>
+                            <td className="border p-2 text-center">{get(data, 'entreFases.uv')}</td>
+                            <td className="border p-2 text-center">{get(data, 'entreFases.uw')}</td>
+                            <td className="border p-2 text-center">{get(data, 'entreFases.vw')}</td>
+                        </tr>
+                        <tr>
+                            <td className="border p-2 font-medium">Aislación 60 seg:</td>
+                            <td className="border p-2 text-center">{get(data, 'entreFases60.uv')}</td>
+                            <td className="border p-2 text-center">{get(data, 'entreFases60.uw')}</td>
+                            <td className="border p-2 text-center">{get(data, 'entreFases60.vw')}</td>
+                        </tr>
+                        <tr>
+                            <td className="border p-2 font-medium">Protección térmica:</td>
+                            <td colSpan={3} className="border p-2 text-center">{get(data, 'termica')}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div className="mt-4">
+                <table className="w-full text-sm border-collapse">
+                    <thead>
+                        <tr className="bg-gray-100">
+                            <th className="border p-2 text-left font-semibold">Ensayos en Vacío</th>
+                            <th className="border p-2 text-center font-semibold">U</th>
+                            <th className="border p-2 text-center font-semibold">V</th>
+                            <th className="border p-2 text-center font-semibold">W</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td className="border p-2 font-medium">Tensión de fase (Volts)</td>
+                            <td className="border p-2 text-center">{get(data, 'vacio.tension.u')}</td>
+                            <td className="border p-2 text-center">{get(data, 'vacio.tension.v')}</td>
+                            <td className="border p-2 text-center">{get(data, 'vacio.tension.w')}</td>
+                        </tr>
+                        <tr>
+                            <td className="border p-2 font-medium">Corriente de fase (Amperes)</td>
+                            <td className="border p-2 text-center">{get(data, 'vacio.corriente.u')}</td>
+                            <td className="border p-2 text-center">{get(data, 'vacio.corriente.v')}</td>
+                            <td className="border p-2 text-center">{get(data, 'vacio.corriente.w')}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    );
+};
+
 export default function ReportTemplatePage({ params }: { params: { id: string } }) {
     const [reportData, setReportData] = useState<OtForReport | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -107,10 +202,21 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                 <section className="mb-8" style={{ breakInside: 'avoid' }}>
                     <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">DATOS DEL EQUIPO</h2>
                     <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
-                        <p><span className="font-semibold text-gray-700">Cliente:</span> {reportData.cliente}</p>
-                        <p><span className="font-semibold text-gray-700">Equipo:</span> {reportData.type} {reportData.marca}</p>
-                        <p><span className="font-semibold text-gray-700">Potencia/RPM:</span> {reportData.power} / {reportData.rpm}</p>
-                        <p><span className="font-semibold text-gray-700">Fecha de Ingreso:</span> {reportData.id.split('-')[1] ? `20${reportData.id.split('-')[0]}` : 'N/A'}</p>
+                        <p><span className="font-semibold text-gray-700">Cliente:</span> {reportData.informe?.equipoData?.cliente || reportData.cliente}</p>
+                        {reportData.informe?.equipoData?.codInterno && (
+                            <p><span className="font-semibold text-gray-700">Cod. Interno Cliente:</span> {reportData.informe.equipoData.codInterno}</p>
+                        )}
+                        <p><span className="font-semibold text-gray-700">Equipo:</span> {reportData.informe?.equipoData?.equipo || `${reportData.type} ${reportData.marca}`}</p>
+                        {reportData.informe?.equipoData?.modelo && (
+                            <p><span className="font-semibold text-gray-700">Modelo:</span> {reportData.informe.equipoData.modelo}</p>
+                        )}
+                        <p><span className="font-semibold text-gray-700">Potencia/RPM:</span> {reportData.informe?.equipoData?.potenciaRpm || `${reportData.power} / ${reportData.rpm}`}</p>
+                        {reportData.informe?.equipoData?.tension && (
+                            <p><span className="font-semibold text-gray-700">Tensión:</span> {reportData.informe.equipoData.tension}</p>
+                        )}
+                        {reportData.informe?.equipoData?.frecuencia && (
+                            <p><span className="font-semibold text-gray-700">Frecuencia:</span> {reportData.informe.equipoData.frecuencia}</p>
+                        )}
                     </div>
                 </section>
 
@@ -119,95 +225,12 @@ export default function ReportTemplatePage({ params }: { params: { id: string } 
                     <p className="text-sm leading-relaxed whitespace-pre-wrap">{reportData.informe?.descripcionTrabajo || 'No se proporcionó descripción.'}</p>
                 </section>
 
-                <section className="mb-8" style={{ breakInside: 'avoid' }}>
-                    <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">ENSAYOS ELÉCTRICOS Y MEDICIONES</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <table className="w-full text-sm border-collapse">
-                            <thead>
-                                <tr className="bg-gray-100">
-                                    <th className="border p-2 text-left font-semibold">Aislación a Masa ({get(ensayos, 'aislacion.unidad', 'GΩ')})</th>
-                                    <th className="border p-2 text-center font-semibold">U</th>
-                                    <th className="border p-2 text-center font-semibold">V</th>
-                                    <th className="border p-2 text-center font-semibold">W</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td className="border p-2 font-medium">Aislación:</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'aislacion.u')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'aislacion.v')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'aislacion.w')}</td>
-                                </tr>
-                                <tr>
-                                    <td className="border p-2 font-medium">Aislación 60 seg:</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'aislacion60.u')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'aislacion60.v')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'aislacion60.w')}</td>
-                                </tr>
-                                <tr>
-                                    <td className="border p-2 font-medium">Resistencia Óhmica ({get(ensayos, 'resistencia.unidad', 'Ω')}):</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'resistencia.uv')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'resistencia.vw')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'resistencia.wu')}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <table className="w-full text-sm border-collapse">
-                            <thead>
-                                <tr className="bg-gray-100">
-                                    <th className="border p-2 text-left font-semibold">Aislación entre Fases ({get(ensayos, 'entreFases.unidad', 'GΩ')})</th>
-                                    <th className="border p-2 text-center font-semibold">U-V</th>
-                                    <th className="border p-2 text-center font-semibold">U-W</th>
-                                    <th className="border p-2 text-center font-semibold">V-W</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td className="border p-2 font-medium">Aislación:</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'entreFases.uv')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'entreFases.uw')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'entreFases.vw')}</td>
-                                </tr>
-                                <tr>
-                                    <td className="border p-2 font-medium">Aislación 60 seg:</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'entreFases60.uv')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'entreFases60.uw')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'entreFases60.vw')}</td>
-                                </tr>
-                                <tr>
-                                    <td className="border p-2 font-medium">Protección térmica:</td>
-                                    <td colSpan={3} className="border p-2 text-center">{get(ensayos, 'termica')}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div className="mt-4">
-                        <table className="w-full text-sm border-collapse">
-                            <thead>
-                                <tr className="bg-gray-100">
-                                    <th className="border p-2 text-left font-semibold">Ensayos en Vacío</th>
-                                    <th className="border p-2 text-center font-semibold">U</th>
-                                    <th className="border p-2 text-center font-semibold">V</th>
-                                    <th className="border p-2 text-center font-semibold">W</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td className="border p-2 font-medium">Tensión de fase (Volts)</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'vacio.tension.u')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'vacio.tension.v')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'vacio.tension.w')}</td>
-                                </tr>
-                                <tr>
-                                    <td className="border p-2 font-medium">Corriente de fase (Amperes)</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'vacio.corriente.u')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'vacio.corriente.v')}</td>
-                                    <td className="border p-2 text-center">{get(ensayos, 'vacio.corriente.w')}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
+                {reportData.informe?.ensayosEntrada && (
+                    <TestTableGroup title="ENSAYOS DE ENTRADA" data={reportData.informe.ensayosEntrada} />
+                )}
+
+                <TestTableGroup title="ENSAYOS ELÉCTRICOS Y MEDICIONES" data={ensayos} />
+
 
                 {reportData.informe?.tareasSeleccionadas && reportData.informe.tareasSeleccionadas.length > 0 && (
                     <section className="mb-8" style={{ breakInside: 'avoid' }}>

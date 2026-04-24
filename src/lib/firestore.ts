@@ -76,6 +76,7 @@ import type {
     EditarPedidoData,
     TimelineEvent,
     DatosInformeTecnico,
+    EnsayoData,
     OtForReport,
     CollaborationRequest,
     CollaborationRecord,
@@ -3257,9 +3258,8 @@ export async function guardarDatosInforme(otId: string, informeData: DatosInform
 
     const updates: any = { informe: cleanUndefined(informeData) };
 
-    if (syncToBanco && informeData.ensayos) {
-        const ensayos = informeData.ensayos;
-        updates['registroBanco.calidad.mediciones'] = cleanUndefined({
+    if (syncToBanco) {
+        const mapToBancoMediciones = (ensayos: EnsayoData) => cleanUndefined({
             aislacion_masa: {
                 umasa: ensayos.aislacion.u,
                 vmasa: ensayos.aislacion.v,
@@ -3269,7 +3269,7 @@ export async function guardarDatosInforme(otId: string, informeData: DatosInform
             resistencia: {
                 uv: ensayos.resistencia.uv,
                 vw: ensayos.resistencia.vw,
-                uw: ensayos.resistencia.wu, // Invertimos para el banco si es necesario, o mantenemos consistencia
+                uw: ensayos.resistencia.wu, 
                 unidad: ensayos.resistencia.unidad
             },
             aislacion_fases: {
@@ -3286,9 +3286,19 @@ export async function guardarDatosInforme(otId: string, informeData: DatosInform
             }
         });
 
-        // También actualizar protección térmica si aplica
-        if (ensayos.termica) {
-            updates['registroBanco.bobinado.proteccion.klixon'] = ensayos.termica;
+        // Sincronizar Ensayos Finales (Calidad)
+        if (informeData.ensayos) {
+            updates['registroBanco.calidad.mediciones'] = mapToBancoMediciones(informeData.ensayos);
+            
+            // También actualizar protección térmica si aplica (solo en salida usualmente)
+            if (informeData.ensayos.termica) {
+                updates['registroBanco.bobinado.proteccion.klixon'] = informeData.ensayos.termica;
+            }
+        }
+
+        // Sincronizar Ensayos de Entrada (Inspección)
+        if (informeData.ensayosEntrada) {
+            updates['registroBanco.inspeccion.mediciones'] = mapToBancoMediciones(informeData.ensayosEntrada);
         }
     }
 

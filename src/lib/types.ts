@@ -809,9 +809,21 @@ export interface ImagenInforme {
     croppedSrc?: string; // Versión recortada 4:3 para el informe
 }
 
+export interface EquipoDataInforme {
+    cliente: string;
+    codInterno?: string;
+    equipo: string;
+    modelo?: string;
+    potenciaRpm: string;
+    tension?: string;
+    frecuencia?: string;
+}
+
 export interface DatosInformeTecnico {
+    equipoData?: EquipoDataInforme;
     descripcionTrabajo: string;
     ensayos: EnsayoData;
+    ensayosEntrada?: EnsayoData;
     tareasSeleccionadas: string[];
     subTareasMecanizadoSeleccionadas: string[];
     repuestosSeleccionados: RepuestoInforme[];
