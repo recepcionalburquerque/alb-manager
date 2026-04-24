@@ -330,7 +330,13 @@ const WindingGridItem = ({ label, children, className, span = 1 }: { label: stri
 
 // --- Componente de Contenido (Lógica Principal) ---
 
-const initialDiagnosisState: Partial<RegistroBanco> = {
+const initialDiagnosisState: RegistroBanco = {
+    metadata: {
+        operarioId: '',
+        operarioName: '',
+        lastUpdate: Date.now(),
+        mode: 'motor'
+    },
     recepcion: { fallaAparente: '', trabajoSolicitado: '' },
     inspeccion: { checklist: {}, observaciones: '', mediciones: { aislacion_fases: { unidad: 'GΩ' }, aislacion_masa: { unidad: 'GΩ' }, consumo: { unidad: 'A' }, resistencia: { unidad: 'Ω' } } },
     bobinado: { requiere: false, clase: null, aluminio: false, partes: [], aislante_cuña: '', falla: '', reparar_ranura: false, proteccion: { klixon: '0', ptc: '0', pt100: '0', enabled: false } },
@@ -359,7 +365,7 @@ function BenchTerminalContent() {
     const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
     // Diagnosis State Maestro
-    const [diagnosis, setDiagnosis] = useState<RegistroBanco>(initialDiagnosisState as RegistroBanco);
+    const [diagnosis, setDiagnosis] = useState<RegistroBanco>(initialDiagnosisState);
 
     useEffect(() => {
         if (!otId) {
@@ -374,10 +380,39 @@ function BenchTerminalContent() {
                 const otData = docSnap.data() as OT;
                 setSelectedOt(otData);
                 if (otData.registroBanco) {
-                    setDiagnosis(otData.registroBanco);
+                    // Mergear con estado inicial para evitar errores de campos faltantes en registros viejos
+                    const dbData = otData.registroBanco;
+                    setDiagnosis({
+                        ...initialDiagnosisState,
+                        ...dbData,
+                        metadata: { ...initialDiagnosisState.metadata, ...dbData.metadata },
+                        recepcion: { ...initialDiagnosisState.recepcion, ...dbData.recepcion },
+                        inspeccion: { 
+                            ...initialDiagnosisState.inspeccion, 
+                            ...dbData.inspeccion,
+                            checklist: { ...initialDiagnosisState.inspeccion.checklist, ...dbData.inspeccion?.checklist },
+                            mediciones: { ...initialDiagnosisState.inspeccion.mediciones, ...dbData.inspeccion?.mediciones }
+                        },
+                        bobinado: { 
+                            ...initialDiagnosisState.bobinado, 
+                            ...dbData.bobinado,
+                            proteccion: { ...initialDiagnosisState.bobinado.proteccion, ...dbData.bobinado?.proteccion }
+                        },
+                        mecanizado: { 
+                            ...initialDiagnosisState.mecanizado, 
+                            ...dbData.mecanizado,
+                            items: { ...initialDiagnosisState.mecanizado.items, ...dbData.mecanizado?.items }
+                        },
+                        calidad: { 
+                            ...initialDiagnosisState.calidad, 
+                            ...dbData.calidad,
+                            checklist: { ...initialDiagnosisState.calidad.checklist, ...dbData.calidad?.checklist },
+                            mediciones: { ...initialDiagnosisState.calidad.mediciones, ...dbData.calidad?.mediciones }
+                        }
+                    });
                 } else {
                     setDiagnosis({
-                        ...initialDiagnosisState as RegistroBanco,
+                        ...initialDiagnosisState,
                         metadata: {
                             operarioId: user?.id || 'unknown',
                             operarioName: user?.name || 'unknown',
@@ -693,7 +728,7 @@ function BenchTerminalContent() {
                                         <Textarea 
                                             className="bg-muted/10 border-2 rounded-2xl h-24" 
                                             placeholder="Describa lo observado en la recepción..." 
-                                            value={diagnosis.recepcion.fallaAparente}
+                                            value={diagnosis.recepcion?.fallaAparente || ''}
                                             onChange={(e) => updateDiagnosis('recepcion', 'fallaAparente', e.target.value)}
                                         />
                                     </div>
@@ -750,7 +785,7 @@ function BenchTerminalContent() {
                                         <Textarea 
                                             className="bg-primary/5 border-primary/20 border-2 rounded-2xl h-24" 
                                             placeholder="Indique la instrucción del cliente..." 
-                                            value={diagnosis.recepcion.trabajoSolicitado}
+                                            value={diagnosis.recepcion?.trabajoSolicitado || ''}
                                             onChange={(e) => updateDiagnosis('recepcion', 'trabajoSolicitado', e.target.value)}
                                         />
                                     </div>
