@@ -103,6 +103,9 @@ import type {
     VentiladorIngresoData,
     ImpulsorIngresoData,
     Impulsor,
+    ArticuloVario,
+    ArticuloVarioConsumptionData,
+    ArticuloVarioIngresoData,
     RegistroBanco,
     UserSession,
     DailyBreakdownEntry,
@@ -162,6 +165,7 @@ const AlmacenCondensadoresCollection = collection(db, 'almacen_condensadores');
 const AlmacenVentiladoresCollection = collection(db, 'almacen_ventiladores');
 const AlmacenSellosCollection = collection(db, 'almacen_sellos');
 const AlmacenImpulsoresCollection = collection(db, 'almacen_impulsores');
+const AlmacenVariosCollection = collection(db, 'almacen_varios');
 const CalendarEventsCollection = collection(db, 'calendarEvents');
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen');
 
@@ -1789,34 +1793,53 @@ export async function getStockItems(collectionName: string, queryStr: string): P
                     where('numeracion', '>=', numeracionQuery),
                     where('numeracion', '<=', numeracionQuery + '\uf8ff'),
                     where('marca', '==', marcaQuery),
-                    limit(10)
+                    limit(50)
                 );
             } else {
                 firestoreQuery = query(collRef,
                     where('numeracion', '>=', q),
                     where('numeracion', '<=', q + '\uf8ff'),
-                    limit(10)
+                    limit(50)
                 );
             }
             break;
         case 'almacen_retenes':
-            firestoreQuery = query(collRef, where('medidas', '>=', q), where('medidas', '<=', q + '\uf8ff'), limit(10));
+            firestoreQuery = query(collRef, where('medidas', '>=', q), where('medidas', '<=', q + '\uf8ff'), limit(50));
             break;
         case 'almacen_alambres':
             // Search by diameter as a string for prefix matching
-            firestoreQuery = query(collRef, where('diametro', '>=', parseFloat(q)), limit(10));
+            firestoreQuery = query(collRef, where('diametro', '>=', parseFloat(q)), limit(50));
             break;
         case 'almacen_borneras':
-            firestoreQuery = query(collRef, where('modelo', '>=', q), where('modelo', '<=', q + '\uf8ff'), limit(10));
+            firestoreQuery = query(collRef, where('modelo', '>=', q), where('modelo', '<=', q + '\uf8ff'), limit(50));
             break;
         case 'almacen_impulsores':
-            firestoreQuery = query(collRef, where('codigoInterno', '>=', q), where('codigoInterno', '<=', q + '\uf8ff'), limit(10));
+            firestoreQuery = query(collRef, where('codigoInterno', '>=', q), where('codigoInterno', '<=', q + '\uf8ff'), limit(50));
             break;
         case 'almacen_sellos':
-            firestoreQuery = query(collRef, where(documentId(), '>=', q), where(documentId(), '<=', q + '\uf8ff'), limit(10));
+            firestoreQuery = query(collRef, where(documentId(), '>=', q), where(documentId(), '<=', q + '\uf8ff'), limit(50));
+            break;
+        case 'almacen_ventiladores':
+            // Fans don't have a clear search string in types, using ID or just all with a higher limit
+            firestoreQuery = query(collRef, limit(50));
+            break;
+        case 'almacen_aislantes':
+            firestoreQuery = query(collRef, where('nombre', '>=', q), where('nombre', '<=', q + '\uf8ff'), limit(50));
+            break;
+        case 'almacen_espaguetis':
+            firestoreQuery = query(collRef, limit(50));
+            break;
+        case 'almacen_cables':
+            firestoreQuery = query(collRef, where('seccion', '>=', q), where('seccion', '<=', q + '\uf8ff'), limit(50));
+            break;
+        case 'almacen_terminales':
+            firestoreQuery = query(collRef, where('seccion', '>=', q), where('seccion', '<=', q + '\uf8ff'), limit(50));
+            break;
+        case 'almacen_varios':
+            firestoreQuery = query(collRef, where('nombre', '>=', q), where('nombre', '<=', q + '\uf8ff'), limit(50));
             break;
         default:
-            firestoreQuery = query(collRef, limit(10));
+            firestoreQuery = query(collRef, limit(50));
     }
 
     const snapshot = await getDocs(firestoreQuery);
@@ -1906,8 +1929,31 @@ export const getCollectionForPartLabel = (partLabel: string): string | null => {
     if (label.includes('ventilador')) return 'almacen_ventiladores';
     if (label.includes('sello')) return 'almacen_sellos';
     if (label.includes('impulsor')) return 'almacen_impulsores';
+    if (label.includes('varios') || label.includes('consumible')) return 'almacen_varios';
 
     return null;
+};
+
+/**
+ * Retorna la categoría técnica del historial basada en el nombre de la colección.
+ */
+export const getCategoryFromCollection = (collectionName: string): any => {
+    const mapping: Record<string, string> = {
+        'almacen_rodamientos': 'rodamiento',
+        'almacen_retenes': 'reten',
+        'almacen_alambres': 'alambre',
+        'almacen_aislantes': 'aislante',
+        'almacen_cables': 'cable',
+        'almacen_espaguetis': 'espagueti',
+        'almacen_terminales': 'terminal',
+        'almacen_borneras': 'bornera',
+        'almacen_condensadores': 'condensador',
+        'almacen_ventiladores': 'ventilador',
+        'almacen_sellos': 'sello',
+        'almacen_impulsores': 'impulsor',
+        'almacen_varios': 'varios'
+    };
+    return mapping[collectionName] || 'varios';
 };
 
 // --- Almacén: Individual Consumption Logic ---
@@ -1936,7 +1982,7 @@ export async function registerTerminalConsumption(data: TerminalConsumptionData,
             itemLabel: `${terminalData.seccion} - ${terminalData.tipo}`,
             categoria: 'terminal',
             tipoMovimiento: 'Salida por Consumo',
-            count: -data.consumoUnidades,
+            cantidad: -data.consumoUnidades,
             costoUnitario: terminalData.costoUnitario,
             otInfo: data.otInfo,
             userId: user.id,
@@ -2745,6 +2791,82 @@ export async function registerIngresoImpulsor(data: ImpulsorIngresoData, user: U
     });
 }
 
+export async function registerVarioConsumption(data: ArticuloVarioConsumptionData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const varioRef = doc(AlmacenVariosCollection, data.articuloVarioId);
+
+    await runTransaction(db, async (transaction) => {
+        const varioDoc = await transaction.get(varioRef);
+        if (!varioDoc.exists()) {
+            throw new Error("El artículo seleccionado no existe en el inventario.");
+        }
+        const varioData = varioDoc.data() as ArticuloVario;
+        if (varioData.cantidad < data.consumoUnidades) {
+            throw new Error(`Stock insuficiente. Stock actual: ${varioData.cantidad} ud.`);
+        }
+
+        const newStock = varioData.cantidad - data.consumoUnidades;
+        transaction.update(varioRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
+            id: logRef.id,
+            fecha: data.fecha,
+            itemId: data.articuloVarioId,
+            itemLabel: varioData.nombre,
+            categoria: 'varios',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoUnidades,
+            costoUnitario: varioData.costoUnitario,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas || null,
+            operarioInfo: data.operarioInfo,
+        });
+        transaction.set(logRef, logData);
+    });
+}
+
+export async function registerIngresoVario(data: ArticuloVarioIngresoData, user: UserInfo): Promise<void> {
+    await waitForAuth();
+    const varioRef = doc(AlmacenVariosCollection, data.articuloVarioId);
+
+    await runTransaction(db, async (transaction) => {
+        const varioDoc = await transaction.get(varioRef);
+        if (!varioDoc.exists()) {
+            throw new Error("El artículo seleccionado no existe.");
+        }
+        const varioData = varioDoc.data() as ArticuloVario;
+        const newStock = varioData.cantidad + data.cantidad;
+
+        const updates: any = cleanUndefined({
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        });
+        if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
+        if (data.categoria) updates.categoria = data.categoria;
+
+        transaction.update(varioRef, updates);
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
+            id: logRef.id,
+            fecha: data.fecha,
+            itemId: data.articuloVarioId,
+            itemLabel: varioData.nombre,
+            categoria: 'varios',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || varioData.costoUnitario,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas || null,
+        });
+
+        transaction.set(logRef, logData);
+    });
+}
+
 
 export const deleteField = firestoreDeleteField;
 export { collection, addDoc, doc, setDoc };
@@ -3269,7 +3391,7 @@ export async function guardarDatosInforme(otId: string, informeData: DatosInform
             resistencia: {
                 uv: ensayos.resistencia.uv,
                 vw: ensayos.resistencia.vw,
-                uw: ensayos.resistencia.wu, 
+                uw: ensayos.resistencia.wu,
                 unidad: ensayos.resistencia.unidad
             },
             aislacion_fases: {
@@ -3289,7 +3411,7 @@ export async function guardarDatosInforme(otId: string, informeData: DatosInform
         // Sincronizar Ensayos Finales (Calidad)
         if (informeData.ensayos) {
             updates['registroBanco.calidad.mediciones'] = mapToBancoMediciones(informeData.ensayos);
-            
+
             // También actualizar protección térmica si aplica (solo en salida usualmente)
             if (informeData.ensayos.termica) {
                 updates['registroBanco.bobinado.proteccion.klixon'] = informeData.ensayos.termica;
@@ -3896,7 +4018,7 @@ export async function reserveStockItem(
             fecha: Date.now(),
             itemId: stockId,
             itemLabel: itemLabel,
-            categoria: collectionName === 'almacen_rodamientos' ? 'rodamiento' : 'reten',
+            categoria: getCategoryFromCollection(collectionName),
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -1,
             costoUnitario: stockData.costoUnitario || 0,
@@ -4094,8 +4216,8 @@ export async function runSparePartsHistoryMigration(): Promise<{ processedVouche
             if (!collectionName) continue;
 
             const isRodamiento = collectionName === 'almacen_rodamientos';
-            const priceMap = isRodamiento ? rodamientoPrices : retenPrices;
-            const catLabel = isRodamiento ? 'rodamiento' : 'reten';
+            const priceMap = isRodamiento ? rodamientoPrices : (collectionName === 'almacen_retenes' ? retenPrices : new Map());
+            const catLabel = collectionName.replace('almacen_', '').replace(/es$/, '').replace(/s$/, '');
 
             // Obtener costo actual como referencia
             const currentCost = item.entregado_stockId ? (priceMap.get(item.entregado_stockId) || 0) : 0;
@@ -4108,7 +4230,7 @@ export async function runSparePartsHistoryMigration(): Promise<{ processedVouche
                 fecha: voucher.createdAt, // Fecha original del vale
                 itemId: item.entregado_stockId || 'N/A',
                 itemLabel: item.entregado_value || item.solicitado_value || item.solicitado_label,
-                categoria: catLabel as any,
+                categoria: getCategoryFromCollection(collectionName),
                 tipoMovimiento: 'Salida por Consumo',
                 cantidad: -1,
                 costoUnitario: currentCost,
@@ -4139,5 +4261,40 @@ export async function runSparePartsHistoryMigration(): Promise<{ processedVouche
     }
 
     return { processedVouchers, createdRecords };
+}
+
+// --- Varios Management ---
+
+export async function getArticulosVarios(): Promise<ArticuloVario[]> {
+    await waitForAuth();
+    const snapshot = await getDocs(AlmacenVariosCollection);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ArticuloVario));
+}
+
+export async function addArticuloVario(articulo: Omit<ArticuloVario, 'id' | 'createdAt' | 'ultimaActualizacion'>): Promise<string> {
+    await waitForAuth();
+    const docRef = await addDoc(AlmacenVariosCollection, {
+        ...articulo,
+        createdAt: Timestamp.now(),
+        ultimaActualizacion: Timestamp.now(),
+        cantidad: articulo.cantidad || 0,
+        stockMinimo: articulo.stockMinimo || 0,
+    });
+    return docRef.id;
+}
+
+export async function updateArticuloVario(id: string, updates: Partial<ArticuloVario>): Promise<void> {
+    await waitForAuth();
+    const docRef = doc(AlmacenVariosCollection, id);
+    await updateDoc(docRef, {
+        ...cleanUndefined(updates),
+        ultimaActualizacion: Timestamp.now(),
+    });
+}
+
+export async function deleteArticuloVario(id: string): Promise<void> {
+    await waitForAuth();
+    const docRef = doc(AlmacenVariosCollection, id);
+    await deleteDoc(docRef);
 }
 

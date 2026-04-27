@@ -4,13 +4,13 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable as CableIcon, ZapOff, SmartphoneCharging, History, AudioWaveform, Voicemail } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable as CableIcon, ZapOff, SmartphoneCharging, History, AudioWaveform, Voicemail, LayoutDashboard, LibraryBig } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, Timestamp } from 'firebase/firestore';
-import type { Rodamiento, Reten, Alambre, Condensador, Aislante, Bornera, Sello, Ventilador, Impulsor, Cable, Espagueti, Terminal } from '@/lib/types';
+import type { Rodamiento, Reten, Alambre, Condensador, Aislante, Bornera, Sello, Ventilador, Impulsor, Cable, Espagueti, Terminal, ArticuloVario, StockItem } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -36,6 +36,7 @@ export default function AlmacenDashboardPage() {
         ventiladores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         impulsores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         cables: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
+        varios: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
     });
 
     useEffect(() => {
@@ -52,6 +53,7 @@ export default function AlmacenDashboardPage() {
             ventiladores: 'almacen_ventiladores',
             impulsores: 'almacen_impulsores',
             cables: 'almacen_cables',
+            varios: 'almacen_varios',
         };
 
         const unsubs: (() => void)[] = [];
@@ -63,7 +65,7 @@ export default function AlmacenDashboardPage() {
                 const collRef = collection(db, collectionName);
 
                 const unsub = onSnapshot(collRef, (snapshot) => {
-                    const items = snapshot.docs.map(doc => doc.data() as Rodamiento | Reten | Alambre | Condensador | Aislante | Bornera | Sello | Ventilador | Impulsor | Cable | Espagueti | Terminal);
+                    const items = snapshot.docs.map(doc => doc.data() as StockItem);
                     let latestUpdate: Timestamp | null = null;
                     let repedidoCount = 0;
 
@@ -112,6 +114,7 @@ export default function AlmacenDashboardPage() {
       { title: "Ventiladores", icon: Fan, href: "/dashboard/almacen/ventiladores", stats: stats.ventiladores, historyLink: "/dashboard/almacen/ventiladores/history" },
       { title: "Impulsores", icon: LoaderPinwheel, href: "/dashboard/almacen/impulsores", stats: stats.impulsores, historyLink: "/dashboard/almacen/impulsores/history" },
       { title: "Cables", icon: CableIcon, href: "/dashboard/almacen/cables", stats: stats.cables, historyLink: "/dashboard/almacen/cables/history" },
+      { title: "Varios", icon: LibraryBig, href: "/dashboard/almacen/varios", stats: stats.varios, historyLink: "/dashboard/almacen/varios/history" },
     ];
 
 

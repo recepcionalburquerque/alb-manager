@@ -46,6 +46,7 @@ import {
   Microscope,
   MonitorCog,
   ShieldCheck,
+  LibraryBig,
   type LucideProps
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -142,6 +143,7 @@ export function DashboardNav() {
           { href: '/dashboard/almacen/ventiladores', label: 'Ventiladores', icon: Fan },
           { href: '/dashboard/almacen/impulsores', label: 'Impulsores', icon: LoaderPinwheel },
           { href: '/dashboard/almacen/cables', label: 'Cables', icon: Cable },
+          { href: '/dashboard/almacen/varios', label: 'Varios', icon: LibraryBig },
         ]
       }
     ]

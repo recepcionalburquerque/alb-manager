@@ -395,7 +395,7 @@ export interface HistorialMovimientoAlmacen {
   fecha: number; // Timestamp
   itemId: string;
   itemLabel: string;
-  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador' | 'sello' | 'impulsor';
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador' | 'sello' | 'impulsor' | 'varios';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
   costoUnitario?: number; // Captura histórica del costo al momento del movimiento
@@ -407,6 +407,10 @@ export interface HistorialMovimientoAlmacen {
   userId: string;
   userName: string;
   notas?: string;
+  operarioInfo?: {
+    id: string;
+    name: string;
+  };
 }
 
 export interface StockItem {
@@ -500,6 +504,12 @@ export interface Impulsor extends StockItem {
   diametroExterior: number;
   material: 'Noryl' | 'Bronce';
   marca?: string;
+}
+
+export interface ArticuloVario extends StockItem {
+  nombre: string;
+  categoria?: string;
+  descripcion?: string;
 }
 
 // --- Consumption and Entry Data Transfer Objects ---
@@ -601,6 +611,19 @@ export interface RetenIngresoData extends MovimientoBase {
     retenId: string;
     cantidad: number;
     costoUnitario?: number;
+}
+
+export interface ArticuloVarioConsumptionData extends MovimientoBase {
+    articuloVarioId: string;
+    consumoUnidades: number;
+    operarioInfo?: { id: string; name: string; };
+}
+
+export interface ArticuloVarioIngresoData extends MovimientoBase {
+    articuloVarioId: string;
+    cantidad: number;
+    costoUnitario?: number;
+    categoria?: string;
 }
 
 export interface TerminalIngresoData extends MovimientoBase {
