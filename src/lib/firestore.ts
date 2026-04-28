@@ -921,12 +921,9 @@ export async function completeTask(completedTaskData: CompletedTask): Promise<vo
     await runTransaction(db, async (transaction) => {
         const taskRef = doc(TasksCollection, completedTaskData.uniqueId);
 
-        // CORRECTED LOGIC: Calculate individual contribution.
-        const individualContribution = (completedTaskData.accumulatedTime || 0) - (completedTaskData.elapsedTime || 0);
-
         const finalTaskRecord = cleanUndefined({
             ...completedTaskData,
-            actualTime: Math.max(0, individualContribution)
+            actualTime: Math.max(0, completedTaskData.accumulatedTime || 0)
         });
 
         transaction.set(taskRef, finalTaskRecord, { merge: true });
@@ -1133,7 +1130,8 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     await waitForAuth();
     const batch = writeBatch(db);
     const now = Date.now();
-    const timeWorkedByPreviousUser = task.accumulatedTime || 0;
+    const individualContribution = calculateEffectiveTime(task);
+    const totalInheritedTime = individualContribution + (task.elapsedTime || 0);
     const transferId = task.transferId || `${task.uniqueId}-transfer-${now}`;
 
     // 1. Mark the original task segment as 'Transferida'
@@ -1141,7 +1139,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         ...(task as CompletedTask),
         status: 'Finalizada',
         completionStatus: 'Transferida',
-        actualTime: timeWorkedByPreviousUser, // This segment's contribution
+        actualTime: individualContribution, // This segment's contribution
         completionTimestamp: now,
         date: new Date(now).toLocaleDateString('es-AR'),
         transferId: transferId,
@@ -1166,7 +1164,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
         completionStatus: 'Recibida',
         transferId: transferId,
         transferInfo: { fromUserId: task.userId, fromTaskId: task.uniqueId },
-        elapsedTime: timeWorkedByPreviousUser, // This is the inherited time.
+        elapsedTime: totalInheritedTime, // This is the total inherited time up to now.
         originalSuggestedTime: task.originalSuggestedTime || task.suggestedTime,
     });
     const newTaskRef = doc(TasksCollection, newTaskId);

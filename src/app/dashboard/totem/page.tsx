@@ -572,7 +572,7 @@ export default function TotemKioskPage() {
                         ...activeTask,
                         status: 'Finalizada',
                         accumulatedTime: operativeTime,
-                        actualTime: operativeTime - (activeTask.elapsedTime || 0),
+                        actualTime: operativeTime,
                         date: new Date(now).toLocaleDateString('es-AR'),
                         userId: actingAsUser.id,
                         taskName: activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'N/A',
@@ -858,7 +858,14 @@ export default function TotemKioskPage() {
                                 <div className="flex justify-between items-start">
                                     <div>
                                         <CardTitle className="text-2xl font-mono">{activeTask.otId}</CardTitle>
-                                        <CardDescription className="text-lg">{activeTask.details.cliente}</CardDescription>
+                                        <CardDescription className="text-lg">
+                                            {activeTask.details.cliente}
+                                            {activeTask.completionStatus === 'Recibida' && (
+                                                <span className="block text-sm text-blue-600 mt-2 font-medium">
+                                                    Tarea transferida de {userDatabase.users.find(u => u.id === activeTask.transferInfo?.fromUserId)?.name || 'N/A'} (Tiempo acumulado: {formatHoursAndMinutes((activeTask.elapsedTime || 0) / 3600)}).
+                                                </span>
+                                            )}
+                                        </CardDescription>
                                     </div>
                                     <PriorityIcon priority={activeTask.details.prioridad} className="h-10 w-10" />
                                 </div>

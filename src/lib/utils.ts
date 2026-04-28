@@ -98,7 +98,7 @@ export function formatCurrencyUSD(amount: number | null | undefined): string {
 export function calculateEffectiveTime(task: Partial<CurrentTaskInfo>): number {
   if (!task) return 0;
 
-  const { accumulatedTime = 0, lastStartTime, status, elapsedTime = 0 } = task;
+  const { accumulatedTime = 0, lastStartTime, status } = task;
 
   let currentSegmentDuration = 0;
   if (status === 'En Proceso' && lastStartTime) {
@@ -109,7 +109,7 @@ export function calculateEffectiveTime(task: Partial<CurrentTaskInfo>): number {
     }
   }
   
-  return currentSegmentDuration + accumulatedTime + elapsedTime;
+  return currentSegmentDuration + accumulatedTime;
 }
 
 /**
