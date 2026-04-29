@@ -26,6 +26,7 @@ import { createImageThumbnail } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { ImageCropperModal } from '@/components/image-cropper-modal';
 import { uploadReportThumbnail, deleteReportThumbnail } from '@/lib/firestore';
+import { TechnicalCardPreviewModal } from '@/components/technical-card-preview-modal';
 
 const initialEnsayosState: EnsayoData = {
     aislacion: { u: '', v: '', w: '', unidad: 'GΩ' },
@@ -351,6 +352,7 @@ export default function TechnicalReportsPage() {
         frecuencia: ''
     });
     const [isEquipoEditorOpen, setIsEquipoEditorOpen] = useState(false);
+    const [isCardModalOpen, setIsCardModalOpen] = useState(false);
 
     // Estados para el Cropper
     const [isCropperOpen, setIsCropperOpen] = useState(false);
@@ -749,6 +751,28 @@ export default function TechnicalReportsPage() {
         } catch (error) {
             console.error("Error generating PDF data:", error);
             toast({ title: "Error", description: "Ocurrió un error al preparar los datos para el informe.", variant: "destructive" });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleOpenCardModal = () => {
+        setIsCardModalOpen(true);
+    };
+
+    const handleSaveAndPrintCard = async (cardData: any) => {
+        if (!foundOt) return;
+        
+        setIsSaving(true);
+        // Opcional: Podríamos llamar a handleSaveProgress aquí para asegurar que los datos estén guardados
+        // Pero como la tarjeta es independiente y usa sessionStorage, solo preparamos los datos
+        
+        try {
+            sessionStorage.setItem('tempTechnicalCardData', JSON.stringify(cardData));
+            window.open(`/technical-card/${foundOt.id}`, '_blank');
+            setIsCardModalOpen(false);
+        } catch (error) {
+            toast({ title: "Error", description: "Ocurrió un error al preparar los datos para la tarjeta.", variant: "destructive" });
         } finally {
             setIsSaving(false);
         }
@@ -1254,7 +1278,11 @@ export default function TechnicalReportsPage() {
                                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                                 Guardar Progreso
                             </Button>
-                            <Button className="w-full sm:flex-1" onClick={handleGeneratePdf} disabled={isSaving}>
+                            <Button variant="secondary" className="w-full sm:flex-1" onClick={handleOpenCardModal} disabled={isSaving}>
+                                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                Imprimir Tarjeta
+                            </Button>
+                            <Button className="w-full sm:flex-1 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleGeneratePdf} disabled={isSaving}>
                                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                                 Previsualizar y Generar PDF
                             </Button>
@@ -1262,6 +1290,25 @@ export default function TechnicalReportsPage() {
                     </Card>
                 </div>
             )}
+
+            <TechnicalCardPreviewModal
+                isOpen={isCardModalOpen}
+                onClose={() => setIsCardModalOpen(false)}
+                otData={foundOt}
+                reportData={{
+                    equipoData,
+                    descripcionTrabajo,
+                    ensayos: ensayosData,
+                    ensayosEntrada: includeEntryTests ? ensayosEntradaData : undefined,
+                    tareasSeleccionadas: reportTasks,
+                    subTareasMecanizadoSeleccionadas: reportSubTasks,
+                    repuestosSeleccionados: reportParts,
+                    imagenesSeleccionadas: selectedImages,
+                    imagenesEnsayos: foundOt?.informe?.imagenesEnsayos || {},
+                }}
+                onSaveAndPrint={handleSaveAndPrintCard}
+                isSaving={isSaving}
+            />
 
             {!foundOt && !isLoading && searchError && (
                 <Alert variant="destructive" className="max-w-4xl mx-auto">
