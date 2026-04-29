@@ -177,6 +177,7 @@ export interface OT {
   entryImageUrls?: string[]; // New: Photos taken at reception
   milestones?: OTMilestones;
   keywords?: string[]; // For hybrid search
+  publicToken?: string; // For public report access
 }
 
 

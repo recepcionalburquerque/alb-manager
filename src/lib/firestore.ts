@@ -4296,3 +4296,13 @@ export async function deleteArticuloVario(id: string): Promise<void> {
     await deleteDoc(docRef);
 }
 
+// --- Public Report Access ---
+export async function updateOtPublicToken(otId: string, token: string): Promise<void> {
+    await waitForAuth();
+    const otRef = doc(OTsCollection, otId);
+    await updateDoc(otRef, {
+        publicToken: token
+    });
+}
+
+

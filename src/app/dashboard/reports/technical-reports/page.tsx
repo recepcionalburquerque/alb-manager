@@ -25,7 +25,7 @@ import { useDropzone } from 'react-dropzone';
 import { createImageThumbnail } from '@/lib/utils';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { ImageCropperModal } from '@/components/image-cropper-modal';
-import { uploadReportThumbnail, deleteReportThumbnail } from '@/lib/firestore';
+import { uploadReportThumbnail, deleteReportThumbnail, updateOtPublicToken } from '@/lib/firestore';
 import { TechnicalCardPreviewModal } from '@/components/technical-card-preview-modal';
 
 const initialEnsayosState: EnsayoData = {
@@ -764,10 +764,18 @@ export default function TechnicalReportsPage() {
         if (!foundOt) return;
         
         setIsSaving(true);
-        // Opcional: Podríamos llamar a handleSaveProgress aquí para asegurar que los datos estén guardados
-        // Pero como la tarjeta es independiente y usa sessionStorage, solo preparamos los datos
-        
         try {
+            let token = foundOt.publicToken;
+            if (!token) {
+                // Generate a random 8 char token
+                token = Math.random().toString(36).substring(2, 10);
+                await updateOtPublicToken(foundOt.id, token);
+                setFoundOt({...foundOt, publicToken: token});
+            }
+            
+            // Pass the token to the card data so the print view can generate the QR
+            cardData.publicToken = token;
+
             sessionStorage.setItem('tempTechnicalCardData', JSON.stringify(cardData));
             window.open(`/technical-card/${foundOt.id}`, '_blank');
             setIsCardModalOpen(false);

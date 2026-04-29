@@ -3,6 +3,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
 
 interface CardData {
     otId: string;
@@ -34,6 +35,7 @@ interface CardData {
     retenes: boolean;
     pintado: boolean;
     detalleReparacion: string;
+    publicToken?: string;
 }
 
 export default function TechnicalCardPage({ params }: { params: { id: string } }) {
@@ -102,6 +104,15 @@ export default function TechnicalCardPage({ params }: { params: { id: string } }
                  */}
 
                 <div style={{ position: 'absolute', top: '8mm', left: '82mm', fontWeight: 'bold' }}>{cardData.otId}</div>
+                {cardData.publicToken && (
+                    <div style={{ position: 'absolute', top: '14mm', left: '73mm' }}>
+                        <QRCodeCanvas
+                            value={`https://app.alburquerque-informe.com/public/informe-tecnico/${cardData.otId}?token=${cardData.publicToken}`}
+                            size={75} // Aprox 20mm (20mm * 3.78px/mm = ~75px)
+                            level={"M"}
+                        />
+                    </div>
+                )}
 
                 <div style={{ position: 'absolute', top: '48mm', left: '20mm' }}>{cardData.cliente}</div>
 
