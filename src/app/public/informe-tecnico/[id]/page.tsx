@@ -283,6 +283,23 @@ export default function PublicReportPage({ params }: { params: { id: string } })
                     </section>
                 )}
 
+                {reportData.complementosData && reportData.complementosData.length > 0 && (
+                    <section className="mb-8" style={{ breakInside: 'avoid' }}>
+                        <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">COMPLEMENTOS Y SUMINISTROS</h2>
+                        <ul className="text-sm list-none columns-1 md:columns-2 gap-8">
+                            {reportData.complementosData.map((comp, index) => (
+                                <li key={index} className="flex items-start mb-2" style={{ breakInside: 'avoid' }}>
+                                    <span className="text-primary mr-2 flex-shrink-0">•</span>
+                                    <div>
+                                        <span className="font-semibold text-gray-700">{comp.itemLabel}:</span>
+                                        <span className="ml-1 text-gray-600">{Math.abs(comp.cantidad)} unidades</span>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+
                 {reportData.informe?.imagenesSeleccionadas && reportData.informe.imagenesSeleccionadas.length > 0 && (
                     <section className="mb-8" style={{ breakInside: 'avoid' }}>
                         <h2 className="text-xl font-headline font-bold mb-4 border-b-2 border-accent pb-2 text-primary">REGISTRO FOTOGRÁFICO</h2>

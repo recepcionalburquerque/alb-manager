@@ -396,7 +396,7 @@ export interface HistorialMovimientoAlmacen {
   fecha: number; // Timestamp
   itemId: string;
   itemLabel: string;
-  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador' | 'sello' | 'impulsor' | 'varios';
+  categoria: 'rodamiento' | 'reten' | 'alambre' | 'aislante' | 'cable' | 'espagueti' | 'terminal' | 'bornera' | 'condensador' | 'ventilador' | 'sello' | 'impulsor' | 'varios' | 'complemento';
   tipoMovimiento: 'Ingreso por Compra' | 'Salida por Consumo' | 'Ajuste';
   cantidad: number; // Positivo para ingresos, negativo para salidas
   costoUnitario?: number; // Captura histórica del costo al momento del movimiento
@@ -513,6 +513,12 @@ export interface ArticuloVario extends StockItem {
   descripcion?: string;
 }
 
+export interface Complemento extends StockItem {
+  nombre: string;
+  categoria?: string;
+  descripcion?: string;
+}
+
 // --- Consumption and Entry Data Transfer Objects ---
 
 interface MovimientoBase {
@@ -601,6 +607,12 @@ export interface VentiladorConsumptionData extends MovimientoBase {
     consumoUnidades: number;
 }
 
+export interface ComplementoConsumptionData extends MovimientoBase {
+    otInfo: { id: string; cliente: string; equipo: string; };
+    complementoId: string;
+    consumoUnidades: number;
+}
+
 export interface RodamientoIngresoData extends MovimientoBase {
     rodamientoId: string;
     cantidad: number;
@@ -625,6 +637,12 @@ export interface ArticuloVarioIngresoData extends MovimientoBase {
     cantidad: number;
     costoUnitario?: number;
     categoria?: string;
+}
+
+export interface ComplementoIngresoData extends MovimientoBase {
+    complementoId: string;
+    cantidad: number;
+    costoUnitario?: number;
 }
 
 export interface TerminalIngresoData extends MovimientoBase {
@@ -861,6 +879,7 @@ export interface DatosInformeTecnico {
 export interface OtForReport extends OT {
     tasksData: TaskWithImages[];
     voucherData: SparePartsVoucher | null;
+    complementosData?: HistorialMovimientoAlmacen[];
     informe?: Partial<DatosInformeTecnico>;
 }
 

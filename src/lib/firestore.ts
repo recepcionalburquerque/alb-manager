@@ -110,6 +110,9 @@ import type {
     UserSession,
     DailyBreakdownEntry,
     OtCostDetails,
+    Complemento,
+    ComplementoConsumptionData,
+    ComplementoIngresoData,
 } from './types';
 import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes } from './constants';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
@@ -166,6 +169,7 @@ const AlmacenVentiladoresCollection = collection(db, 'almacen_ventiladores');
 const AlmacenSellosCollection = collection(db, 'almacen_sellos');
 const AlmacenImpulsoresCollection = collection(db, 'almacen_impulsores');
 const AlmacenVariosCollection = collection(db, 'almacen_varios');
+const AlmacenComplementosCollection = collection(db, 'almacen_complementos');
 const CalendarEventsCollection = collection(db, 'calendarEvents');
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen');
 
@@ -3365,11 +3369,28 @@ export async function getOtForReport(otId: string): Promise<OtForReport | null> 
     const tasksSnap = await getDocs(tasksQuery);
     const tasksData = tasksSnap.docs.map(doc => doc.data() as TaskWithImages);
 
-    const voucherQuery = query(collection(db, 'valesRepuestos'), where('otId', '==', otIdUpper), limit(1));
+    const voucherQuery = query(collection(db, 'valesRepuestos'), where('otId', '==', otIdUpper));
     const voucherSnap = await getDocs(voucherQuery);
-    const voucherData = voucherSnap.empty ? null : voucherSnap.docs[0].data() as SparePartsVoucher;
+    
+    let voucherData: SparePartsVoucher | null = null;
+    if (!voucherSnap.empty) {
+        const allItems = voucherSnap.docs.flatMap(doc => (doc.data() as SparePartsVoucher).items);
+        voucherData = {
+            ...(voucherSnap.docs[0].data() as SparePartsVoucher),
+            items: allItems
+        };
+    }
 
-    return { ...otData, tasksData, voucherData };
+    const complementosQuery = query(
+        collection(db, 'historial_movimientos_almacen'), 
+        where('otInfo.id', '==', otIdUpper),
+        where('categoria', '==', 'complemento'),
+        where('tipoMovimiento', '==', 'Salida por Consumo')
+    );
+    const complementosSnap = await getDocs(complementosQuery);
+    const complementosData = complementosSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as HistorialMovimientoAlmacen));
+
+    return { ...otData, tasksData, voucherData, complementosData };
 }
 
 export async function guardarDatosInforme(otId: string, informeData: DatosInformeTecnico, syncToBanco: boolean = false): Promise<void> {
@@ -4294,6 +4315,115 @@ export async function deleteArticuloVario(id: string): Promise<void> {
     await waitForAuth();
     const docRef = doc(AlmacenVariosCollection, id);
     await deleteDoc(docRef);
+}
+
+// --- Complementos Management ---
+
+export async function getComplementos(): Promise<Complemento[]> {
+    await waitForAuth();
+    const snapshot = await getDocs(AlmacenComplementosCollection);
+    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Complemento));
+}
+
+export async function addComplemento(complemento: Omit<Complemento, 'id' | 'createdAt' | 'ultimaActualizacion'>): Promise<string> {
+    await waitForAuth();
+    const docRef = await addDoc(AlmacenComplementosCollection, {
+        ...complemento,
+        createdAt: Timestamp.now(),
+        ultimaActualizacion: Timestamp.now(),
+        cantidad: complemento.cantidad || 0,
+        stockMinimo: complemento.stockMinimo || 0,
+    });
+    return docRef.id;
+}
+
+export async function updateComplemento(id: string, updates: Partial<Complemento>): Promise<void> {
+    await waitForAuth();
+    const docRef = doc(AlmacenComplementosCollection, id);
+    await updateDoc(docRef, {
+        ...cleanUndefined(updates),
+        ultimaActualizacion: Timestamp.now(),
+    });
+}
+
+export async function deleteComplemento(id: string): Promise<void> {
+    await waitForAuth();
+    const docRef = doc(AlmacenComplementosCollection, id);
+    await deleteDoc(docRef);
+}
+
+export async function registerComplementoConsumption(data: ComplementoConsumptionData, user: { id: string; name: string }): Promise<void> {
+    await waitForAuth();
+    const complementoRef = doc(AlmacenComplementosCollection, data.complementoId);
+
+    await runTransaction(db, async (transaction) => {
+        const complementoDoc = await transaction.get(complementoRef);
+        if (!complementoDoc.exists()) {
+            throw new Error("El artículo de complemento seleccionado no existe.");
+        }
+        const complementoData = complementoDoc.data() as Complemento;
+        if (complementoData.cantidad < data.consumoUnidades) {
+            throw new Error(`Stock insuficiente. Stock actual: ${complementoData.cantidad} ud.`);
+        }
+
+        const newStock = complementoData.cantidad - data.consumoUnidades;
+        transaction.update(complementoRef, { cantidad: newStock, ultimaActualizacion: Timestamp.now() });
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
+            fecha: data.fecha,
+            itemId: data.complementoId,
+            itemLabel: complementoData.nombre,
+            categoria: 'complemento',
+            tipoMovimiento: 'Salida por Consumo',
+            cantidad: -data.consumoUnidades,
+            costoUnitario: complementoData.costoUnitario,
+            otInfo: data.otInfo,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas || null
+        });
+        transaction.set(logRef, { ...logData, id: logRef.id });
+    });
+}
+
+export async function registerIngresoComplemento(data: ComplementoIngresoData, user: { id: string; name: string }): Promise<void> {
+    await waitForAuth();
+    const complementoRef = doc(AlmacenComplementosCollection, data.complementoId);
+
+    await runTransaction(db, async (transaction) => {
+        const complementoDoc = await transaction.get(complementoRef);
+        if (!complementoDoc.exists()) {
+            throw new Error("El artículo de complemento seleccionado no existe.");
+        }
+        const complementoData = complementoDoc.data() as Complemento;
+        const newStock = complementoData.cantidad + data.cantidad;
+
+        const updates: any = cleanUndefined({
+            cantidad: newStock,
+            ultimaActualizacion: Timestamp.now()
+        });
+        if (data.costoUnitario !== undefined) updates.costoUnitario = data.costoUnitario;
+
+        transaction.update(complementoRef, updates);
+
+        const logRef = doc(HistorialMovimientosAlmacenCollection);
+        const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
+            id: logRef.id,
+            fecha: data.fecha,
+            itemId: data.complementoId,
+            itemLabel: complementoData.nombre,
+            categoria: 'complemento',
+            tipoMovimiento: 'Ingreso por Compra',
+            cantidad: data.cantidad,
+            costoUnitario: data.costoUnitario || complementoData.costoUnitario,
+            userId: user.id,
+            userName: user.name,
+            notas: data.notas || null,
+        });
+
+        transaction.set(logRef, logData);
+    });
 }
 
 // --- Public Report Access ---

@@ -47,6 +47,7 @@ import {
   MonitorCog,
   ShieldCheck,
   LibraryBig,
+  Combine,
   type LucideProps
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
@@ -144,6 +145,7 @@ export function DashboardNav() {
           { href: '/dashboard/almacen/impulsores', label: 'Impulsores', icon: LoaderPinwheel },
           { href: '/dashboard/almacen/cables', label: 'Cables', icon: Cable },
           { href: '/dashboard/almacen/varios', label: 'Varios', icon: LibraryBig },
+          { href: '/dashboard/almacen/complementos', label: 'Complementos', icon: Combine },
         ]
       }
     ]

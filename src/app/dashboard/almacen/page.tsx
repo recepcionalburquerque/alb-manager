@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable as CableIcon, ZapOff, SmartphoneCharging, History, AudioWaveform, Voicemail, LayoutDashboard, LibraryBig } from 'lucide-react';
+import { ArrowRight, AlertTriangle, Loader2, Clock, Dice6, LoaderPinwheel, Fan, Shell, Cable as CableIcon, ZapOff, SmartphoneCharging, History, AudioWaveform, Voicemail, LayoutDashboard, LibraryBig, Combine } from 'lucide-react';
 import Link from 'next/link';
 import { SpoolIcon } from '@/components/icons/spool-icon';
 import { CircleDotDashed, Torus } from 'lucide-react';
@@ -37,6 +37,7 @@ export default function AlmacenDashboardPage() {
         impulsores: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         cables: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         varios: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
+        complementos: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
     });
 
     useEffect(() => {
@@ -54,6 +55,7 @@ export default function AlmacenDashboardPage() {
             impulsores: 'almacen_impulsores',
             cables: 'almacen_cables',
             varios: 'almacen_varios',
+            complementos: 'almacen_complementos',
         };
 
         const unsubs: (() => void)[] = [];
@@ -115,6 +117,7 @@ export default function AlmacenDashboardPage() {
       { title: "Impulsores", icon: LoaderPinwheel, href: "/dashboard/almacen/impulsores", stats: stats.impulsores, historyLink: "/dashboard/almacen/impulsores/history" },
       { title: "Cables", icon: CableIcon, href: "/dashboard/almacen/cables", stats: stats.cables, historyLink: "/dashboard/almacen/cables/history" },
       { title: "Varios", icon: LibraryBig, href: "/dashboard/almacen/varios", stats: stats.varios, historyLink: "/dashboard/almacen/varios/history" },
+      { title: "Complementos", icon: Combine, href: "/dashboard/almacen/complementos", stats: stats.complementos, historyLink: "/dashboard/almacen/complementos/history" },
     ];
 
 
