@@ -573,10 +573,10 @@ export default function OTsPage() {
                                             <TableHead className="w-[130px]">OT Nº</TableHead>
                                             <TableHead className="min-w-[150px]">Cliente</TableHead>
                                             <TableHead>Especificaciones</TableHead>
-                                            <TableHead className="w-[110px]">Prioridad</TableHead>
-                                            <TableHead className="w-[110px]">Monto</TableHead>
+                                            <TableHead className="w-[100px]">Prioridad</TableHead>
+                                            <TableHead className="w-[100px]">Monto</TableHead>
                                             <TableHead className="w-[170px]">Estado Admin</TableHead>
-                                            <TableHead className="w-[180px]">Estado Taller</TableHead>
+                                            <TableHead className="w-[200px]">Estado Taller</TableHead>
                                             <TableHead className="text-right w-[50px]"><span className="sr-only">Acciones</span></TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -629,8 +629,8 @@ export default function OTsPage() {
                                                             </Badge>
                                                         </TableCell>
                                                         <TableCell>
-                                                            <div className="flex items-center gap-2">
-                                                                <Badge variant='outline' className={getStatusColor(ot.status)}>{ot.status || 'Ingresado'}</Badge>
+                                                            <div className="flex items-center gap-2 whitespace-nowrap">
+                                                                <Badge variant='outline' className={cn("whitespace-nowrap", getStatusColor(ot.status))}>{ot.status || 'Ingresado'}</Badge>
                                                                 <SparePartStatusIcon otId={ot.id} />
                                                                 <PhotoStatusIcon otId={ot.id} />
                                                                 <OutsourceStatusIcon ot={ot} />
