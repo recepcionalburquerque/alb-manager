@@ -528,14 +528,28 @@ export default function OTsPage() {
                             return (
                             <TableRow key={ot.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setSelectedOt(ot); setDetailSheetOpen(true); }}>
                                 <TableCell>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <span className="font-mono font-semibold hover:underline decoration-primary/30 underline-offset-4">{ot.id}</span>
-                                        </TooltipTrigger>
-                                        <TooltipContent>
-                                            <MilestoneTimeline milestones={ot.milestones || {}} />
-                                        </TooltipContent>
-                                    </Tooltip>
+                                    <div className="flex items-center gap-2">
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <span className="font-mono font-semibold hover:underline decoration-primary/30 underline-offset-4">{ot.id}</span>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                <MilestoneTimeline milestones={ot.milestones || {}} />
+                                            </TooltipContent>
+                                        </Tooltip>
+                                        {ot.isWarranty && (
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Badge className="bg-amber-500 hover:bg-amber-600 text-white px-1.5 py-0 h-5 min-w-[20px] flex items-center justify-center rounded-full text-[10px] font-bold">
+                                                        G
+                                                    </Badge>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>Esta es una garantía de la OT {ot.originalOtId}</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        )}
+                                    </div>
                                 </TableCell>
                                 <TableCell>{ot.cliente}</TableCell>
                                 <TableCell className="max-w-[200px] truncate">
@@ -843,6 +857,9 @@ function MobileOtCard({ ot, adminLabel, onOpenDetails, sparePartIcon, photoIcon,
                     <div className="space-y-1">
                         <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-lg">{ot.id}</span>
+                            {ot.isWarranty && (
+                                <Badge className="bg-amber-500 text-white h-5 w-5 p-0 flex items-center justify-center rounded-full text-[10px] font-bold">G</Badge>
+                            )}
                             <Badge className={getPriorityColor(ot.prioridad)}>{ot.prioridad || 'Normal'}</Badge>
                         </div>
                         <p className="font-semibold text-sm">{ot.cliente}</p>
@@ -1074,11 +1091,18 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                 </SheetHeader>
                 
                 <div className="space-y-6 py-6">
-                    <div className="grid grid-cols-2 gap-4 text-sm bg-muted/50 p-3 rounded-lg border">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm bg-muted/50 p-3 rounded-lg border">
                         <div><Label className="text-xs opacity-70">Equipo</Label><p className="font-medium truncate">{ot.type}</p></div>
                         <div><Label className="text-xs opacity-70">Potencia</Label><p className="font-medium">{ot.power}</p></div>
                         <div><Label className="text-xs opacity-70">RPM</Label><p className="font-medium">{ot.rpm}</p></div>
                         <div><Label className="text-xs opacity-70">Marca</Label><p className="font-medium truncate">{ot.marca}</p></div>
+                        <div><Label className="text-xs opacity-70">Cod. Cliente</Label><p className="font-medium truncate">{ot.codCliente || '-'}</p></div>
+                        <div>
+                            <Label className="text-xs opacity-70">Garantía</Label>
+                            <p className={cn("font-medium", ot.isWarranty ? "text-amber-600 font-bold" : "")}>
+                                {ot.isWarranty ? `SÍ (OT: ${ot.originalOtId})` : 'NO'}
+                            </p>
+                        </div>
                     </div>
 
                     <div className="space-y-4">

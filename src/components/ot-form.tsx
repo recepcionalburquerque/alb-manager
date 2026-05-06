@@ -62,6 +62,8 @@ const otFormSchema = z.object({
         description: z.string(),
         autoSelectTask: z.boolean(),
     })).optional(),
+    isWarranty: z.boolean().optional(),
+    originalOtId: z.string().optional(),
 }).refine(data => {
     if (data.rpm === 'Otras') {
         return !!data.customRpm && !isNaN(parseInt(data.customRpm, 10));
@@ -106,6 +108,8 @@ const defaultFormValues: Partial<OtFormData> = {
     contactoNombre: '',
     contactoTel: '',
     clientSpecifications: [],
+    isWarranty: false,
+    originalOtId: '',
 };
 
 const BRAND_CATALOG_KEY = 'brand_catalog_data';
@@ -163,6 +167,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const watchRpm = watch('rpm');
     const watchTasks = watch('tasks') || [];
     const watchMecanizadoSubTasks = watch('mecanizadoSubTasks') || [];
+    const watchIsWarranty = watch('isWarranty');
 
     const debouncedClientSearch = useCallback(
         debounce((query: string) => {
@@ -275,6 +280,8 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             contactoNombre: data.contactoNombre || "",
             contactoTel: data.contactoTel || "",
             deliveryDate: data.deliveryDate ? data.deliveryDate.getTime() : null,
+            isWarranty: data.isWarranty || false,
+            originalOtId: data.isWarranty ? (data.originalOtId || "") : "",
         };
 
         if (data.marca) {
@@ -387,6 +394,22 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                                 <ClipboardList className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                                 <Textarea id="trabajo-solicitado" {...register('trabajoSolicitado')} placeholder="Ej: Reparación integral / Cambio de rodamientos y bobinado..." className="pl-10" rows={2} />
                             </div>
+                        </div>
+                        <div className="md:col-span-2 space-y-4 pt-2">
+                            <div className="flex items-center space-x-2">
+                                <Checkbox 
+                                    id="is-warranty" 
+                                    checked={watchIsWarranty} 
+                                    onCheckedChange={(checked) => setValue('isWarranty', !!checked)} 
+                                />
+                                <Label htmlFor="is-warranty" className="font-bold text-primary">Ingreso por Garantía</Label>
+                            </div>
+                            {watchIsWarranty && (
+                                <div className="grid gap-2 animate-in fade-in-50 slide-in-from-top-1">
+                                    <Label htmlFor="original-ot-id">Nº de OT Original</Label>
+                                    <Input id="original-ot-id" {...register('originalOtId')} placeholder="Ej: 26-4000" />
+                                </div>
+                            )}
                         </div>
                     </div>
                 </CollapsibleContent>

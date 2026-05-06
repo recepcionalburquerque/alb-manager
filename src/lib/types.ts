@@ -178,6 +178,8 @@ export interface OT {
   milestones?: OTMilestones;
   keywords?: string[]; // For hybrid search
   publicToken?: string; // For public report access
+  isWarranty?: boolean; // New: Flag for warranty re-entry
+  originalOtId?: string; // New: Reference to original OT
 }
 
 
