@@ -37,8 +37,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { cn, formatHoursAndMinutes } from '@/lib/utils';
 import { PriorityIcon } from '@/components/priority-icon';
-import { ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from "recharts";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Label } from '@/components/ui/label';
@@ -127,6 +127,17 @@ const getMockPerformance = (ideal: number | null, real: number, plus: number = 0
     if (ratio <= 1.1) return { label: 'Normal', color: 'bg-yellow-500 hover:bg-yellow-500 text-white' };
     return { label: 'Lento', color: 'bg-red-500 hover:bg-red-500 text-white' };
 };
+
+const chartConfig = {
+    ideal: {
+        label: "Tiempo Ideal",
+        color: "hsl(var(--primary))",
+    },
+    real: {
+        label: "Promedio Real",
+        color: "#10b981",
+    },
+} satisfies ChartConfig;
 
 export default function TimesLabMockupPage() {
     const [activeTab, setActiveTab] = useState('capture');
@@ -502,17 +513,17 @@ export default function TimesLabMockupPage() {
                                         </div>
                                     </div>
 
-                                    <div className="h-[200px] w-full mt-4">
-                                        <ResponsiveContainer width="100%" height="100%">
+                                    <div className="h-[300px] w-full mt-4">
+                                        <ChartContainer config={chartConfig}>
                                             <BarChart data={mockLabData.chartData}>
                                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                                 <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
                                                 <YAxis fontSize={12} tickLine={false} axisLine={false} unit="h" />
                                                 <ChartTooltip content={<ChartTooltipContent />} />
-                                                <Bar dataKey="ideal" fill="var(--primary)" radius={[4, 4, 0, 0]} name="Tiempo Ideal" />
-                                                <Bar dataKey="real" fill="#10b981" radius={[4, 4, 0, 0]} name="Promedio Real" />
+                                                <Bar dataKey="ideal" fill="var(--color-ideal)" radius={[4, 4, 0, 0]} />
+                                                <Bar dataKey="real" fill="var(--color-real)" radius={[4, 4, 0, 0]} />
                                             </BarChart>
-                                        </ResponsiveContainer>
+                                        </ChartContainer>
                                     </div>
                                 </CardContent>
                                 <CardFooter className="bg-primary/5 p-6 flex justify-between items-center">
