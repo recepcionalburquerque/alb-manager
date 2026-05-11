@@ -574,56 +574,64 @@ export default function TimesLabMockupPage() {
                             </Card>
                         </div>
                     </TabsContent>
-                </Tabs>
 
-                {/* DIALOG DE CAPTURA */}
+                    </Tabs>
+
+                {/* DIALOG DE CAPTURA (Mockup visual reference) */}
                 <Dialog open={isCaptureDialogOpen} onOpenChange={setIsCaptureDialogOpen}>
-                    <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl p-8">
-                        <DialogHeader>
-                            <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4 text-primary">
-                                <Microscope className="h-10 w-10" />
+                    <DialogContent className="sm:max-w-md rounded-2xl border-none shadow-2xl p-0 overflow-hidden">
+                        <div className="bg-primary/5 p-8 pb-4">
+                            <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4 text-primary">
+                                <Microscope className="h-7 w-7" />
                             </div>
-                            <DialogTitle className="text-2xl font-black uppercase tracking-tight">Establecer Estándar</DialogTitle>
-                            <DialogDescription className="text-base font-medium">
+                            <DialogTitle className="text-xl font-bold uppercase tracking-tight text-primary">Establecer Estándar Maestro</DialogTitle>
+                            <DialogDescription className="text-xs font-medium opacity-70">
                                 Definiendo tiempo ideal para la combinación específica de este equipo.
                             </DialogDescription>
-                        </DialogHeader>
+                        </div>
                         
-                        <div className="py-6 space-y-6">
-                            <div className="p-4 bg-muted/50 rounded-2xl space-y-2 border">
-                                <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Combinación Técnica</p>
-                                <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                                    <p className="text-sm font-bold"><span className="opacity-50">Equipo:</span> {mockOt.type}</p>
-                                    <p className="text-sm font-bold"><span className="opacity-50">Potencia:</span> {mockOt.power}</p>
-                                    <p className="text-sm font-bold"><span className="opacity-50">Velocidad:</span> {mockOt.rpm} RPM</p>
-                                    <p className="text-sm font-bold text-primary"><span className="opacity-50">Tarea:</span> {selectedTask?.label}</p>
+                        <div className="p-8 pt-4 space-y-6">
+                            <div className="bg-muted/30 p-4 rounded-xl border border-dashed space-y-3">
+                                <span className="text-[9px] font-black uppercase tracking-widest opacity-40">Combinación Técnica</span>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-0.5">
+                                        <span className="text-[10px] block opacity-50">Equipo</span>
+                                        <span className="text-xs font-bold">{mockOt.type}</span>
+                                    </div>
+                                    <div className="space-y-0.5">
+                                        <span className="text-[10px] block opacity-50">Potencia</span>
+                                        <span className="text-xs font-bold">{mockOt.power}</span>
+                                    </div>
+                                    <div className="space-y-0.5">
+                                        <span className="text-[10px] block opacity-50">Velocidad</span>
+                                        <span className="text-xs font-bold">{mockOt.rpm} RPM</span>
+                                    </div>
+                                    <div className="space-y-0.5">
+                                        <span className="text-[10px] block opacity-50">Tarea</span>
+                                        <span className="text-xs font-bold text-primary">{selectedTask?.label}</span>
+                                    </div>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label className="text-[10px] font-black uppercase px-1">Referencia Actual</Label>
-                                    <div className="h-12 flex items-center justify-center border-2 border-dashed rounded-xl bg-muted/20 font-mono text-lg opacity-50">
+                                <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 flex flex-col items-center gap-1">
+                                    <span className="text-[9px] font-bold uppercase opacity-50">Referencia Actual</span>
+                                    <span className="text-xl font-mono text-slate-400 line-through">
                                         {selectedTask?.ideal ? `${selectedTask.ideal}h` : 'N/A'}
-                                    </div>
+                                    </span>
                                 </div>
-                                <div className="space-y-2">
-                                    <Label className="text-[10px] font-black uppercase px-1 text-emerald-600 font-bold">Tiempo de este caso</Label>
-                                    <div className="h-12 flex items-center justify-center border-2 border-emerald-200 rounded-xl bg-emerald-50 font-mono text-lg text-emerald-700 font-black">
-                                        {selectedTask?.real}h
-                                    </div>
+                                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-100 flex flex-col items-center gap-1">
+                                    <span className="text-[9px] font-bold uppercase text-emerald-600/70">Tiempo Real OT</span>
+                                    <span className="text-xl font-mono font-black text-emerald-600">{selectedTask?.real}h</span>
                                 </div>
                             </div>
 
-                            <div className="space-y-2">
-                                <Label className="text-[10px] font-black uppercase px-1">Fijar Nuevo Tiempo Ideal (Horas)</Label>
+                            <div className="space-y-3">
+                                <Label className="text-[10px] font-bold uppercase opacity-60 ml-1">Fijar Nuevo Tiempo Ideal (Horas)</Label>
                                 <Input 
                                     type="number" 
-                                    step="0.1" 
-                                    value={manualTime} 
-                                    onChange={(e) => setManualTime(e.target.value)}
-                                    className="h-14 text-2xl font-mono font-black text-center border-2 border-primary/20 rounded-2xl" 
-                                    placeholder="0.0"
+                                    defaultValue={selectedTask?.real}
+                                    className="h-16 text-3xl font-mono text-center font-black border-2 border-primary/20 focus-visible:ring-primary"
                                 />
                                 <p className="text-[10px] text-muted-foreground italic text-center px-4">
                                     Se recomienda redondear el valor para compensar imprevistos.
@@ -631,14 +639,11 @@ export default function TimesLabMockupPage() {
                             </div>
                         </div>
 
-                        <DialogFooter className="sm:flex-col gap-3">
-                            <Button 
-                                className="w-full h-14 text-lg font-black shadow-lg"
-                                onClick={() => setIsCaptureDialogOpen(false)}
-                            >
+                        <DialogFooter className="p-8 pt-0 flex flex-col gap-2">
+                            <Button className="w-full h-12 text-sm font-bold shadow-md" onClick={() => setIsCaptureDialogOpen(false)}>
                                 GUARDAR COMO ESTÁNDAR MAESTRO
                             </Button>
-                            <Button variant="ghost" className="w-full" onClick={() => setIsCaptureDialogOpen(false)}>CANCELAR</Button>
+                            <Button variant="ghost" size="sm" className="w-full text-xs opacity-50" onClick={() => setIsCaptureDialogOpen(false)}>CANCELAR</Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>

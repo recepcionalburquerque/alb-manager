@@ -65,6 +65,7 @@ import type {
     OT,
     Priority,
     IdealTime,
+    IdealTimeV2,
     AppSettings,
     TaskAverage,
     CalendarEvent,
@@ -114,7 +115,8 @@ import type {
     ComplementoConsumptionData,
     ComplementoIngresoData,
 } from './types';
-import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes } from './constants';
+import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes, equipmentTypes as masterEquipmentTypes } from './constants';
+import { formatHoursAndMinutes } from '@/lib/utils';
 import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import { es } from 'date-fns/locale';
@@ -170,6 +172,7 @@ const AlmacenSellosCollection = collection(db, 'almacen_sellos');
 const AlmacenImpulsoresCollection = collection(db, 'almacen_impulsores');
 const AlmacenVariosCollection = collection(db, 'almacen_varios');
 const AlmacenComplementosCollection = collection(db, 'almacen_complementos');
+const IdealTimesV2Collection = collection(db, 'idealTimesV2');
 const CalendarEventsCollection = collection(db, 'calendarEvents');
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen');
 
@@ -277,6 +280,282 @@ export async function getIdealTimes(): Promise<IdealTime[]> {
     } catch (error) {
         console.error("Error getting ideal times: ", error);
         throw new Error("Could not fetch ideal times from Firestore.");
+    }
+}
+
+export async function saveIdealTimeV2(idealTime: IdealTimeV2): Promise<void> {
+    try {
+        await waitForAuth();
+        const ref = doc(IdealTimesV2Collection, idealTime.id);
+        await setDoc(ref, idealTime, { merge: true });
+    } catch (error) {
+        console.error("Error saving ideal time V2:", error);
+        throw error;
+    }
+}
+
+export async function deleteIdealTimeV2(id: string): Promise<void> {
+    try {
+        await waitForAuth();
+        const ref = doc(IdealTimesV2Collection, id);
+        await deleteDoc(ref);
+    } catch (error) {
+        console.error("Error deleting ideal time V2:", error);
+        throw error;
+    }
+}
+
+export async function analyzeHistoricalTasks(): Promise<Array<{
+    key: string,
+    type: string,
+    power: string,
+    rpm: string,
+    taskId: string,
+    taskLabel: string,
+    avgTime: number,
+    caseCount: number,
+    existingV2: boolean
+}>> {
+    try {
+        await waitForAuth();
+        // 1. Obtener todas las tareas finalizadas
+        const q = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
+        const taskSnap = await getDocs(q);
+        
+        // 2. Obtener los estándares V2 actuales para comparar
+        const v2Standards = await getIdealTimesV2();
+        const v2Keys = new Set(v2Standards.map(s => s.id));
+
+        // 3. Procesar y agrupar por OT + Tarea para consolidar tiempos totales
+        const otTaskTotals: Record<string, number> = {}; // key: "otId_taskId"
+        const otMetadata: Record<string, { type: string, power: string, rpm: string, taskLabel: string }> = {};
+        const otCache: Record<string, any> = {};
+
+        for (const taskDoc of taskSnap.docs) {
+            const t = taskDoc.data() as any;
+            
+            // DOBLE CANDADO: Excluir retrabajos
+            const isReworkByName = t.taskName?.toLowerCase().includes('re-trabajo');
+            if (t.isRework || isReworkByName) continue;
+
+            // Filtro de ruido: menos de 10 minutos (0.166h) es error de testeo
+            if ((t.accumulatedTime || 0) < 0.166) continue;
+
+            if (!t.otId) continue;
+            const otId_taskId = `${t.otId}_${t.details.task}`;
+            
+            if (!otTaskTotals[otId_taskId]) {
+                // Usar caché para evitar leer la misma OT cientos de veces
+                let ot = otCache[t.otId];
+                
+                if (!ot) {
+                    const otSnap = await getDoc(doc(db, 'ots', t.otId));
+                    if (otSnap.exists()) {
+                        ot = otSnap.data();
+                        otCache[t.otId] = ot;
+                    }
+                }
+
+                if (!ot) continue;
+                
+                // Solo si tiene datos técnicos
+                if (!ot.type || !ot.power || !ot.rpm || ot.rpm === 'N/A' || ot.power === 'N/A') continue;
+
+                try {
+                    const normRpm = normalizeRpm(ot.rpm);
+                    otMetadata[otId_taskId] = {
+                        type: ot.type,
+                        power: ot.power,
+                        rpm: normRpm,
+                        taskLabel: t.taskName || t.details.task
+                    };
+                    otTaskTotals[otId_taskId] = 0;
+                } catch { continue; }
+            }
+
+            if (otMetadata[otId_taskId]) {
+                otTaskTotals[otId_taskId] += (t.accumulatedTime || 0);
+            }
+        }
+
+        // 4. Agrupar por Matriz Técnica (Tipo_Potencia_RPM_Tarea)
+        const historicalGroups: Record<string, any> = {};
+
+        Object.entries(otTaskTotals).forEach(([otId_taskId, totalTime]) => {
+            const meta = otMetadata[otId_taskId];
+            if (!meta) return;
+
+            const taskId = otId_taskId.split('_')[1];
+            const key = `${meta.type}_${meta.power}_${meta.rpm}_${taskId}`.toLowerCase().replace(/\s+/g, '_');
+
+            if (!historicalGroups[key]) {
+                historicalGroups[key] = {
+                    type: meta.type,
+                    power: meta.power,
+                    rpm: meta.rpm,
+                    taskId: taskId,
+                    taskLabel: meta.taskLabel,
+                    totalTime: 0,
+                    count: 0
+                };
+            }
+
+            historicalGroups[key].totalTime += totalTime;
+            historicalGroups[key].count += 1; // Aquí cada "count" es una OT real completa
+        });
+
+        return Object.entries(historicalGroups).map(([key, g]) => ({
+            key,
+            type: g.type,
+            power: g.power,
+            rpm: g.rpm,
+            taskId: g.taskId,
+            taskLabel: g.taskLabel,
+            avgTime: (g.totalTime / g.count) / 3600,
+            caseCount: g.count,
+            existingV2: v2Keys.has(key)
+        })).sort((a, b) => b.caseCount - a.caseCount); // Mostrar primero los que tienen más casos
+
+    } catch (error) {
+        console.error("Error analyzing historical tasks:", error);
+        throw error;
+    }
+}
+
+export async function saveHistoricalStatsSummary(data: any[]): Promise<void> {
+    try {
+        await waitForAuth();
+        const ref = doc(db, 'stats', 'times_lab_summary');
+        await setDoc(ref, {
+            data,
+            lastUpdate: Date.now(),
+            version: 1
+        });
+    } catch (error) {
+        console.error("Error saving stats summary:", error);
+    }
+}
+
+export async function getHistoricalStatsSummary(): Promise<any[]> {
+    try {
+        await waitForAuth();
+        const ref = doc(db, 'stats', 'times_lab_summary');
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+            return snap.data().data || [];
+        }
+        return [];
+    } catch (error) {
+        console.error("Error getting stats summary:", error);
+        return [];
+    }
+}
+
+/**
+ * Obtiene las últimas 5 tareas finalizadas de una combinación específica para auditoría
+ */
+export async function getTaskAuditHistory(type: string, power: string, rpm: string, taskId: string) {
+    try {
+        const tasksRef = collection(db, 'tasks');
+        const q = query(tasksRef, where('status', '==', 'Finalizada'), orderBy('finishedAt', 'desc'), limit(150));
+        const snap = await getDocs(q);
+        
+        const history: any[] = [];
+        
+        for (const taskDoc of snap.docs) {
+            if (history.length >= 5) break;
+            
+            const t = taskDoc.data() as any;
+            if (t.details?.task !== taskId) continue;
+            
+            // Filtro de ruido
+            if ((t.accumulatedTime || 0) < 0.166) continue;
+
+            const otRef = doc(db, 'ots', t.otId);
+            const otSnap = await getDoc(otRef);
+            if (!otSnap.exists()) continue;
+            const ot = otSnap.data() as any;
+
+            const normRpm = normalizeRpm(ot.rpm);
+            if (
+                ot.type?.toLowerCase() === type.toLowerCase() &&
+                ot.power === power &&
+                normRpm === rpm
+            ) {
+                history.push({
+                    otId: ot.id,
+                    otNumber: ot.otNumber || ot.id.substring(0, 8),
+                    date: t.finishedAt ? format(t.finishedAt, 'dd/MM/yy') : 'N/D',
+                    realTime: t.accumulatedTime || 0,
+                    finishedAt: t.finishedAt
+                });
+            }
+        }
+        
+        return history.sort((a, b) => (a.finishedAt || 0) - (b.finishedAt || 0));
+    } catch (error) {
+        console.error("Error fetching audit history:", error);
+        return [];
+    }
+}
+
+export async function getIdealTimesV2(): Promise<IdealTimeV2[]> {
+    try {
+        await waitForAuth();
+        const snapshot = await getDocs(IdealTimesV2Collection);
+        return snapshot.docs.map(doc => doc.data() as IdealTimeV2);
+    } catch (error) {
+        console.error("Error getting ideal times V2: ", error);
+        return [];
+    }
+}
+
+/**
+ * Normaliza las RPM para agrupar valores cercanos (ej: 1450 -> 1500)
+ */
+export function normalizeRpm(rpm: string): string {
+    const value = parseInt(rpm, 10);
+    if (isNaN(value)) return rpm;
+    const standards = [750, 1000, 1500, 3000];
+    for (const std of standards) {
+        const diff = Math.abs(value - std);
+        if (diff / std <= 0.05) return std.toString();
+    }
+    return rpm;
+}
+
+/**
+ * LÓGICA DE BÚSQUEDA HÍBRIDA (PLAN MAESTRO)
+ * 1. Busca en V2 (Matriz multivariable)
+ * 2. Si no existe, busca en V1 (Solo potencia)
+ * 3. Si no existe en V1 y es otro equipo, busca en V1 bajo "Motor" como fallback final.
+ */
+export async function getTaskIdealTime(ot: OT, taskId: string): Promise<{ time: number | null, isV2: boolean, isFallback: boolean }> {
+    try {
+        const normRpm = normalizeRpm(ot.rpm);
+        const normType = normalizeText(ot.type || '');
+        const v2Id = `${normType}_${ot.power}_${normRpm}_${taskId}`.toLowerCase().replace(/\s+/g, '_');
+        
+        // 1. Capa 1: Matriz V2 (Alta Precisión)
+        const v2Snap = await getDoc(doc(IdealTimesV2Collection, v2Id));
+        if (v2Snap.exists()) {
+            const data = v2Snap.data() as IdealTimeV2;
+            return { time: data.time, isV2: true, isFallback: data.isFallback };
+        }
+
+        // 2. Capa 2: Colección V1 (Historial Depurado IdealTimes)
+        const v1Id = `${ot.power}-${taskId}`;
+        const v1Snap = await getDoc(doc(IdealTimesCollection, v1Id));
+        if (v1Snap.exists()) {
+            return { time: (v1Snap.data() as IdealTime).time, isV2: false, isFallback: false };
+        }
+
+        // 3. Capa 3: constants.ts (Último recurso referencial)
+        const fallbackValue = (suggestedTimes[ot.power] && suggestedTimes[ot.power][taskId]) || null;
+        return { time: fallbackValue, isV2: false, isFallback: true };
+    } catch (error) {
+        console.error("Error calculating hybrid ideal time:", error);
+        return { time: null, isV2: false, isFallback: false };
     }
 }
 

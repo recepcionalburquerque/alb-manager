@@ -240,6 +240,7 @@ export interface CurrentTaskInfo {
   suspensionTimestamp?: number;
   origin?: 'rework' | 'outsourced';
   imageUrls?: string[];
+  isRework?: boolean;
 }
 
 export interface AuthorizationRequest extends CurrentTaskInfo {
@@ -316,6 +317,21 @@ export interface IdealTime {
     power: string;
     task: string; // The human-readable task label
     time: number | null;
+}
+
+export interface IdealTimeV2 {
+    id: string; // Composite key: TIPO_POTENCIA_RPM_TAREA (normalized)
+    equipmentType: string;
+    power: string;
+    rpm: string;
+    taskId: string;
+    taskLabel: string;
+    time: number; // in hours
+    isFallback: boolean;
+    capturedAt: number;
+    capturedBy: string;
+    sourceOtId?: string;
+    version: number;
 }
 
 export type OrderStatus = 'Nuevo' | 'Aprobado' | 'En Presupuesto' | 'Presupuestado' | 'Rechazado' | 'Cancelado';

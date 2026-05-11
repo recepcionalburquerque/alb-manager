@@ -159,7 +159,8 @@ export function DashboardNav() {
     items: [
       { href: '/dashboard/admin/users', label: 'Usuarios', icon: Users },
       { href: '/dashboard/admin/clients', label: 'Clientes', icon: Building2 },
-      { href: '/dashboard/admin/ideal-times', label: 'Tiempos Ideales', icon: Clock },
+      { href: '/dashboard/admin/ideal-times', label: 'Tiempos Ideales (V1)', icon: Clock },
+      { href: '/dashboard/admin/ideal-times-lab', label: 'Laboratorio de Tiempos (V2)', icon: Microscope },
       { href: '/dashboard/admin/records-editor-ot', label: 'Editor Registros (OT)', icon: FileClock },
       { href: '/dashboard/admin/records-editor-operator', label: 'Editor Registros (Personal)', icon: FileClock },
       { href: '/dashboard/admin/debug', label: 'Soporte Técnico', icon: Bug },
@@ -171,7 +172,6 @@ export function DashboardNav() {
           { href: '/dashboard/admin/bench-terminal', label: 'Terminal de Banco', icon: Tablet },
           { href: '/dashboard/admin/sections-mockup', label: 'Calculadora Secciones', icon: Calculator },
           { href: '/dashboard/admin/costs-mockup', label: 'Simulador de Costos', icon: HandCoins },
-          { href: '/dashboard/admin/times-lab-mockup', label: 'Lab de Tiempos', icon: Microscope },
         ]
       }
     ]

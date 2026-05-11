@@ -5,7 +5,13 @@ import { useState, useEffect, useMemo, useTransition, useCallback } from 'react'
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, MoreHorizontal, Ban, UserCircle, LayoutGrid, List, Printer, Zap, FileText, ClipboardList } from "lucide-react";
+import { 
+    PlusCircle, FileEdit, Trash2, FileUp, Search, SlidersHorizontal, FileDown, Loader2, 
+    CheckCircle, History, User, Calendar as CalendarIcon, Truck, PenSquare, ChevronDown, 
+    Wrench, CopyPlus, Info, Clock, Handshake, Camera, X, Phone, DollarSign, Tag, Check, 
+    MoreHorizontal, Ban, UserCircle, LayoutGrid, List, Printer, Zap, FileText, 
+    ClipboardList, Microscope, Filter, XCircle, FileType, ArrowRight
+} from "lucide-react";
 import { OtForm } from "@/components/ot-form";
 import { OtImporter } from "@/components/ot-importer";
 import { SparePartsVoucher, IdealTime, CurrentTaskInfo, OT, Priority, OTMilestones } from '@/lib/types';
@@ -24,7 +30,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetFo
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt, uploadEntryImageToOt, publishForQuotation } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt, uploadEntryImageToOt, publishForQuotation, getAppSettings, saveAppSettings, getTaskIdealTime } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, deleteField as firestoreDeleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -33,13 +39,14 @@ import { es } from 'date-fns/locale';
 import { userDatabase } from '@/lib/mock-data';
 import { PriorityIcon } from '@/components/priority-icon';
 import { ServiceForm } from '@/components/service-form';
-import { cn, normalizeText } from '@/lib/utils';
+import { cn, normalizeText, formatHoursAndMinutes } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Calendar } from '@/components/ui/calendar';
 import { ImageGalleryDialog } from '@/components/ImageGalleryDialog';
 import { availableTasks as allAvailableTasks, internalTasks } from '@/lib/constants';
 import { useIsMobile } from '@/hooks/use-mobile';
 import Link from 'next/link';
+import { LabCaptureDialog } from '@/components/LabCaptureDialog';
 
 
 const OTS_PER_PAGE = 10;
@@ -1084,26 +1091,62 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
     };
 
     const groupedTasks = useMemo(() => {
-        const groups: Record<string, { label: string, instances: CurrentTaskInfo[] }> = {};
+        const groups: Record<string, { id: string, label: string, isRework: boolean, instances: CurrentTaskInfo[] }> = {};
         tasks.forEach(t => {
-            const type = t.details.task;
-            if (!groups[type]) groups[type] = { label: t.taskName || 'Tarea', instances: [] };
-            groups[type].instances.push(t);
+            const taskId = t.details.task;
+            const isRework = t.isRework || false;
+            const groupKey = isRework ? `${taskId}_rework` : taskId;
+            
+            if (!groups[groupKey]) {
+                groups[groupKey] = { 
+                    id: taskId, 
+                    label: isRework ? `Re-trabajo (${t.taskName || 'Tarea'})` : (t.taskName || 'Tarea'), 
+                    isRework,
+                    instances: [] 
+                };
+            }
+            groups[groupKey].instances.push(t);
         });
 
-        return allAvailableTasks
-            .filter(at => groups[at.id])
-            .map(at => {
-                const g = groups[at.id];
+        // Ordenamos para que las originales aparezcan antes que los re-trabajos
+        return Object.values(groups)
+            .sort((a, b) => {
+                if (a.isRework === b.isRework) return a.label.localeCompare(b.label);
+                return a.isRework ? 1 : -1;
+            })
+            .map(g => {
                 const latest = g.instances.sort((a, b) => b.uniqueId.localeCompare(a.uniqueId))[0];
                 return {
+                    id: g.id,
                     label: g.label,
                     count: g.instances.length,
                     status: latest.status,
-                    assignedTo: latest.userId ? (latest.userId === 'tercerizado' ? 'Tercerizado' : userDatabase.users.find(u => u.id === latest.userId)?.name) : 'Sin asignar'
+                    assignedTo: latest.userId ? (latest.userId === 'tercerizado' ? 'Tercerizado' : userDatabase.users.find(u => u.id === latest.userId)?.name) : 'Sin asignar',
+                    instances: g.instances,
+                    isRework: g.isRework
                 };
             });
     }, [tasks]);
+
+    const [labIdealTimes, setLabIdealTimes] = useState<Record<string, { time: number | null, isV2: boolean, isFallback: boolean }>>({});
+    const [isLabDialogOpen, setIsLabDialogOpen] = useState(false);
+    const [selectedLabTask, setSelectedLabTask] = useState<{ taskId: string, real: number, ideal: number | null, isV2: boolean } | null>(null);
+
+    const refreshIdeals = useCallback(async () => {
+        if (!ot || tasks.length === 0) return;
+        const results: Record<string, any> = {};
+        const taskIds = Array.from(new Set(tasks.map(t => t.details.task)));
+        for (const taskId of taskIds) {
+            results[taskId] = await getTaskIdealTime(ot, taskId);
+        }
+        setLabIdealTimes(results);
+    }, [ot, tasks]);
+
+    useEffect(() => {
+        if (open) {
+            refreshIdeals();
+        }
+    }, [open, refreshIdeals]);
 
     if (!ot) return null;
     const isAdmin = userRole === 'Administrador' || userRole === 'Comprador';
@@ -1187,21 +1230,95 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                     <div className="space-y-4">
                         <h4 className="text-sm font-bold flex items-center gap-2"><Clock className="h-4 w-4" /> Estado del Taller (Flujo Lógico)</h4>
                         <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2">
-                            {groupedTasks.length > 0 ? groupedTasks.map((t, i) => (
-                                <div key={i} className="flex items-center justify-between text-xs p-2 border rounded bg-card shadow-sm">
-                                    <div className="flex-1">
-                                        <p className="font-semibold">{t.label} {t.count > 1 && <span className="text-primary font-bold">({t.count})</span>}</p>
-                                        <p className="text-muted-foreground text-[10px]">{t.assignedTo}</p>
-                                    </div>
-                                    <Badge variant="outline" className={cn("text-[10px] h-5 border", getTaskStatusColor(t.status))}>
-                                        {t.status === 'Finalizada' ? 'Listo' : t.status === 'Pendiente' ? 'Pendiente' : 'En Curso'}
-                                    </Badge>
-                                </div>
-                            )) : <p className="text-xs text-muted-foreground text-center py-4 italic">No hay tareas definidas.</p>}
+                                {groupedTasks.length > 0 ? groupedTasks.map((t, i) => {
+                                    const taskId = t.id; // En groupedTasks el id es el taskId
+                                    const idealData = labIdealTimes[taskId] || { time: null, isV2: false, isFallback: false };
+                                    const realTimeInHours = t.instances.reduce((acc: number, curr: any) => acc + (curr.accumulatedTime || 0), 0) / 3600;
+                                    
+                                    // Condición de captura del Plan Maestro
+                                    const needsCapture = !idealData.time || 
+                                                        (idealData.time > 0 && Math.abs(realTimeInHours - idealData.time) / idealData.time > 0.15);
+
+                                    return (
+                                        <div key={i} className="group flex flex-col p-3 border rounded bg-card shadow-sm hover:border-primary/30 transition-all">
+                                            <div className="flex items-center justify-between text-xs mb-2">
+                                                <div className="flex-1">
+                                                    <p className="font-semibold flex items-center gap-2">
+                                                        {t.label} 
+                                                        {t.count > 1 && <span className="text-primary font-bold">({t.count})</span>}
+                                                        {idealData.isV2 && !idealData.isFallback && <Badge className="h-4 px-1 text-[8px] bg-primary/10 text-primary border-none">V2</Badge>}
+                                                    </p>
+                                                    <p className="text-muted-foreground text-[10px]">{t.assignedTo}</p>
+                                                </div>
+                                                <Badge variant="outline" className={cn("text-[10px] h-5 border", getTaskStatusColor(t.status))}>
+                                                    {t.status === 'Finalizada' ? 'Listo' : t.status === 'Pendiente' ? 'Pendiente' : 'En Curso'}
+                                                </Badge>
+                                            </div>
+                                            
+                                            <div className="flex items-center justify-between border-t pt-2 mt-1">
+                                                <div className="flex items-center gap-4 text-[10px] font-mono">
+                                                    <div className="flex flex-col">
+                                                        <span className="opacity-50 uppercase text-[8px]">T. Real</span>
+                                                        <span className="font-bold">{formatHoursAndMinutes(realTimeInHours)}</span>
+                                                    </div>
+                                                    <div className="flex flex-col">
+                                                        <span className="opacity-50 uppercase text-[8px]">T. Esperado</span>
+                                                        <span className={cn(
+                                                            "font-bold",
+                                                            !idealData.isV2 && "italic text-muted-foreground"
+                                                        )}>
+                                                            {idealData.time ? formatHoursAndMinutes(idealData.time) : 'N/A'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                
+                                                {isAdmin && needsCapture && t.status === 'Finalizada' && !t.isRework && (
+                                                    <TooltipProvider>
+                                                        <Tooltip>
+                                                            <TooltipTrigger asChild>
+                                                                <Button 
+                                                                    variant="ghost" 
+                                                                    size="icon" 
+                                                                    className="h-8 w-8 text-primary bg-primary/5 hover:bg-primary/20 rounded-full"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setSelectedLabTask({
+                                                                            taskId: taskId,
+                                                                            real: realTimeInHours,
+                                                                            ideal: idealData.time,
+                                                                            isV2: idealData.isV2
+                                                                        });
+                                                                        setIsLabDialogOpen(true);
+                                                                    }}
+                                                                >
+                                                                    <Microscope className="h-4 w-4" />
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>Establecer Estándar Lab</TooltipContent>
+                                                        </Tooltip>
+                                                    </TooltipProvider>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                }) : <p className="text-xs text-muted-foreground text-center py-4 italic">No hay tareas definidas.</p>}
                         </div>
                     </div>
 
                     <Separator />
+
+                    {selectedLabTask && ot && (
+                        <LabCaptureDialog 
+                            open={isLabDialogOpen}
+                            onOpenChange={setIsLabDialogOpen}
+                            ot={ot}
+                            taskId={selectedLabTask.taskId}
+                            realTimeHours={selectedLabTask.real}
+                            currentIdealHours={selectedLabTask.ideal}
+                            isV2={selectedLabTask.isV2}
+                            onSuccess={refreshIdeals}
+                        />
+                    )}
 
                     <div className="space-y-4">
                         <h4 className="text-sm font-bold flex items-center gap-2"><DollarSign className="h-4 w-4" /> Información Comercial</h4>
