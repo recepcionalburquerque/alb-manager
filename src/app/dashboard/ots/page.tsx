@@ -1235,8 +1235,8 @@ function OtDetailSheet({ ot, open, onOpenChange, userRole, onUpdate, allTasks }:
                                     const idealData = labIdealTimes[taskId] || { time: null, isV2: false, isFallback: false };
                                     const realTimeInHours = t.instances.reduce((acc: number, curr: any) => acc + (curr.accumulatedTime || 0), 0) / 3600;
                                     
-                                    // Condición de captura del Plan Maestro
-                                    const needsCapture = !idealData.time || 
+                                    // Condición de captura: Si no es V2, o si no hay tiempo, o si hay una discrepancia mayor al 15%
+                                    const needsCapture = !idealData.isV2 || !idealData.time || 
                                                         (idealData.time > 0 && Math.abs(realTimeInHours - idealData.time) / idealData.time > 0.15);
 
                                     return (

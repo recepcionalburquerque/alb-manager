@@ -12,7 +12,7 @@ import {
     Database, History, Check, Info, TrendingUp, AlertCircle,
     Activity, Gauge, Plus, Zap, Clock
 } from "lucide-react";
-import { getIdealTimesV2, normalizeRpm, analyzeHistoricalTasks, saveIdealTimeV2, getTaskAuditHistory, getIdealTimes, deleteIdealTimeV2, getHistoricalStatsSummary, saveHistoricalStatsSummary } from '@/lib/firestore';
+import { getIdealTimesV2, normalizeRpm, analyzeHistoricalTasks, saveIdealTimeV2, getTaskAuditHistory, getIdealTimes, deleteIdealTimeV2, getHistoricalStatsSummary, saveHistoricalStatsSummary, generateV2Key } from '@/lib/firestore';
 import { IdealTimeV2 } from '@/lib/types';
 import { availableTasks, equipmentTypes as masterEquipmentTypes, rpmOptions, suggestedTimes } from '@/lib/constants';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -164,26 +164,17 @@ export default function IdealTimesLabPage() {
         if (!manualStandard.time) return;
         setLoading(true);
         try {
-            const taskId = manualStandard.taskId;
-            // Traductor de IDs viejos a nuevos para evitar truncados
-            const legacyMap: Record<string, string> = {
-                'armado': 'armado_ensayos',
-                'cortado': 'cortado_aislado',
-                'desarmado': 'desarmado_presupuesto',
-                'raspado': 'raspado_armado_bornera',
-                'inspeccion': 'inspeccion_ensayos_informes'
-            };
-            const normalizedTaskId = legacyMap[taskId] || taskId;
-            const taskLabel = availableTasks.find(t => t.id === normalizedTaskId)?.label || taskId;
+            const key = generateV2Key(manualStandard.type, manualStandard.power, manualStandard.rpm, manualStandard.taskId);
             
-            const key = `${manualStandard.type}_${manualStandard.power}_${manualStandard.rpm}_${normalizedTaskId}`.toLowerCase().replace(/\s+/g, '_');
-            
+            const taskObj = availableTasks.find(t => t.id === manualStandard.taskId);
+            const taskLabel = taskObj?.label || manualStandard.taskId;
+
             const ideal: IdealTimeV2 = {
                 id: key,
                 equipmentType: manualStandard.type,
                 power: manualStandard.power,
                 rpm: manualStandard.rpm,
-                taskId: normalizedTaskId, // Guardamos siempre el ID oficial
+                taskId: manualStandard.taskId, 
                 taskLabel: taskLabel,
                 time: parseFloat(manualStandard.time),
                 isFallback: false,
@@ -205,19 +196,13 @@ export default function IdealTimesLabPage() {
 
     const handleEdit = (s: IdealTimeV2) => {
         // Normalización agresiva para que los Selects reconozcan los valores
-        const legacyMap: Record<string, string> = {
-            'armado': 'armado_ensayos',
-            'cortado': 'cortado_aislado',
-            'desarmado': 'desarmado_presupuesto',
-            'raspado': 'raspado_armado_bornera',
-            'inspeccion': 'inspeccion_ensayos_informes'
-        };
+        // No necesitamos legacyMap aquí ya que generateV2Key lo maneja internamente
 
         // Normalizar Tipo (Capitalize)
         const normalizedType = s.equipmentType.charAt(0).toUpperCase() + s.equipmentType.slice(1).toLowerCase();
         
         // Normalizar Tarea
-        const normalizedTaskId = legacyMap[s.taskId] || s.taskId;
+        const normalizedTaskId = s.taskId;
 
         setManualStandard({
             type: normalizedType,
@@ -251,29 +236,20 @@ export default function IdealTimesLabPage() {
             const v1Standards = await getIdealTimes();
             let count = 0;
             for (const s of v1Standards) {
-                const taskId = s.id.split('-')[1];
-                const power = s.id.split('-')[0];
-                
-                // Sembrar para 1500 y 3000
-                const rpms = ['1500', '3000'];
-                const legacyMap: Record<string, string> = {
-                    'armado': 'armado_ensayos',
-                    'cortado': 'cortado_aislado',
-                    'desarmado': 'desarmado_presupuesto',
-                    'raspado': 'raspado_armado_bornera',
-                    'inspeccion': 'inspeccion_ensayos_informes'
-                };
-                const normalizedTaskId = legacyMap[taskId] || taskId;
-                const taskLabel = availableTasks.find(t => t.id === normalizedTaskId)?.label || normalizedTaskId;
+                const [power, taskId] = s.id.split('-');
+                if (!power || !taskId) continue;
 
-                for (const rpm of rpms) {
-                    const key = `motor_${power}_${rpm}_${normalizedTaskId}`.toLowerCase().replace(/\s+/g, '_');
+                const taskObj = availableTasks.find(t => t.id === taskId);
+                const taskLabel = taskObj?.label || taskId;
+                
+                for (const rpm of ['1500', '3000']) {
+                    const key = generateV2Key('Motor', power, rpm, taskId);
                     const ideal: IdealTimeV2 = {
                         id: key,
                         equipmentType: 'Motor',
                         power: power,
                         rpm: rpm,
-                        taskId: normalizedTaskId,
+                        taskId: taskId,
                         taskLabel: taskLabel,
                         time: s.time ?? 0,
                         isFallback: false,

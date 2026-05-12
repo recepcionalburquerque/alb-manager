@@ -13,7 +13,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from '@/components/ui/badge';
 import { formatHoursAndMinutes, calculateEffectiveTime } from '@/lib/utils';
 import { userDatabase } from '@/lib/mock-data';
-import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, finishCollaborativeTask, reEvaluateOtStatus, updateOt, endActivity, addDoc, collection, getTasksForOt, startActivity, recordWorkSession } from '@/lib/firestore';
+import { getCurrentTaskForUser, updateTask, completeTask, getOts, createAuthorizationRequest, finishCollaborativeTask, reEvaluateOtStatus, updateOt, endActivity, addDoc, collection, getTasksForOt, startActivity, recordWorkSession, getTaskIdealTime } from '@/lib/firestore';
 import { onSnapshot, doc, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAppSettings } from '@/hooks/use-app-settings';
@@ -48,6 +48,7 @@ export default function CurrentTaskPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isProcessing, setIsProcessing] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
+    const [suggestedTime, setSuggestedTime] = useState<number | null>(null);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
     const [isSyncPaused, setIsSyncPaused] = useState(false);
     const appSettings = useAppSettings(); // Obtener configuración global
@@ -307,6 +308,13 @@ export default function CurrentTaskPage() {
                 setRejectionCountdown(10);
             } else {
                 setCurrentTaskInfo(taskFromDb);
+            }
+
+            // Actualizar tiempo sugerido con lógica híbrida
+            if (taskFromDb.details) {
+                getTaskIdealTime(taskFromDb.details as any, taskFromDb.details.task).then(res => {
+                    setSuggestedTime(res.time);
+                });
             }
         }, (error) => {
             console.error("Error listening to task updates:", error);
@@ -570,7 +578,7 @@ export default function CurrentTaskPage() {
                 key={currentTaskInfo.uniqueId}
                 taskInfo={currentTaskInfo}
                 taskName={selectedTaskLabel}
-                suggestedTime={currentTaskInfo.suggestedTime}
+                suggestedTime={suggestedTime}
                 onAction={onAction}
                 finishButtonText='Finalizar Tarea'
                 isBatchTask={false}

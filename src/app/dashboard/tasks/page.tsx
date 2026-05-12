@@ -17,7 +17,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Textarea } from '@/components/ui/textarea';
-import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, startActivity, addDoc, collection, doc, setDoc, updateOt, getTasksForOt } from '@/lib/firestore';
+import { getOts, getCompletedTasksForUser, getCurrentTaskForUser, startTask, getClients, startActivity, addDoc, collection, doc, setDoc, updateOt, getTasksForOt, getTaskIdealTime } from '@/lib/firestore';
 import { getDocs, query, where, or, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -48,6 +48,7 @@ export default function TasksPage() {
   const [isPending, startTransition] = useTransition();
 
   const [tasksForSelectedOt, setTasksForSelectedOt] = useState<CurrentTaskInfo[]>([]);
+  const [isCalculatingTime, setIsCalculatingTime] = useState(false);
 
   const { toast } = useToast();
   const router = useRouter();
@@ -133,14 +134,19 @@ export default function TasksPage() {
 
 
   useEffect(() => {
-    if (foundOt?.power && formData.task) {
-      const idealTimeId = `${foundOt.power}-${formData.task}`;
-      const time = idealTimesMap.get(idealTimeId)?.time ?? null;
-      setFormData(prev => ({ ...prev, suggestedTime: time }));
+    if (foundOt && formData.task) {
+      setIsCalculatingTime(true);
+      getTaskIdealTime(foundOt, formData.task).then(res => {
+          setFormData(prev => ({ ...prev, suggestedTime: res.time }));
+          setIsCalculatingTime(false);
+      }).catch(() => {
+          setIsCalculatingTime(false);
+      });
     } else {
        setFormData(prev => ({ ...prev, suggestedTime: null }));
+       setIsCalculatingTime(false);
     }
-  }, [foundOt, formData.task, idealTimesMap]);
+  }, [foundOt, formData.task]);
 
   useEffect(() => {
       const query = otSearchQuery.trim().toLowerCase();
@@ -306,12 +312,20 @@ export default function TasksPage() {
 
 
   const handleFormChange = (field: keyof (OT & {task: string, uniqueTaskId: string}), value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-     if(field === 'uniqueTaskId') {
+    if(field === 'uniqueTaskId') {
         const selectedTask = tasksForSelectedOt.find(t => t.uniqueId === value);
         if (selectedTask) {
-            setFormData(prev => ({...prev, task: selectedTask.details.task, suggestedTime: selectedTask.suggestedTime}));
+            // Limpiamos el tiempo anterior para evitar el "delay" con datos viejos
+            setIsCalculatingTime(true);
+            setFormData(prev => ({
+                ...prev, 
+                uniqueTaskId: value, 
+                task: selectedTask.details.task, 
+                suggestedTime: null 
+            }));
         }
+    } else {
+        setFormData(prev => ({ ...prev, [field]: value }));
     }
   };
   
@@ -533,10 +547,16 @@ export default function TasksPage() {
                                 </SelectContent>
                             </Select>
                         </div>
-                         <div className="grid gap-2 items-center">
+                             <div className="grid gap-2 items-center">
                             <Label>Tiempo Sugerido</Label>
                             <div className="h-10 flex items-center px-3 rounded-md border border-input bg-background text-sm">
-                                {formatHoursAndMinutes(formData.suggestedTime)}
+                                {isCalculatingTime ? (
+                                    <div className="flex items-center gap-2 text-muted-foreground italic">
+                                        <Loader2 className="h-3 w-3 animate-spin" /> Buscando estándar...
+                                    </div>
+                                ) : (
+                                    formatHoursAndMinutes(formData.suggestedTime)
+                                )}
                             </div>
                         </div>
                     </div>

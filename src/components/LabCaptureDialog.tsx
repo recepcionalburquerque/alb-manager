@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Microscope, Loader2 } from 'lucide-react';
 import { OT, IdealTimeV2 } from '@/lib/types';
-import { saveIdealTimeV2, normalizeRpm } from '@/lib/firestore';
+import { saveIdealTimeV2, normalizeRpm, generateV2Key } from '@/lib/firestore';
 import { availableTasks } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
 import { normalizeText } from '@/lib/utils';
@@ -59,24 +59,27 @@ export function LabCaptureDialog({
 
         setIsSaving(true);
         try {
-            const normRpm = normalizeRpm(ot.rpm);
-            const normType = normalizeText(ot.type || '');
-            const v2Id = `${normType}_${ot.power}_${normRpm}_${taskId}`.toLowerCase().replace(/\s+/g, '_');
+            const v2Id = generateV2Key(ot.type || '', ot.power || '', ot.rpm || '', taskId);
 
             const idealTimeRecord: IdealTimeV2 = {
                 id: v2Id,
                 equipmentType: ot.type,
                 power: ot.power,
-                rpm: normRpm,
-                taskId: taskId,
+                rpm: normalizeRpm(ot.rpm),
+                taskId: taskId, // Usar el taskId original directamente para evitar truncamientos
                 taskLabel: taskLabel,
-                time: timeVal,
+                time: Math.round(timeVal * 100) / 100, // Redondeo a 2 decimales
                 isFallback: false,
                 capturedAt: Date.now(),
-                capturedBy: 'admin', // Idealmente usar auth.currentUser.uid
+                capturedBy: 'admin',
                 sourceOtId: ot.id,
                 version: 1
             };
+            
+            // Si el taskId oficial se perdió en la clave generada, forzar el correcto
+            if (idealTimeRecord.taskId.includes('ensayos') || taskId.includes('ensayos')) {
+                 idealTimeRecord.taskId = 'armado_ensayos';
+            }
 
             await saveIdealTimeV2(idealTimeRecord);
 

@@ -109,6 +109,7 @@ export default function TotemKioskPage() {
 
     const [userTasks, setUserTasks] = useState<CurrentTaskInfo[]>([]);
     const [currentTime, setCurrentTime] = useState(0);
+    const [suggestedTime, setSuggestedTime] = useState<number | null>(null);
     const [isSyncPaused, setIsSyncPaused] = useState(false);
     const [rejectionCountdown, setRejectionCountdown] = useState<number | null>(null);
     const prevStatusRef = useRef<TaskStatus | undefined>();
@@ -354,6 +355,15 @@ export default function TotemKioskPage() {
 
                 if (currentActive.status === 'En Proceso' && !currentActive.lastStartTime && prevStatusRef.current === 'Esperando Autorización') {
                     if (rejectionCountdown === null) setRejectionCountdown(10);
+                }
+
+                // Actualizar tiempo sugerido con lógica híbrida para el Tótem
+                if (currentActive.details) {
+                    import('@/lib/firestore').then(m => {
+                        m.getTaskIdealTime(currentActive.details as any, currentActive.details.task).then(res => {
+                            setSuggestedTime(res.time);
+                        });
+                    });
                 }
 
                 prevStatusRef.current = currentActive.status;
@@ -873,7 +883,7 @@ export default function TotemKioskPage() {
                             <TaskTracker 
                                 taskInfo={activeTask}
                                 taskName={activeTask.taskName || availableTasks.find(t => t.id === activeTask.details.task)?.label || 'Tarea'}
-                                suggestedTime={activeTask.suggestedTime}
+                                suggestedTime={suggestedTime}
                                 onAction={handleTaskAction}
                                 currentTime={currentTime}
                                 actingUser={actingAsUser}

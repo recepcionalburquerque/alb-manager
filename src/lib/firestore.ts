@@ -386,7 +386,7 @@ export async function analyzeHistoricalTasks(): Promise<Array<{
             if (!meta) return;
 
             const taskId = otId_taskId.split('_')[1];
-            const key = `${meta.type}_${meta.power}_${meta.rpm}_${taskId}`.toLowerCase().replace(/\s+/g, '_');
+            const key = generateV2Key(meta.type, meta.power, meta.rpm, taskId);
 
             if (!historicalGroups[key]) {
                 historicalGroups[key] = {
@@ -525,6 +525,39 @@ export function normalizeRpm(rpm: string): string {
 }
 
 /**
+ * Genera una clave única y robusta para la Matriz V2
+ * Normaliza tipo, potencia, rpm y tarea para evitar discrepancias por espacios o mayúsculas.
+ */
+export function generateV2Key(type: string, power: string, rpm: string, taskId: string): string {
+    const clean = (text: string) => {
+        if (!text) return "";
+        // Normalización ultra-agresiva
+        return normalizeText(text.toString())
+            .toLowerCase()
+            .trim()
+            .replace(/\s+/g, '_')
+            .replace(/[^a-z0-9._]/g, '')
+            .replace(/_+/g, '_')
+            .replace(/^_+|_+$/g, ''); 
+    };
+    
+    // Traductor de IDs de tareas legado
+    const legacyMap: Record<string, string> = {
+        'armado': 'armado_ensayos',
+        'cortado': 'cortado_aislado',
+        'desarmado': 'desarmado_presupuesto',
+        'raspado': 'raspado_armado_bornera',
+        'inspeccion': 'inspeccion_ensayos_informes'
+    };
+    const finalTaskId = legacyMap[taskId.toLowerCase()] || taskId.toLowerCase();
+
+    // Normalizar RPM a número puro para la llave
+    const numericRpm = normalizeRpm(rpm);
+
+    return `${clean(type)}_${clean(power)}_${numericRpm}_${clean(finalTaskId)}`;
+}
+
+/**
  * LÓGICA DE BÚSQUEDA HÍBRIDA (PLAN MAESTRO)
  * 1. Busca en V2 (Matriz multivariable)
  * 2. Si no existe, busca en V1 (Solo potencia)
@@ -532,16 +565,73 @@ export function normalizeRpm(rpm: string): string {
  */
 export async function getTaskIdealTime(ot: OT, taskId: string): Promise<{ time: number | null, isV2: boolean, isFallback: boolean }> {
     try {
-        const normRpm = normalizeRpm(ot.rpm);
-        const normType = normalizeText(ot.type || '');
-        const v2Id = `${normType}_${ot.power}_${normRpm}_${taskId}`.toLowerCase().replace(/\s+/g, '_');
+        const v2Id = generateV2Key(ot.type || '', ot.power || '', ot.rpm || '', taskId);
         
-        // 1. Capa 1: Matriz V2 (Alta Precisión)
-        const v2Snap = await getDoc(doc(IdealTimesV2Collection, v2Id));
-        if (v2Snap.exists()) {
-            const data = v2Snap.data() as IdealTimeV2;
-            return { time: data.time, isV2: true, isFallback: data.isFallback };
+        // Lista de llaves candidatas para probar (de la más probable a la más "histórica")
+        const candidates = [v2Id];
+        
+        // Variación 1: Con sufijo _rpm (Común en registros adoptados del historial)
+        const numericRpm = normalizeRpm(ot.rpm);
+        if (v2Id.includes(`_${numericRpm}_`)) {
+            candidates.push(v2Id.replace(`_${numericRpm}_`, `_${numericRpm}_rpm_`));
         }
+
+        // Variación 2: Potencia compacta (sin espacios/guiones internos)
+        const powerCompact = (ot.power || '').replace(/\s+/g, '').toLowerCase();
+        const v2IdCompact = generateV2Key(ot.type || '', powerCompact, ot.rpm || '', taskId);
+        if (!candidates.includes(v2IdCompact)) {
+            candidates.push(v2IdCompact);
+            if (v2IdCompact.includes(`_${numericRpm}_`)) {
+                candidates.push(v2IdCompact.replace(`_${numericRpm}_`, `_${numericRpm}_rpm_`));
+            }
+        }
+
+        // Variación 3: Tarea simplificada (ej: armado en lugar de armado_ensayos)
+        if (taskId.includes('_')) {
+            const simpleTask = taskId.split('_')[0];
+            const v2IdSimple = generateV2Key(ot.type || '', ot.power || '', ot.rpm || '', simpleTask);
+            if (!candidates.includes(v2IdSimple)) candidates.push(v2IdSimple);
+        }
+
+        // 1. Capa 1: Matriz V2 (Probando búsqueda por ID)
+        for (const candidateId of candidates) {
+            const v2Snap = await getDoc(doc(IdealTimesV2Collection, candidateId));
+            if (v2Snap.exists()) {
+                const data = v2Snap.data() as IdealTimeV2;
+                return { time: data.time, isV2: true, isFallback: data.isFallback };
+            }
+        }
+
+        // --- Búsqueda de Rescate (Query por Atributos) ---
+        // Si el ID falló, buscamos por los campos internos del documento
+        const qV2 = query(IdealTimesV2Collection, 
+            where('equipmentType', 'in', [ot.type, normalizeText(ot.type || '').toLowerCase()]),
+            where('power', 'in', [ot.power, (ot.power || '').replace(/\s+/g, '').toLowerCase()])
+        );
+        
+        const v2QuerySnap = await getDocs(qV2);
+        
+        // Definir alternativas de rescate solo para tareas compatibles (evitando solapamientos como desarmado/armado)
+        const taskAlternatives = [taskId.toLowerCase()];
+        const lowerTaskId = taskId.toLowerCase();
+        
+        if (lowerTaskId.startsWith('armado')) taskAlternatives.push('armado');
+        if (lowerTaskId.startsWith('cortado')) taskAlternatives.push('cortado');
+        if (lowerTaskId.startsWith('desarmado')) taskAlternatives.push('desarmado');
+        if (lowerTaskId.startsWith('raspado')) taskAlternatives.push('raspado');
+        if (lowerTaskId.startsWith('inspeccion')) taskAlternatives.push('inspeccion');
+
+        for (const docSnap of v2QuerySnap.docs) {
+            const data = docSnap.data() as IdealTimeV2;
+            const docRpm = normalizeRpm(data.rpm);
+            const targetRpm = normalizeRpm(ot.rpm);
+
+            // Solo rescatamos si la tarea del documento está en nuestra lista de alternativas específicas
+            if (docRpm === targetRpm && taskAlternatives.includes(data.taskId.toLowerCase())) {
+                return { time: data.time, isV2: true, isFallback: data.isFallback };
+            }
+        }
+        console.log(`[V2-DEBUG] No se encontró en V2. Probando fallback V1...`);
 
         // 2. Capa 2: Colección V1 (Historial Depurado IdealTimes)
         const v1Id = `${ot.power}-${taskId}`;
@@ -716,15 +806,14 @@ export async function getNextOtNumber(): Promise<string> {
 
 // Helper function to create pending tasks and return their unique IDs
 async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], idealTimes: IdealTime[], clientSpecifications: Specification[] | undefined): Promise<string[]> {
-    const idealTimesMap = new Map(idealTimes.map(it => [`${it.power}-${availableTasks.find(t => t.id === it.task)?.id}`, it.time]));
     const newPendingTaskIds: string[] = [];
 
     for (const taskId of tasksToCreate) {
         const taskDef = availableTasks.find(t => t.id === taskId);
         if (!taskDef) continue;
 
-        const idealTimeId = `${ot.power}-${taskId}`;
-        const suggestedTime = idealTimesMap.get(idealTimeId) ?? null;
+        // Capa 1, 2 y 3 unificadas
+        const { time: suggestedTime } = await getTaskIdealTime(ot, taskId);
 
         const newPendingTaskRef = doc(collection(db, 'tasks'));
         newPendingTaskIds.push(newPendingTaskRef.id);
@@ -734,7 +823,7 @@ async function createPendingTasks(batch: any, ot: OT, tasksToCreate: string[], i
             otId: ot.id,
             details: cleanUndefined({
                 ...ot,
-                status: 'Ingresado', // Ensure task details also reflect initial status
+                status: 'Ingresado',
                 task: taskId,
                 clientSpecifications: clientSpecifications || [],
             }) as OTDetails,
