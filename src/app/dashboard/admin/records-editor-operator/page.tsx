@@ -16,7 +16,7 @@ import { format, parseISO, startOfMinute } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { formatHoursAndMinutes } from '@/lib/utils';
-import { getOperatorDailyTimeline, updateTimelineEvent, deleteTimelineEvent, addTaskSession, getTasksForOtEditor } from '@/lib/firestore';
+import { getOperatorDailyTimeline, updateTimelineEvent, deleteTimelineEvent, addTaskSession, getTasksForOtEditor, onUserMetadataChange } from '@/lib/firestore';
 import type { TimelineEvent, OT, CompletedTask, User as AppUser } from '@/lib/types';
 import { DateRange } from 'react-day-picker';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -67,9 +67,21 @@ function RecordsEditorInner() {
     const [selectedOperatorId, setSelectedOperatorId] = useState<string>('');
     const [selectedDateRange, setSelectedDateRange] = useState<DateRange | undefined>(undefined);
     const [timelineData, setTimelineData] = useState<TimelineEvent[]>([]);
+    const [userMetadata, setUserMetadata] = useState<Record<string, any>>({});
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
     const { toast } = useToast();
+
+    const filteredOperators = useMemo(() => {
+        return operators.filter(op => {
+            // Priority 1: Metadata from Firestore
+            if (userMetadata[op.id]?.visibleEnTotem !== undefined) {
+                return userMetadata[op.id].visibleEnTotem;
+            }
+            // Priority 2: Fallback to mock data field
+            return op.visibleEnTotem ?? false;
+        });
+    }, [userMetadata]);
 
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [editingEvent, setEditingEvent] = useState<TimelineEvent | null>(null);
@@ -90,6 +102,13 @@ function RecordsEditorInner() {
             setSelectedDateRange({ from: today, to: today });
         }
     }, [operatorIdParam, dateParam]);
+
+    useEffect(() => {
+        const metadataUnsub = onUserMetadataChange((metadata) => {
+            setUserMetadata(metadata);
+        });
+        return () => metadataUnsub();
+    }, []);
 
     const handleSearch = useCallback(() => {
         if (!selectedOperatorId || !selectedDateRange?.from) {
@@ -205,7 +224,7 @@ function RecordsEditorInner() {
                         <Select value={selectedOperatorId} onValueChange={setSelectedOperatorId}>
                             <SelectTrigger className="w-full sm:w-[250px]"><SelectValue placeholder="Seleccione un operario" /></SelectTrigger>
                             <SelectContent>
-                                {operators.map(op => <SelectItem key={op.id} value={op.id}>{op.name}</SelectItem>)}
+                                {filteredOperators.map(op => <SelectItem key={op.id} value={op.id}>{op.name}</SelectItem>)}
                             </SelectContent>
                         </Select>
                     </div>

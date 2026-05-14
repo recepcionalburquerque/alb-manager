@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { getSuspendedTasks, reassignTask } from '@/lib/firestore';
+import { getSuspendedTasks, reassignTask, onUserMetadataChange } from '@/lib/firestore';
 import { onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -41,8 +41,20 @@ export default function CoordinatorSuspendedTasksPage() {
     const [suspendedTasks, setSuspendedTasks] = useState<SuspendedTask[]>([]);
     const [selectedTask, setSelectedTask] = useState<SuspendedTask | null>(null);
     const [selectedOperator, setSelectedOperator] = useState<string>('');
+    const [userMetadata, setUserMetadata] = useState<Record<string, any>>({});
     const [isReassignDialogOpen, setIsReassignDialogOpen] = useState(false);
     const { toast } = useToast();
+
+    const filteredOperators = useMemo(() => {
+        return operators.filter(op => {
+            // Priority 1: Metadata from Firestore
+            if (userMetadata[op.id]?.visibleEnTotem !== undefined) {
+                return userMetadata[op.id].visibleEnTotem;
+            }
+            // Priority 2: Fallback to mock data field
+            return op.visibleEnTotem ?? false;
+        });
+    }, [userMetadata]);
     
     useEffect(() => {
         const q = query(collection(db, 'tasks'), where('status', '==', 'Suspendida'));
@@ -52,7 +64,14 @@ export default function CoordinatorSuspendedTasksPage() {
             setSuspendedTasks(tasks);
         });
 
-        return () => unsubscribe();
+        const metadataUnsub = onUserMetadataChange((metadata) => {
+            setUserMetadata(metadata);
+        });
+
+        return () => {
+            unsubscribe();
+            metadataUnsub();
+        };
     }, []);
 
     const getUserName = (userId: string) => {
@@ -210,7 +229,7 @@ export default function CoordinatorSuspendedTasksPage() {
                                     <SelectValue placeholder="Elija un operario de destino" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {operators.map(op => (
+                                    {filteredOperators.map(op => (
                                         <SelectItem key={op.id} value={op.id} disabled={op.id === selectedTask?.userId}>
                                             {op.name}
                                         </SelectItem>

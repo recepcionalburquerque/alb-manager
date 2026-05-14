@@ -30,7 +30,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetFo
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import * as XLSX from 'xlsx';
-import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt, uploadEntryImageToOt, publishForQuotation, getAppSettings, saveAppSettings, getTaskIdealTime } from '@/lib/firestore';
+import { addOt as addOtToDb, updateOt, deleteOtWithTasks, getIdealTimes, forceOtStatus, addDoc, collection as firestoreCollection, doc, setDoc, addExternalService, addReworkTask, reEvaluateOtStatus, markOtAsOutsourced, updateOtAdministrativeData, getTasksForOt, uploadEntryImageToOt, publishForQuotation, getAppSettings, saveAppSettings, getTaskIdealTime, onUserMetadataChange } from '@/lib/firestore';
 import { onSnapshot, collection, query, where, orderBy, limit, getDocs, deleteField as firestoreDeleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useTabSession } from '@/hooks/use-tab-session';
@@ -144,6 +144,7 @@ export default function OTsPage() {
     const [idealTimes, setIdealTimes] = useState<IdealTime[]>([]);
     const [allTasks, setAllTasks] = useState<(CurrentTaskInfo)[]>([]);
     const [sparePartsVouchers, setSparePartsVouchers] = useState<SparePartsVoucher[]>([]);
+    const [userMetadata, setUserMetadata] = useState<Record<string, any>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isProcessing, startTransition] = useTransition();
     const [searchQuery, setSearchQuery] = useState('');
@@ -189,6 +190,24 @@ export default function OTsPage() {
     const { toast } = useToast();
     const { user } = useTabSession();
     const isMobile = useIsMobile();
+
+    const filteredOperators = useMemo(() => {
+        return operators.filter(op => {
+            // Priority 1: Metadata from Firestore
+            if (userMetadata[op.id]?.visibleEnTotem !== undefined) {
+                return userMetadata[op.id].visibleEnTotem;
+            }
+            // Priority 2: Fallback to mock data field
+            return op.visibleEnTotem ?? false;
+        });
+    }, [userMetadata]);
+
+    useEffect(() => {
+        const metadataUnsub = onUserMetadataChange((metadata) => {
+            setUserMetadata(metadata);
+        });
+        return () => metadataUnsub();
+    }, []);
 
     const fetchOts = useCallback(() => {
         setIsLoading(true);
@@ -773,7 +792,7 @@ export default function OTsPage() {
                                     <Select value={internalTaskData.userId} onValueChange={(v) => setInternalTaskData(p => ({ ...p, userId: v }))}>
                                         <SelectTrigger><SelectValue placeholder="Operario..." /></SelectTrigger>
                                         <SelectContent>
-                                            {operators.map(op => (
+                                            {filteredOperators.map(op => (
                                                 <SelectItem key={op.id} value={op.id}>
                                                     <div className="flex items-center justify-between w-full">
                                                         <span>{op.name}</span>
@@ -854,7 +873,7 @@ export default function OTsPage() {
                                     <Select value={reworkData.userId} onValueChange={(v) => setReworkData(p => ({ ...p, userId: v }))}>
                                         <SelectTrigger><SelectValue placeholder="Seleccione operario..." /></SelectTrigger>
                                         <SelectContent>
-                                            {operators.map(op => (
+                                            {filteredOperators.map(op => (
                                                 <SelectItem key={op.id} value={op.id}>
                                                     {op.name}
                                                 </SelectItem>

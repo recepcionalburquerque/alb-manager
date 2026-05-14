@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { FileClock, Search, Loader2, ServerCrash, User, Clock, MoreVertical, ChevronsUpDown, Edit, Save, X, Trash2, PlusCircle } from 'lucide-react';
-import { getOtForEditor, getTasksForOtEditor, getTaskHistoryDetails, updateTimelineEvent, deleteTaskSession, addTaskSession } from '@/lib/firestore';
+import { getOtForEditor, getTasksForOtEditor, getTaskHistoryDetails, updateTimelineEvent, deleteTaskSession, addTaskSession, onUserMetadataChange } from '@/lib/firestore';
 import type { OT, CompletedTask, TaskHistoryDetail, TimelineEvent } from '@/lib/types';
 import { formatHoursAndMinutes } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -287,7 +287,7 @@ const SessionDetails = ({ task, onDataChange }: { task: CompletedTask, onDataCha
 };
 
 // New Component for Adding a Session
-const AddSessionDialog = ({ task, onSessionAdded }: { task: CompletedTask, onSessionAdded: () => void }) => {
+const AddSessionDialog = ({ task, operators, onSessionAdded }: { task: CompletedTask, operators: any[], onSessionAdded: () => void }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [startTime, setStartTime] = useState('');
     const [endTime, setEndTime] = useState('');
@@ -375,8 +375,27 @@ export default function RecordsEditorByOTPage() {
     const [otId, setOtId] = useState('');
     const [foundOt, setFoundOt] = useState<OT | null>(null);
     const [otTasks, setOtTasks] = useState<CompletedTask[]>([]);
+    const [userMetadata, setUserMetadata] = useState<Record<string, any>>({});
     const [isLoading, setIsLoading] = useState(false);
     const [searchError, setSearchError] = useState<string | null>(null);
+
+    const filteredOperators = useMemo(() => {
+        return operators.filter(op => {
+            // Priority 1: Metadata from Firestore
+            if (userMetadata[op.id]?.visibleEnTotem !== undefined) {
+                return userMetadata[op.id].visibleEnTotem;
+            }
+            // Priority 2: Fallback to mock data field
+            return op.visibleEnTotem ?? false;
+        });
+    }, [userMetadata]);
+
+    useEffect(() => {
+        const metadataUnsub = onUserMetadataChange((metadata) => {
+            setUserMetadata(metadata);
+        });
+        return () => metadataUnsub();
+    }, []);
 
     const handleSearch = async () => {
         if (!otId.trim()) {
@@ -535,7 +554,7 @@ export default function RecordsEditorByOTPage() {
                                                 </AccordionTrigger>
                                                 <div className="pr-4">
                                                     {(task.status === 'Finalizada' || task.status === 'Pendiente') && (
-                                                        <AddSessionDialog task={task} onSessionAdded={handleSearch} />
+                                                        <AddSessionDialog task={task} operators={filteredOperators} onSessionAdded={handleSearch} />
                                                     )}
                                                 </div>
                                             </div>
