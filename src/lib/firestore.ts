@@ -175,6 +175,7 @@ const AlmacenComplementosCollection = collection(db, 'almacen_complementos');
 const IdealTimesV2Collection = collection(db, 'idealTimesV2');
 const CalendarEventsCollection = collection(db, 'calendarEvents');
 const HistorialMovimientosAlmacenCollection = collection(db, 'historial_movimientos_almacen');
+export const TaskStatisticsCollection = collection(db, 'taskStatistics');
 
 
 // --- Search Helper ---
@@ -439,12 +440,8 @@ export async function saveHistoricalStatsSummary(data: any[]): Promise<void> {
 export async function getHistoricalStatsSummary(): Promise<any[]> {
     try {
         await waitForAuth();
-        const ref = doc(db, 'stats', 'times_lab_summary');
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-            return snap.data().data || [];
-        }
-        return [];
+        const snap = await getDocs(TaskStatisticsCollection);
+        return snap.docs.map(doc => doc.data());
     } catch (error) {
         console.error("Error getting stats summary:", error);
         return [];
@@ -1302,6 +1299,7 @@ export async function completeTask(completedTaskData: CompletedTask): Promise<vo
     });
 
     await reEvaluateOtStatus(completedTaskData.otId);
+    await updateTaskStatistics(completedTaskData.otId, completedTaskData.details.task);
 }
 
 
@@ -1543,6 +1541,7 @@ export async function reassignTask(task: CurrentTaskInfo, newUserId: string): Pr
     batch.set(newTaskRef, newTask);
 
     await batch.commit();
+    await updateTaskStatistics(task.otId, task.details.task);
 }
 
 
@@ -1915,52 +1914,200 @@ export async function deleteAllIdealTimes(): Promise<void> {
 }
 
 // --- Data Migration for Averages ---
+export async function updateTaskStatistics(otId: string, taskId: string): Promise<void> {
+    try {
+        await waitForAuth();
+        
+        const otRef = doc(db, 'ots', otId);
+        const otSnap = await getDoc(otRef);
+        if (!otSnap.exists()) return;
+        const ot = otSnap.data() as OT;
+
+        if (!ot.type || !ot.power || !ot.rpm || ot.rpm === 'N/A' || ot.power === 'N/A') return;
+        
+        const normRpm = normalizeRpm(ot.rpm);
+        const key = generateV2Key(ot.type, ot.power, normRpm, taskId);
+        
+        const tasksQuery = query(collection(db, 'tasks'), where('otId', '==', otId));
+        const tasksSnap = await getDocs(tasksQuery);
+        
+        let totalTime = 0;
+        let isValid = false;
+        let taskLabel = taskId;
+        
+        for (const docSnap of tasksSnap.docs) {
+            const t = docSnap.data() as any;
+            if (t.status !== 'Finalizada') continue;
+            if (t.details?.task !== taskId) continue;
+            
+            const isReworkByName = t.taskName?.toLowerCase().includes('re-trabajo');
+            if (t.isRework || isReworkByName) continue;
+            
+            if ((t.accumulatedTime || 0) < 0.166) continue;
+            
+            totalTime += (t.accumulatedTime || 0);
+            isValid = true;
+            taskLabel = t.taskName || t.details?.task;
+        }
+        
+        await runTransaction(db, async (transaction) => {
+            const statRef = doc(TaskStatisticsCollection, key);
+            const statSnap = await transaction.get(statRef);
+            
+            let statData: any = statSnap.exists() ? statSnap.data() : {
+                key,
+                type: ot.type,
+                power: ot.power,
+                rpm: normRpm,
+                taskId: taskId,
+                taskLabel: taskLabel,
+                cases: {}
+            };
+            
+            if (!statData.cases) statData.cases = {};
+            
+            if (isValid) {
+                statData.cases[otId] = totalTime;
+            } else {
+                delete statData.cases[otId];
+            }
+            
+            const caseIds = Object.keys(statData.cases);
+            statData.caseCount = caseIds.length;
+            
+            if (statData.caseCount > 0) {
+                const sum = caseIds.reduce((acc: number, id: string) => acc + statData.cases[id], 0);
+                statData.avgTime = (sum / statData.caseCount) / 3600; // en horas
+                statData.totalTime = sum;
+            } else {
+                statData.avgTime = 0;
+                statData.totalTime = 0;
+            }
+            
+            statData.lastUpdated = Date.now();
+            
+            transaction.set(statRef, statData, { merge: true });
+        });
+        
+    } catch (error) {
+        console.error("Error updating task statistics:", error);
+    }
+}
+
 export async function runHistoricalAverageMigration(): Promise<{ processed: number; migrated: number }> {
     await waitForAuth();
 
-    const tasksQuery = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
-    const tasksSnapshot = await getDocs(tasksQuery);
-
-    if (tasksSnapshot.empty) return { processed: 0, migrated: 0 };
-
-    const averagesToUpdate: Record<string, { totalTime: number; taskCount: number }> = {};
-    let migratedCount = 0;
-    const otIdFormatRegex = /^\d{2}-\d+$/;
-
-    tasksSnapshot.docs.forEach(doc => {
-        const task = doc.data() as CompletedTask;
-
-        if (task.otId && otIdFormatRegex.test(task.otId)) {
-            const otPower = task.details.power;
-            const taskType = task.details.task;
-
-            if (otPower && taskType) {
-                const averageId = `${otPower}-${taskType}`;
-                if (!averagesToUpdate[averageId]) {
-                    averagesToUpdate[averageId] = { totalTime: 0, taskCount: 0 };
-                }
-                averagesToUpdate[averageId].totalTime += task.actualTime;
-                averagesToUpdate[averageId].taskCount += 1;
-                migratedCount++;
-            }
-        }
-    });
-
-    const batch = writeBatch(db);
-    for (const id in averagesToUpdate) {
-        const data = averagesToUpdate[id];
-        const averageRef = doc(TaskAveragesCollection, id);
-        const averageData: TaskAverage = {
-            id,
-            totalTime: data.totalTime,
-            taskCount: data.taskCount,
-            averageTime: data.totalTime / data.taskCount,
-        };
-        batch.set(averageRef, averageData, { merge: true });
+    // 1. Limpiar colección existente
+    const existingStats = await getDocs(TaskStatisticsCollection);
+    const deleteChunks = [];
+    for (let i = 0; i < existingStats.docs.length; i += 500) {
+        deleteChunks.push(existingStats.docs.slice(i, i + 500));
+    }
+    for (const chunk of deleteChunks) {
+        const batchDelete = writeBatch(db);
+        chunk.forEach(doc => batchDelete.delete(doc.ref));
+        await batchDelete.commit();
     }
 
-    await batch.commit();
-    return { processed: tasksSnapshot.docs.length, migrated: migratedCount };
+    // 2. Escaneo inteligente del historial
+    const q = query(collection(db, 'tasks'), where('status', '==', 'Finalizada'));
+    const taskSnap = await getDocs(q);
+
+    const otTaskTotals: Record<string, number> = {}; 
+    const otMetadata: Record<string, { type: string, power: string, rpm: string, taskLabel: string }> = {};
+    const otCache: Record<string, any> = {};
+
+    let processedCount = 0;
+
+    for (const taskDoc of taskSnap.docs) {
+        processedCount++;
+        const t = taskDoc.data() as any;
+        
+        const isReworkByName = t.taskName?.toLowerCase().includes('re-trabajo');
+        if (t.isRework || isReworkByName) continue;
+        if ((t.accumulatedTime || 0) < 0.166) continue;
+        if (!t.otId || !t.details?.task) continue;
+        
+        const otId_taskId = `${t.otId}_${t.details.task}`;
+        
+        if (!otTaskTotals[otId_taskId]) {
+            let ot = otCache[t.otId];
+            if (!ot) {
+                const otSnap = await getDoc(doc(db, 'ots', t.otId));
+                if (otSnap.exists()) {
+                    ot = otSnap.data();
+                    otCache[t.otId] = ot;
+                }
+            }
+            if (!ot) continue;
+            if (!ot.type || !ot.power || !ot.rpm || ot.rpm === 'N/A' || ot.power === 'N/A') continue;
+
+            try {
+                const normRpm = normalizeRpm(ot.rpm);
+                otMetadata[otId_taskId] = {
+                    type: ot.type,
+                    power: ot.power,
+                    rpm: normRpm,
+                    taskLabel: t.taskName || t.details.task
+                };
+                otTaskTotals[otId_taskId] = 0;
+            } catch { continue; }
+        }
+
+        if (otMetadata[otId_taskId]) {
+            otTaskTotals[otId_taskId] += (t.accumulatedTime || 0);
+        }
+    }
+
+    const historicalGroups: Record<string, any> = {};
+    let migratedCount = 0;
+
+    Object.entries(otTaskTotals).forEach(([otId_taskId, totalTime]) => {
+        const meta = otMetadata[otId_taskId];
+        if (!meta) return;
+
+        const [otId, taskId] = otId_taskId.split('_');
+        const key = generateV2Key(meta.type, meta.power, meta.rpm, taskId);
+
+        if (!historicalGroups[key]) {
+            historicalGroups[key] = {
+                key,
+                type: meta.type,
+                power: meta.power,
+                rpm: meta.rpm,
+                taskId: taskId,
+                taskLabel: meta.taskLabel,
+                cases: {},
+                lastUpdated: Date.now()
+            };
+            migratedCount++;
+        }
+
+        historicalGroups[key].cases[otId] = totalTime;
+    });
+
+    const chunks = [];
+    const entries = Object.values(historicalGroups);
+    for (let i = 0; i < entries.length; i += 500) {
+        chunks.push(entries.slice(i, i + 500));
+    }
+    
+    for (const chunk of chunks) {
+        const batch = writeBatch(db);
+        for (const g of chunk) {
+            const caseIds = Object.keys(g.cases);
+            g.caseCount = caseIds.length;
+            const sum = caseIds.reduce((acc, id) => acc + g.cases[id], 0);
+            g.avgTime = (sum / g.caseCount) / 3600;
+            g.totalTime = sum;
+            
+            const ref = doc(TaskStatisticsCollection, g.key);
+            batch.set(ref, g);
+        }
+        await batch.commit();
+    }
+
+    return { processed: processedCount, migrated: migratedCount };
 }
 
 
@@ -3489,6 +3636,12 @@ export async function updateTimelineEvent(
     // After transaction, re-evaluate parent OT status if it was a task event
     if (event.type === 'task' && event.otId) {
         await reEvaluateOtStatus(event.otId);
+        if (event.taskId) {
+            const taskSnap = await getDoc(doc(TasksCollection, event.taskId));
+            if (taskSnap.exists()) {
+                await updateTaskStatistics(event.otId, taskSnap.data().details.task);
+            }
+        }
     }
 }
 
@@ -3545,7 +3698,9 @@ export async function deleteTaskSession(taskId: string, sessionId: string): Prom
 
     const taskSnap = await getDoc(doc(TasksCollection, taskId));
     if (taskSnap.exists()) {
-        await reEvaluateOtStatus(taskSnap.data().otId);
+        const taskData = taskSnap.data() as CurrentTaskInfo;
+        await reEvaluateOtStatus(taskData.otId);
+        await updateTaskStatistics(taskData.otId, taskData.details.task);
     }
 }
 
@@ -3672,6 +3827,12 @@ export async function addTaskSession(data: {
 
     if (type === 'task' && otId) {
         await reEvaluateOtStatus(otId);
+        if (taskId) {
+            const taskSnap = await getDoc(doc(TasksCollection, taskId));
+            if (taskSnap.exists()) {
+                await updateTaskStatistics(otId, taskSnap.data().details.task);
+            }
+        }
     }
 }
 
@@ -4327,6 +4488,7 @@ export async function finishCollaborativeTask(leaderTask: CurrentTaskInfo, notes
     });
 
     await reEvaluateOtStatus(leaderTask.otId);
+    await updateTaskStatistics(leaderTask.otId, leaderTask.details.task);
 }
 
 // --- Requirements ---

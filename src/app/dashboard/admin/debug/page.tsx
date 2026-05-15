@@ -38,7 +38,7 @@ import { Separator } from '@/components/ui/separator';
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 const CONFIRMATION_TEXT_CLEAR_TASK = 'CONFIRMAR';
 const CONFIRMATION_TEXT_SYNC_TIMES = 'SINCRONIZAR';
-const CONFIRMATION_TEXT_MIGRATE_AVG = 'MIGRAR PROMEDIOS';
+const CONFIRMATION_TEXT_SYNC_LAB = 'SINCRONIZAR LABORATORIO';
 const CONFIRMATION_TEXT_REINDEX_OTS = 'REINDEXAR';
 const CONFIRMATION_TEXT_MIGRATE_SESSIONS = 'MIGRAR SESIONES';
 const CONFIRMATION_TEXT_MIGRATE_VALES = 'MIGRAR VALES';
@@ -146,6 +146,23 @@ export default function DebugToolsPage() {
         } finally {
             setIsSyncing(false);
             setIsSyncTimesAlertOpen(false);
+        }
+    };
+
+    const handleMigrateAverages = async () => {
+        setIsMigrating(true);
+        try {
+            const result = await runHistoricalAverageMigration();
+            toast({ 
+                title: "Laboratorio Sincronizado", 
+                description: `Se procesaron ${result.processed} tareas y se recalcularon ${result.migrated} combinaciones.` 
+            });
+        } catch (e) {
+            console.error(e);
+            toast({ title: "Error", description: "No se pudo completar la sincronización.", variant: "destructive" });
+        } finally {
+            setIsMigrating(false);
+            setIsMigrateAvgAlertOpen(false);
         }
     };
 
@@ -321,12 +338,12 @@ export default function DebugToolsPage() {
                         <Button variant="outline" onClick={() => { setConfirmationInput(''); setIsReindexAlertOpen(true); }}>Re-indexar</Button>
                     </div>
                     
-                    <div className="flex items-center justify-between p-4 bg-green-500/5 border rounded-lg">
+                    <div className="flex items-center justify-between p-4 bg-purple-500/5 border border-purple-200 rounded-lg">
                         <div className="space-y-1">
-                            <h4 className="font-bold flex items-center gap-2"><History className="h-4 w-4" /> Migrar Promedios</h4>
-                            <p className="text-sm text-muted-foreground">Recalcula los tiempos reales promedio de todas las tareas finalizadas.</p>
+                            <h4 className="font-bold flex items-center gap-2 text-purple-700"><History className="h-4 w-4" /> Sincronizar Estadísticas del Laboratorio</h4>
+                            <p className="text-sm text-muted-foreground">Recalcula todos los promedios del laboratorio usando el historial de registros corregido (Excluye retrabajos).</p>
                         </div>
-                        <Button variant="outline" onClick={() => { setConfirmationInput(''); setIsMigrateAvgAlertOpen(true); }}>Migrar</Button>
+                        <Button variant="outline" className="border-purple-200 text-purple-700 hover:bg-purple-50" onClick={() => { setConfirmationInput(''); setIsMigrateAvgAlertOpen(true); }}>Sincronizar</Button>
                     </div>
                 </CardContent>
             </Card>
@@ -402,6 +419,14 @@ export default function DebugToolsPage() {
                     <AlertDialogHeader><AlertDialogTitle>Re-indexar OTs</AlertDialogTitle><AlertDialogDescription>Se actualizarán todas las OTs para habilitar la búsqueda por nombre de cliente.</AlertDialogDescription></AlertDialogHeader>
                     <div className="py-2"><Label>Escriba <strong>{CONFIRMATION_TEXT_REINDEX_OTS}</strong> para confirmar:</Label><Input value={confirmationInput} onChange={e => setConfirmationInput(e.target.value)} /></div>
                     <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction disabled={confirmationInput !== CONFIRMATION_TEXT_REINDEX_OTS || isReindexing} onClick={handleReindexOts}>{isReindexing ? <Loader2 className="animate-spin h-4 w-4" /> : "Continuar"}</AlertDialogAction></AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={isMigrateAvgAlertOpen} onOpenChange={setIsMigrateAvgAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader><AlertDialogTitle>Confirmar Puesta a 0</AlertDialogTitle><AlertDialogDescription>Se descartarán las estadísticas actuales y se reconstruirán desde cero sumando los tiempos históricos (incluye colaboraciones, excluye retrabajos).</AlertDialogDescription></AlertDialogHeader>
+                    <div className="py-2"><Label>Escriba <strong>{CONFIRMATION_TEXT_SYNC_LAB}</strong> para confirmar:</Label><Input value={confirmationInput} onChange={e => setConfirmationInput(e.target.value)} /></div>
+                    <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction disabled={confirmationInput !== CONFIRMATION_TEXT_SYNC_LAB || isMigrating} onClick={handleMigrateAverages}>{isMigrating ? <Loader2 className="animate-spin h-4 w-4" /> : "Confirmar"}</AlertDialogAction></AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
 

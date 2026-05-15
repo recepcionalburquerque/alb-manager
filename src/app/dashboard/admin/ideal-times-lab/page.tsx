@@ -12,7 +12,7 @@ import {
     Database, History, Check, Info, TrendingUp, AlertCircle,
     Activity, Gauge, Plus, Zap, Clock
 } from "lucide-react";
-import { getIdealTimesV2, normalizeRpm, analyzeHistoricalTasks, saveIdealTimeV2, getTaskAuditHistory, getIdealTimes, deleteIdealTimeV2, getHistoricalStatsSummary, saveHistoricalStatsSummary, generateV2Key } from '@/lib/firestore';
+import { getIdealTimesV2, normalizeRpm, saveIdealTimeV2, getTaskAuditHistory, getIdealTimes, deleteIdealTimeV2, getHistoricalStatsSummary, generateV2Key } from '@/lib/firestore';
 import { IdealTimeV2 } from '@/lib/types';
 import { availableTasks, equipmentTypes as masterEquipmentTypes, rpmOptions, suggestedTimes } from '@/lib/constants';
 import { formatHoursAndMinutes } from '@/lib/utils';
@@ -44,9 +44,7 @@ export default function IdealTimesLabPage() {
     const itemsPerPage = 10;
     const { toast } = useToast();
 
-    // Estado para Gráficas y Analizador
     const [isManualDialogOpen, setIsManualDialogOpen] = useState(false);
-    const [seeding, setSeeding] = useState(false);
     const [manualStandard, setManualStandard] = useState({
         type: 'Motor',
         power: '1 HP',
@@ -56,10 +54,7 @@ export default function IdealTimesLabPage() {
     });
     const [auditHistory, setAuditHistory] = useState<any[]>([]);
     const [historicalData, setHistoricalData] = useState<any[]>([]);
-    const [isAnalyzerOpen, setIsAnalyzerOpen] = useState(false);
-    const [analyzing, setAnalyzing] = useState(false);
-    const [suggestions, setSuggestions] = useState<any[]>([]);
-    const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+
 
     const fetchData = async () => {
         setLoading(true);
@@ -142,23 +137,7 @@ export default function IdealTimesLabPage() {
         setCurrentPage(1);
     }, [filterTask, filterEquipment, filterPower, filterRpm]);
 
-    const handleAnalyze = async () => {
-        setAnalyzing(true);
-        setIsAnalyzerOpen(true);
-        setSelectedKeys(new Set());
-        try {
-            const data = await analyzeHistoricalTasks();
-            setHistoricalData(data); // Actualizamos los datos para las gráficas
-            setSuggestions(data.filter(s => !s.existingV2));
-            await saveHistoricalStatsSummary(data); // Guardamos la "foto" para futuras visitas
-            toast({ title: "Análisis Completado", description: "Se ha actualizado el resumen estadístico maestro." });
-        } catch (error) {
-            console.error(error);
-            toast({ title: "Error", description: "No se pudo analizar el historial", variant: "destructive" });
-        } finally {
-            setAnalyzing(false);
-        }
-    };
+
 
     const handleManualSave = async () => {
         if (!manualStandard.time) return;
@@ -229,134 +208,7 @@ export default function IdealTimesLabPage() {
         }
     };
 
-    const handleSeedMotors = async () => {
-        if (!confirm("Esto clonará todos tus tiempos de V1 a las combinaciones Motor 1500 y 3000 RPM. ¿Continuar?")) return;
-        setSeeding(true);
-        try {
-            const v1Standards = await getIdealTimes();
-            let count = 0;
-            for (const s of v1Standards) {
-                const [power, taskId] = s.id.split('-');
-                if (!power || !taskId) continue;
 
-                const taskObj = availableTasks.find(t => t.id === taskId);
-                const taskLabel = taskObj?.label || taskId;
-                
-                for (const rpm of ['1500', '3000']) {
-                    const key = generateV2Key('Motor', power, rpm, taskId);
-                    const ideal: IdealTimeV2 = {
-                        id: key,
-                        equipmentType: 'Motor',
-                        power: power,
-                        rpm: rpm,
-                        taskId: taskId,
-                        taskLabel: taskLabel,
-                        time: s.time ?? 0,
-                        isFallback: false,
-                        capturedAt: Date.now(),
-                        capturedBy: 'system-seeder-v1',
-                        version: 1
-                    };
-                    await saveIdealTimeV2(ideal);
-                    count++;
-                }
-            }
-            toast({ title: "Sembrado Completado", description: `Se crearon ${count} estándares de motores.` });
-            fetchData();
-        } catch (error) {
-            console.error(error);
-        } finally {
-            setSeeding(false);
-        }
-    };
-
-    const groupedSuggestions = useMemo(() => {
-        const groups: Record<string, Record<string, any[]>> = {};
-        
-        // Función para extraer el valor numérico de la potencia para ordenar
-        const getPowerValue = (p: string) => {
-            const match = p.match(/(\d+(\.\d+)?)/);
-            return match ? parseFloat(match[0]) : 0;
-        };
-
-        suggestions.forEach(s => {
-            if (!groups[s.type]) groups[s.type] = {};
-            const comboKey = `${s.power} | ${s.rpm} RPM`;
-            if (!groups[s.type][comboKey]) groups[s.type][comboKey] = [];
-            groups[s.type][comboKey].push(s);
-        });
-
-        // Ordenar las llaves de cada tipo por valor de potencia numérico
-        const sortedGroups: Record<string, Record<string, any[]>> = {};
-        Object.keys(groups).sort().forEach(type => {
-            sortedGroups[type] = {};
-            Object.keys(groups[type])
-                .sort((a, b) => getPowerValue(a) - getPowerValue(b))
-                .forEach(combo => {
-                    sortedGroups[type][combo] = groups[type][combo];
-                });
-        });
-
-        return sortedGroups;
-    }, [suggestions]);
-
-    const toggleSelection = (key: string) => {
-        const newSet = new Set(selectedKeys);
-        if (newSet.has(key)) newSet.delete(key);
-        else newSet.add(key);
-        setSelectedKeys(newSet);
-    };
-
-    const toggleCombo = (comboTasks: any[], checked: boolean) => {
-        const newSet = new Set(selectedKeys);
-        comboTasks.forEach(t => {
-            if (checked) newSet.add(t.key);
-            else newSet.delete(t.key);
-        });
-        setSelectedKeys(newSet);
-    };
-
-    const toggleType = (typeCombos: Record<string, any[]>, checked: boolean) => {
-        const newSet = new Set(selectedKeys);
-        Object.values(typeCombos).forEach(comboTasks => {
-            comboTasks.forEach(t => {
-                if (checked) newSet.add(t.key);
-                else newSet.delete(t.key);
-            });
-        });
-        setSelectedKeys(newSet);
-    };
-
-    const handleBulkAdopt = async () => {
-        if (selectedKeys.size === 0) return;
-        setLoading(true);
-        try {
-            const tasksToAdopt = suggestions.filter(s => selectedKeys.has(s.key));
-            for (const s of tasksToAdopt) {
-                const ideal: IdealTimeV2 = {
-                    id: s.key,
-                    equipmentType: s.type,
-                    power: s.power,
-                    rpm: s.rpm,
-                    taskId: s.taskId,
-                    taskLabel: s.taskLabel,
-                    time: s.avgTime,
-                    isFallback: false,
-                    capturedAt: Date.now(),
-                    capturedBy: 'system-bulk-analyzer',
-                    version: 1
-                };
-                await saveIdealTimeV2(ideal);
-            }
-            toast({ title: "Éxito", description: `${selectedKeys.size} estándares adoptados correctamente.` });
-            setIsAnalyzerOpen(false);
-            fetchData();
-        } catch (error) {
-            console.error(error);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     // Efecto para cargar auditoría en Nivel 3
     useEffect(() => {
@@ -501,26 +353,7 @@ export default function IdealTimesLabPage() {
                         className="font-bold border-2"
                     >
                         <Plus className="h-4 w-4 mr-2 text-blue-500" /> Crear Manual
-                    </Button>
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={handleSeedMotors}
-                        disabled={seeding}
-                        className="font-bold border-2 group"
-                    >
-                        <Zap className={`h-4 w-4 mr-2 ${seeding ? 'animate-pulse' : 'text-amber-500'}`} />
-                        {seeding ? "Sembrando..." : "Sembrar Motores V1"}
-                    </Button>
-                    <Button 
-                        size="sm" 
-                        variant="secondary"
-                        onClick={handleAnalyze}
-                        className="font-black bg-blue-500 text-white hover:bg-blue-600 shadow-lg"
-                    >
-                        <Database className="h-4 w-4 mr-2" /> Analizador de Historial
-                    </Button>
-                </div>
+                    </Button>                </div>
             </div>
 
             {/* Stats & Charts */}
@@ -758,141 +591,6 @@ export default function IdealTimesLabPage() {
                 </CardFooter>
             </Card>
 
-            {/* DIALOG DEL ANALIZADOR DE HISTORIAL */}
-            <Dialog open={isAnalyzerOpen} onOpenChange={setIsAnalyzerOpen}>
-                <DialogContent className="sm:max-w-4xl max-h-[80vh] flex flex-col p-0 overflow-hidden">
-                    <DialogHeader className="p-6 bg-blue-500 text-white">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-white/20 rounded-lg">
-                                <History className="h-6 w-6" />
-                            </div>
-                            <div>
-                                <DialogTitle className="text-xl font-black uppercase">Analizador de Inteligencia Histórica</DialogTitle>
-                                <DialogDescription className="text-blue-100 font-medium">
-                                    Escaneando promedios reales de OTs finalizadas con Tipo y RPM definidos.
-                                </DialogDescription>
-                            </div>
-                        </div>
-                    </DialogHeader>
-
-                    <div className="flex-1 overflow-y-auto p-0">
-                        {analyzing ? (
-                            <div className="flex flex-col items-center justify-center py-24 gap-4">
-                                <RefreshCw className="h-12 w-12 animate-spin text-blue-500" />
-                                <div className="text-center space-y-1">
-                                    <p className="font-black text-blue-600 animate-pulse text-lg">PROCESANDO HISTORIAL</p>
-                                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Filtrando re-trabajos y normalizando promedios...</p>
-                                </div>
-                            </div>
-                        ) : suggestions.length > 0 ? (
-                            <div className="space-y-0">
-                                <div className="bg-blue-50 border-b border-blue-100 p-6 flex items-start gap-4">
-                                    <div className="bg-blue-500 p-2 rounded-lg text-white">
-                                        <Info className="h-5 w-5" />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <p className="text-sm text-blue-900 leading-tight font-bold">
-                                            Se han detectado <span className="px-2 py-0.5 bg-blue-600 text-white rounded-full mx-1">{suggestions.length}</span> potenciales estándares maestros.
-                                        </p>
-                                        <p className="text-[11px] text-blue-700/70 font-medium">
-                                            Usa los selectores por categoría para adopción masiva o revisa caso por caso.
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <Accordion type="multiple" className="w-full">
-                                    {Object.entries(groupedSuggestions).map(([type, combos]) => {
-                                        const typeKeys = Object.values(combos).flat().map(t => t.key);
-                                        const allTypeSelected = typeKeys.every(k => selectedKeys.has(k));
-                                        const someTypeSelected = typeKeys.some(k => selectedKeys.has(k)) && !allTypeSelected;
-
-                                        return (
-                                            <AccordionItem key={type} value={type} className="border-b px-6">
-                                                <div className="flex items-center gap-3">
-                                                    <Checkbox 
-                                                        id={`type-${type}`} 
-                                                        checked={allTypeSelected}
-                                                        onCheckedChange={(checked) => toggleType(combos, !!checked)}
-                                                        className={someTypeSelected ? "opacity-50" : ""}
-                                                    />
-                                                    <AccordionTrigger className="hover:no-underline py-4 flex-1">
-                                                        <div className="flex items-center gap-4 text-left">
-                                                            <span className="font-black text-sm uppercase tracking-wider">{type}</span>
-                                                            <Badge variant="secondary" className="font-mono text-[10px]">{Object.keys(combos).length} combinaciones</Badge>
-                                                        </div>
-                                                    </AccordionTrigger>
-                                                </div>
-                                                <AccordionContent className="pb-6 pl-8 border-l-2 border-muted ml-2 space-y-4">
-                                                    {Object.entries(combos).map(([combo, tasks]) => {
-                                                        const allComboSelected = tasks.every(t => selectedKeys.has(t.key));
-                                                        const someComboSelected = tasks.some(t => selectedKeys.has(t.key)) && !allComboSelected;
-
-                                                        return (
-                                                            <div key={combo} className="space-y-3">
-                                                                <div className="flex items-center gap-3 bg-muted/30 p-2 rounded-lg pr-4">
-                                                                    <Checkbox 
-                                                                        id={`combo-${combo}`} 
-                                                                        checked={allComboSelected}
-                                                                        onCheckedChange={(checked) => toggleCombo(tasks, !!checked)}
-                                                                        className={someComboSelected ? "opacity-50" : ""}
-                                                                    />
-                                                                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-tight">{combo}</span>
-                                                                </div>
-                                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-8">
-                                                                    {tasks.map(s => (
-                                                                        <div 
-                                                                            key={s.key} 
-                                                                            onClick={() => toggleSelection(s.key)}
-                                                                            className={`p-3 border rounded-xl flex items-center justify-between cursor-pointer transition-all ${selectedKeys.has(s.key) ? 'bg-blue-50 border-blue-200 ring-1 ring-blue-200' : 'hover:bg-muted/50'}`}
-                                                                        >
-                                                                            <div className="flex items-center gap-3">
-                                                                                <Checkbox checked={selectedKeys.has(s.key)} onCheckedChange={() => toggleSelection(s.key)} />
-                                                                                <div className="space-y-0.5">
-                                                                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">{s.taskLabel}</p>
-                                                                                    <p className="text-[9px] opacity-60 font-medium">{s.caseCount} casos analizados</p>
-                                                                                </div>
-                                                                            </div>
-                                                                            <span className="font-black text-blue-600 font-mono">{s.avgTime.toFixed(1)}h</span>
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
-                                                            </div>
-                                                        );
-                                                    })}
-                                                </AccordionContent>
-                                            </AccordionItem>
-                                        );
-                                    })}
-                                </Accordion>
-                            </div>
-                        ) : (
-                            <div className="flex flex-col items-center justify-center py-24 text-muted-foreground italic">
-                                <Check className="h-16 w-16 mb-4 opacity-10" />
-                                <p className="text-sm font-medium">No se encontraron nuevas sugerencias coherentes en el historial.</p>
-                            </div>
-                        )}
-                    </div>
-
-                    <DialogFooter className="p-6 bg-muted/20 border-t flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                            <Button variant="ghost" onClick={() => setIsAnalyzerOpen(false)} className="font-bold text-xs uppercase tracking-widest opacity-60">
-                                Cancelar
-                            </Button>
-                        </div>
-                        <Button 
-                            className="bg-blue-600 hover:bg-blue-700 h-12 px-8 font-black text-white shadow-xl shadow-blue-200 disabled:opacity-30 transition-all"
-                            onClick={handleBulkAdopt}
-                            disabled={selectedKeys.size === 0}
-                        >
-                            {selectedKeys.size > 0 ? (
-                                <>ADOPTAR {selectedKeys.size} ESTÁNDARES SELECCIONADOS</>
-                            ) : (
-                                <>SELECCIONA PARA ADOPTAR</>
-                            )}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
 
             {/* Dialogo de Carga Manual */}
             <Dialog open={isManualDialogOpen} onOpenChange={setIsManualDialogOpen}>

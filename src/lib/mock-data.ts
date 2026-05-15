@@ -175,7 +175,7 @@ const initialUsers: User[] = [
     },
     {
         id: 'user17',
-        name: 'ESTEBAN MONTERO',
+        name: 'MONTERO ESTEBAN',
         email: 'montero.esteban@taller.com',
         role: 'Operario',
         password: '123456',
