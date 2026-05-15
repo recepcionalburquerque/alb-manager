@@ -187,7 +187,10 @@ export function RegistrarConsumoDialog({ isOpen, onOpenChange, alambres }: {
                             <SelectContent>
                                 {alambres.map(alambre => (
                                     <SelectItem key={alambre.id} value={alambre.id}>
-                                        Ø {alambre.diametro.toFixed(2)} ({alambre.proveedor}) - Stock: {alambre.cantidad.toFixed(2)} Kg
+                                        <span className={cn(alambre.calidad === 'EDFLEX' ? "font-bold" : "font-normal")}>
+                                            Ø {alambre.diametro.toFixed(2)} {alambre.calidad || 'APR'} ({alambre.proveedor})
+                                        </span>
+                                        <span className="ml-2 text-muted-foreground">- Stock: {alambre.cantidad.toFixed(2)} Kg</span>
                                     </SelectItem>
                                 ))}
                             </SelectContent>

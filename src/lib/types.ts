@@ -458,6 +458,7 @@ export interface Reten extends StockItem {
 export interface Alambre extends StockItem {
   diametro: number; // en mm
   proveedor: string;
+  calidad: 'APR' | 'EDFLEX';
   // la cantidad en StockItem ya representa el peso en Kg
 }
 

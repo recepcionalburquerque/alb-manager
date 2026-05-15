@@ -2577,7 +2577,7 @@ export async function registerAlambreConsumption(data: AlambreConsumptionData, u
         const logData: Omit<HistorialMovimientoAlmacen, 'id'> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.alambreId,
-            itemLabel: `Ø ${alambreData.diametro.toFixed(2)} (${alambreData.proveedor})`,
+            itemLabel: `Ø ${alambreData.diametro.toFixed(2)} ${alambreData.calidad || 'APR'} (${alambreData.proveedor})`,
             categoria: 'alambre',
             tipoMovimiento: 'Salida por Consumo',
             cantidad: -data.consumoKg,
@@ -2622,7 +2622,7 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
         const logData: Partial<HistorialMovimientoAlmacen> = cleanUndefined({
             fecha: data.fecha,
             itemId: data.alambreId,
-            itemLabel: `Ø ${alambreData.diametro.toFixed(2)} (${alambreData.proveedor})`,
+            itemLabel: `Ø ${alambreData.diametro.toFixed(2)} ${alambreData.calidad || 'APR'} (${alambreData.proveedor})`,
             categoria: 'alambre',
             tipoMovimiento: 'Ingreso por Compra',
             cantidad: data.cantidad,
@@ -2634,6 +2634,27 @@ export async function registerIngresoAlambre(data: AlambreIngresoData, user: Use
 
         transaction.set(logRef, { ...logData, id: logRef.id });
     });
+}
+
+
+export async function migrateAlambresToAPR(): Promise<number> {
+    await waitForAuth();
+    const snapshot = await getDocs(AlmacenAlambresCollection);
+    let updatedCount = 0;
+    const batch = writeBatch(db);
+    
+    snapshot.docs.forEach(docSnap => {
+        const data = docSnap.data();
+        if (!data.calidad) {
+            batch.update(docSnap.ref, { calidad: 'APR' });
+            updatedCount++;
+        }
+    });
+    
+    if (updatedCount > 0) {
+        await batch.commit();
+    }
+    return updatedCount;
 }
 
 export async function registerIngresoRodamiento(data: RodamientoIngresoData, user: UserInfo): Promise<void> {

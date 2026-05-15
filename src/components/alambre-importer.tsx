@@ -58,6 +58,7 @@ export function AlambreImporter({ onImport }: AlambreImporterProps) {
         const formattedData: Omit<Alambre, 'id' | 'ultimaActualizacion'>[] = json.map(row => ({
           diametro: Number(String(row['Diámetro (mm)'] || '0').replace(',', '.')),
           proveedor: String(row['Proveedor'] || '').toUpperCase().trim(),
+          calidad: (row['Calidad'] || 'APR').toUpperCase().trim() as 'APR' | 'EDFLEX',
           cantidad: Number(String(row['Cantidad (Kg)'] || '0').replace(',', '.')),
           costoUnitario: Number(String(row['Costo por Kg (AR$)'] || '0').replace(',', '.')),
           stockMinimo: Number(String(row['Stock Mínimo (Kg)'] || '0').replace(',', '.')),
@@ -85,9 +86,10 @@ export function AlambreImporter({ onImport }: AlambreImporterProps) {
             if (!item.diametro || !item.proveedor) return Promise.resolve();
 
             const alambreDoc: Alambre = {
-                id: `${item.diametro}-${item.proveedor}`,
+                id: `${item.diametro}-${item.calidad}-${item.proveedor.replace(/\s+/g, '_')}`,
                 diametro: item.diametro,
                 proveedor: item.proveedor,
+                calidad: item.calidad,
                 cantidad: item.cantidad,
                 costoUnitario: item.costoUnitario,
                 stockMinimo: item.stockMinimo,
@@ -199,6 +201,7 @@ export function AlambreImporter({ onImport }: AlambreImporterProps) {
                 {importedData.slice(0, 100).map((item, index) => (
                     <TableRow key={index}>
                         <TableCell>{item.diametro}</TableCell>
+                        <TableCell>{item.calidad}</TableCell>
                         <TableCell>{item.proveedor}</TableCell>
                         <TableCell>{item.cantidad}</TableCell>
                     </TableRow>

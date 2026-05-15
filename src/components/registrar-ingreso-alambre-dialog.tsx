@@ -109,7 +109,10 @@ export const RegistrarIngresoAlambreDialog = ({ isOpen, onOpenChange, alambres }
                             <SelectContent>
                                 {alambres.map(a => (
                                     <SelectItem key={a.id} value={a.id}>
-                                        {`Ø ${a.diametro.toFixed(2)}mm (${a.proveedor}) - Stock: ${a.cantidad.toFixed(2)} Kg`}
+                                        <span className={cn(a.calidad === 'EDFLEX' ? "font-bold" : "font-normal")}>
+                                            {`Ø ${a.diametro.toFixed(2)}mm ${a.calidad || 'APR'} (${a.proveedor})`}
+                                        </span>
+                                        <span className="ml-2 text-muted-foreground">- Stock: {a.cantidad.toFixed(2)} Kg</span>
                                     </SelectItem>
                                 ))}
                             </SelectContent>

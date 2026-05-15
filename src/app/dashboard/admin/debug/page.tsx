@@ -27,7 +27,8 @@ import {
     generateKeywordsForExistingOts, 
     syncIdealTimesFromCode, 
     runUserSessionsMigration,
-    runSparePartsHistoryMigration
+    runSparePartsHistoryMigration,
+    migrateAlambresToAPR
 } from '@/lib/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calendar } from '@/components/ui/calendar';
@@ -42,6 +43,7 @@ const CONFIRMATION_TEXT_SYNC_LAB = 'SINCRONIZAR LABORATORIO';
 const CONFIRMATION_TEXT_REINDEX_OTS = 'REINDEXAR';
 const CONFIRMATION_TEXT_MIGRATE_SESSIONS = 'MIGRAR SESIONES';
 const CONFIRMATION_TEXT_MIGRATE_VALES = 'MIGRAR VALES';
+const CONFIRMATION_TEXT_MIGRATE_ALAMBRES = 'MIGRAR ALAMBRES';
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 
 const operators = userDatabase.users.filter(u => u.role === 'Operario');
@@ -55,6 +57,7 @@ export default function DebugToolsPage() {
     const [isReindexAlertOpen, setIsReindexAlertOpen] = useState(false);
     const [isMigrateSessionsAlertOpen, setIsMigrateSessionsAlertOpen] = useState(false);
     const [isMigrateVouchersAlertOpen, setIsMigrateVouchersAlertOpen] = useState(false);
+    const [isMigrateAlambresAlertOpen, setIsMigrateAlambresAlertOpen] = useState(false);
 
     const [confirmationInput, setConfirmationInput] = useState('');
     const [avatars, setAvatars] = useState<Record<string, string>>({});
@@ -65,6 +68,7 @@ export default function DebugToolsPage() {
     const [isReindexing, setIsReindexing] = useState(false);
     const [isMigratingSessions, setIsMigratingSessions] = useState(false);
     const [isMigratingVouchers, setIsMigratingVouchers] = useState(false);
+    const [isMigratingAlambres, setIsMigratingAlambres] = useState(false);
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
     
     const [appSettings, setAppSettings] = useState<AppSettings | null>(null);
@@ -197,6 +201,23 @@ export default function DebugToolsPage() {
         } finally {
             setIsMigratingVouchers(false);
             setIsMigrateVouchersAlertOpen(false);
+        }
+    };
+
+    const handleMigrateAlambres = async () => {
+        setIsMigratingAlambres(true);
+        try {
+            const count = await migrateAlambresToAPR();
+            toast({ 
+                title: "Migración de Alambres Completa", 
+                description: `Se actualizaron ${count} registros de alambre a calidad APR.` 
+            });
+        } catch (e) {
+            console.error(e);
+            toast({ title: "Error de Migración", description: "Ocurrió un error al actualizar los alambres.", variant: "destructive" });
+        } finally {
+            setIsMigratingAlambres(false);
+            setIsMigrateAlambresAlertOpen(false);
         }
     };
 
@@ -345,6 +366,14 @@ export default function DebugToolsPage() {
                         </div>
                         <Button variant="outline" className="border-purple-200 text-purple-700 hover:bg-purple-50" onClick={() => { setConfirmationInput(''); setIsMigrateAvgAlertOpen(true); }}>Sincronizar</Button>
                     </div>
+
+                    <div className="flex items-center justify-between p-4 bg-amber-500/5 border border-amber-200 rounded-lg">
+                        <div className="space-y-1">
+                            <h4 className="font-bold flex items-center gap-2 text-amber-700"><DatabaseZap className="h-4 w-4" /> Marcar Alambres como APR</h4>
+                            <p className="text-sm text-muted-foreground">Busca todos los alambres que no tienen calidad definida y los marca como APR (Procedimiento de puesta a punto inicial).</p>
+                        </div>
+                        <Button variant="outline" className="border-amber-200 text-amber-700 hover:bg-amber-50" onClick={() => { setConfirmationInput(''); setIsMigrateAlambresAlertOpen(true); }}>Migrar</Button>
+                    </div>
                 </CardContent>
             </Card>
 
@@ -435,6 +464,23 @@ export default function DebugToolsPage() {
                     <AlertDialogHeader><AlertDialogTitle>Confirmar Limpieza</AlertDialogTitle></AlertDialogHeader>
                     <div className="py-2"><Label>Escriba <strong>{CONFIRMATION_TEXT_CLEAR_TASK}</strong> para confirmar:</Label><Input value={confirmationInput} onChange={e => setConfirmationInput(e.target.value)} /></div>
                     <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction disabled={confirmationInput !== CONFIRMATION_TEXT_CLEAR_TASK} onClick={handleForceClearState}>Limpiar</AlertDialogAction></AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={isMigrateAlambresAlertOpen} onOpenChange={setIsMigrateAlambresAlertOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Confirmar Migración de Alambres</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Esta acción marcará todos los alambres actuales como calidad <strong>APR</strong>. Esto es necesario para poder cargar nuevas medidas de tipo EDFLEX sin conflictos.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <div className="py-2"><Label>Escriba <strong>{CONFIRMATION_TEXT_MIGRATE_ALAMBRES}</strong> para continuar:</Label><Input value={confirmationInput} onChange={e => setConfirmationInput(e.target.value)} /></div>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction disabled={confirmationInput !== CONFIRMATION_TEXT_MIGRATE_ALAMBRES || isMigratingAlambres} onClick={handleMigrateAlambres}>
+                            {isMigratingAlambres ? <Loader2 className="animate-spin h-4 w-4" /> : "Empezar Migración"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
         </div>
