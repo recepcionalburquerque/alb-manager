@@ -117,32 +117,75 @@ const ModernMultiCheckItem = ({ label, options = ['LM', 'LOM'] }: { label: strin
     </div>
 );
 
-const ModernMachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: { 
-    label: string, 
-    lmChecked?: boolean, 
-    lomChecked?: boolean, 
-    lmNote?: string, 
-    lomNote?: string 
-}) => (
-    <div className="flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0">
-        <span className="text-[8px] font-bold text-gray-700 uppercase mb-1">{label}</span>
-        <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-1.5 flex-1">
-                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
-                    {lmChecked && <Check className="h-2.5 w-2.5" />}
-                </div>
-                <span className="text-[7px] font-black text-muted-foreground">LM</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
-                    <span className="absolute bottom-0 left-1 text-[9px] font-bold text-primary leading-none uppercase">{lmNote}</span>
+const ModernDoubleCheckItem = ({ label, opt1 = "OK", opt2 = "CAMBIO", isChecked1, isChecked2 }: { label: string, opt1?: string, opt2?: string, isChecked1?: boolean, isChecked2?: boolean }) => (
+    <div className="grid grid-cols-[1fr_65px_85px] items-center px-2 py-1 border-b border-gray-400 last:border-b-0">
+        <span className="text-[8px] font-bold text-gray-700 uppercase leading-tight pr-2">{label}</span>
+        <div className="flex items-center justify-end gap-1.5">
+            <span className="text-[7px] text-muted-foreground font-bold">{opt1}</span>
+            <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">{isChecked1 && <Check className="h-2.5 w-2.5" />}</div>
+        </div>
+        <div className="flex items-center justify-end gap-1.5">
+            <span className="text-[7px] text-muted-foreground font-bold">{opt2}</span>
+            <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">{isChecked2 && <Check className="h-2.5 w-2.5" />}</div>
+        </div>
+    </div>
+);
+
+const ModernDoubleCheckWithDetail = ({ label, opt1 = "OK", opt2 = "CAMBIO", isChecked1, isChecked2, detail = "", className }: { label: string, opt1?: string, opt2?: string, isChecked1?: boolean, isChecked2?: boolean, detail?: string, className?: string }) => (
+    <div className={cn("flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0", className)}>
+        <div className="grid grid-cols-[1fr_65px_85px] items-center">
+            <span className="text-[8px] font-bold text-gray-700 uppercase leading-tight pr-2">{label}</span>
+            <div className="flex items-center justify-end gap-1.5">
+                <span className="text-[7px] text-muted-foreground font-bold">{opt1}</span>
+                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">{isChecked1 && <Check className="h-2.5 w-2.5" />}</div>
+            </div>
+            <div className="flex items-center justify-end gap-1.5">
+                <span className="text-[7px] text-muted-foreground font-bold">{opt2}</span>
+                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">{isChecked2 && <Check className="h-2.5 w-2.5" />}</div>
+            </div>
+        </div>
+        <div className="flex-1 flex flex-col justify-end">
+            <div className="flex items-center gap-2 mt-1">
+                <span className="text-[6px] text-muted-foreground font-bold uppercase">DETALLE:</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-2.5 relative">
+                    <span className="absolute bottom-0 left-1 text-[9px] font-bold text-primary leading-none uppercase">{detail}</span>
                 </div>
             </div>
-            <div className="flex items-center gap-1.5 flex-1">
-                <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
-                    {lomChecked && <Check className="h-2.5 w-2.5" />}
+        </div>
+    </div>
+);
+
+const ModernMachiningRowCompact = ({ label, act1 = "LM", act2 = "LOM", is1, is2, note1, note2, className }: { 
+    label: string, 
+    act1?: string,
+    act2?: string,
+    is1?: boolean, 
+    is2?: boolean, 
+    note1?: string, 
+    note2?: string,
+    className?: string 
+}) => (
+    <div className={cn("flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0", className)}>
+        <span className="text-[8px] font-bold text-gray-700 uppercase mb-1">{label}</span>
+        <div className="flex-1 flex flex-col justify-end">
+            <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-1.5 flex-1">
+                    <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                        {is1 && <Check className="h-2.5 w-2.5 text-primary" />}
+                    </div>
+                    <span className="text-[7px] font-black text-muted-foreground">{act1}</span>
+                    <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                        <span className="absolute bottom-0 left-1 text-[9px] font-bold text-primary leading-none uppercase">{note1}</span>
+                    </div>
                 </div>
-                <span className="text-[7px] font-black text-muted-foreground">LOM</span>
-                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
-                    <span className="absolute bottom-0 left-1 text-[9px] font-bold text-primary leading-none uppercase">{lomNote}</span>
+                <div className="flex items-center gap-1.5 flex-1">
+                    <div className="w-3.5 h-3.5 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                        {is2 && <Check className="h-2.5 w-2.5 text-primary" />}
+                    </div>
+                    <span className="text-[7px] font-black text-muted-foreground">{act2}</span>
+                    <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                        <span className="absolute bottom-0 left-1 text-[9px] font-bold text-primary leading-none uppercase">{note2}</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -311,8 +354,8 @@ const ModernInspectionSheet = () => {
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <ModernMachiningRowCompact label="ENCAMIZAR TAPA / RODAMIENTO" lmChecked lmNote="PEGAR" />
-                            <ModernMachiningRowCompact label="RELLENAR EJE / RODAMIENTO" lomChecked lomNote="PULIR" />
+                            <ModernMachiningRowCompact label="ENCAMIZAR TAPA / RODAMIENTO" is1 note1="PEGAR" />
+                            <ModernMachiningRowCompact label="RELLENAR EJE / RODAMIENTO" is2 note2="PULIR" />
                             <ModernMachiningRowCompact label="REPARAR EJE / RETÉN" />
                         </div>
                         <div className="flex flex-col">
@@ -504,39 +547,45 @@ const ModernGeneratorSheet = () => {
 
             <section className="mb-1.5">
                 <ModernSectionHeader title="Presupuesto / Inspección de Entrada" icon={Wrench} />
-                <div className="flex gap-3 items-start">
-                    <div className="flex-1 space-y-0.5 border border-gray-800 rounded-lg overflow-hidden bg-white">
-                        <div className="grid grid-cols-2 divide-x divide-gray-800">
-                            <div>
-                                <ModernCheckItem label="Desarmado Completo" />
-                                <ModernCheckItem label="Bobinado Campo" showExtra />
-                                <ModernCheckItem label="Bobinado Excitatriz" showExtra />
-                                <ModernCheckItem label="Bobinado Rotor" showExtra />
-                                <ModernCheckItem label="Tablero" />
-                                <ModernCheckItem label="Control Diodos" />
-                                <ModernBearingItem label="Rodamientos" />
-                                <ModernCheckItem label="Control Ajustes Mec" />
-                            </div>
-                            <div>
-                                <ModernMultiCheckItem label="Encamizar Tapa/Rod" />
-                                <ModernMultiCheckItem label="Rellenar Eje/Rod" />
-                                <ModernCheckItem label="Balanceo" showExtra extraLabel="BALANCEAR" />
-                                <ModernCheckItem label="AVR" showExtra extraLabel="CAMBIAR" />
-                                <ModernCheckItem label="Limpieza General" />
-                                <ModernCheckItem label="Bornera" showExtra extraLabel="CAMBIAR" />
-                                <ModernCheckItem label="Armado y Prueba" />
-                                <ModernCheckItem label="Pintura" />
-                            </div>
+                
+                {/* Tablas de medición en fila superior */}
+                <div className="grid grid-cols-3 gap-2 mb-1.5">
+                    <ModernMeasurementTable title="Aislación entre fases (Entrada)" />
+                    <ModernMiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} />
+                    <ModernMiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} />
+                </div>
+
+                {/* Tabla de casilleros a ancho completo */}
+                <div className="border border-gray-800 rounded-lg overflow-hidden bg-white">
+                    <div className="grid grid-cols-2 divide-x divide-gray-800">
+                        <div className="flex flex-col h-full">
+                            <ModernCheckItem label="Desarmado Completo" />
+                            <ModernDoubleCheckItem label="Bobinado Campo" opt1="OK" opt2="BOBINAR" />
+                            <ModernDoubleCheckItem label="Bobinado Excitatriz" opt1="OK" opt2="BOBINAR" />
+                            <ModernDoubleCheckItem label="Bobinado Rotor" opt1="OK" opt2="BOBINAR" />
+                            <ModernDoubleCheckWithDetail label="Tablero" opt1="OK" opt2="CAMBIO" className="flex-[3]" />
+                            <ModernDoubleCheckWithDetail label="Control Diodos" opt1="OK" opt2="CAMBIO" className="flex-[3]" />
+                            <ModernMachiningRowCompact label="Rodamientos" act1="LM" act2="LOM" className="flex-[2]" />
                         </div>
-                        <div className="p-1 border-t border-gray-800 flex items-center gap-2">
+                        <div className="flex flex-col h-full">
+                            <ModernCheckItem label="Control Ajustes Mec" />
+                            <ModernMachiningRowCompact label="Encamizar Tapa/Rod" />
+                            <ModernMachiningRowCompact label="Rellenar Eje/Rod" />
+                            <ModernDoubleCheckItem label="Balanceo" opt1="OK" opt2="REQUIERE" />
+                            <ModernDoubleCheckWithDetail label="AVR" opt1="OK" opt2="CAMBIO" />
+                            <ModernDoubleCheckWithDetail label="Bornera" opt1="OK" opt2="CAMBIO" />
+                            <ModernCheckItem label="Limpieza General" />
+                            <ModernDoubleCheckItem label="Armado y Prueba" opt1="EN VACÍO" opt2="CON CARGA" />
+                            <ModernCheckItem label="Pintura" />
+                        </div>
+                    </div>
+                    <div className="p-1 border-t border-gray-800 flex flex-col gap-1.5">
+                        <div className="flex items-center gap-2">
                             <span className="text-[7px] font-bold uppercase">OTROS:</span>
                             <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
                         </div>
-                    </div>
-                    <div className="w-[300px] space-y-1.5">
-                        <ModernMeasurementTable title="Aislación entre fases (Entrada)" />
-                        <ModernMiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} />
-                        <ModernMiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} />
+                        <div className="border-b border-dotted border-gray-400 h-3 ml-10"></div>
+                        <div className="border-b border-dotted border-gray-400 h-3 ml-10"></div>
                     </div>
                 </div>
             </section>
@@ -819,9 +868,9 @@ const ModernMachiningVoucher = () => {
                 <ModernSectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
                 <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <ModernMachiningRowCompact label="ENCAMIZAR TAPA / RODAMIENTO" lmChecked lmNote="PEGAR" />
+                        <ModernMachiningRowCompact label="ENCAMIZAR TAPA / RODAMIENTO" is1 note1="PEGAR" />
                         <ModernMachiningRowCompact label="RELLENAR EJE / RODAMIENTO" />
-                        <ModernMachiningRowCompact label="REPARAR EJE / RETÉN" lomChecked lomNote="PULIR" />
+                        <ModernMachiningRowCompact label="REPARAR EJE / RETÉN" is2 note2="PULIR" />
                         <ModernCheckItem label="REPARAR EJE AJUSTE POLEA" />
                     </div>
                     <div className="flex flex-col">

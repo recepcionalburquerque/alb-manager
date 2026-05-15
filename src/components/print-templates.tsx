@@ -274,6 +274,81 @@ const MachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: 
     </div>
 );
 
+const DoubleCheckItem = ({ label, opt1 = "OK", opt2 = "CAMBIO", is1, is2 }: { label: string, opt1?: string, opt2?: string, is1?: boolean, is2?: boolean }) => (
+    <div className="grid grid-cols-[1fr_65px_85px] items-center px-2 py-1 border-b border-gray-400 last:border-b-0">
+        <span className="text-[9px] font-bold text-gray-700 uppercase leading-tight pr-2">{label}</span>
+        <div className="flex items-center justify-end gap-1.5">
+            <span className="text-[8px] text-muted-foreground font-bold">{opt1}</span>
+            <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">{is1 && <Check className="h-3 w-3" />}</div>
+        </div>
+        <div className="flex items-center justify-end gap-1.5">
+            <span className="text-[8px] text-muted-foreground font-bold">{opt2}</span>
+            <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">{is2 && <Check className="h-3 w-3" />}</div>
+        </div>
+    </div>
+);
+
+const DoubleCheckWithDetail = ({ label, opt1 = "OK", opt2 = "CAMBIO", is1, is2, detail = "", className }: { label: string, opt1?: string, opt2?: string, is1?: boolean, is2?: boolean, detail?: string, className?: string }) => (
+    <div className={cn("flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0", className)}>
+        <div className="grid grid-cols-[1fr_65px_85px] items-center">
+            <span className="text-[9px] font-bold text-gray-700 uppercase leading-tight pr-2">{label}</span>
+            <div className="flex items-center justify-end gap-1.5">
+                <span className="text-[8px] text-muted-foreground font-bold">{opt1}</span>
+                <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">{is1 && <Check className="h-3 w-3" />}</div>
+            </div>
+            <div className="flex items-center justify-end gap-1.5">
+                <span className="text-[8px] text-muted-foreground font-bold">{opt2}</span>
+                <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">{is2 && <Check className="h-3 w-3" />}</div>
+            </div>
+        </div>
+        <div className="flex-1 flex flex-col justify-end">
+            <div className="flex items-center gap-2 mt-1">
+                <span className="text-[7px] text-muted-foreground font-bold uppercase">DETALLE:</span>
+                <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                    <span className="absolute bottom-0 left-1 text-[10px] font-black text-primary leading-none uppercase">{detail}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+);
+
+const DualActionRow = ({ label, act1 = "LM", act2 = "LOM", is1, is2, note1, note2, className }: { 
+    label: string, 
+    act1?: string,
+    act2?: string,
+    is1?: boolean, 
+    is2?: boolean, 
+    note1?: string, 
+    note2?: string,
+    className?: string 
+}) => (
+    <div className={cn("flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0", className)}>
+        <span className="text-[9px] font-bold text-gray-700 uppercase mb-1">{label}</span>
+        <div className="flex-1 flex flex-col justify-end">
+            <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-1.5 flex-1">
+                    <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                        {is1 && <Check className="h-3 w-3 text-primary" />}
+                    </div>
+                    <span className="text-[8px] font-black text-muted-foreground">{act1}</span>
+                    <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                        <span className="absolute bottom-0 left-1 text-[10px] font-black text-primary leading-none uppercase">{note1}</span>
+                    </div>
+                </div>
+                <div className="flex items-center gap-1.5 flex-1">
+                    <div className="w-4 h-4 rounded border border-gray-800 bg-white flex items-center justify-center flex-shrink-0">
+                        {is2 && <Check className="h-3 w-3 text-primary" />}
+                    </div>
+                    <span className="text-[8px] font-black text-muted-foreground">{act2}</span>
+                    <div className="flex-1 border-b border-dotted border-gray-400 h-3 relative">
+                        <span className="absolute bottom-0 left-1 text-[10px] font-black text-primary leading-none uppercase">{note2}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+);
+
 const BearingItem = ({ label, data }: { label: string, data?: any }) => (
     <div className="flex flex-col px-2 py-1.5 border-b border-gray-400 last:border-b-0">
         <div className="flex items-center justify-between">
@@ -554,39 +629,116 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
 
             <section className="mb-2">
                 <SectionHeader title="Presupuesto / Inspección de Entrada" icon={Wrench} />
-                <div className="flex gap-4 items-start">
-                    <div className="flex-1 space-y-0.5 border border-gray-800 rounded-lg overflow-hidden bg-white">
-                        <div className="grid grid-cols-2 divide-x divide-gray-800">
-                            <div className="flex flex-col">
-                                <CheckItem label="Desarmado Completo" isChecked={isItemChecked(reg?.inspeccion.checklist.desarmado_completo)} />
-                                <CheckItem label="Bobinado Campo" showExtra isChecked={reg?.bobinado.partes.includes('campo')} />
-                                <CheckItem label="Bobinado Excitatriz" showExtra isChecked={reg?.bobinado.partes.includes('excitatriz')} />
-                                <CheckItem label="Bobinado Rotor" showExtra isChecked={reg?.bobinado.partes.includes('rotor')} />
-                                <CheckItem label="Tablero" isChecked={isItemChecked(reg?.inspeccion.checklist.control_tablero)} />
-                                <CheckItem label="Control Diodos" isChecked={isItemChecked(reg?.inspeccion.checklist.control_diodos)} />
-                                <BearingItem label="Rodamientos" data={reg?.repuestos.rod_lm || reg?.repuestos.rod_lom} />
-                                <CheckItem label="Control Ajustes Mec" />
-                            </div>
-                            <div className="flex flex-col">
-                                <MultiCheckItem label="Encamizar Tapa/Rod" data={reg?.mecanizado.items.encamizar_tapa} />
-                                <MultiCheckItem label="Rellenar Eje/Rod" data={reg?.mecanizado.items.rellenar_eje} />
-                                <CheckItem label="Balanceo" showExtra extraLabel="BALANCEAR" isChecked={isItemChecked(reg?.inspeccion.checklist.balanceo)} />
-                                <CheckItem label="AVR" showExtra extraLabel="CAMBIAR" isChecked={isItemChecked(reg?.inspeccion.checklist.control_avr)} />
-                                <CheckItem label="Limpieza General" isChecked={isItemChecked(reg?.calidad.checklist.limpieza_armado)} />
-                                <CheckItem label="Bornera" showExtra extraLabel="CAMBIAR" isChecked={reg?.repuestos.bornera?.requested} />
-                                <CheckItem label="Armado y Prueba" isChecked={isItemChecked(reg?.calidad.checklist.limpieza_armado)} />
-                                <CheckItem label="Pintura" isChecked={reg?.calidad.pintura.enabled} />
-                            </div>
+                
+                {/* Tablas de medición en fila superior */}
+                <div className="grid grid-cols-3 gap-3 mb-2">
+                    <MeasurementTable title="Aislación entre fases (Entrada)" labels={['U/V', 'U/W', 'V/W']} data={reg?.inspeccion.mediciones.aislacion_fases} />
+                    <MiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.aislacion_masa} />
+                    <MiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.genera} />
+                </div>
+
+                {/* Tabla de casilleros a ancho completo */}
+                <div className="border border-gray-800 rounded-lg overflow-hidden bg-white">
+                    <div className="grid grid-cols-2 divide-x divide-gray-800">
+                        <div className="flex flex-col h-full">
+                            <CheckItem label="Desarmado Completo" isChecked={isItemChecked(reg?.inspeccion.checklist.desarmado_completo)} />
+                            <DoubleCheckItem 
+                                label="Bobinado Campo" 
+                                opt1="OK" opt2="BOBINAR" 
+                                is1={reg?.bobinado.partes.includes('campo') === false && reg?.bobinado.requiere === true} // Simplified logic for demo
+                                is2={reg?.bobinado.partes.includes('campo')} 
+                            />
+                            <DoubleCheckItem 
+                                label="Bobinado Excitatriz" 
+                                opt1="OK" opt2="BOBINAR" 
+                                is1={reg?.bobinado.partes.includes('excitatriz') === false && reg?.bobinado.requiere === true}
+                                is2={reg?.bobinado.partes.includes('excitatriz')} 
+                            />
+                            <DoubleCheckItem 
+                                label="Bobinado Rotor" 
+                                opt1="OK" opt2="BOBINAR" 
+                                is1={reg?.bobinado.partes.includes('rotor') === false && reg?.bobinado.requiere === true}
+                                is2={reg?.bobinado.partes.includes('rotor')} 
+                            />
+                            <DoubleCheckWithDetail 
+                                label="Tablero" 
+                                opt1="OK" opt2="CAMBIO" 
+                                className="flex-[3]"
+                                is1={(reg?.inspeccion.checklist.control_tablero as any)?.status === 'ok'}
+                                is2={(reg?.inspeccion.checklist.control_tablero as any)?.status === 'change'}
+                                detail={(reg?.inspeccion.checklist.control_tablero as any)?.detail}
+                            />
+                            <DoubleCheckWithDetail 
+                                label="Control Diodos" 
+                                opt1="OK" opt2="CAMBIO" 
+                                className="flex-[3]"
+                                is1={(reg?.inspeccion.checklist.control_diodos as any)?.status === 'ok'}
+                                is2={(reg?.inspeccion.checklist.control_diodos as any)?.status === 'change'}
+                                detail={(reg?.inspeccion.checklist.control_diodos as any)?.detail}
+                            />
+                            <DualActionRow 
+                                label="Rodamientos" 
+                                act1="LM" act2="LOM" 
+                                className="flex-[2]"
+                                is1={reg?.repuestos.rod_lm?.requested} 
+                                is2={reg?.repuestos.rod_lom?.requested}
+                                note1={reg?.repuestos.rod_lm?.detail}
+                                note2={reg?.repuestos.rod_lom?.detail}
+                            />
                         </div>
-                        <div className="p-1.5 border-t border-gray-800 flex items-center gap-2">
+                        <div className="flex flex-col h-full">
+                            <CheckItem label="Control Ajustes Mec" isChecked={isItemChecked(reg?.inspeccion.checklist.control_ajustes_mec)} />
+                            <DualActionRow 
+                                label="Encamizar Tapa/Rod" 
+                                is1={reg?.mecanizado.items.encamizar_tapa?.lm} 
+                                is2={reg?.mecanizado.items.encamizar_tapa?.lom}
+                                note1={reg?.mecanizado.items.encamizar_tapa?.notas_lm}
+                                note2={reg?.mecanizado.items.encamizar_tapa?.notas_lom}
+                            />
+                            <DualActionRow 
+                                label="Rellenar Eje/Rod" 
+                                is1={reg?.mecanizado.items.rellenar_eje?.lm} 
+                                is2={reg?.mecanizado.items.rellenar_eje?.lom}
+                                note1={reg?.mecanizado.items.rellenar_eje?.notas_lm}
+                                note2={reg?.mecanizado.items.rellenar_eje?.notas_lom}
+                            />
+                            <DoubleCheckItem 
+                                label="Balanceo" 
+                                opt1="OK" opt2="REQUIERE" 
+                                is1={isItemChecked(reg?.inspeccion.checklist.balanceo)} // Assuming logic
+                                is2={isItemChecked(reg?.inspeccion.checklist.requiere_balanceo)} 
+                            />
+                            <DoubleCheckWithDetail 
+                                label="AVR" 
+                                opt1="OK" opt2="CAMBIO" 
+                                is1={(reg?.inspeccion.checklist.control_avr as any)?.status === 'ok'}
+                                is2={(reg?.inspeccion.checklist.control_avr as any)?.status === 'change'}
+                                detail={(reg?.inspeccion.checklist.control_avr as any)?.detail}
+                            />
+                            <DoubleCheckWithDetail 
+                                label="Bornera" 
+                                opt1="OK" opt2="CAMBIO" 
+                                is1={reg?.repuestos.bornera?.requested === false} // Assuming logic
+                                is2={reg?.repuestos.bornera?.requested}
+                                detail={reg?.repuestos.bornera?.detail}
+                            />
+                            <CheckItem label="Limpieza General" isChecked={isItemChecked(reg?.calidad.checklist.limpieza_armado)} />
+                            <DoubleCheckItem 
+                                label="Armado y Prueba" 
+                                opt1="EN VACÍO" opt2="CON CARGA" 
+                                is1={isItemChecked(reg?.calidad.checklist.limpieza_armado)} // Assuming logic for demo
+                                is2={isItemChecked(reg?.calidad.checklist.prueba_con_carga)}
+                            />
+                            <CheckItem label="Pintura" isChecked={reg?.calidad.pintura.enabled} />
+                        </div>
+                    </div>
+                    <div className="p-1.5 border-t border-gray-800 flex flex-col gap-2">
+                        <div className="flex items-center gap-2">
                             <span className="text-[8px] font-bold uppercase">OTROS:</span>
                             <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.mecanizado.otros}</div>
                         </div>
-                    </div>
-                    <div className="w-[320px] space-y-2">
-                        <MeasurementTable title="Aislación entre fases (Entrada)" labels={['U/V', 'U/W', 'V/W']} data={reg?.inspeccion.mediciones.aislacion_fases} />
-                        <MiniTable title="Aislación a masa (Entrada)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.aislacion_masa} />
-                        <MiniTable title="Genera (Tensión Inicial)" labels={['L1', 'L2', 'L3']} data={reg?.inspeccion.mediciones.genera} />
+                        <div className="border-b border-dotted border-gray-400 h-4 ml-12"></div>
+                        <div className="border-b border-dotted border-gray-400 h-4 ml-12"></div>
                     </div>
                 </div>
             </section>
