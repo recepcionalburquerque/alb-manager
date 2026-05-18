@@ -3,13 +3,13 @@
 
 import React, { useState, useEffect } from 'react';
 import { Logo } from '@/components/logo';
-import { 
-    ClipboardList, 
-    Wrench, 
-    Zap, 
-    CheckCircle2, 
-    AlertTriangle, 
-    Calendar, 
+import {
+    ClipboardList,
+    Wrench,
+    Zap,
+    CheckCircle2,
+    AlertTriangle,
+    Calendar,
     Activity,
     Cable,
     ShieldCheck,
@@ -102,9 +102,9 @@ const DataField = ({ label, value, className }: { label: string, value?: any, cl
 );
 
 const WorksheetField = ({ label, value, className, span = 1, large = false }: { label: string, value?: string, className?: string, span?: number, large?: boolean }) => (
-    <div 
+    <div
         className={cn(
-            "border-r border-b border-gray-800 p-1 flex flex-col min-h-[30px]", 
+            "border-r border-b border-gray-800 p-1 flex flex-col min-h-[30px]",
             span === 2 && "col-span-2",
             span === 3 && "col-span-3",
             span === 4 && "col-span-4",
@@ -137,7 +137,7 @@ const EquipmentDataBlock = ({ ot }: { ot: OT }) => (
                 <DataField label="COD. CLIENTE" value={ot.codCliente} />
                 <DataField label="HZ" value={ot.hz} />
             </div>
-            
+
             <div className="w-[170px] flex flex-col justify-between bg-accent/5 p-2 rounded-lg border border-accent/40">
                 <div className="grid grid-cols-2 divide-x divide-accent/30 mb-1">
                     <div className="flex flex-col gap-0.5 pr-2">
@@ -242,12 +242,12 @@ const MultiCheckItem = ({ label, data, options = ['LM', 'LOM'] }: { label: strin
     </div>
 );
 
-const MachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: { 
-    label: string, 
-    lmChecked?: boolean, 
-    lomChecked?: boolean, 
-    lmNote?: string, 
-    lomNote?: string 
+const MachiningRowCompact = ({ label, lmChecked, lomChecked, lmNote, lomNote }: {
+    label: string,
+    lmChecked?: boolean,
+    lomChecked?: boolean,
+    lmNote?: string,
+    lomNote?: string
 }) => (
     <div className="flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0">
         <span className="text-[8px] font-bold text-gray-700 uppercase mb-1">{label}</span>
@@ -312,15 +312,15 @@ const DoubleCheckWithDetail = ({ label, opt1 = "OK", opt2 = "CAMBIO", is1, is2, 
     </div>
 );
 
-const DualActionRow = ({ label, act1 = "LM", act2 = "LOM", is1, is2, note1, note2, className }: { 
-    label: string, 
+const DualActionRow = ({ label, act1 = "LM", act2 = "LOM", is1, is2, note1, note2, className }: {
+    label: string,
     act1?: string,
     act2?: string,
-    is1?: boolean, 
-    is2?: boolean, 
-    note1?: string, 
+    is1?: boolean,
+    is2?: boolean,
+    note1?: string,
     note2?: string,
-    className?: string 
+    className?: string
 }) => (
     <div className={cn("flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0", className)}>
         <span className="text-[9px] font-bold text-gray-700 uppercase mb-1">{label}</span>
@@ -375,12 +375,12 @@ const SparePartRow = ({ label, data }: { label: string, data?: any }) => (
 
 // --- Entry Receipt Specific Components ---
 
-const EntryStub = ({ title, ot, showSignature = false, costBudget, costAssembly }: { 
-    title: string, 
-    ot: OT, 
-    showSignature?: boolean, 
-    costBudget?: number, 
-    costAssembly?: number 
+const EntryStub = ({ title, ot, showSignature = false, costBudget, costAssembly }: {
+    title: string,
+    ot: OT,
+    showSignature?: boolean,
+    costBudget?: number,
+    costAssembly?: number
 }) => {
     const budgetVal = costBudget ? `$ ${costBudget.toLocaleString('es-AR')}` : "$ .........";
     const assemblyVal = costAssembly ? `$ ${costAssembly.toLocaleString('es-AR')}` : "$ .........";
@@ -390,7 +390,7 @@ const EntryStub = ({ title, ot, showSignature = false, costBudget, costAssembly 
             <VoucherHeader title={title} otId={ot.id} date={ot.milestones?.ingreso} />
             <EquipmentDataBlock ot={ot} />
             <DiagnosisBlock ot={ot} />
-            
+
             <div className="mt-2 space-y-4">
                 <div className="p-3 border-2 border-primary/20 rounded-xl bg-primary/5 text-[9px] leading-relaxed text-primary/80 italic font-medium">
                     <p className="mb-2">
@@ -509,22 +509,22 @@ export const InspectionSheet = ({ ot, isPump }: { ot: OT, isPump: boolean }) => 
                     </div>
                     <div className="grid grid-cols-2 bg-white divide-x divide-gray-800">
                         <div className="flex flex-col">
-                            <MachiningRowCompact 
-                                label="ENCAMIZAR TAPA / RODAMIENTO" 
+                            <MachiningRowCompact
+                                label="ENCAMIZAR TAPA / RODAMIENTO"
                                 lmChecked={reg?.mecanizado.items.encamizar_tapa?.lm}
                                 lomChecked={reg?.mecanizado.items.encamizar_tapa?.lom}
                                 lmNote={reg?.mecanizado.items.encamizar_tapa?.notas_lm}
                                 lomNote={reg?.mecanizado.items.encamizar_tapa?.notas_lom}
                             />
-                            <MachiningRowCompact 
-                                label="RELLENAR EJE / RODAMIENTO" 
+                            <MachiningRowCompact
+                                label="RELLENAR EJE / RODAMIENTO"
                                 lmChecked={reg?.mecanizado.items.rellenar_eje?.lm}
                                 lomChecked={reg?.mecanizado.items.rellenar_eje?.lom}
                                 lmNote={reg?.mecanizado.items.rellenar_eje?.notas_lm}
                                 lomNote={reg?.mecanizado.items.rellenar_eje?.notas_lom}
                             />
-                            <MachiningRowCompact 
-                                label="REPARAR EJE / RETÉN" 
+                            <MachiningRowCompact
+                                label="REPARAR EJE / RETÉN"
                                 lmChecked={reg?.mecanizado.items.reparar_eje_reten?.lm}
                                 lomChecked={reg?.mecanizado.items.reparar_eje_reten?.lom}
                                 lmNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lm}
@@ -621,7 +621,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
             <VoucherHeader title="Planilla de Presupuesto Interno: GENERADOR" otId={ot.id} date={ot.milestones?.ingreso} />
             <EquipmentDataBlock ot={ot} />
             <DiagnosisBlock ot={ot} />
-            
+
             <div className="mb-2 p-2 border border-gray-800 rounded bg-gray-50 flex items-center gap-3">
                 <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.inspeccion.observaciones}</div>
@@ -629,7 +629,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
 
             <section className="mb-2">
                 <SectionHeader title="Presupuesto / Inspección de Entrada" icon={Wrench} />
-                
+
                 {/* Tablas de medición en fila superior */}
                 <div className="grid grid-cols-3 gap-3 mb-2">
                     <MeasurementTable title="Aislación entre fases (Entrada)" labels={['U/V', 'U/W', 'V/W']} data={reg?.inspeccion.mediciones.aislacion_fases} />
@@ -642,45 +642,45 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                     <div className="grid grid-cols-2 divide-x divide-gray-800">
                         <div className="flex flex-col h-full">
                             <CheckItem label="Desarmado Completo" isChecked={isItemChecked(reg?.inspeccion.checklist.desarmado_completo)} />
-                            <DoubleCheckItem 
-                                label="Bobinado Campo" 
-                                opt1="OK" opt2="BOBINAR" 
+                            <DoubleCheckItem
+                                label="Bobinado Campo"
+                                opt1="OK" opt2="BOBINAR"
                                 is1={reg?.bobinado.partes.includes('campo') === false && reg?.bobinado.requiere === true} // Simplified logic for demo
-                                is2={reg?.bobinado.partes.includes('campo')} 
+                                is2={reg?.bobinado.partes.includes('campo')}
                             />
-                            <DoubleCheckItem 
-                                label="Bobinado Excitatriz" 
-                                opt1="OK" opt2="BOBINAR" 
+                            <DoubleCheckItem
+                                label="Bobinado Excitatriz"
+                                opt1="OK" opt2="BOBINAR"
                                 is1={reg?.bobinado.partes.includes('excitatriz') === false && reg?.bobinado.requiere === true}
-                                is2={reg?.bobinado.partes.includes('excitatriz')} 
+                                is2={reg?.bobinado.partes.includes('excitatriz')}
                             />
-                            <DoubleCheckItem 
-                                label="Bobinado Rotor" 
-                                opt1="OK" opt2="BOBINAR" 
+                            <DoubleCheckItem
+                                label="Bobinado Rotor"
+                                opt1="OK" opt2="BOBINAR"
                                 is1={reg?.bobinado.partes.includes('rotor') === false && reg?.bobinado.requiere === true}
-                                is2={reg?.bobinado.partes.includes('rotor')} 
+                                is2={reg?.bobinado.partes.includes('rotor')}
                             />
-                            <DoubleCheckWithDetail 
-                                label="Tablero" 
-                                opt1="OK" opt2="CAMBIO" 
+                            <DoubleCheckWithDetail
+                                label="Tablero"
+                                opt1="OK" opt2="CAMBIO"
                                 className="flex-[3]"
                                 is1={(reg?.inspeccion.checklist.control_tablero as any)?.status === 'ok'}
                                 is2={(reg?.inspeccion.checklist.control_tablero as any)?.status === 'change'}
                                 detail={(reg?.inspeccion.checklist.control_tablero as any)?.detail}
                             />
-                            <DoubleCheckWithDetail 
-                                label="Control Diodos" 
-                                opt1="OK" opt2="CAMBIO" 
+                            <DoubleCheckWithDetail
+                                label="Control Diodos"
+                                opt1="OK" opt2="CAMBIO"
                                 className="flex-[3]"
                                 is1={(reg?.inspeccion.checklist.control_diodos as any)?.status === 'ok'}
                                 is2={(reg?.inspeccion.checklist.control_diodos as any)?.status === 'change'}
                                 detail={(reg?.inspeccion.checklist.control_diodos as any)?.detail}
                             />
-                            <DualActionRow 
-                                label="Rodamientos" 
-                                act1="LM" act2="LOM" 
+                            <DualActionRow
+                                label="Rodamientos"
+                                act1="LM" act2="LOM"
                                 className="flex-[2]"
-                                is1={reg?.repuestos.rod_lm?.requested} 
+                                is1={reg?.repuestos.rod_lm?.requested}
                                 is2={reg?.repuestos.rod_lom?.requested}
                                 note1={reg?.repuestos.rod_lm?.detail}
                                 note2={reg?.repuestos.rod_lom?.detail}
@@ -688,44 +688,44 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         </div>
                         <div className="flex flex-col h-full">
                             <CheckItem label="Control Ajustes Mec" isChecked={isItemChecked(reg?.inspeccion.checklist.control_ajustes_mec)} />
-                            <DualActionRow 
-                                label="Encamizar Tapa/Rod" 
-                                is1={reg?.mecanizado.items.encamizar_tapa?.lm} 
+                            <DualActionRow
+                                label="Encamizar Tapa/Rod"
+                                is1={reg?.mecanizado.items.encamizar_tapa?.lm}
                                 is2={reg?.mecanizado.items.encamizar_tapa?.lom}
                                 note1={reg?.mecanizado.items.encamizar_tapa?.notas_lm}
                                 note2={reg?.mecanizado.items.encamizar_tapa?.notas_lom}
                             />
-                            <DualActionRow 
-                                label="Rellenar Eje/Rod" 
-                                is1={reg?.mecanizado.items.rellenar_eje?.lm} 
+                            <DualActionRow
+                                label="Rellenar Eje/Rod"
+                                is1={reg?.mecanizado.items.rellenar_eje?.lm}
                                 is2={reg?.mecanizado.items.rellenar_eje?.lom}
                                 note1={reg?.mecanizado.items.rellenar_eje?.notas_lm}
                                 note2={reg?.mecanizado.items.rellenar_eje?.notas_lom}
                             />
-                            <DoubleCheckItem 
-                                label="Balanceo" 
-                                opt1="OK" opt2="REQUIERE" 
+                            <DoubleCheckItem
+                                label="Balanceo"
+                                opt1="OK" opt2="REQUIERE"
                                 is1={isItemChecked(reg?.inspeccion.checklist.balanceo)} // Assuming logic
-                                is2={isItemChecked(reg?.inspeccion.checklist.requiere_balanceo)} 
+                                is2={isItemChecked(reg?.inspeccion.checklist.requiere_balanceo)}
                             />
-                            <DoubleCheckWithDetail 
-                                label="AVR" 
-                                opt1="OK" opt2="CAMBIO" 
+                            <DoubleCheckWithDetail
+                                label="AVR"
+                                opt1="OK" opt2="CAMBIO"
                                 is1={(reg?.inspeccion.checklist.control_avr as any)?.status === 'ok'}
                                 is2={(reg?.inspeccion.checklist.control_avr as any)?.status === 'change'}
                                 detail={(reg?.inspeccion.checklist.control_avr as any)?.detail}
                             />
-                            <DoubleCheckWithDetail 
-                                label="Bornera" 
-                                opt1="OK" opt2="CAMBIO" 
+                            <DoubleCheckWithDetail
+                                label="Bornera"
+                                opt1="OK" opt2="CAMBIO"
                                 is1={reg?.repuestos.bornera?.requested === false} // Assuming logic
                                 is2={reg?.repuestos.bornera?.requested}
                                 detail={reg?.repuestos.bornera?.detail}
                             />
                             <CheckItem label="Limpieza General" isChecked={isItemChecked(reg?.calidad.checklist.limpieza_armado)} />
-                            <DoubleCheckItem 
-                                label="Armado y Prueba" 
-                                opt1="EN VACÍO" opt2="CON CARGA" 
+                            <DoubleCheckItem
+                                label="Armado y Prueba"
+                                opt1="EN VACÍO" opt2="CON CARGA"
                                 is1={isItemChecked(reg?.calidad.checklist.limpieza_armado)} // Assuming logic for demo
                                 is2={isItemChecked(reg?.calidad.checklist.prueba_con_carga)}
                             />
@@ -791,7 +791,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                     </div>
                 </div>
                 <div className="mt-4 flex justify-between items-center text-muted-foreground border-t pt-2">
-                    <div className="text-[8px] font-black italic">ALB MANAGER • PROTOCOLO GENERADORES</div>
+                    <div className="text-[8px] font-black italic">ALB MANAGER • PLANILLA GENERADORES</div>
                     <div className="w-40 border-b border-gray-800"></div>
                 </div>
             </section>
@@ -806,7 +806,7 @@ export const WeldingSheet = ({ ot }: { ot: OT }) => {
             <VoucherHeader title="Planilla de Presupuesto Interno: MÁQUINA DE SOLDAR" otId={ot.id} date={ot.milestones?.ingreso} />
             <EquipmentDataBlock ot={ot} />
             <DiagnosisBlock ot={ot} />
-            
+
             <div className="mb-2 p-2 border border-gray-800 rounded bg-gray-50 flex items-center gap-3">
                 <span className="text-[8px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
@@ -995,22 +995,22 @@ export const MachiningVoucher = ({ ot }: { ot: OT }) => {
                 <SectionHeader title="Tareas de Mecanizado y Tornería" icon={Wrench} />
                 <div className="grid grid-cols-2 rounded-lg border border-gray-800 overflow-hidden bg-white divide-x divide-gray-800">
                     <div className="flex flex-col">
-                        <MachiningRowCompact 
-                            label="ENCAMIZAR TAPA / RODAMIENTO" 
+                        <MachiningRowCompact
+                            label="ENCAMIZAR TAPA / RODAMIENTO"
                             lmChecked={reg?.mecanizado.items.encamizar_tapa?.lm}
                             lomChecked={reg?.mecanizado.items.encamizar_tapa?.lom}
                             lmNote={reg?.mecanizado.items.encamizar_tapa?.notas_lm}
                             lomNote={reg?.mecanizado.items.encamizar_tapa?.notas_lom}
                         />
-                        <MachiningRowCompact 
-                            label="RELLENAR EJE / RODAMIENTO" 
+                        <MachiningRowCompact
+                            label="RELLENAR EJE / RODAMIENTO"
                             lmChecked={reg?.mecanizado.items.rellenar_eje?.lm}
                             lomChecked={reg?.mecanizado.items.rellenar_eje?.lom}
                             lmNote={reg?.mecanizado.items.rellenar_eje?.notas_lm}
                             lomNote={reg?.mecanizado.items.rellenar_eje?.notas_lom}
                         />
-                        <MachiningRowCompact 
-                            label="REPARAR EJE / RETÉN" 
+                        <MachiningRowCompact
+                            label="REPARAR EJE / RETÉN"
                             lmChecked={reg?.mecanizado.items.reparar_eje_reten?.lm}
                             lomChecked={reg?.mecanizado.items.reparar_eje_reten?.lom}
                             lmNote={reg?.mecanizado.items.reparar_eje_reten?.notas_lm}
@@ -1030,8 +1030,8 @@ export const MachiningVoucher = ({ ot }: { ot: OT }) => {
                     </div>
                 </div>
             </section>
-            
-            
+
+
         </PrintContainer>
     );
 };

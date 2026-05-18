@@ -8,18 +8,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { 
-    FileText, 
-    Printer, 
-    FileDown, 
-    CheckCircle2, 
-    Wrench, 
-    Zap, 
-    ClipboardList, 
-    ShieldCheck, 
-    AlertTriangle, 
-    Calendar, 
-    Activity, 
+import {
+    FileText,
+    Printer,
+    FileDown,
+    CheckCircle2,
+    Wrench,
+    Zap,
+    ClipboardList,
+    ShieldCheck,
+    AlertTriangle,
+    Calendar,
+    Activity,
     Check,
     Scissors,
     UserCircle
@@ -37,9 +37,9 @@ const DataField = ({ label, value, className }: { label: string, value?: string 
 );
 
 const WorksheetField = ({ label, value, className, span = 1, large = false }: { label: string, value?: string, className?: string, span?: number, large?: boolean }) => (
-    <div 
+    <div
         className={cn(
-            "border-r border-b border-gray-800 p-1 flex flex-col min-h-[24px]", 
+            "border-r border-b border-gray-800 p-1 flex flex-col min-h-[24px]",
             span === 2 && "col-span-2",
             span === 3 && "col-span-3",
             span === 4 && "col-span-4",
@@ -155,15 +155,15 @@ const ModernDoubleCheckWithDetail = ({ label, opt1 = "OK", opt2 = "CAMBIO", isCh
     </div>
 );
 
-const ModernMachiningRowCompact = ({ label, act1 = "LM", act2 = "LOM", is1, is2, note1, note2, className }: { 
-    label: string, 
+const ModernMachiningRowCompact = ({ label, act1 = "LM", act2 = "LOM", is1, is2, note1, note2, className }: {
+    label: string,
     act1?: string,
     act2?: string,
-    is1?: boolean, 
-    is2?: boolean, 
-    note1?: string, 
+    is1?: boolean,
+    is2?: boolean,
+    note1?: string,
     note2?: string,
-    className?: string 
+    className?: string
 }) => (
     <div className={cn("flex flex-col px-2 py-1 border-b border-gray-400 last:border-b-0", className)}>
         <span className="text-[8px] font-bold text-gray-700 uppercase mb-1">{label}</span>
@@ -252,7 +252,7 @@ const EquipmentDataBlock = ({ type = "MOTOR ELÉCTRICO" }: { type?: string }) =>
                 <DataField label="COD. CLIENTE" value="AC-99" />
                 <DataField label="HZ" value="50 Hz" />
             </div>
-            
+
             <div className="w-[160px] flex flex-col justify-between bg-accent/5 p-2 rounded-lg border border-accent/40">
                 <div className="grid grid-cols-2 divide-x divide-accent/30 mb-0.5">
                     <div className="flex flex-col gap-0.5 pr-1">
@@ -465,7 +465,7 @@ const ModernEntryStub = ({ title, showSignature = false, costBudget, costAssembl
             <VoucherHeader title={title} />
             <EquipmentDataBlock />
             <DiagnosisBlock />
-            
+
             <div className="mt-2 space-y-4">
                 {/* Cuadro de Leyenda Legal - A ancho completo */}
                 <div className="p-3 border-2 border-primary/20 rounded-xl bg-primary/5 text-[9px] leading-relaxed text-primary/80 italic font-medium">
@@ -511,7 +511,7 @@ const ModernEntryReceipt = ({ costBudget, costAssembly }: { costBudget: string, 
             {/* TALON SUPERIOR - PARA EL CLIENTE */}
             <div className="flex-1 relative pb-8">
                 <ModernEntryStub title="COMPROBANTE DE INGRESO (ORIGINAL - CLIENTE)" costBudget={costBudget} costAssembly={costAssembly} />
-                
+
                 {/* Línea de corte */}
                 <div className="absolute -bottom-4 left-0 right-0 flex items-center justify-center gap-4 print:flex">
                     <Separator className="flex-1 bg-gray-300 h-px border-dashed" />
@@ -539,7 +539,7 @@ const ModernGeneratorSheet = () => {
             <VoucherHeader title="Planilla de Presupuesto Interno: GENERADOR" />
             <EquipmentDataBlock />
             <DiagnosisBlock />
-            
+
             <div className="mb-1.5 p-1 border border-gray-800 rounded bg-gray-50 flex items-center gap-2">
                 <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
@@ -547,7 +547,7 @@ const ModernGeneratorSheet = () => {
 
             <section className="mb-1.5">
                 <ModernSectionHeader title="Presupuesto / Inspección de Entrada" icon={Wrench} />
-                
+
                 {/* Tablas de medición en fila superior */}
                 <div className="grid grid-cols-3 gap-2 mb-1.5">
                     <ModernMeasurementTable title="Aislación entre fases (Entrada)" />
@@ -641,7 +641,7 @@ const ModernGeneratorSheet = () => {
             </section>
 
             <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
-                <div className="text-[7px] font-black italic">ALB MANAGER • PROTOCOLO GENERADORES</div>
+                <div className="text-[7px] font-black italic">ALB MANAGER • PLANILLA GENERADORES</div>
             </footer>
         </div>
     );
@@ -653,7 +653,7 @@ const ModernWeldingSheet = () => {
             <VoucherHeader title="Planilla de Presupuesto Interno: MÁQUINA DE SOLDAR" />
             <EquipmentDataBlock type="MÁQUINA DE SOLDAR" />
             <DiagnosisBlock />
-            
+
             <div className="mb-1.5 p-1 border border-gray-800 rounded bg-gray-50 flex items-center gap-2">
                 <span className="text-[7px] font-bold text-muted-foreground uppercase">NOTA PRESUPUESTO:</span>
                 <div className="flex-1 border-b border-dotted border-gray-400 h-4"></div>
@@ -849,7 +849,7 @@ const ModernWindingVoucher = () => {
             <footer className="mt-2 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE BOBINADO</div>
             </footer>
-            
+
             <div className="mt-4 border-t border-dashed border-gray-400 w-full relative">
                 <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-white px-2 text-[8px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
             </div>
@@ -890,7 +890,7 @@ const ModernMachiningVoucher = () => {
             <footer className="mt-auto flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
                 <div className="text-[7px] font-black italic">ALB MANAGER • VALE DE MECANIZADO</div>
             </footer>
-            
+
             <div className="mt-4 border-t border-dashed border-gray-400 w-full relative">
                 <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-white px-2 text-[8px] text-gray-400 uppercase tracking-widest">Corte de media hoja</span>
             </div>
