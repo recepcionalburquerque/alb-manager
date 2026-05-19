@@ -639,10 +639,6 @@ const ModernGeneratorSheet = () => {
                     </div>
                 </div>
             </section>
-
-            <footer className="mt-1 flex justify-end items-end border-t border-gray-800 pt-1 text-muted-foreground">
-                <div className="text-[7px] font-black italic">ALB MANAGER • PLANILLA GENERADORES</div>
-            </footer>
         </div>
     );
 };

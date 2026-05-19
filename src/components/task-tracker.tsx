@@ -29,7 +29,7 @@ import Link from "next/link";
 
 
 const DAILY_LUNCH_KEY = 'daily_lunch_breaks_data';
-const MAX_COLLABORATORS = 2;
+const MAX_COLLABORATORS = 4;
 
 
 interface TaskTrackerProps {

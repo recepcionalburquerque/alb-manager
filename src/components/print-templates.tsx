@@ -790,10 +790,6 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                         <MiniTable title="Genera (Tensión Final)" labels={['L1', 'L2', 'L3']} data={reg?.calidad.mediciones.genera} />
                     </div>
                 </div>
-                <div className="mt-4 flex justify-between items-center text-muted-foreground border-t pt-2">
-                    <div className="text-[8px] font-black italic">ALB MANAGER • PLANILLA GENERADORES</div>
-                    <div className="w-40 border-b border-gray-800"></div>
-                </div>
             </section>
         </PrintContainer>
     );
