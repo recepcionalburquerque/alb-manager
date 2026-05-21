@@ -560,11 +560,13 @@ const ModernGeneratorSheet = () => {
                     <div className="grid grid-cols-2 divide-x divide-gray-800">
                         <div className="flex flex-col h-full">
                             <ModernCheckItem label="Desarmado Completo" />
+                            <ModernCheckItem label="Control/Montaje y Desmontaje de Acople" />
+                            <ModernCheckItem label="Montaje y Desmontaje para Balanceo" />
                             <ModernDoubleCheckItem label="Bobinado Campo" opt1="OK" opt2="BOBINAR" />
                             <ModernDoubleCheckItem label="Bobinado Excitatriz" opt1="OK" opt2="BOBINAR" />
                             <ModernDoubleCheckItem label="Bobinado Rotor" opt1="OK" opt2="BOBINAR" />
-                            <ModernDoubleCheckWithDetail label="Tablero" opt1="OK" opt2="CAMBIO" className="flex-[3]" />
-                            <ModernDoubleCheckWithDetail label="Control Diodos" opt1="OK" opt2="CAMBIO" className="flex-[3]" />
+                            <ModernDoubleCheckWithDetail label="Tablero" opt1="OK" opt2="CAMBIO" className="flex-[1.5]" />
+                            <ModernDoubleCheckWithDetail label="Control Diodos" opt1="OK" opt2="CAMBIO" className="flex-[1.5]" />
                             <ModernMachiningRowCompact label="Rodamientos" act1="LM" act2="LOM" className="flex-[2]" />
                         </div>
                         <div className="flex flex-col h-full">
@@ -584,7 +586,6 @@ const ModernGeneratorSheet = () => {
                             <span className="text-[7px] font-bold uppercase">OTROS:</span>
                             <div className="flex-1 border-b border-dotted border-gray-400 h-3"></div>
                         </div>
-                        <div className="border-b border-dotted border-gray-400 h-3 ml-10"></div>
                         <div className="border-b border-dotted border-gray-400 h-3 ml-10"></div>
                     </div>
                 </div>

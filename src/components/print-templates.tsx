@@ -642,6 +642,8 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                     <div className="grid grid-cols-2 divide-x divide-gray-800">
                         <div className="flex flex-col h-full">
                             <CheckItem label="Desarmado Completo" isChecked={isItemChecked(reg?.inspeccion.checklist.desarmado_completo)} />
+                            <CheckItem label="Control/Montaje y Desmontaje de Acople" isChecked={isItemChecked(reg?.inspeccion.checklist.control_acople)} />
+                            <CheckItem label="Montaje y Desmontaje para Balanceo" isChecked={isItemChecked(reg?.inspeccion.checklist.montaje_balanceo)} />
                             <DoubleCheckItem
                                 label="Bobinado Campo"
                                 opt1="OK" opt2="BOBINAR"
@@ -663,7 +665,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                             <DoubleCheckWithDetail
                                 label="Tablero"
                                 opt1="OK" opt2="CAMBIO"
-                                className="flex-[3]"
+                                className="flex-[1.5]"
                                 is1={(reg?.inspeccion.checklist.control_tablero as any)?.status === 'ok'}
                                 is2={(reg?.inspeccion.checklist.control_tablero as any)?.status === 'change'}
                                 detail={(reg?.inspeccion.checklist.control_tablero as any)?.detail}
@@ -671,7 +673,7 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                             <DoubleCheckWithDetail
                                 label="Control Diodos"
                                 opt1="OK" opt2="CAMBIO"
-                                className="flex-[3]"
+                                className="flex-[1.5]"
                                 is1={(reg?.inspeccion.checklist.control_diodos as any)?.status === 'ok'}
                                 is2={(reg?.inspeccion.checklist.control_diodos as any)?.status === 'change'}
                                 detail={(reg?.inspeccion.checklist.control_diodos as any)?.detail}
@@ -737,7 +739,6 @@ export const GeneratorSheet = ({ ot }: { ot: OT }) => {
                             <span className="text-[8px] font-bold uppercase">OTROS:</span>
                             <div className="flex-1 border-b border-dotted border-gray-400 h-4 px-2 font-mono text-[10px]">{reg?.mecanizado.otros}</div>
                         </div>
-                        <div className="border-b border-dotted border-gray-400 h-4 ml-12"></div>
                         <div className="border-b border-dotted border-gray-400 h-4 ml-12"></div>
                     </div>
                 </div>

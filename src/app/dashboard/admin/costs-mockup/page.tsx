@@ -90,7 +90,36 @@ export default function CostsMockupPage() {
     const groupedMaterials = useMemo(() => {
         if (!costDetails) return [];
         
-        const sorted = [...costDetails.materiales].sort((a, b) => {
+        // Agrupar items por categoría y código/nombre de repuesto
+        const groups: Record<string, HistorialMovimientoAlmacen[]> = {};
+        
+        costDetails.materiales.forEach(m => {
+            const key = `${m.categoria}_${m.itemId || 'N/A'}_${m.itemLabel}`;
+            if (!groups[key]) {
+                groups[key] = [];
+            }
+            groups[key].push(m);
+        });
+
+        // Consolidar cada grupo en una sola fila
+        const aggregated = Object.values(groups).map(group => {
+            const first = group[0];
+            const totalSubtotal = group.reduce((sum, item) => sum + (Math.abs(item.cantidad) * (item.costoUnitario || 0)), 0);
+            const totalCantidad = group.reduce((sum, item) => sum + item.cantidad, 0); // Suma de consumos (valores negativos)
+            const latestFecha = Math.max(...group.map(x => x.fecha));
+            
+            const totalQty = Math.abs(totalCantidad);
+            const averageCostoUnitario = totalQty > 0 ? totalSubtotal / totalQty : (first.costoUnitario || 0);
+
+            return {
+                ...first,
+                cantidad: totalCantidad, // Mantiene el valor negativo original
+                costoUnitario: averageCostoUnitario,
+                fecha: latestFecha
+            };
+        });
+
+        const sorted = aggregated.sort((a, b) => {
             const catCompare = a.categoria.localeCompare(b.categoria);
             if (catCompare !== 0) return catCompare;
             return b.fecha - a.fecha;
@@ -109,6 +138,7 @@ export default function CostsMockupPage() {
             };
         });
     }, [costDetails]);
+
 
     // --- Lógica de Agrupación y Ordenamiento de Mano de Obra ---
     const laborStats = useMemo(() => {
