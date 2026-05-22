@@ -14,9 +14,9 @@ import { useEffect, useState, useCallback } from 'react';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Terminal, Bot, Clock, Calendar as CalendarIcon, X, Truck, Handshake, User, Phone, Loader2, ChevronDown, Settings2, ClipboardList } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks, equipmentTypes } from '@/lib/constants';
+import { availableTasks, rpmOptions, tensionOptions, historicalDataExample, mecanizadoSubTasks, equipmentTypes, suggestedTimes } from '@/lib/constants';
 import { Checkbox } from './ui/checkbox';
-import { getClients, getIdealTimes, getTasksForOt, getNextOtNumber } from '@/lib/firestore';
+import { getClients, getTasksForOt, getNextOtNumber } from '@/lib/firestore';
 import { debounce } from 'lodash';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
@@ -25,7 +25,7 @@ import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
-import type { OT, Priority, ClientWithId, Specification, CurrentTaskInfo, IdealTime } from '@/lib/types';
+import type { OT, Priority, ClientWithId, Specification, CurrentTaskInfo } from '@/lib/types';
 
 interface OtFormProps {
     onSubmit: (data: any) => void;
@@ -116,12 +116,12 @@ const BRAND_CATALOG_KEY = 'brand_catalog_data';
 
 export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const { toast } = useToast();
-    
+
     const { register, handleSubmit, control, watch, formState: { errors }, reset, setValue } = useForm<OtFormData>({
         resolver: zodResolver(otFormSchema),
         defaultValues: defaultFormValues
     });
-    
+
     const [allClients, setAllClients] = useState<ClientWithId[]>([]);
     const [clientSearch, setClientSearch] = useState('');
     const [clientSuggestions, setClientSuggestions] = useState<ClientWithId[]>([]);
@@ -133,20 +133,19 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
     const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
 
     useEffect(() => {
+        // Poblar opciones de HP directamente desde constants.ts (fuente única de verdad)
+        const allHps = Object.keys(suggestedTimes).sort((a, b) => {
+            const numA = parseFloat(a.replace(' HP', ''));
+            const numB = parseFloat(b.replace(' HP', ''));
+            if (isNaN(numA)) return 1;
+            if (isNaN(numB)) return -1;
+            return numA - numB;
+        });
+        setHpOptions(allHps);
+
         const fetchInitialData = async () => {
             const clients = await getClients();
             setAllClients(clients);
-            
-            const idealTimes = await getIdealTimes();
-            const allHps = [...new Set(idealTimes.map(it => it.power))];
-            allHps.sort((a, b) => {
-                const numA = parseFloat(a.replace(' HP', ''));
-                const numB = parseFloat(b.replace(' HP', ''));
-                if (isNaN(numA)) return 1;
-                if (isNaN(numB)) return -1;
-                return numA - numB;
-            });
-            setHpOptions(allHps);
 
             // Numeración automática sugerida para nuevas OTs
             if (!initialData) {
@@ -187,13 +186,13 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
         debouncedClientSearch(clientSearch);
     }, [clientSearch, debouncedClientSearch]);
 
-    
+
     const handleClientSelect = (client: ClientWithId) => {
         setValue('cliente', client.name);
         setValue('clientSpecifications', client.specifications || []);
         setClientSearch(client.name);
         setClientSuggestions([]);
-        
+
         if (client.specifications) {
             const autoSelectTasks = client.specifications
                 .filter(spec => spec.autoSelectTask && spec.tasks.length > 0)
@@ -217,15 +216,15 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 const existingTasks = await getTasksForOt(initialData.id);
                 setOtTasks(existingTasks);
                 const taskTypes = existingTasks.map(task => task.details.task);
-                
-                reset({ 
-                    ...initialData, 
+
+                reset({
+                    ...initialData,
                     tasks: taskTypes,
                     deliveryDate: initialData.deliveryDate ? new Date(initialData.deliveryDate) : undefined,
                     hz: initialData.hz || '50 Hz'
                 });
                 setClientSearch(initialData.cliente || '');
-                
+
                 // Si hay datos avanzados, abrir el colapsable
                 if (initialData.contactoNombre || initialData.contactoTel || initialData.modelo || initialData.codCliente || initialData.trabajoSolicitado) {
                     setIsAdvancedOpen(true);
@@ -240,7 +239,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
 
     const showMecanizadoSubTasks = watchTasks?.includes('mecanizado_torneria');
     const showMecanizadoOtrosInput = watchMecanizadoSubTasks?.includes('otros');
-    
+
     useEffect(() => {
         const binaryString = mecanizadoSubTasks
             .map(subtask => (watchMecanizadoSubTasks.includes(subtask.id) ? '1' : '0'))
@@ -256,12 +255,12 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             const newSubTasks = mecanizadoSubTasks
                 .filter((subtask, index) => value[index] === '1')
                 .map(subtask => subtask.id);
-            
+
             const isOtrosCheckedInForm = watchMecanizadoSubTasks.includes('otros');
             if (isOtrosCheckedInForm) {
-                 setValue('mecanizadoSubTasks', [...newSubTasks, 'otros']);
+                setValue('mecanizadoSubTasks', [...newSubTasks, 'otros']);
             } else {
-                 setValue('mecanizadoSubTasks', newSubTasks);
+                setValue('mecanizadoSubTasks', newSubTasks);
             }
         }
     };
@@ -296,7 +295,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 console.error("Failed to update brand catalog:", e);
             }
         }
-        
+
         const finalData = initialData ? { ...initialData, ...dataToSubmit } : dataToSubmit;
         onSubmit(finalData);
         if (!initialData) {
@@ -304,7 +303,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             setClientSearch('');
         }
     };
-    
+
     const showSuggestions = clientSuggestions.length > 0 && clientSuggestions.some(c => c.name.toLowerCase() !== clientSearch.toLowerCase());
 
     return (
@@ -324,18 +323,18 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 </div>
                 <div className="grid gap-2 relative">
                     <Label htmlFor="cliente">Cliente</Label>
-                    <Input 
-                        id="cliente" 
+                    <Input
+                        id="cliente"
                         {...register('cliente')}
                         value={clientSearch}
                         onChange={(e) => setClientSearch(e.target.value)}
-                        placeholder="Escriba para buscar cliente" 
+                        placeholder="Escriba para buscar cliente"
                         autoComplete="off"
                     />
                     {showSuggestions && (
                         <div className="absolute z-10 top-full mt-1 w-full bg-card border rounded-md shadow-lg max-h-48 overflow-y-auto">
                             {clientSuggestions.map(client => (
-                                <div 
+                                <div
                                     key={client.id}
                                     className="p-2 hover:bg-muted cursor-pointer"
                                     onClick={() => handleClientSelect(client)}
@@ -352,8 +351,8 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
             {/* SECCIÓN AVANZADA COLAPSABLE */}
             <Collapsible open={isAdvancedOpen} onOpenChange={setIsAdvancedOpen} className="border rounded-lg bg-muted/20">
                 <CollapsibleTrigger asChild>
-                    <Button 
-                        variant="ghost" 
+                    <Button
+                        variant="ghost"
                         className="w-full flex items-center justify-between p-4 h-auto hover:bg-transparent hover:text-accent group transition-colors"
                     >
                         <div className="flex items-center gap-2">
@@ -397,10 +396,10 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         </div>
                         <div className="md:col-span-2 space-y-4 pt-2">
                             <div className="flex items-center space-x-2">
-                                <Checkbox 
-                                    id="is-warranty" 
-                                    checked={watchIsWarranty} 
-                                    onCheckedChange={(checked) => setValue('isWarranty', !!checked)} 
+                                <Checkbox
+                                    id="is-warranty"
+                                    checked={watchIsWarranty}
+                                    onCheckedChange={(checked) => setValue('isWarranty', !!checked)}
                                 />
                                 <Label htmlFor="is-warranty" className="font-bold text-primary">Ingreso por Garantía</Label>
                             </div>
@@ -428,7 +427,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         name="type"
                         control={control}
                         render={({ field }) => (
-                             <Select onValueChange={field.onChange} value={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value}>
                                 <SelectTrigger id="ot-type"><SelectValue placeholder="Seleccione un tipo" /></SelectTrigger>
                                 <SelectContent>
                                     {equipmentTypes.map(type => (
@@ -459,16 +458,16 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                 {watchRpm === 'Otras' && (
                     <div className="grid gap-2">
                         <Label htmlFor="custom-rpm">RPM Personalizadas</Label>
-                        <Input 
-                            id="custom-rpm" 
-                            type="number" 
-                            {...register('customRpm')} 
-                            placeholder="Ej: 2500" 
+                        <Input
+                            id="custom-rpm"
+                            type="number"
+                            {...register('customRpm')}
+                            placeholder="Ej: 2500"
                         />
                         {errors.customRpm && <p className="text-sm text-destructive">{errors.customRpm.message}</p>}
                     </div>
                 )}
-                 <div className="grid gap-2">
+                <div className="grid gap-2">
                     <Label htmlFor="ot-voltage">Tensión</Label>
                     <Input id="ot-voltage" {...register('tension')} list="tension-options" placeholder="Ej: 380V" />
                     <datalist id="tension-options">
@@ -494,9 +493,9 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                     />
                     {errors.hz && <p className="text-sm text-destructive">{errors.hz.message}</p>}
                 </div>
-                 <div className="grid gap-2">
+                <div className="grid gap-2">
                     <Label htmlFor="ot-priority">Prioridad</Label>
-                     <Controller
+                    <Controller
                         name="prioridad"
                         control={control}
                         render={({ field }) => (
@@ -559,8 +558,8 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                     {errors.deliveryDate && <p className="text-sm text-destructive">{errors.deliveryDate.message}</p>}
                 </div>
             </div>
-            
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="grid gap-2">
                     <Label htmlFor="falla-aparente">Falla Aparente</Label>
                     <Textarea id="falla-aparente" {...register('fallaAparente')} placeholder="Describa la falla que presenta el equipo" />
@@ -583,30 +582,31 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                                 const isLocked = !!existingTask && existingTask.status !== 'Pendiente';
 
                                 return (
-                                <div key={task.id} className="flex items-center space-x-2">
-                                    <Checkbox 
-                                        id={`task-${task.id}`}
-                                        checked={field.value?.includes(task.id) || false}
-                                        disabled={isLocked}
-                                        onCheckedChange={(checked) => {
-                                            if (isLocked) return;
-                                            const currentTasks = field.value || [];
-                                            const newTasks = checked
-                                                ? [...currentTasks, task.id]
-                                                : currentTasks.filter(v => v !== task.id);
-                                            field.onChange(newTasks);
-                                        }}
-                                    />
-                                    <Label htmlFor={`task-${task.id}`} className={cn("text-sm font-normal flex items-center gap-2", isLocked && "text-muted-foreground cursor-not-allowed")}>
-                                      {task.label}
-                                      {isLocked && existingTask?.origin === 'outsourced' && <Handshake className="h-4 w-4 text-primary" />}
-                                    </Label>
-                                </div>
-                            )})}
+                                    <div key={task.id} className="flex items-center space-x-2">
+                                        <Checkbox
+                                            id={`task-${task.id}`}
+                                            checked={field.value?.includes(task.id) || false}
+                                            disabled={isLocked}
+                                            onCheckedChange={(checked) => {
+                                                if (isLocked) return;
+                                                const currentTasks = field.value || [];
+                                                const newTasks = checked
+                                                    ? [...currentTasks, task.id]
+                                                    : currentTasks.filter(v => v !== task.id);
+                                                field.onChange(newTasks);
+                                            }}
+                                        />
+                                        <Label htmlFor={`task-${task.id}`} className={cn("text-sm font-normal flex items-center gap-2", isLocked && "text-muted-foreground cursor-not-allowed")}>
+                                            {task.label}
+                                            {isLocked && existingTask?.origin === 'outsourced' && <Handshake className="h-4 w-4 text-primary" />}
+                                        </Label>
+                                    </div>
+                                )
+                            })}
                         </div>
                     )}
                 />
-                 {errors.tasks && <p className="text-sm text-destructive">{errors.tasks.message}</p>}
+                {errors.tasks && <p className="text-sm text-destructive">{errors.tasks.message}</p>}
             </div>
 
             {showMecanizadoSubTasks && (
@@ -644,7 +644,7 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                                         <Label htmlFor={`subtask-${subtask.id}`} className="text-sm font-normal">{subtask.label}</Label>
                                     </div>
                                 ))}
-                                 <div className="flex items-center space-x-2">
+                                <div className="flex items-center space-x-2">
                                     <Checkbox
                                         id="subtask-otros"
                                         checked={field.value?.includes('otros') || false}
@@ -662,21 +662,21 @@ export function OtForm({ onSubmit, initialData }: OtFormProps) {
                         )}
                     />
                     {showMecanizadoOtrosInput && (
-                         <div className="grid gap-2 animate-in fade-in-50">
+                        <div className="grid gap-2 animate-in fade-in-50">
                             <Label htmlFor="mecanizado-otros-input">Especificar "Otros"</Label>
                             <Input
                                 id="mecanizado-otros-input"
                                 {...register('mecanizadoOtros')}
                                 placeholder="Describa la tarea personalizada"
                             />
-                             {errors.mecanizadoOtros && <p className="text-sm text-destructive">{errors.mecanizadoOtros.message}</p>}
-                         </div>
+                            {errors.mecanizadoOtros && <p className="text-sm text-destructive">{errors.mecanizadoOtros.message}</p>}
+                        </div>
                     )}
                 </div>
             )}
 
             <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
-              {initialData ? 'Guardar Cambios' : 'Crear OT'}
+                {initialData ? 'Guardar Cambios' : 'Crear OT'}
             </Button>
         </form>
     );
