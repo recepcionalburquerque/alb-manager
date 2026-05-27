@@ -18,6 +18,7 @@ export const equipmentTypes = [
   { id: 'motor con freno', label: 'Motor con freno' },
   { id: 'maquina accionada', label: 'Máquina accionada' },
   { id: 'bomba', label: 'Bomba' },
+  { id: 'bomba doble etapa', label: 'Bomba Doble Etapa' },
   { id: 'bomba multietapa', label: 'Bomba Multietapa' },
   { id: 'bomba presurizadora', label: 'Bomba Presurizadora' },
   { id: 'bomba sumergible', label: 'Bomba Sumergible' },
