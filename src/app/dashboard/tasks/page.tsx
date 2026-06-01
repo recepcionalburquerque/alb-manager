@@ -105,10 +105,42 @@ export default function TasksPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
   
+  const [resolvedIdealTimes, setResolvedIdealTimes] = useState<Record<string, { time: number | null, isV2: boolean }>>({});
+
   const userCompletedTasks = useMemo(() => {
       if (!currentUser) return [];
       return completedTasks.sort((a,b) => b.completionTimestamp - a.completionTimestamp);
   }, [completedTasks, currentUser]);
+
+  useEffect(() => {
+      if (userCompletedTasks.length === 0) return;
+
+      let active = true;
+      const fetchIdealTimes = async () => {
+          const tempMap: Record<string, { time: number | null, isV2: boolean }> = {};
+          const recentTasks = userCompletedTasks.slice(0, 5);
+          for (const task of recentTasks) {
+              if (task.otId === 'TAREA-INTERNA') continue;
+              
+              const key = task.uniqueId;
+              const ot = task.details;
+              const taskId = task.details.task;
+              if (ot && taskId) {
+                  const res = await getTaskIdealTime(ot as any, taskId);
+                  tempMap[key] = { time: res.time, isV2: res.isV2 };
+              }
+          }
+          if (active) {
+              setResolvedIdealTimes(tempMap);
+          }
+      };
+
+      fetchIdealTimes();
+
+      return () => {
+          active = false;
+      };
+  }, [userCompletedTasks]);
 
   const idealTimesMap = useMemo(() => {
     const map = new Map<string, IdealTime>();
@@ -661,10 +693,13 @@ export default function TasksPage() {
                                     <TableRow><TableCell colSpan={6} className="h-24 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /> Cargando tareas...</TableCell></TableRow>
                                 ) : userCompletedTasks.length > 0 ? (
                                     userCompletedTasks.slice(0, 5).map((task, index) => {
-                                        const performance = getPerformance(task.suggestedTime, task.actualTime);
-                                        const idealTimeId = `${task.details.power}-${task.details.task}`;
-                                        const currentIdealTime = idealTimesMap.get(idealTimeId)?.time;
-                                        const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== task.suggestedTime;
+                                        const resolvedInfo = resolvedIdealTimes[task.uniqueId];
+                                        const currentIdealTime = resolvedInfo ? resolvedInfo.time : null;
+                                        const originalSuggestedTime = task.originalSuggestedTime ?? task.suggestedTime ?? null;
+                                        const suggestedToDisplay = currentIdealTime ?? originalSuggestedTime;
+                                        
+                                        const performance = getPerformance(suggestedToDisplay, task.actualTime);
+                                        const isOutdated = typeof currentIdealTime === 'number' && currentIdealTime !== originalSuggestedTime;
                                         return (
                                             <TableRow key={index}>
                                                 <TableCell>
@@ -674,7 +709,7 @@ export default function TasksPage() {
                                                 <TableCell>{getTaskLabel(task)}</TableCell>
                                                 <TableCell>
                                                     <div className="flex items-center gap-1">
-                                                        {formatHoursAndMinutes(task.suggestedTime)}
+                                                        {formatHoursAndMinutes(suggestedToDisplay)}
                                                         {isOutdated && (
                                                             <TooltipProvider>
                                                                 <Tooltip>
@@ -716,7 +751,12 @@ export default function TasksPage() {
                             <div className="flex justify-center items-center h-24"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></div>
                         ) : userCompletedTasks.length > 0 ? (
                             userCompletedTasks.slice(0, 5).map((task, index) => {
-                                const performance = getPerformance(task.suggestedTime, task.actualTime);
+                                const resolvedInfo = resolvedIdealTimes[task.uniqueId];
+                                const currentIdealTime = resolvedInfo ? resolvedInfo.time : null;
+                                const originalSuggestedTime = task.originalSuggestedTime ?? task.suggestedTime ?? null;
+                                const suggestedToDisplay = currentIdealTime ?? originalSuggestedTime;
+                                
+                                const performance = getPerformance(suggestedToDisplay, task.actualTime);
                                 return (
                                 <Card key={index}>
                                     <CardHeader className="p-3">
@@ -731,7 +771,7 @@ export default function TasksPage() {
                                     <CardContent className="p-3 pt-0 space-y-2">
                                         <p className="font-medium">{getTaskLabel(task)}</p>
                                         <div className="flex items-center justify-between text-sm text-muted-foreground">
-                                            <div className="flex items-center gap-1"><Clock className="h-4 w-4" /> {formatChronometerTime(task.actualTime)} / {formatHoursAndMinutes(task.suggestedTime)}</div>
+                                            <div className="flex items-center gap-1"><Clock className="h-4 w-4" /> {formatChronometerTime(task.actualTime)} / {formatHoursAndMinutes(suggestedToDisplay)}</div>
                                             <div className="flex items-center gap-1"><Calendar className="h-4 w-4" /> {task.date}</div>
                                         </div>
                                     </CardContent>

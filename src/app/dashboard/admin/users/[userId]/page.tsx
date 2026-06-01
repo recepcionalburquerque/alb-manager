@@ -18,7 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useTabSession } from '@/hooks/use-tab-session';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { startOfToday, format, startOfDay, endOfDay, startOfMonth, setDate, lastDayOfMonth } from 'date-fns';
-import { getTaskHistoryDetails, getAggregatedActivityForUser, onUserMetadataChange } from '@/lib/firestore';
+import { getTaskHistoryDetails, getAggregatedActivityForUser, onUserMetadataChange, getTaskIdealTime } from '@/lib/firestore';
 import { onSnapshot, query, collection, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -107,6 +107,36 @@ function UserProfileContent() {
     const [taskHistoryDetails, setTaskHistoryDetails] = useState<TaskHistoryDetail[]>([]);
     const [isHistoryLoading, setIsHistoryLoading] = useState(false);
     const [performanceMetrics, setPerformanceMetrics] = useState<AggregatedActivity | null>(null);
+    const [resolvedIdealTimes, setResolvedIdealTimes] = useState<Record<string, { time: number | null, isV2: boolean }>>({});
+
+    useEffect(() => {
+        if (allUserTasks.length === 0) return;
+
+        let active = true;
+        const fetchIdealTimes = async () => {
+            const tempMap: Record<string, { time: number | null, isV2: boolean }> = {};
+            for (const task of allUserTasks) {
+                if (task.otId === 'TAREA-INTERNA') continue;
+                
+                const key = task.uniqueId;
+                const ot = task.details;
+                const taskId = task.details.task;
+                if (ot && taskId) {
+                    const res = await getTaskIdealTime(ot as any, taskId);
+                    tempMap[key] = { time: res.time, isV2: res.isV2 };
+                }
+            }
+            if (active) {
+                setResolvedIdealTimes(tempMap);
+            }
+        };
+
+        fetchIdealTimes();
+
+        return () => {
+            active = false;
+        };
+    }, [allUserTasks]);
 
     const [reportDateRange, setReportDateRange] = useState<DateRange | undefined>(undefined);
     const [selectedPeriod, setSelectedPeriod] = useState<string>('month_to_date');
@@ -442,8 +472,8 @@ function UserProfileContent() {
                                         ) : paginatedTasks.length > 0 ? (
                                             paginatedTasks.map((task: CompletedTask) => {
                                                 const isInternal = task.otId === 'TAREA-INTERNA';
-                                                const idealTimeId = `${task.details.power}-${task.details.task}`;
-                                                const currentIdealTime = idealTimesMap.get(idealTimeId)?.time ?? null;
+                                                const resolvedInfo = resolvedIdealTimes[task.uniqueId];
+                                                const currentIdealTime = resolvedInfo ? resolvedInfo.time : null;
                                                 const originalSuggestedTime = task.originalSuggestedTime ?? task.suggestedTime ?? null;
                                                 
                                                 const suggestedToDisplay = currentIdealTime ?? originalSuggestedTime;
