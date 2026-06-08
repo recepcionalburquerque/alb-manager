@@ -470,7 +470,7 @@ export interface Condensador extends StockItem {
 }
 
 export interface Aislante extends StockItem {
-  tipo: 'NPN' | 'DMD' | 'NOMEX';
+  tipo: 'NPN' | 'DMD' | 'NOMEX' | 'AMA';
   espesor: number; // en mm
   proveedor: string;
   // la cantidad en StockItem ya representa el peso en Kg
