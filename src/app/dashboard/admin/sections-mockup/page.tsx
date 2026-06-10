@@ -129,7 +129,7 @@ export default function SectionsMockupPage() {
             const wireArea = calculateArea(d) * q;
             const weightRequired = (wireArea / originalMetrics.totalArea) * originalMetrics.weight;
 
-            const stockItem = availableAlambres.find(a => a.diametro === d);
+            const stockItem = availableAlambres.find(a => a.diametro === d && a.calidad === 'APR');
             const isAvailable = !!stockItem && stockItem.cantidad >= weightRequired;
 
             if (!isAvailable) allAvailable = false;
@@ -144,7 +144,7 @@ export default function SectionsMockupPage() {
 
         const targetArea = originalMetrics.totalArea;
         const maxWires = originalMetrics.totalCount * 2;
-        const stockDiameters = Array.from(new Set(availableAlambres.map(a => a.diametro))).sort((a, b) => a - b);
+        const stockDiameters = Array.from(new Set(availableAlambres.filter(a => a.calidad === 'APR').map(a => a.diametro))).sort((a, b) => a - b);
 
         const avgOriginalD = Math.sqrt((4 * targetArea) / (PI * originalMetrics.totalCount));
         const results = new Map<string, Suggestion>();
@@ -177,7 +177,7 @@ export default function SectionsMockupPage() {
 
                 sorted.forEach(w => {
                     const weightRequired = (calculateArea(w.diameter) * w.count / totalArea) * originalMetrics.weight;
-                    const stockItem = availableAlambres.find(a => a.diametro === w.diameter);
+                    const stockItem = availableAlambres.find(a => a.diametro === w.diameter && a.calidad === 'APR');
 
                     if (!stockItem || stockItem.cantidad <= 0) {
                         stockStatus = 'unavailable';
@@ -275,7 +275,7 @@ export default function SectionsMockupPage() {
             const weightPerSpool = itemTotalWeight / q;
 
             // Stock Check por Item
-            const stockItem = availableAlambres.find(a => a.diametro === d);
+            const stockItem = availableAlambres.find(a => a.diametro === d && a.calidad === 'APR');
             let status: 'ok' | 'short' | 'none' = 'none';
             let missing = 0;
 
@@ -396,35 +396,37 @@ export default function SectionsMockupPage() {
                                     const subtotalArea = indArea * q;
 
                                     return (
-                                        <div key={row.id} className="flex items-end gap-3 animate-in slide-in-from-left-2 duration-200">
-                                            <div className="flex-1 space-y-1.5">
-                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1">Ø mm</Label>}
+                                        <div key={row.id} className="grid grid-cols-12 gap-2 items-end w-full sm:flex sm:items-end sm:gap-3 animate-in slide-in-from-left-2 duration-200">
+                                            <div className="col-span-4 sm:flex-1 space-y-1.5">
+                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1 truncate block">Ø mm</Label>}
                                                 <Input
                                                     placeholder="Ø mm"
-                                                    className="h-12 text-lg font-mono font-bold text-center border-2 bg-muted/10 rounded-xl"
+                                                    className="h-12 text-base sm:text-lg font-mono font-bold text-center border-2 bg-muted/10 rounded-xl"
                                                     value={row.diameter}
                                                     onChange={(e) => updateRow('original', row.id, { diameter: e.target.value })}
                                                 />
                                             </div>
-                                            <div className="w-20 space-y-1.5">
-                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1">Cant.</Label>}
+                                            <div className="col-span-3 sm:w-20 space-y-1.5">
+                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1 truncate block">Cant.</Label>}
                                                 <Input
                                                     type="number"
-                                                    className="h-12 text-lg font-mono font-bold text-center border-2 bg-muted/10 rounded-xl"
+                                                    className="h-12 text-base sm:text-lg font-mono font-bold text-center border-2 bg-muted/10 rounded-xl"
                                                     value={row.count}
                                                     onChange={(e) => updateRow('original', row.id, { count: e.target.value })}
                                                 />
                                             </div>
-                                            <div className="w-24 space-y-1.5 text-right">
-                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1">Sección (mm²)</Label>}
-                                                <div className="h-12 flex flex-col justify-center px-2 bg-muted/5 rounded-xl border-2 border-dashed border-muted/50 overflow-hidden">
-                                                    <span className="text-[9px] font-mono font-bold text-muted-foreground leading-none">{indArea.toFixed(4)}</span>
-                                                    <span className="text-xs font-mono font-black text-primary leading-none mt-1">{subtotalArea.toFixed(4)}</span>
+                                            <div className="col-span-3 sm:w-24 space-y-1.5 text-right">
+                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1 truncate block">Sección</Label>}
+                                                <div className="h-12 flex flex-col justify-center px-1 sm:px-2 bg-muted/5 rounded-xl border-2 border-dashed border-muted/50 overflow-hidden">
+                                                    <span className="text-[8px] sm:text-[9px] font-mono font-bold text-muted-foreground leading-none">{indArea.toFixed(4)}</span>
+                                                    <span className="text-[10px] sm:text-xs font-mono font-black text-primary leading-none mt-1">{subtotalArea.toFixed(4)}</span>
                                                 </div>
                                             </div>
-                                            <Button variant="ghost" size="icon" className="h-12 w-12 text-destructive hover:bg-destructive/10" onClick={() => handleRemoveRow('original', row.id)} disabled={originalWires.length === 1}>
-                                                <Trash2 className="h-5 w-5" />
-                                            </Button>
+                                            <div className="col-span-2 sm:w-12 h-12 flex items-center justify-center">
+                                                <Button type="button" variant="ghost" size="icon" className="h-12 w-full text-destructive hover:bg-destructive/10 rounded-xl" onClick={() => handleRemoveRow('original', row.id)} disabled={originalWires.length === 1}>
+                                                    <Trash2 className="h-5 w-5" />
+                                                </Button>
+                                            </div>
                                         </div>
                                     );
                                 })}
@@ -644,38 +646,46 @@ export default function SectionsMockupPage() {
                                     const subtotalArea = indArea * q;
 
                                     return (
-                                        <div key={row.id} className="flex items-end gap-3 animate-in slide-in-from-right-2 duration-200">
-                                            <div className="flex-1 space-y-1.5">
-                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1">Ø mm</Label>}
+                                        <div key={row.id} className="grid grid-cols-12 gap-2 items-end w-full sm:flex sm:items-end sm:gap-3 animate-in slide-in-from-right-2 duration-200">
+                                            <div className="col-span-4 sm:flex-1 space-y-1.5">
+                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1 truncate block">Ø mm</Label>}
                                                 <Input
                                                     placeholder="Ø mm"
-                                                    className="h-12 text-lg font-mono font-bold text-center border-2 bg-background rounded-xl"
+                                                    className="h-12 text-base sm:text-lg font-mono font-bold text-center border-2 bg-background rounded-xl"
                                                     value={row.diameter}
                                                     onChange={(e) => updateRow('proposed', row.id, { diameter: e.target.value })}
                                                 />
                                             </div>
-                                            <div className="w-20 space-y-1.5">
-                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1">Cant.</Label>}
+                                            <div className="col-span-3 sm:w-20 space-y-1.5">
+                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1 truncate block">Cant.</Label>}
                                                 <Input
                                                     type="number"
-                                                    className="h-12 text-lg font-mono font-bold text-center border-2 bg-background rounded-xl"
+                                                    className="h-12 text-base sm:text-lg font-mono font-bold text-center border-2 bg-background rounded-xl"
                                                     value={row.count}
                                                     onChange={(e) => updateRow('proposed', row.id, { count: e.target.value })}
                                                 />
                                             </div>
-                                            <div className="w-24 space-y-1.5 text-right">
-                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1">Sección (mm²)</Label>}
-                                                <div className="h-12 flex flex-col justify-center px-2 bg-background rounded-xl border-2 border-dashed overflow-hidden">
-                                                    <span className="text-[9px] font-mono font-bold text-muted-foreground leading-none">{indArea.toFixed(4)}</span>
-                                                    <span className="text-xs font-mono font-black text-primary leading-none mt-1">{subtotalArea.toFixed(4)}</span>
+                                            <div className="col-span-3 sm:w-24 space-y-1.5 text-right">
+                                                {index === 0 && <Label className="text-[10px] font-black uppercase opacity-60 px-1 truncate block">Sección</Label>}
+                                                <div className="h-12 flex flex-col justify-center px-1 sm:px-2 bg-background rounded-xl border-2 border-dashed overflow-hidden">
+                                                    <span className="text-[8px] sm:text-[9px] font-mono font-bold text-muted-foreground leading-none">{indArea.toFixed(4)}</span>
+                                                    <span className="text-[10px] sm:text-xs font-mono font-black text-primary leading-none mt-1">{subtotalArea.toFixed(4)}</span>
                                                 </div>
                                             </div>
-                                            <Button variant="ghost" size="icon" className="h-12 w-12 text-destructive hover:bg-destructive/10" onClick={() => handleRemoveRow('proposed', row.id)} disabled={proposedWires.length === 1}>
-                                                <Trash2 className="h-5 w-5" />
-                                            </Button>
+                                            <div className="col-span-2 sm:w-12 h-12 flex items-center justify-center">
+                                                <Button type="button" variant="ghost" size="icon" className="h-12 w-full text-destructive hover:bg-destructive/10 rounded-xl" onClick={() => handleRemoveRow('proposed', row.id)} disabled={proposedWires.length === 1}>
+                                                    <Trash2 className="h-5 w-5" />
+                                                </Button>
+                                            </div>
                                         </div>
                                     );
                                 })}
+                                {proposalMetrics && (
+                                    <div className="p-4 rounded-2xl bg-muted/30 border-2 border-dashed flex justify-between items-center my-4">
+                                        <span className="text-xs font-black text-muted-foreground uppercase">Sección Total Propuesta</span>
+                                        <span className="text-xl font-mono font-black text-primary">{proposalMetrics.totalArea.toFixed(4)} mm²</span>
+                                    </div>
+                                )}
                                 <Button variant="outline" className="w-full h-12 border-dashed border-2 rounded-xl" onClick={() => handleAddRow('proposed')}>
                                     <PlusCircle className="mr-2 h-4 w-4" /> Añadir Hilo Manual
                                 </Button>
