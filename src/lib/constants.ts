@@ -35,7 +35,7 @@ export const equipmentTypes = [
 ];
 
 export const availableTasks = [
-  { id: 'desarmado_presupuesto', label: 'Desarmado y presupuesto', allowsCollaboration: false },
+  { id: 'desarmado_presupuesto', label: 'Desarmado y presupuesto', allowsCollaboration: true },
   { id: 'cortado_aislado', label: 'Cortado y Aislado', allowsCollaboration: true },
   { id: 'bobinado', label: 'Bobinado', allowsCollaboration: true },
   { id: 'raspado_armado_bornera', label: 'Raspado y Armado Bornera', allowsCollaboration: false },
