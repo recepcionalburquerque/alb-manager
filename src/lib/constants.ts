@@ -20,6 +20,7 @@ export const equipmentTypes = [
   { id: 'bomba', label: 'Bomba' },
   { id: 'bomba doble etapa', label: 'Bomba Doble Etapa' },
   { id: 'bomba multietapa', label: 'Bomba Multietapa' },
+  { id: 'bomba de eje libre', label: 'Bomba De Eje Libre' },
   { id: 'bomba presurizadora', label: 'Bomba Presurizadora' },
   { id: 'bomba sumergible', label: 'Bomba Sumergible' },
   { id: 'estator', label: 'Estator' },
