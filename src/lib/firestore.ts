@@ -4694,7 +4694,52 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
         where('tipoMovimiento', '==', 'Salida por Consumo')
     );
     const materialsSnap = await getDocs(materialsQuery);
-    const materiales = materialsSnap.docs.map(doc => doc.data() as HistorialMovimientoAlmacen);
+    const rawMateriales = materialsSnap.docs.map(doc => doc.data() as HistorialMovimientoAlmacen);
+
+    const getCollectionNameForCategory = (category: string): string => {
+        const mapping: Record<string, string> = {
+            'rodamiento': 'almacen_rodamientos',
+            'reten': 'almacen_retenes',
+            'alambre': 'almacen_alambres',
+            'aislante': 'almacen_aislantes',
+            'cable': 'almacen_cables',
+            'espagueti': 'almacen_espaguetis',
+            'terminal': 'almacen_terminales',
+            'bornera': 'almacen_borneras',
+            'condensador': 'almacen_condensadores',
+            'ventilador': 'almacen_ventiladores',
+            'sello': 'almacen_sellos',
+            'impulsor': 'almacen_impulsores',
+            'varios': 'almacen_varios',
+            'complemento': 'almacen_complementos'
+        };
+        return mapping[category] || `almacen_${category}s`;
+    };
+
+    const materiales = await Promise.all(rawMateriales.map(async (m) => {
+        if (m.costoUnitario && m.costoUnitario > 0) {
+            return m;
+        }
+
+        if (m.itemId && m.categoria) {
+            const colName = getCollectionNameForCategory(m.categoria);
+            try {
+                const itemSnap = await getDoc(doc(db, colName, m.itemId));
+                if (itemSnap.exists()) {
+                    const itemData = itemSnap.data();
+                    if (itemData && typeof itemData.costoUnitario === 'number' && itemData.costoUnitario > 0) {
+                        return {
+                            ...m,
+                            costoUnitario: itemData.costoUnitario
+                        };
+                    }
+                }
+            } catch (e) {
+                console.error(`Error resolving current unit cost for item ${m.itemId} of category ${m.categoria}:`, e);
+            }
+        }
+        return m;
+    }));
 
     // 3. Obtener Sesiones de Mano de Obra
     const sessionsQuery = query(

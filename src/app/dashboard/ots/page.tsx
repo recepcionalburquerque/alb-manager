@@ -167,6 +167,13 @@ export default function OTsPage() {
     const [currentPage, setCurrentPage] = useState(1);
     const [isLastPage, setIsLastPage] = useState(false);
 
+    // Advanced filters
+    const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+    const [typeFilter, setTypeFilter] = useState('');
+    const [powerFilter, setPowerFilter] = useState('');
+    const [brandFilter, setBrandFilter] = useState('');
+    const [rpmFilter, setRpmFilter] = useState('');
+
     const [createDialogOpen, setCreateDialogOpen] = useState(false);
     const [editDialogOpen, setEditDialogOpen] = useState(false);
     const [sparePartsDialogOpen, setSparePartsDialogOpen] = useState(false);
@@ -277,18 +284,39 @@ export default function OTsPage() {
             });
         }
 
+        // Advanced filters (partial, case-insensitive)
+        if (typeFilter.trim()) {
+            const term = typeFilter.trim().toLowerCase();
+            result = result.filter(ot => ot.type?.toLowerCase().includes(term));
+        }
+        if (brandFilter.trim()) {
+            const term = brandFilter.trim().toLowerCase();
+            result = result.filter(ot => ot.marca?.toLowerCase().includes(term));
+        }
+        if (powerFilter.trim()) {
+            const term = powerFilter.trim().toLowerCase();
+            result = result.filter(ot => ot.power?.toLowerCase().includes(term));
+        }
+        if (rpmFilter.trim()) {
+            const term = rpmFilter.trim().toLowerCase();
+            result = result.filter(ot =>
+                ot.rpm?.toLowerCase().includes(term) ||
+                (ot as any).customRpm?.toLowerCase().includes(term)
+            );
+        }
+
         result.sort((a, b) => b.id.localeCompare(a.id));
 
         const startIndex = (currentPage - 1) * OTS_PER_PAGE;
         const paginated = result.slice(startIndex, startIndex + OTS_PER_PAGE);
         setIsLastPage(result.length <= startIndex + OTS_PER_PAGE);
         return paginated;
-    }, [ots, statusFilter, priorityFilter, currentPage]);
+    }, [ots, statusFilter, adminStatusFilter, priorityFilter, currentPage, typeFilter, brandFilter, powerFilter, rpmFilter]);
 
     const handleNextPage = () => { if (!isLastPage) setCurrentPage(prev => prev + 1); };
     const handlePrevPage = () => { if (currentPage > 1) setCurrentPage(prev => prev - 1); };
 
-    useEffect(() => { setCurrentPage(1); }, [priorityFilter, statusFilter, adminStatusFilter, searchQuery]);
+    useEffect(() => { setCurrentPage(1); }, [priorityFilter, statusFilter, adminStatusFilter, searchQuery, typeFilter, brandFilter, powerFilter, rpmFilter]);
 
     const handleAddOt = useCallback((newOtData: Omit<OT, 'status'>) => {
         startTransition(async () => {
@@ -539,9 +567,33 @@ export default function OTsPage() {
                                             'Retirado': false,
                                         });
                                         setSearchQuery('');
+                                        setTypeFilter('');
+                                        setPowerFilter('');
+                                        setBrandFilter('');
+                                        setRpmFilter('');
+                                        setShowAdvancedFilters(false);
                                     }}
                                 >
                                     <X className="mr-2 h-4 w-4" /> Limpiar
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className={cn(
+                                        'h-9 px-2 gap-1.5 transition-colors',
+                                        showAdvancedFilters
+                                            ? 'text-primary bg-primary/10 hover:bg-primary/20'
+                                            : 'text-muted-foreground hover:text-primary'
+                                    )}
+                                    onClick={() => setShowAdvancedFilters(prev => !prev)}
+                                >
+                                    <Filter className="h-4 w-4" />
+                                    <span className="hidden sm:inline">Avanzado</span>
+                                    {(typeFilter || brandFilter || powerFilter || rpmFilter) && (
+                                        <span className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                                            {[typeFilter, brandFilter, powerFilter, rpmFilter].filter(Boolean).length}
+                                        </span>
+                                    )}
                                 </Button>
                             </div>
 
@@ -551,6 +603,48 @@ export default function OTsPage() {
                                 </Link>
                             </Button>
                         </div>
+
+                        {/* Advanced filter panel */}
+                        {showAdvancedFilters && (
+                            <div className="mt-3 pt-3 border-t grid grid-cols-2 sm:grid-cols-4 gap-3 animate-in fade-in-0 slide-in-from-top-1 duration-200">
+                                <div className="grid gap-1.5">
+                                    <Label className="text-xs text-muted-foreground pl-1">Tipo de equipo</Label>
+                                    <Input
+                                        placeholder="Ej: Estator"
+                                        className="h-8 text-sm"
+                                        value={typeFilter}
+                                        onChange={e => setTypeFilter(e.target.value)}
+                                    />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label className="text-xs text-muted-foreground pl-1">Marca</Label>
+                                    <Input
+                                        placeholder="Ej: CZERWENY"
+                                        className="h-8 text-sm"
+                                        value={brandFilter}
+                                        onChange={e => setBrandFilter(e.target.value)}
+                                    />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label className="text-xs text-muted-foreground pl-1">Potencia</Label>
+                                    <Input
+                                        placeholder="Ej: 5.5 hp"
+                                        className="h-8 text-sm"
+                                        value={powerFilter}
+                                        onChange={e => setPowerFilter(e.target.value)}
+                                    />
+                                </div>
+                                <div className="grid gap-1.5">
+                                    <Label className="text-xs text-muted-foreground pl-1">RPM / Velocidad</Label>
+                                    <Input
+                                        placeholder="Ej: 3000"
+                                        className="h-8 text-sm"
+                                        value={rpmFilter}
+                                        onChange={e => setRpmFilter(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                        )}
                     </CardHeader>
                     <CardContent className="p-0">
                         {isMobile ? (
