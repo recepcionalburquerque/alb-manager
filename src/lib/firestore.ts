@@ -5031,4 +5031,69 @@ export async function updateOtPublicToken(otId: string, token: string): Promise<
     });
 }
 
+// --- Critical Material Audit Module ---
+export async function getMaterialAuditReport(): Promise<{ otId: string; cliente: string; equipo: string; tieneAlambre: boolean; tieneAislante: boolean }[]> {
+    await waitForAuth();
+
+    // 1. Fetch tasks of interest for OTs starting with 26-
+    const tasksQuery = query(TasksCollection, where('otId', '>=', '26-'));
+    const tasksSnap = await getDocs(tasksQuery);
+    const tasksList = tasksSnap.docs.map(doc => doc.data() as CurrentTaskInfo);
+
+    // Identify OTs containing 'bobinado' or 'cortado_aislado' task type
+    const targetOtIds = new Set(
+        tasksList
+            .filter(t => t.details?.task === 'bobinado' || t.details?.task === 'cortado_aislado')
+            .map(t => t.otId)
+    );
+
+    if (targetOtIds.size === 0) return [];
+
+    // 2. Fetch OTs where ID starts with "26-" or greater
+    const otsQuery = query(OTsCollection, where('id', '>=', '26-'));
+    const otsSnap = await getDocs(otsQuery);
+    const otsList = otsSnap.docs.map(doc => doc.data() as OT);
+
+    // Filter target OTs: not cleared, and has bobinado/cortado task
+    const targetOts = otsList.filter(ot => 
+        targetOtIds.has(ot.id) && !ot.auditCleared
+    );
+
+    if (targetOts.length === 0) return [];
+
+    // 3. Fetch warehouse consumption movements for 26- and future years
+    const movementsQuery = query(
+        HistorialMovimientosAlmacenCollection,
+        where('tipoMovimiento', '==', 'Salida por Consumo'),
+        where('otInfo.id', '>=', '26-')
+    );
+    const movementsSnap = await getDocs(movementsQuery);
+    const movements = movementsSnap.docs.map(doc => doc.data() as HistorialMovimientoAlmacen);
+
+    // 4. Map target OTs to audit report structure and filter out fully regularized items
+    return targetOts.map(ot => {
+        const otMovements = movements.filter(m => m.otInfo?.id === ot.id);
+        const tieneAlambre = otMovements.some(m => m.categoria === 'alambre');
+        const tieneAislante = otMovements.some(m => m.categoria === 'aislante');
+        
+        return {
+            otId: ot.id,
+            cliente: ot.cliente || 'Desconocido',
+            equipo: ot.workType === 'external_service' 
+                ? (ot.serviceDescription || 'Servicio Externo') 
+                : `${ot.type || 'S/E'} - ${ot.marca || 'S/M'} - ${ot.power || 'S/P'} - ${ot.rpm || 'S/R'}`,
+            tieneAlambre,
+            tieneAislante
+        };
+    }).filter(item => !item.tieneAlambre || !item.tieneAislante);
+}
+
+export async function clearOtAudit(otId: string): Promise<void> {
+    await waitForAuth();
+    const otRef = doc(OTsCollection, otId);
+    await updateDoc(otRef, {
+        auditCleared: true
+    });
+}
+
 

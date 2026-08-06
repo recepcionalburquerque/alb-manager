@@ -13,6 +13,7 @@ import { collection, onSnapshot, Timestamp } from 'firebase/firestore';
 import type { Rodamiento, Reten, Alambre, Condensador, Aislante, Bornera, Sello, Ventilador, Impulsor, Cable, Espagueti, Terminal, ArticuloVario, StockItem } from '@/lib/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { getMaterialAuditReport } from '@/lib/firestore';
 
 
 interface AlmacenStat {
@@ -23,6 +24,8 @@ interface AlmacenStat {
 
 export default function AlmacenDashboardPage() {
     const [loading, setLoading] = useState(true);
+    const [pendingAlambre, setPendingAlambre] = useState(0);
+    const [pendingAislante, setPendingAislante] = useState(0);
     const [stats, setStats] = useState<Record<string, AlmacenStat>>({
         rodamientos: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         retenes: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
@@ -39,6 +42,15 @@ export default function AlmacenDashboardPage() {
         varios: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
         complementos: { repedido: 0, lastUpdate: 'Nunca', totalItems: 0 },
     });
+
+    useEffect(() => {
+        getMaterialAuditReport().then(report => {
+            if (report) {
+                setPendingAlambre(report.filter(r => !r.tieneAlambre).length);
+                setPendingAislante(report.filter(r => !r.tieneAislante).length);
+            }
+        }).catch(err => console.error("Error loading audit count:", err));
+    }, []);
 
     useEffect(() => {
         const collections: { [key: string]: string } = {
@@ -106,9 +118,9 @@ export default function AlmacenDashboardPage() {
     const almacenData = [
       { title: "Rodamientos", icon: CircleDotDashed, href: "/dashboard/almacen/rodamientos", stats: stats.rodamientos, historyLink: "/dashboard/almacen/rodamientos/history" },
       { title: "Retenes", icon: Torus, href: "/dashboard/almacen/retenes", stats: stats.retenes, historyLink: "/dashboard/almacen/retenes/history" },
-      { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres, historyLink: "/dashboard/almacen/alambres/history" },
+      { title: "Alambre de Cobre", icon: SpoolIcon, href: "/dashboard/almacen/alambres", stats: stats.alambres, historyLink: "/dashboard/almacen/alambres/history", pendingAudit: pendingAlambre },
       { title: "Condensadores", icon: SmartphoneCharging, href: "/dashboard/almacen/condensadores", stats: stats.condensadores, historyLink: "/dashboard/almacen/condensadores/history" },
-      { title: "Aislantes", icon: ZapOff, href: "/dashboard/almacen/aislantes", stats: stats.aislantes, historyLink: "/dashboard/almacen/aislantes/history" },
+      { title: "Aislantes", icon: ZapOff, href: "/dashboard/almacen/aislantes", stats: stats.aislantes, historyLink: "/dashboard/almacen/aislantes/history", pendingAudit: pendingAislante },
       { title: "Espaguetis", icon: AudioWaveform, href: "/dashboard/almacen/espaguetis", stats: stats.espaguetis, historyLink: "/dashboard/almacen/espaguetis/history" },
       { title: "Terminales", icon: Voicemail, href: "/dashboard/almacen/terminales", stats: stats.terminales, historyLink: "/dashboard/almacen/terminales/history" },
       { title: "Borneras", icon: Dice6, href: "/dashboard/almacen/borneras", stats: stats.borneras, historyLink: "/dashboard/almacen/borneras/history" },
@@ -164,6 +176,18 @@ export default function AlmacenDashboardPage() {
                             </div>
                             </div>
                         </div>
+
+                        {(almacen as any).pendingAudit !== undefined && (almacen as any).pendingAudit > 0 && (
+                            <Link href="/dashboard/almacen/auditoria" className="block p-3 rounded-lg border bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100/80 transition-colors animate-in fade-in-0 slide-in-from-top-1 duration-200">
+                                <div className="flex items-center gap-3">
+                                    <AlertTriangle className="h-6 w-6 text-amber-600 animate-pulse shrink-0" />
+                                    <div>
+                                        <p className="font-bold text-xs sm:text-sm">{(almacen as any).pendingAudit} OTs con carga pendiente</p>
+                                        <p className="text-[11px] text-amber-700 hover:underline">Click para regularizar insumos</p>
+                                    </div>
+                                </div>
+                            </Link>
+                        )}
                         <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 pt-2 text-sm text-muted-foreground">
                             <Clock className="h-4 w-4" />
                             <span>Última actualización: {almacen.stats.lastUpdate}</span>

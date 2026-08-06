@@ -31,10 +31,11 @@ const getStatusColor = (status: string) => {
     }
 };
 
-export function RegistrarConsumoDialog({ isOpen, onOpenChange, alambres }: { 
+export function RegistrarConsumoDialog({ isOpen, onOpenChange, alambres, defaultOtId }: { 
     isOpen: boolean, 
     onOpenChange: (open: boolean) => void, 
-    alambres: Alambre[] 
+    alambres: Alambre[],
+    defaultOtId?: string
 }) {
     const { user } = useTabSession();
     const { toast } = useToast();
@@ -54,11 +55,20 @@ export function RegistrarConsumoDialog({ isOpen, onOpenChange, alambres }: {
             const fetchOts = async () => {
                 const q = query(collection(db, 'ots'), where('status', 'in', ['En Proceso', 'Finalizado']));
                 const snapshot = await getDocs(q);
-                setOts(snapshot.docs.map(doc => doc.data() as OT));
+                const fetchedOts = snapshot.docs.map(doc => doc.data() as OT);
+                setOts(fetchedOts);
+
+                if (defaultOtId) {
+                    const found = fetchedOts.find(ot => ot.id === defaultOtId);
+                    if (found) {
+                        setSelectedOt(found);
+                        setOtSearch(found.id);
+                    }
+                }
             };
             fetchOts();
         }
-    }, [isOpen]);
+    }, [isOpen, defaultOtId]);
 
     const consumoCalculado = useMemo(() => {
         const inicial = parseFloat(pesoInicial);
