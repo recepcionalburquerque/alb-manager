@@ -116,11 +116,7 @@ import type {
     ComplementoIngresoData,
 } from './types';
 import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes, equipmentTypes as masterEquipmentTypes } from './constants';
-import { formatHoursAndMinutes } from '@/lib/utils';
-import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
-import { toZonedTime } from 'date-fns-tz';
-import { es } from 'date-fns/locale';
-import { calculateEffectiveTime, normalizeText, toMillis } from './utils';
+import { formatHoursAndMinutes, normalizeText, toMillis } from './utils';
 
 
 // --- Auth Helper ---
@@ -4641,6 +4637,12 @@ export async function toggleUserTotemVisibility(userId: string, isVisible: boole
     await setDoc(docRef, { visibleEnTotem: isVisible }, { merge: true });
 }
 
+export async function saveUserRate(userId: string, rate: number): Promise<void> {
+    await waitForAuth();
+    const docRef = doc(db, 'user_metadata', userId);
+    await setDoc(docRef, { ratePerHour: rate }, { merge: true });
+}
+
 export function onUserMetadataChange(callback: (metadata: Record<string, any>) => void): () => void {
     const q = query(collection(db, 'user_metadata'));
     return onSnapshot(q, (snapshot) => {
@@ -5095,5 +5097,3 @@ export async function clearOtAudit(otId: string): Promise<void> {
         auditCleared: true
     });
 }
-
-

@@ -20,7 +20,7 @@ import { userDatabase } from '@/lib/mock-data';
 import { SESSIONS_KEY, useTabSession } from '@/hooks/use-tab-session';
 import type { User } from '@/lib/types';
 import { Switch } from '@/components/ui/switch';
-import { toggleUserTotemVisibility, onUserMetadataChange } from '@/lib/firestore';
+import { toggleUserTotemVisibility, onUserMetadataChange, saveUserRate } from '@/lib/firestore';
 
 const AVATAR_STORAGE_KEY = 'user_avatars_data';
 
@@ -38,7 +38,7 @@ export default function UsersPage() {
         setIsClient(true);
         setUsers(userDatabase.users);
 
-        // Listen to metadata changes (including Totem visibility)
+        // Listen to metadata changes (including Totem visibility and Hourly Rate)
         const unsubMetadata = onUserMetadataChange((metadata) => {
             setUserMetadata(metadata);
         });
@@ -108,11 +108,15 @@ export default function UsersPage() {
         });
     }
 
-    const handleRateChange = (userId: string, newRate: number) => {
-        const userIndex = userDatabase.users.findIndex(u => u.id === userId);
-        if (userIndex > -1) {
-            userDatabase.users[userIndex].ratePerHour = newRate;
-            setUsers([...userDatabase.users]);
+    const handleRateChange = async (userId: string, newRate: number) => {
+        try {
+            await saveUserRate(userId, newRate);
+            toast({
+                title: "Monto Guardado",
+                description: `El valor $/hora se ha actualizado correctamente en la nube.`
+            });
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudo guardar el valor hora.", variant: "destructive" });
         }
     };
 
@@ -205,6 +209,8 @@ export default function UsersPage() {
                             {filteredAndSortedUsers.map((user) => {
                                 const fallback = user.name.substring(0, 2).toUpperCase();
                                 const isVisibleInTotem = userMetadata[user.id]?.visibleEnTotem ?? user.visibleEnTotem ?? false;
+                                const currentRate = userMetadata[user.id]?.ratePerHour ?? user.ratePerHour ?? 0;
+
                                 return (
                                     <TableRow key={user.id}>
                                         <TableCell>
@@ -222,7 +228,8 @@ export default function UsersPage() {
                                                 <Input
                                                     type="number"
                                                     className="max-w-[100px]"
-                                                    defaultValue={user.ratePerHour || 0}
+                                                    key={`${user.id}-${currentRate}`}
+                                                    defaultValue={currentRate}
                                                     onBlur={(e) => handleRateChange(user.id, Number(e.target.value))}
                                                     onKeyDown={(e) => {
                                                         if (e.key === 'Enter') {
