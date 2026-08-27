@@ -114,6 +114,7 @@ export function DashboardNav() {
     items: [
       { href: '/dashboard/admin/quotations', label: 'Cotizaciones', icon: DollarSign, id: 'quotations' },
       { href: '/dashboard/reports/technical-reports', label: 'Informes Técnicos', icon: Newspaper },
+      { href: '/dashboard/admin/costs-mockup', label: 'Simulador de Costos', icon: HandCoins },
       { href: '/dashboard/admin/reports', label: 'Informes de Rendimiento', icon: SquareActivity },
       { href: '/dashboard/admin/crm', label: 'CRM', icon: FileText },
     ]
@@ -171,7 +172,6 @@ export function DashboardNav() {
           { href: '/dashboard/admin/forms-mockup', label: 'Simulador Documentos', icon: FileText },
           { href: '/dashboard/admin/bench-terminal', label: 'Terminal de Banco', icon: Tablet },
           { href: '/dashboard/admin/sections-mockup', label: 'Calculadora Secciones', icon: Calculator },
-          { href: '/dashboard/admin/costs-mockup', label: 'Simulador de Costos', icon: HandCoins },
         ]
       }
     ]

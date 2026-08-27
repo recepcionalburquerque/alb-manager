@@ -45,7 +45,7 @@ interface ExtraCost {
     currency: 'ARS'; // Unified to ARS
 }
 
-export default function CostsMockupPage() {
+export default function CostsSimulatorPage() {
     const [otId, setOtId] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [costDetails, setCostDetails] = useState<OtCostDetails | null>(null);
@@ -607,3 +607,4 @@ export default function CostsMockupPage() {
         </TooltipProvider>
     );
 }
+

@@ -595,7 +595,7 @@ export async function getTaskIdealTime(ot: OT, taskId: string): Promise<{ time: 
             }
         }
 
-        // --- Búsqueda de Rescate (Query por Atributos) ---
+        // --- BÚSQUEDA DE RESCATE (Query por Atributos) ---
         // Si el ID falló, buscamos por los campos internos del documento
         const qV2 = query(IdealTimesV2Collection, 
             where('equipmentType', 'in', [ot.type, normalizeText(ot.type || '').toLowerCase()]),
@@ -3847,7 +3847,7 @@ export async function addTaskSession(data: {
         if (taskId) {
             const taskSnap = await getDoc(doc(TasksCollection, taskId));
             if (taskSnap.exists()) {
-                await updateTaskStatistics(otId, taskSnap.data().details.task);
+                await updateTaskStatistics(event.otId, taskSnap.data().details.task);
             }
         }
     }
@@ -4752,12 +4752,25 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
     const sessionsSnap = await getDocs(sessionsQuery);
     const sessions = sessionsSnap.docs.map(doc => doc.data() as UserSession);
 
-    // 4. Enriquecer mano de obra con valores hora y calcular subtotales
+    // 4. Obtener Metadatos de Usuarios (Costos $/Hora actuales)
+    const userIds = Array.from(new Set(sessions.map(s => s.userId)));
+    const metadataMap = new Map<string, any>();
+    
+    if (userIds.length > 0) {
+        // Consultamos los metadatos de los usuarios implicados
+        const metadataQuery = query(collection(db, 'user_metadata'), where(documentId(), 'in', userIds));
+        const metadataSnap = await getDocs(metadataQuery);
+        metadataSnap.forEach(doc => metadataMap.set(doc.id, doc.data()));
+    }
+
+    // 5. Enriquecer mano de obra con valores hora y calcular subtotales
     const manoDeObra = sessions.map(session => {
         const dbUser = userDatabase.users.find(u => u.id === session.userId);
+        const meta = metadataMap.get(session.userId);
 
-        // PRIORIDAD: Usar el rate guardado en la sesión (Snapshot). Si no existe, usar el actual.
-        const rate = session.ratePerHour || dbUser?.ratePerHour || 0;
+        // REGLA: Usar el $/hora más actual fijado por administración en user_metadata.
+        // Fallback al snapshot de la sesión si existiera, luego a mock-data.
+        const rate = meta?.ratePerHour ?? session.ratePerHour ?? dbUser?.ratePerHour ?? 0;
         const durationHours = (session.duration || 0) / 3600;
 
         return {
@@ -4772,7 +4785,7 @@ export async function getOtCostDetails(otId: string): Promise<OtCostDetails | nu
         };
     });
 
-    // 5. Calcular Totales
+    // 6. Calcular Totales
     const totalMateriales = materiales.reduce((sum, m) => {
         // Usamos Math.abs porque la cantidad en consumo es negativa
         const itemCost = Math.abs(m.cantidad) * (m.costoUnitario || 0);
@@ -5097,3 +5110,4 @@ export async function clearOtAudit(otId: string): Promise<void> {
         auditCleared: true
     });
 }
+
