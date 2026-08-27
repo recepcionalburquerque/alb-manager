@@ -116,7 +116,11 @@ import type {
     ComplementoIngresoData,
 } from './types';
 import { availableTasks, VARNISH_SESSION_TASK_ID, suggestedTimes, equipmentTypes as masterEquipmentTypes } from './constants';
-import { formatHoursAndMinutes, normalizeText, toMillis } from './utils';
+import { formatHoursAndMinutes } from '@/lib/utils';
+import { startOfDay, endOfDay, getDay, isWithinInterval, eachDayOfInterval, addDays, format, startOfMinute } from 'date-fns';
+import { toZonedTime } from 'date-fns-tz';
+import { es } from 'date-fns/locale';
+import { calculateEffectiveTime, normalizeText, toMillis } from './utils';
 
 
 // --- Auth Helper ---
@@ -3847,7 +3851,7 @@ export async function addTaskSession(data: {
         if (taskId) {
             const taskSnap = await getDoc(doc(TasksCollection, taskId));
             if (taskSnap.exists()) {
-                await updateTaskStatistics(event.otId, taskSnap.data().details.task);
+                await updateTaskStatistics(otId, taskSnap.data().details.task);
             }
         }
     }
