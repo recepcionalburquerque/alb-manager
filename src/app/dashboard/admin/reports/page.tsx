@@ -129,7 +129,7 @@ const WorkdayCompositionBar = ({
         <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="flex h-3 w-full rounded-full overflow-hidden bg-muted shadow-inner cursor-help border">
+                    <div className="flex h-3 w-full rounded-full overflow-hidden bg-muted shadow-inner cursor-help border" style={{ transition: 'all 0.3s' }}>
                         <div className="bg-blue-300 h-full transition-all border-r border-white/30" style={{ width: `${pWidth}%` }} />
                         <div className="bg-purple-300 h-full transition-all border-r border-white/30" style={{ width: `${iWidth}%` }} />
                         <div className="bg-orange-200 h-full transition-all border-r border-white/30" style={{ width: `${paWidth}%` }} />
@@ -315,6 +315,7 @@ export default function ReportsPage() {
         const from = reportDateRange?.from ? startOfDay(reportDateRange.from).getTime() : 0;
         const to = reportDateRange?.to ? endOfDay(reportDateRange.to).getTime() : Date.now();
 
+        // 1. Garantías ingresadas en el periodo
         const warrantyOtsInPeriod = allOts.filter(ot =>
             ot.isWarranty &&
             ot.milestones?.ingreso &&
@@ -322,10 +323,20 @@ export default function ReportsPage() {
             ot.milestones.ingreso <= to
         );
 
+        // 2. Producción Activa (Lógica Corregida: Finalizado + Aprobado + Fecha Reparación en rango)
+        const activeProductionOts = allOts.filter(ot => 
+            ot.status === 'Finalizado' &&
+            ot.milestones?.aprobacion && typeof ot.milestones.aprobacion === 'number' &&
+            ot.milestones?.reparacion && typeof ot.milestones.reparacion === 'number' &&
+            ot.milestones.reparacion >= from &&
+            ot.milestones.reparacion <= to
+        ).sort((a, b) => (b.milestones?.reparacion || 0) - (a.milestones?.reparacion || 0));
+
         if (kpiTasks.length === 0) {
             return {
                 performance: 'N/A',
-                completedOts: 0,
+                completedOts: activeProductionOts.length,
+                activeProductionOtsList: activeProductionOts,
                 laborCost: 0,
                 criticalSector: 'N/A',
                 worstRatio: 0,
@@ -338,8 +349,6 @@ export default function ReportsPage() {
         const ratios = productionTasks.map(t => getPerformanceRatio(t.suggestedTime, t.actualTime / 3600)).filter((r): r is number => r !== null);
         const avgRatio = ratios.length > 0 ? ratios.reduce((a, b) => a + b, 0) / ratios.length : 1;
         const performance = avgRatio < 0.9 ? 'Eficiente' : avgRatio <= 1.1 ? 'Normal' : 'Lento';
-
-        const completedOtsCount = new Set(productionTasks.map(t => t.otId)).size;
 
         let totalLaborCost = 0;
         kpiTasks.forEach(task => {
@@ -377,7 +386,8 @@ export default function ReportsPage() {
 
         return {
             performance,
-            completedOts: completedOtsCount,
+            completedOts: activeProductionOts.length,
+            activeProductionOtsList: activeProductionOts,
             laborCost: totalLaborCost,
             criticalSector: worstSector,
             worstRatio: (maxRatio - 1) * 100,
@@ -663,7 +673,7 @@ export default function ReportsPage() {
                                 <CardDescription className="uppercase text-[10px] font-black">Producción Activa</CardDescription>
                                 <Tooltip>
                                     <TooltipTrigger asChild><Info className="h-4 w-4 opacity-30 cursor-help" /></TooltipTrigger>
-                                    <TooltipContent className="max-w-xs"><p>Cantidad de equipos (OTs únicas) que fueron finalizados y entregados técnicamente en este periodo.</p></TooltipContent>
+                                    <TooltipContent className="max-w-xs"><p>Equipos reparados en el período (OTs en estado Finalizado, autorizadas por el cliente y con cierre técnico en estas fechas).</p></TooltipContent>
                                 </Tooltip>
                             </div>
                             <CardTitle className="text-3xl font-black">{summaryData.completedOts}</CardTitle>
@@ -834,12 +844,12 @@ export default function ReportsPage() {
                     </DialogContent>
                 </Dialog>
 
-                {/* MODAL: Listado de Salidas (Producción Activa) */}
+                {/* MODAL: Listado de Salidas (Producción Activa Corregida) */}
                 <Dialog open={isOtsModalOpen} onOpenChange={setIsOtsModalOpen}>
                     <DialogContent className="max-w-3xl">
                         <DialogHeader>
-                            <DialogTitle className="flex items-center gap-2"><Briefcase /> Equipos Finalizados en el Periodo</DialogTitle>
-                            <DialogDescription>Relación de OTs únicas que alcanzaron el estado técnico finalizado.</DialogDescription>
+                            <DialogTitle className="flex items-center gap-2"><Briefcase /> Equipos Finalizados y Entregados</DialogTitle>
+                            <DialogDescription>Listado de OTs que completaron la reparación y cuentan con aprobación comercial en este periodo.</DialogDescription>
                         </DialogHeader>
                         <div className="max-h-[60vh] overflow-y-auto">
                             <Table>
@@ -848,29 +858,30 @@ export default function ReportsPage() {
                                         <TableHead>Nº OT</TableHead>
                                         <TableHead>Cliente</TableHead>
                                         <TableHead>Especificación</TableHead>
-                                        <TableHead className="text-right">Fecha Finalizado</TableHead>
+                                        <TableHead className="text-right">Fecha Reparado</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {Array.from(new Set(kpiTasks.filter(t => t.otId !== 'TAREA-INTERNA').map(t => t.otId))).map(otId => {
-                                        const ot = allOts.find(o => o.id === otId);
-                                        const lastTask = kpiTasks.filter(t => t.otId === otId).sort((a, b) => b.completionTimestamp - a.completionTimestamp)[0];
-                                        return (
-                                            <TableRow key={otId}>
-                                                <TableCell className="font-mono font-bold text-primary">{otId}</TableCell>
-                                                <TableCell className="text-sm">{ot?.cliente || 'N/A'}</TableCell>
-                                                <TableCell className="text-xs text-muted-foreground">{ot?.type} {ot?.power}</TableCell>
-                                                <TableCell className="text-right text-xs">
-                                                    {lastTask ? format(new Date(lastTask.completionTimestamp), 'dd/MM/yyyy') : '-'}
-                                                </TableCell>
-                                            </TableRow>
-                                        )
-                                    })}
+                                    {(summaryData.activeProductionOtsList || []).length > 0 ? (summaryData.activeProductionOtsList || []).map(ot => (
+                                        <TableRow key={ot.id}>
+                                            <TableCell className="font-mono font-bold text-primary">{ot.id}</TableCell>
+                                            <TableCell className="text-sm">{ot.cliente}</TableCell>
+                                            <TableCell className="text-xs text-muted-foreground">{ot.type} {ot.power}</TableCell>
+                                            <TableCell className="text-right text-xs">
+                                                {ot.milestones?.reparacion ? format(new Date(ot.milestones.reparacion), 'dd/MM/yyyy') : '-'}
+                                            </TableCell>
+                                        </TableRow>
+                                    )) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">No hay equipos entregados en este rango de fechas.</TableCell>
+                                        </TableRow>
+                                    )}
                                 </TableBody>
                             </Table>
                         </div>
                     </DialogContent>
                 </Dialog>
+
                 {/* MODAL: Listado de Garantías */}
                 <Dialog open={isWarrantyModalOpen} onOpenChange={setIsWarrantyModalOpen}>
                     <DialogContent className="max-w-3xl">
